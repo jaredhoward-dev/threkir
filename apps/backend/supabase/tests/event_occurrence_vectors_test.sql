@@ -15,14 +15,14 @@
 -- exactly. The window is the recurrence_utc_clock_legacy flag: the closed
 -- pass deletes its row, so an absent flag is pinned strict. For a legacy
 -- series with no timezone the clients expand in each viewer's local zone,
--- so the SQL deliberately checks only the bounds and a whole-day offset
--- (±1 h), or for a monthly one the count and the day of month on any local
--- date the start can have (20280626100000): those probes pin that documented
--- rule, and the generator refuses a fixture in which any viewer zone offers
--- an instant the rule rejects.
+-- so the SQL accepts what the series offers for any local date the start can
+-- have, within an hour: weekdays, week parity and count for a weekly one
+-- (20280628130000), day of month and count for a monthly one
+-- (20280626100000). Those probes pin that documented rule, and the generator
+-- refuses a fixture in which any viewer zone offers an instant it rejects.
 
 begin;
-select plan(105);
+select plan(115);
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, instance_id, aud, role)
 values ('99999999-9999-9999-9999-99991145b001', 'vectors-1145@example.com', '', now(),
@@ -65,7 +65,11 @@ values
   ('eeeeeeee-0000-0000-1145-000000000027', 'dddddddd-0000-0000-1145-00000000000c', 'vectors 27', '99999999-9999-9999-9999-99991145b001', '2026-10-20T12:00:00.000Z', 'weekly', array['TU','TH']::text[], null, 6, null),
   ('eeeeeeee-0000-0000-1145-000000000028', 'dddddddd-0000-0000-1145-00000000000c', 'vectors 28', '99999999-9999-9999-9999-99991145b001', '2026-10-25T23:30:00.000Z', 'biweekly', null, '2026-12-31T23:59:59.000Z', null, null),
   ('eeeeeeee-0000-0000-1145-000000000029', 'dddddddd-0000-0000-1145-00000000000c', 'vectors 29', '99999999-9999-9999-9999-99991145b001', '2026-01-31T20:00:00.000Z', 'monthly', null, null, 4, null),
-  ('eeeeeeee-0000-0000-1145-000000000030', 'dddddddd-0000-0000-1145-00000000000c', 'vectors 30', '99999999-9999-9999-9999-99991145b001', '2027-01-30T22:30:00.000Z', 'monthly', null, '2027-07-15T00:00:00.000Z', null, null);
+  ('eeeeeeee-0000-0000-1145-000000000030', 'dddddddd-0000-0000-1145-00000000000c', 'vectors 30', '99999999-9999-9999-9999-99991145b001', '2027-01-30T22:30:00.000Z', 'monthly', null, '2027-07-15T00:00:00.000Z', null, null),
+  ('eeeeeeee-0000-0000-1145-000000000031', 'dddddddd-0000-0000-1145-00000000000c', 'vectors 31', '99999999-9999-9999-9999-99991145b001', '2026-01-08T12:00:00.000Z', 'biweekly', array['MO','SA']::text[], null, 120, 'America/New_York'),
+  ('eeeeeeee-0000-0000-1145-000000000032', 'dddddddd-0000-0000-1145-00000000000c', 'vectors 32', '99999999-9999-9999-9999-99991145b001', '2026-01-30T18:00:00.000Z', 'monthly', null, null, 40, 'Pacific/Auckland'),
+  ('eeeeeeee-0000-0000-1145-000000000033', 'dddddddd-0000-0000-1145-00000000000c', 'vectors 33', '99999999-9999-9999-9999-99991145b001', '2026-10-24T23:30:00.000Z', 'weekly', null, null, 4, null),
+  ('eeeeeeee-0000-0000-1145-000000000034', 'dddddddd-0000-0000-1145-00000000000c', 'vectors 34', '99999999-9999-9999-9999-99991145b001', '2026-10-25T02:00:00.000Z', 'biweekly', array['SU','MO']::text[], null, 5, null);
 
 create temp table occurrence_probes (event_id uuid, at timestamptz, expect boolean, expect_open boolean) on commit drop;
 insert into occurrence_probes (event_id, at, expect, expect_open) values
@@ -977,7 +981,7 @@ insert into occurrence_probes (event_id, at, expect, expect_open) values
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-22T12:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-22T12:00:01.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-22T12:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-23T12:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-23T12:00:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-26T12:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-27T11:30:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-27T11:59:59.000Z', true, true),
@@ -990,7 +994,7 @@ insert into occurrence_probes (event_id, at, expect, expect_open) values
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-29T12:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-29T12:00:01.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-29T12:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-30T12:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000027', '2026-10-30T12:00:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-02T12:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-02T13:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-03T11:30:00.000Z', true, true),
@@ -1013,19 +1017,19 @@ insert into occurrence_probes (event_id, at, expect, expect_open) values
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-05T13:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-05T13:00:01.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-05T13:30:00.000Z', false, false),
-  ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-06T12:00:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-06T13:00:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-10T12:00:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-10T13:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-06T12:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-06T13:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-10T12:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000027', '2026-11-10T13:00:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-10-24T23:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-10-25T23:00:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-10-25T23:29:59.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-10-25T23:30:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-10-25T23:30:01.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-10-26T00:00:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-10-26T23:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-07T23:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-08T00:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-10-26T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-07T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-08T00:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-08T23:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-08T23:29:59.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-08T23:30:00.000Z', true, true),
@@ -1035,10 +1039,10 @@ insert into occurrence_probes (event_id, at, expect, expect_open) values
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-09T00:30:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-09T00:30:01.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-09T01:00:00.000Z', false, false),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-09T23:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-10T00:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-21T23:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-22T00:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-09T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-10T00:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-21T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-22T00:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-22T23:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-22T23:29:59.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-22T23:30:00.000Z', true, true),
@@ -1048,10 +1052,10 @@ insert into occurrence_probes (event_id, at, expect, expect_open) values
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-23T00:30:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-23T00:30:01.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-23T01:00:00.000Z', false, false),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-23T23:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-24T00:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-05T23:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-06T00:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-23T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-11-24T00:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-05T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-06T00:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-06T23:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-06T23:29:59.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-06T23:30:00.000Z', true, true),
@@ -1061,10 +1065,10 @@ insert into occurrence_probes (event_id, at, expect, expect_open) values
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-07T00:30:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-07T00:30:01.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-07T01:00:00.000Z', false, false),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-07T23:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-08T00:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-19T23:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-20T00:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-07T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-08T00:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-19T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-20T00:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-20T23:00:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-20T23:29:59.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-20T23:30:00.000Z', true, true),
@@ -1074,8 +1078,8 @@ insert into occurrence_probes (event_id, at, expect, expect_open) values
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-21T00:30:00.000Z', true, true),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-21T00:30:01.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-21T01:00:00.000Z', false, false),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-21T23:30:00.000Z', true, true),
-  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-22T00:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-21T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000028', '2026-12-22T00:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2027-01-03T23:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000028', '2027-01-04T00:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000029', '2026-01-30T20:00:00.000Z', false, false),
@@ -1202,9 +1206,217 @@ insert into occurrence_probes (event_id, at, expect, expect_open) values
   ('eeeeeeee-0000-0000-1145-000000000030', '2027-07-01T21:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000030', '2027-07-01T22:30:00.000Z', false, false),
   ('eeeeeeee-0000-0000-1145-000000000030', '2027-07-30T21:30:00.000Z', false, false),
-  ('eeeeeeee-0000-0000-1145-000000000030', '2027-07-30T22:30:00.000Z', false, false);
+  ('eeeeeeee-0000-0000-1145-000000000030', '2027-07-30T22:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2026-01-08T12:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-03T12:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-04T11:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-04T11:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-04T12:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-04T12:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-04T12:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-05T12:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-12T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-13T10:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-13T10:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-13T11:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-13T11:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-13T11:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-13T12:00:00.000Z', false, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-14T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-17T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-18T10:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-18T10:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-18T11:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-18T11:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-18T11:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-18T12:00:00.000Z', false, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-19T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-26T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-27T10:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-27T10:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-27T11:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-27T11:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-27T11:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-27T12:00:00.000Z', false, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-28T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-03-31T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-01T10:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-01T10:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-01T11:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-01T11:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-01T11:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-01T12:00:00.000Z', false, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-02T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-09T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-10T10:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-10T10:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-10T11:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-10T11:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-10T11:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-10T12:00:00.000Z', false, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-11T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-14T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-15T10:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-15T10:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-15T11:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-15T11:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-15T11:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-15T12:00:00.000Z', false, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-16T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-23T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-24T10:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-24T10:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-24T11:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-24T11:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-24T11:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-24T12:00:00.000Z', false, true),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-25T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000031', '2028-04-29T11:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2026-01-30T18:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-01-29T18:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-01-30T17:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-01-30T17:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-01-30T18:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-01-30T18:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-01-30T18:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-01-31T18:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-02-26T18:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-02-27T17:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-02-27T17:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-02-27T18:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-02-27T18:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-02-27T18:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-02-28T18:00:00.000Z', false, true),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-03-29T18:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-03-30T17:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-03-30T17:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-03-30T18:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-03-30T18:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-03-30T18:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-03-31T18:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-04-28T19:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-04-29T18:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-04-29T18:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-04-29T19:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-04-29T19:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-04-29T19:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-04-30T18:00:00.000Z', false, true),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-04-30T19:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000032', '2029-05-30T19:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-23T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-24T23:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-24T23:29:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-24T23:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-24T23:30:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-25T00:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-25T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-30T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-31T23:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-31T23:29:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-31T23:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-10-31T23:30:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-01T00:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-01T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-06T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-07T00:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-07T23:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-07T23:29:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-07T23:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-07T23:30:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-08T00:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-08T00:29:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-08T00:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-08T00:30:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-08T01:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-08T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-09T00:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-13T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-14T00:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-14T23:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-14T23:29:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-14T23:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-14T23:30:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-15T00:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-15T00:29:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-15T00:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-15T00:30:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-15T01:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-15T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-16T00:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-21T23:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000033', '2026-11-22T00:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-24T02:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-25T01:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-25T01:59:59.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-25T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-25T02:00:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-25T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-26T01:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-26T01:59:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-26T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-26T02:00:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-26T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-10-27T02:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-01T02:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-02T01:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-02T01:59:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-02T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-02T02:00:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-02T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-02T03:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-03T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-03T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-03T02:59:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-03T03:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-03T03:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-03T03:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-04T03:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-07T02:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-08T01:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-08T01:59:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-08T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-08T02:00:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-08T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-08T03:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-09T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-09T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-09T02:59:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-09T03:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-09T03:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-09T03:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-10T03:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-15T02:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-16T01:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-16T01:59:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-16T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-16T02:00:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-16T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-16T03:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-17T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-17T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-17T02:59:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-17T03:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-17T03:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-17T03:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-18T03:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-21T02:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-22T01:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-22T01:59:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-22T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-22T02:00:01.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-22T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-22T03:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-23T02:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-23T02:30:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-23T02:59:59.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-23T03:00:00.000Z', true, true),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-23T03:00:01.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-23T03:30:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-24T03:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-11-30T02:00:00.000Z', false, false),
+  ('eeeeeeee-0000-0000-1145-000000000034', '2026-12-01T03:00:00.000Z', false, false);
 
-select is((select count(*)::int from occurrence_probes), 1134, 'every generated probe was loaded');
+select is((select count(*)::int from occurrence_probes), 1342, 'every generated probe was loaded');
 
 -- The window closed (no flag row): wall-clock instants only.
 delete from private.feature_flags where name = 'recurrence_utc_clock_legacy';
@@ -1423,7 +1635,7 @@ select is(
           from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000027' order by at),
   array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
           from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000027' order by at),
-  'legacy weekly TU/TH (no timezone) across the fall-back, count 6: is_event_occurrence matches the documented legacy rule (bounds + whole-day offset)');
+  'legacy weekly TU/TH (no timezone) across the fall-back, count 6: is_event_occurrence matches the documented legacy weekly rule (weekdays, week parity and count in some zone)');
 
 select is(
   array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
@@ -1431,7 +1643,7 @@ select is(
           from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000028' order by at),
   array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
           from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000028' order by at),
-  'legacy biweekly (no timezone), late-UTC start, until: is_event_occurrence matches the documented legacy rule (bounds + whole-day offset)');
+  'legacy biweekly (no timezone), late-UTC start, until: is_event_occurrence matches the documented legacy weekly rule (weekdays, week parity and count in some zone)');
 
 select is(
   array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
@@ -1448,6 +1660,38 @@ select is(
   array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
           from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000030' order by at),
   'legacy monthly (no timezone), late-UTC start on the 30th, until: is_event_occurrence matches the documented legacy monthly rule (count + day of month in some zone)');
+
+select is(
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
+               private.is_event_occurrence(event_id, at)::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000031' order by at),
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000031' order by at),
+  'biweekly MO/SA in America/New_York from a Thursday, count 120, window where the count runs out: is_event_occurrence agrees with expandInstances on every probe');
+
+select is(
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
+               private.is_event_occurrence(event_id, at)::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000032' order by at),
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000032' order by at),
+  'monthly from the 31st in Pacific/Auckland, count 40, window where the count runs out: is_event_occurrence agrees with expandInstances on every probe');
+
+select is(
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
+               private.is_event_occurrence(event_id, at)::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000033' order by at),
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000033' order by at),
+  'legacy weekly (no timezone), weekday from a late-UTC start, count 4: is_event_occurrence matches the documented legacy weekly rule (weekdays, week parity and count in some zone)');
+
+select is(
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
+               private.is_event_occurrence(event_id, at)::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000034' order by at),
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000034' order by at),
+  'legacy biweekly SU/MO (no timezone), start on either side of the week, count 5: is_event_occurrence matches the documented legacy weekly rule (weekdays, week parity and count in some zone)');
 
 select is(
   array(select private.event_occurrences('eeeeeeee-0000-0000-1145-000000000001', '2026-06-01T00:00:00.000Z', '2026-06-30T23:59:59.000Z')),
@@ -1578,6 +1822,16 @@ select is(
   array(select private.event_occurrences('eeeeeeee-0000-0000-1145-000000000026', '2027-01-01T00:00:00.000Z', '2027-08-31T00:00:00.000Z')),
   array['2027-02-01T02:00:00.000Z', '2027-03-01T02:00:00.000Z', '2027-04-01T01:00:00.000Z', '2027-05-01T01:00:00.000Z', '2027-06-01T01:00:00.000Z', '2027-07-01T01:00:00.000Z']::timestamptz[],
   'monthly from the 31st in America/New_York, evening start on the next UTC day, count 6: event_occurrences lists exactly the expandInstances window');
+
+select is(
+  array(select private.event_occurrences('eeeeeeee-0000-0000-1145-000000000031', '2028-03-01T00:00:00.000Z', '2028-07-31T23:59:59.000Z')),
+  array['2028-03-04T12:00:00.000Z', '2028-03-13T11:00:00.000Z', '2028-03-18T11:00:00.000Z', '2028-03-27T11:00:00.000Z', '2028-04-01T11:00:00.000Z', '2028-04-10T11:00:00.000Z', '2028-04-15T11:00:00.000Z', '2028-04-24T11:00:00.000Z']::timestamptz[],
+  'biweekly MO/SA in America/New_York from a Thursday, count 120, window where the count runs out: event_occurrences lists exactly the expandInstances window');
+
+select is(
+  array(select private.event_occurrences('eeeeeeee-0000-0000-1145-000000000032', '2029-01-15T00:00:00.000Z', '2029-12-31T23:59:59.000Z')),
+  array['2029-01-30T18:00:00.000Z', '2029-02-27T18:00:00.000Z', '2029-03-30T18:00:00.000Z', '2029-04-29T19:00:00.000Z']::timestamptz[],
+  'monthly from the 31st in Pacific/Auckland, count 40, window where the count runs out: event_occurrences lists exactly the expandInstances window');
 
 -- The window open: a timezoned series also admits its UTC-clock instants.
 insert into private.feature_flags (name, enabled) values ('recurrence_utc_clock_legacy', true)
@@ -1777,6 +2031,22 @@ select is(
 
 select is(
   array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
+               private.is_event_occurrence(event_id, at)::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000031' order by at),
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect_open::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000031' order by at),
+  'biweekly MO/SA in America/New_York from a Thursday, count 120, window where the count runs out: inside the transition window the UTC-clock instants are accepted too');
+
+select is(
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
+               private.is_event_occurrence(event_id, at)::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000032' order by at),
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect_open::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000032' order by at),
+  'monthly from the 31st in Pacific/Auckland, count 40, window where the count runs out: inside the transition window the UTC-clock instants are accepted too');
+
+select is(
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
                private.is_event_occurrence(event_id, at, false)::text
           from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000003' order by at),
   array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
@@ -1966,6 +2236,22 @@ select is(
   array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
           from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000026' order by at),
   'monthly from the 31st in America/New_York, evening start on the next UTC day, count 6: inside the window a strict caller still agrees with expandInstances');
+
+select is(
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
+               private.is_event_occurrence(event_id, at, false)::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000031' order by at),
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000031' order by at),
+  'biweekly MO/SA in America/New_York from a Thursday, count 120, window where the count runs out: inside the window a strict caller still agrees with expandInstances');
+
+select is(
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' ||
+               private.is_event_occurrence(event_id, at, false)::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000032' order by at),
+  array(select to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') || '=' || expect::text
+          from occurrence_probes where event_id = 'eeeeeeee-0000-0000-1145-000000000032' order by at),
+  'monthly from the 31st in Pacific/Auckland, count 40, window where the count runs out: inside the window a strict caller still agrees with expandInstances');
 
 select * from finish();
 rollback;

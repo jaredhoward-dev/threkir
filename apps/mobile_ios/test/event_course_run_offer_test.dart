@@ -190,6 +190,18 @@ void main() {
               'private.event_course_times_after()'));
       expect(rule, contains("a.status = 'going'"));
     });
+
+    test('leaves out a run called off before the time, as the going list does',
+        () {
+      final rule = newest('run_chose_global_segment')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+          rule,
+          contains('and not exists ( select 1 from public.event_exceptions x '
+              'where x.event_id = a.event_id '
+              'and x.instance_start = a.instance_start '
+              'and x.cancelled_at <= coalesce(p_started_at, r.started_at) )'));
+    });
   });
 
   group('GoingCourseRuns.counts', () {
