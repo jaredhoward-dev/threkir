@@ -1067,6 +1067,16 @@ void main() {
       dir = Directory('${tempDir.path}/routes')..createSync();
     });
 
+    const sidecars = {
+      'synced_route_ids.json',
+      'pending_route_edits.json',
+      'route_visibility_known.json',
+      'pending_route_markers.json',
+      'offline_pinned_route_ids.json',
+      'route_owner_tags.json',
+      'pending_remote_route_deletes.json',
+    };
+
     List<String> badIds() => [
           '../x',
           '../../x',
@@ -1079,19 +1089,9 @@ void main() {
           '${tempDir.path}/abs',
           'a\u0000b',
           'a\nb',
-          'synced_route_ids',
-          'route_owner_tags',
+          for (final name in sidecars)
+            name.substring(0, name.length - '.json'.length),
         ];
-
-    const sidecars = {
-      'synced_route_ids.json',
-      'pending_route_edits.json',
-      'route_visibility_known.json',
-      'pending_route_markers.json',
-      'offline_pinned_route_ids.json',
-      'route_owner_tags.json',
-      'pending_remote_route_deletes.json',
-    };
 
     /// Everything under the temp parent except the store's sidecars, relative
     /// to it.
