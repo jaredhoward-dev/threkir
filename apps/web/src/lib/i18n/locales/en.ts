@@ -527,7 +527,7 @@ export const en = {
 	"dash.viewYear": "Year",
 	"dash.mileageEmpty": "Log your first run to see your weekly distance here.",
 	"dash.mileagePartialFrom": "from {date}",
-	"dash.mileagePartialNote": "This chart goes back two years, so {period} is counted from {date} only.",
+	"dash.mileagePartialNote": "This chart goes back {years, plural, one {# year} other {# years}}, so {period} is counted from {date} only.",
 	"dash.trainingIntensityTitle": "Training intensity",
 	"dash.windowLast30Days": "Last 30 days",
 	"dash.windowLast90Days": "Last 90 days",

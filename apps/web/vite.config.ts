@@ -9,6 +9,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 
 import { esbuildTarget } from "./scripts/browser_baseline.mjs";
 import { i18nAreaCatalogues } from "./src/lib/i18n/vite_plugin.ts";
+import { learnReadingMinutes } from "./src/lib/learn/vite_plugin.ts";
 import { checkEnvIsolation, formatGuardError } from "./scripts/env_isolation.mjs";
 
 function envIsolationGuard(): Plugin {
@@ -45,6 +46,8 @@ export default defineConfig({
 		envIsolationGuard(),
 		// Splits each locale catalogue into core + per-area chunks (decisions § 1802).
 		i18nAreaCatalogues({ srcDir: fileURLToPath(new URL("./src", import.meta.url)) }),
+		// Counts each Learn guide's words here, so its source text never ships (decisions § 3395).
+		learnReadingMinutes({ guidesDir: fileURLToPath(new URL("./src/lib/learn/guides", import.meta.url)) }),
 		// mdsvex 1.x is a Vite plugin, not a Svelte preprocessor, and must
 		// precede sveltekit(); it registers `.md` with the Svelte plugin itself.
 		// smart_punctuation keeps the curly quotes 0.x's smartypants default gave.

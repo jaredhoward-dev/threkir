@@ -237,6 +237,18 @@ is NOT gated — it has no Anthropic dependency. `paywall_guards.test.ts`
 pins the storefront gate so Pro can't be silently re-sold while the Coach
 is off.
 
+The phone's four upsells follow the same rule (decisions § 3395): each shows
+only where the deploy has the perk it names, and none asks `proPurchasable`.
+On a build with nowhere to pay, See Pro still opens the Pro screen, which
+says Pro is coming soon and keeps Restore purchases.
+
+| Upsell | Known live because |
+|---|---|
+| Coach daily limit | the Coach answered with the limit |
+| Plate photo | the logger is offered only with `plate_photo` on |
+| AI route description | `coach` in `/app-capabilities.json`, read after the tap |
+| Generate loop | `route_gen` in `/app-capabilities.json`, read after the refusal |
+
 The `monthly_funding` table stays in the schema (orphaned but not
 dropped); reviving transparent funding later is a one-page revert.
 

@@ -8,8 +8,8 @@
 /// `geocoding.ts` / `geocoding_math.ts` split.
 
 import type { Component } from 'svelte';
-import { CATEGORIES } from './categories';
-import { compareOrdinal } from '../util/ordinal_compare';
+import { CATEGORIES } from './categories.ts';
+import { compareOrdinal } from '../util/ordinal_compare.ts';
 
 export type GuideFrontmatter = {
 	title: string;

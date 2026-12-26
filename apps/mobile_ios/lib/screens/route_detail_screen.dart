@@ -38,6 +38,7 @@ import '../local_route_store.dart';
 import '../main.dart' show pendingStartRunWithRoute;
 import '../offline_tile_pack.dart';
 import '../preferences.dart';
+import '../pro_sellable.dart' show fetchCoachAvailable;
 import '../reactive_ble_watch_transport.dart';
 import '../route_describe_client.dart';
 import '../route_description.dart';
@@ -138,6 +139,10 @@ class RouteDetailScreen extends StatefulWidget {
   /// fixed value to drive the Pro vs free branch deterministically.
   final Future<bool> Function()? checkPro;
 
+  /// Whether this deploy has the Coach, which writes the AI description.
+  /// Defaults to [fetchCoachAvailable]; tests pass a fixed value.
+  final Future<bool> Function()? coachAvailableFn;
+
   /// Backend URL the custom-watch course push is gated on. The watch is
   /// research-tier with no hardware in anyone's hands ([decisions.md § 71]),
   /// so the affordance shows only against a loopback backend — the same rail
@@ -164,6 +169,7 @@ class RouteDetailScreen extends StatefulWidget {
     this.raceService,
     this.describeAi,
     this.checkPro,
+    this.coachAvailableFn,
     this.devBackendUrl,
     this.watchTransportFactory,
     this.tilePacks,
@@ -530,12 +536,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
 
     if (!isPro) {
-      if (mounted) {
-        setState(() {
-          _showUpgradeHint = true;
-          _describing = false;
-        });
-      }
+      if (mounted) setState(() => _describing = false);
+      await _offerUpgrade();
       return;
     }
 
@@ -548,8 +550,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         _genDescription = shownDescription(localised,
             description: ai.description, source: ai.source);
         _genSource = ai.source;
-        _showUpgradeHint = ai.upgrade;
       });
+      if (ai.upgrade) await _offerUpgrade();
     } catch (e) {
       debugPrint('route_detail: requestAiDescription failed: $e');
       // The templated baseline stays on screen either way (L1 must always
@@ -565,6 +567,20 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     } finally {
       if (mounted) setState(() => _describing = false);
     }
+  }
+
+  /// Names Pro under the description only where the deploy has the perk, as
+  /// web's `showUpgradeHint && coachOn` does: with the Coach off there is no
+  /// AI description for Pro to unlock (decisions § 3395).
+  Future<void> _offerUpgrade() async {
+    bool available;
+    try {
+      available = await (widget.coachAvailableFn ?? fetchCoachAvailable)();
+    } catch (e) {
+      debugPrint('route_detail: coach capability read failed: $e');
+      available = false;
+    }
+    if (mounted && available) setState(() => _showUpgradeHint = true);
   }
 
   /// Open the AI disclosure from the fallback notice and, when the runner

@@ -17,7 +17,7 @@
 		type FitnessSnapshotRow,
 		type PeriodSummaryRun,
 	} from '#lib/core/data.ts';
-	import { dashboardRunsWindowStart, visibleRunSources } from '#lib/core/dashboard_runs.ts';
+	import { DASHBOARD_RUNS_WINDOW_YEARS, dashboardRunsWindowStart, visibleRunSources } from '#lib/core/dashboard_runs.ts';
 	import { bucketWeeklyMileage, type WeekBar } from '#lib/core/weekly_mileage.ts';
 	import { bucketPeriodMileage } from '#lib/core/period_mileage.ts';
 	import {
@@ -2200,6 +2200,7 @@
 								{#if partialBar}
 									<p class="chart-note" data-testid="mileage-partial-note">
 										{m('dash.mileagePartialNote', {
+											years: DASHBOARD_RUNS_WINDOW_YEARS,
 											period: partialBar.week,
 											date: partialBar.partialFrom ?? '',
 										})}

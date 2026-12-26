@@ -27,6 +27,7 @@ cm.Route _route() => cm.Route(
 Future<void> _pump(
   WidgetTester tester, {
   Future<bool> Function()? checkPro,
+  Future<bool> Function()? coachAvailable,
   Future<AiDescriptionResult> Function(
           RouteDescriptionInput, cm.DistanceUnit, String, String)?
       describeAi,
@@ -47,6 +48,7 @@ Future<void> _pump(
         routeStore: LocalRouteStore(),
         preferences: prefs,
         checkPro: checkPro,
+        coachAvailableFn: coachAvailable ?? () async => true,
         describeAi: describeAi,
       ),
     ),
@@ -119,6 +121,43 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('See Pro'));
       expect(pendingSettingsDestination.value, SettingsDestination.pro);
+    });
+
+    testWidgets('no upgrade hint where the deploy has no Coach to sell',
+        (tester) async {
+      for (final available in <Future<bool> Function()>[
+        () async => false,
+        () async => throw StateError('no manifest'),
+      ]) {
+        await _pump(tester,
+            checkPro: () async => false, coachAvailable: available);
+        await _tapDescribe(tester);
+        expect(find.textContaining('River Loop is a'), findsOneWidget);
+        expect(find.text('AI descriptions are a Pro feature.'), findsNothing);
+        expect(find.text('See Pro'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a server answer of upgrade names Pro only with the Coach on',
+        (tester) async {
+      for (final on in [true, false]) {
+        await _pump(
+          tester,
+          checkPro: () async => true,
+          coachAvailable: () async => on,
+          describeAi: (_, __, ___, ____) async => const AiDescriptionResult(
+            description: 'Template',
+            source: 'template',
+            upgrade: true,
+          ),
+        );
+        await _tapDescribe(tester);
+        expect(find.text('AI descriptions are a Pro feature.'),
+            on ? findsOneWidget : findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('Pro replaces the baseline with the AI text + attribution',
