@@ -95,7 +95,7 @@ import {
   UUID_PATTERN,
   workoutSessionDetail,
 } from './sessions.ts';
-import type { FoodLogRow } from './nutrition.ts';
+import type { FoodLogRow, ShownFoodRow } from './nutrition.ts';
 import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { registerFoodWriteTools, registerNutritionTools } from './nutrition_tools.ts';
 import { strictInput } from './strict_input.ts';
@@ -323,8 +323,9 @@ export interface FoodWriteDeps {
   /// Each calls its SECURITY DEFINER function as the user and throws a
   /// FoodWriteError (food_writes.ts) for a refusal the function raised.
   /// `repeated` is true when an earlier call with the payload's request_id
-  /// logged these rows and nothing new was written.
-  logFood: (token: string, payload: FoodWritePayload) => Promise<{ logged: FoodLogRow[]; repeated: boolean }>;
+  /// logged these rows and nothing new was written; such a row may be one the
+  /// runner renamed since, so its name can be held back.
+  logFood: (token: string, payload: FoodWritePayload) => Promise<{ logged: ShownFoodRow[]; repeated: boolean }>;
   updateFoodEntry: (token: string, entryId: string, changes: FoodChanges) => Promise<{ entry: FoodLogRow; previous: FoodLogRow }>;
   /// Resolves to the row as it was; `repeated` when an earlier call within the
   /// day deleted it and this one changed nothing.
@@ -354,12 +355,12 @@ export interface NutritionDeps {
   /// Whether the user's health-data consent is on record, read as the user.
   readHealthConsent: (token: string, userId: string) => Promise<boolean>;
   /// The user's food_log entries in [fromIso, toExclusiveIso), newest first,
-  /// at most `limit`.
+  /// at most `limit`. A name that mentions heart rate comes back null.
   listFoodLog: (
     token: string,
     userId: string,
     opts: { fromIso: string; toExclusiveIso: string; limit: number },
-  ) => Promise<FoodLogRow[]>;
+  ) => Promise<ShownFoodRow[]>;
   /// `day`'s targets and what is left, worked out in the database for the
   /// runner's own day; null when the database withholds them.
   readNutritionTargets: (token: string, day: string) => Promise<NutritionTargetsRow | null>;

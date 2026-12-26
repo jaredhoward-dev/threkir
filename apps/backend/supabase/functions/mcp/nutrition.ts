@@ -57,6 +57,13 @@ export type FoodLogRow = {
   logged_by_connector: boolean;
 };
 
+/// A row as a reply may show it: the database holds back a name that mentions
+/// heart rate (decisions § 3338).
+export type ShownFoodRow = Omit<FoodLogRow, 'item_name'> & { item_name: string | null };
+
+export const FOOD_NAME_WITHHELD_NOTE =
+  'A food name that is null mentions heart rate, so it is not shown. The runner sees it in Threkir.';
+
 export interface FoodMacros {
   calories: number;
   proteinG: number;
@@ -141,7 +148,8 @@ export type FoodLogEntry = {
   local_date: string;
   local_time: string;
   meal_slot: MealSlot;
-  item_name: string;
+  /// Null when it mentions heart rate.
+  item_name: string | null;
   calories: number | null;
   protein_g: number | null;
   carbs_g: number | null;
@@ -154,7 +162,7 @@ function localTime(ms: number, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
 }
 
-export function foodLogEntry(r: FoodLogRow, timeZone: string): FoodLogEntry {
+export function foodLogEntry(r: ShownFoodRow, timeZone: string): FoodLogEntry {
   const ms = Date.parse(r.started_at);
   const entry: FoodLogEntry = {
     entry_id: r.id,
@@ -191,7 +199,7 @@ export type DaySummary = {
 };
 
 /// The extended nutrients appear only when an entry of the day carries one.
-export function daySummary(date: string, rows: FoodLogRow[]): DaySummary {
+export function daySummary(date: string, rows: ShownFoodRow[]): DaySummary {
   const macros = sumMacros(rows);
   const total = (key: TargetNutrient | ExtendedNutrient, atLeast: number): NutrientTotal => {
     const missing = rows.filter((r) => r[key] === null).length;
@@ -238,8 +246,8 @@ export type FoodLogDay = DaySummary & { entries: FoodLogEntry[] };
 
 /// Days that have entries, newest first; each day's entries in meal order
 /// (breakfast, lunch, dinner, snack), then by time.
-export function foodLogDays(rows: FoodLogRow[], timeZone: string): FoodLogDay[] {
-  const byDay = new Map<string, FoodLogRow[]>();
+export function foodLogDays(rows: ShownFoodRow[], timeZone: string): FoodLogDay[] {
+  const byDay = new Map<string, ShownFoodRow[]>();
   for (const r of rows) {
     const ms = Date.parse(r.started_at);
     if (Number.isNaN(ms)) continue;
@@ -271,7 +279,7 @@ export interface FoodLogResult {
 
 /// `rows` are the read's result, newest first, at most `maxRows`. A full page
 /// may have stopped partway through its oldest day, so that day is dropped.
-export function foodLogResult(rows: FoodLogRow[], timeZone: string, maxRows = FOOD_LOG_MAX_ROWS): FoodLogResult {
+export function foodLogResult(rows: ShownFoodRow[], timeZone: string, maxRows = FOOD_LOG_MAX_ROWS): FoodLogResult {
   const days = foodLogDays(rows, timeZone);
   if (rows.length < maxRows) return { days, complete: true, complete_from: null };
   const kept = days.slice(0, -1);

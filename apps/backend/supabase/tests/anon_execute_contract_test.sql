@@ -253,6 +253,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_hand_entered_runs', true),
   ('mcp_hidden_run_counts', true),
   ('mcp_link_run_to_route', true),
+  ('mcp_list_food_log', true),
   ('mcp_list_gear', true),
   ('mcp_list_saved_meals', true),
   ('mcp_list_saved_routes', true),
