@@ -656,6 +656,43 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
+    testWidgets('Clear all while a save is in flight is not called saved, '
+        'and back asks', (tester) async {
+      final service = _ZonesService([
+        {'lat': 37.53, 'lng': -77.45, 'radius_m': 300},
+      ]);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      expect(drawn(tester), hasLength(1));
+
+      final save = find.byKey(const ValueKey('privacy-zones-save'));
+      await tester.tap(save);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+      await tester.ensureVisible(find.text('Clear all'));
+      await tester.pump();
+      await tester.tap(find.text('Clear all'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Clear all privacy zones?'), findsOneWidget);
+      await tester.tap(find.text('Clear all').last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(drawn(tester), isEmpty);
+
+      service.pending.complete();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(service.saved.single['privacy_zones'] as List, hasLength(1));
+      expect(find.text('Privacy zones saved.'), findsNothing);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+
+      await back(tester);
+      expect(find.text('Discard changes?'), findsOneWidget);
+      expect(find.byType(PrivacyZonesScreen), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('a failed save says so and back still asks', (tester) async {
       final service = _ZonesService([]);
       await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
