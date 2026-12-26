@@ -1,22 +1,22 @@
-// What the Coach is told so it agrees with the Claude connector about the same
+// What the Coach is told so it agrees with the Threkir connector about the same
 // runner (issue #1672 J1). The Coach is first-party and reads every source; the
 // connector leaves four out. So the Coach's weekly totals count every run, on
 // the runner's own week and time zone as the connector's do, and carry how much
-// of each week Claude cannot see, so the Coach can explain a difference.
+// of each week a connected assistant cannot see, so the Coach can explain a difference.
 
 import { isKnownTimeZone, wallClockIn } from '../social/zoned_time';
 
 /// The connector's `EXCLUDED_RUN_SOURCES` (functions/mcp/lib.ts) and
 /// `private.mcp_source_hidden`; `connector_view.test.ts` holds them equal.
-export const CLAUDE_HIDDEN_RUN_SOURCES: ReadonlySet<string> = new Set([
+export const CONNECTOR_HIDDEN_RUN_SOURCES: ReadonlySet<string> = new Set([
 	'healthkit',
 	'healthconnect',
 	'strava',
 	'garmin',
 ]);
 
-export function hiddenFromClaude(source: unknown): boolean {
-	return typeof source === 'string' && CLAUDE_HIDDEN_RUN_SOURCES.has(source);
+export function hiddenFromConnector(source: unknown): boolean {
+	return typeof source === 'string' && CONNECTOR_HIDDEN_RUN_SOURCES.has(source);
 }
 
 /// The `time_zone` pref when it names a zone, else UTC, as the connector reads it.
@@ -48,9 +48,9 @@ export interface CoachWeekTotal {
 	in_progress: boolean;
 	activities: number;
 	distance_m: number;
-	/// Of the above, the activities from a source Claude cannot read.
-	claude_cannot_see_activities: number;
-	claude_cannot_see_m: number;
+	/// Of the above, the activities from a source the connector cannot read.
+	connector_cannot_see_activities: number;
+	connector_cannot_see_m: number;
 }
 
 export interface WeekRun {
@@ -92,8 +92,8 @@ export function coachWeeklyTotals(
 			in_progress: start === current,
 			activities: 0,
 			distance_m: 0,
-			claude_cannot_see_activities: 0,
-			claude_cannot_see_m: 0,
+			connector_cannot_see_activities: 0,
+			connector_cannot_see_m: 0,
 		});
 	}
 	for (const r of runs) {
@@ -104,14 +104,14 @@ export function coachWeeklyTotals(
 		const m = r.distance_m != null && Number.isFinite(r.distance_m) ? r.distance_m : 0;
 		w.activities += 1;
 		w.distance_m += m;
-		if (hiddenFromClaude(r.source)) {
-			w.claude_cannot_see_activities += 1;
-			w.claude_cannot_see_m += m;
+		if (hiddenFromConnector(r.source)) {
+			w.connector_cannot_see_activities += 1;
+			w.connector_cannot_see_m += m;
 		}
 	}
 	return [...acc.values()].reverse().map((w) => ({
 		...w,
 		distance_m: Math.round(w.distance_m),
-		claude_cannot_see_m: Math.round(w.claude_cannot_see_m),
+		connector_cannot_see_m: Math.round(w.connector_cannot_see_m),
 	}));
 }

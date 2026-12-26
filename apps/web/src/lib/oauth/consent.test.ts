@@ -303,7 +303,7 @@ test('a pending request loads as a question with the redirect host', async () =>
 			error: null,
 		}),
 	});
-	assert.deepEqual(await loadConsentRequest(client, 'a1'), {
+	assert.deepEqual(await loadConsentRequest(client, 'a1', neverAsked), {
 		kind: 'ask',
 		authorizationId: 'a1',
 		clientId: 'c1',
@@ -340,12 +340,15 @@ const answeredClient = (redirectUrl: string, names: string[] | null) =>
 					},
 	});
 
-test('an app approved before is confirmed again, at the address it returns to now', async () => {
+const named = (data: string | null) => async () => ({ data, error: null });
+const neverAsked = async (): Promise<never> => assert.fail('the name is asked for only when Auth names no app');
+
+test('an app approved before is confirmed again by name, at the address it returns to now', async () => {
 	const url = 'https://other.example/cb?code=x';
-	const load = (names: string[] | null) => loadConsentRequest(answeredClient(url, names), 'a1');
-	for (const names of [['Claude'], ['Claude', 'claude ']]) {
-		const { grants, ...rest } = (await load(names)) as ConfirmRequest;
-		assert.deepEqual(rest, { kind: 'confirm', url, host: 'other.example', clientName: 'Claude' }, String(names));
+	for (const connected of [['Claude'], ['Claude', 'My bot'], ['My bot', '\u0421laude']]) {
+		const request = await loadConsentRequest(answeredClient(url, connected), 'a1', named(' My\u200b  bot '));
+		const { grants, ...rest } = request as ConfirmRequest;
+		assert.deepEqual(rest, { kind: 'confirm', url, host: 'other.example', clientName: 'My bot' }, String(connected));
 		assert.ok(grants);
 	}
 });
@@ -353,7 +356,7 @@ test('an app approved before is confirmed again, at the address it returns to no
 test('an approved app is let go only while the list of connected apps is as it was', async (t) => {
 	t.mock.method(console, 'error', () => {});
 	const url = 'https://other.example/cb?code=x';
-	const open = async (names: string[] | null) => (await loadConsentRequest(answeredClient(url, names), 'a1')) as ConfirmRequest;
+	const open = async (names: string[] | null) => (await loadConsentRequest(answeredClient(url, names), 'a1', named('Claude'))) as ConfirmRequest;
 	const now = (names: string[] | null) => answeredClient(url, names);
 	const request = await open(['Claude', 'My bot']);
 	assert.equal(await checkBeforeLeaving(now(['Claude', 'My bot']), request), 'leave');
@@ -365,18 +368,28 @@ test('an approved app is let go only while the list of connected apps is as it w
 	assert.equal(await checkBeforeLeaving(now([]), await open([])), 'changed', 'removed before the page read the list');
 });
 
-test('an app approved before is not named when the runner has several, or the list cannot be read', async (t) => {
+test('an app approved before is not named, or guessed from the list, when the database cannot say', async (t) => {
 	t.mock.method(console, 'error', () => {});
-	for (const names of [['Claude', 'My bot'], ['Claude', '\u0421laude'], [], null]) {
-		const request = await loadConsentRequest(answeredClient('https://other.example/cb?code=x', names), 'a1');
+	const answers = [
+		named(null),
+		named(' \u200b'),
+		async () => ({ data: null, error: { code: '42501' } }),
+		async () => ({ data: null, error: { code: 'PGRST202' } }),
+		async () => {
+			throw new TypeError('Failed to fetch');
+		},
+	];
+	for (const [i, read] of answers.entries()) {
+		const request = await loadConsentRequest(answeredClient('https://other.example/cb?code=x', ['Claude']), 'a1', read);
 		assert.equal(request.kind, 'confirm');
-		assert.equal(request.clientName, null, String(names));
+		assert.equal(request.clientName, null, `answer ${i}`);
+		assert.ok(request.grants, 'the list the check before leaving compares with is still read');
 	}
 });
 
 test('an approved request whose redirect the page will not follow is refused', async () => {
 	await assert.rejects(
-		loadConsentRequest(answeredClient('http://other.example/cb?code=x', ['Claude']), 'a1'),
+		loadConsentRequest(answeredClient('http://other.example/cb?code=x', ['Claude']), 'a1', neverAsked),
 		(e) => consentFailureOf(e) === 'unsafeRedirect',
 	);
 });
@@ -408,7 +421,7 @@ test('a request whose redirect the page will not follow is refused before it is 
 			error: null,
 		}),
 	});
-	await assert.rejects(loadConsentRequest(client, 'a1'), (e) => consentFailureOf(e) === 'unsafeRedirect');
+	await assert.rejects(loadConsentRequest(client, 'a1', neverAsked), (e) => consentFailureOf(e) === 'unsafeRedirect');
 });
 
 test('an Auth error surfaces as its classified failure', async () => {
@@ -418,7 +431,7 @@ test('an Auth error surfaces as its classified failure', async () => {
 			error: { name: 'AuthApiError', status: 404, code: 'oauth_authorization_not_found' } as never,
 		}),
 	});
-	await assert.rejects(loadConsentRequest(client, 'a1'), (e) => consentFailureOf(e) === 'gone');
+	await assert.rejects(loadConsentRequest(client, 'a1', neverAsked), (e) => consentFailureOf(e) === 'gone');
 });
 
 test('the age answer is one of three, and a failed or unknown one throws rather than lets on', async () => {

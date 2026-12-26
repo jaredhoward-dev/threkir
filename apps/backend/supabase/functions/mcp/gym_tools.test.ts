@@ -53,7 +53,7 @@ const ROUTINE: GymRoutineRow = {
   notes: null,
   notes_withheld: false,
   exercise_count: 1,
-  made_by_claude: true,
+  made_by_connected_app: true,
   is_public_template: false,
   updated_at: '2031-03-01T10:00:00Z',
   exercises: [{ name: 'Back squat', modality: 'weight_reps', sets: [{ reps_min: 5, reps_max: 5, weight_kg: 60 }] }],

@@ -3404,10 +3404,10 @@ $neutralised$;`,
       why: 'drops `r.author_id = auth.uid()` and `private.mcp_session_live()`; keeps the personal-routine rule, the limit and the row shape, with the text and exercise columns answered empty',
       sql: `create or replace function public.mcp_gym_routines()
  returns table(id uuid, title text, title_withheld boolean, notes text, notes_withheld boolean, exercise_count integer,
-               made_by_claude boolean, is_public_template boolean, updated_at timestamptz, exercises jsonb)
+               made_by_claude boolean, made_by_connected_app boolean, is_public_template boolean, updated_at timestamptz, exercises jsonb)
  language sql stable security definer set search_path to 'public'
 as $neutralised$
-  select r.id, null::text, false, null::text, false, r.exercise_count::integer, false,
+  select r.id, null::text, false, null::text, false, r.exercise_count::integer, false, false,
          r.is_public_template, r.last_modified_at, '[]'::jsonb
     from public.gym_routines r
    where r.club_id is null

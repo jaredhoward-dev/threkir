@@ -561,8 +561,8 @@ test('weekly totals carry what Claude cannot see, and the load is the app\'s fou
 	const weeks = data.weekly_totals as Record<string, unknown>[];
 	assert.equal(weeks.length, 5);
 	const total = weeks.reduce((n, w) => n + (w.distance_m as number), 0);
-	const hidden = weeks.reduce((n, w) => n + (w.claude_cannot_see_m as number), 0);
-	const hiddenCount = weeks.reduce((n, w) => n + (w.claude_cannot_see_activities as number), 0);
+	const hidden = weeks.reduce((n, w) => n + (w.connector_cannot_see_m as number), 0);
+	const hiddenCount = weeks.reduce((n, w) => n + (w.connector_cannot_see_activities as number), 0);
 	assert.equal(total, 15_000);
 	assert.equal(hidden, 5_000);
 	assert.equal(hiddenCount, 1);

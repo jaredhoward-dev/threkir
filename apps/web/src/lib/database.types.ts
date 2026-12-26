@@ -9142,6 +9142,10 @@ export type Database = {
         Returns: boolean
       }
       connector_age_state: { Args: never; Returns: string }
+      connector_request_app_name: {
+        Args: { p_authorization_id: string }
+        Returns: string
+      }
       course_line_survey_source: {
         Args: { p_course_id: string }
         Returns: Json
@@ -10354,6 +10358,7 @@ export type Database = {
           id: string
           is_public_template: boolean
           made_by_claude: boolean
+          made_by_connected_app: boolean
           notes: string
           notes_withheld: boolean
           title: string

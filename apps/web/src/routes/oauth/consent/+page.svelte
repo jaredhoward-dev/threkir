@@ -58,8 +58,8 @@
 	// failed age check reuses it.
 	let loaded: ConsentRequest | null = null;
 	// Null while levels are not switched on for this runner. For an app approved
-	// before, the level every connected app is at, null when they differ: Auth
-	// does not say which one is asking.
+	// before, the level every connected app is at, null when they differ: the
+	// page learns the asking app's name, which others may share, not its id.
 	let level = $state<ConnectorLevel | null>(null);
 
 	function leave(url: string) {
@@ -79,7 +79,11 @@
 		}
 		view = { kind: 'loading' };
 		try {
-			loaded ??= await loadConsentRequest(supabase, authorizationId);
+			loaded ??= await loadConsentRequest(supabase, authorizationId, () =>
+				supabase
+					.rpc('connector_request_app_name', { p_authorization_id: authorizationId })
+					.abortSignal(AbortSignal.timeout(5_000)),
+			);
 			const request = loaded;
 			const age = await connectorAge(() =>
 				supabase.rpc('connector_age_state', undefined, { get: true }),
