@@ -2152,7 +2152,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get onboardingLocationBodyAndroid =>
-      'Threkir toma tu ubicación GPS para registrar una carrera y la sigue pidiendo con la pantalla apagada: una notificación indica que hay un registro en curso. Tu ubicación se queda en este dispositivo mientras no sincronices ni compartas una carrera. La siguiente solicitud concede el acceso mientras usas la app, que es todo lo que puede dar la primera solicitud de Android; con solo ese acceso, Android puede dejar de enviar tu ubicación con la pantalla apagada o mientras estás en otra app. Antes de tu primera carrera, Threkir te ofrece pasar a «Permitir todo el tiempo», que mantiene entonces el seguimiento fiable. Si lo rechazas, las carreras siguen registrando tiempo y pasos, pero sin mapa, distancia ni ritmo.';
+      'Threkir toma tu ubicación GPS para registrar una carrera y la sigue pidiendo con la pantalla apagada: una notificación indica que hay un registro en curso. Tu ubicación se queda en este dispositivo mientras no sincronices ni compartas una carrera. La siguiente solicitud concede el acceso mientras usas la app, que es todo lo que puede dar la primera solicitud de Android; con solo ese acceso, Android puede dejar de enviar tu ubicación con la pantalla apagada o mientras estás en otra app. Antes de tu primera carrera, Threkir te ofrece pasar a «Permitir siempre» (en algunos móviles, «Permitir todo el tiempo»), que mantiene entonces el seguimiento fiable. Si lo rechazas, las carreras siguen registrando tiempo y pasos, pero sin mapa, distancia ni ritmo.';
 
   @override
   String get onboardingLocationBodyIos =>
@@ -3125,7 +3125,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'El seguimiento se pausó mientras no estabas — el tiempo siguió corriendo y no se perdió nada, pero la distancia fuera de pantalla no se contó. Configura la Ubicación en «Permitir todo el tiempo» para seguir registrando en segundo plano.';
+      'El seguimiento se pausó mientras no estabas: el tiempo siguió corriendo y no se perdió nada, pero la distancia fuera de pantalla no se contó. Para seguir en segundo plano, elige «Permitir siempre» (o «Permitir todo el tiempo») en Ubicación.';
 
   @override
   String get runPreciseLocationOff =>
@@ -14408,7 +14408,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runBackgroundLocationNudgeBody =>
-      'Android solo concedió la ubicación mientras la aplicación está abierta. Para una distancia precisa cuando la pantalla está apagada, configura el acceso a la ubicación como «Permitir todo el tiempo» en Ajustes. Puedes empezar de todos modos: la grabación sigue funcionando mientras la aplicación está en pantalla.';
+      'Android solo concedió la ubicación mientras la aplicación está abierta. Para una distancia precisa cuando la pantalla está apagada, configura el acceso a la ubicación como «Permitir siempre» (en algunos móviles, «Permitir todo el tiempo») en Ajustes. Puedes empezar de todos modos: la grabación sigue funcionando mientras la aplicación está en pantalla.';
 
   @override
   String get runBatteryOptHintTitle =>
