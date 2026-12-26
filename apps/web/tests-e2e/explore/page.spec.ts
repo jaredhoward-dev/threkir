@@ -205,6 +205,7 @@ test.describe('Explore on a phone', () => {
 		await expect(page.getByTestId('explore-summary')).toHaveText('Nothing shown', { timeout: 10_000 });
 		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'nothing');
 		await page.getByTestId('explore-reset-layers').click();
+		await expect(page.getByTestId('explore-peek')).toBeFocused();
 		await expect(page).toHaveURL(/\/explore$/);
 		await expect(page.getByTestId('explore-summary')).toHaveText('Routes · Park courses');
 	});

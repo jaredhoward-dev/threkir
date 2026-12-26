@@ -100,7 +100,8 @@
 		onretry?: () => void | Promise<void>;
 		/// The every-layer-off note's button: back to the page's defaults.
 		resetLabel: string;
-		onresetlayers: () => void;
+		/// Returns its navigation, so focus moves on once the layers are back.
+		onresetlayers: () => void | Promise<void>;
 		onlocate: () => void;
 		/// One zoom step: +1 in, -1 out. The buttons are the single-pointer
 		/// way to zoom (WCAG 2.5.7) a mouse or trackpad reader expects.
@@ -220,7 +221,7 @@
 					</button>
 				{/if}
 				{#if ondismissnote}
-					<button type="button" class="close" aria-label={m('modal.close')} onclick={ondismissnote}>
+					<button type="button" class="close" aria-label={m('modal.close')} onclick={handsFocus(ondismissnote, sheetTargets)}>
 						<span class="material-symbols" aria-hidden="true">close</span>
 					</button>
 				{/if}
@@ -235,7 +236,7 @@
 			<div class="state" data-testid="{idPrefix}-nothing">
 				<h2>{m('mapBrowse.nothingShown')}</h2>
 				<p>{m('mapBrowse.nothingHint')}</p>
-				<button type="button" class="btn btn-primary" onclick={onresetlayers} data-testid="{idPrefix}-reset-layers">{resetLabel}</button>
+				<button type="button" class="btn btn-primary" onclick={handsFocus(onresetlayers, sheetTargets)} data-testid="{idPrefix}-reset-layers">{resetLabel}</button>
 			</div>
 		{:else if sheet === 'error'}
 			<div class="state" role="alert" data-testid="{idPrefix}-error">

@@ -32,6 +32,7 @@ test.describe('/recap — a failed run read is not a smaller year', () => {
 			failing = false;
 			await page.getByTestId('recap-load-retry').click();
 			await expect(banner).toHaveCount(0, { timeout: 15_000 });
+			await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 		});
 	}
 
@@ -60,6 +61,7 @@ test.describe('/recap — a failed run read is not a smaller year', () => {
 			failing = false;
 			await card.getByRole('button', { name: 'Retry' }).click();
 			await expect(card).toHaveCount(0);
+			await expect(page.locator('#recap-photos-card')).toBeFocused();
 		} finally {
 			await deleteRun(runId);
 		}

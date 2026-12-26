@@ -145,6 +145,15 @@ test.describe('famous-segment catalogue browse', () => {
 				await expect(page.getByTestId(`segment-card-${longId}`)).toBeVisible();
 			});
 
+			await test.step('Reset in the Filters sheet goes with its press and hands focus to Done', async () => {
+				await page.getByTestId('segment-catalogue-filters-toggle').click();
+				await page.getByTestId('segment-catalogue-region').selectOption(longRegion);
+				await page.getByTestId('segment-catalogue-reset').click();
+				await expect(page.getByTestId('segment-catalogue-reset')).toHaveCount(0);
+				await expect(page.getByTestId('segment-catalogue-filters-done')).toBeFocused();
+				await page.getByTestId('segment-catalogue-filters-done').click();
+			});
+
 			await test.step('a card opens the segment, whose back-link returns to the catalogue', async () => {
 				await expect(page.getByTestId(`segment-card-${shortId}`)).toHaveAttribute('href', `/segments/${shortId}`);
 				await page.getByTestId(`segment-card-${shortId}`).click();

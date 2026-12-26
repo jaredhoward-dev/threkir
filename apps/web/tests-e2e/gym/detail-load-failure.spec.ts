@@ -192,6 +192,7 @@ test.describe('gym detail — a partial read failure is a failure', () => {
 		await banner.getByRole('button', { name: 'Retry' }).click();
 		await expect(banner).toHaveCount(0);
 		await expect(page.locator('.pr-chip').first()).toBeVisible();
+		await expect(page.locator('.exercise-block h2').first()).toBeFocused();
 	});
 
 	test('a guided session says when past sets could not be read, and can still start', async ({ page }) => {

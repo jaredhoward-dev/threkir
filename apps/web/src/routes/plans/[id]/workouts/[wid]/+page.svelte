@@ -29,6 +29,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import type { PlanWorkout } from '#lib/types.ts';
@@ -309,9 +310,10 @@
 			title={t('workoutDetail.loadFailedTitle')}
 			text={t('workoutDetail.loadFailedText')}
 			role="alert"
+			data-testid="workout-load-error"
 		>
 			{#snippet actions()}
-				<button type="button" class="btn btn-primary" onclick={load}>{t('workoutDetail.retry')}</button>
+				<button type="button" class="btn btn-primary" onclick={handsFocus(load, ['[data-testid="workout-load-error"] button', '#main-content h1', '#main-content .empty-state-title'])}>{t('workoutDetail.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	</div>

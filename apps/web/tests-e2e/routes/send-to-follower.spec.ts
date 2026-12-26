@@ -188,6 +188,7 @@ test.describe('/routes/[id] — send to a follower', () => {
 		await expect(dialog.getByRole('button', { name: /Alex Chen/ })).toBeVisible({
 			timeout: 10_000
 		});
+		await expect(dialog.getByTestId('send-route-search')).toBeFocused();
 	});
 
 	test('a refused send says so instead of reporting success', async ({ page }) => {

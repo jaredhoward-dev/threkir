@@ -196,5 +196,9 @@ test.describe('Explore — a failed locate', () => {
 		await expect(note).toHaveText("Couldn't find your location. Try again outdoors or in a moment.", {
 			timeout: 15_000,
 		});
+
+		await page.getByTestId('explore-note').getByRole('button', { name: 'Close' }).click();
+		await expect(note).toHaveCount(0);
+		await expect(page.getByTestId('explore-peek')).toBeFocused();
 	});
 });

@@ -49,5 +49,6 @@ test.describe('/messages — New message', () => {
 
 		await dialog.getByRole('button', { name: 'Retry' }).click();
 		await expect(dialog.getByTestId('new-message-person').first()).toBeVisible({ timeout: 10_000 });
+		await expect(dialog.getByTestId('new-message-search')).toBeFocused();
 	});
 });
