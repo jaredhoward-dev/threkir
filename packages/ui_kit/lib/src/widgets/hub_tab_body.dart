@@ -155,6 +155,7 @@ class HubTitleAction {
         excludeFromSemantics: true,
         child: Semantics(
           container: true,
+          excludeSemantics: true,
           label: tooltip,
           child: SizedBox.square(
             key: actionKey,
