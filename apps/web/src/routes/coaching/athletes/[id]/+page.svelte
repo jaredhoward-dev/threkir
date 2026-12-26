@@ -25,6 +25,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
 	import { isWorkoutSkipped } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
@@ -241,13 +242,13 @@
 	{#if loading}
 		<p class="muted">{m('shell.loading')}</p>
 	{:else if loadError !== null}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="coaching-athlete-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('coaching.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('coaching.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="coaching-athlete-load-error"] button', '#main-content h1'])}>{m('coaching.retry')}</button>
 		</div>
 	{:else if notOnRoster}
 		<div class="card">

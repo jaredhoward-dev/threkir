@@ -18,6 +18,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { goto } from '$app/navigation';
 	import { smartBack } from '#lib/util/smart_back.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	const back = smartBack();
 	const BROWSE_PAGE = 24;
@@ -155,15 +156,15 @@
 	</PageHeader>
 
 	<section>
-		<h2>{m('challenges.myChallenges')}</h2>
+		<h2 id="challenges-mine-heading">{m('challenges.myChallenges')}</h2>
 		{#if mineError !== null}
-			<div class="error-banner" role="alert">
+			<div class="error-banner" role="alert" data-testid="challenges-mine-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>
 					<strong>{m('challenges.loadFailed')}</strong>
 					{#if mineError}<span class="error-detail">{mineError}</span>{/if}
 				</div>
-				<button class="btn btn-outline btn-sm" onclick={loadMine}>{m('plansPage.retry')}</button>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(loadMine, ['[data-testid="challenges-mine-error"] button', '#challenges-mine-heading'])}>{m('plansPage.retry')}</button>
 			</div>
 		{:else if mine === null}
 			<p class="muted">…</p>
@@ -221,19 +222,19 @@
 
 	<section>
 		<div class="browse-head">
-			<h2>{m('challenges.browse')}</h2>
+			<h2 id="challenges-browse-heading">{m('challenges.browse')}</h2>
 			<div class="search">
 				<AppSearchField bind:value={search} label={m('challenges.searchPlaceholder')} />
 			</div>
 		</div>
 		{#if browseError !== null}
-			<div class="error-banner" role="alert">
+			<div class="error-banner" role="alert" data-testid="challenges-browse-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>
 					<strong>{m('challenges.loadFailed')}</strong>
 					{#if browseError}<span class="error-detail">{browseError}</span>{/if}
 				</div>
-				<button class="btn btn-outline btn-sm" onclick={() => loadBrowse(true, search.trim())}>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(() => loadBrowse(true, search.trim()), ['[data-testid="challenges-browse-error"] button', '#challenges-browse-heading'])}>
 					{m('plansPage.retry')}
 				</button>
 			</div>

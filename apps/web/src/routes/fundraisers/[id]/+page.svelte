@@ -20,6 +20,7 @@
 	} from '#lib/core/data.ts';
 	import { fundraisingEnabled } from '#lib/social/fundraising_flag.ts';
 	import { toMinorUnits } from '#lib/format/minor_units.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import type { Fundraiser, FundraiserFeedEntry, FundraiserTotals } from '#lib/types.ts';
 
 	let { data }: { data: { id: string; donated: string | null } } = $props();
@@ -204,12 +205,12 @@
 	{:else if loadFailed}
 		<p class="state load-error" role="alert" data-testid="fundraiser-load-error">
 			{m('fundraiser.loadFailed')}
-			<button type="button" class="btn btn-secondary" onclick={() => void load()}>
+			<button type="button" class="btn btn-secondary" onclick={handsFocus(load, ['[data-testid="fundraiser-load-error"] button', '.fundraiser-page h1', '[data-testid="fundraiser-not-found"]'])}>
 				{m('fundraiser.retry')}
 			</button>
 		</p>
 	{:else if !fundraiser}
-		<p class="state">{m('fundraiser.notFound')}</p>
+		<p class="state" data-testid="fundraiser-not-found">{m('fundraiser.notFound')}</p>
 	{:else}
 		{#if justDonated}
 			<div class="thanks card" role="status" data-testid="donation-thanks">
@@ -255,7 +256,7 @@
 			{#if totalsFailed}
 				<p class="panel-error" role="alert" data-testid="fundraiser-totals-error">
 					{m('fundraiser.totalsFailed')}
-					<button type="button" class="btn btn-secondary" onclick={() => void refreshTotals()}>
+					<button type="button" class="btn btn-secondary" onclick={handsFocus(refreshTotals, ['[data-testid="fundraiser-totals-error"] button', '.thermometer-card [role="progressbar"]'])}>
 						{m('fundraiser.retry')}
 					</button>
 				</p>
@@ -288,11 +289,11 @@
 		{/if}
 
 		<section class="card feed-card">
-			<h2>{m('fundraiser.feedTitle')}</h2>
+			<h2 id="fundraiser-feed-heading">{m('fundraiser.feedTitle')}</h2>
 			{#if feedFailed}
 				<p class="panel-error" role="alert" data-testid="fundraiser-feed-error">
 					{m('fundraiser.feedFailed')}
-					<button type="button" class="btn btn-secondary" onclick={() => void refreshFeed()}>
+					<button type="button" class="btn btn-secondary" onclick={handsFocus(refreshFeed, ['[data-testid="fundraiser-feed-error"] button', '#fundraiser-feed-heading'])}>
 						{m('fundraiser.retry')}
 					</button>
 				</p>

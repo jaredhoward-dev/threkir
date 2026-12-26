@@ -51,6 +51,7 @@
 	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import {
 		finishMethodBadge,
 		groupResultsByCourse,
@@ -821,7 +822,7 @@
 <div class="page">
 	<header class="hero">
 		<p class="kicker">{m('liveEvent.kicker')}</p>
-		<h1>{event?.title ?? m('liveEvent.heroFallback')}</h1>
+		<h1 id="live-event-title">{event?.title ?? m('liveEvent.heroFallback')}</h1>
 		<HelpLink route="/live/event/[id]/[instance]" />
 		<div class="status-row">
 			<span class="status-dot status-{race?.status ?? 'idle'}"></span>
@@ -837,13 +838,13 @@
 	{#if loading}
 		<p class="muted">{m('shell.loading')}</p>
 	{:else if loadError !== null}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="live-event-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('liveEvent.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('liveEvent.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="live-event-load-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
 		</div>
 	{:else}
 		<div class="layout">

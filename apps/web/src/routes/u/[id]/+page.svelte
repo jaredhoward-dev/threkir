@@ -9,6 +9,7 @@
 	import { formatDuration, formatRelativeTime, activeFormatLocale } from '#lib/format/time.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { ACTIVITY_TYPE_ICONS } from '#lib/runs/activity_type.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
 	import { goto } from '$app/navigation';
@@ -193,11 +194,20 @@
 	];
 	let followsAnyone = $derived(following.length > 0);
 
-	function load() {
-		loadSummary();
+	// The sections have no heading of their own; the selected tab names the one
+	// a Retry brought back.
+	const SECTION_FOCUS = [
+		'[data-testid="profile-section-error"] button',
+		'[data-testid="profile-tabs"] [aria-selected="true"]',
+	];
+
+	// Resolves with the summary alone: it is what the page's Retry waits on.
+	function load(): Promise<void> {
+		const summary = loadSummary();
 		loadRuns();
 		loadFollowers();
 		loadFollowing();
+		return summary;
 	}
 
 	// The header summary is the only fetch that gates the page — nothing renders
@@ -660,14 +670,14 @@
 	<link rel="canonical" href={canonicalUrl} />
 </svelte:head>
 
-{#snippet sectionError(detail: string, retry: () => void)}
-	<div class="error-banner" role="alert">
+{#snippet sectionError(detail: string, retry: () => Promise<void>)}
+	<div class="error-banner" role="alert" data-testid="profile-section-error">
 		<span class="material-symbols" aria-hidden="true">error</span>
 		<div>
 			<strong>{m('profile.sectionLoadError')}</strong>
 			{#if detail}<span class="error-detail">{detail}</span>{/if}
 		</div>
-		<button class="btn btn-outline" onclick={retry}>{m('profile.retry')}</button>
+		<button class="btn btn-outline" onclick={handsFocus(retry, SECTION_FOCUS)}>{m('profile.retry')}</button>
 	</div>
 {/snippet}
 
@@ -696,13 +706,13 @@
 		</div>
 		<p class="visually-hidden" role="status">{m('profile.loadingProfile')}</p>
 	{:else if loadError !== null}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="profile-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('profile.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('profile.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="profile-load-error"] button', '#main-content h1', '#main-content .empty-state-title'])}>{m('profile.retry')}</button>
 		</div>
 	{:else if !profile}
 		<EmptyState icon="person_off" title={m('profile.notFoundTitle')} text={m('profile.notFoundText')}>
@@ -832,7 +842,7 @@
 
 		<!-- tabindex=-1: keydown bubbles here from the focused tab; the tabs
 		     carry the roving tabindex. Satisfies a11y_interactive_supports_focus. -->
-		<div class="tabs" role="tablist" aria-label={m('profile.sectionsLabel')} tabindex={-1} onkeydown={handleTablistKeydown}>
+		<div class="tabs" data-testid="profile-tabs" role="tablist" aria-label={m('profile.sectionsLabel')} tabindex={-1} onkeydown={handleTablistKeydown}>
 			<button
 				role="tab"
 				class="tab"
@@ -977,13 +987,13 @@
 			{/if}
 		{:else if tab === 'achievements'}
 			{#if badgesError !== null}
-				<div class="error-banner" role="alert">
+				<div class="error-banner" role="alert" data-testid="profile-section-error">
 					<span class="material-symbols" aria-hidden="true">error</span>
 					<div>
 						<strong>{m('badges.loadFailed')}</strong>
 						{#if badgesError}<span class="error-detail">{badgesError}</span>{/if}
 					</div>
-					<button class="btn btn-outline" onclick={loadBadges}>{m('profile.retry')}</button>
+					<button class="btn btn-outline" onclick={handsFocus(loadBadges, SECTION_FOCUS)}>{m('profile.retry')}</button>
 				</div>
 			{:else}
 				<BadgeGrid
@@ -1186,7 +1196,7 @@
 							<button
 								class="btn btn-primary"
 								type="button"
-								onclick={() => (activityFilter = 'all')}
+								onclick={handsFocus(() => (activityFilter = 'all'), '.activity-group [aria-pressed="true"]')}
 							>
 								{m('profile.clearFilters')}
 							</button>

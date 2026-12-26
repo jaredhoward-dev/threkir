@@ -172,6 +172,7 @@ test.describe('park collections: Parks near a place (web)', () => {
 		down = false;
 		await near.getByTestId('collections-near-place-retry').click();
 		await expect(near.getByTestId('collections-near-place-suggestion')).toContainText('Parks near Zzyzxville, Alaska');
+		await expect(near.getByTestId('collections-near-place-results')).toBeFocused();
 	});
 
 	test('Use my location failing after a pick drops the picked place, so the alert stands alone', async ({ page, mockRoute }) => {
