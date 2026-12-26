@@ -948,21 +948,6 @@ func (c *SupabaseClient) GetIntegrationTokens(ctx context.Context, userID, provi
 	return &rows[0], nil
 }
 
-// SetIntegrationTokens round-trips a refreshed pair through Vault via
-// the `set_integration_tokens` RPC. The function also updates
-// `integrations.token_expiry` + `updated_at` so the next sweep skips
-// this user.
-func (c *SupabaseClient) SetIntegrationTokens(ctx context.Context, userID, provider, accessToken, refreshToken string, tokenExpiry time.Time) error {
-	params := map[string]any{
-		"p_user_id":       userID,
-		"p_provider":      provider,
-		"p_access_token":  accessToken,
-		"p_refresh_token": refreshToken,
-		"p_token_expiry":  tokenExpiry.UTC().Format(time.RFC3339),
-	}
-	return c.rpc(ctx, "set_integration_tokens", params, nil)
-}
-
 // DisconnectDeauthorizedAthlete calls the `disconnect_deauthorized_athlete`
 // RPC (migration 20280401100000, decisions § 3183). A worker released before
 // that migration is applied gets a 404, which is made retryable: the job

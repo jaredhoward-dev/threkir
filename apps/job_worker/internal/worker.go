@@ -37,7 +37,6 @@ type Backend interface {
 	// that replaces apps/backend/supabase/functions/refresh-tokens.
 	FetchExpiringStravaIntegrations(ctx context.Context, within time.Duration) ([]IntegrationRow, error)
 	GetIntegrationTokens(ctx context.Context, userID, provider string) (*TokenPair, error)
-	SetIntegrationTokens(ctx context.Context, userID, provider, accessToken, refreshToken string, tokenExpiry time.Time) error
 	// SetIntegrationTokensCAS is the compare-and-set variant used by
 	// the refresh path to avoid races between cron + on-demand
 	// refresh + webhook refresh. Returns `applied = true` when the

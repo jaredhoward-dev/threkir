@@ -474,6 +474,33 @@ func TestStravaEvent_ProactiveRefreshOnExpiringToken(t *testing.T) {
 	}
 }
 
+func TestStravaEvent_ASlowRefreshNeverReplacesANewerPair(t *testing.T) {
+	be := newFakeBackend()
+	be.integrationByAthlete[200] = "user-A"
+	soon := time.Now().Add(2 * time.Minute)
+	be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-old", RefreshToken: "rt-A", TokenExpiry: &soon}
+	st := &fakeStrava{
+		byToken: map[string]StravaTokenResponse{
+			"rt-A": {AccessToken: "at-slow", RefreshToken: "rt-slow", ExpiresAt: time.Now().Add(6 * time.Hour).Unix()},
+		},
+		byActivity: map[int64]StravaActivityResult{100: {Status: StravaFetchNotFound}},
+	}
+	st.refreshHook = func() {
+		be.mu.Lock()
+		defer be.mu.Unlock()
+		be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-newer", RefreshToken: "rt-newer"}
+	}
+	w := newStravaWorker(be, st)
+	if err := w.processStravaEvent(context.Background(), &StravaEventPayload{
+		ObjectType: "activity", AspectType: "create", ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.calls) != 1 || be.tokensByUser["user-A"].RefreshToken != "rt-newer" {
+		t.Errorf("after %d refreshes the stored pair is %+v, want the newer one", len(st.calls), be.tokensByUser["user-A"])
+	}
+}
+
 func TestBuildTrackFromStreams_HappyPathWithHr(t *testing.T) {
 	streams := map[string]StravaStream{
 		"latlng":    {Data: []json.RawMessage{json.RawMessage(`[51.5,-0.1]`), json.RawMessage(`[51.6,-0.2]`)}},
