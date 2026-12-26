@@ -11,8 +11,10 @@
 --   4. Expired, reused and refused requests change nothing.
 --   5. What may be asked: another runner's run, a deleted run, values the
 --      forms refuse, the switch and the level.
+--   6. A run sent to Recently deleted drops its waiting and its applied
+--      request, and a restore brings back the run without them.
 begin;
-select plan(45);
+select plan(55);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('7d000000-0000-4000-8000-0000000000' || k)::uuid, 'authenticated', 'authenticated', k || '@runasks.local', '', now(), now()
@@ -214,6 +216,27 @@ select alike(pg_temp.app_error(pg_temp.edit('0301', '{"is_dnf": true}')), 'MCPF1
 update private.connector_app_levels set level = 'edit' where user_id = pg_temp.id('00a1');
 update private.feature_flags set enabled = false where name = 'mcp_own_data_write';
 select alike(pg_temp.app_error(pg_temp.edit('0301', '{"is_dnf": true}')), 'MCPF1 %', 'and so is every app with the switch off');
+
+-- ── 6. Recently deleted and back ──
+insert into private.feature_flags (name, enabled)
+select f, true from unnest(array['mcp_own_data_write', 'recently_deleted', 'recently_deleted_runs']) f
+  on conflict (name) do update set enabled = true, testers = false;
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata)
+values (pg_temp.id('0305'), pg_temp.id('00a1'), now() - interval '8 days', 6000, 2000, 'app', '{"title": "Before"}');
+insert into t select 'trash-applied', pg_temp.app(pg_temp.edit('0305', '{"title": "Approved"}'));
+select is(pg_temp.answer((select v from t where k = 'trash-applied')), 'applied', 'one request on a run is approved');
+insert into t select 'trash-waiting', pg_temp.app(pg_temp.edit('0305', '{"title": "Not answered"}'));
+select is((select array_agg(status order by status) from change_requests where item_id = pg_temp.id('0305')), array['applied', 'waiting'],
+  'and another waits beside it');
+insert into t select 'trash-run', pg_temp.run('0305');
+select is(pg_temp.runner(format('move_to_trash(%L, %L)', 'run', pg_temp.id('0305'))) #>> '{}', 'moved', 'the run goes to Recently deleted');
+select is((select count(*)::int from change_requests where item_id = pg_temp.id('0305')), 0, 'which drops both requests');
+select is(pg_temp.runner(format('restore_deleted_item(%L, %L)', 'run', pg_temp.id('0305'))) #>> '{}', 'restored', 'the runner restores it');
+select is(pg_temp.run('0305'), (select v from t where k = 'trash-run'), 'and the run is back as it was, with the approved title');
+select is((select count(*)::int from change_requests where item_id = pg_temp.id('0305')), 0, 'without either request');
+select is(pg_temp.answer((select v from t where k = 'trash-waiting')), 'not_found', 'the one that waited cannot be approved any more');
+select is(pg_temp.undo((select v from t where k = 'trash-applied')), 'not_found', 'nor the approved one undone');
+select is(pg_temp.run('0305') -> 'metadata' ->> 'title', 'Approved', 'and neither answer touched the run');
 
 select * from finish();
 rollback;
