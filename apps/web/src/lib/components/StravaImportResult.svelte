@@ -8,6 +8,7 @@
 	import type { ImportFailureLog } from '#lib/integrations/import_failures.ts';
 	import HealthConsentNotice from './HealthConsentNotice.svelte';
 	import ImportFailureReport from './ImportFailureReport.svelte';
+	import ImportMapNotes from './ImportMapNotes.svelte';
 	import RunsInTrashNote from './RunsInTrashNote.svelte';
 
 	interface Props {
@@ -18,7 +19,6 @@
 	const { result, ondismiss }: Props = $props();
 
 	const leftOut = $derived(STRAVA_LEFT_OUT_KINDS.filter((k) => (result.leftOut[k] ?? 0) > 0));
-	const missingMaps = $derived(logged(result.missingMaps));
 	const missingPhotos = $derived(logged(result.missingPhotos));
 
 	function logged(log: ImportFailureLog): number {
@@ -33,28 +33,6 @@
 		});
 	}
 </script>
-
-{#snippet mapless(log: ImportFailureLog, message: MessageKey, name: string)}
-	{#if logged(log) > 0}
-		<p class="owed" data-testid="strava-import-{name}">{m(message, { count: logged(log) })}</p>
-		<details data-testid="strava-import-{name}-list">
-			<summary>{m('settingsIntegrations.stravaResultUnreadableMapsShow')}</summary>
-			<ul class="items">
-				{#each log.items as run, i (i)}
-					<li>
-						<span class="item-name">{run.name}</span>
-						<span class="note">{run.startedAt ? day(run.startedAt) : m('importFailures.noDate')}</span>
-					</li>
-				{/each}
-			</ul>
-			{#if log.truncated > 0}
-				<p class="note">
-					{m('settingsIntegrations.stravaResultUnreadableMapsMore', { count: log.truncated })}
-				</p>
-			{/if}
-		</details>
-	{/if}
-{/snippet}
 
 <section class="import-result" data-testid="strava-import-result">
 	<h3 role="status">{m('settingsIntegrations.stravaResultTitle')}</h3>
@@ -99,13 +77,7 @@
 		</p>
 	{/if}
 	<RunsInTrashNote count={result.trashed} />
-	{#if missingMaps > 0}
-		<p class="owed" data-testid="strava-import-missing-maps">
-			{m('settingsIntegrations.stravaResultMissingMaps', { count: missingMaps })}
-		</p>
-	{/if}
-	{@render mapless(result.unreadableMaps, 'settingsIntegrations.stravaResultUnreadableMaps', 'unreadable-maps')}
-	{@render mapless(result.tooLargeMaps, 'settingsIntegrations.stravaResultTooLargeMaps', 'too-large-maps')}
+	<ImportMapNotes report={result} unreadable={result.unreadableMaps} testid="strava-import" />
 	{#if missingPhotos > 0}
 		<p class="owed">{m('settingsIntegrations.stravaResultMissingPhotos', { count: missingPhotos })}</p>
 	{/if}
@@ -178,28 +150,6 @@
 	.owed {
 		color: var(--color-warning-text);
 		font-weight: 600;
-	}
-	summary {
-		cursor: pointer;
-		color: var(--color-text-secondary);
-	}
-	.items {
-		max-height: 18rem;
-		overflow-y: auto;
-		margin: var(--space-xs) 0 0;
-		padding: 0;
-		list-style: none;
-	}
-	.items li {
-		display: flex;
-		flex-direction: column;
-		gap: 0.1rem;
-		padding: 0.4rem 0;
-		border-top: 1px solid var(--color-border);
-	}
-	.item-name {
-		font-weight: 500;
-		overflow-wrap: anywhere;
 	}
 	.actions {
 		display: flex;

@@ -28,7 +28,7 @@ import {
 } from './garmin-fit';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
-import { TrackTooLargeError } from '../core/run_track_attach';
+import { recordMapNotStored } from './import_maps';
 import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
 import { isImportDuplicate, type RunIdentity } from './garmin_dedupe';
@@ -432,15 +432,6 @@ async function importOne(
 		}
 	}
 	await uploadPhotos(store, archive, saved.id, photos.kept, entry, progress);
-}
-
-function recordMapNotStored(
-	progress: StravaZipProgress,
-	entry: { name: string; startedAt: string | null },
-	err: unknown,
-): void {
-	const log = err instanceof TrackTooLargeError ? progress.tooLargeMaps : progress.missingMaps;
-	recordImportFailure(log, entry, err);
 }
 
 /// A run already here under its Strava id, given what an earlier import or a
