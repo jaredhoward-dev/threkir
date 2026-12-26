@@ -2621,7 +2621,7 @@ export const messages = {
 	"settingsIntegrations.disconnectFailed": "No se pudo desconectar: {error}",
 	"settingsIntegrations.stravaErrDisconnectUnfinished": "Strava sigue conectado aquí. Intenta desconectarlo de nuevo.",
 	"settingsIntegrations.stravaGrantTitle": "Revisa tu cuenta de Strava",
-	"settingsIntegrations.stravaGrantBody": "Strava está desconectado aquí y ya no se sincroniza, pero Strava no confirmó que retirara nuestro acceso. Es posible que Threkir siga apareciendo en tu cuenta de Strava. Para quitarlo, abre strava.com/settings/apps y revoca el acceso de Threkir.",
+	"settingsIntegrations.stravaGrantBody": "Strava está desconectado aquí y ya no se sincroniza, pero Strava no confirmó haber retirado nuestro acceso. Es posible que Threkir siga apareciendo en tu cuenta de Strava. Para quitarlo, abre strava.com/settings/apps y revoca el acceso de Threkir.",
 	"settingsIntegrations.stravaGrantOpen": "Abrir Strava",
 	"settingsIntegrations.stravaImportResume": "Si se detiene a medias, elige de nuevo el mismo archivo y seguirá desde ahí.",
 	"settingsIntegrations.stravaResultTitle": "Importación de Strava terminada",

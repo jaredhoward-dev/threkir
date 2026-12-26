@@ -2718,7 +2718,7 @@
   "integrationsStravaBrowserHint": "Schließe die Strava-Anmeldung in deinem Browser ab, kehre dann hierher zurück und ziehe zum Aktualisieren.",
   "integrationsStravaCancelled": "Strava-Anmeldung abgebrochen.",
   "integrationsStravaSignInFailed": "Strava-Anmeldung fehlgeschlagen: {error}",
-  "integrationsStravaCsrfMismatch": "Die Strava-Anmeldung konnte nicht überprüft werden. Versuche erneut, dich zu verbinden.",
+  "integrationsStravaCsrfMismatch": "Die Strava-Anmeldung konnte nicht überprüft werden. Versuche, Strava erneut zu verbinden.",
   "integrationsStravaConnectFailed": "Strava-Verbindung fehlgeschlagen: {error}",
   "integrationsStravaErrNotConfigured": "Strava ist auf diesem Server noch nicht eingerichtet.",
   "integrationsStravaErrMissingScope": "Strava hat nicht alle deine Aktivitäten freigegeben. Verbinde dich erneut und lass alle Berechtigungen angehakt.",

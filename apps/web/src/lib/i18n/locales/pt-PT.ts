@@ -7708,7 +7708,7 @@ export const messages = {
 	"admin.parkAlerts.activity.heldTitle": "Teriam sido reabertos",
 	"admin.parkAlerts.activity.heldHint": "Registados com a reabertura automática desativada. Nenhum processo reabriu estes percursos.",
 	"admin.parkAlerts.activity.wouldCloseTitle": "Teriam sido fechados",
-	"admin.parkAlerts.activity.wouldCloseHint": "Registados com o encerramento automático desativado. Nenhum processo fechou estes percursos, e cada alerta continua a aguardar revisão, a menos que alguém já o tenha processado.",
+	"admin.parkAlerts.activity.wouldCloseHint": "Registados com o encerramento automático desativado. Nenhum processo fechou estes percursos, e cada alerta continua a aguardar análise, a menos que alguém já o tenha processado.",
 	"admin.parkAlerts.activity.wouldCloseReason": "O alerta fecha por inteiro o trilho {trail}, por onde este percurso passa.",
 	"admin.parkAlerts.activity.wouldCloseReasonNoTrail": "O alerta fecha por inteiro um trilho por onde este percurso passa.",
 	"admin.parkAlerts.activity.changesTitle": "Fechados e reabertos",
