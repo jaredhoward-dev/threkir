@@ -15,6 +15,7 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
@@ -41,6 +42,8 @@
 	let note = $state('');
 	let busy = $state(false);
 	let confirmWithdraw = $state(false);
+	// An answer takes the buttons away and changes this line.
+	let statusEl = $state<HTMLElement>();
 
 	const totalLines = $derived(lines.workouts.length + lines.weeks.length);
 	const keptLines = $derived(totalLines - excluded.size);
@@ -101,18 +104,20 @@
 		}
 	}
 
-	function approve(): void {
+	async function approve(): Promise<void> {
+		if (busy) return;
 		const partial = excluded.size > 0;
 		const workoutIds = partial ? lines.workouts.map((l) => l.workoutId).filter((id) => !excluded.has(id)) : null;
 		const weekIds = partial ? lines.weeks.map((l) => l.weekId).filter((id) => !excluded.has(id)) : null;
-		void run(
+		await run(
 			() => decidePlanChange(request.id, true, todayISO(), workoutIds, weekIds, note.trim() || null),
 			m('planChange.approvedToast'),
 		);
 	}
 
-	function decline(): void {
-		void run(
+	async function decline(): Promise<void> {
+		if (busy) return;
+		await run(
 			() => decidePlanChange(request.id, false, todayISO(), null, null, note.trim() || null),
 			m('planChange.declinedToast'),
 		);
@@ -123,8 +128,9 @@
 		return run(() => withdrawPlanChange(request.id), m('planChange.withdrawnToast'));
 	}
 
-	function applyMyself(): void {
-		void run(() => applyPlanChangeMyself(request.id, todayISO()), m('planChange.appliedToast'));
+	async function applyMyself(): Promise<void> {
+		if (busy) return;
+		await run(() => applyPlanChangeMyself(request.id, todayISO()), m('planChange.appliedToast'));
 	}
 </script>
 
@@ -139,7 +145,7 @@
 		<span class="material-symbols" aria-hidden="true">tune</span>
 		{m('planChange.title')}
 	</p>
-	<p class="status" data-testid="plan-change-status">{statusLabel()}</p>
+	<p class="status" bind:this={statusEl} data-testid="plan-change-status">{statusLabel()}</p>
 
 	<ul class="diff">
 		{#each lines.workouts as l (l.workoutId)}
@@ -199,14 +205,15 @@
 			></textarea>
 		</label>
 		<div class="actions">
-			<button type="button" class="btn btn-secondary btn-sm" onclick={decline} disabled={busy} data-testid="plan-change-decline">
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(decline, () => statusEl)} aria-disabled={busy} data-testid="plan-change-decline">
 				{m('planChange.decline')}
 			</button>
 			<button
 				type="button"
 				class="btn btn-primary btn-sm"
-				onclick={approve}
-				disabled={busy || keptLines === 0}
+				onclick={handsFocus(approve, () => statusEl)}
+				disabled={keptLines === 0}
+				aria-disabled={busy}
 				aria-busy={busy}
 				data-testid="plan-change-approve"
 			>
@@ -219,8 +226,8 @@
 			<button
 				type="button"
 				class="btn btn-secondary btn-sm"
-				onclick={() => (confirmWithdraw = true)}
-				disabled={busy}
+				onclick={() => (busy ? undefined : (confirmWithdraw = true))}
+				aria-disabled={busy}
 				data-testid="plan-change-withdraw"
 			>
 				{m('planChange.withdraw')}
@@ -228,8 +235,8 @@
 			<button
 				type="button"
 				class="btn btn-outline btn-sm"
-				onclick={applyMyself}
-				disabled={busy}
+				onclick={handsFocus(applyMyself, () => statusEl)}
+				aria-disabled={busy}
 				aria-busy={busy}
 				data-testid="plan-change-apply-myself"
 			>
@@ -249,6 +256,7 @@
 	cancelLabel={m('planChange.keep')}
 	onconfirm={withdraw}
 	oncancel={() => (confirmWithdraw = false)}
+	returnFocus={() => statusEl}
 />
 
 <style>

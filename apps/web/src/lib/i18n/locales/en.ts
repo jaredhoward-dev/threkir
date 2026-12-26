@@ -6215,6 +6215,7 @@ export const en = {
 	"runGearChips.saving": "Saving…",
 	"runGearChips.save": "Save",
 	"runMap.regionLabel": "Run map",
+	"runMap.pickerLabel": "Map to choose a point",
 	"runMap.stop": "Stop",
 	"runMap.replay": "Replay",
 	"runMap.paceColours": "Pace colours",

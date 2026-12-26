@@ -51,7 +51,7 @@
 	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { handsFocus, handsFocusToMap } from '#lib/util/focus_handoff.ts';
 	import {
 		finishMethodBadge,
 		groupResultsByCourse,
@@ -885,7 +885,7 @@
 				{#if pings.length > 0}
 					{#if mapConsented}
 						<div class="map-card">
-							<div bind:this={mapContainer} class="race-map"></div>
+							<div bind:this={mapContainer} class="race-map" role="region" aria-label={m('runMap.regionLabel')}></div>
 							<MapControlStack
 								idPrefix="live-event"
 								onzoom={zoomBy}
@@ -907,7 +907,7 @@
 								<p>
 									{m('liveEvent.mapConsentPrefix')}<strong>MapTiler</strong>{m('liveEvent.mapConsentMiddle')}<strong>{m('liveEvent.loadMap')}</strong>{m('liveEvent.mapConsentSuffix')}<a href="/cookie-notice">{m('liveEvent.cookieNoticeLink')}</a>.
 								</p>
-								<button type="button" class="btn btn-primary" onclick={loadMapNow}>
+								<button type="button" class="btn btn-primary" onclick={handsFocusToMap(loadMapNow, () => mapContainer)}>
 									{m('liveEvent.loadMap')}
 								</button>
 							</div>

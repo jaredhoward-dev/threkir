@@ -6197,6 +6197,7 @@ export const messages = {
 	"runGearChips.saving": "Wird gespeichert…",
 	"runGearChips.save": "Speichern",
 	"runMap.regionLabel": "Laufkarte",
+	"runMap.pickerLabel": "Karte zum Auswählen eines Punkts",
 	"runMap.stop": "Stopp",
 	"runMap.replay": "Wiederholen",
 	"runMap.paceColours": "Tempofarben",

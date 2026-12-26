@@ -334,7 +334,7 @@ test('MapTiler tile fetches on anon public pages are gated on consent', () => {
 	);
 	assert.match(
 		liveSrc,
-		/onclick={loadMapNow}/,
+		/onclick={handsFocusToMap\(loadMapNow, /,
 		'/live/[id] must offer a "Load map" button that flips mapConsented.',
 	);
 
