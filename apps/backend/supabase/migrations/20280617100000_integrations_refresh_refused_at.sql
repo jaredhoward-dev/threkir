@@ -13,9 +13,12 @@
 -- second by name because the first replaced it. The sweep then stamped
 -- `disconnected_at` on a healthy link. The function locks the row, as both
 -- setters do, and writes only when the stored refresh token is the refused one.
--- It takes the token in the request body, as set_integration_tokens_cas does.
+-- The refusal can also arrive first, while the stored token is still the
+-- refused one, and then the link is ended. set_integration_tokens_cas therefore
+-- takes back an `invalid_grant` end when it stores the pair that won.
 --
--- It leaves `updated_at` alone: that says when tokens were last stored, and
+-- record_integration_refresh_refusal() takes the token in the request body, as
+-- set_integration_tokens_cas does. It leaves `updated_at` alone: that says when tokens were last stored, and
 -- disconnect_deauthorized_athlete() (§ 3183) judges a link by it.
 --
 -- Both setters are otherwise unchanged: set_integration_tokens is
@@ -192,6 +195,23 @@ begin
         refresh_refused_at = null,
         updated_at = now()
     where user_id = p_user_id and provider = p_provider;
+
+  -- A refresh of this same token that lost the race may have been refused, and
+  -- have ended the link, before this pair was stored. The pair proves the grant
+  -- alive. An end for any other reason stands, and so does this one when
+  -- another account holds the athlete live by now
+  -- (integrations_live_external_id_uniq); the tokens are stored either way.
+  begin
+    update integrations
+      set disconnected_at = null,
+          disconnected_reason = null
+      where user_id = p_user_id
+        and provider = p_provider
+        and disconnected_at is not null
+        and disconnected_reason = 'invalid_grant';
+  exception when unique_violation then
+    null;
+  end;
   return true;
 end;
 $$;
