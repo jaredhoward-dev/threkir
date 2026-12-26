@@ -63,6 +63,55 @@ test.describe('admin queues: a failed read', () => {
 		await expect(page.getByTestId('club-verification-empty')).toBeVisible({ timeout: 15_000 });
 	});
 
+	test("club verification: the last tab's requests leave before the next tab's are read", async ({ page, mockRoute }) => {
+		const row = (view: string) => ({
+			request_id: view === 'pending' ? '00000000-0000-4000-8000-000000000001' : null,
+			club_id: `00000000-0000-4000-8000-00000000000${view === 'pending' ? 2 : 3}`,
+			club_name: `Mock ${view} club`,
+			club_slug: `mock-${view}-club`,
+			club_website_url: null,
+			club_is_verified: view === 'verified',
+			club_is_public: true,
+			member_count: 4,
+			owner_name: 'Mock Owner',
+			organisation: null,
+			domain: null,
+			note: null,
+			status: view === 'pending' ? 'pending' : null,
+			proof_method: null,
+			proof_verified_at: null,
+			proof_detail: null,
+			last_checked_at: null,
+			check_failures: 0,
+			decision_reason: null,
+			close_reason: null,
+			created_at: null,
+			decided_at: null,
+			closed_at: null,
+		});
+		let release!: () => void;
+		const held = new Promise<void>((r) => (release = r));
+		await mockRoute(page, '**/rest/v1/rpc/club_verification_queue*', async (route) => {
+			const view = new URL(route.request().url()).searchParams.get('p_view') ?? '';
+			if (view === 'verified') await held;
+			await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([row(view)]) });
+		});
+		await page.goto('/admin/club-verification');
+		const rows = page.getByTestId('club-verification-row');
+		await expect(rows).toHaveAttribute('data-club', 'mock-pending-club', { timeout: 15_000 });
+
+		// A pending request under Verified was offered Remove badge.
+		await page.getByTestId('club-verification-tab-verified').click();
+		await expect(page.getByTestId('club-verification-tab-verified')).toHaveAttribute('aria-pressed', 'true');
+		await expect(rows).toHaveCount(0);
+		await expect(page.getByTestId('club-verification-revoke')).toHaveCount(0);
+		await expect(page.getByTestId('club-verification-empty')).toHaveCount(0);
+
+		release();
+		await expect(rows).toHaveAttribute('data-club', 'mock-verified-club', { timeout: 15_000 });
+		await expect(rows.getByTestId('club-verification-revoke')).toBeVisible();
+	});
+
 	test('park job activity: Retry reads the period again and lands on it', async ({ page, mockRoute }) => {
 		let fail = true;
 		await mockRoute(page, '**/rest/v1/rpc/admin_park_alert_activity*', (route) =>

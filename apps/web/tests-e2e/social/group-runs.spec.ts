@@ -246,6 +246,44 @@ test.describe.serial('posting a group run without a club', () => {
 		}
 	});
 
+	test('dropping out keeps the page up when the read after it fails', async ({ browser, mockRoute }) => {
+		const ctx = await contextFor(browser, stranger);
+		const page = await ctx.newPage();
+		try {
+			let fail = false;
+			let refused = 0;
+			await mockRoute(
+				page,
+				(url) => url.pathname.endsWith('/rest/v1/events'),
+				async (route) => {
+					if (!fail) return route.continue();
+					refused++;
+					await route.fulfill({ status: 400, contentType: 'application/json', body: '{"message":"boom"}' });
+				},
+			);
+			await page.goto(`/events/${eventId}`);
+			const going = page.getByTestId('group-run-going');
+			await expect(going).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+
+			// The run is read, and since that says nothing, asked for once more.
+			fail = true;
+			await going.click();
+			await expect.poll(() => refused).toBe(2);
+			await expect(going).toHaveAttribute('aria-disabled', 'false');
+			await expect(page.getByTestId('group-run-heading')).toHaveText(`${title} edited`);
+			await expect(page.getByRole('heading', { name: 'Event not found' })).toHaveCount(0);
+
+			// The drop-out itself landed; going again leaves the run as it was.
+			fail = false;
+			await page.reload();
+			await expect(going).toHaveAttribute('aria-pressed', 'false', { timeout: 15_000 });
+			await going.click();
+			await expect(going).toHaveAttribute('aria-pressed', 'true');
+		} finally {
+			await ctx.close();
+		}
+	});
+
 	test('the run\'s share page asks not to be indexed while it is unverified', async ({ browser }) => {
 		const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 		const page = await ctx.newPage();

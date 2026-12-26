@@ -435,6 +435,7 @@ test.describe('/settings/account', () => {
 			await expect(pending).toContainText(next);
 			await expect(pending).toContainText(USER_A.email);
 			await expect(page.getByTestId('new-email-input')).toHaveCount(0);
+			await expect(page.getByTestId('change-email')).toBeFocused();
 			// The stub is the only thing standing between this case and a
 			// real address change on the shared fixture user, and a route
 			// pattern that stops matching says nothing at all. Assert it

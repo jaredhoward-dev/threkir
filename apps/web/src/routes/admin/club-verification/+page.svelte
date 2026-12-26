@@ -104,7 +104,10 @@
 	}
 
 	async function selectView(next: ClubVerificationQueueView) {
+		// The rows and their actions are drawn by the selected tab, so the last
+		// tab's rows go before its replacement is read.
 		view = next;
+		rows = null;
 		await load();
 	}
 

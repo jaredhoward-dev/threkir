@@ -188,6 +188,55 @@ test.describe('run detail park course activity fix', () => {
 		await expect(page.getByTestId('run-park-course-chip')).toContainText(courseName);
 	});
 
+	test('after 20 checks with no re-score the times are read once more and the checks stop', async ({ page, mockRoute }) => {
+		test.setTimeout(90_000);
+		let stampReads = 0;
+		await mockRoute(page, '**/rest/v1/global_segment_efforts?select=id%2Cserver_matched_at*', async (route) => {
+			await route.fallback();
+			stampReads++;
+		});
+		// Every times read answers what the first did, so the note stays and only
+		// the cap can end the checks.
+		let timesReads = 0;
+		let firstTimes: string | null = null;
+		await mockRoute(page, '**/rest/v1/rpc/run_park_course_times*', async (route) => {
+			firstTimes ??= await (await route.fetch()).text();
+			await route.fulfill({ status: 200, contentType: 'application/json', body: firstTimes });
+			timesReads++;
+		});
+		await page.clock.install();
+		await page.goto(`/runs/${runId}`);
+		const note = page.getByTestId('run-park-course-standing-note');
+		await note.getByTestId('run-park-course-activity').click({ timeout: 20_000 });
+		await expect.poll(() => stampReads).toBe(1);
+		await page.getByTestId('park-course-activity-submit').click();
+		await expect(note).toContainText('Your course times are being checked again');
+		const timesBefore = timesReads;
+
+		// The page skips a tick while the check before it is still reading, so a
+		// tick that asked nothing is given again; one that asked is not.
+		const CHECKS = 20;
+		for (let check = 1; check <= CHECKS; check++) {
+			expect(timesReads, `the times were read again before check ${check}`).toBe(timesBefore);
+			await expect
+				.poll(
+					async () => {
+						if (stampReads <= check) await page.clock.fastForward(30_000);
+						return stampReads;
+					},
+					{ intervals: [250] },
+				)
+				.toBe(check + 1);
+		}
+		await expect.poll(() => timesReads).toBe(timesBefore + 1);
+
+		for (let i = 0; i < 3; i++) await page.clock.fastForward(30_000);
+		await page.evaluate(() => fetch(location.href).then((r) => r.text()));
+		expect(stampReads).toBe(CHECKS + 1);
+		expect(timesReads).toBe(timesBefore + 1);
+		await expect(note).toContainText('Your course times are being checked again');
+	});
+
 	test('closing the dialog without saving gives focus back to its button', async ({ page }) => {
 		await page.goto(`/runs/${runId}`);
 		const change = page.getByTestId('run-park-course-activity');

@@ -428,8 +428,18 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 			})
 			.toEqual([[true, null]]);
 
+		// The Strava card is not on a build with no Strava keys once the link is
+		// gone, so the answer to the page's own question is what is waited on.
+		const asked = page.waitForResponse(
+			(r) =>
+				r.request().method() === 'GET' &&
+				new URL(r.url()).searchParams.get('revoke_unconfirmed_at') === 'not.is.null',
+		);
 		await page.reload();
-		await expect(page.locator('.integration-card', { hasText: 'Strava' })).toBeVisible({ timeout: 10_000 });
+		expect(await (await asked).text()).toBe('[]');
+		await expect(
+			page.locator('section.bulk-import').filter({ hasText: 'Bulk import from a Strava export' }),
+		).toBeVisible({ timeout: 10_000 });
 		await expect(dialog).toHaveCount(0);
 	});
 

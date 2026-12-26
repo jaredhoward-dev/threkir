@@ -118,6 +118,50 @@ test.describe('/clubs/[slug]/events/[id] — organiser event edit', () => {
 		expect(resRows.length).toBe(1);
 	});
 
+	test('the start date stops at 1 January 2000, and that midnight is saved', async ({ page }) => {
+		const title = `e2e-event-edit-floor ${Date.now()}`;
+		const startsAt = new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString();
+		eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title,
+			starts_at: startsAt
+		});
+		const id = eventId;
+		const storedStart = async () => {
+			const row = await readRow(
+				'the event start',
+				getAdminClient().from('events').select('starts_at').eq('id', id).single()
+			);
+			return Date.parse(row.starts_at as string);
+		};
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
+			timeout: 10_000
+		});
+		await page.getByTestId('edit-event').click();
+		const modal = page.locator('.modal', { hasText: 'Edit event' });
+		const date = modal.locator('input[type="date"][aria-describedby="event-when-hint"]');
+		const time = modal.locator('input[type="time"][aria-describedby="event-when-hint"]');
+		const tooEarly = () => date.evaluate((el: HTMLInputElement) => el.validity.rangeUnderflow);
+
+		await date.fill('1999-12-31');
+		await time.fill('00:00');
+		await modal.getByRole('button', { name: 'Save changes' }).click();
+		// The browser refuses the form and puts focus on the field it refused.
+		await expect(date).toBeFocused();
+		expect(await tooEarly()).toBe(true);
+		await expect(modal).toBeVisible();
+		expect(await storedStart()).toBe(Date.parse(startsAt));
+
+		await date.fill('2000-01-01');
+		expect(await tooEarly()).toBe(false);
+		await modal.getByRole('button', { name: 'Save changes' }).click();
+		await expect(modal).toHaveCount(0, { timeout: 10_000 });
+		expect(await storedStart()).toBe(Date.parse('2000-01-01T00:00:00Z'));
+	});
+
 	test('switching an event with results to a non-athletic category warns first, then applies on confirm', async ({
 		page
 	}) => {
