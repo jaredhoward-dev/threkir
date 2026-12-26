@@ -41,6 +41,7 @@ apps/backend/
         ├── apple-token-exchange/{index,lib}.ts   # keeps the SIWA refresh token for revocation on deletion
         ├── clip-public-track/index.ts
         ├── delete-account/index.ts
+        ├── deletion-status/{index,handler}.ts    # is this deleted account gone? answered to a signed ticket (§ 3421)
         ├── export-data/index.ts
         ├── park-course-report/{index,handler,lib}.ts   # signed-in or signed-out park course reports (§ 2449)
         ├── run-attest/{index,handler,lib,app_attest}.ts # Play Integrity + App Attest verdicts for the verified tier, gated (§ 2670, § 2671)
