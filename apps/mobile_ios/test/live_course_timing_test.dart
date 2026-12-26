@@ -1203,6 +1203,7 @@ void main() {
       final board = computeGlobalSegmentEffort(line, lake.segment)!;
       expect(d.times.single.timeSeconds, closeTo(board.timeSeconds, 2),
           reason: "the board's own time");
+      expect(d.times.single.startedAt, board.startedAt);
     });
 
     test('a course started and not finished leaves no time', () {

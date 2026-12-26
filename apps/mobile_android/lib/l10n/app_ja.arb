@@ -7356,6 +7356,8 @@
   "courseClaimAdded": "{course}：タイムがランキングに載りました。",
   "courseClaimAddedOffBoard": "追加しましたが、{course}のタイムはランキングの対象外です。",
   "courseClaimNotOnBoard": "ランキング未掲載",
+  "courseClaimChecking": "タイムをランキング用に確認しています。数分かかることがあります。",
+  "courseClaimCheckedAfterUpload": "このランのアップロードが済むと、タイムがランキング用に確認されます。",
   "courseClaimFailed": "タイムをランキングに追加できませんでした。もう一度お試しください。",
   "courseClaimRefused": "このタイムはランキングに追加できなくなりました。",
   "courseClaimClosed": "このコースは閉鎖中のため、ランキングに新しいタイムを追加できません。",

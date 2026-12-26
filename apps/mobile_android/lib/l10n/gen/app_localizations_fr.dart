@@ -27894,6 +27894,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Pas au classement';
 
   @override
+  String get courseClaimChecking =>
+      'Votre temps est en cours de vérification pour le classement. Cela peut prendre quelques minutes.';
+
+  @override
+  String get courseClaimCheckedAfterUpload =>
+      'Votre temps sera vérifié pour le classement une fois cette course envoyée.';
+
+  @override
   String get courseClaimFailed =>
       'Impossible d\'ajouter votre temps au classement. Réessayez.';
 

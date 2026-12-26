@@ -19,6 +19,7 @@ import '../lib/ble_treadmill.dart';
 import '../lib/gate_crossing.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/backend_timeout.dart' show kBackendLoadTimeout;
+import '../lib/widgets/finished_course_claims.dart';
 import '../lib/event_course_run_offer.dart'
     show eventCourseRunAfter, eventCourseRunIdleLead;
 import '../lib/event_park_course.dart' show EventParkCourse;
@@ -70,6 +71,12 @@ class _SpreadApi extends ApiClient {
     if (spreadThrows) throw StateError('no signal');
     return spread;
   }
+}
+
+/// Signed in, with no backend behind it: the upload after Stop fails.
+class _SignedInApi extends _SpreadApi {
+  @override
+  String? get userId => 'u1';
 }
 
 /// Answers the one course a group run names.
@@ -811,6 +818,64 @@ void main() {
     expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
     expect(find.textContaining('You also ran Lake loop in '), findsOneWidget);
     expect(find.textContaining('Finished! '), findsNothing);
+    await unmount(tester);
+  });
+
+  for (final (name, courseId, groupRun) in [
+    ('of the group run the runner is going to', 'c10', true),
+    ('no group run names', 'c-other', null),
+  ]) {
+    testWidgets(
+        'a course $name is not said to be off the board before the server '
+        'answers', (tester) async {
+      await pumpRunScreen(
+        tester,
+        followRoute: false,
+        api: _SignedInApi(),
+        going: _GoingSocial(() => [
+              _goingTo('Tuesday tempo', DateTime(2026, 4, 10, 10, 10),
+                  courseId: 'c10'),
+            ]),
+        nearby: (lat, lng) async => [
+          LiveCourseCandidate(
+              name: 'Lake loop', segment: _course, courseId: courseId),
+        ],
+      );
+      await tester.pump();
+      await startRecording(tester);
+      await runEast(tester, -20, 240);
+      await holdFinish(tester);
+
+      final claims = tester
+          .widget<FinishedCourseClaims>(find.byType(FinishedCourseClaims));
+      expect(claims.covered.single.groupRun, groupRun);
+      expect(find.text('Not on the board'), findsNothing);
+      expect(find.textContaining('checked for the board'), findsOneWidget);
+      expect(find.text('Add to board'),
+          groupRun == true ? findsNothing : findsOneWidget);
+      await unmount(tester);
+    });
+  }
+
+  testWidgets(
+      'a group run read that fails leaves the run recorded and its time '
+      'being checked', (tester) async {
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      api: _SignedInApi(),
+      going: _GoingSocial(() => throw const SocketException('offline')),
+      nearby: (lat, lng) async => [
+        LiveCourseCandidate(name: 'Lake loop', segment: _course, courseId: 'c10'),
+      ],
+    );
+    await tester.pump();
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.text('Not on the board'), findsNothing);
+    expect(find.textContaining('checked for the board'), findsOneWidget);
     await unmount(tester);
   });
 

@@ -103,7 +103,7 @@ Widget _host(
   bool synced = true,
   bool syncFailed = false,
   List<CoveredCourse> covered = const [
-    (name: _name, timeSeconds: 2892.4, segmentId: null, routeId: null),
+    (name: _name, timeSeconds: 2892.4, segmentId: null, routeId: null, groupRun: false),
   ],
   int pollAttempts = 3,
   Future<void> Function()? retrySync,
@@ -470,7 +470,7 @@ void main() {
       ],
     );
     const covered = [
-      (name: 'Deep Run 10K', timeSeconds: 2892.4, segmentId: 'seg-1', routeId: null),
+      (name: 'Deep Run 10K', timeSeconds: 2892.4, segmentId: 'seg-1', routeId: null, groupRun: false),
     ];
     await tester.pumpWidget(_host(api, synced: false, covered: covered));
     await tester.pump();
@@ -573,5 +573,134 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
     expect(find.textContaining('You also ran'), findsOneWidget);
+  });
+
+  const checking =
+      'Your time is being checked for the board. This can take a few minutes.';
+  const afterUpload =
+      'Your time will be checked for the board once this run has uploaded.';
+  List<CoveredCourse> covered(bool? groupRun) => [
+    (
+      name: _name,
+      timeSeconds: 2892.4,
+      segmentId: null,
+      routeId: null,
+      groupRun: groupRun,
+    ),
+  ];
+
+  testWidgets(
+    "a group run's time is being checked until the server says it is on the "
+    'board, with no button to press',
+    (tester) async {
+      final api = _Api(rows: [_row(state: 'ok')], scoredAfter: 2);
+      await tester.pumpWidget(
+        _host(api, synced: false, covered: covered(true)),
+      );
+      await tester.pump();
+      expect(find.text(_line), findsOneWidget);
+      expect(find.text(afterUpload), findsOneWidget);
+      expect(find.text('Not on the board'), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+
+      await tester.pumpWidget(_host(api, covered: covered(true)));
+      await _settle(tester);
+      expect(find.text(checking), findsOneWidget);
+      expect(find.text(afterUpload), findsNothing);
+      expect(find.text('Not on the board'), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+
+      await tester.pump(const Duration(seconds: 3));
+      await _settle(tester);
+      expect(
+        find.text('Deep Run Park, 10 km: your time is on the board.'),
+        findsOneWidget,
+      );
+      expect(find.text(checking), findsNothing);
+      expect(api.claims, isEmpty);
+    },
+  );
+
+  testWidgets(
+    "a group run's time the server leaves unclaimed gets the button and "
+    '"Not on the board"',
+    (tester) async {
+      await tester.pumpWidget(_host(_Api(), covered: covered(true)));
+      await _settle(tester);
+      expect(find.text('Not on the board'), findsOneWidget);
+      expect(find.text(checking), findsNothing);
+      expect(_add, findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a server that has not answered by the last read leaves the time being '
+    'checked, not off the board',
+    (tester) async {
+      final api = _Api(scoredAfter: 99);
+      await tester.pumpWidget(
+        _host(api, covered: covered(true), pollAttempts: 2),
+      );
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await _settle(tester);
+      expect(api.scoredReads, 2);
+      expect(find.text(checking), findsOneWidget);
+      expect(find.text('Not on the board'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a failed upload says the check waits for the upload',
+    (tester) async {
+      await tester.pumpWidget(
+        _host(_Api(), synced: false, syncFailed: true, covered: covered(true)),
+      );
+      await tester.pump();
+      expect(find.text(afterUpload), findsOneWidget);
+      expect(find.text(checking), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a time the phone cannot place is being checked, and can still be added',
+    (tester) async {
+      final api = _Api(scoredAfter: 2);
+      await tester.pumpWidget(_host(api, covered: covered(null)));
+      await _settle(tester);
+      expect(find.text(checking), findsOneWidget);
+      expect(find.text('Not on the board'), findsNothing);
+      await tester.tap(_add);
+      await tester.pump(const Duration(seconds: 3));
+      await _settle(tester);
+      expect(api.claims, ['effort-1']);
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
+  testWidgets('signed out, nothing is said to be checked', (tester) async {
+    await tester.pumpWidget(
+      _host(_Api(viewerId: null), synced: false, covered: covered(null)),
+    );
+    await _settle(tester);
+    expect(find.text('Not on the board'), findsOneWidget);
+    expect(find.text(afterUpload), findsNothing);
+  });
+
+  testWidgets('the checking line fits at 2x text on a compact pane', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        _Api(scoredAfter: 99),
+        covered: covered(null),
+        pollAttempts: 1,
+        textScale: 2,
+        size: const Size(360, 324),
+      ),
+    );
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text(checking), findsOneWidget);
   });
 }

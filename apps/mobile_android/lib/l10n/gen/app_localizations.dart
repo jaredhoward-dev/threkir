@@ -42652,6 +42652,18 @@ abstract class AppLocalizations {
   /// **'Not on the board'**
   String get courseClaimNotOnBoard;
 
+  /// Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Your time is being checked for the board. This can take a few minutes.'**
+  String get courseClaimChecking;
+
+  /// Finished-run summary: under a park course time before the run has uploaded, so before the server can decide whether it is on the board
+  ///
+  /// In en, this message translates to:
+  /// **'Your time will be checked for the board once this run has uploaded.'**
+  String get courseClaimCheckedAfterUpload;
+
   /// Run detail: Add to board did not go through; the line stays so the runner can try again
   ///
   /// In en, this message translates to:

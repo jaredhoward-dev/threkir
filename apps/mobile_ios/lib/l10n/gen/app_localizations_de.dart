@@ -27821,6 +27821,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Nicht in der Bestenliste';
 
   @override
+  String get courseClaimChecking =>
+      'Deine Zeit wird für die Bestenliste geprüft. Das kann ein paar Minuten dauern.';
+
+  @override
+  String get courseClaimCheckedAfterUpload =>
+      'Deine Zeit wird für die Bestenliste geprüft, sobald dieser Lauf hochgeladen ist.';
+
+  @override
   String get courseClaimFailed =>
       'Deine Zeit konnte nicht zur Bestenliste hinzugefügt werden. Versuch es noch einmal.';
 

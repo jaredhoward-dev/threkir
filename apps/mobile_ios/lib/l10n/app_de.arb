@@ -7356,6 +7356,8 @@
   "courseClaimAdded": "{course}: Deine Zeit steht in der Bestenliste.",
   "courseClaimAddedOffBoard": "Hinzugefügt, aber deine Zeit auf {course} zählt nicht für die Bestenliste.",
   "courseClaimNotOnBoard": "Nicht in der Bestenliste",
+  "courseClaimChecking": "Deine Zeit wird für die Bestenliste geprüft. Das kann ein paar Minuten dauern.",
+  "courseClaimCheckedAfterUpload": "Deine Zeit wird für die Bestenliste geprüft, sobald dieser Lauf hochgeladen ist.",
   "courseClaimFailed": "Deine Zeit konnte nicht zur Bestenliste hinzugefügt werden. Versuch es noch einmal.",
   "courseClaimRefused": "Diese Zeit kann nicht mehr zur Bestenliste hinzugefügt werden.",
   "courseClaimClosed": "Diese Strecke ist geschlossen, ihre Bestenliste nimmt keine neuen Zeiten mehr auf.",
