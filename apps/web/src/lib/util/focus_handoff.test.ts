@@ -6,6 +6,7 @@ import {
 	handsFocus,
 	handsFocusBack,
 	handsFocusOnLeave,
+	handsFocusToMap,
 	handsFocusToNext,
 	landFocus,
 	lostItsFocus,
@@ -208,6 +209,34 @@ async function retryThatEmpties(page: ReturnType<typeof fakePage>, dialog: objec
 		globals.HTMLElement = before;
 	}
 }
+
+test('handsFocusToMap: the map that replaces the button takes the focus without scrolling', async () => {
+	const { window } = new JSDOM('<div id="slot"><button>Load map</button></div>');
+	const globals = globalThis as { document?: unknown; HTMLElement?: unknown };
+	const before = [globals.document, globals.HTMLElement];
+	globals.document = window.document;
+	globals.HTMLElement = window.HTMLElement;
+	try {
+		const button = window.document.querySelector('button')!;
+		const map = window.document.createElement('div');
+		const asked: unknown[] = [];
+		const focus = map.focus.bind(map);
+		map.focus = (options) => {
+			asked.push(options);
+			focus(options);
+		};
+		button.focus();
+		await handsFocusToMap(
+			() => button.replaceWith(map),
+			() => map,
+		)({ currentTarget: button } as unknown as Event);
+		assert.equal(window.document.activeElement, map);
+		assert.equal(map.getAttribute('tabindex'), '-1');
+		assert.deepEqual(asked, [{ preventScroll: true }]);
+	} finally {
+		[globals.document, globals.HTMLElement] = before;
+	}
+});
 
 test('handsFocus: a page heading on screen takes the focus', async () => {
 	const h1 = heading('H1', row(20));

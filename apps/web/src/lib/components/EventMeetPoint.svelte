@@ -6,6 +6,7 @@
 	import { staticMapSlugFromPreference } from '#lib/routes/map-style.svelte.ts';
 	import { consent } from '#lib/settings/consent.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocusToMap } from '#lib/util/focus_handoff.ts';
 
 	// An event's meeting point: a static map that opens directions, and a
 	// directions button. A club event's point reaches members only, a posted
@@ -64,7 +65,7 @@
 			<p>
 				{m('runMap.consentPrefix')}<strong>MapTiler</strong>{m('runMap.consentMiddle')}<strong>{m('runMap.loadMap')}</strong>{m('runMap.consentBeforeLink')}<a href="/cookie-notice">{m('runMap.cookieNotice')}</a>{m('runMap.consentSuffix')}
 			</p>
-			<button type="button" class="btn btn-secondary" onclick={() => (meetMapConsented = true)}>
+			<button type="button" class="btn btn-secondary" onclick={handsFocusToMap(() => (meetMapConsented = true), ['.meet-map', '.meet-directions'])}>
 				{m('runMap.loadMap')}
 			</button>
 		</div>

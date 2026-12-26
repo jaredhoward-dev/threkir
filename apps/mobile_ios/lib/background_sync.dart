@@ -178,7 +178,8 @@ Future<void> runBackgroundSyncCycle(
       await store.yieldToStored(stored,
           owner: userId,
           holdsMore: outcome.holdsMore,
-          inTrash: outcome.inTrash);
+          inTrash: outcome.inTrash,
+          readStored: api.getRunsByIds);
       store.noteLeftOut(unsynced, outcome.inTrash, owner: userId);
       final failed = outcome.failedIds;
       final landed = [

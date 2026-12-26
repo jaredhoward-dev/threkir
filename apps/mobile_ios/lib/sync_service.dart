@@ -464,7 +464,8 @@ class SyncService with WidgetsBindingObserver {
           await runStore.yieldToStored(stored,
               owner: userId,
               holdsMore: outcome.holdsMore,
-              inTrash: outcome.inTrash);
+              inTrash: outcome.inTrash,
+              readStored: api.getRunsByIds);
           runStore.noteLeftOut(unsynced, outcome.inTrash, owner: userId);
           final failed = outcome.failedIds;
           final succeeded = unsynced
@@ -617,7 +618,8 @@ Future<bool> pushPendingRunEdit(
   String runId, {
   LocalRouteStore? routeStore,
 }) =>
-    _pushRunEdit(api, runStore, runId, routeStore, holdLink: false);
+    _pushRunEdit(api, runStore, runStore.currentRunId(runId), routeStore,
+        holdLink: false);
 
 Future<bool> _pushRunEdit(
   ApiClient api,

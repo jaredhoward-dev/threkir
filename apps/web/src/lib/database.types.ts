@@ -1825,6 +1825,7 @@ export type Database = {
           paid_at: string | null
           platform_fee_cents: number
           refund_initiated_at: string | null
+          refund_owed_at: string | null
           refunded_at: string | null
           reserved_until: string | null
           status: string
@@ -1843,6 +1844,7 @@ export type Database = {
           paid_at?: string | null
           platform_fee_cents?: number
           refund_initiated_at?: string | null
+          refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
           status?: string
@@ -1861,6 +1863,7 @@ export type Database = {
           paid_at?: string | null
           platform_fee_cents?: number
           refund_initiated_at?: string | null
+          refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
           status?: string
@@ -7838,16 +7841,19 @@ export type Database = {
       webhook_events: {
         Row: {
           event_id: string
+          processing_until: string | null
           provider: string
           received_at: string
         }
         Insert: {
           event_id: string
+          processing_until?: string | null
           provider: string
           received_at?: string
         }
         Update: {
           event_id?: string
+          processing_until?: string | null
           provider?: string
           received_at?: string
         }
@@ -9716,6 +9722,10 @@ export type Database = {
         Args: { p_effort_id: string; p_notes: string }
         Returns: string
       }
+      follows_strava_activity: {
+        Args: { p_activity_id: number; p_user_id: string }
+        Returns: boolean
+      }
       fundraiser_anchor_visible: {
         Args: { p_event_id: string; p_run_id: string }
         Returns: boolean
@@ -11489,6 +11499,15 @@ export type Database = {
         Args: { p_conversation_id: string; p_user_id: string }
         Returns: undefined
       }
+      remove_run_deleted_on_strava: {
+        Args: {
+          p_activity_id: number
+          p_confirmed: boolean
+          p_deleted_at: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       rename_group: {
         Args: { p_conversation_id: string; p_title: string }
         Returns: undefined
@@ -12327,6 +12346,24 @@ export type Database = {
         Returns: string
       }
       sweep_challenge_completions: { Args: never; Returns: undefined }
+      take_strava_edit: {
+        Args: {
+          p_activity_id: number
+          p_activity_type: string
+          p_avg_bpm?: number
+          p_bests?: Json
+          p_distance_m: number
+          p_duration_s: number
+          p_elevation_m?: number
+          p_name: string
+          p_sport: string
+          p_started_at: string
+          p_track_stored?: boolean
+          p_track_url?: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       transfer_group_ownership: {
         Args: { p_conversation_id: string; p_user_id: string }
         Returns: undefined

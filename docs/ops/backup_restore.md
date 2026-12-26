@@ -248,7 +248,9 @@ backed up and only when that account has health-data consent on record; one
 that cannot be read leaves `hr_series` in `incomplete`. A signed-in restore
 uploads it (with consent) and a signed-out one puts it back to wait for the
 run, as it does every `hr/` entry in the archive. One the server keeps refusing
-is parked, not deleted, and is still in the backup (decisions § 3185).
+is parked, not deleted, and is still in the backup (decisions § 3185). History
+says how many wait that way; "Sync all" tries them again, and each gets one more
+try by itself a week later (decisions § 3415).
 
 ## `gym_workouts.json`, `gym_sets.json`, `food_log.json`
 

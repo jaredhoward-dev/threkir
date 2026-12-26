@@ -33,6 +33,7 @@
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
 	import { readerPlace, readerPlaceElement, type ReaderPlace } from '#lib/routes/reader_place.ts';
 	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
+	import { handsFocusToMap } from '#lib/util/focus_handoff.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
@@ -361,7 +362,7 @@
 		<p>
 			{m('runMap.consentPrefix')}<strong>MapTiler</strong>{m('runMap.consentMiddle')}<strong>{m('runMap.loadMap')}</strong>{m('runMap.consentBeforeLink')}<a href="/cookie-notice">{m('runMap.cookieNotice')}</a>{m('runMap.consentSuffix')}
 		</p>
-		<button type="button" class="btn btn-secondary btn-sm" onclick={() => (consented = true)}>
+		<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocusToMap(() => (consented = true), () => container)}>
 			{m('runMap.loadMap')}
 		</button>
 	</div>

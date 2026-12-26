@@ -147,7 +147,7 @@ func (c *StravaClient) FetchActivity(ctx context.Context, accessToken string, ac
 		return StravaActivityResult{Status: StravaFetchTransient}, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return StravaActivityResult{Status: StravaFetchNotFound}, nil
+		return StravaActivityResult{Status: StravaFetchNotFound, Gone: resp.StatusCode == http.StatusNotFound}, nil
 	}
 	var act StravaActivity
 	if err := json.Unmarshal(raw, &act); err != nil {

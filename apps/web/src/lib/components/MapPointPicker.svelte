@@ -11,6 +11,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
+	import { handsFocusToMap } from '#lib/util/focus_handoff.ts';
 
 	// One point on a map, chosen by a tap and fine-tuned by dragging the pin:
 	// the privacy-zone centre and a posted group run's meeting point. The host
@@ -155,7 +156,7 @@
 
 {#if mapConsented}
 	<div class="map-frame">
-		<div class="map" bind:this={mapEl} data-testid="{testid}-map"></div>
+		<div class="map" bind:this={mapEl} role="region" aria-label={m('runMap.pickerLabel')} data-testid="{testid}-map"></div>
 		<MapControlStack
 			{idPrefix}
 			onzoom={(d, press) => map && zoomStep(map, d, press)}
@@ -170,7 +171,7 @@
 			<p>
 				{m('runMap.consentPrefix')}<strong>MapTiler</strong>{m('runMap.consentMiddle')}<strong>{m('runMap.loadMap')}</strong>{m('runMap.consentBeforeLink')}<a href="/cookie-notice">{m('runMap.cookieNotice')}</a>{m('runMap.consentSuffix')}
 			</p>
-			<button type="button" class="btn btn-primary" onclick={loadMapNow}>
+			<button type="button" class="btn btn-primary" onclick={handsFocusToMap(loadMapNow, () => mapEl)}>
 				{m('runMap.loadMap')}
 			</button>
 		</div>

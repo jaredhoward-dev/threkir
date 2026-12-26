@@ -393,6 +393,35 @@ void main() {
     expect(server.sent.map((r) => r.id).toSet(), hasLength(50));
   });
 
+  test('an account change stops the import, and the first account finishes it',
+      () async {
+    final server = _FakeServer();
+    store.currentUserIdProvider = () => server.user;
+    final service = serviceOf(store);
+    service.addListener(() {
+      if (service.progress.added == 20) server.user = 'user-2';
+    });
+    service.start(archive(50), api: server);
+    await service.debugRunning;
+    expect(service.progress.phase, StravaImportPhase.failed);
+    expect(service.progress.error, isA<ImportAccountChanged>());
+    expect(server.sent, isEmpty);
+    expect(store.summaries, isEmpty, reason: 'the first account\'s, not theirs');
+
+    server.user = 'user-1';
+    expect(store.summaries, hasLength(20));
+    final later = await openStore();
+    later.currentUserIdProvider = () => server.user;
+    final next = serviceOf(later);
+    await next.resume(api: server);
+    await next.debugRunning;
+    expect(next.progress.phase, StravaImportPhase.done);
+    expect(server.sent.map((r) => r.id).toSet(), {
+      for (final r in later.summaries) importedRunId('user-1', r.externalId!),
+    });
+    expect(later.summaries, hasLength(50));
+  });
+
   test('an archive that stops the app is not tried on every launch', () async {
     final path = archive(2);
     Map<String, Object?> at(int tries) => {
@@ -857,6 +886,62 @@ void main() {
       expect(store.hasImportedHeartRate, isFalse);
       expect(File('${dir.path}/runs/import_heart_rate/refused.json')
           .existsSync(), isFalse);
+    });
+
+    test('is counted, tried once more a week later, and then no more',
+        () async {
+      final server = await parked(error: tooLarge);
+      expect(store.parkedHeartRateCount, 1);
+      server.seriesError = tooLarge;
+      now = now.add(const Duration(days: 6));
+      await later(server);
+      expect(server.seriesAsked, 4);
+      for (var i = 0; i < 9; i++) {
+        await later(server, await openStore());
+      }
+      expect(server.seriesAsked, 4);
+      expect(store.parkedHeartRateCount, 1);
+      expect(store.waitingHeartRateIds, {belt});
+    });
+
+    test('put right on the server alone, goes up with that try', () async {
+      final server = await parked(error: tooLarge);
+      now = now.add(const Duration(days: 6));
+      await later(server);
+      expect(server.series.keys, [belt]);
+      expect(store.parkedHeartRateCount, 0);
+    });
+
+    test('is tried once each time the runner asks', () async {
+      final server = await parked(error: tooLarge);
+      server.seriesError = tooLarge;
+      expect(await store.retryParkedHeartRate(), 1);
+      expect(store.parkedHeartRateCount, 0);
+      await drainImportQueue(server, store);
+      expect(server.seriesAsked, 4);
+      expect(store.parkedHeartRateCount, 1);
+      await drainImportQueue(server, store);
+      expect(server.seriesAsked, 4);
+
+      await store.retryParkedHeartRate();
+      server.seriesError = const SocketException('offline');
+      await drainImportQueue(server, store);
+      expect(store.parkedHeartRateCount, 0, reason: 'no answer is no refusal');
+      server.seriesError = null;
+      await drainImportQueue(server, store);
+      expect(server.series.keys, [belt]);
+      expect(await store.retryParkedHeartRate(), 0);
+    });
+
+    test('is not another account\'s to count or retry', () async {
+      var user = 'user-1';
+      store.currentUserIdProvider = () => user;
+      await parked(error: tooLarge);
+      user = 'user-2';
+      expect(store.parkedHeartRateCount, 0);
+      expect(await store.retryParkedHeartRate(), 0);
+      user = 'user-1';
+      expect(store.parkedHeartRateCount, 1);
     });
 
     test('is tried again once its file is put back', () async {

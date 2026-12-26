@@ -1,4 +1,5 @@
 import 'auth_error.dart';
+import 'imported_run_id.dart' show ImportAccountChanged;
 import 'l10n/gen/app_localizations.dart';
 
 /// Why an importer refused a whole file. Each one tells the runner something
@@ -37,6 +38,7 @@ String importErrorText(AppLocalizations l10n, Object error) {
         return l10n.importRefusedBackupTooNew;
     }
   }
+  if (error is ImportAccountChanged) return l10n.importAccountChanged;
   if (error is FormatException) return l10n.importFileUnreadable;
   return friendlyError(l10n, error);
 }

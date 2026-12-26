@@ -1190,8 +1190,10 @@
 		if (loadedId !== null && id !== loadedId) void load();
 	});
 
-	async function load() {
-		loading = true;
+	/// `inPlace` keeps the page up while it reads, so a card that asked for the
+	/// reload keeps the focus its answer put there (decisions § 3413).
+	async function load({ inPlace = false } = {}) {
+		loading = !inPlace;
 		loadError = null;
 		loadedId = id;
 		try {
@@ -1801,7 +1803,7 @@
 				<strong>{m('plansPage.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('plansPage.retry')}</button>
+			<button class="btn btn-outline" onclick={() => load()}>{m('plansPage.retry')}</button>
 		</div>
 	</div>
 {:else if !plan}
@@ -2029,7 +2031,7 @@
 		<PlanAppChanges planId={plan.id} onchanged={load} />
 
 		{#if plan.assigned_by_coach_id}
-			<PlanChangeRequests scope={{ planId: plan.id }} onchanged={load} />
+			<PlanChangeRequests scope={{ planId: plan.id }} onchanged={() => load({ inPlace: true })} />
 		{/if}
 
 		{#if walkRunGraduation}

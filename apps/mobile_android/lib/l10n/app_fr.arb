@@ -82,6 +82,7 @@
   "importStatusReadingCsv": "Lecture du CSV…",
   "importCsvFailed": "Échec de l'import CSV : {error}",
   "importFileUnreadable": "Ce fichier n'est pas au format attendu.",
+  "importAccountChanged": "Le compte connecté a changé pendant l'importation, qui s'est donc arrêtée. Les courses déjà enregistrées restent sur le premier compte. Pour ajouter les autres, connectez-vous à ce compte et relancez l'importation.",
   "importRefusedNotStravaExport": "Ce n'est pas un export Strava : il ne contient pas de fichier activities.csv.",
   "importRefusedColumnsMissing": "Il manque à la liste d'activités de cet export les colonnes nécessaires.",
   "importRefusedNotBackup": "Ce n'est pas une sauvegarde créée par cette application.",
@@ -921,6 +922,8 @@
   "historySyncUnsent": "{count, plural, one{{count} course n'a pas encore été téléversée.} other{{count} courses n'ont pas encore été téléversées.}}",
   "historySyncSeveralReasons": "{count, plural, one{{count} course attend encore d'être téléversée.} other{{count} courses attendent encore d'être téléversées, pour des raisons différentes.}}",
   "historySyncTriesAgain": "Tout est encore sur ce téléphone, et l'app réessaiera d'elle-même.",
+  "historySyncHeartRate": "{count, plural, one{La fréquence cardiaque de {count} course importée n'a pas pu être téléversée. Elle est encore sur ce téléphone.} other{La fréquence cardiaque de {count} courses importées n'a pas pu être téléversée. Elle est encore sur ce téléphone.}}",
+  "historySyncHeartRateRetrying": "L'app réessaie une fois de plus.",
   "historySyncAllDone": "{count, plural, one{{count} course synchronisée} other{Les {count} courses synchronisées}}",
   "historyDeletePartial": "{deleted} supprimée(s) ; {queued} en attente — nouvelle tentative une fois en ligne.",
   "historyDeleteDone": "{count, plural, one{{count} course supprimée} other{{count} courses supprimées}}",
@@ -1660,6 +1663,10 @@
   "profileNotifDataExportExpired": "Votre export de données a expiré. Demandez-en un autre si vous en avez encore besoin",
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
+  },
+  "profileNotifStravaRunRemoved": "Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours",
+  "@profileNotifStravaRunRemoved": {
+    "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
   "profileNotifRefundFailed": "Un remboursement que nous avions lancé n'a pas pu aboutir. L'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.",
   "profileNotifPolicyNotice": "Nous modifions notre politique de confidentialité concernant les assistants IA que vous connectez. Ouvrez cette notification pour lire ce qui change.",

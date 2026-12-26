@@ -551,6 +551,12 @@ abstract class AppLocalizations {
   /// **'This file isn\'t in the expected format.'**
   String get importFileUnreadable;
 
+  /// Error detail inside an import-failed status: somebody signed in to another account, or out, while runs were being imported
+  ///
+  /// In en, this message translates to:
+  /// **'The signed-in account changed during the import, so it stopped. The runs saved so far stay with the first account. To add the rest, sign in to that account and import again.'**
+  String get importAccountChanged;
+
   /// Error detail inside an import-failed status when the chosen ZIP has no activities.csv, so it is not a Strava account export
   ///
   /// In en, this message translates to:
@@ -5561,6 +5567,18 @@ abstract class AppLocalizations {
   /// **'Everything is still on this phone, and the app will try again on its own.'**
   String get historySyncTriesAgain;
 
+  /// Runs screen, Sync all banner and the tooltip of its warning icon: the server refused the heart rate of these imported runs three times, so the app stopped sending it. The runs themselves are fine
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{The heart rate of {count} imported run could not be uploaded. It is still on this phone.} other{The heart rate of {count} imported runs could not be uploaded. It is still on this phone.}}'**
+  String historySyncHeartRate(int count);
+
+  /// Sync all banner, the line after historySyncHeartRate: the tap has just had the heart rate sent again
+  ///
+  /// In en, this message translates to:
+  /// **'The app is trying once more now.'**
+  String get historySyncHeartRateRetrying;
+
   /// Banner shown after every unsynced run uploads successfully
   ///
   /// In en, this message translates to:
@@ -9696,6 +9714,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your data export has expired. Ask for another if you still need it'**
   String get profileNotifDataExportExpired;
+
+  /// Notification line for a run moved to Recently deleted because its activity was deleted on Strava
+  ///
+  /// In en, this message translates to:
+  /// **'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days'**
+  String get profileNotifStravaRunRemoved;
 
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///

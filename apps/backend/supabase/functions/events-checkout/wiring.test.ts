@@ -9,59 +9,33 @@ import { assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 
 const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
 
-Deno.test('the Checkout Session expiry is derived from the order, not the clock', () => {
-  // Stripe rejects a reused idempotency key whose request body has moved
-  // (`idempotency_error`) instead of replaying it, and holds the key ~24 h.
-  // A `Date.now()`-derived `expires_at` moved the body every second, so
-  // every retry 502'd for a day. The anchor has to come off the order row.
-  const arg = SRC.match(/expiresAtUnix:\s*([^\n,]+)/);
-  assert(arg, 'no expiresAtUnix argument found — has the create call moved?');
-  assert(
-    arg[1].trim() === 'checkoutExpiresAtUnix(anchorMs)',
-    `expires_at must be anchored on the order via checkoutExpiresAtUnix(anchorMs), got: ${arg[1]}`,
-  );
-  assert(
-    /const anchorMs = hold\.anchorMs \?\? nowMs;/.test(SRC),
-    'anchorMs must come from the resolved hold, falling back to now only for a brand-new order',
-  );
+Deno.test('one expiry goes into the body and into the key', () => {
+  // Stripe joins an idempotency key to its body, so an expiry sampled twice
+  // could send one key with two bodies.
+  assert(/const expiresAtUnix = checkoutExpiresAtUnix\(Date\.now\(\)\);/.test(SRC));
+  assert(/^\s*expiresAtUnix,$/m.test(SRC), 'the body must carry that expiry');
+  assert(/idempotencyKey: checkoutIdempotencyKey\(orderId, instanceStart, expiresAtUnix\)/.test(SRC));
 });
 
-Deno.test('the idempotency key is scoped to the order, not to (buyer, event, instance)', () => {
-  // (buyer, event, instance) spans every hold that pair will ever open, and
-  // each hold carries its own order_id and expiry — so the key was certain
-  // to be reused against a changed body. The order is the widest scope over
-  // which the whole body is constant.
-  const arg = SRC.match(/idempotencyKey:\s*([^\n}]+)/);
-  assert(arg, 'no idempotencyKey found on the Stripe create call');
-  assert(
-    arg[1].trim().startsWith('checkoutIdempotencyKey(orderId, instanceStart)'),
-    `the key must be checkoutIdempotencyKey(orderId, instanceStart), got: ${arg[1]}`,
-  );
+Deno.test('every session is opened and closed by session.ts', () => {
+  // The branches are driven in session.test.ts. What a fake cannot see is that
+  // the handler has no path of its own around them.
+  assert(!SRC.includes('sessions.expire(') && !SRC.includes('sessions.retrieve('));
+  assert(!/from\('event_orders'\)\s*\.(insert|update)\(/.test(SRC), 'index.ts writes no order itself');
+  const create = SRC.indexOf('stripe.checkout.sessions.create(');
+  assert(create > SRC.indexOf('create: () => {'), 'the create call belongs to the request openCheckout runs');
+  assert(/if \('error' in outcome\) \{\s*return Response\.json\(\{ error: outcome\.error \}/.test(SRC));
 });
 
-Deno.test('reusing a live hold does not extend its reservation', () => {
-  // The hold is 15 min and the Stripe session 30, both anchored on the same
-  // creation instant. Extending `reserved_until` on every re-click would let
-  // the hold outlive the session backing it — the buyer would be handed a
-  // dead checkout URL while still occupying a seat — and would let a buyer
-  // hold a seat indefinitely by re-clicking.
-  const reuse = SRC.slice(SRC.indexOf('if (hold.orderId) {'), SRC.indexOf('} else {'));
-  assert(reuse.length > 0, 'the hold-reuse branch is gone — has the flow changed?');
-  assert(
-    !/reserved_until\s*:/.test(reuse),
-    'the reuse branch must not write reserved_until',
-  );
+Deno.test('a buyer who has paid for the date is refused before any hold is read or session opened', () => {
+  const at = SRC.indexOf('await gateAlreadyPaid(service, eventId, instanceStart, user.id)');
+  assert(at !== -1, 'the paid gate is gone, or asks about somebody else');
+  assert(at < SRC.indexOf("from('event_orders')") && at < SRC.indexOf('await openCheckout('));
+  assert(/if \(paid && 'error' in paid\) \{\s*return Response\.json/.test(SRC));
 });
 
-Deno.test('a superseded hold is expired at Stripe before its replacement opens', () => {
-  // A lapsed hold released its seat but its session stays payable for another
-  // ~15 min. Two open sessions for one registration is a double-charge.
-  const idx = SRC.indexOf('checkout.sessions.expire(hold.supersedeSessionId)');
-  assert(idx !== -1, 'the superseded session is never expired at Stripe');
-  assert(
-    idx < SRC.indexOf('checkout.sessions.create('),
-    'the supersede must run before the replacement session is created',
-  );
+Deno.test('a pending order that cannot be read is a refusal, not "no hold"', () => {
+  assert(/if \(pendingErr\) \{[^}]*return Response\.json\(\{ error: 'checkout_failed' \}, \{ status: 500 \}\);/.test(SRC));
 });
 
 Deno.test('the sales window is graded on the occurrence being bought', () => {
@@ -156,19 +130,6 @@ Deno.test('the block gate asks about the signed-in caller, before any service-ro
   );
 });
 
-Deno.test('a moved order stores its new session before the old one is retired, and hands over no URL until it is', () => {
-  const store = SRC.indexOf('.update({ stripe_checkout_session_id: session.id })');
-  const retire = SRC.indexOf('await retireMovedSession(');
-  const refuse = SRC.indexOf('if (!retired)');
-  const url = SRC.indexOf('checkout_url: session.url');
-  assert(store !== -1 && retire !== -1 && refuse !== -1 && url !== -1, 'a step is gone from the handler');
-  assert(store < retire && retire < refuse && refuse < url, 'the steps are out of order');
-  assert(
-    /const retired = !updErr && await retireMovedSession\(/.test(SRC),
-    'an order still naming the old session must not have it expired: that would cancel the hold',
-  );
-  assert(
-    /instance_start: new Date\(instanceStart\)\.toISOString\(\),\s*buyer_user_id/.test(SRC),
-    'the metadata must spell the instant one way, as the key does',
-  );
+Deno.test('the metadata spells the instant one way, as the key does', () => {
+  assert(/instance_start: new Date\(instanceStart\)\.toISOString\(\),\s*buyer_user_id/.test(SRC));
 });

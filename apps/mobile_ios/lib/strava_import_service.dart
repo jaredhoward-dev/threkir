@@ -286,6 +286,9 @@ class StravaImportService extends ChangeNotifier {
   String? _path;
   Future<void>? _running;
 
+  /// Who the import in hand is for, null when it was started signed out.
+  String? _account;
+
   /// Launches that tried to carry on from the row now saved. An activity that
   /// takes the app down with it must not do so on every launch.
   int _tries = 0;
@@ -308,6 +311,7 @@ class StravaImportService extends ChangeNotifier {
   void start(String path, {ApiClient? api}) {
     if (_progress.running) return;
     _path = path;
+    _account = _store.currentUserIdProvider?.call();
     _failures = newImportFailureLog();
     _unreadableMaps = newImportFailureLog();
     _missingMaps = newImportFailureLog();
@@ -328,6 +332,7 @@ class StravaImportService extends ChangeNotifier {
     final saved = await _readState();
     if (saved == null || _progress.phase != StravaImportPhase.idle) return;
     _path = saved.path;
+    _account = saved.owner;
     _failures = saved.failures;
     _unreadableMaps = saved.unreadableMaps;
     _missingMaps = saved.missingMaps;
@@ -402,7 +407,8 @@ class StravaImportService extends ChangeNotifier {
     final owner = saved is Map ? saved['owner'] : null;
     final running = _running;
     final runningIsTheirs =
-        running != null && _store.currentUserIdProvider?.call() == userId;
+        running != null &&
+            (_account ?? _store.currentUserIdProvider?.call()) == userId;
     if (owner != userId && !runningIsTheirs) return true;
     if (running != null) {
       _abandoned = true;
@@ -432,6 +438,7 @@ class StravaImportService extends ChangeNotifier {
       _set(_progress.copyWith(phase: StravaImportPhase.uploading));
       await _writeState();
       await _upload(api);
+      _store.requireAccount(_account);
       await _findOwed(api);
       await _attachExtras(api);
       _set(_progress.copyWith(phase: StravaImportPhase.done));
@@ -477,7 +484,7 @@ class StravaImportService extends ChangeNotifier {
     final consented = await healthDataConsented(api);
     final archive = await StravaArchive.open(
       File(_path!),
-      userId: api?.userId,
+      userId: _account ?? api?.userId,
       startRow: _progress.nextRow,
       knownIds: knownIds,
       withoutMap: withoutMap.keys.toSet(),
@@ -503,7 +510,8 @@ class StravaImportService extends ChangeNotifier {
           heartRate = const {};
         }
         final saved =
-            await _store.saveImportedRuns(runs, heartRate: heartRate);
+            await _store.saveImportedRuns(runs,
+                heartRate: heartRate, readFor: _account);
         _extras.addAll([
           for (final x in batch.extras)
             if (saved.contains(x.runId)) x,
@@ -668,6 +676,7 @@ class StravaImportService extends ChangeNotifier {
       }
     }
     while (_extras.isNotEmpty && !_abandoned) {
+      _store.requireAccount(_account);
       final chunk = _extras.take(_attachBatch).toList();
       final landed = [
         for (final x in chunk)
@@ -811,7 +820,7 @@ class StravaImportService extends ChangeNotifier {
       await writeJsonAtomic(await _stateFile(), {
         'v': 1,
         'path': _path,
-        'owner': _store.currentUserIdProvider?.call(),
+        'owner': _account ?? _store.currentUserIdProvider?.call(),
         'phase': p.phase.name,
         'tries': _tries,
         'rows': p.rows,
@@ -878,6 +887,7 @@ class StravaImportService extends ChangeNotifier {
   Future<
       ({
         String? path,
+        String? owner,
         int tries,
         StravaImportProgress progress,
         ImportFailureLog failures,
@@ -903,6 +913,7 @@ class StravaImportService extends ChangeNotifier {
           j[key] == null ? null : DateTime.parse(j[key] as String);
       return (
         path: j['path'] as String?,
+        owner: owner,
         tries: j['tries'] as int,
         failures: failures,
         // A position saved before unreadable maps were kept apart has none.

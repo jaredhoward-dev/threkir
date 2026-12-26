@@ -10,6 +10,10 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 
 const SRC = await Deno.readTextFile(new URL('./handler.ts', import.meta.url));
 const INDEX = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
+/// The worklist function as it stands since decisions § 3406.
+const WORKLIST_SQL = await Deno.readTextFile(
+  new URL('../../migrations/20280628100000_paid_seat_or_refund.sql', import.meta.url),
+);
 const SQL = await Deno.readTextFile(
   new URL('../../migrations/20270726000001_event_refund_reconciliation.sql', import.meta.url),
 );
@@ -52,17 +56,16 @@ Deno.test('the sweep refunds through the shared refundOrder over the one transpo
 
 Deno.test('one run is bounded by SWEEP_BATCH_LIMIT, and the SQL caps the worklist too', () => {
   assert(/\{\s*p_limit: SWEEP_BATCH_LIMIT,?\s*\}/.test(SRC), 'the worklist read must pass SWEEP_BATCH_LIMIT');
-  assert(/limit greatest\(least\(coalesce\(p_limit, 0\), 100\), 0\)/.test(SQL), 'the SQL cap is gone');
+  assert(/limit greatest\(least\(coalesce\(p_limit, 0\), 100\), 0\)/.test(WORKLIST_SQL), 'the SQL cap is gone');
 });
 
 Deno.test('the worklist is the owed-refund predicate, and never refund_failed', () => {
-  const fn = SQL.slice(
-    SQL.indexOf('create or replace function public.event_orders_owed_refund('),
-    SQL.indexOf('revoke execute on function public.event_orders_owed_refund('),
-  );
+  const start = WORKLIST_SQL.indexOf('create or replace function public.event_orders_owed_refund(');
+  const fn = WORKLIST_SQL.slice(start, WORKLIST_SQL.indexOf('$$;', start));
   assert(/o\.status in \('paid', 'partially_refunded'\)/.test(fn));
   assert(!fn.includes("'refund_failed'"), 'a failed refund is the payer-notified state (§ 825), not a retry');
   assert(/from public\.event_exceptions x/.test(fn) && /x\.instance_start = o\.instance_start/.test(fn));
+  assert(/o\.refund_owed_at is not null/.test(fn), 'an order that bought no seat is owed too (decisions § 3406)');
   assert(/o\.refund_initiated_at is null/.test(fn));
   assert(/order by random\(\)/.test(fn), 'a refund Stripe always refuses must not starve the rest');
 });

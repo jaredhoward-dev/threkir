@@ -78,6 +78,13 @@ type Backend interface {
 	// seen for it (seen "" drops the record) only while the run is still as
 	// `read` found it, and reports whether it was.
 	SetRunAudience(ctx context.Context, read *StravaRunRef, isPublic, followersOnly bool, seen string) (bool, error)
+	// FollowsStravaActivity is whether the run here for the activity came over
+	// the Strava link, so an edit or a deletion there may reach it.
+	FollowsStravaActivity(ctx context.Context, userID string, activityID int64) (bool, error)
+	// TakeStravaEdit and RemoveRunDeletedOnStrava answer the outcomes the SQL
+	// functions of the same names document (migration 20280628140200).
+	TakeStravaEdit(ctx context.Context, userID string, activityID int64, edit StravaEdit) (string, error)
+	RemoveRunDeletedOnStrava(ctx context.Context, userID string, activityID, deletedAt int64, confirmed bool) (string, error)
 	// Webhook dedupe — bound to the `webhook_events` table. Returned
 	// `inserted == false` means the row already existed (Strava-side
 	// retry); the caller treats that as "ack 200, skip ingest".

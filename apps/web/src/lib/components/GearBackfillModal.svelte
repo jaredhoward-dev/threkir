@@ -55,6 +55,7 @@
 	}
 
 	async function attach() {
+		if (saving) return;
 		if (selectedIds.length === 0) {
 			onclose();
 			return;
@@ -139,7 +140,7 @@
 		<button class="btn-outline" type="button" disabled={saving} onclick={onclose}>
 			{m('settingsGear.backfillSkip')}
 		</button>
-		<button class="btn-primary" type="button" disabled={saving} onclick={attach}>
+		<button class="btn-primary" type="button" aria-disabled={saving} onclick={attach}>
 			{#if saving}
 				{m('settingsGear.backfillAttaching')}
 			{:else if selectedIds.length === 0}

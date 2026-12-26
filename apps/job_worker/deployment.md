@@ -333,7 +333,7 @@ May a kind run again after dying half way?
 | `run_climb`, `run_motion` | yes | Same, and a backfill page skips the runs already done; its next page is queued last and deduplicated |
 | `segment_match` | yes | Rewrites the run's efforts from its track |
 | `course_line_survey` | yes | Replaces the course's survey |
-| `strava_event` | yes | `runs.external_id` is unique and a repeat finds the run, then fetches only a missing track. Dying between the insert and the note of its id, with the runner deleting the run before the repeat, would import it once more |
+| `strava_event` | yes | `runs.external_id` is unique and a repeat finds the run, then fetches only a missing track. Dying between the insert and the note of its id, with the runner deleting the run before the repeat, would import it once more A crop stores the track before the figures, and a repeat sees the figures still differ and does both again; a deletion is one transaction, and a repeat answers `already_known` (decisions § 3412). |
 | `token_refresh` | yes | Picks the tokens still about to expire. If the worker died between Strava's answer and the save, a replaced refresh token is lost either way |
 | `photo_process`, `route_photo_process`, `club_photo_process`, `dm_image_process` | yes | Overwrites the same objects; stripping a stripped photo changes nothing |
 | `export_blob_reap` and the three `*_orphan_sweep` kinds | yes | Deleting what is already gone is not an error |

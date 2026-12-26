@@ -1193,6 +1193,14 @@ Rollback: `"enabled": false`; deletes are permanent again at once and say so, an
 
 > **Things you delete** (only once we switch it on): a run, food entry, gym workout, gym routine or session plan you delete is kept in Recently deleted for 28 days, so that you can restore it, then erased with its files. For a run that includes its route, times, photos and heart rate, and the kudos and comments others left on it. Nobody else can see it during that time. It is erased sooner if you delete it for good or delete your account, and the health data in it if you withdraw health-data consent.
 
+<a id="strava-deletes"></a>**Runs deleted on Strava (decisions § 3412): off until Recently deleted is on for runs.** A run the Strava link imported, then deleted on Strava, goes to Recently deleted and is erased 46 hours after Strava's event. Strava's API Policy § 6.3 allows 48 hours, so this should follow the two Recently deleted switches closely. Deletions that arrive while it is off are remembered; the hourly `sweep-strava-deletions` acts on them once it is on.
+
+1. **Needs first:** `recently_deleted` and `recently_deleted_runs` on; `backend@*`, then `worker@*`; the web release and the phone builds that carry `profileNotifStravaRunRemoved` (an older build words the notice wrongly).
+2. **Turn it on.** `"strava_deletes"` in `apps/backend/ops/prod_config.json`, with its sign-off link, in a PR. It has no tester setting.
+3. **Verify:** delete an imported test activity on Strava. Within a few minutes the run is in Recently deleted with a date about two days away and there is one notice; two days later it is gone from there too. The worker logs `strava_event: activity deleted on Strava` with `outcome=removed`.
+
+Rollback: `"enabled": false`. New deletions are remembered again; a run already given its two days is still erased.
+
 **Expired data export notice (issue #1638, decisions § 3212): off until most phones know the kind.** `expire_stale_export_jobs()` (migration `20280423100200`) sends `data_export_expired` only while the `data_export_expired_notice` row in `private.feature_flags` is on. Phone builds older than `704d9d7e43` show an unknown kind as "Someone interacted with your activity".
 
 1. **Ship first:** the Android and iOS releases that carry `profileNotifDataExportExpired`, and the web release.

@@ -51,6 +51,7 @@ import '../lib/screens/run_detail_screen.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/screens/settings_about_screen.dart';
 import '../lib/screens/download_my_data_screen.dart';
+import '../lib/screens/recently_deleted_screen.dart';
 import '../lib/screens/settings_account_screen.dart';
 import '../lib/screens/settings_body_metrics_screen.dart';
 import '../lib/screens/settings_integrations_screen.dart';
@@ -2618,6 +2619,7 @@ void main() {
       SettingsDestination.notifications: SettingsPreferencesScreen,
       SettingsDestination.account: SettingsAccountScreen,
       SettingsDestination.downloadMyData: DownloadMyDataScreen,
+      SettingsDestination.recentlyDeleted: RecentlyDeletedScreen,
       SettingsDestination.safety: SettingsSafetyScreen,
       SettingsDestination.integrations: SettingsIntegrationsScreen,
       SettingsDestination.gear: GearScreen,

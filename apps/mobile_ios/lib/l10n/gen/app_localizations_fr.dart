@@ -351,6 +351,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get importFileUnreadable => 'Ce fichier n\'est pas au format attendu.';
 
   @override
+  String get importAccountChanged =>
+      'Le compte connecté a changé pendant l\'importation, qui s\'est donc arrêtée. Les courses déjà enregistrées restent sur le premier compte. Pour ajouter les autres, connectez-vous à ce compte et relancez l\'importation.';
+
+  @override
   String get importRefusedNotStravaExport =>
       'Ce n\'est pas un export Strava : il ne contient pas de fichier activities.csv.';
 
@@ -3688,6 +3692,23 @@ class AppLocalizationsFr extends AppLocalizations {
       'Tout est encore sur ce téléphone, et l\'app réessaiera d\'elle-même.';
 
   @override
+  String historySyncHeartRate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'La fréquence cardiaque de $count courses importées n\'a pas pu être téléversée. Elle est encore sur ce téléphone.',
+      one:
+          'La fréquence cardiaque de $count course importée n\'a pas pu être téléversée. Elle est encore sur ce téléphone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncHeartRateRetrying =>
+      'L\'app réessaie une fois de plus.';
+
+  @override
   String historySyncAllDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6533,6 +6554,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get profileNotifDataExportExpired =>
       'Votre export de données a expiré. Demandez-en un autre si vous en avez encore besoin';
+
+  @override
+  String get profileNotifStravaRunRemoved =>
+      'Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours';
 
   @override
   String get profileNotifRefundFailed =>

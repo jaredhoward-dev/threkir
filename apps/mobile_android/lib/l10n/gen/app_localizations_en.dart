@@ -348,6 +348,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importFileUnreadable => 'This file isn\'t in the expected format.';
 
   @override
+  String get importAccountChanged =>
+      'The signed-in account changed during the import, so it stopped. The runs saved so far stay with the first account. To add the rest, sign in to that account and import again.';
+
+  @override
   String get importRefusedNotStravaExport =>
       'This isn\'t a Strava export: there\'s no activities.csv inside it.';
 
@@ -3632,6 +3636,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Everything is still on this phone, and the app will try again on its own.';
 
   @override
+  String historySyncHeartRate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The heart rate of $count imported runs could not be uploaded. It is still on this phone.',
+      one:
+          'The heart rate of $count imported run could not be uploaded. It is still on this phone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncHeartRateRetrying => 'The app is trying once more now.';
+
+  @override
   String historySyncAllDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6448,6 +6468,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get profileNotifDataExportExpired =>
       'Your data export has expired. Ask for another if you still need it';
+
+  @override
+  String get profileNotifStravaRunRemoved =>
+      'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days';
 
   @override
   String get profileNotifRefundFailed =>

@@ -82,6 +82,7 @@
   "importStatusReadingCsv": "CSVを読み込み中…",
   "importCsvFailed": "CSVのインポートに失敗しました：{error}",
   "importFileUnreadable": "このファイルは想定された形式ではありません。",
+  "importAccountChanged": "インポート中にログインしているアカウントが変わったため、インポートを中止しました。ここまでに保存したランは最初のアカウントに残ります。残りを追加するには、そのアカウントでログインしてもう一度インポートしてください。",
   "importRefusedNotStravaExport": "これはStravaのエクスポートではありません。activities.csvが含まれていません。",
   "importRefusedColumnsMissing": "このエクスポートのアクティビティ一覧に必要な列がありません。",
   "importRefusedNotBackup": "これはこのアプリで作成したバックアップではありません。",
@@ -921,6 +922,8 @@
   "historySyncUnsent": "{count, plural, other{{count}件のランはまだアップロードされていません。}}",
   "historySyncSeveralReasons": "{count, plural, other{{count}件のランが、さまざまな理由でまだアップロード待ちです。}}",
   "historySyncTriesAgain": "すべてこのスマートフォンに残っています。アプリが自動でもう一度試します。",
+  "historySyncHeartRate": "{count, plural, other{インポートした{count}件のランの心拍数をアップロードできませんでした。心拍数はこのスマートフォンに残っています。}}",
+  "historySyncHeartRateRetrying": "アプリが今もう一度試しています。",
   "historySyncAllDone": "{count, plural, other{{count}件のランをすべて同期しました}}",
   "historyDeletePartial": "{deleted}件削除、{queued}件は待機中 — オンライン復帰時に再試行します。",
   "historyDeleteDone": "{count, plural, other{{count}件のランを削除しました}}",
@@ -1660,6 +1663,10 @@
   "profileNotifDataExportExpired": "データのエクスポートの保存期間が終了しました。必要な場合はもう一度リクエストしてください",
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
+  },
+  "profileNotifStravaRunRemoved": "Stravaでランを削除したため、ここからも削除されました。2日以内に完全に消去されます",
+  "@profileNotifStravaRunRemoved": {
+    "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
   "profileNotifRefundFailed": "開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。",
   "profileNotifPolicyNotice": "接続するAIアシスタントについて、プライバシーポリシーを変更します。開いて変更内容をお読みください。",
