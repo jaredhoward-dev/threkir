@@ -932,7 +932,7 @@ Run with `npx tsx --test src/lib/core/in_app_browser.test.ts` from `apps/web`. W
 
 Run with `npx tsx --test src/lib/routes/course_sketch.test.ts` from `apps/web`. Web-only. `trackBoundsAspect` reads an equal-distance square at 60 N as square (the cos(midLat) correction), an east-west course as wide, has no aspect below two distinct points, and spans an antimeridian crossing by its own width; `sketchAspect` clamps to [1.1, 2] and takes the widest box for a zero-height line; `startMeetsFinish` merges a loop's markers and keeps a point-to-point course's two ([decisions § 2580](../architecture/decisions.md)).
 
-### `apps/web/src/lib/learn/*.test.ts` — 64 tests across 6 files (Learn/guides, `learn.md`, decisions §161)
+### `apps/web/src/lib/learn/*.test.ts` — 65 tests across 6 files (Learn/guides, `learn.md`, decisions §161)
 
 Run with `npx tsx --test src/lib/learn/guides.test.ts src/lib/learn/learn_meta.test.ts` from `apps/web`. Web-only (no Dart twin).
 
