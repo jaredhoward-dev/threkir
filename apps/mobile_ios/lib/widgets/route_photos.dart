@@ -353,9 +353,8 @@ class _RoutePhotosState extends State<RoutePhotos> with WidgetsBindingObserver {
                         maxLength: 280,
                         enabled: !_uploading,
                         decoration: InputDecoration(
-                          hintText: l10n.routePhotosCaptionPendingHint,
+                          labelText: l10n.photoCaptionLabel,
                           isDense: true,
-                          counterText: '',
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -456,7 +455,6 @@ class _RoutePhotosState extends State<RoutePhotos> with WidgetsBindingObserver {
                 child: CaptionEditor(
                   key: ValueKey(p.id),
                   initial: p.caption,
-                  hint: l10n.routePhotosCaptionHint,
                   cancelLabel: l10n.routePhotosCancel,
                   saveLabel: l10n.routePhotosSave,
                   onSave: (value) => _saveCaption(p.id, value),

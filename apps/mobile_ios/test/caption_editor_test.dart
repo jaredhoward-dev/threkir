@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/caption_editor.dart';
 import 'three_button_nav_bar.dart';
 
@@ -16,10 +17,11 @@ void main() {
     final saved = <String?>[];
     final closed = <int>[];
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: CaptionEditor(
           initial: 'Old caption',
-          hint: 'Add a caption',
           cancelLabel: 'Cancel',
           saveLabel: 'Save',
           onSave: (v) {
@@ -42,6 +44,7 @@ void main() {
     expect(r.saved, ['Sunrise over the ridge']);
     expect(r.closed, isEmpty);
     expect(find.text('Sunrise over the ridge'), findsOneWidget);
+    expect(find.text('Caption (optional)'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isFalse);
   });
 
@@ -79,6 +82,8 @@ void main() {
     tester.view.padding = const FakeViewPadding(bottom: kThreeButtonNavBar);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery.withClampedTextScaling(
         minScaleFactor: 2,
         maxScaleFactor: 2,
@@ -87,8 +92,7 @@ void main() {
             width: 150,
             child: CaptionEditor(
               initial: null,
-              hint: 'Add a caption',
-              cancelLabel: 'Cancel',
+                  cancelLabel: 'Cancel',
               saveLabel: 'Save',
               onSave: (_) async => true,
               onClose: () {},

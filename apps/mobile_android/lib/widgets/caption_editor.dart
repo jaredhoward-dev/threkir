@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/gen/app_localizations.dart';
+
 /// The inline caption editor the photo galleries share (run, route and club
 /// photos). It owns the typed text and stays open, with the field locked and
 /// a spinner on Save, until the write settles: [onSave] answers whether the
@@ -11,7 +13,6 @@ class CaptionEditor extends StatefulWidget {
   const CaptionEditor({
     super.key,
     required this.initial,
-    required this.hint,
     required this.cancelLabel,
     required this.saveLabel,
     required this.onSave,
@@ -20,7 +21,6 @@ class CaptionEditor extends StatefulWidget {
   });
 
   final String? initial;
-  final String hint;
   final String cancelLabel;
   final String saveLabel;
 
@@ -68,7 +68,7 @@ class _CaptionEditorState extends State<CaptionEditor> {
           maxLength: widget.maxLength,
           readOnly: _saving,
           decoration: InputDecoration(
-            hintText: widget.hint,
+            labelText: AppLocalizations.of(context).photoCaptionLabel,
             isDense: true,
             counterText: '',
           ),

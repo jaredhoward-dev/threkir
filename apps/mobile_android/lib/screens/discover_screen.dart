@@ -523,7 +523,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     controller: _nearCtl,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: l10n.discoverNearPlaceholder,
+                      labelText: l10n.discoverNearPlaceholder,
                       prefixIcon: const Icon(Icons.place),
                       isDense: true,
                     ),

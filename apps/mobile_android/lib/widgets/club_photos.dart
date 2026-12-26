@@ -353,9 +353,8 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
                         maxLength: 280,
                         enabled: !_uploading,
                         decoration: InputDecoration(
-                          hintText: l10n.clubPhotosCaptionPendingHint,
+                          labelText: l10n.photoCaptionLabel,
                           isDense: true,
-                          counterText: '',
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -456,7 +455,6 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
                 child: CaptionEditor(
                   key: ValueKey(p.id),
                   initial: p.caption,
-                  hint: l10n.clubPhotosCaptionHint,
                   cancelLabel: l10n.clubPhotosCancel,
                   saveLabel: l10n.clubPhotosSave,
                   onSave: (value) => _saveCaption(p.id, value),

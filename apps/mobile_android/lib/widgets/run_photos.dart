@@ -413,9 +413,8 @@ class _RunPhotosState extends State<RunPhotos> with WidgetsBindingObserver {
                         maxLength: 280,
                         enabled: !_uploading,
                         decoration: InputDecoration(
-                          hintText: l10n.runPhotosCaptionPendingHint,
+                          labelText: l10n.photoCaptionLabel,
                           isDense: true,
-                          counterText: '',
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -537,7 +536,6 @@ class _RunPhotosState extends State<RunPhotos> with WidgetsBindingObserver {
                 child: CaptionEditor(
                   key: ValueKey(p.id),
                   initial: p.caption,
-                  hint: l10n.runPhotosCaptionHint,
                   cancelLabel: l10n.runPhotosCancel,
                   saveLabel: l10n.runPhotosSave,
                   onSave: (value) => _saveCaption(p.id, value),

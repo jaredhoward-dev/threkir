@@ -9865,10 +9865,10 @@ abstract class AppLocalizations {
   /// **'Near'**
   String get discoverNearLabel;
 
-  /// Events tab Filters sheet — hint of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder
+  /// Events tab Filters sheet — label of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder
   ///
   /// In en, this message translates to:
-  /// **'Near a place…'**
+  /// **'Near a place'**
   String get discoverNearPlaceholder;
 
   /// Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe
@@ -19070,17 +19070,11 @@ abstract class AppLocalizations {
   /// **'Add photo'**
   String get runPhotosAdd;
 
-  /// Hint in the caption field for a photo about to be uploaded
+  /// Visible label of the caption field on a run, route or club photo, before and after upload
   ///
   /// In en, this message translates to:
-  /// **'Caption (optional, 280 chars)'**
-  String get runPhotosCaptionPendingHint;
-
-  /// Hint in the inline caption-edit field
-  ///
-  /// In en, this message translates to:
-  /// **'Caption…'**
-  String get runPhotosCaptionHint;
+  /// **'Caption (optional)'**
+  String get photoCaptionLabel;
 
   /// Cancel button in the photo gallery
   ///
@@ -19190,18 +19184,6 @@ abstract class AppLocalizations {
   /// **'Add photo'**
   String get routePhotosAdd;
 
-  /// Hint in the caption field for a route photo about to be uploaded
-  ///
-  /// In en, this message translates to:
-  /// **'Caption (optional, 280 chars)'**
-  String get routePhotosCaptionPendingHint;
-
-  /// Hint in the inline caption-edit field for a route photo
-  ///
-  /// In en, this message translates to:
-  /// **'Caption…'**
-  String get routePhotosCaptionHint;
-
   /// Cancel button in the route photo gallery
   ///
   /// In en, this message translates to:
@@ -19303,18 +19285,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No photos in this club yet.'**
   String get clubPhotosEmpty;
-
-  /// Hint in the caption field for a club photo about to be uploaded
-  ///
-  /// In en, this message translates to:
-  /// **'Caption (optional, 280 chars)'**
-  String get clubPhotosCaptionPendingHint;
-
-  /// Hint in the inline caption-edit field for a club photo
-  ///
-  /// In en, this message translates to:
-  /// **'Caption…'**
-  String get clubPhotosCaptionHint;
 
   /// Cancel button in the club photo gallery
   ///
@@ -22514,10 +22484,16 @@ abstract class AppLocalizations {
   /// **'e.g. Push day'**
   String get gymEditorTitlePlaceholder;
 
-  /// No description provided for @gymEditorExercisePlaceholder.
+  /// No description provided for @gymEditorExerciseLabel.
   ///
   /// In en, this message translates to:
   /// **'Exercise name'**
+  String get gymEditorExerciseLabel;
+
+  /// No description provided for @gymEditorExercisePlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Back squat'**
   String get gymEditorExercisePlaceholder;
 
   /// No description provided for @gymEditorRemoveExercise.
@@ -27162,10 +27138,10 @@ abstract class AppLocalizations {
   /// **'Distance'**
   String get racesDistanceGroup;
 
-  /// Placeholder for the near-a-place geocode field
+  /// Label of the near-a-place geocode field
   ///
   /// In en, this message translates to:
-  /// **'Near a place…'**
+  /// **'Near a place'**
   String get racesNearPlace;
 
   /// Distance-from-you label on a race card. {distance} is already formatted in the user's unit (km or mi).

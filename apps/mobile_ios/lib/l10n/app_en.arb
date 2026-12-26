@@ -8368,9 +8368,9 @@
   "@discoverNearLabel": {
     "description": "Events tab Filters sheet — heading of the near-me / near-a-place group, and the label of its active chip (Near: Richmond). Web twin discover.nearLabel"
   },
-  "discoverNearPlaceholder": "Near a place…",
+  "discoverNearPlaceholder": "Near a place",
   "@discoverNearPlaceholder": {
-    "description": "Events tab Filters sheet — hint of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder"
+    "description": "Events tab Filters sheet — label of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder"
   },
   "discoverNearMe": "Near me",
   "@discoverNearMe": {
@@ -16317,13 +16317,9 @@
   "@runPhotosAdd": {
     "description": "Button to add a photo to a run"
   },
-  "runPhotosCaptionPendingHint": "Caption (optional, 280 chars)",
-  "@runPhotosCaptionPendingHint": {
-    "description": "Hint in the caption field for a photo about to be uploaded"
-  },
-  "runPhotosCaptionHint": "Caption…",
-  "@runPhotosCaptionHint": {
-    "description": "Hint in the inline caption-edit field"
+  "photoCaptionLabel": "Caption (optional)",
+  "@photoCaptionLabel": {
+    "description": "Visible label of the caption field on a run, route or club photo, before and after upload"
   },
   "runPhotosCancel": "Cancel",
   "@runPhotosCancel": {
@@ -16412,14 +16408,6 @@
   "@routePhotosAdd": {
     "description": "Button to add a photo to a route"
   },
-  "routePhotosCaptionPendingHint": "Caption (optional, 280 chars)",
-  "@routePhotosCaptionPendingHint": {
-    "description": "Hint in the caption field for a route photo about to be uploaded"
-  },
-  "routePhotosCaptionHint": "Caption…",
-  "@routePhotosCaptionHint": {
-    "description": "Hint in the inline caption-edit field for a route photo"
-  },
   "routePhotosCancel": "Cancel",
   "@routePhotosCancel": {
     "description": "Cancel button in the route photo gallery"
@@ -16507,14 +16495,6 @@
   "clubPhotosEmpty": "No photos in this club yet.",
   "@clubPhotosEmpty": {
     "description": "Empty state for the club photo gallery"
-  },
-  "clubPhotosCaptionPendingHint": "Caption (optional, 280 chars)",
-  "@clubPhotosCaptionPendingHint": {
-    "description": "Hint in the caption field for a club photo about to be uploaded"
-  },
-  "clubPhotosCaptionHint": "Caption…",
-  "@clubPhotosCaptionHint": {
-    "description": "Hint in the inline caption-edit field for a club photo"
   },
   "clubPhotosCancel": "Cancel",
   "@clubPhotosCancel": {
@@ -19090,7 +19070,8 @@
   "gymEditorEditTitle": "Edit workout",
   "gymEditorTitleLabel": "Title (optional)",
   "gymEditorTitlePlaceholder": "e.g. Push day",
-  "gymEditorExercisePlaceholder": "Exercise name",
+  "gymEditorExerciseLabel": "Exercise name",
+  "gymEditorExercisePlaceholder": "e.g. Back squat",
   "gymEditorRemoveExercise": "Remove exercise",
   "gymEditorRemoveSet": "Remove set",
   "gymEditorAddSet": "Add set",
@@ -22594,9 +22575,9 @@
   "@racesDistanceGroup": {
     "description": "Heading over the distance-band chips in the race calendar filter sheet"
   },
-  "racesNearPlace": "Near a place…",
+  "racesNearPlace": "Near a place",
   "@racesNearPlace": {
-    "description": "Placeholder for the near-a-place geocode field"
+    "description": "Label of the near-a-place geocode field"
   },
   "racesDistanceAway": "{distance} away",
   "@racesDistanceAway": {
