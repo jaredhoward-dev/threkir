@@ -131,6 +131,24 @@ void main() {
     expect(find.byKey(_line), findsNothing);
   });
 
+  testWidgets('a time the runner added on another course keeps the line', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeApi(times: [
+        {..._time, 'added_by_runner': true},
+      ]),
+      metadata: {'course_timing': 'finished'},
+    );
+    await pumpUntil(
+      tester,
+      () => find.byKey(_line).evaluate().isNotEmpty,
+      describe: 'the course time line',
+    );
+    expect(find.text(_pending), findsOneWidget);
+  });
+
   testWidgets('a time on the run replaces the line', (tester) async {
     await _pump(
       tester,

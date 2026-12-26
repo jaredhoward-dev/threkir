@@ -109,6 +109,23 @@ test.describe('run detail add to board', () => {
 	test.describe('as the owner', () => {
 		test.use({ storageState: USER_A.storageStatePath });
 
+		test('a time added on another course keeps the pending line of the course the run chose', async ({ page, mockRoute }) => {
+			const { error } = await getAdminClient()
+				.from('runs')
+				.update({ metadata: { title: 'Plain park run', course_timing: 'finished' }, started_at: new Date().toISOString() })
+				.eq('id', runId);
+			if (error) throw error;
+			await mockRoute(page, '**/rest/v1/rpc/run_park_courses_scored*', (route) =>
+				route.fulfill({ status: 200, contentType: 'application/json', body: 'false' }),
+			);
+			await page.goto(`/runs/${runId}`);
+			const line = page.getByTestId('run-course-time-line');
+			await expect(line).toHaveAttribute('data-status', 'pending', { timeout: 20_000 });
+			await page.getByTestId('run-course-claim').getByRole('button', { name: `Add to board: ${shortName}` }).click();
+			await expect(page.getByTestId('run-park-course-chip')).toHaveCount(1, { timeout: 20_000 });
+			await expect(line).toHaveAttribute('data-status', 'pending');
+		});
+
 		test('a run that chose no course offers its time, and Add to board puts it on the board with its place', async ({ page }) => {
 			await page.goto(`/runs/${runId}`);
 			const claim = page.getByTestId('run-course-claim');

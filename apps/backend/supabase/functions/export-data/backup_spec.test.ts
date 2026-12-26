@@ -74,7 +74,8 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// both legs of organiser_dispute_actions. Direct-message reactions and
 	// photos (migrations 20271213121602 + 20271213121604) added
 	// direct_message_reactions + direct_message_images. Park course attempts
-	// (migration 20280106001446) added park_course_attempts. The saved place
+	// (migration 20280106001446) added park_course_attempts. Add to board
+	// (migration 20280627120000) added park_course_claims. The saved place
 	// (migration 20280202100000) added user_saved_places. Group runs posted
 	// without a club (issue #1623) added events_authored. The connector's
 	// tool-call record (migration 20280222100000) added mcp_tool_calls. Plan
@@ -86,7 +87,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// Recently deleted (migration 20280422110000) added deleted_items.
 	// Changes connected apps asked for (migration 20280430100000) added change_requests.
 	// Water from connected apps (migration 20280502100000) added water_app_additions.
-	assertEquals(specs.length, 101, `expected 101 specs, got ${specs.length}`);
+	assertEquals(specs.length, 102, `expected 102 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -293,6 +294,7 @@ Deno.test('achievements / challenges / recaps exported owner-scoped (GDPR Art 20
 		'public_recaps.json',
 		'global_segment_efforts.json',
 		'park_course_attempts.json',
+		'park_course_claims.json',
 	]) {
 		const spec = specs.find((s) => s.entry === entry);
 		assertExists(spec);
@@ -916,6 +918,7 @@ Deno.test('every spec is read under a total order so offset paging cannot skip a
 	assertEquals(orderForTable('run_reactions'), 'user_id,run_id,reaction');
 	assertEquals(orderForTable('run_comment_likes'), 'user_id,comment_id');
 	assertEquals(orderForTable('run_gear'), 'run_id,gear_id');
+	assertEquals(orderForTable('park_course_claims'), 'run_id,park_course_id');
 	assertEquals(orderForTable('personal_records'), 'user_id,distance');
 	assertEquals(orderForTable('event_attendees'), 'event_id,user_id,instance_start');
 	assertEquals(orderForTable('food_log'), 'id');

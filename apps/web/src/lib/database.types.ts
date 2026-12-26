@@ -4066,6 +4066,63 @@ export type Database = {
           },
         ]
       }
+      park_course_claims: {
+        Row: {
+          claimed_at: string | null
+          park_course_id: string
+          run_id: string
+          user_id: string
+        }
+        Insert: {
+          claimed_at?: string | null
+          park_course_id: string
+          run_id: string
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string | null
+          park_course_id?: string
+          run_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "park_course_claims_park_course_id_fkey"
+            columns: ["park_course_id"]
+            isOneToOne: false
+            referencedRelation: "park_courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_claims_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "coached_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_claims_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "public_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_claims_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_claims_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "shared_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       park_course_line_surveys: {
         Row: {
           iqr_m: number
@@ -11693,6 +11750,7 @@ export type Database = {
       run_park_course_times: {
         Args: { p_run_id: string }
         Returns: {
+          added_by_runner: boolean
           appeal_status: string
           counts_on_boards: boolean
           course_name: string

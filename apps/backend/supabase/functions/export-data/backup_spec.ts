@@ -63,6 +63,7 @@ const ORDER_BY_TABLE: Record<string, string> = {
 	instructor_payout_accounts: 'user_id',
 	personal_records: 'user_id,distance',
 	run_comment_likes: 'user_id,comment_id',
+	park_course_claims: 'run_id,park_course_id',
 	run_gear: 'run_id,gear_id',
 	run_kudos: 'user_id,run_id',
 	run_reactions: 'user_id,run_id,reaction',
@@ -196,6 +197,10 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// park course it set out on (issue #1446). Mirror of the Go worker's
 		// exportPersonalDataSpecs.
 		{ entry: 'park_course_attempts.json', table: 'park_course_attempts', filter: uidEq, select: '*' },
+		// park_course_claims — the park courses the subject added a run's time to
+		// the board of (decisions § 3404). Mirror of the Go worker's
+		// exportPersonalDataSpecs.
+		{ entry: 'park_course_claims.json', table: 'park_course_claims', filter: uidEq, select: '*' },
 		{ entry: 'gear.json', table: 'gear', filter: `owner_id=eq.${uid}`, select: '*' },
 		// gear_wear_logs (migration 20270225_001) + gear_rotations
 		// (migration 20270227_001) — owner-private gear sub-data, keyed by

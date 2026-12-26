@@ -14,6 +14,7 @@ const time = (effort_id: string, state: string, counts_on_boards = state === 'ok
 	effort_id,
 	state,
 	counts_on_boards,
+	added_by_runner: false,
 });
 
 test('groupCourseTimes: an unclaimed time is offered, every other state is listed', () => {
@@ -64,6 +65,14 @@ test('withClaimOutcome: the claimed time leaves the unclaimed group and the othe
 
 test('withClaimOutcome: an ok claim counts on the board until the reload answers', () => {
 	assert.equal(withClaimOutcome([time('a', 'unclaimed', false)], 'a', 'ok')[0].counts_on_boards, true);
+});
+
+test('withClaimOutcome: the claimed time is marked as added by the runner, and no other', () => {
+	const next = withClaimOutcome([time('a', 'unclaimed', false), time('b', 'ok')], 'a', 'ok');
+	assert.deepEqual(
+		next.map((t) => t.added_by_runner),
+		[true, false],
+	);
 });
 
 test('withClaimOutcome: a held claim does not count on a board', () => {
