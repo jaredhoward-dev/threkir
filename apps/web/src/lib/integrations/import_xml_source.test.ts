@@ -5,10 +5,54 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { xmlSource } from './import';
+import { repairXml } from './xml_repair';
 
 test('an XML file starts at its declaration whatever is written ahead of it', () => {
 	const xml = '<?xml version="1.0"?><a/>';
 	for (const lead of ['', '          ', '\n', '\r\n\t ', '\uFEFF', '\uFEFF  ']) {
 		assert.equal(xmlSource(lead + xml), xml, JSON.stringify(lead));
+	}
+});
+
+test('a file with none of the three faults comes back as written', () => {
+	for (const xml of [
+		'<?xml version="1.0"?>\n<a xmlns:p="u"><p:b p:c="1 &amp; 2">&lt;&#38;&#x26;&quot;&apos;&gt;</p:b></a>\n',
+		'<a><!-- x & <p:b> \0 --><![CDATA[x & <p:b> \0]]><?pi x & <p:b>?></a><!-- & \0 -->',
+		'<a b="x:y=\'1\'" xml:lang="en"/>',
+		'<!DOCTYPE a [<!ENTITY co "A & B">]><a>&co; & <p:b/></a>\0',
+		'<a><b>cut off',
+		'',
+	]) {
+		assert.equal(repairXml(xml), xml);
+	}
+});
+
+test('a raw ampersand becomes a written one, in text and in an attribute', () => {
+	assert.equal(repairXml('<a b="1 & 2">x & y &nbsp; AT&T &#; &amp;</a>'), '<a b="1 &amp; 2">x &amp; y &amp;nbsp; AT&amp;T &amp;#; &amp;</a>');
+});
+
+test('NUL bytes go only from the space after the root element', () => {
+	assert.equal(repairXml('<a>x\0y</a>\n\0\0<!-- \0 -->\0'), '<a>x\0y</a>\n<!-- \0 -->');
+	assert.equal(repairXml('<a><b/>\0\0'), '<a><b/>\0\0');
+	assert.equal(repairXml('<a/>\0left over'), '<a/>\0left over');
+});
+
+test('a prefix the root does not declare is declared there, once', () => {
+	assert.equal(
+		repairXml('<?xml version="1.0"?><g:a xmlns:q="u" x="1"><p:b s:t="1"/><p:b/><q:c/></g:a>'),
+		'<?xml version="1.0"?><g:a xmlns:g="urn:undeclared:g" xmlns:p="urn:undeclared:p" xmlns:s="urn:undeclared:s" xmlns:q="u" x="1"><p:b s:t="1"/><p:b/><q:c/></g:a>',
+	);
+});
+
+test('a hostile megabyte is scanned in one pass', () => {
+	const mb = 1_000_000;
+	for (const unit of ['&', '<!--', '<', '<a', '<a ', '<a "', '<a "\'', '<a b="', '<a:', '<![CDATA[', '<?', '&#1', ' a', 'a', '</a>\0', '<a>', '" \'']) {
+		for (const lead of ['', '<a>', '<a ']) {
+			const text = lead + unit.repeat(mb / unit.length);
+			const from = performance.now();
+			repairXml(text);
+			const ms = performance.now() - from;
+			assert.ok(ms < 1000, `${JSON.stringify(lead + unit)}: ${Math.round(ms)} ms`);
+		}
 	}
 });

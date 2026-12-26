@@ -17,6 +17,7 @@ import { computeElevationGain } from '../routes/route_simplify';
 import { gpxPosition, isUsableLatLng } from './gpx_position';
 import { markersForLines, readWaypoint, type ImportedMarker } from '../routes/route_marker_import';
 import { AppError } from '../core/app_error';
+import { repairXml } from './xml_repair';
 
 export interface ImportedRoute {
 	name: string;
@@ -207,30 +208,39 @@ export function xmlSource(text: string): string {
 	return text.trimStart();
 }
 
-function parseXml(text: string): Document {
-	return new DOMParser().parseFromString(xmlSource(text), 'text/xml');
-}
+/** The elements a whole file holds as many of as were read, by format. */
+const WHOLE_FILE = {
+	GPX: { root: 'gpx', parts: ['trkpt', 'rtept', 'wpt'] },
+	TCX: { root: 'TrainingCenterDatabase', parts: ['Trackpoint', 'Lap'] },
+	KML: { root: 'kml', parts: ['Placemark', 'coordinates'] },
+};
 
 /**
  * A document that is read to its end, or an error. Firefox hands back only a
  * `<parsererror>` for one cut off part-way; Chromium puts one beside the
  * elements it had read, which then passed for a short track (decisions § 3373).
  *
- * Chromium reports an undeclared namespace prefix the same way and still reads
- * the whole file, so an error alone is not damage: the file is refused when its
- * closing tag is missing or fewer points and laps were read than it holds.
+ * A text the parser refuses is read again through `repairXml`; one it accepts
+ * never is. An error left after that is not damage by itself, because Chromium
+ * reports some namespace errors and still reads the whole file: the file is
+ * refused when its closing tag is missing or fewer points and laps were read
+ * than it holds.
  */
-function parseWholeXml(text: string, format: 'GPX' | 'TCX'): Document {
-	const doc = parseXml(text);
-	if (doc.querySelector('parsererror') && !readToItsEnd(doc, text, format)) {
+function parseWholeXml(text: string, format: keyof typeof WHOLE_FILE): Document {
+	const parse = (xml: string) => new DOMParser().parseFromString(xml, 'text/xml');
+	const source = xmlSource(text);
+	const doc = parse(source);
+	if (!doc.querySelector('parsererror')) return doc;
+	const repaired = repairXml(source);
+	const again = repaired === source ? doc : parse(repaired);
+	if (again.querySelector('parsererror') && !readToItsEnd(again, repaired, format)) {
 		throw new AppError('importRoute.fileDamaged', { message: `Malformed ${format} file` });
 	}
-	return doc;
+	return again;
 }
 
-function readToItsEnd(doc: Document, source: string, format: 'GPX' | 'TCX'): boolean {
-	const root = format === 'GPX' ? 'gpx' : 'TrainingCenterDatabase';
-	const parts = format === 'GPX' ? ['trkpt', 'rtept', 'wpt'] : ['Trackpoint', 'Lap'];
+function readToItsEnd(doc: Document, source: string, format: keyof typeof WHOLE_FILE): boolean {
+	const { root, parts } = WHOLE_FILE[format];
 	if (doc.documentElement?.localName !== root) return false;
 	const prefix = '(?:[\\w.-]+:)?';
 	// Comments and CDATA are matched whole, so a tag written inside one is not counted;
@@ -456,7 +466,7 @@ export function parseEle(text: string | null | undefined): number | undefined {
 // --- KML ---
 
 function parseKml(xml: string): ImportedRoute[] {
-	const doc = parseXml(xml);
+	const doc = parseWholeXml(xml, 'KML');
 	const kmlDocument = doc.querySelector('Document');
 	const defaultName = kmlDocument ? childName(kmlDocument, DEFAULT_ROUTE_NAME) : DEFAULT_ROUTE_NAME;
 
