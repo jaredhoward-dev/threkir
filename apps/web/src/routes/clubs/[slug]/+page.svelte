@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { routeDisplayDistanceM } from '#lib/routes/official_distance.ts';
 	import { appendPage, type KeysetCursor } from '#lib/core/keyset_page.ts';
 	import { siteOrigin } from '#lib/core/site_url.ts';
@@ -137,6 +138,9 @@
 	let routesError = $state<Error | null>(null);
 	let templatesError = $state<Error | null>(null);
 	let sectionRetrying = $state(false);
+	let feedError = $state<string | null>(null);
+	let eventsError = $state<string | null>(null);
+	let membersError = $state<string | null>(null);
 	let transferableRoutes = $state<RouteListItem[]>([]);
 	let showTransferModal = $state(false);
 	let showEditModal = $state(false);
@@ -261,28 +265,53 @@
 			loading = false;
 			return;
 		}
-		const [up, pa, po, me, pe, rt, templates] = await Promise.all([
-			fetchUpcomingEvents(club.id),
-			fetchPastEvents(club.id, 6),
-			fetchClubPosts(club.id, 20),
-			fetchClubMembers(club.id, { limit: ROSTER_PAGE_SIZE }),
+		const [, , , pe, rt, templates] = await Promise.all([
+			readEvents(club.id),
+			readFeed(club.id),
+			readMembers(club.id),
 			club.viewer_role === 'owner' || club.viewer_role === 'admin'
 				? loadPending(club.id)
 				: Promise.resolve([]),
 			fetchClubRoutesWithError(club.id),
 			loadTemplates(club.id)
 		]);
-		upcoming = up;
-		past = pa;
-		posts = po;
-		members = me.rows;
-		membersNext = me.next;
-		membersHasMore = me.next !== null;
 		pending = pe;
 		clubRoutes = rt.routes;
 		routesError = rt.error;
 		applyTemplates(templates);
 		loading = false;
+	}
+
+	// Each of these fails alone, never rejects, and leaves the rows already on
+	// screen: a failed read is not an empty club.
+	async function readEvents(clubId: string) {
+		try {
+			[upcoming, past] = await Promise.all([fetchUpcomingEvents(clubId), fetchPastEvents(clubId, 6)]);
+			eventsError = null;
+		} catch (e) {
+			eventsError = errorCopy(e, tr, 'clubs/[slug]: eventsError');
+		}
+	}
+
+	async function readFeed(clubId: string) {
+		try {
+			posts = await fetchClubPosts(clubId, 20);
+			feedError = null;
+		} catch (e) {
+			feedError = errorCopy(e, tr, 'clubs/[slug]: feedError');
+		}
+	}
+
+	async function readMembers(clubId: string) {
+		try {
+			const page = await fetchClubMembers(clubId, { limit: ROSTER_PAGE_SIZE });
+			members = page.rows;
+			membersNext = page.next;
+			membersHasMore = page.next !== null;
+			membersError = null;
+		} catch (e) {
+			membersError = errorCopy(e, tr, 'clubs/[slug]: membersError');
+		}
 	}
 
 	// A failed Routes or Templates read is an error with Retry, never the
@@ -554,6 +583,7 @@
 			inFlight = true;
 			try {
 				posts = await fetchClubPosts(club.id, 20);
+				feedError = null;
 			} catch {
 				/* best-effort; swallow transient fetch errors */
 			} finally {
@@ -854,7 +884,7 @@
 			const replies = await fetchPostReplies(postId);
 			expandedThreads = { ...expandedThreads, [postId]: replies };
 			// Refresh reply counts on the top-level post list.
-			posts = await fetchClubPosts(club.id, 20);
+			await readFeed(club.id);
 		} catch (e) {
 			// The draft is only cleared once the write lands, so it is still
 			// in the box to send again.
@@ -874,7 +904,7 @@
 		try {
 			await createClubPost({ club_id: club.id, body: draftPost });
 			draftPost = '';
-			posts = await fetchClubPosts(club.id, 20);
+			await readFeed(club.id);
 		} catch (e: unknown) {
 			error = errorCopy(e, tr, 'clubHome.failedToPost', 'clubHome.failedToPost');
 		} finally {
@@ -893,7 +923,7 @@
 		showDeletePostConfirm = null;
 		try {
 			await deleteClubPost(id);
-			posts = await fetchClubPosts(club.id, 20);
+			await readFeed(club.id);
 		} catch (e) {
 			showToast(
 				tr('clubHome.deletePostFailed', { error: errorCopy(e, tr, 'clubHome.deletePostFailed') }),
@@ -1348,6 +1378,17 @@
 			</button>
 		</div>
 
+		{#snippet sectionFailed(title: string, text: string, read: (clubId: string) => Promise<void>)}
+			<EmptyState icon="cloud_off" tone="danger" headingLevel={3} {title} {text} role="alert" data-testid="club-section-error">
+				{#snippet actions()}
+					<button class="btn btn-primary" type="button" onclick={handsFocus(() => read(club!.id), ['[data-testid="club-section-error"] button', '[role="tab"][aria-selected="true"]'])}>
+						<span class="material-symbols" aria-hidden="true">refresh</span>
+						{tr('clubHome.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
+		{/snippet}
+
 		{#if tab === 'feed'}
 			{#if upcoming.length > 0}
 				<div class="next-event-card">
@@ -1394,7 +1435,12 @@
 				</form>
 			{/if}
 
-			{#if posts.length === 0}
+			{#if feedError !== null}
+				{@render sectionFailed(tr('clubHome.feedLoadFailed'), feedError, readFeed)}
+			{/if}
+			{#if posts.length === 0 && feedError !== null}
+				<!-- The failure above stands in for the list. -->
+			{:else if posts.length === 0}
 				<EmptyState
 					icon="chat"
 					headingLevel={3}
@@ -1508,6 +1554,9 @@
 				</div>
 			{/if}
 		{:else if tab === 'events'}
+			{#if eventsError !== null}
+				{@render sectionFailed(tr('clubHome.eventsLoadFailed'), eventsError, readEvents)}
+			{/if}
 			{#if upcoming.length > 0}
 				<SectionHeader label={tr('clubHome.upcoming')} class="club-events-head" />
 				<div class="event-list">
@@ -1560,7 +1609,7 @@
 						</a>
 					{/each}
 				</div>
-			{:else}
+			{:else if eventsError === null}
 				<EmptyState
 					icon="event"
 					headingLevel={3}
@@ -1872,7 +1921,12 @@
 		{:else if tab === 'photos'}
 			<ClubPhotos clubId={club.id} canUpload={isMember} canModerate={isAdmin} />
 		{:else if tab === 'members'}
-			{#if members.length === 0}
+			{#if membersError !== null}
+				{@render sectionFailed(tr('clubHome.membersLoadFailed'), membersError, readMembers)}
+			{/if}
+			{#if members.length === 0 && membersError !== null}
+				<!-- The failure above stands in for the list. -->
+			{:else if members.length === 0}
 				<EmptyState
 					icon="group"
 					headingLevel={3}

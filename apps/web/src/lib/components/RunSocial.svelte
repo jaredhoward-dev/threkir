@@ -199,7 +199,7 @@
 		mentionCaret = caret;
 		// § 269's search: the opt-out, minor and block filters all apply, so the
 		// picker never offers someone People search would not.
-		const found = await searchPeople(`@${q.query}`, 8);
+		const found = await searchPeople(`@${q.query}`, 8).catch(() => []);
 		if (seq !== mentionSeq) return;
 		mentionPeople = found.filter((p) => p.handle);
 	}
