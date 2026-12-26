@@ -1,7 +1,10 @@
 import 'dart:io';
 
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/offline_sync_store.dart';
 import '../lib/local_meal_template_store.dart';
 
 Future<({LocalMealTemplateStore store, Directory dir})> _store(String tag) async {
@@ -13,6 +16,38 @@ Future<({LocalMealTemplateStore store, Directory dir})> _store(String tag) async
 
 StoredMealTemplateItem _item(String name, {double? calories, String? slot}) =>
     StoredMealTemplateItem(itemName: name, calories: calories, mealSlot: slot);
+
+class _Server extends ApiClient {
+  bool down = false;
+  final rows = <String, List<String>>{};
+  final deletes = <String>[];
+
+  @override
+  Future<MealTemplateRow> createMealTemplate({
+    String? id,
+    required String name,
+    String? mealSlot,
+    DateTime? lastModifiedAt,
+    List<MealTemplateItemInput> items = const [],
+  }) async {
+    if (down) throw StateError('offline');
+    rows[id!] = [for (final it in items) it.itemName];
+    return MealTemplateRow.fromJson({
+      'id': id,
+      'user_id': 'u',
+      'item_count': items.length,
+      'name': name,
+      'last_modified_at': lastModifiedAt!.toIso8601String(),
+      'created_at': lastModifiedAt.toIso8601String(),
+    });
+  }
+
+  @override
+  Future<void> deleteMealTemplate(String id) async {
+    deletes.add(id);
+    rows.remove(id);
+  }
+}
 
 void main() {
   test('createLocal mints a v4 UUID + marks pendingCreate, drops blanks',
@@ -189,6 +224,40 @@ void main() {
       expect(f.store.rowsById.keys, [local.id],
           reason: 'a cache fill that cannot reach disk must not half-replace '
               'the resident rows');
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  test('an update left on disk is written in place, and a failed one keeps '
+      'the server copy', () async {
+    final f = await _store('update_in_place');
+    try {
+      await f.store.persist(StoredMealTemplate(
+        row: {
+          'id': 'x-1',
+          'name': 'Chilli',
+          'created_at': '2026-04-01T00:00:00.000Z',
+          'last_modified_at': '2026-04-02T00:00:00.000Z',
+        },
+        items: [_item('Beans'), _item('Mince')],
+        syncState: SyncState.pendingUpdate,
+      ));
+      final store = LocalMealTemplateStore();
+      await store.init(overrideDirectory: f.dir);
+      final server = _Server()
+        ..rows['x-1'] = ['Beans']
+        ..down = true;
+
+      await store.syncWithServer(server);
+      expect(server.rows['x-1'], ['Beans']);
+      expect(store.byId('x-1')!.syncState, SyncState.pendingUpdate);
+
+      server.down = false;
+      await store.syncWithServer(server);
+      expect(server.rows['x-1'], ['Beans', 'Mince']);
+      expect(server.deletes, isEmpty);
+      expect(store.byId('x-1')!.syncState, SyncState.synced);
     } finally {
       f.dir.deleteSync(recursive: true);
     }
