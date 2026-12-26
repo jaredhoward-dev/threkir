@@ -110,6 +110,7 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 | log (verb) | 記録 | `navLog` |
 | saved meal (a meal kept to log again) | **保存した食事** — 「食事名」「食事を保存しました。」「保存したこの食事を削除しますか？」 | settled 2026-12-26 (decisions § 3374), both surfaces; never 「食事テンプレート」 / 「テンプレート」 (`cross_platform_terms.test.ts`) |
 | not on the board (a course time its runner has not added) | **ランキング未掲載** | settled 2026-12-26 (decisions § 3374), both surfaces; never 「ランキング対象外」, which says the time is not eligible |
+| connected app (an app given access to Threkir, such as an AI assistant) | **接続済みのアプリ** — 「接続済みのアプリによる変更」 | settled 2026-12-26 (decisions § 3383), both surfaces and the help guides, everywhere: Waiting for you, the plan-change list and the settings card; never 「連携アプリ」, since 連携 is for a Strava-type account (`cross_platform_terms.test.ts`) |
 | an app whose access was removed (`waiting.*Removed`) | **接続を解除したアプリ** | settled 2026-12-26 (decisions § 3374), both surfaces; never 「連携を解除」, which is for a Strava-type account (`cross_platform_terms.test.ts`) |
 | streak | 連続記録 | |
 | goal | 目標 | |
