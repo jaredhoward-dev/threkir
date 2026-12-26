@@ -15276,6 +15276,7 @@ export async function deleteGymWorkout(
 
 /// Takes the row out of the history and leaves any copy in Recently deleted.
 export async function removeLiveGymWorkout(id: string): Promise<void> {
+	markListsStale('history');
 	const { error } = await supabase.from(TABLES.gym_workouts).delete().eq('id', id);
 	if (error) throw dbError(error);
 }
