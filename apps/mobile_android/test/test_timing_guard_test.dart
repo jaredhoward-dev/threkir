@@ -42,6 +42,9 @@ const Map<String, String> _documentedDelays = <String, String>{
   'test/nutrition_log_sheet_test.dart':
       "absence assertion — a cancelled scan's only state change is _scanning "
           'true-then-false',
+  'test/routine_start_unfinished_test.dart':
+      'absence assertion — a late answer is dropped, so the store is as empty '
+          'after it lands as before',
   'test/pump_until_test.dart':
       'the delay IS the subject — it is the real-loop work the helper must '
           'turn the loop to see, not plumbing around an assertion',

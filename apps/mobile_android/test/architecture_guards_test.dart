@@ -892,7 +892,7 @@ void main() {
       r'Future<void> adoptPushedEdit\(Run landed, PendingRunEdit sent,\s*\{Set<String> held = const \{\}\}\)',
       r'Future<void> rebasePendingEdit\(Run server\)',
       r'Future<void> queueRouteLink\(String runId\)',
-      r'Future<void> noteRefused\(Map<String, String> reasons\)',
+      r'Future<void> noteRefused\(Map<String, String> reasons,\s*\{required Iterable<Run> sent\}\)',
       r'Future<void> dropPendingRouteLink\(String runId\)',
     ];
     for (final signature in runEntryPoints) {
