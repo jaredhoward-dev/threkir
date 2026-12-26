@@ -578,6 +578,12 @@ const handler = makeMcpHandler({
         repeated: row.repeated === true,
       } satisfies ManualRunResult;
     },
+    undoManualRun: async (token, runId) => {
+      const { data, error } = await userClient(token).rpc('mcp_undo_manual_run', { p_id: runId }).single();
+      if (error) throw trainingWriteFailure(error, 'manual_run_undo_failed');
+      const row = data as { id: string; started_at: string; repeated: boolean };
+      return { run_id: row.id, started_at: row.started_at, repeated: row.repeated === true, ...restorableOf(data) };
+    },
   },
   // While `mcp_training_load_read` is on (decisions § 3203).
   progress: {

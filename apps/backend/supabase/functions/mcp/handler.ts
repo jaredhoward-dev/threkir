@@ -125,12 +125,15 @@ import {
   MANUAL_RUN_MAX_DISTANCE_M,
   MANUAL_RUN_MAX_DURATION_S,
   MANUAL_RUN_MAX_ELEVATION_M,
+  MANUAL_RUN_UNDOS_A_DAY,
   MANUAL_RUNS_A_DAY,
   type ManualRunPayload,
   type ManualRunResult,
+  type ManualRunUndoResult,
   REQUEST_ID_SCHEMA,
   manualRunPayload,
   manualRunText,
+  manualRunUndoText,
   trainingWriteErrorText,
 } from './training_writes.ts';
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
@@ -333,9 +336,10 @@ export interface FoodWriteDeps {
 }
 
 export interface TrainingWriteDeps {
-  /// Calls its SECURITY DEFINER function as the user and throws a
+  /// Each calls its SECURITY DEFINER function as the user and throws a
   /// TrainingWriteError (training_writes.ts) for a refusal it raised.
   logManualRun: (token: string, payload: ManualRunPayload) => Promise<ManualRunResult>;
+  undoManualRun: (token: string, runId: string) => Promise<ManualRunUndoResult>;
 }
 
 export interface PlanWriteDeps {
@@ -1005,7 +1009,7 @@ function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps
     {
       title: 'Log a run',
       description:
-        `Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does: no GPS track, no heart rate. Only log an activity the runner told you they did, with the distance and time they gave; call list_recent_runs first so you do not log one that is already there. One that overlaps an activity already in the history is refused, including one from Apple Health, Health Connect, Strava or Garmin that you cannot see: tell the runner, and do not change the time to get past it. started_at is when it started, with its UTC offset. It is saved with the runner's own default visibility for new runs, which can be public, and a public run is shown to their followers and notifies them. Before calling, show the runner what you will log (activity, date and start time, distance, duration) and that it gets their default visibility, which you cannot see (it can be public and notify followers), and log it only after they say yes in this conversation; the reply says which visibility it got. It counts toward their weekly totals, records, challenges and plan like any run they add. Send a fresh request_id with every run, so that retrying a call whose reply was lost returns the first run instead of logging it twice; the same request_id with other details is refused. A pace faster than any world record for that distance, a run that would end in the future and one from before 2000 are refused. Connected apps can log at most ${MANUAL_RUNS_A_DAY} runs a day.`,
+        `Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does: no GPS track, no heart rate. Only log an activity the runner told you they did, with the distance and time they gave; call list_recent_runs first so you do not log one that is already there. One that overlaps an activity already in the history is refused, including one from Apple Health, Health Connect, Strava or Garmin that you cannot see: tell the runner, and do not change the time to get past it. started_at is when it started, with its UTC offset. It is saved with the runner's own default visibility for new runs, which can be public, and a public run is shown to their followers and notifies them. Before calling, show the runner what you will log (activity, date and start time, distance, duration) and that it gets their default visibility, which you cannot see (it can be public and notify followers), and log it only after they say yes in this conversation; the reply says which visibility it got. It counts toward their weekly totals, records, challenges and plan like any run they add. Send a fresh request_id with every run, so that retrying a call whose reply was lost returns the first run instead of logging it twice; the same request_id with other details is refused. If it was logged wrong, undo_manual_run takes back a run this app logged, as long as nothing was changed or added on it since, and you can log it again with a new request_id. A pace faster than any world record for that distance, a run that would end in the future and one from before 2000 are refused. Connected apps can log at most ${MANUAL_RUNS_A_DAY} runs a day.`,
       inputSchema: fromJsonSchema<ManualRunPayload>({
         type: 'object',
         properties: {
@@ -1053,6 +1057,27 @@ function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps
         () => writes.logManualRun(auth.token, manualRunPayload(args)),
         manualRunText,
       );
+    },
+  );
+
+  server.registerTool(
+    'undo_manual_run',
+    {
+      title: 'Undo a run this app logged',
+      description:
+        `Removes a run that this same app logged with log_manual_run, when the runner says it was wrong, did not happen or was logged twice. Tell the runner which one (its date, distance and time) and remove it only after they say yes in this conversation. It leaves their weekly totals and records, and a planned workout it ticked opens again. It is refused for any other run: one the runner added or recorded, one another connected app logged, and one that was changed since or has photos, comments, kudos, a share, a fundraiser, a race result or a planned workout linked by hand. For those, request_run_delete asks the runner to approve the removal and request_run_edit a correction, if they are offered; never log a second run to cancel one out. Sending the same run_id again removes nothing more and says it was already removed. Connected apps can take back at most ${MANUAL_RUN_UNDOS_A_DAY} runs a day. ${RESTORE_NOTICE}`,
+      inputSchema: strictInput<{ run_id: string }>({
+        type: 'object',
+        properties: { run_id: { type: 'string', pattern: UUID_PATTERN, description: 'From log_manual_run or list_recent_runs.' } },
+        required: ['run_id'],
+        additionalProperties: false,
+      }),
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      if (!isUuid(args.run_id)) return toolError('"run_id" is not a run id.');
+      return await trainingWriteCall(() => writes.undoManualRun(auth.token, args.run_id), manualRunUndoText);
     },
   );
 }

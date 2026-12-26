@@ -39,6 +39,7 @@ const WORKOUT: GymWorkoutRow = {
   set_count: 2,
   volume_kg: 600,
   from_routine_id: ROUTINE_ID,
+  logged_by_connected_app: true,
   sets: [
     { exercise: 'Back squat', set_type: 'working', reps: 5, weight_kg: 60, rpe: 7, duration_s: null },
     { exercise: 'Back squat', set_type: 'working', reps: 5, weight_kg: 60, rpe: 8, duration_s: null },

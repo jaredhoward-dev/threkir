@@ -109,6 +109,7 @@ const GATED_TOOLS = [
   'log_food',
   'create_session_plan',
   'log_manual_run',
+  'undo_manual_run',
   'save_plan_change',
   'search_race_calendar',
   'draft_race_change',

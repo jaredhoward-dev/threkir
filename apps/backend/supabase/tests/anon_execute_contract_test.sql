@@ -305,6 +305,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_training_plans', true),
   ('mcp_training_prefs', true),
   ('mcp_undo_gym_workout', true),
+  ('mcp_undo_manual_run', true),
   ('mcp_undo_plan_change', true),
   ('mcp_update_food_entry', true),
   ('mcp_update_session_plan', true),

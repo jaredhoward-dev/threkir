@@ -10,7 +10,7 @@
 --   5. Every table and function the role can reach asks the page, by the
 --      catalogue, so one added later without it fails here.
 begin;
-select plan(38);
+select plan(39);
 
 -- A connects two apps; B connects the first of them too.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -149,6 +149,7 @@ set local role mcp_connector;
 select is(pg_temp.reach(), (select reach from expected where page = 2), 'and the app reaches what page 2 listed');
 select lives_ok($$ select mcp_get_goals() $$, 'goals included');
 select throws_ok($$ select mcp_log_manual_run('{}') $$, 'MCPV1', null, 'a run write gets past the page to its own checks');
+select throws_ok($$ select mcp_undo_manual_run(gen_random_uuid()) $$, 'MCPF1', null, 'but taking one back does not: page 4 is the first that listed it');
 
 set local "request.jwt.claims" = '{"sub":"5c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"5c000000-0000-4000-8000-00000000005a","client_id":"5c000000-0000-4000-8000-0000000000c2"}';
 select is(pg_temp.reach(), (select reach from expected where page = 1), 'the runner''s other app gains nothing');

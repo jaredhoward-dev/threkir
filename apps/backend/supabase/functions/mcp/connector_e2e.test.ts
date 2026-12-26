@@ -132,6 +132,7 @@ const WRITE_TOOLS = [
   'set_nutrition_plan',
   'tag_run_gear',
   'undo_gym_workout',
+  'undo_manual_run',
   'undo_plan_change',
   'update_food_entry',
   'update_session_plan',
@@ -289,7 +290,7 @@ async function connect(
   clientName: string,
   user: Session,
   redirectUri = CLAUDE_CALLBACK,
-  page: number | null = 3,
+  page: number | null = 4,
 ): Promise<string> {
   const verifier = randomB64url(32);
   const state = randomB64url(16);
@@ -581,6 +582,18 @@ Deno.test({
         await runnerMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 5_000_000, duration_s: 1500 }),
         'log_manual_run past the distance cap',
       );
+      const wrong = ok(
+        await runnerMcp.call('log_manual_run', {
+          activity_type: 'run',
+          started_at: new Date(Date.now() - 12 * 3600_000).toISOString(),
+          distance_m: 3000,
+          duration_s: 1100,
+        }),
+        'log_manual_run for a run to take back',
+      );
+      assertEquals(ok(await runnerMcp.call('undo_manual_run', { run_id: wrong.run_id }), 'undo_manual_run').repeated, false);
+      assertEquals(ok(await runnerMcp.call('undo_manual_run', { run_id: wrong.run_id }), 'undo_manual_run again').repeated, true);
+      refused(await alexMcp.call('undo_manual_run', { run_id: loggedRunId }), 'undo_manual_run for another runner\'s run');
       const athleteRun = ok(
         await alexMcp.call('log_manual_run', {
           activity_type: 'run',
