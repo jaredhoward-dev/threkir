@@ -5,7 +5,7 @@
 -- accepted in the time zone where it comes earliest (UTC+14).
 
 begin;
-select plan(7);
+select plan(8);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('c1ed0000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'organiser@floor.local', '', now(), now());
@@ -35,6 +35,9 @@ select throws_ok(
 select throws_ok(
   $$ update events set starts_at = '1026-12-26 09:00+00' where id = 'c1ed2222-0000-0000-0000-000000000001' $$,
   '23514', null, 'an edit cannot move a start below the floor');
+select throws_ok(
+  $$ update events set starts_at = 'infinity', recurrence_freq = 'weekly' where id = 'c1ed2222-0000-0000-0000-000000000001' $$,
+  '23514', null, 'an infinite start, which the series walk cannot expand, is refused');
 select lives_ok(
   $$ update events set starts_at = '2026-12-26 09:00+00' where id = 'c1ed2222-0000-0000-0000-000000000001' $$,
   'the same edit to a real date saves');

@@ -10,7 +10,9 @@
 --
 --   * `events_starts_at_floor`: no start before 31 December 1999 UTC. Local
 --     1 January 2000, the first day the web form offers, is after that in
---     every time zone.
+--     every time zone. `infinity` is refused too: a recurring event with that
+--     start made the walk raise "interval out of range", and with it every
+--     public read that expands series.
 --   * With no `recurrence_count` to use up, the walk starts just before p_from.
 --     It returns exactly what it returned before:
 --       - The weekday and the biweekly phase come from the date itself and the
@@ -63,7 +65,7 @@
 
 alter table public.events
   add constraint events_starts_at_floor
-  check (starts_at >= timestamptz '1999-12-31 00:00:00+00')
+  check (starts_at >= timestamptz '1999-12-31 00:00:00+00' and starts_at < 'infinity')
   not valid;
 
 -- Body from 20270808000011 plus v_near. CREATE OR REPLACE keeps the grants.

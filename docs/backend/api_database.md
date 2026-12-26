@@ -992,7 +992,7 @@ create table events (
   club_id         uuid references clubs on delete cascade not null,
   title           text not null,
   description     text,
-  starts_at       timestamptz not null,               -- events_starts_at_floor: >= 1999-12-31 00:00 UTC (20280618100000, decisions § 3367)
+  starts_at       timestamptz not null,               -- events_starts_at_floor: >= 1999-12-31 00:00 UTC and not infinity (20280618100000, decisions § 3367)
   duration_min    integer,
   meet_lat        double precision,                   -- SELECT revoked from anon + authenticated (see below)
   meet_lng        double precision,                   -- reachable only via get_event_meet_point() RPC

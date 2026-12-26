@@ -1,7 +1,7 @@
 -- Validates events_starts_at_floor, added NOT VALID by 20280618100000
 -- (decisions § 3367).
 --
--- A row already below the floor would make a plain VALIDATE fail and stop the
+-- A row that already breaks it would make a plain VALIDATE fail and stop the
 -- release, and a migration cannot know what date its organiser meant. So the
 -- rows are counted first: with none the constraint is validated; with any it
 -- stays NOT VALID (new and edited rows are still held to it) and the release
@@ -18,9 +18,9 @@ declare
 begin
   select count(*) into v_below
     from public.events
-   where starts_at < timestamptz '1999-12-31 00:00:00+00';
+   where starts_at < timestamptz '1999-12-31 00:00:00+00' or starts_at = 'infinity';
   if v_below > 0 then
-    raise warning 'events_starts_at_floor left NOT VALID: % event(s) start before it', v_below;
+    raise warning 'events_starts_at_floor left NOT VALID: % event(s) break it', v_below;
     return;
   end if;
   alter table public.events validate constraint events_starts_at_floor;
