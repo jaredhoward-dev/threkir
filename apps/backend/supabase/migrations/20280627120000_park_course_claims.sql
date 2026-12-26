@@ -19,8 +19,9 @@
 -- 3. record_segment_match writes a new effort `ok` when the run chose the
 --    course or its runner added it. Before it deletes an `ok` time on a course
 --    the run did not choose, it writes the claim if there is none
---    (claimed_at null): a time added before this file, or one from before the
---    chosen-course rule, keeps its place the same way, so nothing is
+--    (claimed_at null): a time added before this file, one from before the
+--    chosen-course rule, and one whose run chose the course then and has lost
+--    its route or RSVP since keep their place the same way, so nothing is
 --    backfilled. The holds on a new `ok` effort run on it as before.
 --    Otherwise 20280623100000's body.
 -- 4. run_park_course_times returns `added_by_runner`, last: a claimed time on
@@ -58,11 +59,12 @@ create index park_course_claims_user_idx on public.park_course_claims (user_id);
 create index park_course_claims_course_idx on public.park_course_claims (park_course_id);
 
 comment on table public.park_course_claims is
-  'The park courses a runner added a run''s time to the board of without having chosen the course. Written by '
+  'The park courses a run''s time keeps its place on without the run choosing the course. Written by '
   'claim_park_course_effort and record_segment_match; outlives the effort, so a re-score that times the course '
   'again puts it back. Decisions § 3404.';
 comment on column public.park_course_claims.claimed_at is
-  'When the runner pressed Add to board. Null for a time that was on the board before claims were kept.';
+  'When the runner pressed Add to board. Null for a time that was on the board already when a re-score '
+  'took it off: added before claims were kept, or chosen then and not now.';
 
 alter table public.park_course_claims enable row level security;
 
@@ -190,9 +192,10 @@ begin
          scored_at = excluded.scored_at,
          scored_activity_type = excluded.scored_activity_type;
 
-  -- An ok time on a course the run did not choose is there because its runner
-  -- added it. Keep that before the row goes. A time with no claim on record
-  -- was added before claims were kept, so when is not known.
+  -- An ok time on a course the run does not choose now is on the board because
+  -- its runner added it before claims were kept, or because the run chose the
+  -- course when it was timed and has lost its route or RSVP since. Either way
+  -- it keeps its place, so record that before the row goes.
   insert into public.park_course_claims (run_id, park_course_id, user_id, claimed_at)
   select p_run_id, pc.id, v_user_id, null
     from public.global_segment_efforts e

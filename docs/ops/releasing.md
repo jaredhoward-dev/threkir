@@ -752,6 +752,13 @@ and install from there.
   `mcp_challenges` and a `training_load_read` key in `mcp_tool_flags()`; it
   goes after `20280422105000`, whose `gym_log_write` key it keeps. The
   previous `mcp` function never calls them and ignores the new key.
+- **The data export's course claims and Strava notice need `backend@*` before
+  the `worker@*`** ([decisions § 3397](../architecture/decisions.md),
+  [§ 3404](../architecture/decisions.md)). The worker reads
+  `park_course_claims` (`20280627120000`) and
+  `integrations.end_dismissed_for` (`20280627110000`); against a database
+  without them every export fails. No job kind is new, so the check that the
+  worker goes first has nothing to say here. Web and the phones come last.
 - **The connector's saved route tools need `backend@*` before the `mcp`
   function is used against it** (issue #1684 P5.5,
   [decisions § 3218](../architecture/decisions.md)). Migration
