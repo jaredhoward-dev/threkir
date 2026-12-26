@@ -70,6 +70,14 @@ test.describe('/challenges — My-challenges load failure', () => {
 		const banner = page.getByRole('alert').filter({ hasText: "Couldn't load challenges." });
 		await expect(banner).toBeVisible({ timeout: 10_000 });
 
+		// A retry that fails again draws a new banner, and focus goes to its Retry.
+		const failedAgain = page.waitForResponse(
+			(r) => r.url().includes('/rest/v1/challenges?') && r.status() === 500
+		);
+		await banner.getByRole('button', { name: 'Retry' }).click();
+		await failedAgain;
+		await expect(banner.getByRole('button', { name: 'Retry' })).toBeFocused();
+
 		healthy = true;
 		await banner.getByRole('button', { name: 'Retry' }).click();
 
@@ -77,5 +85,6 @@ test.describe('/challenges — My-challenges load failure', () => {
 		// empty state takes its place.
 		await expect(banner).toHaveCount(0, { timeout: 10_000 });
 		await expect(page.getByText('No challenges yet.')).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator('#challenges-mine-heading')).toBeFocused();
 	});
 });

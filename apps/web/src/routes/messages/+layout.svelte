@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
@@ -247,7 +248,7 @@
 							{m('messages.backToInbox')}
 						</button>
 					{:else}
-						<h2>{m('messages.heading')}</h2>
+						<h2 id="inbox-heading">{m('messages.heading')}</h2>
 						<div class="new-actions">
 							<button
 								type="button"
@@ -330,9 +331,9 @@
 					</div>
 				{:else}
 				{#if messagesInbox.threadsError}
-					<p class="muted empty" role="alert">
+					<p class="muted empty" role="alert" data-testid="inbox-threads-error">
 						{m('messages.threadsLoadFailed')}
-						<button type="button" class="btn btn-secondary btn-sm" onclick={() => void messagesInbox.loadThreads()}>
+						<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => messagesInbox.loadThreads(), ['[data-testid="inbox-threads-error"] button', '#inbox-heading', '[data-testid="inbox-back-to-inbox"]'])}>
 							{m('messages.retry')}
 						</button>
 					</p>

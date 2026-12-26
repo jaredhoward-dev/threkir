@@ -16,6 +16,7 @@
 		formatChallengeGoal
 	} from '#lib/format/challenge_labels.svelte.ts';
 	import { runnerHandle } from '#lib/social/runner_handle.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	const token = $derived(page.params.token ?? '');
 	let status = $state<'loading' | 'ready' | 'missing' | 'loadFailed'>('loading');
@@ -92,7 +93,7 @@
 				<h1>{m('challengeJoin.loadFailedTitle')}</h1>
 				<p class="muted">{m('challengeJoin.loadFailedBody')}</p>
 				<div class="invite-actions">
-					<button type="button" class="btn btn-primary" onclick={load}>
+					<button type="button" class="btn btn-primary" onclick={handsFocus(load, ['[data-testid="challenge-join-load-failed"] button', '#main-content h1'])}>
 						{m('challenges.retry')}
 					</button>
 				</div>

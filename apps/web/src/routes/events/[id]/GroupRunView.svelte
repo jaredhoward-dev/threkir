@@ -29,6 +29,7 @@
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import type { EventWithMeta } from '#lib/types.ts';
 
 	// A runner's posted group run (issue #1623, decisions § 2982,
@@ -166,7 +167,7 @@
 				<strong>{m('clubEvent.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('clubEvent.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="group-run-load-error"] button', '[data-testid="group-run-heading"]', '[data-testid="group-run-page"] .empty-state-title'])}>{m('clubEvent.retry')}</button>
 		</div>
 	{:else if !event}
 		<EmptyState icon="event_busy" title={m('clubEvent.notFoundTitle')} text={m('clubEvent.notFoundBody')}>

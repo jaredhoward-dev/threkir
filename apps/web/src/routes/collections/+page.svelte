@@ -10,6 +10,7 @@
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
 	import {
 		fetchParkCollectionTicks,
@@ -333,7 +334,7 @@
 	{:else if loadFailed}
 		<EmptyState icon="error" tone="danger" title={m('collections.loadFailed')} role="alert" data-testid="collections-load-error">
 			{#snippet actions()}
-				<button type="button" class="btn btn-outline" onclick={load}>{m('parks.retry')}</button>
+				<button type="button" class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="collections-load-error"] button', '#main-content h1'])}>{m('parks.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	{:else if collections.length === 0}
@@ -397,7 +398,7 @@
 		{:else if placeLookup.status === 'unavailable'}
 			<div class="place-failed" role="alert" data-testid="collections-near-place-failed">
 				<p class="state-msg">{m('collections.nearPlaceFailed')}</p>
-				<button type="button" class="btn btn-outline" onclick={lookUpPlace} data-testid="collections-near-place-retry">{m('parks.retry')}</button>
+				<button type="button" class="btn btn-outline" onclick={handsFocus(lookUpPlace, ['[data-testid="collections-near-place-retry"]', '[data-testid="collections-near-place-results"]', '[data-testid="collections-near-place"]'])} data-testid="collections-near-place-retry">{m('parks.retry')}</button>
 			</div>
 		{:else if placeLookup.status === 'ok' && placeLookup.places.length === 0}
 			<p class="state-msg" role="status" data-testid="collections-near-place-empty">{m('collections.nearPlaceEmpty')}</p>
@@ -476,7 +477,7 @@
 			{:else if parksState === 'failed'}
 				<div class="place-failed" role="alert" data-testid="collections-near-parks-failed">
 					<p class="state-msg">{m('parks.loadFailed')}</p>
-					<button type="button" class="btn btn-outline" onclick={loadParks}>{m('parks.retry')}</button>
+					<button type="button" class="btn btn-outline" onclick={handsFocus(loadParks, ['[data-testid="collections-near-parks-failed"] button', '#collections-near-heading'])}>{m('parks.retry')}</button>
 				</div>
 			{:else if nearParks.length === 0}
 				<p class="state-msg" data-testid="collections-near-empty">{m('collections.nearEmpty', { radius: formatDistance(radiusKm * 1000) })}</p>

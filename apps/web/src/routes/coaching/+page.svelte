@@ -34,6 +34,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import CoachAssistConsent from '#lib/components/CoachAssistConsent.svelte';
 	import { coachAssistEnabled } from '#lib/coach/coach_assist_flag.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	const assistOn = coachAssistEnabled();
 
@@ -86,6 +87,15 @@
 	}
 
 	onMount(load);
+
+	// The roster's Retry reloads the whole page, so its section can come back
+	// with rows, fail again, or be gone because the coach has no athletes.
+	const COACHING_ROSTER_FOCUS = [
+		'[data-testid="coaching-roster-error"] button',
+		'[data-testid="coaching-load-error"] button',
+		'#coaching-roster-heading',
+		'#main-content h1',
+	];
 
 	// Sort defaults to "risk first, then most-stale last-run first" so the
 	// athletes who need attention float to the top of the roster.
@@ -237,32 +247,32 @@
 	{#if loading}
 		<p class="muted">{m('shell.loading')}</p>
 	{:else if loadError}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="coaching-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('coaching.loadError')}</strong>
 				<span class="error-detail">{loadError}</span>
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('coaching.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="coaching-load-error"] button', '#main-content h1'])}>{m('coaching.retry')}</button>
 		</div>
 	{:else}
 		{#if roster.length > 0 || rosterError}
 			<section class="card" data-testid="roster-section">
 				<div class="card-head">
 					<div>
-						<h2>{m('coaching.roster.title')}</h2>
+						<h2 id="coaching-roster-heading">{m('coaching.roster.title')}</h2>
 						<p class="muted">{m('coaching.roster.subtitle')}</p>
 					</div>
 				</div>
 
 				{#if rosterError}
-					<div class="error-banner" role="alert">
+					<div class="error-banner" role="alert" data-testid="coaching-roster-error">
 						<span class="material-symbols" aria-hidden="true">error</span>
 						<div>
 							<strong>{m('coaching.roster.loadError')}</strong>
 							<span class="error-detail">{rosterError}</span>
 						</div>
-						<button class="btn btn-outline" onclick={load}>{m('coaching.retry')}</button>
+						<button class="btn btn-outline" onclick={handsFocus(load, COACHING_ROSTER_FOCUS)}>{m('coaching.retry')}</button>
 					</div>
 				{:else}
 					<div class="roster-scroll">

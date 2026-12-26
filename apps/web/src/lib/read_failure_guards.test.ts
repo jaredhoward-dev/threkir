@@ -182,10 +182,10 @@ test('/fundraisers/[id] reports a panel failure without blanking the page', () =
 	}
 	assert.match(
 		source,
-		/onclick=\{\(\) => void refreshTotals\(\)\}/,
+		/onclick=\{handsFocus\(refreshTotals, /,
 		'the totals failure must offer a retry that re-reads only that panel',
 	);
-	assert.match(source, /onclick=\{\(\) => void refreshFeed\(\)\}/);
+	assert.match(source, /onclick=\{handsFocus\(refreshFeed, /);
 });
 
 test('FundraiserSection keeps a totals failure from erasing the campaign', () => {

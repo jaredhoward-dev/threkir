@@ -89,6 +89,7 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 		await banner.getByRole('button', { name: 'Retry' }).click();
 		await expect(page.getByTestId('fundraiser-load-error')).toHaveCount(0, { timeout: 15_000 });
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	});
 
 	test('a failed totals or feed read reports that panel without blanking the page', async ({
@@ -136,9 +137,11 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 		failPanels = false;
 		await totalsError.getByRole('button', { name: 'Retry' }).click();
 		await expect(page.getByTestId('fundraiser-totals-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByRole('progressbar')).toBeFocused();
 		await expect(page.getByTestId('fundraiser-feed-error')).toBeVisible();
 		await feedError.getByRole('button', { name: 'Retry' }).click();
 		await expect(page.getByTestId('fundraiser-feed-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.locator('#fundraiser-feed-heading')).toBeFocused();
 	});
 
 	test('a genuinely absent fundraiser still gets the not-found line', async ({ page }) => {
