@@ -532,7 +532,8 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   times the run, with that time and start. Its `state` is not part of the
   recompute: a new row is `ok` when the run chose the course and `unclaimed`
   when it did not (`private.run_chose_global_segment`, `20280225100000`,
-  decisions § 3095), and from then on only a decision, the owner's
+  decisions § 3095), unless its runner added the course to the board before
+  (`park_course_claims`, `20280627120000`, decisions § 3404), and from then on only a decision, the owner's
   `claim_park_course_effort` or a re-score of a run that has since chosen the
   course moves it. A claim fires the triggers a new `ok` row fires (badges
   through `global_segment_efforts_award_restored`, the hold, the outlier

@@ -12,11 +12,12 @@
 --       r4  no route; going to EV, another day   -> S1 unclaimed
 --       r6  a stored unclaimed time, run deleted
 --   X   r5  a plain run over S1                  -> S1 unclaimed, claimed last
+--       r8  no route; started an hour before EV  -> S1 ok, by the time's own start
 --   Y   r7  an ok time from before the rule      -> stays ok through a re-score
 
 begin;
 
-select plan(39);
+select plan(54);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -82,7 +83,8 @@ insert into uc_runs values
   ('4', '00000000-0000-0000-0000-000030950003', '2026-10-19T13:00:00Z', null),
   ('5', '00000000-0000-0000-0000-000030950002', '2026-10-20T14:00:00Z', null),
   ('6', '00000000-0000-0000-0000-000030950003', '2026-10-21T14:00:00Z', null),
-  ('7', '00000000-0000-0000-0000-000030950004', '2026-10-22T14:00:00Z', null);
+  ('7', '00000000-0000-0000-0000-000030950004', '2026-10-22T14:00:00Z', null),
+  ('8', '00000000-0000-0000-0000-000030950003', '2026-10-17T12:00:00Z', null);
 
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, is_public, route_id)
 select ('c1a20000-0000-0000-0000-00000000000' || k)::uuid, user_id, started_at, 5000, 1200, 'app', 'run',
@@ -398,18 +400,140 @@ select is(
     where user_id = '00000000-0000-0000-0000-000030950002' and badge_key = 'park_courses'),
   'bronze', 'a claimed time is awarded as a new ok time is');
 
--- ── A run deleted with an unclaimed time ──
+-- ── The run remembers an added time (decisions § 3404) ──
 
 -- 38.
+select results_eq(
+  $$ select right(c.run_id::text, 1), c.claimed_at is not null
+       from park_course_claims c
+      where c.run_id::text like 'c1a20000-%'
+      order by 1 $$,
+  $$ values ('1', true), ('5', true) $$,
+  'each claim is kept with when it was made, and nothing else wrote one');
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000030950001","role":"authenticated"}';
+
+-- 39.
+select is(
+  (select t.state || ':' || t.added_by_runner::text
+     from run_park_course_times('c1a20000-0000-0000-0000-000000000001') t),
+  'ok:true', 'the owner''s read says the claimed time was added by the runner');
+
+-- 40.
+select is(
+  (select t.state || ':' || t.added_by_runner::text
+     from run_park_course_times('c1a20000-0000-0000-0000-000000000002') t),
+  'ok:false', 'and that the time on the course the run follows was not');
+
+-- 41.
+select is(
+  (select string_agg(right(c.run_id::text, 1), ',') from park_course_claims c),
+  '1', 'an owner reads their own claims only');
+
+-- 42.
+select throws_ok(
+  $$ insert into park_course_claims (run_id, park_course_id, user_id, claimed_at)
+     values ('c1a20000-0000-0000-0000-000000000002', 'c1a10000-0000-0000-0000-0000000000c1',
+             '00000000-0000-0000-0000-000030950001', now()) $$,
+  '42501', null, 'a client writes no claim of its own');
+
+reset role;
+set local "request.jwt.claims" = '{}';
+
+-- 43. The line moves and the course is no longer timed, then it is again.
+insert into uc_out select 45, pg_temp.uc_score('1', '{}'::uuid[], 0, '2026-10-15T14:05:00Z');
+select is(
+  coalesce(pg_temp.uc_state('1', '1'), 'none') || ':'
+    || (select count(*)::text from park_course_claims
+         where run_id = 'c1a20000-0000-0000-0000-000000000001' and claimed_at is not null),
+  'none:1', 'a re-score that no longer times the course removes the time and keeps the claim');
+
+-- 44.
+insert into uc_out
+select 46, pg_temp.uc_score('1', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 207, '2026-10-15T14:05:00Z');
+select is(pg_temp.uc_state('1', '1'), 'ok', 'and one that times it again puts it back on the board');
+
+-- 45. Y's time from before the rule has no claim on record.
+insert into uc_out select 47, pg_temp.uc_score('7', '{}'::uuid[], 0, '2026-10-22T14:05:00Z');
+insert into uc_out
+select 471, pg_temp.uc_score('7', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 296, '2026-10-22T14:05:00Z');
+select is(
+  pg_temp.uc_state('7', '1') || ':'
+    || (select (claimed_at is null)::text from park_course_claims
+         where run_id = 'c1a20000-0000-0000-0000-000000000007'),
+  'ok:true', 'an ok time with no claim on record comes back ok too, with no date');
+
+-- 46.
+insert into uc_out select 48, pg_temp.uc_score('2', '{}'::uuid[], 0, '2026-10-16T14:05:00Z');
+select is(
+  (select count(*)::int from park_course_claims
+    where run_id in ('c1a20000-0000-0000-0000-000000000002', 'c1a20000-0000-0000-0000-000000000004')),
+  0, 'removing a chosen course''s time, or an unclaimed one, writes no claim');
+
+-- 47.
+update runs set route_id = 'c1a10000-0000-0000-0000-0000000000f1'
+ where id = 'c1a20000-0000-0000-0000-000000000001';
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000030950001","role":"authenticated"}';
+select is(
+  (select t.added_by_runner from run_park_course_times('c1a20000-0000-0000-0000-000000000001') t),
+  false, 'a claimed time on the route the run follows by now is the chosen course''s own');
+reset role;
+set local "request.jwt.claims" = '{}';
+
+-- ── A group run started early ──
+-- r8 started at 12:00 for the 13:00 meeting; its window opens at 12:30.
+
+-- 48.
+insert into uc_out
+select 50, pg_temp.uc_score('8', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 225, '2026-10-17T13:05:00Z');
+select is(pg_temp.uc_state('8', '1'), 'ok', 'a time inside the window counts on a run started before it');
+
+create function pg_temp.uc_attempt(p_started text) returns text language sql as $$
+  select record_park_course_attempts('c1a20000-0000-0000-0000-000000000008', 'v1', 4,
+    jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
+      'park_course_id', 'c1a10000-0000-0000-0000-0000000000c1', 'outcome', 'stopped_short', 'progress_m', 100,
+      'course_m', 450, 'checkpoint_count', 0, 'started_at', p_started))))
+$$;
+
+-- 49.
+insert into uc_out select 51, pg_temp.uc_attempt('2026-10-17T13:05:00Z');
+select is(
+  (select count(*)::int from park_course_attempts where run_id = 'c1a20000-0000-0000-0000-000000000008'),
+  1, 'and so does an attempt that set out inside it');
+
+-- 50.
+insert into uc_out select 52, pg_temp.uc_attempt('2026-10-17T12:10:00Z');
+select is(
+  (select count(*)::int from park_course_attempts where run_id = 'c1a20000-0000-0000-0000-000000000008'),
+  0, 'one that set out before the window does not');
+
+-- 51.
+insert into uc_out select 53, pg_temp.uc_attempt(null);
+select is(
+  (select v from uc_out where n = 53) || ':'
+    || (select count(*)::text from park_course_attempts where run_id = 'c1a20000-0000-0000-0000-000000000008'),
+  'recorded:0', 'an attempt with no start of its own is read by the run''s');
+
+-- ── A run deleted with an unclaimed time ──
+
+-- 52.
 select lives_ok(
   $$ delete from runs where id = 'c1a20000-0000-0000-0000-000000000006' $$,
   'a run holding an unclaimed time can be deleted');
 
--- 39.
+-- 53.
 select is(
   (select count(*)::int from private.segment_effort_decision_tombstones
     where user_id = '00000000-0000-0000-0000-000030950003'),
   0, 'and leaves no decision tombstone');
+
+-- 54.
+delete from runs where id = 'c1a20000-0000-0000-0000-000000000005';
+select is(
+  (select count(*)::int from park_course_claims where run_id = 'c1a20000-0000-0000-0000-000000000005'),
+  0, 'a run''s claims go with it');
 
 select * from finish();
 rollback;

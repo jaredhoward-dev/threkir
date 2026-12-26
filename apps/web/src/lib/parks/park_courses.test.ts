@@ -289,6 +289,7 @@ const TIME = {
 	state_reason: null,
 	counts_on_boards: true,
 	appeal_status: null,
+	added_by_runner: false,
 };
 
 test('pickShareCourse: no park course, no sticker', () => {

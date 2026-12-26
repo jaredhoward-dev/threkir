@@ -20,9 +20,10 @@ String? readCourseTiming(Object? metadata) {
 
 /// [timing] is what the recorder wrote when the run stopped, null for a run
 /// on no course; [read] that the run's park course times and attempts have
-/// been read; [scored] that the matcher has scored the run. An `unclaimed`
-/// time in [times] is on a course the run did not choose, so it never answers
-/// for the one it did (§ 3172).
+/// been read; [scored] that the matcher has scored the run. A time in [times]
+/// that is `unclaimed`, or that the runner added to the board, is on a course
+/// the run did not choose, so it never answers for the one it did (§ 3172,
+/// § 3404).
 CourseTimeStatus courseTimeStatus({
   required String? timing,
   required bool read,
@@ -31,7 +32,7 @@ CourseTimeStatus courseTimeStatus({
   required int attempts,
 }) {
   if (timing == null || !read) return CourseTimeStatus.none;
-  if (times.any((t) => !t.unclaimed) || attempts > 0) {
+  if (times.any((t) => !t.unclaimed && !t.addedByRunner) || attempts > 0) {
     return CourseTimeStatus.none;
   }
   if (timing == 'not_started') return CourseTimeStatus.notStarted;

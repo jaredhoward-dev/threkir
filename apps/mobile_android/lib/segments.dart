@@ -698,12 +698,17 @@ class CourseAttempt {
   /// [ParkCourseAttemptOutcome.skippedCheckpoint].
   final int? missedCheckpoint;
   final int checkpointCount;
+
+  /// The attempt's first fix: when it left the start box, or set out
+  /// backward.
+  final DateTime startedAt;
   const CourseAttempt({
     required this.outcome,
     required this.progressM,
     required this.courseM,
     required this.missedCheckpoint,
     required this.checkpointCount,
+    required this.startedAt,
   });
 }
 
@@ -1120,6 +1125,8 @@ CourseAttempt? _judgeWindow(
   final checkpoints = segment.checkpoints;
   final count = checkpoints.length;
   final courseM = math.max(1, segment.distanceM.round());
+  final startedAt = line[w.fromIdx].timestamp;
+  if (startedAt == null) return null;
   final passed = _checkpointsPassedInOrder(
       line, checkpoints, w.fromIdx, w.toIdx, toleranceM);
   if (w.reverse) {
@@ -1133,6 +1140,7 @@ CourseAttempt? _judgeWindow(
       courseM: courseM,
       missedCheckpoint: null,
       checkpointCount: count,
+      startedAt: startedAt,
     );
   }
   if (count > 0 && passed == 0) return null;
@@ -1163,6 +1171,7 @@ CourseAttempt? _judgeWindow(
       courseM: courseM,
       missedCheckpoint: passed + 1,
       checkpointCount: count,
+      startedAt: startedAt,
     );
   }
   return CourseAttempt(
@@ -1175,6 +1184,7 @@ CourseAttempt? _judgeWindow(
     courseM: courseM,
     missedCheckpoint: null,
     checkpointCount: count,
+    startedAt: startedAt,
   );
 }
 

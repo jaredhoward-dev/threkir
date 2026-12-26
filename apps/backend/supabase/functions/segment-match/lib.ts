@@ -236,6 +236,7 @@ export type Attempt = {
   courseM: number;
   missedCheckpoint: number | null;
   checkpointCount: number;
+  startedAt: string;
 } | null;
 
 // A type alias, not an interface: only an alias gets the implicit index
@@ -247,12 +248,14 @@ export type AttemptRow = {
   course_m: number;
   missed_checkpoint: number | null;
   checkpoint_count: number;
+  started_at: string;
 };
 
 /// The `record_park_course_attempts` payload (issue #1446): one row per
 /// scored candidate that is a park course and that the run set out on without
 /// a time. A catalogue segment that is no park course has no attempt to keep.
-/// The database keeps a row only for a course the run chose (decisions § 3095).
+/// The database keeps a row only for a course the run chose (decisions § 3095),
+/// reading `started_at` against the group-run window as it reads an effort's.
 export function attemptRows(
   ids: readonly string[],
   attempts: readonly Attempt[],
@@ -274,6 +277,7 @@ export function attemptRows(
       course_m: a.courseM,
       missed_checkpoint: a.missedCheckpoint,
       checkpoint_count: a.checkpointCount,
+      started_at: a.startedAt,
     });
   }
   return rows;
@@ -286,10 +290,12 @@ export function attemptRows(
 export function withMockedAttempts(
   attempts: readonly Attempt[],
   mocked: readonly boolean[],
+  efforts: readonly ({ started_at: string } | null)[],
   geometries: readonly { distance_m: number; checkpoints?: readonly unknown[] | null }[],
 ): Attempt[] {
   return attempts.map((a, i) => {
-    if (!mocked[i]) return a;
+    const effort = efforts[i];
+    if (!mocked[i] || !effort) return a;
     const courseM = Math.max(1, Math.round(geometries[i].distance_m));
     return {
       outcome: 'mocked_location',
@@ -297,6 +303,7 @@ export function withMockedAttempts(
       courseM,
       missedCheckpoint: null,
       checkpointCount: geometries[i].checkpoints?.length ?? 0,
+      startedAt: effort.started_at,
     };
   });
 }
@@ -613,7 +620,7 @@ export async function scoreRun(
   try {
     const attempts = attemptRows(
       ids,
-      withMockedAttempts(diagnoseGlobalSegmentAttempts(points, geometries, undefined, refused), mocked, geometries),
+      withMockedAttempts(diagnoseGlobalSegmentAttempts(points, geometries, undefined, refused), mocked, results, geometries),
       checkpointRows,
     );
     const { data: attStatus, error: attErr } = await client.rpc('record_park_course_attempts', {

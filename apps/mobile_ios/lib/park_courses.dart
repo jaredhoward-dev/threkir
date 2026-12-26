@@ -449,6 +449,10 @@ class RunParkCourseTime {
   /// `reviewed` (decided, with no decision since), or null. A value this
   /// build does not know reads as none.
   final String? appealStatus;
+
+  /// The run did not choose the course and its runner added the time to the
+  /// board (decisions § 3404). False from a server too old to say.
+  final bool addedByRunner;
   const RunParkCourseTime({
     required this.effortId,
     required this.courseName,
@@ -465,6 +469,7 @@ class RunParkCourseTime {
     this.stateReason,
     this.countsOnBoards = true,
     this.appealStatus,
+    this.addedByRunner = false,
     this.courseShortName,
     this.globalSegmentId,
   });
@@ -485,6 +490,7 @@ class RunParkCourseTime {
         stateReason: row['state_reason'] as String?,
         countsOnBoards: row['counts_on_boards'] as bool? ?? true,
         appealStatus: parseParkCourseAppealStatus(row['appeal_status']),
+        addedByRunner: row['added_by_runner'] as bool? ?? false,
         courseShortName: row['course_short_name'] as String?,
         globalSegmentId: row['global_segment_id'] as String?,
       );

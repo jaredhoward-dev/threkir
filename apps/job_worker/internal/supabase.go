@@ -1580,6 +1580,7 @@ var orderByTable = map[string]string{
 	schema.TableEventPricing:             "event_id,instance_start",
 	schema.TableFollowRequests:           "requester_id,target_id",
 	schema.TableInstructorPayoutAccounts: "user_id",
+	schema.TableParkCourseClaims:         "run_id,park_course_id",
 	schema.TablePersonalRecords:          "user_id,distance",
 	schema.TableRunGear:                  "run_id,gear_id",
 	schema.TableRunCommentLikes:          "user_id,comment_id",
@@ -2481,6 +2482,9 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// park_course_attempts — why each of the subject's runs got no time on a
 		// park course it set out on (migration 20280106001446, issue #1446).
 		{name: "park_course_attempts.json", table: schema.TableParkCourseAttempts, filter: uidEq, sel: "*"},
+		// park_course_claims — the park courses the subject added a run's time to
+		// the board of (migration 20280627120000, decisions § 3404).
+		{name: "park_course_claims.json", table: schema.TableParkCourseClaims, filter: uidEq, sel: "*"},
 		// gear + run_gear — owner-private inventory + join.
 		{name: "gear.json", table: schema.TableGear, filter: "owner_id=eq." + uid, sel: "*"},
 		// gear_wear_logs — the subject's dated per-shoe wear observations

@@ -100,6 +100,8 @@ insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time
 update global_segment_efforts set state = 'ok', state_reason = null where id = pg_temp.u('13');
 insert into park_course_attempts (run_id, user_id, park_course_id, outcome, checkpoint_count, course_m, progress_m, matcher_version) values
   (pg_temp.u('1'), pg_temp.u('a1'), pg_temp.u('e6'), 'stopped_short', 4, 450, 200, 1);
+insert into park_course_claims (run_id, park_course_id, user_id, claimed_at) values
+  (pg_temp.u('1'), pg_temp.u('e6'), pg_temp.u('a1'), now() - interval '30 minutes');
 insert into run_kudos (run_id, user_id) values (pg_temp.u('1'), pg_temp.u('b2')), (pg_temp.u('1'), pg_temp.u('c3'));
 insert into run_reactions (run_id, user_id, reaction) values (pg_temp.u('1'), pg_temp.u('b2'), 'fire');
 insert into run_comments (id, run_id, author_id, parent_comment_id, body) values

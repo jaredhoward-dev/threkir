@@ -48,16 +48,17 @@ export function groupCourseTimes<T extends Pick<RunParkCourseTime, 'state'>>(tim
  * A held outcome does not count on a board. An `ok` one is taken to count
  * until the reload answers: the stored row said it did not only because it
  * was unclaimed, and keeping that would show the run-level "off the board"
- * note on a time that was just added.
+ * note on a time that was just added. It is marked as added by the runner, so
+ * it does not end the line about the course the run chose (§ 3404).
  */
-export function withClaimOutcome<T extends Pick<RunParkCourseTime, 'effort_id' | 'state' | 'counts_on_boards'>>(
+export function withClaimOutcome<T extends Pick<RunParkCourseTime, 'effort_id' | 'state' | 'counts_on_boards' | 'added_by_runner'>>(
 	times: readonly T[],
 	effortId: string,
 	outcome: CourseClaimOutcome,
 ): T[] {
 	return times.map((time) =>
 		time.effort_id === effortId
-			? { ...time, state: outcome, counts_on_boards: outcome === 'ok' }
+			? { ...time, state: outcome, counts_on_boards: outcome === 'ok', added_by_runner: true }
 			: time,
 	);
 }

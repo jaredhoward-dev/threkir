@@ -662,5 +662,10 @@ void main() {
           isNull);
       expect(RunParkCourseTime.fromRow(row()).courseShortName, isNull);
     });
+
+    test('reads who added the time, false from a server too old to say', () {
+      expect(RunParkCourseTime.fromRow(row({'added_by_runner': true})).addedByRunner, isTrue);
+      expect(RunParkCourseTime.fromRow(row()).addedByRunner, isFalse);
+    });
   });
 }

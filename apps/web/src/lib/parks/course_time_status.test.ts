@@ -9,8 +9,9 @@ import {
 	courseStampsChanged,
 } from './course_time_status.ts';
 
-const ok = { state: 'ok' };
-const unclaimed = { state: 'unclaimed' };
+const at = (state: string, added_by_runner = false) => ({ state, added_by_runner });
+const ok = at('ok');
+const unclaimed = at('unclaimed');
 
 function input(over: Partial<CourseTimeInput> = {}): CourseTimeInput {
 	return { timing: 'finished', read: true, scored: false, times: [], attempts: 0, ...over };
@@ -59,8 +60,8 @@ test('timing that never started says so, scored or not', () => {
 
 test('a time on the run wins over every line', () => {
 	assert.equal(courseTimeStatus(input({ times: [ok] })), 'none');
-	assert.equal(courseTimeStatus(input({ timing: 'started', times: [ok, { state: 'under_review' }] })), 'none');
-	assert.equal(courseTimeStatus(input({ timing: 'not_started', times: [{ state: 'excluded' }] })), 'none');
+	assert.equal(courseTimeStatus(input({ timing: 'started', times: [ok, at('under_review')] })), 'none');
+	assert.equal(courseTimeStatus(input({ timing: 'not_started', times: [at('excluded')] })), 'none');
 });
 
 test('a time on a course the run did not choose leaves the line for the chosen one', () => {
@@ -70,6 +71,15 @@ test('a time on a course the run did not choose leaves the line for the chosen o
 	assert.equal(courseTimeStatus(input({ times: [unclaimed], scored: true })), 'none');
 	assert.equal(courseTimeStatus(input({ times: [unclaimed], attempts: 1 })), 'none');
 	assert.equal(courseTimeStatus(input({ times: [unclaimed, ok] })), 'none');
+});
+
+test('a time the runner added to the board leaves the line for the chosen course', () => {
+	const added = at('ok', true);
+	assert.equal(courseTimeStatus(input({ times: [added] })), 'pending');
+	assert.equal(courseTimeStatus(input({ times: [at('under_review', true)] })), 'pending');
+	assert.equal(courseTimeStatus(input({ timing: 'not_started', times: [added] })), 'notStarted');
+	assert.equal(courseTimeStatus(input({ times: [added], scored: true })), 'none');
+	assert.equal(courseTimeStatus(input({ times: [added, ok] })), 'none');
 });
 
 test('an attempt card wins over every line', () => {
