@@ -41,6 +41,18 @@ class _Server extends ApiClient {
     return true;
   }
 
+  final trashedSets = <String, List<String>>{};
+
+  @override
+  Future<bool> addSetsToTrashedGymWorkout(
+      String id, List<Map<String, dynamic>> sets) async {
+    calls.add('keep');
+    if (readsDown) throw const SocketException('offline');
+    if (!trash.containsKey(id)) return false;
+    trashedSets[id] = [for (final s in sets) s['exercise_name'] as String];
+    return true;
+  }
+
   Future<void> _answer() async {
     if (!sent.isCompleted) sent.complete();
     await hold?.future;
@@ -299,13 +311,31 @@ void main() {
       await lost();
       server.trashed(id);
       await store.syncWithServer(server);
-      expect(server.calls, ['create']);
+      expect(server.calls, ['create', 'keep']);
       expect(server.workouts, isEmpty);
       expect(server.trash.keys, [id]);
+      expect(server.trashedSets[id], ['Squat'],
+          reason: 'its first save may have been cut short before them');
       for (final s in [store, await open()]) {
         expect(s.byId(id), isNull);
         expect(s.hasPending, isFalse);
       }
+    });
+
+    test('deleted elsewhere, it stays here until its sets are handed over',
+        () async {
+      await lost();
+      server.trashed(id);
+      server.readsDown = true;
+      await store.syncWithServer(server);
+      expect((await open()).byId(id)!.sets, hasLength(1));
+
+      server.readsDown = false;
+      final gone = server.trash.remove(id)!;
+      server.workouts[id] = gone;
+      await store.syncWithServer(server);
+      expect(store.byId(id)!.syncState, SyncState.synced,
+          reason: 'restored elsewhere meanwhile');
     });
 
     test('deleted elsewhere but edited here since: restored with the edit',

@@ -3692,12 +3692,10 @@ class ApiClient {
   }
 
   Future<void> upsertGymWorkoutRowRaw(Map<String, dynamic> row) async {
-    final saved = await _client
-        .from(GymWorkoutRow.table)
-        .upsert(row)
-        .select(GymWorkoutRow.colId);
+    final stored =
+        await _client.rpc('restore_gym_workout_row', params: {'p_row': row});
     // Skipped: it is in Recently deleted.
-    if (saved.isEmpty) throw StateError('gym workout not saved');
+    if (stored != true) throw StateError('gym workout not saved');
   }
 
   Future<void> upsertGymSetRowsRaw(List<Map<String, dynamic>> rows) async {
@@ -11039,26 +11037,14 @@ class ApiClient {
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
   }) async {
-    Map<String, dynamic> columnsOf(Map<String, dynamic> s) => {
-          for (final c in const [
-            GymSetRow.colExerciseName,
-            GymSetRow.colReps,
-            GymSetRow.colWeightKg,
-            GymSetRow.colRpe,
-            GymSetRow.colSetType,
-            GymSetRow.colDurationS,
-            GymSetRow.colExerciseId,
-          ])
-            c: s[c],
-        };
     final res = await _client.rpc('save_gym_workout_edit', params: {
       'p_id': id,
       'p_expected_last_modified_at': seen?.version,
       'p_expected_sets': seen == null || sets == null
           ? null
-          : [for (final s in seen.sets) columnsOf(s)],
+          : [for (final s in seen.sets) _gymSetColumns(s)],
       'p_patch': patch,
-      'p_sets': sets == null ? null : [for (final s in sets) columnsOf(s)],
+      'p_sets': sets == null ? null : [for (final s in sets) _gymSetColumns(s)],
     });
     final answer = Map<String, dynamic>.from(res as Map);
     final status = GymWorkoutSaveStatus.values.asNameMap()[answer['status']];
@@ -11552,6 +11538,33 @@ class ApiClient {
   /// already; false when it is not there to restore. Throws when something
   /// saved since has its place, or the server did not answer.
   Future<bool> restoreTrashedRun(String runId) => _restoreTrashed('run', runId);
+
+  static Map<String, dynamic> _gymSetColumns(Map<String, dynamic> s) => {
+        for (final c in const [
+          GymSetRow.colExerciseName,
+          GymSetRow.colReps,
+          GymSetRow.colWeightKg,
+          GymSetRow.colRpe,
+          GymSetRow.colSetType,
+          GymSetRow.colDurationS,
+          GymSetRow.colExerciseId,
+        ])
+          c: s[c],
+      };
+
+  /// Give the workout in Recently deleted those of [sets] it lacks. False when
+  /// it is not there.
+  Future<bool> addSetsToTrashedGymWorkout(
+    String id,
+    List<Map<String, dynamic>> sets,
+  ) async {
+    final answer = await _client.rpc('add_sets_to_trashed_gym_workout',
+        params: {
+          'p_id': id,
+          'p_sets': [for (final s in sets) _gymSetColumns(s)],
+        });
+    return answer == 'kept';
+  }
 
   /// [restoreTrashedRun] for a gym workout.
   Future<bool> restoreTrashedGymWorkout(String id) =>
