@@ -80,7 +80,7 @@
 			// Same reasoning as `mine` above: a failed browse must not render
 			// as "no public challenges to join", which is a different fact.
 			browseError = errorCopy(e, m, 'challenges: browseError');
-			if (reset) browse = [];
+			if (reset) browse = null;
 			browseDone = true;
 		} finally {
 			if (gen === browseGen) browseLoading = false;

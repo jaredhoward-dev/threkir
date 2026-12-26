@@ -206,7 +206,9 @@
 	let heat = $state<{ id: string; lat: number; lng: number }[]>([]);
 	let loading = $state(true);
 	let viewLoading = $state(false);
-	let failed = $state(false);
+	let cataloguesFailed = $state(false);
+	let viewFailed = $state(false);
+	const failed = $derived(cataloguesFailed || viewFailed);
 	const parkRoutes = new ParkCourseRouteLookup();
 
 	let view = $state<MapBounds | null>(null);
@@ -215,7 +217,6 @@
 	let overlays = $state<ExploreOverlays | null>(null);
 
 	async function loadCatalogues() {
-		failed = false;
 		const [p, c, s, t] = await Promise.allSettled([
 			fetchParks(),
 			fetchAllParkCourses(),
@@ -230,7 +231,7 @@
 			coursesKnown = true;
 		}
 		if (s.status === 'fulfilled') segments = s.value;
-		if (p.status === 'rejected' || s.status === 'rejected') failed = true;
+		cataloguesFailed = p.status === 'rejected' || s.status === 'rejected';
 		loading = false;
 	}
 
@@ -248,7 +249,7 @@
 		const gen = ++viewGen;
 		viewLoading = true;
 		const bbox = { minLng: b.west, minLat: b.south, maxLng: b.east, maxLat: b.north };
-		let viewFailed = false;
+		let anyFailed = false;
 		const jobs: Promise<unknown>[] = [];
 		function guard<T>(job: Promise<T>, take: (v: T) => void) {
 			jobs.push(
@@ -257,7 +258,7 @@
 						if (gen === viewGen) take(v);
 					},
 					() => {
-						viewFailed = true;
+						anyFailed = true;
 					},
 				),
 			);
@@ -276,7 +277,7 @@
 		if (read.layers.includes('heat') && read.clubs) guard(fetchClubsInBbox(bbox), (v) => (clubs = v));
 		await Promise.all(jobs);
 		if (gen === viewGen) {
-			failed = viewFailed;
+			viewFailed = anyFailed;
 			viewLoading = false;
 		}
 	}

@@ -182,10 +182,10 @@ test('/fundraisers/[id] reports a panel failure without blanking the page', () =
 	}
 	assert.match(
 		source,
-		/onclick=\{handsFocus\(refreshTotals, /,
+		/onclick=\{handsFocus\(retryTotals, /,
 		'the totals failure must offer a retry that re-reads only that panel',
 	);
-	assert.match(source, /onclick=\{handsFocus\(refreshFeed, /);
+	assert.match(source, /onclick=\{handsFocus\(retryFeed, /);
 });
 
 test('FundraiserSection keeps a totals failure from erasing the campaign', () => {
@@ -524,4 +524,71 @@ test('/admin/reports keeps a failed pending-queue read apart from an empty queue
 		/\{:else if queueError\}[\s\S]*?onclick=\{retryQueue\}[\s\S]*?\{:else if queue\.length === 0\}/,
 		'the failure branch must come before the empty queue and offer a retry',
 	);
+});
+
+// The pages below cleared their failure as a Retry started, while the value
+// it left behind (zero, an empty list) still counted as read: until the
+// answer landed the page said there was nothing there. The value a failure
+// leaves has to be the unread one, with a loading branch of its own.
+
+function loaderBody(source: string, name: string): string {
+	const body = source.match(new RegExp(`async function ${name}\\([\\s\\S]*?\\n\\t\\}`));
+	assert.ok(body, `${name} body missing — rename?`);
+	return body![0];
+}
+
+test('/fundraisers/[id] shows no zero total or empty feed while a Retry is out', () => {
+	const source = stripComments(read('src/routes/fundraisers/[id]/+page.svelte'));
+	assert.match(loaderBody(source, 'refreshTotals'), /catch[\s\S]*totals = undefined;/);
+	assert.match(loaderBody(source, 'refreshFeed'), /catch[\s\S]*feed = undefined;/);
+	assert.match(source, /\{:else if totals === undefined\}[\s\S]*?<GoalThermometer/);
+	assert.match(source, /\{:else if feed === undefined\}[\s\S]*?<DonationFeed/);
+	// The post-donation poll calls the loaders themselves: clearing the failure
+	// there would take a panel's Retry away on every tick.
+	for (const name of ['refreshTotals', 'refreshFeed']) {
+		assert.match(loaderBody(source, name), /= await [^;]*;\s*\w+Failed = false;/, `${name} clears its failure only on an answer`);
+	}
+});
+
+test('/plans/library shows its loading line, not "no plans", while a Retry is out', () => {
+	const source = stripComments(read('src/routes/plans/library/+page.svelte'));
+	assert.match(loaderBody(source, 'load'), /loaded = res\.error === null;/);
+	assert.match(source, /\{#if loading && !loaded\}/);
+});
+
+test('/challenges leaves Browse unread, not empty, after a failed search', () => {
+	const source = stripComments(read('src/routes/challenges/+page.svelte'));
+	assert.match(loaderBody(source, 'loadBrowse'), /catch[\s\S]*if \(reset\) browse = null;/);
+	assert.match(source, /\{:else if browse === null\}[\s\S]*?\{:else if browse\.length === 0\}/);
+});
+
+test('/u/[id] shows the achievements loading until this profile\'s badges are read', () => {
+	const source = stripComments(read('src/routes/u/[id]/+page.svelte'));
+	assert.match(source, /\{:else if badgesFor !== userId\}\s*\{@render sectionLoading\(\)\}[\s\S]*?<BadgeGrid/);
+});
+
+test('/admin/club-verification keeps an unread queue and history apart from empty ones', () => {
+	const source = stripComments(read('src/routes/admin/club-verification/+page.svelte'));
+	assert.match(loaderBody(source, 'load'), /catch[\s\S]*rows = null;/);
+	assert.match(loaderBody(source, 'openHistory'), /history = null;[\s\S]*await/);
+	assert.match(source, /\{:else if rows === null\}[\s\S]*?\{:else if rows\.length === 0\}/);
+	assert.match(source, /\{:else if history === null\}[\s\S]*?\{:else if history\.length === 0\}/);
+});
+
+test('/explore keeps its error sheet until the retried reads answer', () => {
+	// The catalogues and the reads for the area in view each own a flag: with
+	// one shared, a good area read also wiped a catalogue failure.
+	const source = stripComments(read('src/routes/explore/+page.svelte'));
+	assert.match(source, /const failed = \$derived\(cataloguesFailed \|\| viewFailed\);/);
+	assert.doesNotMatch(source, /(cataloguesFailed|viewFailed) = false;/);
+});
+
+test('the messages inbox keeps its error through a poll, and hands a held Retry\'s focus on', () => {
+	const store = stripComments(read('src/lib/stores/messages_inbox.svelte.ts'));
+	const poll = loaderBody(`\t${store.slice(store.indexOf('async poll()')).replace('async poll', 'async function poll')}`, 'poll');
+	assert.doesNotMatch(poll, /this\.loadThreads\(\)/, 'a poll must not start the press\'s load, which clears the error first');
+	assert.match(poll, /this\.#apply\(await fetchDmThreads\(\)[^;]*;[^;]*this\.threadsError = false;/);
+	const layout = stripComments(read('src/routes/messages/+layout.svelte'));
+	assert.match(layout, /\$effect\.pre\(\(\) => \{[\s\S]*?threadsLoading[\s\S]*?closest\('\[data-testid="inbox-threads-error"\]'\)[\s\S]*?landFocus\(retry, /);
+	assert.match(layout, /threadsLoading \? m\('shell\.loading'\) : m\('messages\.emptyThreads'\)/);
 });

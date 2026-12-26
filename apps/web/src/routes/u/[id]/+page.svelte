@@ -6,12 +6,10 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import { formatDuration, formatRelativeTime, activeFormatLocale } from '#lib/format/time.ts';
-	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { formatDuration, activeFormatLocale } from '#lib/format/time.ts';
+	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
-	import { ACTIVITY_TYPE_ICONS } from '#lib/runs/activity_type.ts';
-	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { queryChunked } from '#lib/social/feed_merge.ts';
@@ -22,20 +20,14 @@
 		fetchFollowers,
 		fetchFollowing,
 		FOLLOW_PAGE_SIZE,
-		fetchFollowingFeed,
-		fetchEngagementSummaries,
 		followUser,
 		unfollowUser,
 		cancelFollowRequest,
 		blockUser,
 		unblockUser,
 		isBlockedByViewer,
-		giveKudos,
-		rescindKudos,
-		FEED_WINDOW_DAYS,
 		fetchUserBadges,
 		setBadgeVisibility,
-		type FeedEntry,
 		type ProfileRunCounts,
 		type ProfileSummary,
 		type PublicProfile,
@@ -94,7 +86,7 @@
 	let loading = $state(true);
 	let busy = $state(false);
 	let tab = $state<
-		'runs' | 'achievements' | 'followers' | 'following' | 'notifications' | 'feed'
+		'runs' | 'achievements' | 'followers' | 'following' | 'notifications'
 	>('runs');
 
 	let isSelf = $derived(auth.user?.id === userId);
@@ -167,32 +159,6 @@
 			() => showToast(m('profile.copyLinkError'), 'error')
 		);
 	}
-
-	// ── Feed state (self-only tab) ─────────────────────────────────
-	// Mirrors the shape /feed used to render: 14-day window over runs
-	// from people you follow, cursor-paginated on (started_at, id), with
-	// kudos + comment counts surfaced as pills under each card. State
-	// hydrates lazily when the user first lands on the Feed tab so non-
-	// owners never pay for the feed query.
-	let feedEntries = $state<FeedEntry[]>([]);
-	let feedEngagement = $state<
-		Map<string, { kudos_count: number; viewer_has_kudos: boolean; comment_count: number }>
-	>(new Map());
-	let feedLoading = $state(false);
-	let feedLoaded = $state(false);
-	let feedExhausted = $state(false);
-	let feedLoadingMore = $state(false);
-	let kudosBusy = $state<Set<string>>(new Set());
-	let activityFilter = $state<string>('all');
-	const FEED_ACTIVITIES: { value: string; label: () => string; icon: string }[] = [
-		{ value: 'all', label: () => m('profile.activityAll'), icon: 'apps' },
-		...(['run', 'walk', 'cycle', 'hike'] as const).map((v) => ({
-			value: v as string,
-			label: () => activityTypeLabel(v),
-			icon: ACTIVITY_TYPE_ICONS[v],
-		})),
-	];
-	let followsAnyone = $derived(following.length > 0);
 
 	// The sections have no heading of their own; the selected tab names the one
 	// a Retry brought back.
@@ -388,90 +354,6 @@
 		loadBadges();
 	});
 
-	// Lazy-load the feed when the self-viewer first switches to the tab.
-	// Re-fetches when the activity filter changes (drops back to page 1).
-	$effect(() => {
-		if (tab !== 'feed' || !isSelf) return;
-		const _ = activityFilter;
-		loadFeed();
-	});
-
-	async function loadFeed() {
-		feedLoading = true;
-		try {
-			feedEntries = await fetchFollowingFeed({
-				limit: 20,
-				activityType: activityFilter,
-			});
-			feedExhausted = feedEntries.length < 20;
-			feedEngagement = await fetchEngagementSummaries(feedEntries.map((e) => e.id));
-		} catch (e) {
-			showToast(m('profile.loadFeedError', { error: errorCopy(e, m, 'profile.loadFeedError') }), 'error');
-		} finally {
-			feedLoading = false;
-			feedLoaded = true;
-		}
-	}
-
-	async function loadMoreFeed() {
-		if (feedLoadingMore || feedExhausted || feedEntries.length === 0) return;
-		feedLoadingMore = true;
-		try {
-			const last = feedEntries[feedEntries.length - 1];
-			const more = await fetchFollowingFeed({
-				limit: 20,
-				cursor: { started_at: last.started_at, id: last.id },
-				activityType: activityFilter,
-			});
-			feedEntries = [...feedEntries, ...more];
-			feedExhausted = more.length < 20;
-			const moreEng = await fetchEngagementSummaries(more.map((e) => e.id));
-			const merged = new Map(feedEngagement);
-			for (const [k, v] of moreEng) merged.set(k, v);
-			feedEngagement = merged;
-		} catch (e) {
-			// Without this catch the explicit "load more" scroll
-			// trigger silently swallowed network errors and the user
-			// scrolled forever waiting for entries that never arrived.
-			showToast(m('profile.loadMoreError', { error: errorCopy(e, m, 'profile.loadMoreError') }), 'error');
-		} finally {
-			feedLoadingMore = false;
-		}
-	}
-
-	async function toggleKudos(runId: string) {
-		if (kudosBusy.has(runId)) return;
-		const current = feedEngagement.get(runId) ?? {
-			kudos_count: 0,
-			viewer_has_kudos: false,
-			comment_count: 0,
-		};
-		kudosBusy = new Set([...kudosBusy, runId]);
-		try {
-			if (current.viewer_has_kudos) {
-				const removed = await rescindKudos(runId);
-				feedEngagement = new Map(feedEngagement).set(runId, {
-					...current,
-					kudos_count: removed ? Math.max(current.kudos_count - 1, 0) : current.kudos_count,
-					viewer_has_kudos: false,
-				});
-			} else {
-				const added = await giveKudos(runId);
-				feedEngagement = new Map(feedEngagement).set(runId, {
-					...current,
-					kudos_count: added ? current.kudos_count + 1 : current.kudos_count,
-					viewer_has_kudos: true,
-				});
-			}
-		} catch (e) {
-			showToast(m('profile.updateKudosError', { error: errorCopy(e, m, 'profile.updateKudosError') }), 'error');
-		} finally {
-			const next = new Set(kudosBusy);
-			next.delete(runId);
-			kudosBusy = next;
-		}
-	}
-
 	// Three states, not two: following, a pending request to a private profile,
 	// or neither. Unfollowing a private profile closes its content again, so
 	// the sections reload rather than keep what an approved follower saw.
@@ -623,8 +505,7 @@
 		// kudos givers, club members, follower lists). history.back()
 		// preserves the user's mental flow; the /dashboard fallback
 		// covers direct navigation / fresh tabs where there's nothing
-		// to go back to. (The previous /feed fallback now redirects
-		// back to this profile, so use /dashboard instead.)
+		// to go back to.
 		if (typeof history !== 'undefined' && history.length > 1) {
 			history.back();
 		} else {
@@ -995,6 +876,8 @@
 					</div>
 					<button class="btn btn-outline" onclick={handsFocus(loadBadges, SECTION_FOCUS)}>{m('profile.retry')}</button>
 				</div>
+			{:else if badgesFor !== userId}
+				{@render sectionLoading()}
 			{:else}
 				<BadgeGrid
 					{badges}
@@ -1122,165 +1005,6 @@
 					<div class="load-more">
 						<button class="btn btn-outline" onclick={loadMoreFollowing} disabled={followingLoadingMore}>
 							{followingLoadingMore ? m('profile.loadingShort') : m('profile.loadMore')}
-						</button>
-					</div>
-				{/if}
-			{/if}
-		{:else if tab === 'feed' && isSelf}
-			<div class="feed-toolbar">
-				<div class="activity-group" role="group" aria-label={m('profile.activityTypeLabel')}>
-					{#each FEED_ACTIVITIES as act}
-						<button
-							class="activity-btn"
-							class:active={activityFilter === act.value}
-							onclick={() => (activityFilter = act.value)}
-							title={act.label()}
-							aria-label={act.label()}
-							aria-pressed={activityFilter === act.value}
-							type="button"
-						>
-							<span class="material-symbols" aria-hidden="true">{act.icon}</span>
-							<span class="activity-label">{act.label()}</span>
-						</button>
-					{/each}
-				</div>
-				<span class="window-hint">{m('profile.lastDays', { days: FEED_WINDOW_DAYS })}</span>
-			</div>
-
-			{#if feedLoading && !feedLoaded}
-				<div class="feed" aria-hidden="true">
-					{#each Array(6) as _, i (i)}
-						<div class="skel-card">
-							<SkeletonBlock height="9rem" radius="0" />
-							<div class="skel-card-body">
-								<div class="skel-card-top">
-									<SkeletonBlock height="0.85rem" width="40%" />
-									<SkeletonBlock height="1rem" width="3.5rem" radius="9999px" />
-								</div>
-								<div class="skel-card-stats">
-									<div class="skel-card-stat">
-										<SkeletonBlock height="0.85rem" width="60%" />
-										<SkeletonBlock height="0.85rem" width="30%" />
-									</div>
-									<div class="skel-card-stat">
-										<SkeletonBlock height="0.85rem" width="50%" />
-										<SkeletonBlock height="0.85rem" width="30%" />
-									</div>
-									<div class="skel-card-stat">
-										<SkeletonBlock height="0.85rem" width="50%" />
-										<SkeletonBlock height="0.85rem" width="30%" />
-									</div>
-								</div>
-							</div>
-						</div>
-					{/each}
-				</div>
-				<p class="visually-hidden" role="status">{m('profile.loadingFeed')}</p>
-			{:else if feedEntries.length === 0}
-				{#if !followsAnyone}
-					<EmptyState icon="dynamic_feed" title={m('profile.feedEmptyTitle')} text={m('profile.feedEmptyText')}>
-						{#snippet actions()}
-							<a href="/clubs" class="btn btn-primary">
-								<span class="material-symbols" aria-hidden="true">groups</span>
-								{m('profile.browseClubs')}
-							</a>
-						{/snippet}
-					</EmptyState>
-				{:else if activityFilter !== 'all'}
-					<EmptyState
-						icon="filter_alt_off"
-						title={m('profile.feedNoMatchesTitle')}
-						text={m('profile.feedNoMatchesText', { days: FEED_WINDOW_DAYS })}
-					>
-						{#snippet actions()}
-							<button
-								class="btn btn-primary"
-								type="button"
-								onclick={handsFocus(() => (activityFilter = 'all'), '.activity-group [aria-pressed="true"]')}
-							>
-								{m('profile.clearFilters')}
-							</button>
-						{/snippet}
-					</EmptyState>
-				{:else}
-					<EmptyState
-						icon="schedule"
-						title={m('profile.feedNoActivityTitle')}
-						text={m('profile.feedNoActivityText', { days: FEED_WINDOW_DAYS })}
-					/>
-				{/if}
-			{:else}
-				<div class="feed">
-					{#each feedEntries as entry (entry.id)}
-						{@const eng = feedEngagement.get(entry.id) ?? { kudos_count: 0, viewer_has_kudos: false, comment_count: 0 }}
-						<article class="entry">
-							<header class="entry-head">
-								<a href="/u/{entry.author.id}" class="author">
-									<Avatar url={entry.author.avatar_url} name={entry.author.display_name} size="2rem" font="0.85rem" />
-									<span class="author-name">{entry.author.display_name ?? m('profile.runnerFallback')}</span>
-								</a>
-								<span class="when">{formatRelativeTime(entry.started_at, undefined, currentLocale())}</span>
-							</header>
-							<button type="button" class="entry-body" onclick={() => (openRunId = entry.id)}>
-								{#if entry.has_track}
-									<div class="entry-map">
-										<!-- public_runs dropped track_url; clip path fetches by runId. -->
-										<RunTrackPreview
-											runId={entry.id}
-											trackUrl={null}
-											ownerUserId={entry.author.id}
-										/>
-									</div>
-								{/if}
-								<div class="entry-stats-wrap">
-									<div class="stats">
-										<div class="stat">
-											<span class="stat-num">{formatDistance(entry.distance_m)}</span>
-											<span class="stat-label">{m('profile.statDistance')}</span>
-										</div>
-										<div class="stat">
-											<span class="stat-num">{formatDuration(entry.duration_s)}</span>
-											<span class="stat-label">{m('profile.statTime')}</span>
-										</div>
-										<div class="stat">
-											<span class="stat-num">{pace(entry.distance_m, entry.duration_s)}</span>
-											<span class="stat-label">{m('profile.statPace')}</span>
-										</div>
-									</div>
-								</div>
-							</button>
-							<footer class="entry-foot">
-								<button
-									class="kudos-pill"
-									class:given={eng.viewer_has_kudos}
-									type="button"
-									disabled={kudosBusy.has(entry.id)}
-									onclick={() => toggleKudos(entry.id)}
-									aria-label={eng.viewer_has_kudos ? m('profile.rescindKudos') : m('profile.giveKudos')}
-								>
-									<span class="material-symbols" aria-hidden="true">
-										{eng.viewer_has_kudos ? 'favorite' : 'favorite_border'}
-									</span>
-									<span>{eng.kudos_count}</span>
-								</button>
-								<button
-									class="comment-pill"
-									type="button"
-									onclick={() => (openRunId = entry.id)}
-									aria-label={m('profile.viewComments')}
-								>
-									<span class="material-symbols" aria-hidden="true">chat_bubble_outline</span>
-									<span>{eng.comment_count}</span>
-								</button>
-							</footer>
-						</article>
-					{/each}
-				</div>
-
-				{#if !feedExhausted}
-					<div class="load-more">
-						<button class="btn btn-outline" onclick={loadMoreFeed} disabled={feedLoadingMore}>
-							{feedLoadingMore ? m('profile.loadingShort') : m('profile.loadMore')}
 						</button>
 					</div>
 				{/if}
@@ -1524,8 +1248,7 @@
 		color: white;
 	}
 
-	/* Runs tab — card grid that mirrors /runs and the Feed-tab archetype
-	   so the page reads as one product rather than two. */
+	/* Runs tab — card grid that mirrors /runs, so the two read as one product. */
 	.run-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
@@ -1690,226 +1413,6 @@
 		color: var(--color-text-tertiary);
 	}
 
-	/* ── Feed tab (self-only) ─────────────────────────────────────
-	   Mirrors the card grid the standalone /feed used to render. */
-	.feed-toolbar {
-		display: flex;
-		align-items: center;
-		gap: var(--space-md);
-		flex-wrap: wrap;
-		margin-bottom: var(--space-md);
-	}
-
-	.activity-group {
-		display: inline-flex;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface);
-		padding: 2px;
-		gap: 2px;
-	}
-
-	.activity-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		padding: 0.35rem 0.7rem;
-		border: none;
-		border-radius: calc(var(--radius-md) - 2px);
-		background: transparent;
-		font: inherit;
-		font-size: 0.85rem;
-		font-weight: 500;
-		color: var(--color-text-secondary);
-		cursor: pointer;
-		transition: all var(--transition-fast);
-	}
-
-	.activity-btn .material-symbols {
-		font-size: 1.05rem;
-	}
-
-	.activity-btn:hover {
-		background: var(--color-bg-tertiary);
-		color: var(--color-text);
-	}
-
-	.activity-btn.active {
-		background: var(--color-primary);
-		color: white;
-	}
-
-	.activity-btn.active:hover {
-		background: var(--color-primary-hover);
-	}
-
-	.window-hint {
-		margin-inline-start: auto;
-		font-size: 0.8rem;
-		color: var(--color-text-tertiary);
-		font-weight: 500;
-	}
-
-	@media (max-width: 50rem) {
-		.activity-label {
-			display: none;
-		}
-		.window-hint {
-			margin-inline-start: 0;
-		}
-	}
-
-	.feed {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
-		gap: var(--space-md);
-	}
-
-	.entry {
-		display: flex;
-		flex-direction: column;
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		overflow: hidden;
-		transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-	}
-
-	.entry:hover {
-		border-color: var(--color-primary);
-		box-shadow: var(--shadow-md);
-	}
-
-	.entry-map {
-		width: 100%;
-		height: 9rem;
-		background: var(--color-bg-tertiary);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.entry-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: var(--space-md) var(--space-lg);
-		border-bottom: 1px solid var(--color-border);
-	}
-
-	.author {
-		display: flex;
-		align-items: center;
-		gap: var(--space-sm);
-		text-decoration: none;
-		color: inherit;
-	}
-
-	.author-name {
-		font-weight: 600;
-	}
-
-	.when {
-		font-size: 0.85rem;
-		color: var(--color-text-tertiary);
-	}
-
-	.entry-body {
-		display: block;
-		width: 100%;
-		padding: 0;
-		text-decoration: none;
-		color: inherit;
-		background: transparent;
-		border: 0;
-		text-align: start;
-		cursor: pointer;
-		flex: 1;
-	}
-
-	.entry-stats-wrap {
-		padding: var(--space-lg);
-		transition: background var(--transition-fast);
-	}
-
-	.entry-body:hover .entry-stats-wrap {
-		background: var(--color-bg-tertiary);
-	}
-
-	.stats {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: var(--space-md);
-	}
-
-	.stat {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-	}
-
-	.stat-num {
-		font-size: 1.25rem;
-		font-weight: 700;
-		color: var(--color-text);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.stat-label {
-		font-size: 0.78rem;
-		color: var(--color-text-secondary);
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-	}
-
-	.entry-foot {
-		display: flex;
-		gap: var(--space-sm);
-		padding: var(--space-sm) var(--space-lg);
-		border-top: 1px solid var(--color-border);
-	}
-
-	.kudos-pill,
-	.comment-pill {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		padding: 0.3rem 0.7rem;
-		border: 1px solid var(--color-border);
-		border-radius: 9999px;
-		background: var(--color-surface);
-		color: var(--color-text-secondary);
-		font-size: 0.85rem;
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
-		cursor: pointer;
-		text-decoration: none;
-		transition: color var(--transition-fast),
-			border-color var(--transition-fast),
-			background var(--transition-fast);
-	}
-
-	.kudos-pill .material-symbols,
-	.comment-pill .material-symbols {
-		font-size: 1rem;
-	}
-
-	.kudos-pill:disabled {
-		cursor: not-allowed;
-	}
-
-	.kudos-pill:not(:disabled):hover,
-	.comment-pill:hover {
-		border-color: var(--color-primary);
-		color: var(--color-primary);
-	}
-
-	.kudos-pill.given {
-		background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		border-color: var(--color-primary);
-		color: var(--color-primary);
-	}
-
 	.load-more {
 		text-align: center;
 		padding: var(--space-xl);
@@ -1926,41 +1429,6 @@
 		gap: 0.6rem;
 		flex: 1;
 		min-width: 0;
-	}
-
-	.skel-card {
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		overflow: hidden;
-		pointer-events: none;
-	}
-
-	.skel-card-body {
-		padding: var(--space-md) var(--space-lg);
-		display: flex;
-		flex-direction: column;
-		gap: 0.6rem;
-	}
-
-	.skel-card-top {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-	}
-
-	.skel-card-stats {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: var(--space-md);
-		margin-top: 0.3rem;
-	}
-
-	.skel-card-stat {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
 	}
 
 	.section-loading {

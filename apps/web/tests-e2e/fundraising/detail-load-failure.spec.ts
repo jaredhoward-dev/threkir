@@ -101,6 +101,11 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 		// nothing. The campaign row itself still reads fine, so the page must
 		// stay up and each panel must own its failure.
 		let failPanels = true;
+		let release = () => {};
+		let held: Promise<void> = Promise.resolve();
+		const holdReads = () => {
+			held = new Promise((r) => (release = r));
+		};
 		for (const rpc of ['fundraiser_totals', 'fundraiser_feed']) {
 			await page.route(`**/rest/v1/rpc/${rpc}*`, async (route) => {
 				if (failPanels) {
@@ -111,6 +116,7 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 					});
 					return;
 				}
+				await held;
 				await route.fallback();
 			});
 		}
@@ -135,11 +141,19 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 
 		// Each retry re-reads only its own panel.
 		failPanels = false;
+		holdReads();
 		await totalsError.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByTestId('fundraiser-totals-loading')).toBeVisible();
+		await expect(page.getByRole('progressbar')).toHaveCount(0);
+		release();
 		await expect(page.getByTestId('fundraiser-totals-error')).toHaveCount(0, { timeout: 15_000 });
 		await expect(page.getByRole('progressbar')).toBeFocused();
 		await expect(page.getByTestId('fundraiser-feed-error')).toBeVisible();
+		holdReads();
 		await feedError.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByTestId('fundraiser-feed-loading')).toBeVisible();
+		await expect(page.getByText('Be the first to donate.')).toHaveCount(0);
+		release();
 		await expect(page.getByTestId('fundraiser-feed-error')).toHaveCount(0, { timeout: 15_000 });
 		await expect(page.locator('#fundraiser-feed-heading')).toBeFocused();
 	});
