@@ -582,6 +582,28 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
     });
 
+    testWidgets('a date the host moved the run off says so (decisions § 3386)',
+        (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run()
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_occurrence_not_found', code: 'P0001');
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      social.eventReadFails = true;
+      await tester.tap(find.text(l10n.groupRunImGoing));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.text(l10n.eventOccurrenceMoved), findsOneWidget);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsNothing);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
     testWidgets('a reload that fails does not replace the called-off banner', (
       tester,
     ) async {

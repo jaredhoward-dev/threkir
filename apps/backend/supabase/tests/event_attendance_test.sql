@@ -46,13 +46,13 @@ values
   ('cccccccc-cccc-cccc-cccc-cccccccc0b01',
    '00000000-0000-0000-0000-00000b000004', 'member', 'active');
 
-insert into events (id, club_id, title, category, starts_at, author_id)
+insert into events (id, club_id, title, category, starts_at, author_id, recurrence_freq)
 values
   ('dddddddd-dddd-dddd-dddd-dddddddd0b01',
    'cccccccc-cccc-cccc-cccc-cccccccc0b01',
    'Tuesday Vinyasa', 'class',
    '2026-06-23 18:00:00+00',
-   '00000000-0000-0000-0000-00000b000001');
+   '00000000-0000-0000-0000-00000b000001', 'weekly');
 
 -- The attendee RSVP'd 'going'.
 insert into event_attendees (event_id, user_id, status, instance_start)

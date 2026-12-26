@@ -2783,6 +2783,7 @@ export const messages = {
 	"clubEvent.getDirectionsTo": "Route zu {label}",
 	"clubEvent.getDirections": "Route anzeigen",
 	"clubEvent.occurrenceCancelled": "Dieser Termin wurde abgesagt.",
+	"clubEvent.occurrenceMoved": "Dieser Termin steht nicht mehr im Plan, deshalb wurde deine Antwort nicht gespeichert. Sieh dir den aktuellen Termin an und antworte noch einmal.",
 	"clubEvent.reinstateOccurrence": "Diesen Termin wiederherstellen",
 	"clubEvent.yourRsvp": "Deine Zusage",
 	"clubEvent.imIn": "Ich bin dabei",

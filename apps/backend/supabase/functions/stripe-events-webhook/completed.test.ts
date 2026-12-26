@@ -93,7 +93,7 @@ function scripted(script: Script) {
     if (call.table === 'event_exceptions') return exceptionReads.shift() ?? { data: null };
     if (call.table === 'event_orders' && first(call) === 'update') {
       const set = payload(call);
-      if ('status' in set) return script.cas ?? { data: { id: 'order-1', status: 'paid' } };
+      if ('status' in set) return script.cas ?? { data: { ...ORDER_ROW, status: 'paid' } };
       return set.refund_initiated_at === null ? {} : (script.stamp ?? {});
     }
     if (call.table === 'events') return { data: { capacity: script.capacity ?? null } };
@@ -199,6 +199,28 @@ Deno.test('the occurrence is on: seated, no refund', async () => {
   assertEquals(body, { ok: true, seated: true, order_id: 'order-1' });
   assertEquals(calls.filter((c) => c.table === 'event_exceptions').length, 2);
   assertEquals(t.keys, []);
+});
+
+Deno.test('an event moved while the buyer was paying seats them on the date the order moved to', async () => {
+  const moved = '2026-07-02T19:30:00+00:00';
+  const t = recordingTransport();
+  const { body, calls } = await run(
+    { cas: { data: { ...ORDER_ROW, status: 'paid', instance_start: moved } }, capacity: 5 },
+    t.deps('sk_test_x'),
+  );
+  assertEquals(body, { ok: true, seated: true, order_id: 'order-1' });
+  const seat = calls.find((c) => c.table === 'event_attendees' && first(c) === 'upsert');
+  assertEquals(payload(seat!).instance_start, moved);
+  const count = calls.find((c) => c.table === 'event_attendees' && first(c) === 'select');
+  assert(
+    count!.ops.some((op) => op[0] === 'eq' && op[1] === 'instance_start' && op[2] === moved),
+    'the capacity recheck counts the date being seated',
+  );
+  const reread = calls.filter((c) => c.table === 'event_exceptions')[1];
+  assert(
+    reread.ops.some((op) => op[0] === 'eq' && op[1] === 'instance_start' && op[2] === moved),
+    'and the cancellation re-read asks about it',
+  );
 });
 
 Deno.test('Stripe unset on a cancelled occurrence: paid, unseated, reported owed, nothing sent', async () => {

@@ -2783,6 +2783,7 @@ export const messages = {
 	"clubEvent.getDirectionsTo": "Itinéraire vers {label}",
 	"clubEvent.getDirections": "Obtenir l'itinéraire",
 	"clubEvent.occurrenceCancelled": "Cette occurrence a été annulée.",
+	"clubEvent.occurrenceMoved": "Cette date n'est plus au programme, votre réponse n'a donc pas été enregistrée. Vérifiez la date actuelle et répondez à nouveau.",
 	"clubEvent.reinstateOccurrence": "Rétablir cette occurrence",
 	"clubEvent.yourRsvp": "Votre réponse",
 	"clubEvent.imIn": "Je participe",

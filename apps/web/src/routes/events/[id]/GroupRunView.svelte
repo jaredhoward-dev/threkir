@@ -121,6 +121,8 @@
 				});
 				if (sent === 'called_off') {
 					showToast(m(event.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'), 'error');
+				} else if (sent === 'date_gone') {
+					showToast(m('clubEvent.occurrenceMoved'), 'error');
 				}
 			}
 			const fresh = await fetchEventById(eventId);

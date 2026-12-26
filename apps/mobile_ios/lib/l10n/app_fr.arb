@@ -1860,6 +1860,7 @@
   "eventAttendanceFailed": "Impossible de mettre à jour la présence. Veuillez réessayer.",
   "eventRsvpFailed": "Impossible de mettre à jour votre réponse : {error}",
   "eventOccurrenceCancelled": "Cette occurrence a été annulée.",
+  "eventOccurrenceMoved": "Cette date n'est plus au programme, votre réponse n'a donc pas été enregistrée. Vérifiez la date actuelle et répondez à nouveau.",
   "eventRsvpWaitlisted": "En liste d'attente",
   "eventRsvpGoing": "Je participe",
   "eventRsvpMaybe": "Peut-être",

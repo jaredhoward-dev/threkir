@@ -7222,6 +7222,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get eventOccurrenceCancelled => 'Esta ocorrência foi cancelada.';
 
   @override
+  String get eventOccurrenceMoved =>
+      'Esta data já não está no calendário, por isso a sua resposta não foi guardada. Consulte a data atual e responda novamente.';
+
+  @override
   String get eventRsvpWaitlisted => 'Na lista de espera';
 
   @override
@@ -36157,6 +36161,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventOccurrenceCancelled => 'Esta ocorrência foi cancelada.';
+
+  @override
+  String get eventOccurrenceMoved =>
+      'Esta data não está mais na agenda, por isso sua resposta não foi salva. Confira a data atual e responda de novo.';
 
   @override
   String get eventRsvpWaitlisted => 'Na lista de espera';

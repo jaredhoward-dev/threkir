@@ -264,4 +264,50 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 		);
 		expect(rows).toEqual([]);
 	});
+
+	test('an RSVP to a run moved after the page loaded says so, and the page shows the new date', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const startsAt = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+		startsAt.setUTCMilliseconds(0);
+		const movedTo = new Date(startsAt.getTime() + 24 * 3600 * 1000);
+		eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-moved-late ${Date.now()}`,
+			starts_at: startsAt.toISOString()
+		});
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		const going = page.getByRole('button', { name: "I'm in" });
+		await expect(going).toBeVisible();
+
+		const { error } = await admin
+			.from('events')
+			.update({ starts_at: movedTo.toISOString() })
+			.eq('id', eventId);
+		expect(error).toBeNull();
+
+		const isRsvp = (r: { request(): { method(): string }; url(): string }) =>
+			r.request().method() === 'POST' && r.url().includes('/rest/v1/event_attendees');
+		const refused = page.waitForResponse(isRsvp);
+		await going.click();
+		expect(await (await refused).json()).toMatchObject({ message: 'event_occurrence_not_found' });
+		await expect(page.getByTestId('toast-live-assertive')).toContainText(
+			'This date is no longer on the schedule'
+		);
+
+		await expect(going).toBeEnabled();
+		const saved = page.waitForResponse(isRsvp);
+		await going.click();
+		expect((await saved).ok()).toBe(true);
+		const rows = await readRows(
+			'event_attendees by event_id',
+			admin.from('event_attendees').select('status, instance_start').eq('event_id', eventId)
+		);
+		expect(rows.map((r) => [r.status, new Date(r.instance_start).getTime()])).toEqual([
+			['going', movedTo.getTime()]
+		]);
+	});
 });

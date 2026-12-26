@@ -11,6 +11,8 @@
 ///   - caller is signed in (JWT-gated; a logged-out stranger is 401'd —
 ///     "sign up before paying"),
 ///   - the event is visible to the caller,
+///   - on a posted run, no block between the host and the caller refuses them
+///     this date (404 event_not_found, `gateBlock`, decisions § 3386),
 ///   - there is event_pricing for (event, instance) with modality
 ///     'in_person' (a 'virtual' price is reserved for P4 -> 400),
 ///   - the instance is a real occurrence of the event (404
@@ -58,7 +60,7 @@ import {
 } from './lib.ts';
 import { validateReturnUrl } from '../events-connect-onboard/lib.ts';
 import { precheckCapacity } from './capacity.ts';
-import { gateOccurrence } from './occurrence.ts';
+import { gateBlock, gateOccurrence } from './occurrence.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
@@ -158,6 +160,11 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   }
   if (!visible) {
     return Response.json({ error: 'event_not_found' }, { status: 404 });
+  }
+
+  const blocked = await gateBlock(service, eventId, instanceStart, user.id);
+  if (blocked) {
+    return Response.json({ error: blocked.error }, { status: blocked.status });
   }
 
   // The gating columns (host_user_id is revoked from client roles) are

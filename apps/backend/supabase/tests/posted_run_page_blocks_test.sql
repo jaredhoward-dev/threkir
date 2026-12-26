@@ -64,6 +64,9 @@ insert into events (id, club_id, author_id, title, category, starts_at, timezone
    'Striders hill night', 'run', now() + interval '2 days', 'UTC', true);
 insert into prpb (k, id) values ('club event', 'c1ec2222-0000-0000-0000-000000000001');
 
+-- Rows from before the occurrence guard (20280626100000), so with it off:
+-- reader 8 went before the run's first date.
+alter table event_attendees disable trigger event_attendees_occurrence_guard;
 insert into event_attendees (event_id, user_id, instance_start, status)
 select r.id, pg_temp.reader(a.n), e.starts_at + a.shift, a.status
   from prpb r
@@ -72,6 +75,7 @@ select r.id, pg_temp.reader(a.n), e.starts_at + a.shift, a.status
                      (7, interval '0', 'declined'), (8, interval '-28 days', 'going'),
                      (10, interval '0', 'waitlisted')) a(n, shift, status)
  where r.k = 'run';
+alter table event_attendees enable trigger event_attendees_occurrence_guard;
 insert into event_exceptions (event_id, instance_start, cancelled_by)
 select r.id, e.starts_at + interval '7 days', pg_temp.reader(1)
   from prpb r join events e on e.id = r.id where r.k = 'run';

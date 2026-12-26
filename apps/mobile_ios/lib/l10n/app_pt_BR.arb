@@ -1860,6 +1860,7 @@
   "eventAttendanceFailed": "Não foi possível atualizar a presença. Tente novamente.",
   "eventRsvpFailed": "Não foi possível atualizar sua confirmação de presença: {error}",
   "eventOccurrenceCancelled": "Esta ocorrência foi cancelada.",
+  "eventOccurrenceMoved": "Esta data não está mais na agenda, por isso sua resposta não foi salva. Confira a data atual e responda de novo.",
   "eventRsvpWaitlisted": "Na lista de espera",
   "eventRsvpGoing": "Eu vou",
   "eventRsvpMaybe": "Talvez",

@@ -6636,6 +6636,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventOccurrenceCancelled => 'この回はキャンセルされました。';
 
   @override
+  String get eventOccurrenceMoved =>
+      'この日程はスケジュールからなくなったため、回答は保存されませんでした。現在の日程を確認して、もう一度回答してください。';
+
+  @override
   String get eventRsvpWaitlisted => 'キャンセル待ち';
 
   @override

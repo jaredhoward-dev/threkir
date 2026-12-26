@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { RsvpStatus } from '../types';
-import { sendRsvp } from './rsvp_send';
+import { DATE_GONE_REFUSAL, sendRsvp } from './rsvp_send';
 
 const ATTENDING: RsvpStatus[] = ['going', 'maybe', 'waitlisted'];
 
@@ -83,6 +83,41 @@ test('the server refusing a called-off occurrence reads as called off, and nothi
 	);
 });
 
+test('a date the event no longer has reads as gone, a decline included', async () => {
+	for (const status of [...ATTENDING, 'declined'] as RsvpStatus[]) {
+		const p = probe({
+			send: async () => {
+				throw new Error('event_occurrence_not_found');
+			},
+		});
+		assert.equal(await sendRsvp({ status, calledOff: false, ...p }), 'date_gone');
+	}
+});
+
+test('the date refusal is the message the migration raises, on web and on the phone', () => {
+	assert.ok(
+		readFileSync(
+			resolve('../backend/supabase/migrations/20280626100000_rsvp_names_a_real_occurrence.sql'),
+			'utf-8',
+		).includes(`raise exception '${DATE_GONE_REFUSAL}'`),
+	);
+	assert.ok(
+		readFileSync(resolve('../mobile_android/lib/social_service.dart'), 'utf-8').includes(
+			`error.message == '${DATE_GONE_REFUSAL}'`,
+		),
+	);
+});
+
+test('both run pages say a date is gone, and the club page lets go of it before reloading', () => {
+	const club = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	assert.match(
+		club,
+		/if \(sent === 'date_gone'\) \{\s*showToast\(m\('clubEvent\.occurrenceMoved'\), 'error'\);\s*activeInstance = null;/,
+	);
+	const run = readFileSync(resolve('src/routes/events/[id]/GroupRunView.svelte'), 'utf-8');
+	assert.match(run, /sent === 'date_gone'\) \{\s*showToast\(m\('clubEvent\.occurrenceMoved'\), 'error'\);/);
+});
+
 test('the refusal is the message the migration raises, on web and on the phone', () => {
 	const migration = readFileSync(
 		resolve('../backend/supabase/migrations/20280331100000_rsvp_refuses_called_off_occurrence.sql'),
@@ -109,12 +144,14 @@ test('a failed cancellations read is carried as unknown, never as "none called o
 	assert.match(body('isOccurrenceCalledOff'), /if \(error\) throw dbError\(error\)/);
 });
 
-test('rsvpEvent throws the refusal bare, before dbError adds the code to the message', () => {
+test('rsvpEvent throws each refusal bare, before dbError adds the code to the message', () => {
 	const data = readFileSync(resolve('src/lib/core/data.ts'), 'utf-8');
 	const start = data.indexOf('async function rsvpEvent(');
 	const body = data.slice(start, data.indexOf('\n}\n', start));
-	const bare = body.indexOf('throw new Error(CALLED_OFF_REFUSAL)');
-	assert.ok(bare > 0 && bare < body.indexOf('throw dbError(error)'));
+	for (const refusal of ['CALLED_OFF_REFUSAL', 'DATE_GONE_REFUSAL']) {
+		const bare = body.indexOf(`throw new Error(${refusal})`);
+		assert.ok(bare > 0 && bare < body.indexOf('throw dbError(error)'), refusal);
+	}
 });
 
 test('neither run page writes an RSVP except through sendRsvp', () => {

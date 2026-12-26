@@ -1860,6 +1860,7 @@
   "eventAttendanceFailed": "出席を更新できませんでした。もう一度お試しください。",
   "eventRsvpFailed": "参加可否を更新できませんでした：{error}",
   "eventOccurrenceCancelled": "この回はキャンセルされました。",
+  "eventOccurrenceMoved": "この日程はスケジュールからなくなったため、回答は保存されませんでした。現在の日程を確認して、もう一度回答してください。",
   "eventRsvpWaitlisted": "キャンセル待ち",
   "eventRsvpGoing": "参加する",
   "eventRsvpMaybe": "未定",

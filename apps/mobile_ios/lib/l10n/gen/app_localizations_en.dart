@@ -7143,6 +7143,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventOccurrenceCancelled => 'This occurrence was cancelled.';
 
   @override
+  String get eventOccurrenceMoved =>
+      'This date is no longer on the schedule, so your answer wasn\'t saved. Check the current date and answer again.';
+
+  @override
   String get eventRsvpWaitlisted => 'Waitlisted';
 
   @override

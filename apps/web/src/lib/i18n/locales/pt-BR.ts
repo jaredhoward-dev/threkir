@@ -2782,6 +2782,7 @@ export const messages = {
 	"clubEvent.getDirectionsTo": "Como chegar a {label}",
 	"clubEvent.getDirections": "Como chegar",
 	"clubEvent.occurrenceCancelled": "Esta ocorrência foi cancelada.",
+	"clubEvent.occurrenceMoved": "Esta data não está mais na agenda, por isso sua resposta não foi salva. Confira a data atual e responda de novo.",
 	"clubEvent.reinstateOccurrence": "Restabelecer esta ocorrência",
 	"clubEvent.yourRsvp": "Sua confirmação",
 	"clubEvent.imIn": "Eu vou",

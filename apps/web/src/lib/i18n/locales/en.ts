@@ -2799,6 +2799,7 @@ export const en = {
 	"clubEvent.getDirectionsTo": "Get directions to {label}",
 	"clubEvent.getDirections": "Get directions",
 	"clubEvent.occurrenceCancelled": "This occurrence was cancelled.",
+	"clubEvent.occurrenceMoved": "This date is no longer on the schedule, so your answer wasn't saved. Check the current date and answer again.",
 	"clubEvent.reinstateOccurrence": "Reinstate this occurrence",
 	"clubEvent.yourRsvp": "Your RSVP",
 	"clubEvent.imIn": "I'm in",

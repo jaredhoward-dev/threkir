@@ -7208,6 +7208,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventOccurrenceCancelled => 'Esta ocurrencia se canceló.';
 
   @override
+  String get eventOccurrenceMoved =>
+      'Esta fecha ya no está en el calendario, así que tu respuesta no se guardó. Consulta la fecha actual y vuelve a responder.';
+
+  @override
   String get eventRsvpWaitlisted => 'En lista de espera';
 
   @override
