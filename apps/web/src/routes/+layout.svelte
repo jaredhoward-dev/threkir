@@ -17,6 +17,7 @@
 	import CookieConsentBanner from '#lib/components/CookieConsentBanner.svelte';
 	import ToastContainer from '#lib/components/ToastContainer.svelte';
 	import UndoBar from '#lib/components/UndoBar.svelte';
+	import { stravaGrantNotice } from '#lib/integrations/strava_grant_notice.svelte.ts';
 	import { setUndoOwner, setUndoWindowS, undoStore } from '#lib/stores/undo.svelte.ts';
 	import { dmPendingHides } from '#lib/stores/dm_pending_hides.svelte.ts';
 	import NotificationBell from '#lib/components/NotificationBell.svelte';
@@ -607,6 +608,10 @@
 {#if !isChromeless(page.url.pathname)}
 	<ToastContainer />
 	<UndoBar />
+	{#if stravaGrantNotice.dialog}
+		{@const StravaGrantDialog = stravaGrantNotice.dialog}
+		<StravaGrantDialog />
+	{/if}
 	<CookieConsentBanner />
 {/if}
 

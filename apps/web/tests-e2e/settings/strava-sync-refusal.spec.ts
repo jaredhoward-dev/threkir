@@ -184,6 +184,43 @@ test.describe('/settings/integrations — Strava sync refusals', () => {
 		await expect(dialog).toHaveCount(0);
 	});
 
+	test('leaving the page before Strava answers still says where to remove the app', async ({
+		page,
+		mockRoute
+	}) => {
+		let answer = () => {};
+		const answered = new Promise<void>((resolve) => (answer = resolve));
+		await mockRoute(page, '**/functions/v1/strava-import', async (route) => {
+			await answered;
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ ok: true, strava_deauth: 'failed' }),
+			});
+		});
+		await page.goto('/settings/integrations');
+		const card = page.locator('.integration-card', { hasText: 'Strava' });
+		await expect(card).toBeVisible({ timeout: 15_000 });
+		await card.getByRole('button', { name: 'Disconnect' }).click();
+		const sent = page.waitForRequest('**/functions/v1/strava-import');
+		await page
+			.locator('.modal', { hasText: 'Disconnect integration?' })
+			.getByRole('button', { name: 'Disconnect' })
+			.click();
+		await sent;
+
+		await page.locator('a[href="/dashboard"]').first().click();
+		await expect(page).toHaveURL(/\/dashboard/);
+		const dialog = page.getByTestId('strava-grant-dialog');
+		await expect(dialog).toHaveCount(0);
+
+		answer();
+		await expect(dialog).toContainText('strava.com/settings/apps', { timeout: 10_000 });
+		await dialog.getByText('Close', { exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+		await expect(page).toHaveURL(/\/dashboard/);
+	});
+
 	test('the Sync button is released after a refusal', async ({ page, mockRoute }) => {
 		await syncWith(mockRoute, page, 503, { error: 'strava_not_configured' });
 		const card = page.locator('.integration-card', { hasText: 'Strava' });

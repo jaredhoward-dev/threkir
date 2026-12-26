@@ -199,23 +199,26 @@ class _SettingsIntegrationsScreenState
     return l10n.integrationsWeeksAgo((diff.inDays / 7).floor());
   }
 
-  Future<void> _openExternal(String url) async {
+  /// [from] is the context to share or report from; pass one that outlives the
+  /// screen when the call can come after the runner left it.
+  Future<void> _openExternal(String url, {BuildContext? from}) async {
+    final at = from ?? context;
     final uri = Uri.parse(url);
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && mounted) {
-        await shareTextFrom(context, text: url);
+      if (!ok && at.mounted) {
+        await shareTextFrom(at, text: url);
       }
     } catch (_) {
-      if (!mounted) return;
+      if (!at.mounted) return;
       try {
-        await shareTextFrom(context, text: url);
+        await shareTextFrom(at, text: url);
       } catch (e) {
         debugPrint('[SettingsIntegrationsScreen] share fallback failed: $e');
-        if (!mounted) return;
-        final l10n = AppLocalizations.of(context);
+        if (!at.mounted) return;
+        final l10n = AppLocalizations.of(at);
         showTopBanner(
-            context, l10n.integrationsCouldNotOpen(friendlyError(l10n, e)));
+            at, l10n.integrationsCouldNotOpen(friendlyError(l10n, e)));
       }
     }
   }
@@ -379,16 +382,27 @@ class _SettingsIntegrationsScreenState
     );
     if (!ok) return;
     if (!mounted) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final userId = api.userId;
     setState(() => _stravaBusy = true);
     try {
       final outcome = await api.disconnectIntegration('strava');
-      await _refreshIntegrations();
+      if (outcome == DisconnectOutcome.grantMayRemain &&
+          navigator.mounted &&
+          api.userId == userId) {
+        unawaited(_showStravaGrantMayRemain(navigator.context, l10n));
+      }
       if (!mounted) return;
-      if (outcome == DisconnectOutcome.grantMayRemain) {
-        unawaited(_showStravaGrantMayRemain());
-      } else {
+      // Dropped here, not left to the re-read: that one swallows its failure,
+      // and the tile would go on saying connected.
+      setState(() => _integrations = [
+            for (final i in _integrations)
+              if (i.provider != 'strava') i,
+          ]);
+      if (outcome == DisconnectOutcome.done) {
         showTopBanner(context, l10n.integrationsStravaDisconnected);
       }
+      await _refreshIntegrations();
     } catch (e) {
       debugPrint('[SettingsIntegrationsScreen] Strava disconnect failed: $e');
       if (!mounted) return;
@@ -409,11 +423,12 @@ class _SettingsIntegrationsScreenState
 
   /// A dialog, not a banner or a line on the tile: there is something left for
   /// the runner to do, and the tile itself leaves on a build with no Strava
-  /// keys.
-  Future<void> _showStravaGrantMayRemain() async {
-    final l10n = AppLocalizations.of(context);
+  /// keys. [root] is the root navigator's context, so it is still said when the
+  /// runner left this screen before Strava answered (decisions § 3356).
+  Future<void> _showStravaGrantMayRemain(
+      BuildContext root, AppLocalizations l10n) async {
     final open = await showDialog<bool>(
-      context: context,
+      context: root,
       builder: (ctx) => AlertDialog(
         scrollable: true,
         title: Text(l10n.integrationsStravaGrantTitle),
@@ -430,7 +445,9 @@ class _SettingsIntegrationsScreenState
         ],
       ),
     );
-    if (open == true && mounted) await _openExternal(kStravaAppsUrl);
+    if (open == true && root.mounted) {
+      await _openExternal(kStravaAppsUrl, from: root);
+    }
   }
 
   Widget _integrationSubtitle(String status, String action) {
