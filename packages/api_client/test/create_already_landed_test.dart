@@ -1,13 +1,14 @@
 import 'dart:convert';
 
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' show FoodLogRow;
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
 
 /// A create sent again after its answer was lost must not write over what the
 /// row became in between, and must finish one that was cut short (decisions
-/// § 3391). The fake holds the tables these calls reach.
+/// § 3391 and § 3396). The fake holds the tables these calls reach.
 class _FakeRest extends http.BaseClient {
   final tables = <String, List<Map<String, dynamic>>>{};
   final writes = <String>[];
@@ -54,6 +55,12 @@ class _FakeRest extends http.BaseClient {
             'last_modified_at': '2026-05-01T00:00:00Z',
             'periodisation': 'none',
             'is_public_template': false,
+            'is_public': false,
+            'is_estimate': false,
+            'logged_by_connector': false,
+            'set_count': 0,
+            'volume_kg': 0,
+            'metadata': <String, dynamic>{},
             ...sent as Map<String, dynamic>,
           };
           final at = rows(name).indexWhere((r) => r['id'] == row['id']);
@@ -256,6 +263,118 @@ void main() {
       });
     });
   }
+
+  group('gym_workouts', () {
+    GymSetInput set(String name) => (
+          exerciseName: name,
+          reps: 5,
+          weightKg: 80,
+          rpe: null,
+          setType: null,
+          durationS: null,
+          exerciseId: null,
+        );
+    Future<DateTime> create({bool draft = false}) async =>
+        (await api.createGymWorkout(
+          id: _id,
+          title: 'Leg day',
+          startedAt: _sentAt,
+          lastModifiedAt: _sentAt,
+          metadata: {
+            'routine_id': 'r',
+            if (draft) 'gym_session_draft': {'results': <dynamic>[]},
+          },
+          sets: [set('Squat'), set('Lunge')],
+        ))
+            .lastModifiedAt;
+    List<Object?> names() =>
+        [for (final r in rest.rows('gym_sets')) r['exercise_name']];
+
+    test('a second create of the same workout writes nothing', () async {
+      expect(await create(), _sentAt);
+      expect(rest.writes, ['POST gym_workouts', 'POST gym_sets']);
+      rest.writes.clear();
+      expect(await create(), _sentAt);
+      expect(names(), ['Squat', 'Lunge']);
+      expect(rest.writes, ['POST gym_workouts']);
+    });
+
+    test('an edit made since stays, and the answer carries its version',
+        () async {
+      await create();
+      rest.rows('gym_workouts').single
+        ..['title'] = 'Edited'
+        ..['last_modified_at'] = _editedAt;
+      rest.rows('gym_sets').removeLast();
+      expect(await create(), DateTime.parse(_editedAt));
+      expect(rest.rows('gym_workouts').single['title'], 'Edited');
+      expect(names(), ['Squat']);
+    });
+
+    for (final draft in [false, true]) {
+      test('one cut short before its sets gets them (draft: $draft)', () async {
+        rest.failOn = 'gym_sets';
+        await expectLater(create(draft: draft), throwsA(anything));
+        expect(names(), isEmpty);
+        expect(await create(draft: draft), _sentAt);
+        expect(names(), ['Squat', 'Lunge']);
+      });
+    }
+
+    test('one cut short and then finished elsewhere without its sets gets them',
+        () async {
+      rest.failOn = 'gym_sets';
+      await expectLater(create(draft: true), throwsA(anything));
+      rest.rows('gym_workouts').single
+        ..['metadata'] = {'routine_id': 'r'}
+        ..['last_modified_at'] = _editedAt;
+      await create(draft: true);
+      expect(names(), ['Squat', 'Lunge']);
+      expect(rest.rows('gym_workouts').single['metadata'], {'routine_id': 'r'});
+    });
+
+    test('a session carried on elsewhere with no sets left is not given any',
+        () async {
+      await create(draft: true);
+      rest.rows('gym_workouts').single['last_modified_at'] = _editedAt;
+      rest.rows('gym_sets').clear();
+      await create(draft: true);
+      expect(names(), isEmpty);
+    });
+
+    test('a row of someone else\'s is not taken for this one', () async {
+      rest.rows('gym_workouts').add({'id': _id, 'user_id': 'someone-else'});
+      await expectLater(create(), throwsA(anything));
+      expect(names(), isEmpty);
+    });
+  });
+
+  group('food_log', () {
+    Future<FoodLogRow> create() => api.logFood(
+          id: _id,
+          startedAt: _sentAt,
+          itemName: 'Oats',
+          calories: 300,
+          lastModifiedAt: _sentAt,
+        );
+
+    test('a second create leaves an edited entry alone and answers with it',
+        () async {
+      expect((await create()).lastModifiedAt, _sentAt);
+      rest.rows('food_log').single
+        ..['calories'] = 250
+        ..['last_modified_at'] = _editedAt;
+      final again = await create();
+      expect(again.calories, 250);
+      expect(again.lastModifiedAt, DateTime.parse(_editedAt));
+      expect(rest.rows('food_log').single['calories'], 250);
+    });
+
+    test('a row of someone else\'s is not taken for this one', () async {
+      rest.rows('food_log').add({'id': _id, 'user_id': 'someone-else'});
+      await expectLater(create(), throwsA(anything));
+    });
+  });
 
   group('gym_routines', () {
     Future<DateTime> create() async => (await api.createGymRoutine(

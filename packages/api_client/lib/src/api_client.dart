@@ -10784,12 +10784,15 @@ class ApiClient {
     ];
   }
 
-  /// Upsert a workout on its PK + replace its sets. The caller may mint [id]
-  /// (offline-create path) — `gym_workouts.id` defaults to gen_random_uuid()
-  /// but accepts a client value, so the local id IS the server id (no
-  /// reconciliation), matching the LocalGearStore pattern (decisions §73).
-  /// Upsert (not insert) keeps the offline-drain replay idempotent after a
-  /// lost-ack (issue #365).
+  /// Insert a workout and its sets. The caller may mint [id] (offline-create
+  /// path) — `gym_workouts.id` defaults to gen_random_uuid() but accepts a
+  /// client value, so the local id IS the server id (no reconciliation),
+  /// matching the LocalGearStore pattern (decisions §73).
+  ///
+  /// Never writes over a workout already stored under [id] (decisions § 3396):
+  /// that is this create, landed earlier. It is finished if it was cut short,
+  /// and returned as it stands, so a row whose `last_modified_at` is not
+  /// [lastModifiedAt] was edited since.
   Future<GymWorkoutRow> createGymWorkout({
     String? id,
     String? title,
@@ -10804,7 +10807,7 @@ class ApiClient {
   }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw Exception('Not authenticated');
-    final row = await _client
+    final inserted = await _client
         .from(GymWorkoutRow.table)
         .upsert({
           if (id != null) GymWorkoutRow.colId: id,
@@ -10819,15 +10822,35 @@ class ApiClient {
             GymWorkoutRow.colMetadata: metadata,
           if (lastModifiedAt != null)
             GymWorkoutRow.colLastModifiedAt: lastModifiedAt.toIso8601String(),
-        }, onConflict: GymWorkoutRow.colId)
+        }, onConflict: GymWorkoutRow.colId, ignoreDuplicates: true)
+        .select();
+    if (inserted.isNotEmpty) {
+      final workout = GymWorkoutRow.fromJson(inserted.single);
+      await _insertGymSets(workout.id, sets);
+      return workout;
+    }
+    final workout = GymWorkoutRow.fromJson(await _client
+        .from(GymWorkoutRow.table)
         .select()
-        .single();
-    final workout = GymWorkoutRow.fromJson(row);
-    // Always replace sets (delete + re-insert = idempotent), even for an
-    // empty list. On a lost-ack retry the workout upsert no-ops on the PK,
-    // so this is the only path that reaches the sets step — guarding it on
-    // isNotEmpty would leave a retried workout with zero sets (issue #365).
-    await _replaceGymSets(workout.id, sets);
+        .eq(GymWorkoutRow.colId, id!)
+        .eq(GymWorkoutRow.colUserId, uid)
+        .single());
+    // A session carried on elsewhere writes its whole set list on every save,
+    // so none there is what it says.
+    final bag = workout.metadata;
+    final carriedOn = bag is Map &&
+        bag[MetadataKeys.gymSessionDraft] is Map &&
+        !(lastModifiedAt != null &&
+            workout.lastModifiedAt.isAtSameMomentAs(lastModifiedAt));
+    if (sets.isEmpty || carriedOn) return workout;
+    // The sets go in as one statement, so none there means the create was cut
+    // short before them (issue #365), whoever has edited the rest since.
+    final held = await _client
+        .from(GymSetRow.table)
+        .select(GymSetRow.colId)
+        .eq(GymSetRow.colWorkoutId, workout.id)
+        .limit(1);
+    if (held.isEmpty) await _insertGymSets(workout.id, sets);
     return workout;
   }
 
@@ -10836,6 +10859,10 @@ class ApiClient {
   /// less bug-prone than diffing individual rows.
   Future<void> _replaceGymSets(String workoutId, List<GymSetInput> sets) async {
     await _client.from(GymSetRow.table).delete().eq(GymSetRow.colWorkoutId, workoutId);
+    await _insertGymSets(workoutId, sets);
+  }
+
+  Future<void> _insertGymSets(String workoutId, List<GymSetInput> sets) async {
     if (sets.isEmpty) return;
     await _client.from(GymSetRow.table).insert([
       for (var i = 0; i < sets.length; i++)
@@ -11567,7 +11594,8 @@ class ApiClient {
   }
 
   /// Log one food item. Client may mint [id] (offline-create), same id
-  /// semantics as [createGymWorkout].
+  /// semantics as [createGymWorkout]: an entry already stored under [id] is
+  /// returned as it stands (decisions § 3396).
   Future<FoodLogRow> logFood({
     String? id,
     required DateTime startedAt,
@@ -11589,7 +11617,7 @@ class ApiClient {
   }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw Exception('Not authenticated');
-    final row = await _client
+    final inserted = await _client
         .from(FoodLogRow.table)
         .upsert({
           if (id != null) FoodLogRow.colId: id,
@@ -11611,10 +11639,16 @@ class ApiClient {
           FoodLogRow.colProductRef: productRef,
           if (lastModifiedAt != null)
             FoodLogRow.colLastModifiedAt: lastModifiedAt.toIso8601String(),
-        }, onConflict: FoodLogRow.colId)
-        .select()
-        .single();
-    return FoodLogRow.fromJson(row);
+        }, onConflict: FoodLogRow.colId, ignoreDuplicates: true)
+        .select();
+    return FoodLogRow.fromJson(inserted.isNotEmpty
+        ? inserted.single
+        : await _client
+            .from(FoodLogRow.table)
+            .select()
+            .eq(FoodLogRow.colId, id!)
+            .eq(FoodLogRow.colUserId, uid)
+            .single());
   }
 
   /// Patch a food entry. Stamps `last_modified_at` for newer-wins sync. A null

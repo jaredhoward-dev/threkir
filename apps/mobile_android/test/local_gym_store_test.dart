@@ -150,8 +150,8 @@ class _FakeGymApi extends ApiClient {
 }
 
 /// A server on which every workout in [finished] was finished on another
-/// device: a draft sent for it is refused the way `gym_workouts_keep_finished`
-/// refuses it.
+/// device: a create leaves it alone, and a draft sent as an edit is refused the
+/// way `gym_workouts_keep_finished` refuses it.
 class _FinishedElsewhereApi extends _FakeGymApi {
   _FinishedElsewhereApi(this.finished);
 
@@ -177,20 +177,9 @@ class _FinishedElsewhereApi extends _FakeGymApi {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
-  }) {
-    _refuseDraft(id, metadata);
-    return super.createGymWorkout(
-      id: id,
-      title: title,
-      startedAt: startedAt,
-      durationS: durationS,
-      notes: notes,
-      isPublic: isPublic,
-      externalId: externalId,
-      lastModifiedAt: lastModifiedAt,
-      metadata: metadata,
-      sets: sets,
-    );
+  }) async {
+    calls.add('create:$id');
+    return (await fetchGymWorkoutWithSets(id!))!.workout;
   }
 
   @override
@@ -803,7 +792,7 @@ void main() {
       expect(api.calls, hasLength(2), reason: 'and it is not sent again');
     });
 
-    test('the same refusal on a create that was never acknowledged', () async {
+    test('a draft whose create was never acknowledged is replaced by it too', () async {
       final stored = await store.createLocal(
         startedAt: DateTime.utc(2026, 6, 1),
         sets: [_set('Squat', reps: 5, kg: 80)],

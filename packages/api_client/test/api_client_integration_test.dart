@@ -638,6 +638,56 @@ void main() {
           reason: 'the retry must reach the sets step, not leave it zero-set');
     });
 
+    test('a replayed create leaves an edited workout and food entry alone '
+        '(decisions § 3396)', () async {
+      final sentAt = DateTime.now().toUtc();
+      final editedAt = sentAt.add(const Duration(seconds: 1));
+      final workoutId = uuid();
+      final foodId = uuid();
+      cleanup.add(() => api.deleteGymWorkout(workoutId));
+      cleanup.add(() => api.deleteFoodLog(foodId));
+      Future<GymWorkoutRow> createWorkout() => api.createGymWorkout(
+            id: workoutId,
+            title: 'Replay legs',
+            startedAt: sentAt,
+            lastModifiedAt: sentAt,
+            sets: <GymSetInput>[
+              (
+                exerciseName: 'Squat',
+                reps: 5,
+                weightKg: 100,
+                rpe: null,
+                setType: null,
+                durationS: null,
+                exerciseId: null,
+              ),
+            ],
+          );
+      Future<FoodLogRow> createFood() => api.logFood(
+            id: foodId,
+            startedAt: sentAt,
+            itemName: 'Replay oats',
+            lastModifiedAt: sentAt,
+          );
+      expect((await createWorkout()).lastModifiedAt, sentAt);
+      expect((await createFood()).lastModifiedAt, sentAt);
+      await client.from('gym_workouts').update({
+        'title': 'Edited legs',
+        'last_modified_at': editedAt.toIso8601String(),
+      }).eq('id', workoutId);
+      await client.from('food_log').update({
+        'item_name': 'Edited oats',
+        'last_modified_at': editedAt.toIso8601String(),
+      }).eq('id', foodId);
+      final workout = await createWorkout();
+      expect(workout.title, 'Edited legs');
+      expect(workout.lastModifiedAt, editedAt);
+      expect(await countIn('gym_sets', 'workout_id', workoutId), 1);
+      final food = await createFood();
+      expect(food.itemName, 'Edited oats');
+      expect(food.lastModifiedAt, editedAt);
+    });
+
     test('createGymRoutine replays idempotently (no duplicate exercises/sets)',
         () async {
       final id = uuid();
