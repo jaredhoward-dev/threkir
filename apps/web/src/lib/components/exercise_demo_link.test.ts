@@ -16,8 +16,9 @@ import { stripSvelteComments } from '../core/strip_comments';
 const SRC = join(import.meta.dirname, '..', '..');
 const read = (path: string) => readFileSync(join(SRC, path), 'utf8');
 const code = (path: string) => stripSvelteComments(read(path));
+const blank = (text: string) => text.replace(/[^\n]/g, ' ');
 const markup = (source: string) =>
-	source.replace(/<script[\s\S]*?<\/script(?=[\s/>])[^>]*>/g, '').replace(/<style[\s\S]*?<\/style(?=[\s/>])[^>]*>/g, '');
+	source.replace(/<script[\s\S]*?<\/script(?=[\s/>])[^>]*>/g, blank).replace(/<style[\s\S]*?<\/style(?=[\s/>])[^>]*>/g, blank);
 const styles = (source: string) => [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style(?=[\s/>])[^>]*>/g)].map((m) => m[1]).join('\n');
 
 function sourceFiles(dir: string): string[] {

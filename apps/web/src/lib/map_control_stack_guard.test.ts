@@ -29,6 +29,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative, resolve } from 'node:path';
 import { stripComments } from '#lib/core/strip_comments.ts';
 
+/** Characters replaced by spaces, newlines kept. */
+const blank = (text: string) => text.replace(/[^\n]/g, ' ');
+
 const SRC = resolve(new URL('.', import.meta.url).pathname, '..');
 const STACK = 'lib/components/MapControlStack.svelte';
 
@@ -817,7 +820,7 @@ test("a shared run fills one button: Watch live while it is being run, else the 
 test('the live event page keeps its map card to the map and the stack, and fills Load map alone (rules 3 to 6)', () => {
 	const source = byPath.get('routes/live/event/[id]/[instance]/+page.svelte');
 	assert.ok(source);
-	const markup = source.slice(source.indexOf('<div class="page">'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, '');
+	const markup = source.slice(source.indexOf('<div class="page">'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, blank);
 	const card = markup.match(/<div class="map-card">[\s\S]*?<MapControlStack[\s\S]*?\/>\s*<\/div>/);
 	assert.ok(card, 'the live event page no longer has the map card this test reads');
 	assert.doesNotMatch(card[0], /<(button|a|p|span|section|aside)\b/, 'the map card holds the map and the round stack alone (rule 3)');
@@ -1031,7 +1034,7 @@ test("the route page fills one button whichever forms are open: the preview, els
 	const path = 'routes/routes/[id]/+page.svelte';
 	const source = byPath.get(path);
 	assert.ok(source);
-	const markup = source.slice(source.indexOf('<SplitPane'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, '');
+	const markup = source.slice(source.indexOf('<SplitPane'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, blank);
 	assert.ok(markup.startsWith('<SplitPane'), 'the route page no longer draws its loaded state in the SplitPane this test reads');
 
 	assert.match(markup, /<CoursePreviewButton\s[^<]*?primary=\{!editingDetails && !showReviewForm\}/);
@@ -1062,7 +1065,7 @@ test("the route page fills one button whichever forms are open: the preview, els
 test("the event page fills one button: the race director's next control around the start, else the paid Register, else a class's Log as workout (rule 6)", () => {
 	const source = byPath.get('routes/clubs/[slug]/events/[id]/+page.svelte');
 	assert.ok(source);
-	const all = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, '');
+	const all = source.slice(source.indexOf('</script>'), source.lastIndexOf('<style')).replace(/<!--[\s\S]*?-->/g, blank);
 	const from = all.indexOf('</EmptyState>');
 	const to = all.indexOf('\n<Modal');
 	assert.ok(from > 0 && to > from, 'the event page no longer has the loaded branch and the dialogs after it that this test reads');
