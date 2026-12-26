@@ -1263,6 +1263,36 @@ Deno.test({
           assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', `${tool}: the runner undoes it`);
           assertEquals(await now(), before, `${tool}: the undo puts it back`);
         }
+        const onPhone = async (metadata: Record<string, unknown>) => {
+          const res = await rest(runner.token, `/rest/v1/runs?id=eq.${run.id}`, {
+            method: 'PATCH',
+            headers: { ...json, Prefer: 'return=representation' },
+            body: JSON.stringify({ metadata }),
+          });
+          assertEquals([res.status, (await res.json()).length], [200, 1], 'the runner changes the run on the phone');
+        };
+        const [{ now: runNow }] = asks;
+        const late = { request_id: crypto.randomUUID(), run_id: run.id, title: 'From the app', activity_type: 'walk' };
+        const overtaken = ok(await runnerMcp.call('request_run_edit', late), 'request_run_edit before a change on the phone');
+        await onPhone({ title: 'Typed in the app', notes: 'Written on the phone' });
+        const kept = { activity_type: 'run', metadata: { title: 'Typed in the app', notes: 'Written on the phone' } };
+        assertEquals(await answer('answer_change_request', { p_id: overtaken.change_id, p_approve: true }), 'stale', 'a run changed on the phone meanwhile is not changed over it');
+        assertEquals(await runNow(), kept, 'and stays as the phone has it');
+        const stands = ok(await runnerMcp.call('request_run_edit', late), 'request_run_edit asking how a stale request stands');
+        assertEquals([stands.change_id, stands.status, stands.repeated], [overtaken.change_id, 'stale', true], 'the app is told it was stale');
+
+        const applied = ok(
+          await runnerMcp.call('request_run_edit', { request_id: crypto.randomUUID(), run_id: run.id, activity_type: 'walk' }),
+          'request_run_edit before an undo',
+        );
+        assertEquals(await answer('answer_change_request', { p_id: applied.change_id, p_approve: true }), 'applied', 'the runner approves it');
+        await onPhone({ title: 'Renamed on the phone', notes: 'Written on the phone' });
+        assertEquals(await answer('undo_change_request', { p_id: applied.change_id }), 'stale', 'an edit is not undone over a later change on the phone');
+        assertEquals(
+          await runNow(),
+          { activity_type: 'walk', metadata: { title: 'Renamed on the phone', notes: 'Written on the phone' } },
+          'which stands beside the approved change',
+        );
         const typed = await add('runs', {
           user_id: runner.userId,
           started_at: '2019-03-02T08:00:00Z',
