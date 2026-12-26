@@ -894,7 +894,7 @@ func (c *SupabaseClient) FetchExpiringStravaIntegrations(ctx context.Context, wi
 	q.Set("token_expiry", "lt."+now.Add(within).Format(time.RFC3339))
 	q.Set("disconnected_at", "is.null")
 	q.Set("or", "(refresh_refused_at.is.null,refresh_refused_at.lt."+now.Add(-refusedRefreshBackoff).Format(time.RFC3339)+")")
-	q.Set("select", "id,user_id")
+	q.Set("select", "user_id")
 	q.Set("order", "refresh_refused_at.asc.nullsfirst,token_expiry.asc")
 	q.Set("limit", "500")
 	rows, err := c.expiringIntegrations(ctx, q)

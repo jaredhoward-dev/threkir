@@ -63,7 +63,7 @@ func TestTokenRefresh_OnlyARefusedRefreshTokenEndsALink(t *testing.T) {
 	want := map[string]bool{}
 	for i, c := range stravaRefusalCases(t) {
 		user := fmt.Sprintf("user-%d", i)
-		be.expiring = append(be.expiring, IntegrationRow{ID: int64(i + 1), UserID: user})
+		be.expiring = append(be.expiring, IntegrationRow{UserID: user})
 		be.tokensByUser[user] = TokenPair{RefreshToken: "rt-" + user}
 		st.errsByToken["rt-"+user] = &HTTPError{StatusCode: c.Status, Body: c.Body}
 		if c.GrantRefused {
@@ -134,7 +134,7 @@ func TestTokenRefresh_OnlyAKeptRefusalBacksALinkOff(t *testing.T) {
 func TestTokenRefresh_ARefusalOfAReplacedTokenLeavesTheLinkAlone(t *testing.T) {
 	for _, body := range []string{refreshTokenRefused, "{}"} {
 		be := newFakeBackend()
-		be.expiring = []IntegrationRow{{ID: 1, UserID: "alice"}}
+		be.expiring = []IntegrationRow{{UserID: "alice"}}
 		be.tokensByUser = map[string]TokenPair{"alice": {RefreshToken: "rt-old"}}
 		st := &fakeStrava{errsByToken: map[string]error{"rt-old": &HTTPError{StatusCode: 400, Body: body}}}
 		st.refreshHook = func() {
@@ -162,7 +162,7 @@ func TestTokenRefresh_ARefusalOfAReplacedTokenLeavesTheLinkAlone(t *testing.T) {
 func TestTokenRefresh_ARefusalThatCannotBeRecordedEndsNothing(t *testing.T) {
 	be := newFakeBackend()
 	be.refusalErr = &HTTPError{StatusCode: 404}
-	be.expiring = []IntegrationRow{{ID: 1, UserID: "alice"}}
+	be.expiring = []IntegrationRow{{UserID: "alice"}}
 	be.tokensByUser = map[string]TokenPair{"alice": {RefreshToken: "rt-alice"}}
 	st := &fakeStrava{errsByToken: map[string]error{"rt-alice": &HTTPError{StatusCode: 400, Body: refreshTokenRefused}}}
 	w := newTokenRefreshWorker(be, st)
@@ -178,7 +178,7 @@ func TestTokenRefresh_ARefusalThatCannotBeRecordedEndsNothing(t *testing.T) {
 
 func TestTokenRefresh_WithoutCredentialsNothingIsReadOrEnded(t *testing.T) {
 	be := newFakeBackend()
-	be.expiring = []IntegrationRow{{ID: 1, UserID: "alice"}}
+	be.expiring = []IntegrationRow{{UserID: "alice"}}
 	be.tokensByUser = map[string]TokenPair{"alice": {RefreshToken: "rt-alice"}}
 	w := newTokenRefreshWorker(be, nil)
 	err := w.handleTokenRefresh(context.Background(), &Job{ID: 1, Kind: "token_refresh"})

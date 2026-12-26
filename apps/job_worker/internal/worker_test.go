@@ -2151,8 +2151,8 @@ func TestTokenRefresh_NoExpiringIsNoop(t *testing.T) {
 func TestTokenRefresh_RotatesEveryExpiringRow(t *testing.T) {
 	be := newFakeBackend()
 	be.expiring = []IntegrationRow{
-		{ID: 1, UserID: "user-A"},
-		{ID: 2, UserID: "user-B"},
+		{UserID: "user-A"},
+		{UserID: "user-B"},
 	}
 	be.tokensByUser = map[string]TokenPair{
 		"user-A": {AccessToken: "old-A", RefreshToken: "rt-A"},
@@ -2197,7 +2197,7 @@ func TestTokenRefresh_RotatesEveryExpiringRow(t *testing.T) {
 
 func TestTokenRefresh_SkipsRowWithoutVaultToken(t *testing.T) {
 	be := newFakeBackend()
-	be.expiring = []IntegrationRow{{ID: 1, UserID: "ghost"}}
+	be.expiring = []IntegrationRow{{UserID: "ghost"}}
 	// tokensByUser empty → GetIntegrationTokens returns (nil, nil) for any user.
 	st := &fakeStrava{}
 	be.jobs = []*Job{{ID: 1, Kind: "token_refresh", Payload: []byte(`{}`)}}
@@ -2221,8 +2221,8 @@ func TestTokenRefresh_SkipsRowWithoutVaultToken(t *testing.T) {
 func TestTokenRefresh_StravaErrorOnOneRowSkipsButContinues(t *testing.T) {
 	be := newFakeBackend()
 	be.expiring = []IntegrationRow{
-		{ID: 1, UserID: "alice"},
-		{ID: 2, UserID: "bob"},
+		{UserID: "alice"},
+		{UserID: "bob"},
 	}
 	be.tokensByUser = map[string]TokenPair{
 		"alice": {RefreshToken: "rt-alice"},
@@ -2279,7 +2279,7 @@ func TestTokenRefresh_RefreshesConcurrently(t *testing.T) {
 	for i := 0; i < n; i++ {
 		uid := fmt.Sprintf("u%d", i)
 		rt := fmt.Sprintf("rt-%d", i)
-		rows[i] = IntegrationRow{ID: int64(i + 1), UserID: uid}
+		rows[i] = IntegrationRow{UserID: uid}
 		tokensByUser[uid] = TokenPair{RefreshToken: rt}
 		byToken[rt] = StravaTokenResponse{AccessToken: "a", RefreshToken: rt + "2", ExpiresAt: exp}
 	}
@@ -2343,7 +2343,7 @@ func TestTokenRefresh_5xxIsTransientAndDoesntDisconnect(t *testing.T) {
 	// /audit/strava High #5 — a Strava 502 is transient. The row
 	// must NOT be marked disconnected (the next sweep should retry).
 	be := newFakeBackend()
-	be.expiring = []IntegrationRow{{ID: 1, UserID: "carol"}}
+	be.expiring = []IntegrationRow{{UserID: "carol"}}
 	be.tokensByUser = map[string]TokenPair{
 		"carol": {RefreshToken: "rt-carol"},
 	}
@@ -2379,8 +2379,8 @@ func TestTokenRefresh_SupabaseAuthFailureDoesNotDisconnect(t *testing.T) {
 	for _, status := range []int{401, 403, 404} {
 		be := newFakeBackend()
 		be.expiring = []IntegrationRow{
-			{ID: 1, UserID: "dave"},
-			{ID: 2, UserID: "erin"},
+			{UserID: "dave"},
+			{UserID: "erin"},
 		}
 		be.tokensByUser = map[string]TokenPair{
 			"dave": {RefreshToken: "rt-dave"},
@@ -2406,7 +2406,7 @@ func TestTokenRefresh_SupabaseWriteFailureDoesNotDisconnect(t *testing.T) {
 	// The other Supabase hop: the CAS write after a SUCCESSFUL Strava
 	// refresh. A 409/400 there is our problem, not a dead grant.
 	be := newFakeBackend()
-	be.expiring = []IntegrationRow{{ID: 1, UserID: "frank"}}
+	be.expiring = []IntegrationRow{{UserID: "frank"}}
 	be.tokensByUser = map[string]TokenPair{"frank": {RefreshToken: "rt-frank"}}
 	be.setTokenErrs = map[string]error{
 		"frank": &HTTPError{StatusCode: 400, Method: "POST", Endpoint: "/rest/v1/rpc/set_integration_tokens_cas"},
@@ -2433,7 +2433,7 @@ func TestTokenRefresh_StravaGrantFailureStillDisconnects(t *testing.T) {
 	}
 	for _, tc := range cases {
 		be := newFakeBackend()
-		be.expiring = []IntegrationRow{{ID: 1, UserID: "gina"}}
+		be.expiring = []IntegrationRow{{UserID: "gina"}}
 		be.tokensByUser = map[string]TokenPair{"gina": {RefreshToken: "rt-gina"}}
 		st := &fakeStrava{errsByToken: map[string]error{
 			"rt-gina": &HTTPError{StatusCode: tc.status, Body: tc.body},
@@ -2487,7 +2487,7 @@ func TestTokenRefresh_NoStravaClientFailsPermanent(t *testing.T) {
 
 func TestTokenRefresh_StravaErrorIsTransient_DeferJob(t *testing.T) {
 	be := newFakeBackend()
-	be.expiring = []IntegrationRow{{ID: 1, UserID: "alice"}}
+	be.expiring = []IntegrationRow{{UserID: "alice"}}
 	be.tokensByUser = map[string]TokenPair{"alice": {RefreshToken: "rt-alice"}}
 	// 5xx from Strava is transient; the row is skipped (job still
 	// finishes "done" for the sweep as a whole). Pinned here to
@@ -2535,7 +2535,7 @@ func TestTokenRefresh_429IsTransientAndDoesntDisconnect(t *testing.T) {
 	// had to manually re-authorise a connection that was never revoked — from
 	// a throttle that would have cleared on its own.
 	be := newFakeBackend()
-	be.expiring = []IntegrationRow{{ID: 1, UserID: "dave"}}
+	be.expiring = []IntegrationRow{{UserID: "dave"}}
 	be.tokensByUser = map[string]TokenPair{
 		"dave": {RefreshToken: "rt-dave"},
 	}

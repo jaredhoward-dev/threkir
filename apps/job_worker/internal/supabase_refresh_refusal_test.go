@@ -16,7 +16,7 @@ func TestFetchExpiringStravaIntegrations_LeavesAFreshRefusalForADay(t *testing.T
 	var got url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = r.URL.Query()
-		_, _ = w.Write([]byte(`[{"id":1,"user_id":"user-A"}]`))
+		_, _ = w.Write([]byte(`[{"user_id":"user-A"}]`))
 	}))
 	defer srv.Close()
 	before := time.Now().Truncate(time.Second)
@@ -25,7 +25,9 @@ func TestFetchExpiringStravaIntegrations_LeavesAFreshRefusalForADay(t *testing.T
 		t.Fatalf("rows=%+v err=%v", rows, err)
 	}
 	for k, want := range map[string]string{
-		"provider":        "eq.strava",
+		"provider": "eq.strava",
+		// `id` is a uuid; read into an int64 it failed every sweep that had a row.
+		"select":          "user_id",
 		"disconnected_at": "is.null",
 		"order":           "refresh_refused_at.asc.nullsfirst,token_expiry.asc",
 		"limit":           "500",
