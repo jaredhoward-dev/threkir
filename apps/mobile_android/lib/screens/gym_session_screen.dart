@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../entry_field_fit.dart';
 import '../gym_adherence.dart';
+import '../gym_logged_history.dart';
 import '../gym_progression.dart';
 import '../gym_routine.dart' show rpeInputString;
 import '../gym_session_draft.dart';
@@ -126,6 +127,13 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     return turn;
   }
 
+  /// A lift with a progression has no session in the history in hand.
+  bool _unseenLift = false;
+
+  /// The reps, weight and RPE as [_seedInputs] left them, to tell a prefill from
+  /// something the athlete typed.
+  (String, String, String) _seeded = ('', '', '');
+
   bool _saving = false;
   bool _confirmingLeave = false;
 
@@ -138,6 +146,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     _events = _runner.events.listen(_onEvent);
     if (!resumed) {
       _runner.start();
+      if (_unseenLift) unawaited(_suggestFromOlderSets());
     } else {
       if (_runner.isComplete) _finished = true;
       _seedInputs();
@@ -203,6 +212,33 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     ];
   }
 
+  /// The lift may only be further back than the store reaches, so read that
+  /// behind the session, which has already started on the routine's own targets,
+  /// and fill in what it answers. A lift already begun keeps the targets it was
+  /// begun with, and a set the athlete has typed into is left alone.
+  Future<void> _suggestFromOlderSets() async {
+    final store = widget.gymStore;
+    if (!store.olderSetsMissing) return;
+    await store.ensureOlderSets(widget.api);
+    if (!mounted || _finished || _abandoned || store.olderSetsMissing) return;
+    final at = _runner.currentStepIndex;
+    final begun = {
+      for (var i = 0; i < _steps.length; i++)
+        if (i < at || _enteredByStep.containsKey(i)) _steps[i].exerciseKey,
+      if ((_reps.text, _weight.text, _rpe.text) != _seeded ||
+          _duration.text.isNotEmpty ||
+          _distance.text.isNotEmpty)
+        _runner.currentStep?.exerciseKey,
+    };
+    final fresh = _buildSteps();
+    // The runner reads this same list.
+    for (var i = at; i < _steps.length; i++) {
+      if (!begun.contains(_steps[i].exerciseKey)) _steps[i] = fresh[i];
+    }
+    if (!begun.contains(_runner.currentStep?.exerciseKey)) _seedInputs();
+    setState(_publishBand);
+  }
+
   static ProgressionScheme _schemeFromString(String s) {
     switch (s) {
       case 'linear':
@@ -220,34 +256,24 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   }
 
   // P4: for each routine exercise carrying a progression scheme, suggest the
-  // next targets from its logged history (read from the local gym store) and
-  // prefill them onto the expanded steps — still editable in the band. The
-  // prescriber only suggests; the runner never auto-logs. Best-effort: a read
-  // failure leaves the routine's own targets in place.
+  // next targets from its logged history (the local gym store, and what has
+  // been read from behind it) and prefill them onto the expanded steps — still
+  // editable in the band. The prescriber only suggests; the runner never
+  // auto-logs. Best-effort: a read failure leaves the routine's own targets in
+  // place.
   Map<String, ProgressionSuggestion> _prefillSuggestions(StoredRoutine r) {
     final out = <String, ProgressionSuggestion>{};
     try {
       final schemed =
           r.exercises.where((e) => e.progression != 'none').toList();
       if (schemed.isEmpty) return out;
-      final history = <DatedLoggedSet>[
-        for (final w in widget.gymStore.workouts)
-          for (final s in w.sets)
-            DatedLoggedSet(
-              workoutId: w.id,
-              startedAt: w.row['started_at'] as String? ?? '',
-              exerciseName: (s['exercise_name'] as String?) ?? '',
-              reps: s['reps'] as num?,
-              weightKg: s['weight_kg'] as num?,
-              rpe: s['rpe'] as num?,
-              // Without the column every ramp-up reads as a working set that
-              // missed the target, and the load never moves.
-              setType: s['set_type'] as String?,
-            ),
-      ];
+      final history = gymLoggedHistory(widget.gymStore);
       for (final ex in schemed) {
         final last = lastSessionSets(history, ex.exerciseName);
-        if (last == null) continue;
+        if (last == null) {
+          _unseenLift = true;
+          continue;
+        }
         final firstSet = ex.sets.isNotEmpty ? ex.sets.first : null;
         final scheme = _schemeFromString(ex.progression);
         final sug = nextPrescription(ProgressionInput(
@@ -331,6 +357,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     _weight.text =
         weightKg == null ? '' : WeightFormat.value(weightKg, activeWeightUnit);
     _rpe.text = rpeInputString(prior?.rpe ?? step?.targetRpe);
+    _seeded = (_reps.text, _weight.text, _rpe.text);
     // Deliberately NOT seeded from the target: what gets logged has to be
     // what the athlete actually did, and a pre-filled target would be
     // indistinguishable from a recorded one.

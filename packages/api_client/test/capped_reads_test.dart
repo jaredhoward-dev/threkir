@@ -128,6 +128,7 @@ void main() {
       final query = fake.requests.first.url.queryParameters;
       expect(query['gym_workouts.user_id'], 'eq.user-1');
       expect(query['gym_workouts.started_at'], startsWith('lte.2026-06-02'));
+      expect(query['select'], allOf(contains('rpe'), contains('set_type')));
     });
 
     test('a failed page throws rather than answering with part of it', () {

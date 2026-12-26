@@ -178,7 +178,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   // The store holds the newest [kGymFetchLimit] workouts plus whatever it held
   // before, so on a new phone a lifter's older sessions are not in it. An
   // all-time record judged on the store alone is then wrong, so the sets behind
-  // it are read once and kept in memory, for the record surfaces only.
+  // it are read once and kept in memory, for the record surfaces and for the
+  // suggested weight of a lift last done back there.
 
   List<DatedGymSet>? _olderSets;
   int _olderWipes = 0;
@@ -290,6 +291,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             exerciseName: (r['exercise_name'] as String?) ?? '',
             reps: r['reps'] as num?,
             weightKg: r['weight_kg'] as num?,
+            rpe: r['rpe'] as num?,
+            setType: r['set_type'] as String?,
           ),
       ];
     } catch (e) {

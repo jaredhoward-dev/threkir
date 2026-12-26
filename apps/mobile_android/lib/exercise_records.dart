@@ -25,12 +25,19 @@ import 'gym_prs.dart';
 class DatedGymSet extends GymSetLike {
   final String workoutId;
   final String startedAt;
+
+  /// What a suggested weight reads and a record does not; null when the read
+  /// did not carry them.
+  final num? rpe;
+  final String? setType;
   const DatedGymSet({
     required super.exerciseName,
     super.reps,
     super.weightKg,
     required this.workoutId,
     required this.startedAt,
+    this.rpe,
+    this.setType,
   });
 }
 
