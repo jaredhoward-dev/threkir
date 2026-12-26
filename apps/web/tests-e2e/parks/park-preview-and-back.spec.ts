@@ -315,4 +315,40 @@ test.describe('park preview and back', () => {
 			if (reopened.error) throw reopened.error;
 		}
 	});
+
+	test('a course closed for an alert names its source as a link, in the preview and on its page', async ({ page }) => {
+		const lead = 'Closed: the National Park Service lists the Limberlost Trail as closed.';
+		const source = 'https://www.nps.gov/zzzy/planyourvisit/conditions.htm';
+		const admin = getAdminClient();
+		const closed = await admin
+			.from('park_courses')
+			.update({ status: 'closed', status_note: `${lead} Source: National Park Service, ${source}` })
+			.eq('park_id', parkId as string)
+			.eq('slug', '10k');
+		if (closed.error) throw closed.error;
+		try {
+			await page.goto(`${PARK_PATH}?course=10k`);
+			const note = page.getByTestId('park-course-preview').getByTestId('park-course-preview-closed');
+			await expect(note).toContainText(lead, { timeout: 15_000 });
+			await expect(note).not.toContainText('https://');
+			const link = note.getByRole('link', { name: 'Source: National Park Service' });
+			await expect(link).toHaveAttribute('href', source);
+			await expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+			await expect(link).toHaveAttribute('target', '_blank');
+
+			await page.goto(`${PARK_PATH}/10k`);
+			const onPage = page.getByTestId('park-course-closure-source');
+			await expect(onPage).toHaveAttribute('href', source, { timeout: 15_000 });
+			await expect(onPage).toHaveText('Source: National Park Service');
+			await expect(page.locator('p.status-line', { has: onPage })).toContainText(lead);
+			await expect(page.locator('p.status-line', { has: onPage })).not.toContainText('https://');
+		} finally {
+			const reopened = await admin
+				.from('park_courses')
+				.update({ status: 'open', status_note: null })
+				.eq('park_id', parkId as string)
+				.eq('slug', '10k');
+			if (reopened.error) throw reopened.error;
+		}
+	});
 });

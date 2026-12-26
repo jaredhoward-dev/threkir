@@ -8918,6 +8918,7 @@ export const messages = {
 	"parks.statusClosed": "Gesperrt",
 	"parks.statusSeasonal": "Saisonal",
 	"parks.closedBanner": "Diese Strecke ist gesperrt. Zeiten und Bestenlisten bleiben erhalten, aber bitte lauf sie erst wieder, wenn sie geöffnet ist.",
+	"parks.closureSource": "Quelle: {name}",
 	"parks.statusChecked": "Status geprüft am {date}",
 	"parks.seasonReopens": "Saisonal geschlossen. Wieder geöffnet ab {date}.",
 	"parks.difficultyEasy": "Leicht",

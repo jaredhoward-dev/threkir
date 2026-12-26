@@ -8913,6 +8913,7 @@ export const messages = {
 	"parks.statusClosed": "閉鎖中",
 	"parks.statusSeasonal": "季節限定",
 	"parks.closedBanner": "このコースは閉鎖中です。タイムとランキングは残りますが、再開するまで走らないでください。",
+	"parks.closureSource": "出典：{name}",
 	"parks.statusChecked": "状況確認日：{date}",
 	"parks.seasonReopens": "季節閉鎖中。{date}に再開します。",
 	"parks.difficultyEasy": "初級",

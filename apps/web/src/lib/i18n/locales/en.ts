@@ -8950,6 +8950,7 @@ export const en = {
 	"parks.statusClosed": "Closed",
 	"parks.statusSeasonal": "Seasonal",
 	"parks.closedBanner": "This course is closed. Its times and boards stay, but please don't run it until it reopens.",
+	"parks.closureSource": "Source: {name}",
 	"parks.statusChecked": "Status checked {date}",
 	"parks.seasonReopens": "Seasonal closure. Reopens {date}.",
 	"parks.difficultyEasy": "Easy",

@@ -81,6 +81,8 @@
 	import type { MapMarkerPin } from '#lib/components/RunMap.svelte';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
+	import { readClosureNote } from '#lib/parks/closure_note.ts';
 	import ParkCourseNotices from '#lib/components/parks/ParkCourseNotices.svelte';
 	import CourseEndsBlock from '#lib/components/parks/CourseEndsBlock.svelte';
 	import RecordInAppNote from '#lib/components/RecordInAppNote.svelte';
@@ -449,6 +451,7 @@
 	const routeGuide = $derived(parseRouteGuide(course?.route_guide));
 	const difficultyKey = $derived(labelKey(DIFFICULTY_LABEL, course?.difficulty));
 	const statusKey = $derived(labelKey(STATUS_LABEL, course?.status));
+	const closureNote = $derived(readClosureNote(course?.status_note));
 	const credit = $derived(courseCredit(course?.attribution, course?.geometry_source));
 
 	const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -938,11 +941,15 @@
 								{/if}
 							</p>
 							{#if course.status_note}
-								<p class="status-line" data-testid="park-course-status-note">{course.status_note}</p>
+								<p class="status-line" data-testid="park-course-status-note">
+									{closureNote.text}
+									{#if closureNote.source}<ClosureSourceLink source={closureNote.source} />{/if}
+								</p>
 							{/if}
 						{:else}
 							<p class="status-line">
-								{courseStatusLine(statusKey, course.status_note, m)}
+								{courseStatusLine(statusKey, closureNote.text, m)}
+								{#if closureNote.source}<ClosureSourceLink source={closureNote.source} />{/if}
 								{#if statusCheckedLabel}
 									<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
 								{/if}
