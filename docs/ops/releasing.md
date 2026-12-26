@@ -759,6 +759,12 @@ and install from there.
   `integrations.end_dismissed_for` (`20280627110000`); against a database
   without them every export fails. No job kind is new, so the check that the
   worker goes first has nothing to say here. Web and the phones come last.
+- **The data export's jobs summary needs `backend@*` before `worker@*`**
+  ([decisions § 3423](../architecture/decisions.md)). The worker counts a
+  runner's jobs with `export_job_counts` (`20280629130000`). On an older
+  database the export is still made, without `jobs_summary.json`, and its
+  manifest lists `jobs_summary` as incomplete. An older worker runs on the new
+  database unchanged.
 - **The connector's saved route tools need `backend@*` before the `mcp`
   function is used against it** (issue #1684 P5.5,
   [decisions § 3218](../architecture/decisions.md)). Migration
