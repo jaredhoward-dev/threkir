@@ -7527,6 +7527,7 @@ export const messages = {
 	"session.run.backHint": "Repite el paso anterior.",
 	"session.run.endHint": "Guarda lo que has hecho o descártalo.",
 	"session.demo.howTo": "Cómo hacerlo",
+	"session.demo.howToFor": "Cómo hacerlo: {name}",
 	"session.demo.setup": "Preparación",
 	"session.demo.steps": "Pasos",
 	"session.demo.feel": "Deberías notar",

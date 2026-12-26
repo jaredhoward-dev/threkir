@@ -7546,6 +7546,7 @@ export const en = {
 	"session.run.backHint": "Do the previous step again.",
 	"session.run.endHint": "Save what you have done, or discard it.",
 	"session.demo.howTo": "How to do it",
+	"session.demo.howToFor": "How to do it: {name}",
 	"session.demo.setup": "Set up",
 	"session.demo.steps": "Steps",
 	"session.demo.feel": "You should feel",

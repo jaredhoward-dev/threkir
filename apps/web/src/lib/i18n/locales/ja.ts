@@ -7522,6 +7522,7 @@ export const messages = {
 	"session.run.backHint": "前のステップをもう一度行います。",
 	"session.run.endHint": "ここまでの内容を保存するか破棄します。",
 	"session.demo.howTo": "やり方",
+	"session.demo.howToFor": "やり方：{name}",
 	"session.demo.setup": "準備",
 	"session.demo.steps": "手順",
 	"session.demo.feel": "効いている場所",

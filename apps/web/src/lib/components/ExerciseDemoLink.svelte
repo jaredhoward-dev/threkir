@@ -35,7 +35,7 @@
 		class="demo-link"
 		onclick={() => (open = true)}
 		data-testid="exercise-demo-link"
-		aria-label="{m('session.demo.howTo')}: {demo.howto.title}"
+		aria-label={m('session.demo.howToFor', { name: demo.howto.title })}
 	>
 		{m('session.demo.howTo')}
 	</button>

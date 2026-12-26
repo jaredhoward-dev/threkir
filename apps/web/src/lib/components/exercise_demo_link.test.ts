@@ -63,7 +63,7 @@ test('the figure is mounted only inside an open dialog, so nothing animates in a
 
 test('the link is the existing "How to do it" entry point, named for its movement', () => {
 	const body = markup(code(LINK));
-	assert.match(body, /aria-label="\{m\('session\.demo\.howTo'\)\}: \{demo\.howto\.title\}"/);
+	assert.match(body, /aria-label=\{m\('session\.demo\.howToFor', \{ name: demo\.howto\.title \}\)\}/);
 	assert.match(body, />\s*\{m\('session\.demo\.howTo'\)\}\s*<\/button>/);
 	assert.match(body, /<button\s+type="button"/);
 	assert.match(body, /<Modal open onclose=\{[^}]+\} title=\{demo\.howto\.title\}/);
