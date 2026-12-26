@@ -9629,7 +9629,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get integrationsStravaCsrfMismatch =>
-      'Stravaのサインインが拒否されました：CSRFステートが一致しません。もう一度お試しください。';
+      'Strava のサインインを確認できませんでした。もう一度連携してください。';
 
   @override
   String integrationsStravaConnectFailed(String error) {
@@ -9725,6 +9725,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String integrationsDisconnectFailed(Object error) {
     return '接続解除に失敗しました：$error';
   }
+
+  @override
+  String get integrationsStravaErrDisconnectUnfinished =>
+      'Strava はまだここに連携されています。もう一度解除してください。';
+
+  @override
+  String get integrationsStravaGrantTitle => 'Strava アカウントを確認してください';
+
+  @override
+  String get integrationsStravaGrantBody =>
+      'ここでの Strava の連携は解除され、同期は停止しましたが、アクセス権が削除されたことを Strava から確認できませんでした。Strava アカウントに Threkir がまだ表示されている可能性があります。削除するには、strava.com/settings/apps を開き、Threkir のアクセスを取り消してください。';
+
+  @override
+  String get integrationsStravaGrantOpen => 'Strava を開く';
 
   @override
   String get integrationsParkrunFieldLabel => 'アスリート番号';

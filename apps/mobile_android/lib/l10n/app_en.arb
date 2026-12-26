@@ -13479,7 +13479,7 @@
       }
     }
   },
-  "integrationsStravaCsrfMismatch": "Strava sign-in rejected: CSRF state mismatch. Please retry.",
+  "integrationsStravaCsrfMismatch": "Strava sign-in couldn't be verified. Try connecting again.",
   "@integrationsStravaCsrfMismatch": {
     "description": "Banner shown when the Strava OAuth state doesn't match"
   },
@@ -13632,6 +13632,22 @@
         "type": "Object"
       }
     }
+  },
+  "integrationsStravaErrDisconnectUnfinished": "Strava is still connected here. Try disconnecting again.",
+  "@integrationsStravaErrDisconnectUnfinished": {
+    "description": "Reason after 'Disconnect failed:' when the server could not finish and the connection is still in place"
+  },
+  "integrationsStravaGrantTitle": "Check your Strava account",
+  "@integrationsStravaGrantTitle": {
+    "description": "Title of the dialog shown when Strava was disconnected here but did not confirm it removed the app's access"
+  },
+  "integrationsStravaGrantBody": "Strava is disconnected here and syncing has stopped, but Strava didn't confirm that it removed our access. Threkir may still be listed in your Strava account. To remove it, open strava.com/settings/apps and revoke access for Threkir.",
+  "@integrationsStravaGrantBody": {
+    "description": "Body of that dialog. Keep the web address as it is"
+  },
+  "integrationsStravaGrantOpen": "Open Strava",
+  "@integrationsStravaGrantOpen": {
+    "description": "Button in that dialog that opens the athlete's app list on Strava's website"
   },
   "integrationsParkrunFieldLabel": "Athlete number",
   "@integrationsParkrunFieldLabel": {

@@ -15699,7 +15699,7 @@ abstract class AppLocalizations {
   /// Banner shown when the Strava OAuth state doesn't match
   ///
   /// In en, this message translates to:
-  /// **'Strava sign-in rejected: CSRF state mismatch. Please retry.'**
+  /// **'Strava sign-in couldn\'t be verified. Try connecting again.'**
   String get integrationsStravaCsrfMismatch;
 
   /// Banner shown when the Strava token exchange fails
@@ -15834,6 +15834,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disconnect failed: {error}'**
   String integrationsDisconnectFailed(Object error);
+
+  /// Reason after 'Disconnect failed:' when the server could not finish and the connection is still in place
+  ///
+  /// In en, this message translates to:
+  /// **'Strava is still connected here. Try disconnecting again.'**
+  String get integrationsStravaErrDisconnectUnfinished;
+
+  /// Title of the dialog shown when Strava was disconnected here but did not confirm it removed the app's access
+  ///
+  /// In en, this message translates to:
+  /// **'Check your Strava account'**
+  String get integrationsStravaGrantTitle;
+
+  /// Body of that dialog. Keep the web address as it is
+  ///
+  /// In en, this message translates to:
+  /// **'Strava is disconnected here and syncing has stopped, but Strava didn\'t confirm that it removed our access. Threkir may still be listed in your Strava account. To remove it, open strava.com/settings/apps and revoke access for Threkir.'**
+  String get integrationsStravaGrantBody;
+
+  /// Button in that dialog that opens the athlete's app list on Strava's website
+  ///
+  /// In en, this message translates to:
+  /// **'Open Strava'**
+  String get integrationsStravaGrantOpen;
 
   /// Label for the parkrun athlete-number field
   ///

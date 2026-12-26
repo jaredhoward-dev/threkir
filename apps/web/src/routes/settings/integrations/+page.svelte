@@ -26,6 +26,7 @@
 		isStravaConfigured,
 		countStravaTracksOwed,
 	} from '#lib/integrations/strava.ts';
+	import { STRAVA_APPS_URL } from '#lib/integrations/strava_disconnect.ts';
 	import { isStravaOAuthCallback } from '#lib/integrations/strava_oauth_callback.ts';
 	import {
 		STRAVA_LOOKBACK_DEFAULT_DAYS,
@@ -108,6 +109,7 @@
 	// rather than by index: the rendered list is now a filtered view of the
 	// catalogue, so an index into it means nothing to `integrations`.
 	let confirmingDisconnect = $state<string | null>(null);
+	let stravaGrantMayRemain = $state(false);
 
 	async function refreshIntegrations() {
 		const saved = await fetchIntegrations();
@@ -214,11 +216,15 @@
 		confirmingDisconnect = null;
 		item.loading = true;
 		try {
-			await disconnectIntegration(item.provider);
+			const outcome = await disconnectIntegration(item.provider);
 			item.connected = false;
 			item.lastSync = null;
 			if (item.provider === 'strava') {
-				showToast(m('settingsIntegrations.stravaDisconnected'), 'success');
+				// A dialog, not a toast or a line on the card: there is something
+				// left for the runner to do, and the card itself leaves on a build
+				// with no Strava keys.
+				if (outcome === 'grant_may_remain') stravaGrantMayRemain = true;
+				else showToast(m('settingsIntegrations.stravaDisconnected'), 'success');
 			}
 		} catch (err) {
 			showToast(
@@ -687,6 +693,20 @@
 	danger
 	onconfirm={performDisconnect}
 	oncancel={() => (confirmingDisconnect = null)}
+/>
+
+<ConfirmDialog
+	open={stravaGrantMayRemain}
+	title={m('settingsIntegrations.stravaGrantTitle')}
+	message={m('settingsIntegrations.stravaGrantBody')}
+	confirmLabel={m('settingsIntegrations.stravaGrantOpen')}
+	cancelLabel={m('modal.close')}
+	onconfirm={() => {
+		window.open(STRAVA_APPS_URL, '_blank', 'noopener');
+		stravaGrantMayRemain = false;
+	}}
+	oncancel={() => (stravaGrantMayRemain = false)}
+	data-testid="strava-grant-dialog"
 />
 
 <style>

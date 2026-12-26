@@ -10446,7 +10446,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get integrationsStravaCsrfMismatch =>
-      'Strava-Anmeldung abgelehnt: CSRF-State stimmt nicht überein. Bitte erneut versuchen.';
+      'Die Strava-Anmeldung konnte nicht überprüft werden. Versuche erneut, dich zu verbinden.';
 
   @override
   String integrationsStravaConnectFailed(String error) {
@@ -10542,6 +10542,20 @@ class AppLocalizationsDe extends AppLocalizations {
   String integrationsDisconnectFailed(Object error) {
     return 'Trennen fehlgeschlagen: $error';
   }
+
+  @override
+  String get integrationsStravaErrDisconnectUnfinished =>
+      'Strava ist hier noch verbunden. Versuche erneut, die Verbindung zu trennen.';
+
+  @override
+  String get integrationsStravaGrantTitle => 'Prüfe dein Strava-Konto';
+
+  @override
+  String get integrationsStravaGrantBody =>
+      'Strava ist hier getrennt und wird nicht mehr synchronisiert, aber Strava hat nicht bestätigt, dass unser Zugriff entfernt wurde. Threkir ist in deinem Strava-Konto möglicherweise noch aufgeführt. Um das zu ändern, öffne strava.com/settings/apps und widerrufe dort den Zugriff für Threkir.';
+
+  @override
+  String get integrationsStravaGrantOpen => 'Strava öffnen';
 
   @override
   String get integrationsParkrunFieldLabel => 'Athletennummer';

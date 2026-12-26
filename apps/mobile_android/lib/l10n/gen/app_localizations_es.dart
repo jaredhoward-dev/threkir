@@ -10429,7 +10429,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get integrationsStravaCsrfMismatch =>
-      'Inicio de sesión de Strava rechazado: el estado CSRF no coincide. Inténtalo de nuevo.';
+      'No se pudo verificar el inicio de sesión de Strava. Intenta conectar de nuevo.';
 
   @override
   String integrationsStravaConnectFailed(String error) {
@@ -10525,6 +10525,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String integrationsDisconnectFailed(Object error) {
     return 'Error al desconectar: $error';
   }
+
+  @override
+  String get integrationsStravaErrDisconnectUnfinished =>
+      'Strava sigue conectado aquí. Intenta desconectarlo de nuevo.';
+
+  @override
+  String get integrationsStravaGrantTitle => 'Revisa tu cuenta de Strava';
+
+  @override
+  String get integrationsStravaGrantBody =>
+      'Strava está desconectado aquí y ya no se sincroniza, pero Strava no confirmó que retirara nuestro acceso. Es posible que Threkir siga apareciendo en tu cuenta de Strava. Para quitarlo, abre strava.com/settings/apps y revoca el acceso de Threkir.';
+
+  @override
+  String get integrationsStravaGrantOpen => 'Abrir Strava';
 
   @override
   String get integrationsParkrunFieldLabel => 'Número de atleta';

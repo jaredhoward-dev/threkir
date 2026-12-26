@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show AppMenuButton;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,6 +18,7 @@ import '../lib/screens/settings_integrations_screen.dart';
 /// live at Strava.
 class _FakeApi extends ApiClient {
   Object? failure;
+  DisconnectOutcome outcome = DisconnectOutcome.done;
   bool connected = true;
   final List<String> disconnects = [];
 
@@ -38,11 +40,12 @@ class _FakeApi extends ApiClient {
   Future<int> countStravaTracksOwed() async => 0;
 
   @override
-  Future<void> disconnectIntegration(String provider) async {
+  Future<DisconnectOutcome> disconnectIntegration(String provider) async {
     disconnects.add(provider);
     final f = failure;
     if (f != null) throw f;
     connected = false;
+    return outcome;
   }
 }
 
@@ -108,7 +111,7 @@ void main() {
 
   testWidgets('a disconnect that fails any other way says it failed',
       (tester) async {
-    final api = _FakeApi()..failure = Exception('vault_cleanup_failed');
+    final api = _FakeApi()..failure = Exception('internal_detail');
     final l10n = await _pump(tester, api);
     await _disconnect(tester, l10n);
 
@@ -116,7 +119,7 @@ void main() {
       find.text(l10n.integrationsDisconnectFailed(l10n.authErrorGeneric)),
       findsOneWidget,
     );
-    expect(find.textContaining('vault_cleanup_failed'), findsNothing);
+    expect(find.textContaining('internal_detail'), findsNothing);
     expect(find.byType(AppMenuButton), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
@@ -133,5 +136,53 @@ void main() {
     expect(find.byType(AppMenuButton), findsNothing);
 
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a disconnect the server could not finish says Strava is still '
+      'connected', (tester) async {
+    final api = _FakeApi()
+      ..failure = const StravaDisconnectUnfinished('vault_cleanup_failed');
+    final l10n = await _pump(tester, api);
+    await _disconnect(tester, l10n);
+
+    expect(
+      find.text(l10n.integrationsDisconnectFailed(
+          l10n.integrationsStravaErrDisconnectUnfinished)),
+      findsOneWidget,
+    );
+    expect(find.textContaining('vault_cleanup_failed'), findsNothing);
+    expect(find.byType(AppMenuButton), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a revoke Strava did not confirm says where to remove the app',
+      (tester) async {
+    final launched = <String>[];
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      if (call.method == 'launch') {
+        launched.add((call.arguments as Map)['url'] as String);
+      }
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    final api = _FakeApi()..outcome = DisconnectOutcome.grantMayRemain;
+    final l10n = await _pump(tester, api);
+    await _disconnect(tester, l10n);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.integrationsStravaGrantBody), findsOneWidget);
+    expect(find.textContaining('strava.com/settings/apps'), findsOneWidget);
+    expect(find.text(l10n.integrationsStravaDisconnected), findsNothing);
+
+    await tester.tap(find.text(l10n.integrationsStravaGrantOpen));
+    await tester.pumpAndSettle();
+    expect(launched, [kStravaAppsUrl]);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(AppMenuButton), findsNothing);
   });
 }
