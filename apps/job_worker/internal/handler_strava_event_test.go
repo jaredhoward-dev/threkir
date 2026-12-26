@@ -493,7 +493,7 @@ func TestStravaEvent_ASlowRefreshNeverReplacesANewerPair(t *testing.T) {
 	w := newStravaWorker(be, st)
 	if err := w.processStravaEvent(context.Background(), &StravaEventPayload{
 		ObjectType: "activity", AspectType: "create", ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
-	}); err != nil {
+	}, true); err != nil {
 		t.Fatal(err)
 	}
 	if len(st.calls) != 1 || be.tokensByUser["user-A"].RefreshToken != "rt-newer" {
@@ -1191,7 +1191,7 @@ func TestStravaEvent_AReadRefusedWithADeadGrantOrAValidTokenIsAcknowledged(t *te
 			if c.aspect == "update" {
 				be.stravaRuns[importedKey{"user-A", 100}] = held
 			}
-			job := &Job{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+			job := &Job{ID: 1, Kind: "strava_event", Attempts: 2, Payload: stravaEventPayload(t, StravaEventPayload{
 				ObjectType: "activity", AspectType: c.aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
 			})}
 			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job); err != nil {
@@ -1256,6 +1256,58 @@ func TestStravaEvent_ARefusedRefreshThatLostARaceUsesTheNewerPair(t *testing.T) 
 	}
 	if !held.IsPublic || held.StravaAudience() != "everyone" {
 		t.Error("a retried update must write nothing")
+	}
+}
+
+// The refusal can arrive before the refresh that won has stored its pair, so a
+// first attempt that still finds the refused token is retried, whatever the
+// event was for. The retry reads with the pair stored meanwhile.
+func TestStravaEvent_ARefusalAheadOfTheWinningStoreIsRetriedOnce(t *testing.T) {
+	yes := true
+	refused := &HTTPError{StatusCode: 400, Body: refreshTokenRefused}
+	for _, aspect := range []string{"create", "update", "owed track"} {
+		t.Run(aspect, func(t *testing.T) {
+			be, st := connectedStravaExpired(refused, StravaActivityResult{Status: StravaFetchNotFound})
+			held := runSeenOnStrava(true, false, "everyone")
+			payload := StravaEventPayload{ObjectType: "activity", AspectType: aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000}
+			switch aspect {
+			case "update":
+				be.stravaRuns[importedKey{"user-A", 100}] = held
+			case "owed track":
+				payload.AspectType = "create"
+				owed := "owed"
+				held.TrackState = &owed
+				be.stravaRuns[importedKey{"user-A", 100}] = held
+			}
+			if aspect == "owed track" && !held.OwedTrack() {
+				t.Fatal("fixture: the run is owed its track")
+			}
+			job := &Job{ID: 1, Kind: "strava_event", Attempts: 1, Payload: stravaEventPayload(t, payload)}
+			err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job)
+			var hErr *HTTPError
+			if !errors.As(err, &hErr) || hErr.StatusCode != 503 {
+				t.Fatalf("err = %v, want a 503 to retry", err)
+			}
+			if !held.IsPublic || held.StravaAudience() != "everyone" || len(st.streamsCalls) != 0 {
+				t.Error("a retried event must write nothing and ask for no track")
+			}
+
+			if aspect != "update" {
+				return
+			}
+			later := time.Now().Add(6 * time.Hour)
+			be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-winner", RefreshToken: "rt-winner", TokenExpiry: &later}
+			st.byActivity[100] = StravaActivityResult{
+				Status: StravaFetchOK, Activity: &StravaActivity{ID: 100, SportType: "Run", Private: &yes, Visibility: "only_me"},
+			}
+			job.Attempts = 2
+			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job); err != nil {
+				t.Fatal(err)
+			}
+			if held.IsPublic {
+				t.Error("the retry left the run public")
+			}
+		})
 	}
 }
 

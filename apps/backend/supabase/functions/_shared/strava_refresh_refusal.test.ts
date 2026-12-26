@@ -94,7 +94,7 @@ Deno.test('only a refused refresh token ends a link; any other 4xx is reported a
 			}, () => {
 				kept++;
 				return Promise.resolve();
-			});
+			}, []);
 			assertEquals(token, null, c.name);
 			assertEquals(ended, c.grantRefused ? ['invalid_grant'] : [], c.name);
 			assertEquals(held.rpcs, c.grantRefused ? ['get_integration_tokens'] : [], c.name);
@@ -182,7 +182,7 @@ Deno.test('a sync that lost a refresh race walks with the newer token, and one t
 		await withStrava(SET, () => new Response(GRANT_REFUSED, { status: 400 }), async () => {
 			const token = await accessTokenForSync(
 				expired,
-				(refreshToken, dead) => refreshStravaToken(holding(stored).client, 'u', refreshToken, dead),
+				(refreshToken, dead) => refreshStravaToken(holding(stored).client, 'u', refreshToken, dead, undefined, []),
 				SET,
 			);
 			assertEquals(token, expected);
@@ -201,7 +201,7 @@ Deno.test('a webhook read that lost a refresh race reads with the newer token, a
 			bearers.push(bearer);
 			return bearer === 'Bearer newer' ? Response.json({ id: 5 }) : new Response('no', { status: 401 });
 		}, async () => {
-			got = (await fetchStravaActivityWithGrant(holding(stored).client, 'u', EXPIRED, 5)).result;
+			got = (await fetchStravaActivityWithGrant(holding(stored).client, 'u', EXPIRED, 5, [])).result;
 		});
 		return got;
 	};
@@ -209,4 +209,48 @@ Deno.test('a webhook read that lost a refresh race reads with the newer token, a
 	assertEquals(bearers, ['Bearer newer']);
 	assertEquals(await read('unread'), { status: 'rate_limited' });
 	assertEquals(await read({ access_token: 'old', refresh_token: 'r' }), { status: 'not_found' });
+});
+
+/// A link whose winning refresh stores its pair just before read [n].
+function storedAtRead(n: number) {
+	let reads = 0;
+	const rpc = () => {
+		reads++;
+		return Promise.resolve({ data: [reads >= n ? NEWER : { access_token: 'old', refresh_token: 'rt-stored' }], error: null });
+	};
+	// deno-lint-ignore no-explicit-any
+	return { client: { rpc } as any, reads: () => reads };
+}
+
+Deno.test('a refusal that beats the winning store waits for the pair before calling the grant dead', async () => {
+	for (const [storedAt, token, dead, reads] of [[2, 'newer', 0, 2], [3, 'newer', 0, 3], [4, null, 1, 3]] as const) {
+		await withStrava(SET, () => new Response(GRANT_REFUSED, { status: 400 }), async () => {
+			const link = storedAtRead(storedAt);
+			let died = 0;
+			const got = await refreshStravaToken(link.client, 'u', 'rt-stored', () => {
+				died++;
+				return Promise.resolve();
+			}, undefined, [0, 0]);
+			assertEquals([got, died, link.reads()], [token, dead, reads]);
+		});
+	}
+});
+
+Deno.test('a caller that names no waits still reads again, within a few seconds', async () => {
+	await withStrava(SET, () => new Response(GRANT_REFUSED, { status: 400 }), async () => {
+		const link = storedAtRead(99);
+		const waits: number[] = [];
+		const original = globalThis.setTimeout;
+		globalThis.setTimeout = ((run: () => void, ms: number) => {
+			waits.push(ms);
+			return original(run, 0);
+		}) as typeof setTimeout;
+		try {
+			assertEquals(await refreshStravaToken(link.client, 'u', 'rt-stored'), null);
+		} finally {
+			globalThis.setTimeout = original;
+		}
+		assertEquals(link.reads(), 3);
+		assert(waits.length === 2 && waits.reduce((a, b) => a + b) <= 3000, `waited ${waits}`);
+	});
 });
