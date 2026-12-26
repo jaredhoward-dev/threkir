@@ -214,8 +214,12 @@ Deno.test('orderStatusTransition — a refunded order is immovable on a replayed
   assertStrictEquals(orderStatusTransition('refunded', 'charge.refunded'), null);
 });
 
-Deno.test('orderStatusTransition — pending does not refund (no charge to reverse)', () => {
-  assertStrictEquals(orderStatusTransition('pending', 'charge.refunded'), null);
+Deno.test('orderStatusTransition — a refund that overtakes the completion is recorded, and the completion then does nothing', () => {
+  for (const s of ['pending', 'failed', 'canceled']) {
+    assertStrictEquals(orderStatusTransition(s, 'charge.refunded'), 'refunded');
+    assertStrictEquals(orderStatusTransition(s, 'charge.refunded', 'partial'), 'partially_refunded');
+  }
+  assertStrictEquals(orderStatusTransition('refunded', 'checkout.session.completed'), null);
 });
 
 Deno.test('orderStatusTransition — a payment that follows the cancellation is still a payment', () => {
@@ -234,8 +238,8 @@ Deno.test('orderStatusTransition — terminal source states never transition', (
   // has to be able to move it on and release that seat. See the arm below.
   for (const s of ['refunded', 'failed', 'canceled']) {
     assertStrictEquals(orderStatusTransition(s, 'checkout.session.expired'), null);
-    assertStrictEquals(orderStatusTransition(s, 'charge.refunded'), null);
   }
+  assertStrictEquals(orderStatusTransition('refunded', 'charge.refunded'), null);
   // paid is terminal for the SESSION events, but the refund arm moves it.
   assertStrictEquals(orderStatusTransition('paid', 'checkout.session.completed'), null);
   assertStrictEquals(orderStatusTransition('paid', 'checkout.session.expired'), null);
@@ -362,8 +366,7 @@ Deno.test('donationStatusTransition — the completing refund moves a partially 
 Deno.test('donationStatusTransition — a refunded donation is terminal', () => {
   assertStrictEquals(donationStatusTransition('refunded', 'charge.refunded', 'full'), null);
   assertStrictEquals(donationStatusTransition('refunded', 'charge.refunded', 'partial'), null);
-  assertStrictEquals(donationStatusTransition('canceled', 'charge.refunded'), null);
-  assertStrictEquals(donationStatusTransition('failed', 'charge.refunded'), null);
+  assertStrictEquals(donationStatusTransition('refunded', 'checkout.session.completed'), null);
 });
 
 Deno.test('refundedCentsOfCharge — a full refund is the DONATION\'s amount, not the charge\'s', () => {
@@ -421,14 +424,24 @@ Deno.test('donationStatusTransition — the scope default is full, matching the 
   assertStrictEquals(donationStatusTransition('paid', 'charge.refunded', 'full'), 'refunded');
 });
 
-Deno.test('donationStatusTransition — paid refunds, pending does not', () => {
-  assertStrictEquals(donationStatusTransition('paid', 'charge.refunded'), 'refunded');
-  assertStrictEquals(donationStatusTransition('pending', 'charge.refunded'), null);
+Deno.test('donationStatusTransition — a refund moves a paid donation, and one whose completion is late', () => {
+  for (const s of ['paid', 'pending', 'canceled', 'failed']) {
+    assertStrictEquals(donationStatusTransition(s, 'charge.refunded'), 'refunded');
+    assertStrictEquals(donationStatusTransition(s, 'charge.refunded', 'partial'), 'partially_refunded');
+  }
 });
 
 Deno.test('donationStatusTransition — a terminal donation is immovable', () => {
   assertStrictEquals(donationStatusTransition('refunded', 'charge.refunded'), null);
-  assertStrictEquals(donationStatusTransition('canceled', 'checkout.session.completed'), null);
+  assertStrictEquals(donationStatusTransition('refunded', 'checkout.session.expired'), null);
+});
+
+Deno.test('donationStatusTransition — money that arrives after the donation was given up is recorded', () => {
+  for (const s of ['canceled', 'failed']) {
+    assertStrictEquals(donationStatusTransition(s, 'checkout.session.completed'), 'paid');
+    assertStrictEquals(donationStatusTransition(s, 'checkout.session.async_payment_succeeded'), 'paid');
+    assertStrictEquals(donationStatusTransition(s, 'checkout.session.expired'), null);
+  }
 });
 
 Deno.test('shouldReleaseDedupe — a 5xx gives the dedupe row back so Stripe can retry', () => {

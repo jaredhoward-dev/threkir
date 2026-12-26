@@ -2,7 +2,7 @@
 /// index.ts behind injected deps (env lookup, the service client, the refund
 /// transport) so a deno test can drive every gate and the refund loop against
 /// a fake client, the way auth-email/handler.ts is driven. index.ts passes the
-/// real environment, `createClient` and `stripeRestRefundCreator`.
+/// real environment, `createClient` and `stripeRestRefunds`.
 ///
 /// Gates, each fail-closed, in this order: the cron bearer (503 when
 /// CRON_SECRET is unset or short, 403 otherwise, a rate limit spent only on a
@@ -15,13 +15,13 @@ import type { DbClient } from '../_shared/database.ts';
 import { discardBody } from '../_shared/body_limit.ts';
 import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
 import { summarizeOccurrenceRefunds } from '../events-cancel/lib.ts';
-import { type CreateRefund, refundOrder } from '../events-cancel/refund.ts';
+import { type StripeRefunds, refundOrder } from '../events-cancel/refund.ts';
 import { cronGate, refundOwedOrders, SWEEP_BATCH_LIMIT } from './lib.ts';
 
 export interface RefundSweepDeps {
   getEnv: (name: string) => string | undefined;
   serviceClient: () => DbClient;
-  transport: (stripeSecretKey: string) => CreateRefund;
+  transport: (stripeSecretKey: string) => StripeRefunds;
 }
 
 export function makeRefundSweepHandler(
@@ -68,10 +68,10 @@ export function makeRefundSweepHandler(
       return Response.json({ error: 'sweep_read_failed' }, { status: 500 });
     }
 
-    const createRefund = deps.transport(stripeSecretKey);
+    const refunds = deps.transport(stripeSecretKey);
     const results = await refundOwedOrders(
       owed ?? [],
-      (order) => refundOrder(createRefund, service, order),
+      (order) => refundOrder(refunds, service, order),
     );
     const summary = summarizeOccurrenceRefunds(results);
     if (summary.failed > 0) {

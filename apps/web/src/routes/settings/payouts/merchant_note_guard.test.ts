@@ -82,7 +82,7 @@ test('the refund the note promises is issued by us, under the policy the host se
 	);
 	assert.match(
 		cancel,
-		/refundOrder\(stripeRestRefundCreator\(/,
+		/refundOrder\(stripeRestRefunds\(/,
 		"events-cancel no longer creates the refund itself, so the note's claim that we issue refunds is unsourced.",
 	);
 	// The one refund transport (decisions § 1839) posts with the platform's key.

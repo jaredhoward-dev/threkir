@@ -8,7 +8,7 @@
 /// so the params (`buildRefundParams`), the idempotency key
 /// (`refundIdempotencyKey`) and the `refund_initiated_at` stamp discipline
 /// exist once — and so does the request: every caller passes
-/// `stripeRestRefundCreator`, the one transport. There used to be two (the
+/// `stripeRestRefunds`, the one transport. There used to be two (the
 /// SDK's `refunds.create` in `events-cancel`, this REST post in the webhook)
 /// sharing one idempotency key, and Stripe refuses a key replayed with
 /// different parameters; nobody had shown the two encodings were the same
@@ -24,15 +24,21 @@ import {
   isAlreadyRefundedError,
   type OrderRefundResult,
   refundIdempotencyKey,
-  secondPaymentRefundKey,
+  unrecordedPaymentRefundKey,
 } from './lib.ts';
 
 export type RefundParams = ReturnType<typeof buildRefundParams>;
 
-/// Create one refund at Stripe. Throws on failure; a thrown value carrying
-/// `code: 'charge_already_refunded'` is read by `isAlreadyRefundedError` as
-/// done rather than failed.
-export type CreateRefund = (params: RefundParams, idempotencyKey: string) => Promise<unknown>;
+/// The two Stripe calls a refund needs.
+export interface StripeRefunds {
+  /// Create one refund. Throws on failure; a thrown value carrying
+  /// `code: 'charge_already_refunded'` is read by `isAlreadyRefundedError` as
+  /// done rather than failed.
+  create(params: RefundParams, idempotencyKey: string): Promise<unknown>;
+  /// Whether nothing is left to refund on this payment. Throws when Stripe does
+  /// not say.
+  isRefunded(paymentIntentId: string): Promise<boolean>;
+}
 
 export interface RefundableOrder {
   id: string;
@@ -40,9 +46,29 @@ export interface RefundableOrder {
   stripe_payment_intent_id: string | null;
 }
 
-/// Refund one charged order through the one shape and the one key. Returns the
-/// outcome instead of a Response so the occurrence cancel can fold many of
-/// them; each caller maps it to its own status codes.
+/// Put an order on the refund sweep's worklist (`event_orders_owed_refund`) and
+/// off every seat. Everything that decides an order's money goes back writes
+/// this before it tries, so whatever happens next (a refused refund, an unset
+/// key, a function killed half way, the host putting a called-off date back on)
+/// the order is still listed until the refund lands (decisions § 3406).
+export async function markRefundOwed(service: DbClient, orderId: string): Promise<boolean> {
+  const { error } = await service
+    .from('event_orders')
+    .update({ refund_owed_at: new Date().toISOString() })
+    .eq('id', orderId)
+    .in('status', ['paid', 'partially_refunded'])
+    .is('refund_owed_at', null);
+  if (error) {
+    console.error('refund owed mark failed (code):', error?.code ?? 'unknown', 'order:', orderId);
+  }
+  return !error;
+}
+
+/// Refund one charged order through the one shape and the one key. Call it only
+/// once the refund is decided: it marks the order owed, and the sweep then
+/// retries until the money is back. Returns the outcome instead of a Response so
+/// the occurrence cancel can fold many of them; each caller maps it to its own
+/// status codes.
 ///
 /// The `refund_initiated_at` stamp is written only when absent and rolled back
 /// only when it is still the one this call wrote, so a failed retry cannot wipe
@@ -51,10 +77,14 @@ export interface RefundableOrder {
 /// refundable order may be 'partially_refunded', and matching only 'paid'
 /// silently stamped nothing while reporting success.
 export async function refundOrder(
-  createRefund: CreateRefund,
+  stripe: StripeRefunds,
   service: DbClient,
   order: RefundableOrder,
 ): Promise<OrderRefundResult> {
+  if (!await markRefundOwed(service, order.id)) {
+    return { orderId: order.id, outcome: 'failed', code: 'owed_mark_failed' };
+  }
+
   const paymentIntent = order.stripe_payment_intent_id;
   if (!paymentIntent) {
     console.error('charged order missing payment_intent; cannot refund. order:', order.id);
@@ -76,20 +106,28 @@ export async function refundOrder(
     return { orderId: order.id, outcome: 'failed', code: 'stamp_failed' };
   }
 
+  let sent: number | null = null;
   try {
-    await createRefund(buildRefundParams(paymentIntent), refundIdempotencyKey(order.id));
+    const attempt = await readAttempt(service, order.id);
+    // Asked before every create, because a new key is a new request to Stripe
+    // and so is an old key past 24 hours. An earlier try whose answer was an
+    // error or never came can still have moved the money.
+    if (await stripe.isRefunded(paymentIntent)) {
+      return { orderId: order.id, outcome: 'already_refunded' };
+    }
+    sent = attempt;
+    await stripe.create(buildRefundParams(paymentIntent), refundIdempotencyKey(order.id, attempt));
   } catch (e) {
     if (isAlreadyRefundedError(e)) {
       // The money is already on its way back; charge.refunded reconciles the
       // order. Keep the stamp — "refund in progress" is the truth.
       return { orderId: order.id, outcome: 'already_refunded' };
     }
+    if (sent !== null && spendsKey(e)) await advanceAttempt(service, order.id, sent);
     // Clear our optimistic stamp so the UI doesn't show "refund in progress"
-    // forever, and report the failure (the order is untouched — status stays
-    // charged, and a retry resumes here).
-    // A rollback that fails leaves a stamp on an unrefunded order. That is
-    // still the failed refund's answer: the sweep re-owes a stamp after a day
-    // (`event_orders_owed_refund`), so it is logged and never raised.
+    // forever and the next sweep takes the order. A rollback that fails, or a
+    // function killed before it, leaves the stamp on an unrefunded order: it is
+    // marked owed, so the sweep takes it once the stamp is a day old.
     const { error: rollbackErr } = await service
       .from('event_orders')
       .update({ refund_initiated_at: null })
@@ -115,21 +153,56 @@ export async function refundOrder(
   return { orderId: order.id, outcome: 'initiated' };
 }
 
-/// Give back a second payment on an order that already has one: two sessions of
-/// one order were both paid. The order row describes the payment it keeps, so
-/// nothing is stamped on it, and the caller must have Stripe retry a failure:
-/// no sweep can see this charge.
-export async function refundSecondPayment(
-  createRefund: CreateRefund,
+async function readAttempt(service: DbClient, orderId: string): Promise<number> {
+  const { data, error } = await service
+    .from('event_orders')
+    .select('refund_attempt')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (error || !data) throw new Error(`refund attempt read failed: ${error?.code ?? 'no row'}`);
+  return data.refund_attempt;
+}
+
+/// The next try uses a new key. Matched on the number this try used, so two
+/// callers that got the same answer advance it once. A write that fails only
+/// means the next try replays the same answer.
+async function advanceAttempt(service: DbClient, orderId: string, attempt: number): Promise<void> {
+  const { error } = await service
+    .from('event_orders')
+    .update({ refund_attempt: attempt + 1 })
+    .eq('id', orderId)
+    .eq('refund_attempt', attempt);
+  if (error) {
+    console.error('refund attempt advance failed (code):', error?.code ?? 'unknown', 'order:', orderId);
+  }
+}
+
+/// Whether Stripe answered and saved that answer under the key, so the key can
+/// only ever replay it. A timeout or a dropped connection is not an answer: the
+/// refund may be running, and only the same key is sure to meet it. 401, 403
+/// and 429 are refused before anything runs and 409 means the same key is still
+/// running, so none of those is saved.
+function spendsKey(e: unknown): boolean {
+  return e instanceof StripeRefundError && e.answered && ![401, 403, 409, 429].includes(e.status);
+}
+
+/// Give back a payment no order row describes: a second one on an order that
+/// already has one, or one for an order that no longer exists. Nothing can be
+/// marked for the sweep, so the caller must have Stripe retry a failure. Its key
+/// has no attempt number for the same reason: a saved error replays until Stripe
+/// drops the key after a day, inside the three days it retries a webhook.
+export async function refundUnrecordedPayment(
+  stripe: StripeRefunds,
   orderId: string,
   paymentIntent: string,
 ): Promise<OrderRefundResult> {
   try {
-    await createRefund(buildRefundParams(paymentIntent), secondPaymentRefundKey(orderId, paymentIntent));
+    if (await stripe.isRefunded(paymentIntent)) return { orderId, outcome: 'already_refunded' };
+    await stripe.create(buildRefundParams(paymentIntent), unrecordedPaymentRefundKey(orderId, paymentIntent));
   } catch (e) {
     if (isAlreadyRefundedError(e)) return { orderId, outcome: 'already_refunded' };
     console.error(
-      'second payment refund failed:',
+      'unrecorded payment refund failed:',
       e instanceof Error ? e.message : 'unknown',
       'order:',
       orderId,
@@ -140,15 +213,26 @@ export async function refundSecondPayment(
 }
 
 export const STRIPE_REFUNDS_URL = 'https://api.stripe.com/v1/refunds';
+export const STRIPE_PAYMENT_INTENTS_URL = 'https://api.stripe.com/v1/payment_intents';
 
-/// A non-2xx answer from `POST /v1/refunds`, carrying Stripe's error `code` so
+/// The version `isRefunded` reads a payment in. Without the header Stripe
+/// answers in the account's default version, and one from before 2022-11-15 has
+/// `charges` where this reads `latest_charge`.
+export const STRIPE_READ_VERSION = '2026-11-18.endive';
+
+/// A non-2xx answer from Stripe, carrying its error `code` so
 /// `isAlreadyRefundedError` reads it exactly as it reads the SDK's error.
+/// `answered` is false when the body is not a Stripe error: a gateway in between
+/// spoke, and Stripe may have done anything.
 export class StripeRefundError extends Error {
-  readonly code: string | null;
-  constructor(message: string, code: string | null) {
+  constructor(
+    message: string,
+    readonly code: string | null,
+    readonly status: number,
+    readonly answered: boolean,
+  ) {
     super(message);
     this.name = 'StripeRefundError';
-    this.code = code;
   }
 }
 
@@ -162,33 +246,52 @@ export function refundFormBody(params: RefundParams): URLSearchParams {
 }
 
 /// The tier's one refund transport (decisions § 1839).
-export function stripeRestRefundCreator(
+export function stripeRestRefunds(
   secretKey: string,
   fetchImpl: typeof fetch = fetch,
-): CreateRefund {
-  return async (params, idempotencyKey) => {
-    const res = await fetchImpl(STRIPE_REFUNDS_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${secretKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Idempotency-Key': idempotencyKey,
-      },
-      body: refundFormBody(params),
-    });
-    if (res.ok) {
+): StripeRefunds {
+  const auth = { 'Authorization': `Bearer ${secretKey}` };
+  return {
+    async create(params, idempotencyKey) {
+      const res = await fetchImpl(STRIPE_REFUNDS_URL, {
+        method: 'POST',
+        headers: {
+          ...auth,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: refundFormBody(params),
+      });
+      if (!res.ok) throw await stripeError(res, 'refunds.create');
       await res.body?.cancel();
-      return;
-    }
-    let code: string | null = null;
-    let message = `stripe refunds.create answered ${res.status}`;
-    try {
-      const parsed = await res.json() as { error?: { code?: unknown; message?: unknown } };
-      if (typeof parsed?.error?.code === 'string') code = parsed.error.code;
-      if (typeof parsed?.error?.message === 'string') message = parsed.error.message;
-    } catch {
-      // A non-JSON error body still fails the refund; it only has no code.
-    }
-    throw new StripeRefundError(message, code);
+    },
+    async isRefunded(paymentIntentId) {
+      const res = await fetchImpl(
+        `${STRIPE_PAYMENT_INTENTS_URL}/${encodeURIComponent(paymentIntentId)}?expand[]=latest_charge`,
+        { headers: { ...auth, 'Stripe-Version': STRIPE_READ_VERSION } },
+      );
+      if (!res.ok) throw await stripeError(res, 'paymentIntents.retrieve');
+      const { latest_charge: charge } = await res.json() as {
+        latest_charge?: { refunded?: unknown } | null;
+      };
+      if (typeof charge?.refunded !== 'boolean') throw new Error('payment has no readable charge');
+      return charge.refunded;
+    },
   };
+}
+
+async function stripeError(res: Response, call: string): Promise<StripeRefundError> {
+  let error: { code?: unknown; message?: unknown } | undefined;
+  try {
+    error = (await res.json() as { error?: typeof error })?.error;
+  } catch {
+    // Not JSON, so not Stripe's answer.
+  }
+  const answered = typeof error === 'object' && error !== null;
+  return new StripeRefundError(
+    typeof error?.message === 'string' ? error.message : `stripe ${call} answered ${res.status}`,
+    typeof error?.code === 'string' ? error.code : null,
+    res.status,
+    answered,
+  );
 }

@@ -85,7 +85,7 @@ import {
   seriesEndUntil,
   summarizeOccurrenceRefunds,
 } from './lib.ts';
-import { refundOrder, stripeRestRefundCreator } from './refund.ts';
+import { refundOrder, stripeRestRefunds } from './refund.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
@@ -260,7 +260,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
     return Response.json({ ok: true, action: 'noop' });
   }
 
-  const result = await refundOrder(stripeRestRefundCreator(stripeSecretKey!), service, order);
+  const result = await refundOrder(stripeRestRefunds(stripeSecretKey!), service, order);
   if (result.outcome === 'failed') {
     return result.code === 'stripe_refund_failed'
       ? Response.json({ error: 'stripe_refund_failed' }, { status: 502 })
@@ -397,14 +397,14 @@ async function settleOrders(
   const results: OrderRefundResult[] = [];
   if (planned.length === 0) return results;
   const stripe = newStripe(stripeSecretKey!);
-  const createRefund = stripeRestRefundCreator(stripeSecretKey!);
+  const refunds = stripeRestRefunds(stripeSecretKey!);
   for (const { order, action } of planned) {
     if (action === 'release_reservation') {
       await expireReservation(stripe, order.stripe_checkout_session_id);
       results.push({ orderId: order.id, outcome: 'released' });
       continue;
     }
-    results.push(await refundOrder(createRefund, service, order));
+    results.push(await refundOrder(refunds, service, order));
   }
   return results;
 }

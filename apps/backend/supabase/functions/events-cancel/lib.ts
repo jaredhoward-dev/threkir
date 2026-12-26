@@ -131,22 +131,26 @@ export function buildRefundParams(paymentIntentId: string) {
   };
 }
 
-/// The one Stripe idempotency key for refunding an order, shared by BOTH
-/// cancel paths. It is derived from the order alone, not from who cancelled,
-/// because what it must dedupe is "a refund of this order": a buyer who cancels
-/// and a host who then calls off the whole occurrence, inside Stripe's 24 h
-/// idempotency window, send byte-identical params under this key and get the
-/// first refund replayed instead of a second one attempted. Past the window the
-/// guard is Stripe's own: the params carry no `amount`, so a second refund of a
-/// fully refunded charge is refused (`charge_already_refunded`, see
-/// `isAlreadyRefundedError`) rather than paid twice.
-export function refundIdempotencyKey(orderId: string): string {
-  return `event-order-refund:${orderId}`;
+/// The Stripe idempotency key for one attempt at refunding an order, shared by
+/// every path. It is derived from the order, not from who cancelled, because
+/// what it must dedupe is "a refund of this order": a buyer who cancels and a
+/// host who then calls off the date send byte-identical params under one key,
+/// and the first refund is replayed instead of a second one attempted.
+///
+/// Stripe also replays a saved ERROR for at least 24 hours, so a refund it
+/// answered with a 500 could not be tried again. `attempt`
+/// (`event_orders.refund_attempt`) moves on after such an answer. Two keys
+/// still cannot refund twice: `refundOrder` asks Stripe whether the charge is
+/// refunded before each one, and the params carry no `amount`, so the first to
+/// land takes the whole balance and any other is refused
+/// (`charge_already_refunded`, see `isAlreadyRefundedError`).
+export function refundIdempotencyKey(orderId: string, attempt: number): string {
+  return attempt === 0 ? `event-order-refund:${orderId}` : `event-order-refund:${orderId}:try-${attempt}`;
 }
 
-/// A second payment on one order is another charge and another refund, so its
-/// payment intent joins the key.
-export function secondPaymentRefundKey(orderId: string, paymentIntent: string): string {
+/// A payment no order row describes is another charge and another refund, so
+/// its payment intent joins the key.
+export function unrecordedPaymentRefundKey(orderId: string, paymentIntent: string): string {
   return `event-order-refund:${orderId}:${paymentIntent}`;
 }
 
@@ -264,7 +268,7 @@ export interface OrderRefundResult {
   orderId: string;
   outcome: OrderRefundOutcome;
   /// Machine reason for a `failed` outcome (`missing_payment_intent`,
-  /// `stripe_refund_failed`, `stamp_failed`). Absent otherwise.
+  /// `stripe_refund_failed`, `stamp_failed`, `owed_mark_failed`). Absent otherwise.
   code?: string;
 }
 

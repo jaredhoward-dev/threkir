@@ -8,7 +8,7 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
 import { buildRefundParams, refundIdempotencyKey } from '../events-cancel/lib.ts';
-import { type CreateRefund, StripeRefundError } from '../events-cancel/refund.ts';
+import { StripeRefundError, type StripeRefunds } from '../events-cancel/refund.ts';
 import { makeRefundSweepHandler } from './handler.ts';
 import { SWEEP_BATCH_LIMIT } from './lib.ts';
 
@@ -20,8 +20,8 @@ interface Rpc {
 }
 type RpcResult = { data: unknown; error: { code: string } | null };
 
-/// `rpc()` answers from `rpcs[name]`; `.from()` (the refund stamp and its
-/// rollback) resolves to no error and is recorded.
+/// `rpc()` answers from `rpcs[name]`; `.from()` (the owed mark, the stamp and
+/// its rollback, the attempt) resolves to no error and is recorded.
 function fakeService(rpcs: Record<string, RpcResult>) {
   const rpcCalls: Rpc[] = [];
   const writes: string[] = [];
@@ -33,7 +33,8 @@ function fakeService(rpcs: Record<string, RpcResult>) {
     from(table: string) {
       writes.push(table);
       const builder: Record<string, unknown> = {};
-      for (const name of ['update', 'eq', 'is']) builder[name] = () => builder;
+      for (const name of ['select', 'update', 'eq', 'in', 'is']) builder[name] = () => builder;
+      builder.maybeSingle = () => Promise.resolve({ data: { refund_attempt: 0 }, error: null });
       builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve);
       return builder;
     },
@@ -61,12 +62,15 @@ function harness(opts: {
       clientsBuilt += 1;
       return service.client;
     },
-    transport: (key: string): CreateRefund => {
+    transport: (key: string): StripeRefunds => {
       transportKeys.push(key);
-      return (params, idempotencyKey) => {
-        refunds.push({ params, key: idempotencyKey });
-        const fail = opts.failKeys?.[idempotencyKey];
-        return fail === undefined ? Promise.resolve({}) : Promise.reject(fail);
+      return {
+        isRefunded: () => Promise.resolve(false),
+        create: (params, idempotencyKey) => {
+          refunds.push({ params, key: idempotencyKey });
+          const fail = opts.failKeys?.[idempotencyKey];
+          return fail === undefined ? Promise.resolve({}) : Promise.reject(fail);
+        },
       };
     },
   });
@@ -190,8 +194,8 @@ Deno.test('a run refunds each owed order under its own key and counts every outc
       },
     },
     failKeys: {
-      [refundIdempotencyKey('o-done')]: new StripeRefundError('already', 'charge_already_refunded'),
-      [refundIdempotencyKey('o-refused')]: new StripeRefundError('declined', 'card_declined'),
+      [refundIdempotencyKey('o-done', 0)]: new StripeRefundError('already', 'charge_already_refunded', 400, true),
+      [refundIdempotencyKey('o-refused', 0)]: new StripeRefundError('declined', 'card_declined', 402, true),
     },
   });
   const res = await h.handler(post(`Bearer ${SECRET}`));
@@ -210,8 +214,8 @@ Deno.test('a run refunds each owed order under its own key and counts every outc
   });
   assertEquals(h.transportKeys, ['sk_test_sweep'], 'one transport for the run, from the real key');
   assertEquals(h.refunds, [
-    { params: buildRefundParams('pi_sent'), key: refundIdempotencyKey('o-sent') },
-    { params: buildRefundParams('pi_done'), key: refundIdempotencyKey('o-done') },
-    { params: buildRefundParams('pi_refused'), key: refundIdempotencyKey('o-refused') },
+    { params: buildRefundParams('pi_sent'), key: refundIdempotencyKey('o-sent', 0) },
+    { params: buildRefundParams('pi_done'), key: refundIdempotencyKey('o-done', 0) },
+    { params: buildRefundParams('pi_refused'), key: refundIdempotencyKey('o-refused', 0) },
   ]);
 });

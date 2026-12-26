@@ -9,17 +9,16 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 
-const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
+const DONATIONS = await Deno.readTextFile(new URL('./donations.ts', import.meta.url));
+const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url)) + DONATIONS;
 const LIB = await Deno.readTextFile(new URL('./lib.ts', import.meta.url));
 const COMPLETED = await Deno.readTextFile(new URL('./completed.ts', import.meta.url));
 const REFUNDED = await Deno.readTextFile(new URL('./refunded.ts', import.meta.url));
 
 function donationRefundHandler(): string {
-  const start = SRC.indexOf('async function handleDonationRefunded');
+  const start = DONATIONS.indexOf('async function handleDonationRefunded');
   assert(start !== -1, 'handleDonationRefunded is gone — has the donation refund arm moved?');
-  const end = SRC.indexOf('async function handleDonationRefundReversed', start);
-  assert(end > start, 'could not find the end of handleDonationRefunded');
-  return SRC.slice(start, end);
+  return DONATIONS.slice(start);
 }
 
 function refundHandler(): string {
@@ -158,11 +157,11 @@ Deno.test('both donation reads fail loudly instead of reading as "no such donati
     })()],
   ] as const) {
     assert(
-      !/const \{ data: donation \} = await/.test(src),
+      !/const \{ data: donation \} =/.test(src),
       `${name} drops the read error — an error is not "no such donation"`,
     );
     assert(
-      /const \{ data: donation, error: readErr \} = await/.test(src),
+      /const \{ data: donation, error: readErr \} =/.test(src),
       `${name} must destructure the read error`,
     );
     assert(
@@ -500,9 +499,9 @@ const REFUND = await Deno.readTextFile(new URL('../events-cancel/refund.ts', imp
 
 Deno.test('the confirm arm is handed the real key and the tier\'s one refund transport', () => {
   assert(
-    /handleCompleted\(service, session, event\.type, \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: stripeRestRefundCreator,\s*\}\)/
+    /handleCompleted\(service, session, event\.type, \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: stripeRestRefunds,\s*\}\)/
       .test(SRC),
-    'index.ts no longer passes STRIPE_SECRET_KEY and stripeRestRefundCreator to handleCompleted',
+    'index.ts no longer passes STRIPE_SECRET_KEY and stripeRestRefunds to handleCompleted',
   );
   assert(
     COMPLETED.includes('refundOrder(refunds.transport(stripeSecretKey), service, order)'),
