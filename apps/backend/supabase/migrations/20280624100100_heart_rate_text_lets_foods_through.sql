@@ -17,6 +17,13 @@
 --     Spanish for 150 bpm, so "gluten under 20 ppm" stays withheld.
 --
 -- "Pulse pasta" stays withheld too: the singular is the word for a heart rate.
+-- Japanese is written without spaces, and kana and kanji count as letters, so
+-- "HRを150以下" and "最大HR" had no word edge around the abbreviation and came
+-- back as not heart rate. A space now goes between a kana, kanji or hangul
+-- character and the Latin letter or digit beside it before anything is looked
+-- for. Full-width ＨＲ and ｂｐｍ are plain letters by then (NFKC). "ゾーン2 HR" is
+-- read before the hours go, as "zone 2 HR" is.
+--
 -- The alternatives "puls" already covered (pulse, pulso, pulsation, pulsaci,
 -- pulsaç) are gone from the list; it matches the same words without them.
 --
@@ -35,7 +42,10 @@ as $$
   -- to 24 with no letter or digit against it, which leaves "Z2 HR" and
   -- "150 HR" as heart rate; "zone 2 HR" is read before the hours go.
   with t as (
-    select lower(normalize(coalesce(p_text, ''), nfkc)) as s
+    select regexp_replace(regexp_replace(
+             lower(normalize(coalesce(p_text, ''), nfkc)),
+             '([\u3005-\u3007\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af])(?=[a-z0-9])', '\1 ', 'g'),
+             '([a-z0-9])(?=[\u3005-\u3007\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af])', '\1 ', 'g') as s
   ), h as (
     select s,
            regexp_replace(
@@ -47,7 +57,7 @@ as $$
   )
   select s ~ 'heart[\s-]*(rate|beat|rhythm|zone)'
       or s ~ 'beats?\s*(per|a|/)\s*min'
-      or s ~ 'zon[ea]s?\s*\d(\s*[-–/]\s*\d)?\s*hr(?![[:alnum:]])'
+      or s ~ '(zon[ea]s?|ゾーン)\s*\d(\s*[-–/]\s*\d)?\s*hr(?![[:alnum:]])'
       or s ~ '(^|[^[:alpha:]])(bpm|ppm|lpm|puls(?!es(?![[:alpha:]]))|pouls|latido|battement|batimento|maf(?!toul|tul|roum|rum|ald|i[ao]|[eé]s?(?![[:alpha:]]))|karvonen)'
       -- "Mixed pulses" is a food and "keep pulses under 150" is not.
       or (s ~ '(^|[^[:alpha:]])pulses(?![[:alpha:]])' and (

@@ -1,11 +1,12 @@
 -- Pins 20280624100100 (decisions § 3382): private.mcp_mentions_heart_rate lets
 -- the foods that start like a heart-rate word through ("Mixed pulses",
--- "Maftoul") and still withholds the heart-rate use of each of those words.
+-- "Maftoul") and still withholds the heart-rate use of each of those words, and
+-- reads an abbreviation written against kana or kanji or in full-width letters.
 -- heart_rate_text.test.ts holds the TS twin to the same two lists; the plan
 -- cases stay in mcp_plan_reads_test.sql.
 
 begin;
-select plan(42);
+select plan(64);
 
 select ok(private.mcp_mentions_heart_rate(n), 'withheld: ' || n)
   from unnest(array[
@@ -33,7 +34,21 @@ select ok(private.mcp_mentions_heart_rate(n), 'withheld: ' || n)
     'Maftoul, then MAF 140',
     'Maftoul at 150bpm',
     '150 ppm',
-    'gluten under 20 ppm'
+    'gluten under 20 ppm',
+    'HRを150以下',
+    'HRは低め',
+    '最大HRの75%',
+    'max HRで',
+    '平均bpm',
+    '１５０ｂｐｍ以下',
+    'ＨＲを１５０以下',
+    'ＨＲ',
+    'LTHRまで',
+    '安静時RHR',
+    'ゾーン2HR',
+    'ゾーン2 HRで走る',
+    '目標MAFペース',
+    '脈拍を抑える'
   ]) n;
 
 select ok(not private.mcp_mentions_heart_rate(n), 'let through: ' || n)
@@ -53,7 +68,15 @@ select ok(not private.mcp_mentions_heart_rate(n), 'let through: ' || n)
     'Chicken mafé',
     'Mafe',
     'Mafroum',
-    'Pizza mafiosa'
+    'Pizza mafiosa',
+    '1hrジョグ',
+    'ジョグ2hrs',
+    '90分ジョグ',
+    '5kmをVO2で',
+    'LSDで20km',
+    'Mサイズのごはん150g',
+    'ミックスpulsesカレー',
+    'マフトゥール'
   ]) n;
 
 select ok(

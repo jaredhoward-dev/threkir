@@ -9,7 +9,7 @@ const PGTAP = readFileSync(
 	new URL('../../../../backend/supabase/tests/mcp_plan_reads_test.sql', import.meta.url),
 	'utf8',
 );
-const FOODS_PGTAP = readFileSync(
+const TWIN_PGTAP = readFileSync(
 	new URL('../../../../backend/supabase/tests/mcp_heart_rate_text_test.sql', import.meta.url),
 	'utf8',
 );
@@ -31,7 +31,7 @@ const SQL_NOT_HEART_RATE = [
 	'cardio day',
 ];
 
-const FOOD_WORDS_AS_HEART_RATE = [
+const TWIN_HEART_RATE = [
 	'pulse 150',
 	'Pulse pasta',
 	'keep pulses under 150',
@@ -57,8 +57,22 @@ const FOOD_WORDS_AS_HEART_RATE = [
 	'Maftoul at 150bpm',
 	'150 ppm',
 	'gluten under 20 ppm',
+	'HRを150以下',
+	'HRは低め',
+	'最大HRの75%',
+	'max HRで',
+	'平均bpm',
+	'１５０ｂｐｍ以下',
+	'ＨＲを１５０以下',
+	'ＨＲ',
+	'LTHRまで',
+	'安静時RHR',
+	'ゾーン2HR',
+	'ゾーン2 HRで走る',
+	'目標MAFペース',
+	'脈拍を抑える',
 ];
-const FOODS = [
+const TWIN_NOT_HEART_RATE = [
 	'Mixed pulses',
 	'Dried pulses (400g)',
 	'Mixed pulses 2 cans',
@@ -75,23 +89,31 @@ const FOODS = [
 	'Mafe',
 	'Mafroum',
 	'Pizza mafiosa',
+	'1hrジョグ',
+	'ジョグ2hrs',
+	'90分ジョグ',
+	'5kmをVO2で',
+	'LSDで20km',
+	'Mサイズのごはん150g',
+	'ミックスpulsesカレー',
+	'マフトゥール',
 ];
 
 test('the cases are the ones the SQL twin is tested on', () => {
 	for (const n of [...SQL_HEART_RATE, ...SQL_NOT_HEART_RATE]) {
 		assert.ok(PGTAP.includes(`'${n}'`), `mcp_plan_reads_test.sql no longer tests "${n}"`);
 	}
-	const listed = [...FOODS_PGTAP.matchAll(/^ {4}'(.*)',?$/gm)].map((m) => m[1]);
-	assert.deepEqual(listed, [...FOOD_WORDS_AS_HEART_RATE, ...FOODS]);
+	const listed = [...TWIN_PGTAP.matchAll(/^ {4}'(.*)',?$/gm)].map((m) => m[1]);
+	assert.deepEqual(listed, [...TWIN_HEART_RATE, ...TWIN_NOT_HEART_RATE]);
 });
 
 test('heart rate is recognised as the SQL twin recognises it', () => {
 	for (const n of SQL_HEART_RATE) assert.equal(mentionsHeartRate(n), true, n);
 });
 
-test('a food that starts like a heart-rate word is let through, and the word itself is not', () => {
-	for (const n of FOOD_WORDS_AS_HEART_RATE) assert.equal(mentionsHeartRate(n), true, n);
-	for (const n of FOODS) assert.equal(mentionsHeartRate(n), false, n);
+test('foods and hours are let through, and heart rate is caught, in Japanese and full-width text too', () => {
+	for (const n of TWIN_HEART_RATE) assert.equal(mentionsHeartRate(n), true, n);
+	for (const n of TWIN_NOT_HEART_RATE) assert.equal(mentionsHeartRate(n), false, n);
 });
 
 test('an hour, an interval session and an empty note are not heart rate', () => {
