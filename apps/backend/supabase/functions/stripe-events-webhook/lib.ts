@@ -595,9 +595,6 @@ export function refundScopeOfCharge(charge: Charge): RefundScope {
   return refunded < amount ? 'partial' : 'full';
 }
 
-/// Is this Checkout Session a donation (vs a paid-event seat)? The
-/// donations-checkout EF stamps metadata.kind='donation'; events-checkout does
-/// not set `kind`. One webhook, one secret — the branch is keyed on this.
 /// Whether [session] is one its order has already replaced. An event moved
 /// while the buyer was paying gets a new session for the new date and the old
 /// one is expired (events-checkout/moved_session.ts); that expiry says nothing
@@ -606,6 +603,9 @@ export function isReplacedSession(session: CheckoutSession, orderSessionId: stri
   return session.id !== null && orderSessionId !== null && session.id !== orderSessionId;
 }
 
+/// Is this Checkout Session a donation (vs a paid-event seat)? The
+/// donations-checkout EF stamps metadata.kind='donation'; events-checkout does
+/// not set `kind`. One webhook, one secret — the branch is keyed on this.
 export function isDonationSession(session: CheckoutSession): boolean {
   return session.metadata.kind === 'donation';
 }
