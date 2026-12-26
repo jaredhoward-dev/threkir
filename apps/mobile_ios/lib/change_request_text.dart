@@ -383,17 +383,22 @@ ChangeText _routineLines(
   final lines = [...sets.lines];
   bool there(_Routine side, String exercise) =>
       side.sets.any((s) => sameExerciseName(s.exercise, exercise));
-  List<String> names(_Routine side) =>
-      [for (final e in side.modalities) e.exercise];
   List<String> measured(_Routine side, String exercise) => [
         for (final e in side.modalities)
-          if (e.exercise == exercise && e.modality != null)
+          if (sameExerciseName(e.exercise, exercise) && e.modality != null)
             _modality(l10n, e.modality!),
       ];
-  for (final exercise in {...names(before)}) {
+  final listed = <String, String>{};
+  for (final e in before.modalities) {
+    listed.putIfAbsent(normaliseExerciseName(e.exercise), () => e.exercise);
+  }
+  for (final exercise in listed.values) {
     final a = measured(before, exercise);
     final b = measured(after, exercise);
-    if (!names(after).contains(exercise) || _same(a, b)) continue;
+    if (!after.modalities.any((e) => sameExerciseName(e.exercise, exercise)) ||
+        _same(a, b)) {
+      continue;
+    }
     lines.add((
       label: formatList(l10n, [exercise, l10n.gymRoutineModality],
           kind: ListKind.plain),
@@ -414,9 +419,16 @@ ChangeText _routineLines(
   }
   final setsDiffer = !_same(
       [for (final s in before.sets) s.raw], [for (final s in after.sets) s.raw]);
+  List<String> names(_Routine side) =>
+      [for (final e in side.modalities) e.exercise];
+  // No set line can show an exercise that has no sets.
+  bool setlessGone(_Routine side, _Routine other) => names(side).any((e) =>
+      !there(side, e) && !names(other).any((o) => sameExerciseName(o, e)));
   return (
     lines: lines,
     partial: (setsDiffer && sets.partial) ||
+        setlessGone(before, after) ||
+        setlessGone(after, before) ||
         (sets.lines.isEmpty && !_same(names(before), names(after))) ||
         lines.isEmpty,
   );

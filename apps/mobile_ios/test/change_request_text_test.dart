@@ -575,6 +575,14 @@ void main() {
     expect(_lines(kind),
         ['Dip, Measured by: Weight × reps > Bodyweight reps']);
     expect(kind.partial, isFalse);
+    final recased = routine([
+      dip
+    ], [
+      exercise('dip', [routineSet(8, null)], modality: 'bodyweight_reps')
+    ]);
+    expect(_lines(recased).last,
+        'Dip, Measured by: Weight × reps > Bodyweight reps',
+        reason: 'the same lift spelled in another case is still that lift');
     final both = routine([
       exercise('Dip', [routineSet(8, 10)])
     ], [
@@ -585,6 +593,11 @@ void main() {
     final emptied = routine([dip, exercise('Row', [])], [bodyweight]);
     expect(emptied.partial, isTrue,
         reason: 'an exercise with no sets that goes away is not on any line');
+    final more = exercise('Dip', [routineSet(10, null)]);
+    expect(routine([dip, exercise('Row', [])], [more]).partial, isTrue,
+        reason: 'nor when another exercise has a line of its own');
+    expect(routine([dip], [more, exercise('Row', [])]).partial, isTrue,
+        reason: 'nor one that is added');
   });
 
   test('a routine delete says how many logged workouts are kept', () {
