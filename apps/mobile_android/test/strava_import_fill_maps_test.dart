@@ -364,7 +364,6 @@ void main() {
       media: 'media/a.jpg',
     );
     final files = {'activities/1.fit': gpsFit(), 'media/a.jpg': jpeg};
-    final id = stableRunIdFromExternalId('strava:1');
     server.tooLarge = true;
     late StravaImportService service;
     for (var pass = 0; pass < 2; pass++) {
@@ -373,6 +372,7 @@ void main() {
       expect(service.missingPhotos, 0, reason: 'pass $pass');
     }
 
+    final id = store.summaries.single.id;
     StravaImportService.debugUseStateFile(
         store, File('${dir.path}/strava_import.json'));
     final reopened = StravaImportService.of(store);
