@@ -26,6 +26,7 @@
 		isStravaConfigured,
 		countStravaTracksOwed,
 	} from '#lib/integrations/strava.ts';
+	import { isStravaOAuthCallback } from '#lib/integrations/strava_oauth_callback.ts';
 	import {
 		STRAVA_LOOKBACK_DEFAULT_DAYS,
 		STRAVA_LOOKBACK_OPTIONS,
@@ -129,10 +130,11 @@
 		await refreshIntegrations();
 
 		// OAuth callback: Strava redirects back to this page with a
-		// `code` in the URL. Exchange it for tokens, then strip the
-		// params so a refresh doesn't replay a dead single-use code.
+		// `code` in the URL, or an `error` when the runner said no.
+		// Exchange the code for tokens, then strip the params so a
+		// refresh doesn't replay a dead single-use code.
 		const params = page.url.searchParams;
-		if (params.has('code') && params.has('scope')) {
+		if (isStravaOAuthCallback(params)) {
 			const strava = integrations.find((i) => i.provider === 'strava');
 			if (strava) strava.loading = true;
 			try {

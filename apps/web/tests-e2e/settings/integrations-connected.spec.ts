@@ -560,4 +560,23 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 			true,
 		);
 	});
+
+	test('access denied on Strava is said, and nothing is exchanged', async ({ page, mockRoute }) => {
+		// Strava returns `error=access_denied` with no `code`. The page used to
+		// treat only a `code` as a callback, so a runner who pressed Cancel on
+		// Strava came back to a silent page with the parameters still in the URL.
+		await setStorageOnLoad(page, { session: { strava_oauth_state: 'e2e-denied-state' } });
+
+		let sawConnect = false;
+		await mockRoute(page, '**/functions/v1/strava-import**', async (route) => {
+			sawConnect = true;
+			await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+		});
+
+		await page.goto('/settings/integrations?error=access_denied&state=e2e-denied-state');
+
+		await expect(page.getByText(/Access wasn't allowed on Strava/)).toBeVisible({ timeout: 10_000 });
+		await expect(page).toHaveURL(/\/settings\/integrations$/);
+		expect(sawConnect, 'a denied callback carries no code to exchange').toBe(false);
+	});
 });
