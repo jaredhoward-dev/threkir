@@ -384,7 +384,9 @@ class _RacesScreenState extends State<RacesScreen> {
       // No primary action: "Add a race" contributes a listing, which few
       // people do and nobody comes here to do, so it is in the menu rather
       // than the FAB (issue #1374 report 2).
-      actions: const [HelpButton(routes: ['/races'])],
+      titleActions: [
+        helpTitleAction(context, routes: const ['/races']),
+      ],
       menu: [
         HubMenuItem(
           itemKey: const Key('racesMenuSubmit'),

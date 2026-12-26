@@ -22,7 +22,6 @@ import '../lib/screens/explore_screen.dart' show ExploreScreen;
 import '../lib/screens/parks_screen.dart';
 import '../lib/screens/races_screen.dart';
 import '../lib/training.dart' show toIsoDate;
-import '../lib/widgets/help_button.dart';
 import '../lib/widgets/run_any_time_section.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
@@ -1066,8 +1065,8 @@ void main() {
 
   group('the search', () {
     testWidgets(
-        'is in the FilterBar with help on its row, and Add a race behind the '
-        '⋮ rather than on a row of its own, in every view',
+        'is in the FilterBar, with help beside the ⋮ at the end of the title '
+        'bar and Add a race behind the ⋮, in every view',
         (tester) async {
       tallView(tester);
       await tester.pumpWidget(_app(RacesScreen(
@@ -1082,12 +1081,20 @@ void main() {
         final search = find.descendant(
             of: bar, matching: find.byType(AppSearchField));
         expect(search, findsOneWidget, reason: view);
-        final help =
-            find.descendant(of: bar, matching: find.byType(HelpButton));
-        expect(help, findsOneWidget, reason: view);
-        // One row: no line holding only the help action.
+        // Help is a page action: at the end of the title bar before the ⋮,
+        // never in the filters or on a line of its own.
+        final help = find.byKey(const Key('help-how-this-works'));
+        final menu = find.byKey(const Key('hub-menu'));
+        expect(find.descendant(of: find.byType(AppBar), matching: help),
+            findsOneWidget,
+            reason: view);
+        expect(find.descendant(of: bar, matching: help), findsNothing,
+            reason: view);
+        expect(tester.getRect(help).right,
+            lessThanOrEqualTo(tester.getRect(menu).left),
+            reason: view);
         expect(tester.getCenter(help).dy,
-            moreOrLessEquals(tester.getCenter(search).dy, epsilon: 1),
+            moreOrLessEquals(tester.getCenter(menu).dy, epsilon: 1),
             reason: view);
         expect(find.byKey(const Key('hub-menu')), findsOneWidget,
             reason: view);
