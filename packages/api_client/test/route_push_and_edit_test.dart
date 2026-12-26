@@ -102,12 +102,10 @@ void main() {
     expect(fake.writes.map((r) => r.method), ['POST', 'POST']);
   });
 
-  test("another account's row under the id is still a refusal", () async {
+  test("another account's row under the id says so", () async {
     fake.owners['r-1'] = 'user-2';
     await expectLater(
-        api.saveRoute(_route),
-        throwsA(
-            isA<PostgrestException>().having((e) => e.code, 'code', '23505')));
+        api.saveRoute(_route), throwsA(isA<RouteIdTakenException>()));
   });
 
   test('any other refusal propagates', () async {

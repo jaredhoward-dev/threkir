@@ -36,6 +36,7 @@ import '../preferences.dart';
 import '../widgets/error_state.dart';
 import '../widgets/next_target_chip.dart';
 import '../widgets/gym_compose_sheet.dart';
+import '../widgets/gym_notice_card.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/routine_builder_sheet.dart';
 import '../widgets/top_banner.dart';
@@ -680,6 +681,14 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
           ],
         ),
         const SizedBox(height: 16),
+        if (w.notice case final notice?)
+          GymNoticeCard(
+            text: switch (notice) {
+              GymWorkoutNotice.keptBoth => l10n.gymKeptBoth,
+              GymWorkoutNotice.broughtBack => l10n.gymBroughtBack,
+            },
+            onDismiss: () => widget.store.dismissNotice(w.id),
+          ),
         if (widget.store.olderSetsFailed)
           AppErrorState.inline(
             message: l10n.gymOlderLoadFailed,

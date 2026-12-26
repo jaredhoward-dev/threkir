@@ -38,6 +38,7 @@ class DeletedItem {
     required this.itemDate,
     required this.deletedAt,
     required this.expiresAt,
+    this.goneOnStrava = false,
   });
 
   final DeletedItemKind kind;
@@ -50,6 +51,10 @@ class DeletedItem {
   final DateTime? itemDate;
   final DateTime deletedAt;
   final DateTime expiresAt;
+
+  /// The activity was deleted on Strava, so the run is erased at [expiresAt]
+  /// even when it is restored (decisions § 3412).
+  final bool goneOnStrava;
 
   String get key => '${kind.wire}:$id';
 
@@ -96,6 +101,7 @@ DeletedItemsPage parseDeletedItems(Object? body, {required int limit}) {
         itemDate: parseIsoStrictValue(row['item_date'])?.toUtc(),
         deletedAt: deletedAt,
         expiresAt: expiresAt,
+        goneOnStrava: row['gone_on_strava'] == true,
       ),
     );
   }

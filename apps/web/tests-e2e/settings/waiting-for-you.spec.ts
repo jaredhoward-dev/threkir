@@ -230,6 +230,16 @@ test.describe('/settings/account/waiting — Waiting for you', () => {
 		expect(calls).toBe(1);
 	});
 
+	test('a run whose fundraiser took money says why it cannot be deleted', async ({ mockRoute }) => {
+		await mockRoute(page, LIST, (route) => reply(route, [removal()]));
+		await mockRoute(page, ANSWER, (route) =>
+			reply(route, { code: '55006', message: 'in use', details: null, hint: null }, 409),
+		);
+		await page.goto('/settings/account/waiting');
+		await page.getByTestId('waiting-approve').click();
+		await expect(page.getByTestId('waiting-problem')).toContainText('its fundraiser has received donations');
+	});
+
 	test('an answer that arrived though its reply was lost is not offered again', async ({ mockRoute }) => {
 		let rows: unknown[] = [edit()];
 		await mockRoute(page, LIST, (route) => reply(route, rows));

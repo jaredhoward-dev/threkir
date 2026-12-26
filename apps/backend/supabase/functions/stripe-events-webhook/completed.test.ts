@@ -10,8 +10,8 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
-import { buildRefundParams, refundIdempotencyKey, secondPaymentRefundKey } from '../events-cancel/lib.ts';
-import { type CreateRefund, StripeRefundError } from '../events-cancel/refund.ts';
+import { buildRefundParams, refundIdempotencyKey, unrecordedPaymentRefundKey } from '../events-cancel/lib.ts';
+import { StripeRefundError, type StripeRefunds } from '../events-cancel/refund.ts';
 import { type CancelledOccurrenceRefunds, handleCompleted } from './completed.ts';
 import { type CheckoutSession, STRIPE_EVENT } from './lib.ts';
 
@@ -31,7 +31,7 @@ function fakeDb(respond: (call: Call) => Result) {
       const call: Call = { table, ops: [] };
       calls.push(call);
       const builder: Record<string, unknown> = {};
-      for (const name of ['select', 'update', 'upsert', 'delete', 'eq', 'neq', 'is', 'limit']) {
+      for (const name of ['select', 'update', 'upsert', 'delete', 'eq', 'neq', 'in', 'is', 'limit']) {
         builder[name] = (...args: unknown[]) => {
           call.ops.push([name, ...args]);
           return builder;
@@ -105,6 +105,7 @@ function scripted(script: Script) {
   const exceptionReads = [...(script.exceptionReads ?? [{ data: null }, { data: null }])];
   return fakeDb((call) => {
     if (call.table === 'event_orders' && first(call) === 'select') {
+      if (call.ops[0][1] === 'refund_attempt') return { data: { refund_attempt: 0 } };
       return orderReads++ === 0
         ? script.orderRead ?? { data: ORDER_ROW }
         : script.orderAfterSeat ?? { data: { ...ORDER_ROW, status: 'paid' } };
@@ -114,6 +115,7 @@ function scripted(script: Script) {
       const set = payload(call);
       if ('refund_owed_at' in set) return script.mark ?? { data: { id: 'order-1' } };
       if ('status' in set) return script.cas ?? { data: { ...ORDER_ROW, status: 'paid' } };
+      if ('refund_attempt' in set) return {};
       return set.refund_initiated_at === null ? {} : (script.stamp ?? {});
     }
     if (call.table === 'events') return { data: { capacity: script.capacity ?? null } };
@@ -130,16 +132,19 @@ function scripted(script: Script) {
   });
 }
 
-function recordingTransport(fail?: unknown) {
+function recordingTransport(fail?: unknown, refunded = false) {
   const keys: string[] = [];
   const refunds: Array<{ params: unknown; key: string }> = [];
   const deps = (stripeSecretKey: string | null): CancelledOccurrenceRefunds => ({
     stripeSecretKey,
-    transport: (key: string): CreateRefund => {
+    transport: (key: string): StripeRefunds => {
       keys.push(key);
-      return (params, idempotencyKey) => {
-        refunds.push({ params, key: idempotencyKey });
-        return fail === undefined ? Promise.resolve({}) : Promise.reject(fail);
+      return {
+        isRefunded: () => Promise.resolve(refunded),
+        create: (params, idempotencyKey) => {
+          refunds.push({ params, key: idempotencyKey });
+          return fail === undefined ? Promise.resolve({}) : Promise.reject(fail);
+        },
       };
     },
   });
@@ -151,6 +156,7 @@ const casCount = (calls: Call[]) =>
   calls.filter((c) => c.table === 'event_orders' && first(c) === 'update' && 'status' in payload(c)).length;
 const isStampWrite = (c: Call) =>
   c.table === 'event_orders' && first(c) === 'update' && 'refund_initiated_at' in payload(c);
+const isMark = (c: Call) => c.table === 'event_orders' && first(c) === 'update' && 'refund_owed_at' in payload(c);
 const seated = (calls: Call[]) => calls.some((c) => c.table === 'event_attendees' && first(c) === 'upsert');
 
 async function run(script: Script, refunds: CancelledOccurrenceRefunds) {
@@ -175,7 +181,7 @@ Deno.test('cancelled before the CAS: marked paid, never seated, refunded under t
     'a cancel seen before the CAS needs no second read',
   );
   assertEquals(t.keys, ['sk_test_x']);
-  assertEquals(t.refunds, [{ params: buildRefundParams('pi_live'), key: refundIdempotencyKey('order-1') }]);
+  assertEquals(t.refunds, [{ params: buildRefundParams('pi_live'), key: refundIdempotencyKey('order-1', 0) }]);
   const stamp = calls.find(isStampWrite);
   assert(stamp, 'the refund is stamped before it is sent');
   assert(
@@ -259,14 +265,12 @@ Deno.test('Stripe unset on a cancelled occurrence: paid, unseated, reported owed
   assertEquals(casCount(calls), 1);
   assert(!seated(calls));
   assertEquals(t.keys, [], 'no transport is built without a key');
-  assert(
-    !calls.some(isStampWrite),
-    'no stamp: the order stays listed as owed with nothing in flight',
-  );
+  assert(!calls.some(isStampWrite), 'no stamp: nothing is in flight');
+  assert(calls.some(isMark), 'marked owed, so it stays listed when the host puts the date back on');
 });
 
 Deno.test('Stripe refuses the refund: reported owed with a 200, and the stamp rolled back', async () => {
-  const t = recordingTransport(new StripeRefundError('declined', 'card_declined'));
+  const t = recordingTransport(new StripeRefundError('declined', 'card_declined', 402, true));
   const { status, body, calls } = await run(
     { exceptionReads: [{ data: { event_id: 'event-1' } }] },
     t.deps('sk_test_x'),
@@ -276,11 +280,15 @@ Deno.test('Stripe refuses the refund: reported owed with a 200, and the stamp ro
   assertEquals(t.refunds.length, 1);
   const stampWrites = calls.filter(isStampWrite);
   assertEquals(stampWrites.map((c) => payload(c).refund_initiated_at === null), [false, true]);
+  assert(
+    calls.findIndex(isMark) !== -1 && calls.findIndex(isMark) < calls.findIndex(isStampWrite),
+    'marked owed first: the called-off date can be put back on, and then nothing else lists it',
+  );
   assert(!seated(calls));
 });
 
 Deno.test('a charge Stripe already refunded reads as done', async () => {
-  const t = recordingTransport(new StripeRefundError('already', 'charge_already_refunded'));
+  const t = recordingTransport(new StripeRefundError('already', 'charge_already_refunded', 400, true));
   const { status, body } = await run(
     { exceptionReads: [{ data: { event_id: 'event-1' } }] },
     t.deps('sk_test_x'),
@@ -441,7 +449,7 @@ Deno.test('a retry for a cancelled date refunds instead', async () => {
     t.deps('sk_test_x'),
   );
   assertEquals(body, { ok: true, occurrence_cancelled: true, refund: 'initiated', order_id: 'order-1' });
-  assertEquals(t.refunds.map((r) => r.key), [refundIdempotencyKey('order-1')]);
+  assertEquals(t.refunds.map((r) => r.key), [refundIdempotencyKey('order-1', 0)]);
   assert(!seated(calls));
 });
 
@@ -518,20 +526,37 @@ Deno.test('a second payment on one order goes straight back, under a key of its 
     assertEquals(body, { ok: true, second_payment: true, refund: 'initiated', order_id: 'order-1' });
     assertEquals(t.refunds, [{
       params: buildRefundParams('pi_live'),
-      key: secondPaymentRefundKey('order-1', 'pi_live'),
+      key: unrecordedPaymentRefundKey('order-1', 'pi_live'),
     }]);
-    assert(secondPaymentRefundKey('order-1', 'pi_live') !== refundIdempotencyKey('order-1'));
+    assert(unrecordedPaymentRefundKey('order-1', 'pi_live') !== refundIdempotencyKey('order-1', 0));
     assert(!seated(calls) && !calls.some(isStampWrite), 'the first payment and its seat are untouched');
   }
 });
 
 Deno.test('a second payment that cannot be refunded is a 500, because nothing else knows of it', async () => {
   const second = { orderRead: { data: { ...PAID, stripe_payment_intent_id: 'pi_first' } } };
-  const refused = recordingTransport(new StripeRefundError('declined', 'card_declined'));
+  const refused = recordingTransport(new StripeRefundError('declined', 'card_declined', 402, true));
   assertEquals((await run(second, refused.deps('sk_test_x'))).status, 500);
   assertEquals((await run(second, recordingTransport().deps(null))).status, 500);
-  const again = recordingTransport(new StripeRefundError('already', 'charge_already_refunded'));
+  const again = recordingTransport(new StripeRefundError('already', 'charge_already_refunded', 400, true));
   assertEquals((await run(second, again.deps('sk_test_x'))).body.refund, 'already_refunded');
+});
+
+Deno.test('a payment for an order that is gone is refunded, not kept', async () => {
+  const gone = { orderRead: { data: null } };
+  const t = recordingTransport();
+  const { status, body, calls } = await run(gone, t.deps('sk_test_x'));
+  assertEquals(status, 200);
+  assertEquals(body, { ok: true, unknown_order: true, refund: 'initiated', order_id: 'order-1' });
+  assertEquals(t.refunds.map((r) => r.key), [unrecordedPaymentRefundKey('order-1', 'pi_live')]);
+  assertEquals(calls.length, 1, 'there is no row to write');
+
+  const refused = recordingTransport(new StripeRefundError('oops', 'api_error', 500, true));
+  assertEquals((await run(gone, refused.deps('sk_test_x'))).status, 500, 'only Stripe remembers it');
+  assertEquals((await run(gone, recordingTransport().deps(null))).status, 500);
+  const landed = recordingTransport(undefined, true);
+  assertEquals((await run(gone, landed.deps('sk_test_x'))).body.refund, 'already_refunded');
+  assertEquals(landed.refunds, [], 'a retry after a lost answer sends nothing more');
 });
 
 Deno.test('a second paid order for a date the buyer already holds is refunded', async () => {
@@ -541,13 +566,11 @@ Deno.test('a second paid order for a date the buyer already holds is refunded', 
     t.deps('sk_test_x'),
   );
   assertEquals(body, { ok: true, oversold: true, refund: 'initiated', order_id: 'order-1' });
-  assertEquals(t.refunds.map((r) => r.key), [refundIdempotencyKey('order-1')]);
+  assertEquals(t.refunds.map((r) => r.key), [refundIdempotencyKey('order-1', 0)]);
   assertEquals(seatDates(calls).length, 1, 'no second attempt');
 });
 
 // ── A full class ────────────────────────────────────────────────────────────
-
-const isMark = (c: Call) => c.table === 'event_orders' && first(c) === 'update' && 'refund_owed_at' in payload(c);
 
 Deno.test('a class that filled refunds the buyer, marked owed before the refund is sent', async () => {
   for (
@@ -561,7 +584,7 @@ Deno.test('a class that filled refunds the buyer, marked owed before the refund 
     const { status, body, calls } = await run(script, t.deps('sk_test_x'));
     assertEquals(status, 200);
     assertEquals(body, { ok: true, oversold: true, refund: 'initiated', order_id: 'order-1' });
-    assertEquals(t.refunds.map((r) => r.key), [refundIdempotencyKey('order-1')]);
+    assertEquals(t.refunds.map((r) => r.key), [refundIdempotencyKey('order-1', 0)]);
     assert(calls.findIndex(isMark) !== -1 && calls.findIndex(isMark) < calls.findIndex(isStampWrite));
   }
 });
@@ -587,7 +610,7 @@ Deno.test('a place that opens between the demotion and its removal is the buyer\
 
 Deno.test('a full class whose refund fails is a 200, marked owed for the sweep', async () => {
   for (const key of ['sk_test_x', null]) {
-    const t = recordingTransport(new StripeRefundError('declined', 'card_declined'));
+    const t = recordingTransport(new StripeRefundError('declined', 'card_declined', 402, true));
     const { status, body, calls } = await run({ capacity: 1, going: 1 }, t.deps(key));
     assertEquals(status, 200);
     assertEquals(body, { ok: true, oversold: true, refund: 'owed', order_id: 'order-1' });
@@ -596,11 +619,13 @@ Deno.test('a full class whose refund fails is a 200, marked owed for the sweep',
 });
 
 Deno.test('an owed mark that does not land is a 500 with no refund sent', async () => {
-  for (const mark of [{ error: { code: '57014' } }, { data: null }]) {
-    const t = recordingTransport();
-    const { status } = await run({ capacity: 1, going: 1, mark }, t.deps('sk_test_x'));
-    assertEquals(status, 500);
-    assertEquals(t.keys, []);
+  const mark = { error: { code: '57014' } };
+  for (const script of [{ capacity: 1, going: 1, mark }, { exceptionReads: [{ data: { event_id: 'event-1' } }], mark }]) {
+    for (const key of ['sk_test_x', null]) {
+      const t = recordingTransport();
+      assertEquals((await run(script, t.deps(key))).status, 500);
+      assertEquals(t.refunds, []);
+    }
   }
 });
 

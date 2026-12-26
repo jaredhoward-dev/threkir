@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show dedupeShadowedExercises;
+import 'package:core_models/core_models.dart'
+    show GymWorkoutCopy, dedupeShadowedExercises;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSpace, FieldColumn, ListCard, SectionHeader, TextLane;
 
+import '../auth_change_aware.dart';
 import '../gym_compose_draft.dart';
 import '../gym_prs.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -201,7 +203,8 @@ class GymComposeSheet extends StatefulWidget {
   State<GymComposeSheet> createState() => _GymComposeSheetState();
 }
 
-class _GymComposeSheetState extends State<GymComposeSheet> {
+class _GymComposeSheetState extends State<GymComposeSheet>
+    with AuthChangeAware, ClosesForAnotherAccount {
   /// Same cadence the guided session runner durable-saves at
   /// (`gym_session_screen._saveInterval`) — a half-built workout is worth
   /// exactly as much as a half-run session.
@@ -227,12 +230,18 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
   /// The account this form belongs to, held for as long as it is open.
   String? _draftOwner;
 
+  @override
+  ApiClient? get authApi => widget.api;
+
   GymComposeDraftStore get _drafts =>
       widget.draftStore ?? GymComposeDraftStore.shared;
 
   /// Only the create path drafts. An edit already has a stored workout behind
   /// it, so the unsaved state is a diff against a row that still exists —
   /// losing it loses a revision, not the session.
+  /// The workout as it was when the form was filled from it.
+  GymEditStart? _openedOn;
+
   bool get _draftable => widget.existing == null;
 
   /// Customs created from the picker this session, kept locally so they bind +
@@ -334,6 +343,14 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
                     'duration_s': s.durationS,
                   },
               ]));
+    if (existing != null) {
+      // Its sets as this form saves them untouched: a weight shown in pounds
+      // comes back a little off the stored kilos, which is not an edit.
+      _openedOn = widget.store.editStart(GymWorkoutCopy(
+        row: existing.row,
+        sets: LocalGymStore.gymSetMaps(_buildSets()),
+      ));
+    }
     _initialSnapshot = _snapshot();
     if (_draftable) {
       _draftOwner = _drafts.currentUserId;
@@ -629,6 +646,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
   }
 
   Future<void> _save() async {
+    if (openedByAnother) return;
     final l10n = AppLocalizations.of(context);
     final sets = _buildSets();
     if (sets.isEmpty) {
@@ -646,6 +664,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
       if (existing != null) {
         await widget.store.updateLocal(
           existing.id,
+          from: _openedOn,
           title: title,
           isPublic: _isPublic,
           sets: sets,

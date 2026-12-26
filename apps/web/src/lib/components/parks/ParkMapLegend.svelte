@@ -48,6 +48,7 @@
 		mapTrackLine,
 	} from '#lib/routes/basemap_contrast.ts';
 	import { checkpointPinColour } from '#lib/parks/course_map.ts';
+	import { courseSwatchEdge } from '#lib/parks/park_course_colours.ts';
 	import { turnaroundSvg } from '#lib/races/course_gate_layers.ts';
 
 	let { items, testid }: { items: ParkMapLegendItem[]; testid?: string } = $props();
@@ -78,7 +79,13 @@
 	{/if}
 {/snippet}
 
-<ul class="legend" aria-label={m('parks.mapKey')} data-testid={testid}>
+<ul
+	class="legend"
+	aria-label={m('parks.mapKey')}
+	data-testid={testid}
+	style:--swatch-ground={mapLabelHalo(dark)}
+	style:--swatch-edge={courseSwatchEdge(dark)}
+>
 	{#each items as item (item.kind)}
 		<li data-kind={item.kind}>
 			{#if item.action}
@@ -200,6 +207,11 @@
 		flex: none;
 		width: 1rem;
 		height: 1rem;
+		/* On the map's ground, so a mark reads when the page's theme is the
+		   other one (decisions § 3418). */
+		background: var(--swatch-ground);
+		box-shadow: var(--swatch-edge);
+		border-radius: 2px;
 	}
 	.swatch.wide {
 		width: 1.5rem;

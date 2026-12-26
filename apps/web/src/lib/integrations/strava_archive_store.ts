@@ -15,6 +15,8 @@ import { supabase } from '../core/supabase';
 import { isDuplicateKeyError } from '../core/supabase_error';
 import { auth } from '../stores/auth.svelte';
 import { RUN_DEDUPE_ORDER } from './garmin_dedupe';
+import { trashedRunIds } from '../settings/recently_deleted_api';
+import { exportedRunHere } from './exported_run_id';
 import { ImportRefusedError } from './import_refusal';
 import { toExistingRun } from './strava-zip-dedupe';
 import type { StravaArchiveStore } from './strava-zip';
@@ -24,6 +26,8 @@ import { stravaPhotoId } from './strava_photo_id';
 /// not carry one runner's archive into the next one's account.
 export function stravaArchiveStore(): StravaArchiveStore {
 	const uid = auth.user?.id;
+	const owned = new Set<string>();
+	let deleted: Set<string> | null = null;
 	return {
 		signedIn: () => uid !== undefined && auth.user?.id === uid,
 		existingRuns: async () => {
@@ -42,8 +46,11 @@ export function stravaArchiveStore(): StravaArchiveStore {
 				console.warn('strava import: the existing runs were not read to the end', walk.error);
 				throw new ImportRefusedError('existing_runs_unread');
 			}
+			for (const r of walk.rows) owned.add(r.id);
 			return walk.rows.map(toExistingRun);
 		},
+		// Read once, and only for an archive with a file this app wrote.
+		exportedRunHere: async (id) => exportedRunHere(uid!, id, owned, (deleted ??= await trashedRunIds())),
 		shoes: fetchMyGear,
 		saveRun,
 		attachTrack: attachRunTrack,

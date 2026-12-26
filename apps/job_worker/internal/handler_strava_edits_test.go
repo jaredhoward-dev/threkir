@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -287,6 +288,51 @@ func TestStravaEdit_ACropStoresTheTrackThenTakesTheFiguresOnce(t *testing.T) {
 	}
 	if len(held.edits) != 1 || len(be.uploaded) != 0 {
 		t.Error("new figures were put over the old track")
+	}
+}
+
+func TestStravaEdit_FiguresRefusedAfterTheTrackAreRetried(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 4000, MovingTime: 1000, StartDate: "2026-05-11T10:05:00Z", SportType: "Run"})
+	st.streamsByActivity = map[int64]map[string]StravaStream{100: {
+		"latlng": {Data: []json.RawMessage{json.RawMessage(`[51.5,-0.1]`), json.RawMessage(`[51.51,-0.1]`)}},
+		"time":   {Data: []json.RawMessage{json.RawMessage(`0`), json.RawMessage(`400`)}},
+	}}
+	be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100"}
+	held := &followedActivity{takes: []string{"track_changed", "track_changed"}, takeErrs: []error{nil, &HTTPError{StatusCode: 400, Body: "refused"}}}
+	be.stravaFollowed[followedKey] = held
+	w := newStravaWorker(be, st)
+	var later *RetryAfterError
+	err := w.handleStravaEvent(context.Background(), stravaUpdateJob(t, nil))
+	if !errors.As(err, &later) || !strings.Contains(err.Error(), "run-100") {
+		t.Fatalf("err = %v, want a retry that names the run", err)
+	}
+	if err := w.handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if len(held.edits) != 4 || !held.edits[3].TrackStored {
+		t.Errorf("edits = %+v, want the figures taken on the next attempt", held.edits)
+	}
+}
+
+// A worker released before its migration gets a 404 from the lookup.
+func TestStravaEdit_AFailedLookupStillNarrowsTheRun(t *testing.T) {
+	yes := true
+	for _, status := range []int{404, 503} {
+		be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 6000, SportType: "Run", Private: &yes, Visibility: "only_me"})
+		be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100", IsPublic: true}
+		held := &followedActivity{followErr: &HTTPError{StatusCode: status}}
+		be.stravaFollowed[followedKey] = held
+		err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil))
+		if want := []string{"run-100:false:false"}; !reflect.DeepEqual(be.audiences, want) {
+			t.Errorf("%d: audiences = %v, want %v", status, be.audiences, want)
+		}
+		var later *RetryAfterError
+		if err == nil || errors.As(err, &later) != (status == 503) {
+			t.Errorf("%d: err = %v", status, err)
+		}
+		if len(held.edits) != 0 {
+			t.Errorf("%d: an edit was taken for a run not known to be followed", status)
+		}
 	}
 }
 

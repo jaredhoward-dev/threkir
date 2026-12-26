@@ -27,6 +27,8 @@ export interface DeletedItemRow {
 	item_date: string | null;
 	deleted_at: string;
 	expires_at: string;
+	/// Missing from a database older than this build.
+	gone_on_strava?: boolean;
 }
 
 export interface DeletedItem {
@@ -38,6 +40,9 @@ export interface DeletedItem {
 	itemDate: string | null;
 	deletedAt: string;
 	expiresAt: string;
+	/// The activity was deleted on Strava, so the run is erased at `expiresAt`
+	/// even when it is restored (decisions § 3412).
+	goneOnStrava: boolean;
 }
 
 /// Null for a kind added to the database since this build, which has no name
@@ -53,6 +58,7 @@ export function asDeletedItem(row: DeletedItemRow): DeletedItem | null {
 		itemDate: row.item_date,
 		deletedAt: row.deleted_at,
 		expiresAt: row.expires_at,
+		goneOnStrava: row.gone_on_strava === true,
 	};
 }
 
@@ -74,25 +80,30 @@ export function deletedItemsPage(rows: readonly DeletedItemRow[], pageSize: numb
 	};
 }
 
-/// The ids of the runs on every page of the list; none while the trash is off.
-/// Throws when a page could not be read.
-export async function runIdsInTrash(
-	fetchPage: (before: string | null) => Promise<DeletedItemsPage>,
-): Promise<Set<string>> {
-	const ids = new Set<string>();
+type FetchPage = (before: string | null) => Promise<DeletedItemsPage>;
+
+/// The ids of the runs in the trash, as `runsInTrash` reads them.
+export async function runIdsInTrash(fetchPage: FetchPage): Promise<Set<string>> {
+	return new Set((await runsInTrash(fetchPage)).keys());
+}
+
+/// When each run on every page of the list started, by id; none while the trash
+/// is off. Throws when a page could not be read.
+export async function runsInTrash(fetchPage: FetchPage): Promise<Map<string, string | null>> {
+	const runs = new Map<string, string | null>();
 	let before: string | null = null;
 	do {
 		let page: DeletedItemsPage;
 		try {
 			page = await fetchPage(before);
 		} catch (e) {
-			if (isRecentlyDeletedOff(e)) return ids;
+			if (isRecentlyDeletedOff(e)) return runs;
 			throw e;
 		}
-		for (const item of page.items) if (item.kind === 'run') ids.add(item.id);
+		for (const item of page.items) if (item.kind === 'run') runs.set(item.id, item.itemDate);
 		before = page.before;
 	} while (before !== null);
-	return ids;
+	return runs;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

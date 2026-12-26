@@ -158,6 +158,8 @@
   "importRestoreWarnProfile": "Le profil et les réglages n'ont pas été restaurés : {error}",
   "importRestoreWarnRunNoId": "La course n° {index} de la sauvegarde n'a pas d'identifiant et a été ignorée.",
   "importRestoreWarnRouteNoId": "L'itinéraire n° {index} de la sauvegarde n'a pas d'identifiant et a été ignoré.",
+  "importRestoreWarnRunUnusableId": "La course n° {index} de la sauvegarde a un identifiant que cette application ne peut pas utiliser et a été ignorée.",
+  "importRestoreWarnRouteUnusableId": "L'itinéraire n° {index} de la sauvegarde a un identifiant que cette application ne peut pas utiliser et a été ignoré.",
   "importRestoreWarnRunPresent": "La course {id} est déjà sur cet appareil et a été ignorée.",
   "importRestoreWarnTrack": "La trace GPS de la course {id} n'a pas été restaurée : {error}",
   "importRestoreWarnHeartRate": "Les données de fréquence cardiaque de la course {id} n'ont pas été restaurées : {error}",
@@ -1664,7 +1666,7 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
-  "profileNotifStravaRunRemoved": "Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours",
+  "profileNotifStravaRunRemoved": "Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours, même si vous la restaurez",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
@@ -2530,6 +2532,7 @@
   "recentlyDeletedKindRun": "Course",
   "recentlyDeletedOn": "Supprimé le {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Moins d'un jour restant} one{{days} jour restant} other{{days} jours restants}}",
+  "recentlyDeletedGoneOnStrava": "Cette course a été supprimée sur Strava. Elle sera donc effacée définitivement sous 2 jours, même si vous la restaurez.",
   "recentlyDeletedRestore": "Restaurer",
   "recentlyDeletedRestoring": "Restauration…",
   "recentlyDeletedRestoreLabel": "Restaurer {name}",
@@ -4355,6 +4358,11 @@
   "gymSessionLeaveSaveFailed": "Impossible d'enregistrer votre brouillon — vous êtes toujours ici, rien n'est perdu. Réessayez ou abandonnez la séance volontairement.",
   "gymSessionLeaveTitle": "Quitter la séance ?",
   "gymSessionLeaveBody": "Vos séries enregistrées sont conservées en brouillon — vous pourrez reprendre la séance depuis l'onglet Muscu, ou la supprimer.",
+  "gymSessionFinishedElsewhere": "Vous avez terminé cette séance sur un autre appareil. Les séries que vous enregistrez ici y sont ajoutées.",
+  "gymSessionFinishedElsewhereLeaveBody": "Les séries enregistrées ici sont ajoutées à la séance que vous avez terminée sur un autre appareil.",
+  "gymSessionLeaveFinished": "Quitter",
+  "gymKeptBoth": "Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries des deux : vérifiez s'il y a des doublons.",
+  "gymBroughtBack": "Cette séance a été supprimée sur un autre appareil. Nous l'avons gardée parce que vous l'avez modifiée ici.",
   "gymSessionLeaveDraft": "Quitter — garder le brouillon",
   "gymSessionKeepGoing": "Continuer la séance",
   "gymDraftTitle": "Séance en cours",
@@ -7375,6 +7383,7 @@
   "courseClaimAdded": "{course} : votre temps est au classement.",
   "courseClaimAddedOffBoard": "Ajouté, mais votre temps sur {course} ne compte pas pour le classement.",
   "courseClaimNotOnBoard": "Pas au classement",
+  "courseClaimPrivateNote": "Vous seul voyez ce temps. Il ne compte pas pour votre meilleur temps, vos parcs terminés ni vos distinctions tant que vous ne l'ajoutez pas au classement.",
   "courseClaimChecking": "Votre temps est en cours de vérification pour le classement. Cela peut prendre quelques minutes.",
   "courseClaimCheckedAfterUpload": "Votre temps sera vérifié pour le classement une fois cette course envoyée.",
   "courseClaimFailed": "Impossible d'ajouter votre temps au classement. Réessayez.",

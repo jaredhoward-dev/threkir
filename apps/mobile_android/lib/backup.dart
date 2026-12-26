@@ -106,7 +106,7 @@ Map<String, dynamic> restorablePrefs(
 String _slashed(String name) => name.replaceAll('\\', '/');
 
 /// Whether [id], read from an archive, would leave the folder of a file or
-/// stored object named after it. Such a row is skipped as one with no id.
+/// stored object named after it. Such a row is skipped.
 bool _namesAPath(String id) => id.contains('/') || id.contains('\\');
 
 final _membersBySlashedName = Expando<Map<String, ArchiveFile>>();
@@ -928,7 +928,7 @@ class BackupService {
         // re-run died at the same row forever.
         final origId = r['id'];
         if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
-          result.warn(RestoreWarning(RestoreWarningKind.runNoId, index: i));
+          result.warn(RestoreWarning.unusableId(origId, isRun: true, index: i));
           i++;
           continue;
         }
@@ -1425,7 +1425,7 @@ class BackupService {
           final r = Map<String, dynamic>.from(entry);
           final origId = r['id'];
           if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
-            result.warn(RestoreWarning(RestoreWarningKind.runNoId, index: i));
+            result.warn(RestoreWarning.unusableId(origId, isRun: true, index: i));
             i++;
             continue;
           }
@@ -1522,7 +1522,7 @@ class BackupService {
           final r = Map<String, dynamic>.from(entry);
           final origId = r['id'];
           if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
-            result.warn(RestoreWarning(RestoreWarningKind.routeNoId, index: i));
+            result.warn(RestoreWarning.unusableId(origId, isRun: false, index: i));
             i++;
             continue;
           }

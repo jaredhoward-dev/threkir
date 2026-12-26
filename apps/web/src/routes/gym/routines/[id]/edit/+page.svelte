@@ -7,14 +7,14 @@
 		fetchGymExerciseNames,
 		fetchGymRoutineDetail,
 		fetchGymSessionDraft,
-		updateGymWorkout,
+		closeGymDraft,
 		type GymRoutineDetail,
 		type GymWorkout,
 	} from '#lib/core/data.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RoutineEditor from '#lib/components/RoutineEditor.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
-	import { draftLoggedCount, stripSessionDraft } from '#lib/gym/gym_session_draft.ts';
+	import { draftLoggedCount } from '#lib/gym/gym_session_draft.ts';
 	import { gymRoutineEditEnabled } from '#lib/gym/routine_edit_flag.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
@@ -58,9 +58,7 @@
 		if (!unfinished || savingDraft) return;
 		savingDraft = true;
 		try {
-			await updateGymWorkout(unfinished.id, {
-				metadata: stripSessionDraft(unfinished.metadata),
-			});
+			await closeGymDraft(unfinished);
 			unfinished = null;
 			showToast(t('gym.session.saved'), 'success');
 		} catch (e) {

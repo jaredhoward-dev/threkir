@@ -127,7 +127,9 @@ func stravaEditOf(act *StravaActivity) StravaEdit {
 // track before the figures: storing it queues the matching and scoring every
 // rewritten track gets, and the figures are what a repeated event is compared
 // with, so an attempt that stops in between is done again and a finished one is
-// not.
+// not. Once the track is stored every failure is retried; a job that still runs
+// out of attempts fails with the run named, which jobs-failed-alert raises, and
+// the activity's next event finishes it.
 func (w *Worker) takeStravaEdit(ctx context.Context, accessToken, userID string, run *StravaRunRef, act *StravaActivity) error {
 	edit := stravaEditOf(act)
 	outcome, err := w.Backend.TakeStravaEdit(ctx, userID, act.ID, edit)
@@ -166,7 +168,10 @@ func (w *Worker) takeStravaEdit(ctx context.Context, accessToken, userID string,
 	}
 	edit.TrackStored = true
 	if _, err := w.Backend.TakeStravaEdit(ctx, userID, act.ID, edit); err != nil {
-		return fmt.Errorf("strava_event: take changed figures: %w", err)
+		if !stravaRetryable(err) {
+			err = &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: err.Error()}
+		}
+		return fmt.Errorf("strava_event: run %s has its new track and its old figures: %w", run.ID, err)
 	}
 	w.Log.Info("strava_event: run follows its change on Strava", "run_id", run.ID)
 	return nil

@@ -10,8 +10,11 @@
 --      about two days, tells the runner once, and erases it then, restored or
 --      not. A run whose fundraiser took money stays.
 --   4. With a switch off it is remembered, and acted on once it is on.
+--   5. A run restored from Recently deleted is followed, without taking the
+--      runner's own title for Strava's.
+--   6. A deletion no worker has taken up is queued again.
 begin;
-select plan(55);
+select plan(79);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('5f000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
@@ -24,7 +27,7 @@ $$ select count(*)::integer from notifications where user_id = p_user and kind =
 create function pg_temp.edit(p_id bigint, p_name text, p_type text default 'run', p_distance numeric default 5000,
                              p_duration numeric default 1500, p_stored boolean default false) returns text language sql as
 $$ select take_strava_edit(pg_temp.u('a1'), p_id, p_name, p_type, 'Run', '2028-06-01T07:00:00Z', p_distance, p_duration, 20, 150,
-                           p_stored, case when p_stored then 'a1/new.json.gz' end, '{"fastest_5k_s": 1400}') $$;
+                           p_stored, case when p_stored then pg_temp.u('a1') || '/' || pg_temp.u(p_id::text) || '.json.gz' end, '{"fastest_5k_s": 1400}') $$;
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select pg_temp.u(k), 'authenticated', 'authenticated', k || '@stravaedits.local', '', now(), now() from unnest(array['a1', 'b2']) k;
@@ -68,8 +71,8 @@ select is(pg_temp.edit(2, 'Morning Run', 'run', 4000, 1200), 'track_changed', 'a
 select is((select distance_m::integer from runs where id = pg_temp.u('2')), 5000, 'and changes nothing until it is stored');
 select is(pg_temp.edit(2, 'Morning Run', 'run', 4000, 1200), 'track_changed', 'so a second attempt asks again');
 select is(pg_temp.edit(2, 'Morning Run', 'run', 4000, 1200, true), 'done', 'once stored the figures are taken');
-select results_eq($$ select distance_m::integer, duration_s::integer, fastest_5k_s::integer, fastest_10k_s::integer, track_url from runs where id = pg_temp.u('2') $$,
-  $$ values (4000, 1200, 1400, null::integer, 'a1/new.json.gz') $$, 'with the bests of the new track');
+select results_eq($$ select distance_m::integer, duration_s::integer, fastest_5k_s::integer, fastest_10k_s::integer, track_url is not null from runs where id = pg_temp.u('2') $$,
+  $$ values (4000, 1200, 1400, null::integer, true) $$, 'with the bests of the new track');
 select is(pg_temp.edit(2, 'Morning Run', 'run', 4000, 1200), 'done', 'and the same event again asks for nothing');
 update runs set distance_m = 5100 where id = pg_temp.u('3');
 select is(pg_temp.edit(3, 'Morning Run', 'run', 4000, 1200), 'done', 'a distance the runner changed here is left alone');
@@ -108,6 +111,38 @@ insert into runs (id, user_id, started_at, duration_s, distance_m, source, exter
 select isnt_empty($$ select 1 from runs where id = pg_temp.u('91') $$, 'the runner''s own archive still brings the activity in');
 select pg_temp.become(null);
 
+insert into runs (id, user_id, started_at, duration_s, distance_m, source, external_id, activity_type, is_public, metadata)
+select pg_temp.u(n::text), pg_temp.u('a1'), '2028-06-01T07:00:00Z', 1500, 5000, 'strava', 'strava:' || n, 'run', true,
+       '{"title": "Evening Run", "imported_at": "2028-06-01T08:00:00Z", "import_provenance": "recorded"}'
+  from generate_series(9, 10) n;
+select pg_temp.become(pg_temp.u('a1'));
+select move_to_trash('run', pg_temp.u('9'));
+select is((select gone_on_strava from list_deleted_items() where item_id = pg_temp.u('9')), false, 'a run deleted here is not said to be gone on Strava');
+select pg_temp.become(null);
+select is(remove_run_deleted_on_strava(pg_temp.u('a1'), 9, now(), true), 'already_deleted', 'a run already in Recently deleted stays there');
+select is((select content #>> '{runs,0,is_public}' from deleted_items where item_id = pg_temp.u('9')), 'false', 'to come back to the runner alone');
+select pg_temp.become(pg_temp.u('a1'));
+select is((select gone_on_strava from list_deleted_items() where item_id = pg_temp.u('9')), true, 'and Recently deleted can say a restore does not keep it');
+select is((select gone_on_strava from run_deletions where run_id = pg_temp.u('9')), true, 'as a phone''s Keep is told');
+select isnt(restore_deleted_item('run', pg_temp.u('9')), null, 'it can be restored for the time left');
+select is_empty($$ select 1 from run_deletions where run_id = pg_temp.u('9') $$, 'which clears the record');
+select move_to_trash('run', pg_temp.u('9'));
+select results_eq($$ select l.gone_on_strava, g.gone_on_strava from list_deleted_items() l join run_deletions g on g.run_id = l.item_id where l.item_id = pg_temp.u('9') $$,
+  $$ values (true, true) $$, 'and deleted here again, both still say it is gone on Strava');
+
+-- ── Restored with nothing held about it, as before 20280628140200 ──
+select move_to_trash('run', pg_temp.u('10'));
+select pg_temp.become(null);
+update deleted_items set content = jsonb_set(content, '{runs,0,metadata,title}', '"Mine"') where item_id = pg_temp.u('10');
+delete from private.followed_strava_activities where activity_id = 10 and user_id = pg_temp.u('a1');
+select pg_temp.become(pg_temp.u('a1'));
+select isnt(restore_deleted_item('run', pg_temp.u('10')), null, 'a run nothing is held about can be restored');
+select pg_temp.become(null);
+select results_eq($$ select name, activity_type, distance_m from private.followed_strava_activities where activity_id = 10 and user_id = pg_temp.u('a1') $$,
+  $$ values (null::text, null::text, null::numeric) $$, 'and is followed with nothing taken for Strava''s own');
+select is(pg_temp.edit(10, 'Theirs'), 'done', 'so an edit on Strava is not an error');
+select is((select metadata ->> 'title' from runs where id = pg_temp.u('10')), 'Mine', 'and the title the runner gave it stays');
+
 select remove_run_deleted_on_strava(pg_temp.u('a1'), 4, now() - interval '5 days', true);
 select ok((select erase_after > now() + interval '11 hours' from private.followed_strava_activities where activity_id = 4 and user_id = pg_temp.u('a1')),
   'an event that came days late still leaves half a day');
@@ -138,6 +173,39 @@ insert into runs (id, user_id, started_at, duration_s, distance_m, source, exter
 select isnt_empty($$ select 1 from runs where id = pg_temp.u('3') $$, 'and a phone may keep that one');
 select pg_temp.become(null);
 
+-- ── 6. A deletion no worker has taken up ──
+insert into integrations (user_id, provider, external_id) values (pg_temp.u('a1'), 'strava', '777');
+create function pg_temp.queued() returns integer language sql as
+$$ select count(*)::integer from jobs where kind = 'strava_event' and payload ->> 'owner_id' = '777' and payload ->> 'aspect_type' = 'delete' and status = 'queued' $$;
+select report_strava_deletion(778, 2, 1800000000);
+select is_empty($$ select 1 from private.reported_strava_deletions where athlete_id = 778 $$, 'a deletion for nobody linked here leaves nothing');
+select report_strava_deletion(777, 2, 1800000000);
+select report_strava_deletion(777, 2, 1800000000);
+select private.sweep_strava_deletions();
+select is(pg_temp.queued(), 0, 'a fresh report is left to the job the webhook queued');
+update private.reported_strava_deletions set reported_at = now() - interval '2 hours' where athlete_id = 777;
+select private.sweep_strava_deletions();
+select private.sweep_strava_deletions();
+select is(pg_temp.queued(), 1, 'one nobody took up is queued again, once at a time');
+select is((select (payload ->> 'object_id')::bigint from jobs where kind = 'strava_event' and payload ->> 'owner_id' = '777'), 2::bigint, 'for the same activity');
+update jobs set status = 'done' where kind = 'strava_event' and payload ->> 'owner_id' = '777';
+select private.sweep_strava_deletions();
+select is(pg_temp.queued(), 1, 'and again when a worker that knows nothing of deletions ended it');
+select is(remove_run_deleted_on_strava(pg_temp.u('a1'), 2, now(), false), 'ask_strava', 'a worker that takes it up');
+select is_empty($$ select 1 from private.reported_strava_deletions where athlete_id = 777 $$, 'ends the report');
+select report_strava_deletion(777, 2, 1800000000);
+update private.reported_strava_deletions set reported_at = now() - interval '31 days' where athlete_id = 777;
+select private.sweep_strava_deletions();
+select is_empty($$ select 1 from private.reported_strava_deletions where athlete_id = 777 $$, 'and none is held past 30 days');
+update integrations set disconnected_at = now(), disconnected_reason = 'user_initiated' where user_id = pg_temp.u('a1') and provider = 'strava';
+select report_strava_deletion(777, 2, 1800000000);
+update private.reported_strava_deletions set reported_at = now() - interval '2 hours' where athlete_id = 777;
+update jobs set status = 'done' where kind = 'strava_event' and payload ->> 'owner_id' = '777';
+select private.sweep_strava_deletions();
+select is(pg_temp.queued(), 1, 'one for a link that has ended is recorded and queued again too');
+select is(remove_run_deleted_on_strava(pg_temp.u('a1'), 2, now(), false), 'ask_strava', 'its run is still followed');
+select is_empty($$ select 1 from private.reported_strava_deletions where athlete_id = 777 $$, 'and taking it up ends that report');
+
 -- ── What is held goes with the run ──
 delete from runs where id = pg_temp.u('3');
 select private.forget_gone_strava_activities();
@@ -148,6 +216,7 @@ select has_index('private', 'followed_strava_activities', 'followed_strava_activ
 select pg_temp.become(pg_temp.u('a1'));
 set local role authenticated;
 select throws_ok($$ select remove_run_deleted_on_strava(pg_temp.u('a1'), 2, now(), true) $$, '42501', null, 'a runner cannot call it');
+select throws_ok($$ select report_strava_deletion(777, 2, 1800000000) $$, '42501', null, 'nor report a deletion');
 reset role;
 
 select * from finish();

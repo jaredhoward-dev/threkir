@@ -43,6 +43,12 @@ class _FakeApi extends ApiClient {
   }
 }
 
+class _RefusingApi extends _FakeApi {
+  @override
+  Future<void> removeDeviceToken(String token) async =>
+      throw Exception('Not authenticated');
+}
+
 class _FakeMessaging implements PushMessaging {
   _FakeMessaging({this.available = true});
 
@@ -127,6 +133,17 @@ void main() {
     final bridge = PushMessagingBridge(messaging: messaging, api: api);
     await bridge.setNotificationsEnabled(true);
     expect(api.enabledWrites, isEmpty);
+    messaging.dispose();
+  });
+
+  test('signing out ends delivery though the row cannot be removed', () async {
+    // The session is already gone, so the server refuses the removal; the
+    // departing account's messages stop only when the token itself does.
+    final messaging = _FakeMessaging();
+    final bridge =
+        PushMessagingBridge(messaging: messaging, api: _RefusingApi());
+    await bridge.handleSignedOut();
+    expect(messaging.deleted, isTrue);
     messaging.dispose();
   });
 

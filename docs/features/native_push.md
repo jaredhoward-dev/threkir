@@ -410,9 +410,12 @@ The device-led leg — token registration + foreground/background display:
     (`FirebaseMessaging.instance.getToken()`), call
     `ApiClient.registerDeviceToken(...)` with `platform = Platform.isIOS ? 'ios'
     : 'android'`. Listen to `onTokenRefresh` → re-register.
-  - On sign-out: `removeDeviceToken` for the current token (so the next user on
-    the device doesn't inherit pushes — matches the device-changed-hands DDL
-    comment) and unsubscribe.
+  - On sign-out: delete the platform token first, which is what ends delivery to
+    this phone, then try `removeDeviceToken`. The session is usually over by
+    then and the server refuses the removal; the worker prunes the row when a
+    push to it is refused. Notifications already shown are cleared
+    (`delivered_notifications.dart`), except one belonging to a running service
+    (decisions § 3421).
   - Foreground display + tap-to-deep-link (`onMessage` / `onMessageOpenedApp` →
     route to the notification's target, reusing the existing in-app
     notification-target routing; `/feed` deep links already exist per

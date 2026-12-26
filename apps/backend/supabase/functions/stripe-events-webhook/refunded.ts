@@ -27,20 +27,9 @@ export async function handleOrderRefunded(
   if (!paymentIntent) {
     return Response.json({ ok: true, skipped: 'missing_payment_intent' });
   }
-  const { data: order, error: readErr } = await service
-    .from('event_orders')
-    .select('id, status, event_id, instance_start, buyer_user_id')
-    .eq('stripe_payment_intent_id', paymentIntent)
-    .maybeSingle();
-  if (readErr) {
-    console.error('order refund read failed (code):', readErr?.code ?? 'unknown');
-    return Response.json({ ok: false, error: 'order_read_failed' }, { status: 500 });
-  }
-  if (!order) {
-    // Neither a donation nor a known event order — log + 200 so Stripe stops
-    // retrying (a refund issued from the dashboard for an unknown charge).
-    return Response.json({ ok: true, skipped: 'no_order_for_charge' });
-  }
+  const found = await findOrder(service, paymentIntent, charge.metadata.order_id ?? null);
+  if (found instanceof Response) return found;
+  const { order, recorded } = found;
   // Stripe emits charge.refunded for a PARTIAL refund too. A partial refund
   // keeps the registration: the buyer is still going, so the seat must not be
   // released to the waitlist.
@@ -58,9 +47,14 @@ export async function handleOrderRefunded(
   // CAS on the status we READ, not a hardcoded 'paid' — a completing refund
   // transitions from 'partially_refunded', and matching only 'paid' would make
   // the seat unreleasable once any partial refund had landed.
+  const now = new Date().toISOString();
   const { data: updated, error: updErr } = await service
     .from('event_orders')
-    .update({ status: nextStatus, refunded_at: new Date().toISOString() })
+    .update({
+      status: nextStatus,
+      refunded_at: now,
+      ...(recorded ? {} : { stripe_payment_intent_id: paymentIntent, paid_at: now }),
+    })
     .eq('id', order.id)
     .eq('status', order.status)
     .select('id')
@@ -70,8 +64,10 @@ export async function handleOrderRefunded(
     return Response.json({ ok: false, error: 'order_update_failed' }, { status: 500 });
   }
   if (!updated) {
-    // Lost the CAS race to a concurrent delivery — that one released the seat.
-    return Response.json({ ok: true, skipped: 'cas_lost' });
+    // Something else moved it: the completion of this very payment, or another
+    // refund. The retry reads where it is now, and a refund already recorded
+    // does nothing twice.
+    return Response.json({ ok: false, error: 'order_changed' }, { status: 500 });
   }
 
   if (nextStatus === 'partially_refunded') {
@@ -84,6 +80,45 @@ export async function handleOrderRefunded(
   }
 
   return await releaseSeat(service, order.id);
+}
+
+interface RefundedOrder {
+  id: string;
+  status: string;
+  stripe_payment_intent_id: string | null;
+}
+
+/// The order a charge paid for, or the response that ends the delivery. By the
+/// payment on the order first. An order with none has not had its completion
+/// delivered yet (Stripe does not order its events), and is found by the id
+/// checkout put on the payment (decisions § 3406).
+async function findOrder(
+  service: DbClient,
+  paymentIntent: string,
+  orderId: string | null,
+): Promise<Response | { order: RefundedOrder; recorded: boolean }> {
+  const orders = () => service.from('event_orders').select('id, status, stripe_payment_intent_id');
+  const failed = (code: string | undefined) => {
+    console.error('order refund read failed (code):', code ?? 'unknown');
+    return Response.json({ ok: false, error: 'order_read_failed' }, { status: 500 });
+  };
+
+  const { data: paid, error: paidErr } = await orders()
+    .eq('stripe_payment_intent_id', paymentIntent)
+    .maybeSingle();
+  if (paidErr) return failed(paidErr.code);
+  if (paid) return { order: paid, recorded: true };
+
+  // 200 so Stripe stops retrying: a refund of something else, or of a payment
+  // whose order is gone or keeps another payment.
+  const none = () => Response.json({ ok: true, skipped: 'no_order_for_charge' });
+  if (orderId === null) return none();
+  const { data: named, error: namedErr } = await orders().eq('id', orderId).maybeSingle();
+  if (namedErr) return failed(namedErr.code);
+  if (!named) return none();
+  const kept = named.stripe_payment_intent_id;
+  if (kept !== null && kept !== paymentIntent) return none();
+  return { order: named, recorded: kept !== null };
 }
 
 /// Delete the seat THIS order bought, whatever date it is on: the event can

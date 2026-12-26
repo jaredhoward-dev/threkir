@@ -3,6 +3,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { hashHue } from '#lib/format/avatar.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import {
@@ -63,6 +64,12 @@
 		pickedClubId = adminClubs[0]?.id ?? '';
 	}
 
+	function closePicker() {
+		const actions = document.querySelector('.strava-clubs .picker')?.closest('.actions');
+		void handsFocusOnLeave([actions], () => actions?.querySelector('button'));
+		pickerFor = null;
+	}
+
 	async function link(club: StravaClub) {
 		const target = adminClubs.find((c) => c.id === pickedClubId);
 		if (!target || busy) return;
@@ -105,7 +112,7 @@
 		<h2 id="strava-clubs-heading">{m('stravaClubs.heading')}</h2>
 		<p class="note" role="alert">
 			{stravaClubsLoadErrorText(m, loadFailure)}
-			<button class="btn btn-secondary btn-sm" type="button" onclick={load}>{m('socialClubs.retry')}</button>
+			<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(load, ['.strava-clubs [role="alert"] button', '#strava-clubs-heading'])}>{m('socialClubs.retry')}</button>
 		</p>
 	</section>
 {:else if phase === 'done' && result?.status === 'reconnect_required'}
@@ -160,7 +167,7 @@
 								<button class="btn btn-primary btn-sm" type="button" disabled={busy || !pickedClubId} onclick={() => link(club)}>
 									{m('stravaClubs.linkConfirm')}
 								</button>
-								<button class="btn btn-secondary btn-sm" type="button" disabled={busy} onclick={() => (pickerFor = null)}>
+								<button class="btn btn-secondary btn-sm" type="button" disabled={busy} onclick={closePicker}>
 									{m('stravaClubs.cancel')}
 								</button>
 							{:else}
@@ -168,7 +175,7 @@
 									{m('stravaClubs.setUp')}
 								</a>
 								{#if adminClubs.length > 0}
-									<button class="btn btn-outline btn-sm" type="button" onclick={() => openPicker(club)}>
+									<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(() => openPicker(club), '.strava-clubs .picker')}>
 										{m('stravaClubs.linkToMine')}
 									</button>
 								{/if}

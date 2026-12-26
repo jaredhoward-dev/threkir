@@ -74,8 +74,67 @@ Deno.test('a partial refund keeps the seat', async () => {
   assertEquals((await run('refunded', part)).released, [], 'and a late one releases nothing');
 });
 
-Deno.test('a delivery that loses the CAS leaves the seat to the one that won', async () => {
+Deno.test('a delivery that loses the CAS comes back: what won may be the completion, not a refund', async () => {
   const r = await run('paid', charge(), { cas: null });
-  assertEquals(r.body, { ok: true, skipped: 'cas_lost' });
+  assertEquals(r.status, 500);
+  assertEquals(r.body, { ok: false, error: 'order_changed' });
   assertEquals(r.released, []);
+});
+
+// ── A refund that arrives before the completion ─────────────────────────────
+
+/// Two reads: by the payment, which nothing has recorded yet, then by the id on
+/// the charge.
+async function early(order: { status: string; stripe_payment_intent_id: string | null } | null, c: Charge) {
+  const reads: unknown[][] = [];
+  const updates: Array<Record<string, unknown>> = [];
+  const released: unknown[][] = [];
+  const client = {
+    from(table: string) {
+      let where: unknown[] = [];
+      const b: Record<string, unknown> = {
+        select: () => b,
+        update: (v: Record<string, unknown>) => (updates.push(v), b),
+        delete: () => (released.push([table]), b),
+        eq: (...a: unknown[]) => (where = where.length ? where : a, b),
+        maybeSingle: () => {
+          if (updates.length) return Promise.resolve({ data: { id: 'o1' }, error: null });
+          reads.push(where);
+          return Promise.resolve({ data: where[0] === 'id' && order ? { id: 'o1', ...order } : null, error: null });
+        },
+        then: (ok: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(ok),
+      };
+      return b;
+    },
+  };
+  const res = await handleOrderRefunded(client as unknown as DbClient, c);
+  return { status: res.status, body: await res.json(), reads, updates, released };
+}
+
+const tagged = (over: Record<string, unknown> = {}) => charge({ metadata: { order_id: 'o1' }, ...over });
+
+Deno.test('a refund that overtakes the completion is recorded on the order the charge names', async () => {
+  for (const status of ['pending', 'canceled', 'failed']) {
+    const r = await early({ status, stripe_payment_intent_id: null }, tagged());
+    assertEquals(r.status, 200);
+    assertEquals(r.reads, [['stripe_payment_intent_id', 'pi_1'], ['id', 'o1']]);
+    assertEquals(r.updates.length, 1);
+    assertEquals(r.updates[0].status, 'refunded', 'so the completion finds it terminal and seats nobody');
+    assertEquals(r.updates[0].stripe_payment_intent_id, 'pi_1', 'and a reversal of the refund can find it');
+    assertEquals(typeof r.updates[0].paid_at, 'string');
+  }
+  const part = await early({ status: 'pending', stripe_payment_intent_id: null }, tagged({ amount_refunded: 500, refunded: false }));
+  assertEquals(part.updates[0].status, 'partially_refunded', 'part of the money back keeps the seat to come');
+  assertEquals(part.released, []);
+});
+
+Deno.test('a refund of a second payment never touches the order that keeps the first', async () => {
+  const r = await early({ status: 'paid', stripe_payment_intent_id: 'pi_first' }, tagged());
+  assertEquals(r.body, { ok: true, skipped: 'no_order_for_charge' });
+  assertEquals([r.updates, r.released], [[], []]);
+});
+
+Deno.test('a charge that names no order of ours is left alone', async () => {
+  assertEquals((await early(null, tagged())).body, { ok: true, skipped: 'no_order_for_charge' });
+  assertEquals((await early(null, charge())).reads.length, 1);
 });

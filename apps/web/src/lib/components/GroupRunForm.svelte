@@ -102,7 +102,7 @@
 		ack,
 	});
 	const problems = $derived(groupRunProblems(draft, unit, { needAck: !existing }));
-	const canSubmit = $derived(!busy && (existing != null || ack));
+	const agreed = $derived(existing != null || ack);
 
 	const dirty = trackDirty(() => ({
 		title,
@@ -189,7 +189,7 @@
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
-		if (!canSubmit) return;
+		if (busy || !agreed) return;
 		shown = problems;
 		if (problems.length > 0 || lat == null || lng == null || weekday === '') return;
 		busy = true;
@@ -388,7 +388,7 @@
 		{#if oncancel}
 			<button type="button" class="btn btn-outline" onclick={oncancel} disabled={busy}>{m('common.cancel')}</button>
 		{/if}
-		<button type="submit" class="btn btn-primary" disabled={!canSubmit} data-testid="group-run-submit">
+		<button type="submit" class="btn btn-primary" disabled={!agreed} aria-disabled={busy} data-testid="group-run-submit">
 			{#if existing}
 				{busy ? m('groupRun.saving') : m('groupRun.save')}
 			{:else}

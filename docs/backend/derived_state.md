@@ -534,10 +534,11 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   when it did not (`private.run_chose_global_segment`, `20280225100000`,
   decisions § 3095), unless its runner added the course to the board before
   (`park_course_claims`, `20280627120000`, decisions § 3404), and from then on only a decision, the owner's
-  `claim_park_course_effort` or a re-score of a run that has since chosen the
-  course moves it. A claim fires the triggers a new `ok` row fires (badges
+  `claim_park_course_effort`, or the run choosing the course since (at once when
+  its runner links the route or event, `runs_choice_adds_course_times`,
+  `20280629100001`, decisions § 3419; else at the next re-score) moves it. A claim fires the triggers a new `ok` row fires (badges
   through `global_segment_efforts_award_restored`, the hold, the outlier
-  check, a decision tombstone) and refreshes the month notices; the boards
+  check, a decision tombstone, the signal-quality review while its gate is on) and refreshes the month notices; the boards
   are computed on read. A park course that is `closed` is
   no candidate and its rows are frozen as they were when it closed: no writer
   inserts, corrects or deletes one (`private.global_segment_course_closed`,
@@ -583,7 +584,8 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   `segment_match_activity_type_rematch_test.sql`, the bulk re-score in
   `catalogue_effort_rescore_test.sql`; the closed-course rule in
   `park_course_boards_test.sql`; the `unclaimed` state and the claim in
-  `park_course_unclaimed_effort_test.sql`.
+  `park_course_unclaimed_effort_test.sql`; a choice made after scoring in
+  `park_course_time_later_choice_test.sql`.
 
 ## `run_route_coverage` and `segment_efforts` (a run's linked route)
 

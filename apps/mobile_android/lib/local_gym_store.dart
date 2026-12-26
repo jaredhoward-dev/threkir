@@ -3,7 +3,6 @@ import 'dart:async' show unawaited;
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'deleted_items.dart';
 import 'exercise_records.dart' show DatedGymSet;
@@ -12,9 +11,26 @@ import 'offline_sync_store.dart';
 /// How many workouts the hydrating surfaces ask the server for.
 const int kGymFetchLimit = 100;
 
-/// SQLSTATE of the server refusing a session draft saved over a workout that
-/// is already logged (`gym_workouts_keep_finished`, decisions § 3273).
-const String kGymDraftOverFinishedCode = 'GYFD1';
+/// What the runner is told about a workout this phone put together from two
+/// devices' work (decisions § 3420).
+enum GymWorkoutNotice {
+  /// A set changed on both is in it twice.
+  keptBoth('kept_both'),
+
+  /// Deleted on another device, and brought back for an edit made here.
+  broughtBack('brought_back');
+
+  const GymWorkoutNotice(this.wire);
+  final String wire;
+
+  static GymWorkoutNotice? fromWire(Object? wire) =>
+      values.where((n) => n.wire == wire).firstOrNull;
+}
+
+/// What a form or a session screen built its values on: the workout as it was
+/// then, and [LocalGymStore.wipes], so that one left open over a sign-out never
+/// writes into the next account.
+typedef GymEditStart = ({GymWorkoutCopy copy, int wipes});
 
 /// Sync state for a single gym workout. Alias of the shared [SyncState] so the
 /// store tests + screens keep the `GymSyncState` name.
@@ -38,6 +54,8 @@ class StoredGymWorkout implements SyncEntry {
     required this.sets,
     required this.syncState,
     this.editedSinceSent = false,
+    this.base,
+    this.notice,
     DateTime? lastModifiedAt,
   }) : lastModifiedAt = lastModifiedAt ?? DateTime.now().toUtc();
 
@@ -48,6 +66,13 @@ class StoredGymWorkout implements SyncEntry {
   /// finds the workout already there still has this edit to send
   /// (decisions § 3396).
   final bool editedSinceSent;
+
+  /// The account's version an unsent edit was made on, null when there is none
+  /// or an app version that did not record it made the edit.
+  final GymWorkoutCopy? base;
+
+  /// Shown on the workout until the runner puts it away.
+  final GymWorkoutNotice? notice;
   @override
   final SyncState syncState;
   @override
@@ -64,6 +89,28 @@ class StoredGymWorkout implements SyncEntry {
 
   DateTime? get startedAt => parseServerTimestamp(row['started_at']);
 
+  /// This workout as it stands here, to compare with another version of it.
+  GymWorkoutCopy get copy => GymWorkoutCopy(
+        row: row,
+        sets: sets,
+        version: row['last_modified_at'] as String?,
+      );
+
+  StoredGymWorkout _with({
+    Map<String, dynamic>? row,
+    GymWorkoutCopy? base,
+    required GymWorkoutNotice? notice,
+  }) =>
+      StoredGymWorkout(
+        row: row ?? this.row,
+        sets: sets,
+        syncState: syncState,
+        editedSinceSent: editedSinceSent,
+        base: base ?? this.base,
+        notice: notice,
+        lastModifiedAt: lastModifiedAt,
+      );
+
   @override
   Map<String, dynamic> toJson() => {
         kLocalStoreVersionKey: kLocalStoreSchemaVersion,
@@ -71,6 +118,8 @@ class StoredGymWorkout implements SyncEntry {
         'sets': sets,
         'sync_state': syncState.wire,
         if (editedSinceSent) 'edited_since_sent': true,
+        'base': ?base?.toJson(),
+        'notice': ?notice?.wire,
         'last_modified_at': lastModifiedAt.toIso8601String(),
       };
 
@@ -82,6 +131,8 @@ class StoredGymWorkout implements SyncEntry {
             .toList(),
         syncState: syncStateFromWire(json['sync_state'] as String?),
         editedSinceSent: json['edited_since_sent'] == true,
+        base: GymWorkoutCopy.fromJson(json['base']),
+        notice: GymWorkoutNotice.fromWire(json['notice']),
         lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
       );
 }
@@ -142,6 +193,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         row: entry.row,
         sets: entry.sets,
         syncState: SyncState.synced,
+        notice: entry.notice,
         lastModifiedAt: entry.lastModifiedAt,
       );
 
@@ -154,6 +206,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         syncState: SyncState.pendingCreate,
         editedSinceSent:
             entry.editedSinceSent || entry.syncState == SyncState.pendingUpdate,
+        base: entry.base,
+        notice: entry.notice,
         lastModifiedAt: entry.lastModifiedAt,
       );
 
@@ -397,7 +451,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     };
     final stored = StoredGymWorkout(
       row: row,
-      sets: _setsToMaps(sets),
+      sets: gymSetMaps(sets),
       syncState: SyncState.pendingCreate,
       lastModifiedAt: now,
     );
@@ -409,6 +463,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// `pendingCreate` if the workout hasn't been pushed yet — the next sync
   /// replays the full insert with the merged values + sets. Decided when this
   /// write's turn comes, so an edit made as the create leaves knows it was sent.
+  ///
+  /// [from] is what the caller's values were built on. The stored workout can
+  /// have taken another device's version since, while a form or a session was
+  /// open: then only what differs from [from] is laid over it, and nothing that
+  /// arrived meanwhile is dropped (decisions § 3420). Without it the values are
+  /// taken as an edit of the workout as it stands. A workout that has gone from
+  /// here meanwhile, deleted on another device, is put back with the edit.
   Future<void> updateLocal(
     String id, {
     String? title,
@@ -417,50 +478,105 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     bool? isPublic,
     Map<String, dynamic>? metadata,
     List<GymSetInput>? sets,
+    GymEditStart? from,
   }) async {
-    await changeRow(id, (existing) {
-      if (existing == null) return null;
+    await changeRow(id, (held) {
+      if (held == null && (from == null || from.wipes != wipes)) return null;
+      final existing = held ??
+          StoredGymWorkout(
+            row: from!.copy.row,
+            sets: from.copy.sets,
+            syncState: SyncState.synced,
+          );
       final now = DateTime.now().toUtc();
-      final next = Map<String, dynamic>.from(existing.row);
-      if (title != null) next['title'] = title;
-      if (durationS != null) next['duration_s'] = durationS;
-      if (notes != null) next['notes'] = notes;
-      if (isPublic != null) next['is_public'] = isPublic;
-      if (metadata != null) next['metadata'] = metadata;
-      next['last_modified_at'] = now.toIso8601String();
+      final start = from?.copy ?? existing.copy;
+      var edited = GymWorkoutCopy(
+        row: {
+          ...start.row,
+          'title': ?title,
+          'duration_s': ?durationS,
+          'notes': ?notes,
+          'is_public': ?isPublic,
+          'metadata': ?metadata,
+        },
+        sets: sets != null ? gymSetMaps(sets) : start.sets,
+      );
+      var notice = existing.notice;
+      if (from != null) {
+        final merged =
+            mergeGymWorkout(base: start, local: edited, server: existing.copy);
+        edited = merged.copy;
+        if (merged.keptBoth) notice = GymWorkoutNotice.keptBoth;
+        if (existing.syncState == SyncState.synced &&
+            _sameContent(existing.copy, edited)) {
+          return null;
+        }
+      }
+      final known = existing.syncState == SyncState.synced ||
+          (existing.syncState == SyncState.pendingCreate &&
+              !existing.editedSinceSent &&
+              !isOnlyHere(id));
       return StoredGymWorkout(
-        row: next,
-        sets: sets != null ? _setsToMaps(sets) : existing.sets,
+        row: {
+          ...existing.row,
+          for (final f in kGymWorkoutFields) f: edited.row[f],
+          if (edited.metadata.isNotEmpty || existing.row['metadata'] != null)
+            'metadata': edited.metadata,
+          'last_modified_at': now.toIso8601String(),
+        },
+        sets: edited.sets,
         syncState: existing.syncState == SyncState.pendingCreate
             ? SyncState.pendingCreate
             : SyncState.pendingUpdate,
         editedSinceSent:
             existing.syncState == SyncState.pendingCreate && !isOnlyHere(id),
+        base: existing.base ?? (known ? existing.copy : null),
+        notice: notice,
         lastModifiedAt: now,
       );
     });
   }
+
+  GymEditStart editStart(GymWorkoutCopy copy) => (copy: copy, wipes: wipes);
+
+  /// The runner has read what [StoredGymWorkout.notice] says.
+  Future<void> dismissNotice(String id) => changeRow(
+        id,
+        (existing) => existing?.notice == null ? null : existing!._with(notice: null),
+      );
+
+  static bool _sameContent(GymWorkoutCopy a, GymWorkoutCopy b) =>
+      sameGymSets(a.sets, b.sets) && gymWorkoutPatch(a, b).isEmpty;
 
   /// Removes `session_checkin` from every stored workout's metadata, after
   /// health-data consent is withdrawn. The server has already erased its
   /// copies, so this is a local repair: sync state and modification clock are
   /// kept, and nothing is queued for upload.
   Future<void> stripSessionCheckins() async {
-    for (final w in rowsById.values.toList()) {
-      final metadata = w.row['metadata'];
+    Map<String, dynamic>? stripped(Map<String, dynamic>? row) {
+      final metadata = row?['metadata'];
       if (metadata is! Map ||
           !metadata.containsKey(MetadataKeys.sessionCheckin)) {
-        continue;
+        return null;
       }
-      final next = Map<String, dynamic>.from(w.row)
-        ..['metadata'] = (Map<String, dynamic>.from(metadata)
-          ..remove(MetadataKeys.sessionCheckin));
-      await persist(StoredGymWorkout(
-        row: next,
-        sets: w.sets,
-        syncState: w.syncState,
-        editedSinceSent: w.editedSinceSent,
-        lastModifiedAt: w.lastModifiedAt,
+      return {
+        ...row!,
+        'metadata': Map<String, dynamic>.from(metadata)
+          ..remove(MetadataKeys.sessionCheckin),
+      };
+    }
+
+    for (final w in rowsById.values.toList()) {
+      final row = stripped(w.row);
+      final base = stripped(w.base?.row);
+      if (row == null && base == null) continue;
+      await persist(w._with(
+        row: row,
+        base: base == null
+            ? null
+            : GymWorkoutCopy(
+                row: base, sets: w.base!.sets, version: w.base!.version),
+        notice: w.notice,
       ));
     }
   }
@@ -557,6 +673,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
           row: w.workout,
           sets: w.sets.map((s) => Map<String, dynamic>.from(s)).toList(),
           syncState: SyncState.synced,
+          notice: local?.notice,
           lastModifiedAt: serverTs,
         );
       }
@@ -605,9 +722,17 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     try {
       landed = await _create(api, stored);
     } on GymWorkoutInTrashException {
-      if (!stored.editedSinceSent) return dropIfUnchanged(stored);
+      if (!stored.editedSinceSent) {
+        // The first save may have been cut short before its sets, which the
+        // deleted copy then lacks (decisions § 3420).
+        if (stored.sets.isNotEmpty &&
+            !await api.addSetsToTrashedGymWorkout(stored.id, stored.sets)) {
+          rethrow;
+        }
+        return dropIfUnchanged(stored);
+      }
       if (!await api.restoreTrashedGymWorkout(stored.id)) rethrow;
-      return pushUpdate(api, stored);
+      return _pushEdit(api, stored, GymWorkoutNotice.broughtBack);
     }
     final version = landed.lastModifiedAt;
     if (version.isAtSameMomentAs(stored.lastModifiedAt)) return;
@@ -661,60 +786,165 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     return taken != null;
   }
 
-  /// Send [stored] with [push]. When the server refuses it as a session draft
-  /// over a workout that was finished first, on another device, the unsent
-  /// draft is replaced by the server's finished copy: the push would be
-  /// refused on every drain, and the row would stay a session to resume. A
-  /// row edited while the push was out is left pending for the next drain.
-  Future<void> _orKeepFinished(
-    ApiClient api,
-    StoredGymWorkout stored,
-    Future<void> Function() push,
-  ) async {
-    try {
-      await push();
-    } on PostgrestException catch (e) {
-      if (e.code != kGymDraftOverFinishedCode) rethrow;
-      if (!await _takeAccountCopy(api, stored)) rethrow;
-    }
-  }
-
   static Map<String, dynamic>? _metadataOf(StoredGymWorkout stored) {
     final m = stored.row['metadata'];
     return m is Map ? Map<String, dynamic>.from(m) : null;
   }
 
+  /// Send [stored] over the version it was made on. When the account holds
+  /// another, made on another device, only this phone's changes are laid over
+  /// it and that is sent, itself checked the same way (decisions § 3420).
   @override
   Future<void> pushUpdate(ApiClient api, StoredGymWorkout stored) =>
-      _orKeepFinished(
-        api,
-        stored,
-        () => api.updateGymWorkout(
-          stored.id,
-          title: stored.row['title'] as String?,
-          durationS: (stored.row['duration_s'] as num?)?.toInt(),
-          notes: stored.row['notes'] as String?,
-          isPublic: (stored.row['is_public'] as bool?) ?? false,
-          lastModifiedAt: stored.lastModifiedAt,
-          metadata: _metadataOf(stored),
-          sets: _mapsToSets(stored.sets),
-        ),
-      );
+      _pushEdit(api, stored, stored.notice);
 
-  @override
-  Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async =>
-      noteDeleteAnswer(
+  Future<void> _pushEdit(
+    ApiClient api,
+    StoredGymWorkout stored,
+    GymWorkoutNotice? notice,
+  ) async {
+    final base = stored.base;
+    var seen = base;
+    var next = stored.copy;
+    for (var tries = 0; tries < 4; tries++) {
+      final answer = await api.saveGymWorkoutEdit(
         stored.id,
-        await sendDelete(
-          api,
-          DeletedItemKind.gymWorkout,
-          stored.id,
-          promise: deletePromiseOf(stored.id),
-          permanently: () => api.deleteGymWorkout(stored.id),
-        ),
+        seen: seen,
+        patch: seen == null ? const {} : gymWorkoutPatch(seen, next),
+        sets: seen == null || sameGymSets(seen.sets, next.sets)
+            ? null
+            : next.sets,
       );
+      final held = answer.copy;
+      switch (answer.status) {
+        case GymWorkoutSaveStatus.saved:
+          return _settle(stored, held!, notice);
+        case GymWorkoutSaveStatus.changed:
+          final merged = _over(base, stored, held!);
+          seen = held;
+          next = merged.copy;
+          if (merged.keptBoth) notice = GymWorkoutNotice.keptBoth;
+          if (_sameContent(held, next)) return _settle(stored, held, notice);
+        case GymWorkoutSaveStatus.gone:
+          if (base != null && _nothingToKeep(base, stored.copy)) {
+            return dropIfUnchanged(stored);
+          }
+          notice = GymWorkoutNotice.broughtBack;
+          if (await api.restoreTrashedGymWorkout(stored.id)) {
+            seen = null;
+            continue;
+          }
+          final made = await _create(api, stored);
+          return _settle(
+            stored,
+            GymWorkoutCopy(
+              row: made.toJson(),
+              sets: stored.sets,
+              version: made.toJson()['last_modified_at'] as String?,
+            ),
+            notice,
+          );
+      }
+    }
+    throw StateError('gym workout ${stored.id} keeps changing');
+  }
 
-  static List<Map<String, dynamic>> _setsToMaps(List<GymSetInput> sets) => [
+  /// [stored]'s edit laid over the account's version [held]. An edit with no
+  /// record of its start keeps the sets of both only when the account's version
+  /// is the later one; an earlier one is most likely what it was made on.
+  static GymMerge _over(
+    GymWorkoutCopy? base,
+    StoredGymWorkout stored,
+    GymWorkoutCopy held,
+  ) {
+    final at = parseServerTimestamp(held.version);
+    if (base == null &&
+        !(at != null && at.isAfter(stored.lastModifiedAt)) &&
+        !(isOpenGymSession(stored.row['metadata']) &&
+            !isOpenGymSession(held.row['metadata']))) {
+      return (copy: stored.copy, keptBoth: false);
+    }
+    return mergeGymWorkout(base: base, local: stored.copy, server: held);
+  }
+
+  /// An edit that does not bring back a workout deleted elsewhere: only who
+  /// may see it changed, or it is a session left open, saving itself with no
+  /// set logged since.
+  static bool _nothingToKeep(GymWorkoutCopy base, GymWorkoutCopy now) =>
+      sameGymSets(base.sets, now.sets) &&
+      (isOpenGymSession(now.row['metadata']) ||
+          gymWorkoutPatch(base, now).keys.every((k) => k == 'is_public'));
+
+  /// [sent] is on the account as [held]. An edit made while it was out is now
+  /// one made on [held].
+  Future<void> _settle(
+    StoredGymWorkout sent,
+    GymWorkoutCopy held,
+    GymWorkoutNotice? notice,
+  ) async {
+    await changeRow(sent.id, (existing) {
+      if (existing == null || existing.isTombstone) return null;
+      final synced = StoredGymWorkout(
+        row: held.row,
+        sets: held.sets,
+        syncState: SyncState.synced,
+        notice: notice,
+        lastModifiedAt: storedClockOrEpoch(held.version),
+      );
+      if (identical(existing, sent)) return synced;
+      final merged = mergeGymWorkout(
+          base: sent.copy, local: existing.copy, server: held);
+      if (_sameContent(held, merged.copy)) return synced;
+      return StoredGymWorkout(
+        row: {
+          ...held.row,
+          ...merged.copy.row,
+          'last_modified_at': existing.lastModifiedAt.toIso8601String(),
+        },
+        sets: merged.copy.sets,
+        syncState: SyncState.pendingUpdate,
+        base: held,
+        notice: merged.keptBoth ? GymWorkoutNotice.keptBoth : notice,
+        lastModifiedAt: existing.lastModifiedAt,
+      );
+    });
+  }
+
+  /// Discarding a session that was finished on another device leaves the
+  /// finished workout: what the runner threw away was the unfinished copy.
+  @override
+  Future<void> pushDelete(ApiClient api, StoredGymWorkout stored) async {
+    if (isOpenGymSession(stored.row['metadata'])) {
+      final held =
+          (await api.saveGymWorkoutEdit(stored.id, seen: null)).copy;
+      if (held != null && !isOpenGymSession(held.row['metadata'])) {
+        await changeRow(
+          stored.id,
+          (existing) => identical(existing, stored)
+              ? StoredGymWorkout(
+                  row: held.row,
+                  sets: held.sets,
+                  syncState: SyncState.synced,
+                  lastModifiedAt: storedClockOrEpoch(held.version),
+                )
+              : null,
+        );
+        return;
+      }
+    }
+    noteDeleteAnswer(
+      stored.id,
+      await sendDelete(
+        api,
+        DeletedItemKind.gymWorkout,
+        stored.id,
+        promise: deletePromiseOf(stored.id),
+        permanently: () => api.deleteGymWorkout(stored.id),
+      ),
+    );
+  }
+
+  static List<Map<String, dynamic>> gymSetMaps(List<GymSetInput> sets) => [
         for (final s in sets)
           <String, dynamic>{
             'exercise_name': s.exerciseName,

@@ -116,8 +116,21 @@
 	// catalogue, so an index into it means nothing to `integrations`.
 	let confirmingDisconnect = $state<string | null>(null);
 
+	// `accountsKnown` is false until a read answers: a card drawn before then
+	// would offer Connect on an account that is already connected.
+	let accountsKnown = $state(false);
+	let accountsError = $state<string | null>(null);
+
 	async function refreshIntegrations() {
-		const saved = await fetchIntegrations();
+		let saved: Awaited<ReturnType<typeof fetchIntegrations>>;
+		try {
+			saved = await fetchIntegrations();
+		} catch (e) {
+			accountsError = errorCopy(e, m, 'settings/integrations: accountsError');
+			return;
+		}
+		accountsError = null;
+		accountsKnown = true;
 		for (const ui of integrations) {
 			const match = saved.find((s) => s.provider === ui.provider);
 			ui.connected = Boolean(match);
@@ -297,6 +310,7 @@
 	let garminError = $state('');
 	let garminHeartRateDropped = $state(0);
 	let garminTrashed = $state(0);
+	let garminNearDeleted = $state(0);
 	let garminMaps = $state<MapReport | null>(null);
 	let garminFailures = $state<ImportFailureLog | null>(null);
 	let garminFileInput: HTMLInputElement | null = $state(null);
@@ -314,6 +328,7 @@
 		garminMaps = null;
 		garminHeartRateDropped = 0;
 		garminTrashed = 0;
+		garminNearDeleted = 0;
 		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), ...newMapReport(), currentName: m('settingsIntegrations.readingFile') };
 		window.addEventListener('beforeunload', beforeUnloadGuard);
 		try {
@@ -328,6 +343,7 @@
 			);
 			garminHeartRateDropped = result.heartRateDropped ?? 0;
 			garminTrashed = result.trashed ?? 0;
+			garminNearDeleted = result.nearDeleted ?? 0;
 			if (result.filledMaps + result.missingMaps.items.length + result.tooLargeMaps.items.length > 0) {
 				garminMaps = result;
 			}
@@ -500,12 +516,28 @@
 			{/if}
 		</section>
 
-		{#if offersConnection && connectedProviders.length === 0}
+		{#if accountsError !== null}
+			<EmptyState
+				icon="cloud_off"
+				tone="danger"
+				title={m('settingsIntegrations.loadFailed')}
+				text={accountsError}
+				role="alert"
+				data-testid="integrations-load-error"
+			>
+				{#snippet actions()}
+					<button class="btn btn-primary" type="button" onclick={handsFocus(refreshIntegrations, ['[data-testid="integrations-load-error"] button', '.integration-card button', '#main-content h1'])}>
+						{m('settingsIntegrations.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
+		{/if}
+		{#if accountsKnown && offersConnection && connectedProviders.length === 0}
 			<div class="integrations-empty">
 				<EmptyState icon="link" title={m('settingsIntegrations.emptyTitle')} text={m('settingsIntegrations.emptyText')} />
 			</div>
 		{/if}
-		{#if visibleConnect.length > 0}
+		{#if accountsKnown && visibleConnect.length > 0}
 		<section class="provider-section">
 			<SectionHeader id={settingRowId('settingsIntegrations.availableHeading')} label={m('settingsIntegrations.availableHeading')} class="integrations-section-head" />
 			<div class="integration-list">
@@ -672,6 +704,11 @@
 				/>
 			{/if}
 			<RunsInTrashNote count={garminTrashed} />
+			{#if garminNearDeleted > 0}
+				<p role="status" data-testid="garmin-near-deleted">
+					{m('settingsIntegrations.garminNearDeleted', { count: garminNearDeleted })}
+				</p>
+			{/if}
 			{#if garminMaps}
 				<div class="garmin-maps" role="status" data-testid="garmin-import-maps">
 					{#if garminMaps.filledMaps > 0}

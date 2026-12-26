@@ -158,6 +158,8 @@
   "importRestoreWarnProfile": "O perfil e as definições não foram restaurados: {error}",
   "importRestoreWarnRunNoId": "A corrida n.º {index} da cópia de segurança não tem ID e foi ignorada.",
   "importRestoreWarnRouteNoId": "O percurso n.º {index} da cópia de segurança não tem ID e foi ignorado.",
+  "importRestoreWarnRunUnusableId": "A corrida n.º {index} da cópia de segurança tem um ID que esta app não pode usar e foi ignorada.",
+  "importRestoreWarnRouteUnusableId": "O percurso n.º {index} da cópia de segurança tem um ID que esta app não pode usar e foi ignorado.",
   "importRestoreWarnRunPresent": "A corrida {id} já está neste dispositivo e foi ignorada.",
   "importRestoreWarnTrack": "O trajeto GPS da corrida {id} não foi restaurado: {error}",
   "importRestoreWarnHeartRate": "Os dados de frequência cardíaca da corrida {id} não foram restaurados: {error}",
@@ -1664,7 +1666,7 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
-  "profileNotifStravaRunRemoved": "Eliminou uma corrida no Strava, por isso também foi removida daqui. Será apagada definitivamente no prazo de 2 dias",
+  "profileNotifStravaRunRemoved": "Eliminou uma corrida no Strava, por isso também foi removida daqui. Será apagada definitivamente no prazo de 2 dias, mesmo que a restaure",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
@@ -2530,6 +2532,7 @@
   "recentlyDeletedKindRun": "Corrida",
   "recentlyDeletedOn": "Eliminado em {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Resta menos de um dia} one{Resta {days} dia} other{Restam {days} dias}}",
+  "recentlyDeletedGoneOnStrava": "Esta corrida foi eliminada no Strava, por isso será apagada definitivamente no prazo de 2 dias, mesmo que a restaure.",
   "recentlyDeletedRestore": "Restaurar",
   "recentlyDeletedRestoring": "A restaurar…",
   "recentlyDeletedRestoreLabel": "Restaurar {name}",
@@ -4355,6 +4358,11 @@
   "gymSessionLeaveSaveFailed": "Não foi possível guardar o seu rascunho — ainda está aqui, por isso nada se perdeu. Tente novamente ou descarte a sessão de propósito.",
   "gymSessionLeaveTitle": "Sair da sessão?",
   "gymSessionLeaveBody": "As suas séries registadas ficam guardadas como rascunho — pode retomar a sessão no separador Ginásio ou descartá-la.",
+  "gymSessionFinishedElsewhere": "Terminou este treino noutro dispositivo. As séries que registar aqui são adicionadas a ele.",
+  "gymSessionFinishedElsewhereLeaveBody": "As séries que registou aqui são adicionadas ao treino que terminou noutro dispositivo.",
+  "gymSessionLeaveFinished": "Sair",
+  "gymKeptBoth": "Este treino também foi alterado noutro dispositivo. Guardámos as séries de ambos; veja se há alguma repetida.",
+  "gymBroughtBack": "Este treino foi eliminado noutro dispositivo. Mantivemo-lo porque o alterou aqui.",
   "gymSessionLeaveDraft": "Sair — manter o rascunho",
   "gymSessionKeepGoing": "Continuar a treinar",
   "gymDraftTitle": "Sessão em curso",
@@ -7375,6 +7383,7 @@
   "courseClaimAdded": "{course}: o seu tempo está na classificação.",
   "courseClaimAddedOffBoard": "Adicionado, mas o seu tempo em {course} não conta para a classificação.",
   "courseClaimNotOnBoard": "Fora da classificação",
+  "courseClaimPrivateNote": "Este tempo só é visível para si. Não conta para o seu melhor tempo, parques concluídos ou conquistas até o adicionar à classificação.",
   "courseClaimChecking": "O seu tempo está a ser verificado para a classificação. Pode demorar alguns minutos.",
   "courseClaimCheckedAfterUpload": "O seu tempo será verificado para a classificação quando esta corrida tiver sido enviada.",
   "courseClaimFailed": "Não foi possível adicionar o seu tempo à classificação. Tente novamente.",

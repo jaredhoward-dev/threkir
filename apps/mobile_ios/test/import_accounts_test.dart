@@ -404,6 +404,24 @@ void main() {
       expect(store.pendingRemoteDeletesForUser(_alice), {_shared});
     });
 
+    test('another account asked for its own copy to go: this one stays',
+        () async {
+      final store = await phone('a');
+      await store.saveImportedRuns([activity(null)]);
+      await store.markPendingRemoteDelete(_shared, ownerUserId: _alice);
+      await signIn(_ben);
+      await store.adoptQueuedImports(_ben, await store.loadQueuedImports(10),
+          notOnAccount: {_shared});
+      expect(store.pendingRemoteDeletesForUser(_alice), {_shared});
+      expect(store.pendingRemoteDeletesForUser(_ben), isEmpty);
+      final api = await signIn(_alice);
+      for (final id in store.pendingRemoteDeletesForUser(_alice)) {
+        await sendRunDelete(api, store, id);
+      }
+      user = _ben;
+      expect((await phone('a')).knownIds, {bens});
+    });
+
     test('another account\'s, unsent: it is left alone', () async {
       await signIn(_alice);
       final store = await phone('a');
@@ -766,6 +784,18 @@ void main() {
         expect((await phone('coach')).hasRun(_shared), isTrue);
       });
     }
+
+    test('one whose heart rate waits here', () async {
+      server.rows[_shared] = row(_shared, _alice);
+      server.readable.add(_shared);
+      final api = await signIn(_ben);
+      final store = await phone('coach');
+      await store.saveManyFromRemote([activity(null, older: true)]);
+      await store.keepImportedHeartRate(_shared, Uint8List.fromList([1, 2]));
+      await cleanUp(api, store);
+      expect((await phone('coach')).hasRun(_shared), isTrue);
+      expect(await store.readImportedHeartRate(_shared), isNotNull);
+    });
 
     test('an athlete\'s run pulled by an older build still goes', () async {
       server.rows[_shared] = row(_shared, _alice);

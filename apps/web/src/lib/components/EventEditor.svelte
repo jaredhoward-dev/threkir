@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount, untrack } from 'svelte';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { formatISO } from '#lib/training/training.ts';
@@ -59,6 +60,7 @@
 	import { paceSecPerKmHundredths, paceSecPerUnit } from '#lib/format/pace_format.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { Route, RecurrenceFreq, Weekday, EventCategory, RefundPolicy, Event as ClubEvent } from '#lib/types.ts';
 	import type { RouteListItem } from '#lib/routes/route_list_columns.ts';
@@ -189,6 +191,7 @@
 	// series-level pricing; the per-instance override is schema-supported
 	// but not surfaced here.
 	let chargesEnabled = $state(false);
+	let payoutFailed = $state(false);
 	let charge = $state(false);
 	let priceMajor = $state<number | null>(null);
 	let currency = $state('usd');
@@ -338,12 +341,10 @@
 		}
 	}
 
-	onMount(async () => {
-		await loadPickerRoutes();
-		// Pricing + session-plan controls are create-only (edit hides them, each
-		// has its own instance-aware write path on the event page).
-		if (!existing) {
+	async function loadPayoutAccount() {
+		try {
 			const acct = await fetchPayoutAccount();
+			payoutFailed = false;
 			chargesEnabled = acct?.charges_enabled ?? false;
 			if (acct?.default_currency) {
 				const seeded = acct.default_currency;
@@ -351,6 +352,18 @@
 					currency = seeded;
 				});
 			}
+		} catch (e) {
+			console.warn('payout account read failed', e);
+			payoutFailed = true;
+		}
+	}
+
+	onMount(async () => {
+		await loadPickerRoutes();
+		// Pricing + session-plan controls are create-only (edit hides them, each
+		// has its own instance-aware write path on the event page).
+		if (!existing) {
+			await loadPayoutAccount();
 			try {
 				sessionPlans = await fetchSessionPlans();
 			} catch (e) {
@@ -968,7 +981,7 @@
 			{#if routesLoadFailed}
 				<div class="routes-error" role="alert" data-testid="event-routes-load-error">
 					<span>{m('eventEditor.routesLoadFailed')}</span>
-					<button class="btn-secondary btn-sm" type="button" onclick={retryPickerRoutes} disabled={routesRetrying}>
+					<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(retryPickerRoutes, '[data-testid="event-route-select"]')} aria-disabled={routesRetrying}>
 						{m('eventEditor.routesRetry')}
 					</button>
 				</div>
@@ -1052,7 +1065,7 @@
 									type="button"
 									class="course-icon"
 									aria-label={m('eventEditor.removeCourse', { name: c.name || m('eventEditor.courseDefaultName') })}
-									onclick={() => removeCourse(i)}
+									onclick={handsFocusToNext(() => removeCourse(i), '[data-testid="event-remove-course"]', '[data-testid="event-add-course"]')}
 									data-testid="event-remove-course"
 								>
 									<span class="material-symbols" aria-hidden="true">delete</span>
@@ -1256,7 +1269,12 @@
 			<span>{m('eventEditor.chargeToggle')}</span>
 		</label>
 		<p class="charge-explainer" id="event-charge-hint">{m('eventEditor.chargeHint')}</p>
-		{#if !chargesEnabled}
+		{#if payoutFailed}
+			<p class="charge-explainer" role="alert" data-testid="charge-payout-error">
+				{m('payouts.accountLoadFailed')}
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadPayoutAccount, ['[data-testid="charge-payout-error"] button', '[data-testid="charge-toggle"]:not(:disabled)', '[data-testid="charge-needs-payout"] a'])}>{m('payouts.earningsRetry')}</button>
+			</p>
+		{:else if !chargesEnabled}
 			<p class="charge-explainer" data-testid="charge-needs-payout">
 				{m('eventEditor.chargeNeedsPayout')}
 				<a href="/settings/payouts">{m('eventEditor.chargeSetupLink')}</a>
@@ -1322,7 +1340,7 @@
 		{#if oncancel}
 			<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>{m('eventEditor.cancel')}</button>
 		{/if}
-		<button type="submit" class="btn btn-primary" disabled={!title.trim() || busy}>
+		<button type="submit" class="btn btn-primary" disabled={!title.trim()} aria-disabled={busy}>
 			{#if existing}
 				{busy ? m('eventEditor.saving') : m('eventEditor.saveChanges')}
 			{:else}
@@ -1340,7 +1358,7 @@
 	danger
 	onconfirm={() => {
 		showCategoryWarn = false;
-		void persist();
+		return persist();
 	}}
 	oncancel={() => (showCategoryWarn = false)}
 />

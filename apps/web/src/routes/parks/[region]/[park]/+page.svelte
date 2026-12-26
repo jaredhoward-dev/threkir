@@ -19,7 +19,7 @@
 		type ParkCourseRecord,
 	} from '#lib/core/data.ts';
 	import { courseEnds, courseOffersWayfinding, regionCodeFromSlug, regionName } from '#lib/parks/park_courses.ts';
-	import { parkCourseLineColour } from '#lib/parks/park_course_colours.ts';
+	import { courseSwatchEdge, parkCourseLineColour } from '#lib/parks/park_course_colours.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	import { basemapIsDarkFromEnv } from '#lib/routes/map-style.svelte.ts';
@@ -452,7 +452,7 @@
 							bind:offsetHeight={previewHeight}
 						>
 							<div class="preview-head">
-								<span class="preview-strip" style:background={colourOf.get(selected.id)} aria-hidden="true"></span>
+								<span class="preview-strip" style:background={colourOf.get(selected.id)} style:box-shadow={courseSwatchEdge(darkBasemap)} aria-hidden="true"></span>
 								<!-- The name opens the course: no third button for it (issue #1631 rule 4). -->
 								<a
 									class="preview-title-link"
@@ -578,7 +578,7 @@
 									testid="park-course-card"
 								>
 									{#snippet leading()}
-										<span class="strip" style:background={colourOf.get(course.id)} aria-hidden="true"></span>
+										<span class="strip" style:background={colourOf.get(course.id)} style:box-shadow={courseSwatchEdge(darkBasemap)} aria-hidden="true"></span>
 									{/snippet}
 									{#snippet meta()}
 										<span class="stats" data-testid="park-course-stats">

@@ -158,6 +158,8 @@
   "importRestoreWarnProfile": "プロフィールと設定は復元されませんでした：{error}",
   "importRestoreWarnRunNoId": "バックアップ内のラン #{index} にはIDがないため、スキップしました。",
   "importRestoreWarnRouteNoId": "バックアップ内のルート #{index} にはIDがないため、スキップしました。",
+  "importRestoreWarnRunUnusableId": "バックアップ内のラン #{index} のIDはこのアプリで使えないため、スキップしました。",
+  "importRestoreWarnRouteUnusableId": "バックアップ内のルート #{index} のIDはこのアプリで使えないため、スキップしました。",
   "importRestoreWarnRunPresent": "ラン {id} はすでにこのデバイスにあるため、スキップしました。",
   "importRestoreWarnTrack": "ラン {id} のGPSトラックは復元されませんでした：{error}",
   "importRestoreWarnHeartRate": "ラン {id} の心拍データは復元されませんでした：{error}",
@@ -1664,7 +1666,7 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
-  "profileNotifStravaRunRemoved": "Stravaでランを削除したため、ここからも削除されました。2日以内に完全に消去されます",
+  "profileNotifStravaRunRemoved": "Stravaでランを削除したため、ここからも削除されました。復元しても、2日以内に完全に消去されます",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
@@ -2530,6 +2532,7 @@
   "recentlyDeletedKindRun": "ラン",
   "recentlyDeletedOn": "{date} に削除",
   "recentlyDeletedDaysLeft": "{days, plural, =0{残り1日未満} other{残り{days}日}}",
+  "recentlyDeletedGoneOnStrava": "Stravaで削除されたため、復元しても2日以内に完全に消去されます。",
   "recentlyDeletedRestore": "元に戻す",
   "recentlyDeletedRestoring": "元に戻しています…",
   "recentlyDeletedRestoreLabel": "{name} を元に戻す",
@@ -4355,6 +4358,11 @@
   "gymSessionLeaveSaveFailed": "下書きを保存できませんでした。まだこの画面にいるので、内容は失われていません。再試行するか、意図的にセッションを破棄してください。",
   "gymSessionLeaveTitle": "セッションを中断しますか？",
   "gymSessionLeaveBody": "記録済みのセットは下書きとして保存されます。ジムタブからセッションを再開するか、破棄できます。",
+  "gymSessionFinishedElsewhere": "このワークアウトは別の端末で終了しています。ここで記録したセットはそのワークアウトに追加されます。",
+  "gymSessionFinishedElsewhereLeaveBody": "ここで記録したセットは、別の端末で終了したワークアウトに追加されます。",
+  "gymSessionLeaveFinished": "終了する",
+  "gymKeptBoth": "このワークアウトは別の端末でも変更されました。両方のセットを残したので、重複がないか確認してください。",
+  "gymBroughtBack": "このワークアウトは別の端末で削除されましたが、ここで変更されていたため残しました。",
   "gymSessionLeaveDraft": "中断して下書きを保存",
   "gymSessionKeepGoing": "続ける",
   "gymDraftTitle": "進行中のワークアウト",
@@ -7375,6 +7383,7 @@
   "courseClaimAdded": "{course}：タイムがランキングに載りました。",
   "courseClaimAddedOffBoard": "追加しましたが、{course}のタイムはランキングの対象外です。",
   "courseClaimNotOnBoard": "ランキング未掲載",
+  "courseClaimPrivateNote": "このタイムはあなたにしか表示されません。ランキングに追加するまで、ベストタイム、完走した公園、実績には反映されません。",
   "courseClaimChecking": "タイムをランキング用に確認しています。数分かかることがあります。",
   "courseClaimCheckedAfterUpload": "このランのアップロードが済むと、タイムがランキング用に確認されます。",
   "courseClaimFailed": "タイムをランキングに追加できませんでした。もう一度お試しください。",

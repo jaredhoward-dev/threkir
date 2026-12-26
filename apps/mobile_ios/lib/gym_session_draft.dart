@@ -74,6 +74,7 @@ int gymDraftLoggedCount(Object? metadata) {
 Future<void> saveGymDraftAsIs(LocalGymStore store, StoredGymWorkout draft) =>
     store.updateLocal(
       draft.id,
+      from: store.editStart(draft.copy),
       metadata: {...(draft.row['metadata'] as Map? ?? const {})}
         ..remove(MetadataKeys.gymSessionDraft),
     );

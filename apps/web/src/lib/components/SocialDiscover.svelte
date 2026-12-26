@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
@@ -374,7 +375,7 @@
 		<div class="discover-error" role="alert" data-testid="discover-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<span>{m('discover.searchFailed')}</span>
-			<button type="button" class="btn btn-outline" onclick={run} data-testid="discover-retry">
+			<button type="button" class="btn btn-outline" onclick={handsFocus(run, ['[data-testid="discover-retry"]', '[data-testid="discover-results"]', '#main-content h1'])} data-testid="discover-retry">
 				{m('discover.retry')}
 			</button>
 		</div>

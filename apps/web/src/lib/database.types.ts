@@ -1824,6 +1824,7 @@ export type Database = {
           instance_start: string
           paid_at: string | null
           platform_fee_cents: number
+          refund_attempt: number
           refund_initiated_at: string | null
           refund_owed_at: string | null
           refunded_at: string | null
@@ -1843,6 +1844,7 @@ export type Database = {
           instance_start: string
           paid_at?: string | null
           platform_fee_cents?: number
+          refund_attempt?: number
           refund_initiated_at?: string | null
           refund_owed_at?: string | null
           refunded_at?: string | null
@@ -1862,6 +1864,7 @@ export type Database = {
           instance_start?: string
           paid_at?: string | null
           platform_fee_cents?: number
+          refund_attempt?: number
           refund_initiated_at?: string | null
           refund_owed_at?: string | null
           refunded_at?: string | null
@@ -8546,6 +8549,10 @@ export type Database = {
           value_num: number
         }[]
       }
+      add_sets_to_trashed_gym_workout: {
+        Args: { p_id: string; p_sets: Json }
+        Returns: string
+      }
       adjust_water_intake: {
         Args: { p_day: string; p_delta_ml: number; p_request_id: string }
         Returns: number
@@ -9590,6 +9597,13 @@ export type Database = {
           run_id: string
         }[]
       }
+      export_job_counts: {
+        Args: { p_user_id: string }
+        Returns: {
+          count: number
+          kind: string
+        }[]
+      }
       export_retention_overrun: { Args: { p_grace?: string }; Returns: Json }
       fetch_checkpoint_crossings_for_organiser: {
         Args: { p_event_id: string; p_instance_start: string }
@@ -10323,6 +10337,7 @@ export type Database = {
         Returns: {
           deleted_at: string
           expires_at: string
+          gone_on_strava: boolean
           item_date: string
           item_id: string
           item_kind: string
@@ -11524,6 +11539,14 @@ export type Database = {
         }
         Returns: string
       }
+      report_strava_deletion: {
+        Args: {
+          p_activity_id: number
+          p_athlete_id: number
+          p_event_time: number
+        }
+        Returns: undefined
+      }
       request_distance_recompute: {
         Args: { p_run_id: string }
         Returns: undefined
@@ -11574,6 +11597,7 @@ export type Database = {
         Args: { p_id: string; p_kind: string }
         Returns: string
       }
+      restore_gym_workout_row: { Args: { p_row: Json }; Returns: boolean }
       resume_training_plan: {
         Args: {
           p_from_week_index?: number
@@ -11874,6 +11898,16 @@ export type Database = {
           last_modified_at: string
           status: string
         }[]
+      }
+      save_gym_workout_edit: {
+        Args: {
+          p_expected_last_modified_at: string
+          p_expected_sets: Json
+          p_id: string
+          p_patch: Json
+          p_sets: Json
+        }
+        Returns: Json
       }
       save_session_plan: {
         Args: { p_expected_updated_at: string; p_id: string; payload: Json }

@@ -9,7 +9,7 @@
 		fetchGymRoutineDetail,
 		fetchGymSessionDraft,
 		fetchGymWorkoutWithSets,
-		updateGymWorkout,
+		closeGymDraft,
 		fetchExerciseSetHistoryBatch,
 		type GymRoutineDetail,
 		type GymWorkout,
@@ -22,7 +22,6 @@
 		draftLoggedCount,
 		draftSteps,
 		routineChangedSince,
-		stripSessionDraft,
 	} from '#lib/gym/gym_session_draft.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { normaliseExerciseName } from '#lib/gym/gym_prs.ts';
@@ -119,9 +118,7 @@
 		if (!outdatedDraft || savingDraft) return;
 		savingDraft = true;
 		try {
-			await updateGymWorkout(outdatedDraft.id, {
-				metadata: stripSessionDraft(outdatedDraft.metadata),
-			});
+			await closeGymDraft(outdatedDraft);
 			await goto(`/gym/${outdatedDraft.id}`);
 		} catch (e) {
 			console.error('gym draft save-as-is failed', e);

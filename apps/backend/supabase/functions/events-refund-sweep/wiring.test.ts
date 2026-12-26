@@ -25,7 +25,7 @@ Deno.test('gates in order: cron bearer, then Stripe, then the worklist, then ref
     forbidden: SRC.indexOf("{ error: 'forbidden' }, { status: 403 }"),
     stripe: SRC.indexOf("{ error: 'stripe_not_configured' }, { status: 503 }"),
     read: SRC.indexOf(".rpc('event_orders_owed_refund'"),
-    refund: SRC.indexOf('refundOrder(createRefund, service, order)'),
+    refund: SRC.indexOf('refundOrder(refunds, service, order)'),
   };
   for (const [name, i] of Object.entries(at)) assert(i >= 0, `${name} not found in the handler`);
   assert(at.notConfigured < at.forbidden, 'an unconfigured secret answers 503 before any compare');
@@ -42,8 +42,8 @@ Deno.test('the rate limit is spent only on a wrong bearer, behind the compare', 
 });
 
 Deno.test('the sweep refunds through the shared refundOrder over the one transport', () => {
-  assert(/const createRefund = deps\.transport\(stripeSecretKey\);/.test(SRC));
-  assert(/transport: stripeRestRefundCreator,/.test(INDEX), 'index.ts must inject the tier\'s one transport');
+  assert(/const refunds = deps\.transport\(stripeSecretKey\);/.test(SRC));
+  assert(/transport: stripeRestRefunds,/.test(INDEX), 'index.ts must inject the tier\'s one transport');
   assert(/from '\.\.\/events-cancel\/refund\.ts'/.test(SRC));
   // Nothing of its own: no params, no key, no endpoint, no SDK.
   for (const own of ['buildRefundParams(', 'refundIdempotencyKey(', 'idempotencyKey', 'api.stripe.com', '_shared/stripe.ts']) {

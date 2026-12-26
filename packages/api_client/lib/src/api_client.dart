@@ -177,6 +177,10 @@ enum TrashMove {
   changed,
 }
 
+/// How [ApiClient.saveGymWorkoutEdit] ended. `changed` and `gone` wrote
+/// nothing: the workout is not the version named, or is not there.
+enum GymWorkoutSaveStatus { saved, changed, gone }
+
 /// [ApiClient.createGymWorkout] saved nothing: the workout is in Recently
 /// deleted.
 class GymWorkoutInTrashException implements Exception {
@@ -1077,6 +1081,34 @@ class ApiClient {
     }
   }
 
+  /// A ticket the phone keeps while a deletion is unanswered, so it can ask
+  /// [accountIsGoneByTicket] once the session has ended (decisions § 3421).
+  /// Its own function rather than an option of `delete-account`, which an
+  /// older server would read as the deletion itself.
+  Future<String> deletionTicket() async {
+    final res = await _client.functions
+        .invoke('deletion-status', body: {'issue': true});
+    final body = res.data;
+    final ticket = body is Map ? body['ticket'] : null;
+    if (ticket is! String || ticket.isEmpty) {
+      throw Exception('deletion-status gave no ticket');
+    }
+    return ticket;
+  }
+
+  /// Whether [userId] no longer exists on the server, asked with the [ticket]
+  /// taken before its deletion and with no need of its session. The caller
+  /// erases the phone's copy on true, so only the server's own `gone: true` is
+  /// one. Throws on anything that is not an answer.
+  Future<bool> accountIsGoneByTicket(String userId, String ticket) async {
+    final res = await _client.functions.invoke('deletion-status',
+        body: {'user_id': userId, 'ticket': ticket});
+    final body = res.data;
+    final gone = res.status == 200 && body is Map ? body['gone'] : null;
+    if (gone is! bool) throw Exception('deletion-status gave no answer');
+    return gone;
+  }
+
   // -- Safety contacts (decisions §131) --
   //
   // Mirrors the web `apps/web/src/lib/core/data.ts` safety-contact functions.
@@ -1691,10 +1723,15 @@ class ApiClient {
     if (exported.isEmpty) {
       return (stored: const <String, _StoredRun>{}, inTrash: const <String>{});
     }
+    // A Strava file this app wrote names a run a backup may have brought here,
+    // under the copy's id (decisions § 3417).
+    final copies = {
+      for (final id in exported.values.nonNulls) id: restoredCopyId(userId, id),
+    };
     final trashed = await trashedRunIds();
     final rows = {
       for (final row in await readChunked<Map<String, dynamic>>(
-        {...exported.keys, ...exported.values.nonNulls}.toList(),
+        {...exported.keys, ...copies.keys, ...copies.values}.toList(),
         (chunk) async => _client
             .from(RunRow.table)
             .select(_storedRunColumns)
@@ -1719,10 +1756,12 @@ class ApiClient {
       } else if (trashed.contains(id)) {
         // One edited here is sent, skipped, and parked for the runner.
         if (!edited.contains(id)) inTrash.add(id);
-      } else if (trashed.contains(original) && !asked.contains(id)) {
-        inTrash.add(id);
-      } else if (rows[original] case final first?) {
+      } else if (rows[original] ?? rows[copies[original]] case final first?) {
         stored[id] = first;
+      } else if ((trashed.contains(original) ||
+              trashed.contains(copies[original])) &&
+          !asked.contains(id)) {
+        inTrash.add(id);
       }
     }
     return (stored: stored, inTrash: inTrash);
@@ -3694,12 +3733,10 @@ class ApiClient {
   }
 
   Future<void> upsertGymWorkoutRowRaw(Map<String, dynamic> row) async {
-    final saved = await _client
-        .from(GymWorkoutRow.table)
-        .upsert(row)
-        .select(GymWorkoutRow.colId);
+    final stored =
+        await _client.rpc('restore_gym_workout_row', params: {'p_row': row});
     // Skipped: it is in Recently deleted.
-    if (saved.isEmpty) throw StateError('gym workout not saved');
+    if (stored != true) throw StateError('gym workout not saved');
   }
 
   Future<void> upsertGymSetRowsRaw(List<Map<String, dynamic>> rows) async {
@@ -4041,7 +4078,8 @@ class ApiClient {
   /// Throws [RouteAlreadySavedException] when the caller already owns a row
   /// with this id, which is what a push whose answer was lost looks like on
   /// the next try, and what restoring a backup over a saved route looks like.
-  /// The row is left as it is: [updateRouteFields] is the edit.
+  /// The row is left as it is: [updateRouteFields] is the edit. Throws
+  /// [RouteIdTakenException] when the row with this id is another account's.
   Future<void> saveRoute(Route route) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
@@ -4051,7 +4089,7 @@ class ApiClient {
     } on PostgrestException catch (e) {
       if (e.code != '23505') rethrow;
       final owners = await fetchRouteOwners([route.id]);
-      if (owners[route.id] != userId) rethrow;
+      if (owners[route.id] != userId) throw RouteIdTakenException(route.id);
       throw RouteAlreadySavedException(route.id);
     }
   }
@@ -11008,14 +11046,6 @@ class ApiClient {
     return workout;
   }
 
-  /// Replace a workout's sets wholesale (delete + re-insert in order). The
-  /// composer always edits the full set list, so a replace is simpler and
-  /// less bug-prone than diffing individual rows.
-  Future<void> _replaceGymSets(String workoutId, List<GymSetInput> sets) async {
-    await _client.from(GymSetRow.table).delete().eq(GymSetRow.colWorkoutId, workoutId);
-    await _insertGymSets(workoutId, sets);
-  }
-
   Future<void> _insertGymSets(String workoutId, List<GymSetInput> sets) async {
     if (sets.isEmpty) return;
     await _client.from(GymSetRow.table).insert([
@@ -11035,29 +11065,48 @@ class ApiClient {
     ]);
   }
 
-  /// Patch a workout's metadata; pass [sets] to replace the set list too.
-  /// Stamps `last_modified_at` (client-controlled, for newer-wins sync).
-  Future<void> updateGymWorkout(
+  /// Save an edit to a workout whole or not at all, over the version it was
+  /// made on (`save_gym_workout_edit`, decisions § 3420).
+  ///
+  /// [seen] is that version, as read; null only asks for the one stored. [patch]
+  /// holds the columns to change and [sets] the whole new set list, null to
+  /// leave it. The answer's `copy` is the workout as it now stands, its row
+  /// carrying every `gym_workouts` column; null when it is gone.
+  Future<({GymWorkoutSaveStatus status, GymWorkoutCopy? copy})>
+      saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
-    final patch = <String, dynamic>{
-      GymWorkoutRow.colLastModifiedAt:
-          (lastModifiedAt ?? DateTime.now().toUtc()).toIso8601String(),
-    };
-    if (title != null) patch[GymWorkoutRow.colTitle] = title;
-    if (durationS != null) patch[GymWorkoutRow.colDurationS] = durationS;
-    if (notes != null) patch[GymWorkoutRow.colNotes] = notes;
-    if (isPublic != null) patch[GymWorkoutRow.colIsPublic] = isPublic;
-    if (metadata != null) patch[GymWorkoutRow.colMetadata] = metadata;
-    await _client.from(GymWorkoutRow.table).update(patch).eq(GymWorkoutRow.colId, id);
-    if (sets != null) await _replaceGymSets(id, sets);
+    final res = await _client.rpc('save_gym_workout_edit', params: {
+      'p_id': id,
+      'p_expected_last_modified_at': seen?.version,
+      'p_expected_sets': seen == null || sets == null
+          ? null
+          : [for (final s in seen.sets) _gymSetColumns(s)],
+      'p_patch': patch,
+      'p_sets': sets == null ? null : [for (final s in sets) _gymSetColumns(s)],
+    });
+    final answer = Map<String, dynamic>.from(res as Map);
+    final status = GymWorkoutSaveStatus.values.asNameMap()[answer['status']];
+    if (status == null) {
+      throw FormatException(
+          'save_gym_workout_edit: unknown answer ${answer['status']}');
+    }
+    if (status == GymWorkoutSaveStatus.gone) return (status: status, copy: null);
+    final row = Map<String, dynamic>.from(answer['workout'] as Map);
+    return (
+      status: status,
+      copy: GymWorkoutCopy(
+        row: row,
+        sets: [
+          for (final s in answer['sets'] as List)
+            Map<String, dynamic>.from(s as Map),
+        ],
+        version: row[GymWorkoutRow.colLastModifiedAt] as String,
+      ),
+    );
   }
 
   /// Flip a gym workout's visibility. Bidirectional (public ↔ private),
@@ -11548,6 +11597,33 @@ class ApiClient {
   /// already; false when it is not there to restore. Throws when something
   /// saved since has its place, or the server did not answer.
   Future<bool> restoreTrashedRun(String runId) => _restoreTrashed('run', runId);
+
+  static Map<String, dynamic> _gymSetColumns(Map<String, dynamic> s) => {
+        for (final c in const [
+          GymSetRow.colExerciseName,
+          GymSetRow.colReps,
+          GymSetRow.colWeightKg,
+          GymSetRow.colRpe,
+          GymSetRow.colSetType,
+          GymSetRow.colDurationS,
+          GymSetRow.colExerciseId,
+        ])
+          c: s[c],
+      };
+
+  /// Give the workout in Recently deleted those of [sets] it lacks. False when
+  /// it is not there.
+  Future<bool> addSetsToTrashedGymWorkout(
+    String id,
+    List<Map<String, dynamic>> sets,
+  ) async {
+    final answer = await _client.rpc('add_sets_to_trashed_gym_workout',
+        params: {
+          'p_id': id,
+          'p_sets': [for (final s in sets) _gymSetColumns(s)],
+        });
+    return answer == 'kept';
+  }
 
   /// [restoreTrashedRun] for a gym workout.
   Future<bool> restoreTrashedGymWorkout(String id) =>
@@ -14430,8 +14506,8 @@ class OwnedRows {
   final Set<String> foodIds;
 }
 
-/// One set in a [ApiClient.createGymWorkout] / `updateGymWorkout` call,
-/// before it has a server id or set_index (those are assigned on insert).
+/// One set in a [ApiClient.createGymWorkout] call, before it has a
+/// server id or set_index (those are assigned on insert).
 typedef GymSetInput = ({
   String exerciseName,
   int? reps,

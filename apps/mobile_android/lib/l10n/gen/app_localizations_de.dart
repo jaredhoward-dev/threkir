@@ -794,6 +794,16 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'Lauf #$index im Backup hat eine ID, die diese App nicht verwenden kann, und wurde übersprungen.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'Route #$index im Backup hat eine ID, die diese App nicht verwenden kann, und wurde übersprungen.';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'Lauf $id ist bereits auf diesem Gerät und wurde übersprungen.';
   }
@@ -6547,7 +6557,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get profileNotifStravaRunRemoved =>
-      'Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht';
+      'Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst';
 
   @override
   String get profileNotifRefundFailed =>
@@ -9831,6 +9841,10 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Der Lauf wurde auf Strava gelöscht. Er wird deshalb innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst.';
 
   @override
   String get recentlyDeletedRestore => 'Wiederherstellen';
@@ -16370,6 +16384,25 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get gymSessionLeaveBody =>
       'Deine protokollierten Sätze bleiben als Entwurf erhalten — du kannst die Einheit über den Gym-Tab fortsetzen oder sie verwerfen.';
+
+  @override
+  String get gymSessionFinishedElsewhere =>
+      'Du hast dieses Training auf einem anderen Gerät beendet. Sätze, die du hier protokollierst, kommen dazu.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'Die hier protokollierten Sätze kommen zu dem Training, das du auf einem anderen Gerät beendet hast.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Verlassen';
+
+  @override
+  String get gymKeptBoth =>
+      'Dieses Training wurde auch auf einem anderen Gerät geändert. Wir haben die Sätze von beiden behalten. Prüfe, ob welche doppelt sind.';
+
+  @override
+  String get gymBroughtBack =>
+      'Dieses Training wurde auf einem anderen Gerät gelöscht. Wir haben es behalten, weil du es hier geändert hast.';
 
   @override
   String get gymSessionLeaveDraft => 'Verlassen — Entwurf behalten';
@@ -27942,6 +27975,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get courseClaimNotOnBoard => 'Nicht in der Bestenliste';
+
+  @override
+  String get courseClaimPrivateNote =>
+      'Nur du siehst diese Zeit. Für deine Bestzeit, absolvierte Parks und Erfolge zählt sie erst, wenn du sie zur Bestenliste hinzufügst.';
 
   @override
   String get courseClaimChecking =>

@@ -236,6 +236,34 @@ test.describe('/settings/account/deleted — Recently deleted', () => {
 		}
 	});
 
+	test('a run deleted on Strava is not promised to stay once restored', async ({ mockRoute }) => {
+		const at = Date.now();
+		await mockRoute(page, LIST, (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([
+					{
+						item_kind: 'run',
+						item_id: '00000000-0000-4000-8000-000000000031',
+						name: 'Tempo',
+						item_date: new Date(at - 86_400_000).toISOString(),
+						deleted_at: new Date(at - 3_600_000).toISOString(),
+						expires_at: new Date(at + 45 * 3_600_000).toISOString(),
+						gone_on_strava: true,
+					},
+				]),
+			}),
+		);
+		await mockRoute(page, '**/rest/v1/rpc/restore_deleted_item*', (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: '"restored"' }),
+		);
+		await page.goto('/settings/account/deleted');
+		await expect(page.getByTestId('deleted-gone-on-strava')).toContainText('even if you restore it');
+		await page.getByTestId('deleted-restore').click();
+		await expect(page.getByText(/^Tempo is restored\. .*even if you restore it/)).toBeVisible();
+	});
+
 	test('a failed read is not an empty list, and Try again reads it', async ({ mockRoute }) => {
 		await plantTrash(1, () => noonOnBrowserDay(-1));
 		let fail = true;

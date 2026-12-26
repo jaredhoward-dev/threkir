@@ -35,6 +35,53 @@ $$;
 
 revoke execute on function private.record_run_gone_on_strava(uuid, uuid) from public, anon, authenticated, service_role;
 
+-- From 20280329100000_run_deletions.sql. A run restored for the time it has left
+-- loses its row with the insert; deleted here again, it is still gone on Strava,
+-- which is what list_deleted_items says of it.
+create or replace function private.record_run_deletions()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.run_deletions as g (user_id, run_id, deleted_at, gone_on_strava)
+  select o.user_id, o.id, clock_timestamp(),
+         o.source = 'strava' and exists (
+           select 1 from private.followed_strava_activities s
+            where s.user_id = o.user_id
+              and s.activity_id = substring(o.external_id from '^strava:([0-9]{1,18})$')::bigint
+              and s.erase_after is not null and s.kept_at is null)
+    from old_runs o
+   where exists (select 1 from auth.users u where u.id = o.user_id)
+  on conflict (user_id, run_id) do update
+    set deleted_at = excluded.deleted_at, gone_on_strava = g.gone_on_strava or excluded.gone_on_strava;
+  return null;
+end;
+$$;
+
+revoke execute on function private.record_run_deletions() from public, anon, authenticated;
+
+-- From 20280628140200_followed_strava_activities.sql, for ended links too: the
+-- runs one imported are still here, and the worker acts on their deletion. An
+-- athlete no account was ever linked to still leaves nothing.
+create or replace function public.report_strava_deletion(p_athlete_id bigint, p_activity_id bigint, p_event_time bigint)
+returns void
+language sql
+volatile
+security definer
+set search_path = ''
+as $$
+  insert into private.reported_strava_deletions (user_id, activity_id, athlete_id, event_time)
+  select distinct i.user_id, p_activity_id, p_athlete_id, p_event_time
+    from public.integrations i
+   where i.provider = 'strava' and i.external_id = p_athlete_id::text
+  on conflict (user_id, activity_id) do nothing;
+$$;
+
+revoke execute on function public.report_strava_deletion(bigint, bigint, bigint) from public, anon, authenticated;
+grant execute on function public.report_strava_deletion(bigint, bigint, bigint) to service_role;
+
 -- From 20280628140200_followed_strava_activities.sql, recording why.
 create or replace function private.trash_run_deleted_on_strava(p_user_id uuid, p_activity_id bigint)
 returns text
@@ -61,11 +108,14 @@ begin
     end;
     -- Nobody else may see it if it is restored for the time that is left.
     perform public.narrow_trashed_strava_run(p_user_id, v_run_id, false, false, 'only_me');
-  elsif not exists (
-    select 1 from public.deleted_items d
-     where d.user_id = p_user_id and d.item_kind = 'run' and d.links ->> 'external_id' = 'strava:' || p_activity_id) then
-    delete from private.followed_strava_activities a where a.user_id = p_user_id and a.activity_id = p_activity_id;
-    return 'not_here';
+  else
+    perform public.narrow_trashed_strava_run(p_user_id, d.item_id, false, false, 'only_me')
+       from public.deleted_items d
+      where d.user_id = p_user_id and d.item_kind = 'run' and d.links ->> 'external_id' = 'strava:' || p_activity_id;
+    if not found then
+      delete from private.followed_strava_activities a where a.user_id = p_user_id and a.activity_id = p_activity_id;
+      return 'not_here';
+    end if;
   end if;
 
   update private.followed_strava_activities a

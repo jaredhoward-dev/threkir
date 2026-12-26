@@ -27,6 +27,7 @@
 	import DangerZone from '#lib/components/DangerZone.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
 		challengeWindowLabel as windowLabel,
@@ -180,7 +181,7 @@
 	{#if loadFailed}
 		<p class="muted load-error" role="alert" data-testid="challenge-load-error">
 			{m('challenges.detailLoadFailed')}
-			<button type="button" class="btn btn-outline btn-sm" onclick={() => void load()}>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="challenge-load-error"] button', '#main-content h1'])}>
 				{m('challenges.retry')}
 			</button>
 		</p>

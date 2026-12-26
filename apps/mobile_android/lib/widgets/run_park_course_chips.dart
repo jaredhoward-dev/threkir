@@ -195,6 +195,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
         time: formatEffortTime(t.timeSeconds.toDouble()),
         busy: _claiming == t.effortId,
         onAdd: _claiming != null ? null : () => _claim(t),
+        note: l10n.courseClaimPrivateNote,
         error: _claimErrors[t.effortId],
         errorKey: Key('run-park-course-claim-error-${t.effortId}'),
       ),
@@ -327,6 +328,7 @@ class CourseClaimLine extends StatelessWidget {
     this.showAdd = true,
     this.stacked = false,
     this.standing,
+    this.note,
     this.error,
     this.errorKey,
   });
@@ -344,6 +346,10 @@ class CourseClaimLine extends StatelessWidget {
 
   /// Where the time stands, in place of "Not on the board".
   final String? standing;
+
+  /// What the time does not count for until it is added, under where it
+  /// stands.
+  final String? note;
   final String? error;
   final Key? errorKey;
 
@@ -389,6 +395,14 @@ class CourseClaimLine extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        if (note != null && error == null)
+          Text(
+            note!,
+            textAlign: align,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         if (error != null)
           Semantics(
             liveRegion: true,

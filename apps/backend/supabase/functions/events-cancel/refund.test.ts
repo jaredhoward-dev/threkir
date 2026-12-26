@@ -9,166 +9,247 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
-import { buildRefundParams, isAlreadyRefundedError, refundIdempotencyKey } from './lib.ts';
 import {
-  type CreateRefund,
+  buildRefundParams,
+  isAlreadyRefundedError,
+  refundIdempotencyKey,
+  unrecordedPaymentRefundKey,
+} from './lib.ts';
+import {
   refundFormBody,
   refundOrder,
+  refundUnrecordedPayment,
+  STRIPE_PAYMENT_INTENTS_URL,
+  STRIPE_READ_VERSION,
   STRIPE_REFUNDS_URL,
   StripeRefundError,
-  stripeRestRefundCreator,
+  type StripeRefunds,
+  stripeRestRefunds,
 } from './refund.ts';
 
-type Op = [string, ...unknown[]];
+type Row = Record<string, unknown>;
+type Write = { set: Row; where: Array<[string, string, unknown]> };
 
-/// A supabase-js stand-in that records every chained call per `.from()` and
-/// resolves each awaited chain to `{ error }` from the queue (null when empty).
-function fakeService(errors: Array<{ code: string } | null> = []) {
-  const writes: Array<{ table: string; ops: Op[] }> = [];
+/// One `event_orders` row behind a supabase-js stand-in that applies its
+/// filters, so what a test reads back is what the database would hold. `fail`
+/// makes the write that sets that column error.
+function orderDb(over: Row = {}, fail: Record<string, true> = {}) {
+  const row: Row = {
+    id: 'order-1',
+    status: 'paid',
+    refund_owed_at: null,
+    refund_initiated_at: null,
+    refund_attempt: 0,
+    ...over,
+  };
+  const writes: Write[] = [];
   const client = {
     from(table: string) {
-      const write = { table, ops: [] as Op[] };
-      writes.push(write);
-      const builder: Record<string, unknown> = {};
-      for (const name of ['update', 'eq', 'is']) {
-        builder[name] = (...args: unknown[]) => {
-          write.ops.push([name, ...args]);
-          return builder;
-        };
-      }
-      builder.then = (
-        resolve: (v: { error: { code: string } | null }) => unknown,
-        reject: (e: unknown) => unknown,
-      ) => Promise.resolve({ error: errors.shift() ?? null }).then(resolve, reject);
-      return builder;
+      assertEquals(table, 'event_orders');
+      let set: Row | null = null;
+      const where: Write['where'] = [];
+      const settle = () => {
+        const hit = where.every(([op, col, want]) => op === 'in' ? (want as unknown[]).includes(row[col]) : row[col] === want);
+        if (set === null) return { data: hit ? { ...row } : null, error: null };
+        writes.push({ set, where });
+        const [column] = Object.keys(set);
+        if (fail[set[column] === null ? `${column}:null` : column]) return { data: null, error: { code: '57014' } };
+        if (hit) Object.assign(row, set);
+        return { data: null, error: null };
+      };
+      const b: Record<string, unknown> = {
+        select: () => b,
+        update: (v: Row) => (set = v, b),
+        maybeSingle: () => Promise.resolve(settle()),
+        then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(settle()).then(ok, no),
+      };
+      for (const op of ['eq', 'in', 'is']) b[op] = (col: string, v: unknown) => (where.push([op, col, v]), b);
+      return b;
     },
   };
-  return { writes, client: client as unknown as DbClient };
+  return { row, writes, client: client as unknown as DbClient };
+}
+
+/// Stripe as its docs describe it: the first answer under a key is saved and
+/// replayed (https://docs.stripe.com/api/idempotent_requests), and a charge
+/// refunded in full cannot be refunded again
+/// (https://docs.stripe.com/api/refunds/create). Each `plan` entry is what the
+/// next NEW key meets.
+type Fate = 'ok' | '500' | '500 after refunding' | 'timeout after refunding' | 'timeout' | '402' | '409' | '429' | 'gateway';
+function fakeStripe(plan: Fate[] = [], charge = { refunded: false, times: 0 }) {
+  const saved = new Map<string, () => unknown>();
+  const keys: string[] = [];
+  const refund = () => {
+    if (charge.refunded) throw new StripeRefundError('already', 'charge_already_refunded', 400, true);
+    charge.refunded = true;
+    charge.times += 1;
+  };
+  const stripe: StripeRefunds = {
+    isRefunded: () => Promise.resolve(charge.refunded),
+    create: (params, key) => {
+      assertEquals(params, buildRefundParams('pi_123'));
+      keys.push(key);
+      const answer = saved.get(key);
+      if (answer) return new Promise((ok) => ok(answer()));
+      const fate = plan.shift() ?? 'ok';
+      const refuse = (status: number, answered = true) => () => {
+        throw new StripeRefundError(`stripe ${status}`, null, status, answered);
+      };
+      return new Promise((ok) => {
+        if (fate === '409') return refuse(409)();
+        if (fate === '429') return refuse(429)();
+        if (fate === 'gateway') return refuse(502, false)();
+        if (fate === 'timeout') throw new TypeError('connection reset');
+        if (fate !== '500' && fate !== '402') refund();
+        saved.set(key, fate.startsWith('500') ? refuse(500) : fate === '402' ? refuse(402) : () => ({}));
+        if (fate === 'timeout after refunding') throw new TypeError('connection reset');
+        ok(saved.get(key)!());
+      });
+    },
+  };
+  return { stripe, keys, charge };
 }
 
 const ORDER = { id: 'order-1', status: 'paid', stripe_payment_intent_id: 'pi_123' };
+const KEY = (n: number) => refundIdempotencyKey('order-1', n);
 
-function recordingCreator(fail?: unknown) {
-  const calls: Array<{ params: unknown; key: string }> = [];
-  const create: CreateRefund = (params, key) => {
-    calls.push({ params, key });
-    return fail === undefined ? Promise.resolve({}) : Promise.reject(fail);
-  };
-  return { calls, create };
-}
-
-Deno.test('refundOrder — one refund, built by buildRefundParams under the order key', async () => {
-  const { writes, client } = fakeService();
-  const { calls, create } = recordingCreator();
-  const result = await refundOrder(create, client, ORDER);
-  assertEquals(result, { orderId: 'order-1', outcome: 'initiated' });
-  assertEquals(calls, [{ params: buildRefundParams('pi_123'), key: refundIdempotencyKey('order-1') }]);
-  // The stamp lands first, only when absent, guarded on the status read.
-  assertEquals(writes.length, 1);
-  const [stamp] = writes;
-  assertEquals(stamp.table, 'event_orders');
-  assert(typeof (stamp.ops[0][1] as { refund_initiated_at: unknown }).refund_initiated_at === 'string');
-  assertEquals(stamp.ops.slice(1), [
-    ['eq', 'id', 'order-1'],
-    ['eq', 'status', 'paid'],
-    ['is', 'refund_initiated_at', null],
-  ]);
+Deno.test('refundOrder — marked owed, stamped, then one refund under the order key', async () => {
+  for (const status of ['paid', 'partially_refunded']) {
+    const db = orderDb({ status });
+    const { stripe, keys } = fakeStripe();
+    assertEquals(await refundOrder(stripe, db.client, { ...ORDER, status }), { orderId: 'order-1', outcome: 'initiated' });
+    assertEquals(keys, [KEY(0)]);
+    assertEquals(db.writes.map((w) => Object.keys(w.set)[0]), ['refund_owed_at', 'refund_initiated_at']);
+    assert(db.row.refund_owed_at !== null && db.row.refund_initiated_at !== null);
+    assertEquals(db.row.status, status, 'the status is the webhook\'s to write');
+  }
 });
 
-Deno.test('refundOrder — the stamp is guarded on whatever status was read', async () => {
-  const { writes, client } = fakeService();
-  await refundOrder(recordingCreator().create, client, { ...ORDER, status: 'partially_refunded' });
-  assert(writes[0].ops.some((op) => op[0] === 'eq' && op[1] === 'status' && op[2] === 'partially_refunded'));
+Deno.test('refundOrder — a function that dies before Stripe answers leaves the order owed', async () => {
+  // Killed: nothing after the create runs, so what is in the row is all there is.
+  const db = orderDb();
+  void refundOrder({ isRefunded: () => new Promise(() => {}), create: () => new Promise(() => {}) }, db.client, ORDER);
+  await new Promise((r) => setTimeout(r, 0));
+  assert(db.row.refund_initiated_at !== null, 'it got as far as the stamp');
+  assert(db.row.refund_owed_at !== null, 'and the sweep will list it once the stamp is a day old');
 });
 
-Deno.test('refundOrder — no payment intent fails before anything is written or sent', async () => {
-  const { writes, client } = fakeService();
-  const { calls, create } = recordingCreator();
-  const result = await refundOrder(create, client, { ...ORDER, stripe_payment_intent_id: null });
+Deno.test('refundOrder — an earlier owed mark and an earlier stamp are kept', async () => {
+  const db = orderDb({ refund_owed_at: 'before', refund_initiated_at: 'before' });
+  assertEquals((await refundOrder(fakeStripe(['402']).stripe, db.client, ORDER)).outcome, 'failed');
+  assertEquals([db.row.refund_owed_at, db.row.refund_initiated_at], ['before', 'before']);
+});
+
+Deno.test('refundOrder — a mark or a stamp that fails sends no refund', async () => {
+  for (const [column, code] of [['refund_owed_at', 'owed_mark_failed'], ['refund_initiated_at', 'stamp_failed']]) {
+    const { stripe, keys } = fakeStripe();
+    const result = await refundOrder(stripe, orderDb({}, { [column]: true }).client, ORDER);
+    assertEquals(result, { orderId: 'order-1', outcome: 'failed', code });
+    assertEquals(keys, []);
+  }
+});
+
+Deno.test('refundOrder — no payment intent fails, still owed, with nothing sent', async () => {
+  const db = orderDb();
+  const { stripe, keys } = fakeStripe();
+  const result = await refundOrder(stripe, db.client, { ...ORDER, stripe_payment_intent_id: null });
   assertEquals(result, { orderId: 'order-1', outcome: 'failed', code: 'missing_payment_intent' });
-  assertEquals(writes, []);
-  assertEquals(calls, []);
+  assertEquals(keys, []);
+  assert(db.row.refund_owed_at !== null && db.row.refund_initiated_at === null);
 });
 
-Deno.test('refundOrder — a failed stamp sends no refund', async () => {
-  const { client } = fakeService([{ code: '57014' }]);
-  const { calls, create } = recordingCreator();
-  const result = await refundOrder(create, client, ORDER);
-  assertEquals(result, { orderId: 'order-1', outcome: 'failed', code: 'stamp_failed' });
-  assertEquals(calls, []);
-});
-
-Deno.test('refundOrder — a failed refund rolls back only the stamp this call wrote', async () => {
-  const { writes, client } = fakeService();
-  const result = await refundOrder(
-    recordingCreator(new StripeRefundError('card_declined', 'card_declined')).create,
-    client,
-    ORDER,
-  );
+Deno.test('refundOrder — a failed refund clears its stamp and stays owed', async () => {
+  const db = orderDb();
+  const result = await refundOrder(fakeStripe(['402']).stripe, db.client, ORDER);
   assertEquals(result, { orderId: 'order-1', outcome: 'failed', code: 'stripe_refund_failed' });
-  assertEquals(writes.length, 2);
-  const stampedAt = (writes[0].ops[0][1] as { refund_initiated_at: string }).refund_initiated_at;
-  assertEquals(writes[1].ops, [
-    ['update', { refund_initiated_at: null }],
-    ['eq', 'id', 'order-1'],
-    ['eq', 'status', 'paid'],
-    ['eq', 'refund_initiated_at', stampedAt],
-  ]);
+  assertEquals(db.row.refund_initiated_at, null);
+  assert(db.row.refund_owed_at !== null);
 });
 
-Deno.test('refundOrder — a partially refunded order is stamped and rolled back on its own status', async () => {
-  // A goodwill refund leaves the order `partially_refunded`, and a host cancel
-  // then owes the rest. Matching a hardcoded 'paid' would stamp nothing and roll
-  // back nothing while reporting the refund as sent.
-  const order = { ...ORDER, status: 'partially_refunded' };
-  const ok = fakeService();
-  const okCreator = recordingCreator();
-  assertEquals(await refundOrder(okCreator.create, ok.client, order), {
-    orderId: 'order-1',
-    outcome: 'initiated',
-  });
-  assertEquals(ok.writes[0].ops.slice(1), [
-    ['eq', 'id', 'order-1'],
-    ['eq', 'status', 'partially_refunded'],
-    ['is', 'refund_initiated_at', null],
-  ]);
-  assertEquals(okCreator.calls, [{ params: buildRefundParams('pi_123'), key: refundIdempotencyKey('order-1') }]);
-
-  const failed = fakeService();
-  await refundOrder(
-    recordingCreator(new StripeRefundError('declined', 'card_declined')).create,
-    failed.client,
-    order,
-  );
-  assertEquals(failed.writes.length, 2);
-  assertEquals(failed.writes[1].ops.slice(0, 3), [
-    ['update', { refund_initiated_at: null }],
-    ['eq', 'id', 'order-1'],
-    ['eq', 'status', 'partially_refunded'],
-  ]);
-});
-
-Deno.test('refundOrder — a rollback that fails still reports the refund as failed', async () => {
-  // The stamp lands, Stripe refuses, and clearing the stamp errors too. The
-  // refund still did not happen, and the caller must hear that rather than a
-  // throw or a success.
-  const { writes, client } = fakeService([null, { code: '57014' }]);
-  const { calls, create } = recordingCreator(new StripeRefundError('declined', 'card_declined'));
-  const result = await refundOrder(create, client, ORDER);
-  assertEquals(result, { orderId: 'order-1', outcome: 'failed', code: 'stripe_refund_failed' });
-  assertEquals(calls.length, 1);
-  assertEquals(writes.length, 2, 'the rollback was attempted');
+Deno.test('refundOrder — a rollback that fails still reports the refund as failed, and it stays owed', async () => {
+  const db = orderDb({}, { 'refund_initiated_at:null': true });
+  assertEquals((await refundOrder(fakeStripe(['402']).stripe, db.client, ORDER)).outcome, 'failed');
+  assert(db.row.refund_owed_at !== null && db.row.refund_initiated_at !== null);
 });
 
 Deno.test('refundOrder — an already-refunded charge is done, and keeps its stamp', async () => {
-  const { writes, client } = fakeService();
-  const result = await refundOrder(
-    recordingCreator(new StripeRefundError('already', 'charge_already_refunded')).create,
-    client,
-    ORDER,
-  );
-  assertEquals(result, { orderId: 'order-1', outcome: 'already_refunded' });
-  assertEquals(writes.length, 1, 'no rollback: "refund in progress" is the truth');
+  const db = orderDb();
+  const { stripe, keys } = fakeStripe([], { refunded: true, times: 1 });
+  assertEquals((await refundOrder(stripe, db.client, ORDER)).outcome, 'already_refunded');
+  assertEquals(keys, [], 'asked first, so nothing is sent');
+  assert(db.row.refund_initiated_at !== null);
+  // The refund lands between the question and the create.
+  const raced = fakeStripe([], { refunded: true, times: 1 });
+  raced.stripe.isRefunded = () => Promise.resolve(false);
+  assertEquals((await refundOrder(raced.stripe, orderDb().client, ORDER)).outcome, 'already_refunded');
+});
+
+// ── A new key only after an answer (decisions § 3406) ────────────────────────
+
+Deno.test('a saved 500 is not replayed for a day: the next try has a new key and refunds', async () => {
+  const db = orderDb();
+  const { stripe, keys, charge } = fakeStripe(['500']);
+  assertEquals((await refundOrder(stripe, db.client, ORDER)).outcome, 'failed');
+  assertEquals(db.row.refund_attempt, 1);
+  assertEquals((await refundOrder(stripe, db.client, ORDER)).outcome, 'initiated');
+  assertEquals(keys, [KEY(0), KEY(1)]);
+  assertEquals(charge.times, 1);
+});
+
+Deno.test('no answer, a busy key, a rate limit or a gateway error keeps the key', async () => {
+  for (const fate of ['timeout', '409', '429', 'gateway'] as Fate[]) {
+    const db = orderDb();
+    const { stripe, keys } = fakeStripe([fate]);
+    assertEquals((await refundOrder(stripe, db.client, ORDER)).outcome, 'failed', fate);
+    assertEquals(db.row.refund_attempt, 0, fate);
+    await refundOrder(stripe, db.client, ORDER);
+    assertEquals(keys, [KEY(0), KEY(0)], fate);
+  }
+});
+
+Deno.test('an error while asking whether it is refunded sends nothing and keeps the key', async () => {
+  const db = orderDb();
+  const { stripe, keys } = fakeStripe();
+  stripe.isRefunded = () => Promise.reject(new StripeRefundError('oops', null, 500, true));
+  assertEquals((await refundOrder(stripe, db.client, ORDER)).outcome, 'failed');
+  assertEquals([keys, db.row.refund_attempt], [[], 0]);
+});
+
+Deno.test('two keys never both refund: every order of failures moves the money once', async () => {
+  const fates: Fate[] = ['ok', '500', '500 after refunding', 'timeout', 'timeout after refunding', '402', '409', '429', 'gateway'];
+  for (const a of fates) {
+    for (const b of fates) {
+      for (const c of fates) {
+        for (const blind of [false, true]) {
+          const db = orderDb();
+          const { stripe, keys, charge } = fakeStripe([a, b, c]);
+          // Blind: the question is answered just before another try lands.
+          if (blind) stripe.isRefunded = () => Promise.resolve(false);
+          let last = '';
+          for (let i = 0; i < 6; i++) last = (await refundOrder(stripe, db.client, ORDER)).outcome;
+          assertEquals(charge.times, 1, `${a}, ${b}, ${c}, blind ${blind}: ${keys.join(' ')}`);
+          assert(['initiated', 'already_refunded'].includes(last), `${a}, ${b}, ${c}: ended ${last}`);
+        }
+      }
+    }
+  }
+});
+
+Deno.test('two callers at once move the number on once', async () => {
+  const db = orderDb();
+  const { stripe, charge } = fakeStripe(['500']);
+  await Promise.all([refundOrder(stripe, db.client, ORDER), refundOrder(stripe, db.client, ORDER)]);
+  assertEquals(db.row.refund_attempt, 1);
+  await Promise.all([refundOrder(stripe, db.client, ORDER), refundOrder(stripe, db.client, ORDER)]);
+  assertEquals(charge.times, 1);
+});
+
+Deno.test('a payment with no order row is refunded once, under its own key', async () => {
+  const { stripe, keys, charge } = fakeStripe(['timeout after refunding']);
+  assertEquals((await refundUnrecordedPayment(stripe, 'order-1', 'pi_123')).outcome, 'failed');
+  assertEquals((await refundUnrecordedPayment(stripe, 'order-1', 'pi_123')).outcome, 'already_refunded');
+  assertEquals(keys, [unrecordedPaymentRefundKey('order-1', 'pi_123')]);
+  assertEquals(charge.times, 1);
 });
 
 // ── the one refund transport (decisions § 1839) ──────────────────────────────
@@ -191,11 +272,11 @@ Deno.test('refundFormBody — exactly the builder keys, booleans as true', () =>
   ]);
 });
 
-Deno.test('stripeRestRefundCreator — POSTs the form body with the key it was given', async () => {
+Deno.test('stripeRestRefunds — POSTs the form body with the key it was given', async () => {
   const { requests, impl } = recordingFetch(Response.json({ id: 're_1' }));
-  await stripeRestRefundCreator('sk_test_x', impl)(
+  await stripeRestRefunds('sk_test_x', impl).create(
     buildRefundParams('pi_abc'),
-    refundIdempotencyKey('order-9'),
+    refundIdempotencyKey('order-9', 0),
   );
   assertEquals(requests.length, 1);
   const [{ url, init }] = requests;
@@ -208,7 +289,7 @@ Deno.test('stripeRestRefundCreator — POSTs the form body with the key it was g
   assertEquals(String(init.body), String(refundFormBody(buildRefundParams('pi_abc'))));
 });
 
-Deno.test('stripeRestRefundCreator — charge_already_refunded reads as done, like the SDK error', async () => {
+Deno.test('stripeRestRefunds — charge_already_refunded reads as done, like the SDK error', async () => {
   const { impl } = recordingFetch(
     Response.json(
       { error: { code: 'charge_already_refunded', message: 'Charge has already been refunded.' } },
@@ -217,7 +298,7 @@ Deno.test('stripeRestRefundCreator — charge_already_refunded reads as done, li
   );
   let thrown: unknown;
   try {
-    await stripeRestRefundCreator('sk_test_x', impl)(buildRefundParams('pi_abc'), 'k');
+    await stripeRestRefunds('sk_test_x', impl).create(buildRefundParams('pi_abc'), 'k');
   } catch (e) {
     thrown = e;
   }
@@ -225,14 +306,14 @@ Deno.test('stripeRestRefundCreator — charge_already_refunded reads as done, li
   assert(isAlreadyRefundedError(thrown));
 });
 
-Deno.test('stripeRestRefundCreator — any other non-2xx fails, with or without a JSON body', async () => {
+Deno.test('stripeRestRefunds — any other non-2xx fails, with or without a JSON body', async () => {
   for (const response of [
     Response.json({ error: { code: 'resource_missing', message: 'No such payment_intent' } }, { status: 404 }),
     new Response('upstream timeout', { status: 502 }),
   ]) {
     let thrown: unknown;
     try {
-      await stripeRestRefundCreator('sk_test_x', recordingFetch(response).impl)(
+      await stripeRestRefunds('sk_test_x', recordingFetch(response).impl).create(
         buildRefundParams('pi_abc'),
         'k',
       );
@@ -244,12 +325,38 @@ Deno.test('stripeRestRefundCreator — any other non-2xx fails, with or without 
   }
 });
 
-Deno.test('every caller end to end: a REST refund through refundOrder', async () => {
-  const { writes, client } = fakeService();
-  const { requests, impl } = recordingFetch(Response.json({ id: 're_1' }));
-  const result = await refundOrder(stripeRestRefundCreator('sk_test_x', impl), client, ORDER);
-  assertEquals(result.outcome, 'initiated');
-  assertEquals(writes.length, 1);
-  const headers = requests[0].init.headers as Record<string, string>;
-  assertEquals(headers['Idempotency-Key'], refundIdempotencyKey('order-1'));
+Deno.test('stripeRestRefunds — an answer is told apart from a gateway speaking for Stripe', async () => {
+  for (
+    const [response, answered] of [
+      [Response.json({ error: { type: 'api_error' } }, { status: 500 }), true],
+      [new Response('Bad Gateway', { status: 502 }), false],
+      [Response.json({ message: 'proxy' }, { status: 503 }), false],
+    ] as Array<[Response, boolean]>
+  ) {
+    const thrown = await stripeRestRefunds('sk_test_x', recordingFetch(response).impl)
+      .create(buildRefundParams('pi_abc'), 'k').then(() => null, (e) => e);
+    assert(thrown instanceof StripeRefundError);
+    assertEquals([thrown.status, thrown.answered], [response.status, answered]);
+  }
+});
+
+Deno.test('stripeRestRefunds — reads the charge, and refuses to guess when there is none to read', async () => {
+  for (const refunded of [true, false]) {
+    const { requests, impl } = recordingFetch(Response.json({ latest_charge: { refunded } }));
+    assertEquals(await stripeRestRefunds('sk_test_x', impl).isRefunded('pi_abc'), refunded);
+    assertEquals(requests[0].url, `${STRIPE_PAYMENT_INTENTS_URL}/pi_abc?expand[]=latest_charge`);
+    assertEquals(requests[0].init.method, undefined);
+    assertEquals((requests[0].init.headers as Record<string, string>)['Stripe-Version'], STRIPE_READ_VERSION);
+  }
+  for (
+    const response of [
+      Response.json({ latest_charge: null }),
+      Response.json({ latest_charge: 'ch_unexpanded' }),
+      Response.json({ error: { code: 'resource_missing' } }, { status: 404 }),
+    ]
+  ) {
+    const failed = await stripeRestRefunds('sk_test_x', recordingFetch(response).impl)
+      .isRefunded('pi_abc').then(() => false, () => true);
+    assert(failed);
+  }
 });

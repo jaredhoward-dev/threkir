@@ -789,6 +789,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'Run #$index in the backup has an ID this app can\'t use and was skipped.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'Route #$index in the backup has an ID this app can\'t use and was skipped.';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'Run $id is already on this device and was skipped.';
   }
@@ -6471,7 +6481,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileNotifStravaRunRemoved =>
-      'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days';
+      'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it';
 
   @override
   String get profileNotifRefundFailed =>
@@ -9718,6 +9728,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'It was deleted on Strava, so it is erased for good within 2 days, even if you restore it.';
 
   @override
   String get recentlyDeletedRestore => 'Restore';
@@ -16207,6 +16221,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gymSessionLeaveBody =>
       'Your logged sets are kept as a draft — you can pick the session back up from the Gym tab, or discard it.';
+
+  @override
+  String get gymSessionFinishedElsewhere =>
+      'You finished this workout on another device. Sets you log here are added to it.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'The sets you logged here are added to the workout you finished on another device.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Leave';
+
+  @override
+  String get gymKeptBoth =>
+      'This workout was also changed on another device. We kept the sets from both, so check for doubles.';
+
+  @override
+  String get gymBroughtBack =>
+      'This workout was deleted on another device. We kept it because you changed it here.';
 
   @override
   String get gymSessionLeaveDraft => 'Leave — keep draft';
@@ -27617,6 +27650,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get courseClaimNotOnBoard => 'Not on the board';
+
+  @override
+  String get courseClaimPrivateNote =>
+      'Only you can see this time. It doesn\'t count for your best time, done parks or achievements until you add it to the board.';
 
   @override
   String get courseClaimChecking =>

@@ -921,7 +921,9 @@ class LocalRunStore extends ChangeNotifier {
     await _writeMoved(gone);
     _readDeletes();
     for (final MapEntry(key: old, value: id) in gone.entries) {
-      if (_deletes[old] case final d? when d.wanted) {
+      // Another account's delete is of its own copy, not of this one.
+      if (_deletes[old] case final d?
+          when d.wanted && (d.owner == null || d.owner == userId)) {
         _deleteLog.ask([id], d.owner, promise: d.promise);
       }
     }

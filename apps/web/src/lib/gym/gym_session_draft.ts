@@ -143,7 +143,7 @@ export function draftMetadata(
 // RPC asks `jsonb_typeof(...) = 'object'`, so an array under the key has to
 // answer "not a draft" here too, or a row three rails call performed reads as
 // in-flight on one of them.
-function isJsonObject(v: unknown): v is JsonObject {
+export function isJsonObject(v: unknown): v is JsonObject {
 	return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 

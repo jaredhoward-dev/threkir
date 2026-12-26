@@ -253,6 +253,8 @@ void main() {
           "Your calorie and water goals don't count them.");
       expect(missing, findsOneWidget);
       expect(find.text('3285 kcal'), findsNothing);
+      // The base keeps its row; the total shows no figure in its place.
+      expect(find.text('2560 kcal'), findsOneWidget);
 
       api.failActivities = false;
       await tester.tap(find.text('Retry'));

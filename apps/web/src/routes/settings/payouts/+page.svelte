@@ -25,6 +25,7 @@
 
 	let account = $state<PayoutAccountStatus | null>(null);
 	let loaded = $state(false);
+	let accountFailed = $state(false);
 	let redirecting = $state(false);
 	let earnings = $state<HostEarningsMonth[]>([]);
 	let earningsState = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle');
@@ -44,12 +45,23 @@
 		// is still null (fetchUser in flight), and gating the fetch on that
 		// stale null would render the no-account state to a signed-in host.
 		await auth.ready();
-		if (auth.user) {
-			account = await fetchPayoutAccount();
+		await loadAccount();
+	});
+
+	// A failed read is not "no payout account": setting up again would send a
+	// host who is already paid through Stripe back to the start.
+	async function loadAccount() {
+		loaded = false;
+		accountFailed = false;
+		try {
+			if (auth.user) account = await fetchPayoutAccount();
+		} catch (e) {
+			console.warn('payout account read failed', e);
+			accountFailed = true;
 		}
 		loaded = true;
-		if (account) await loadEarnings();
-	});
+		if (account) void loadEarnings();
+	}
 
 	// Only a host with a payout account can have been paid, so the summary
 	// is read only then. A failed read is its own state with a retry: an
@@ -107,6 +119,13 @@
 	<section class="card" aria-busy={!loaded}>
 		{#if !loaded}
 			<p class="muted">{m('payouts.redirecting')}</p>
+		{:else if accountFailed}
+			<div class="earnings-failed" role="alert" data-testid="payout-account-error">
+				<span>{m('payouts.accountLoadFailed')}</span>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(loadAccount, ['[data-testid="payout-account-error"] button', '.card button', '#main-content h1'])}>
+					{m('payouts.earningsRetry')}
+				</button>
+			</div>
 		{:else if status === 'ready'}
 			<div class="status status-ready" role="status">
 				<span class="material-symbols" aria-hidden="true">check_circle</span>

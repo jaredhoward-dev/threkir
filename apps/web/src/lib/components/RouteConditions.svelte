@@ -10,6 +10,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { formatRelativeTime } from '#lib/format/time.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
@@ -47,6 +48,7 @@
 	let submitting = $state(false);
 
 	let composerOpen = $state(false);
+	let composer = $state<HTMLFormElement>();
 	let kind = $state<RouteConditionKind>('muddy');
 	let severity = $state<RouteConditionSeverity>('caution');
 	let note = $state('');
@@ -117,6 +119,11 @@
 		return auth.user?.id === c.user_id || auth.user?.id === routeOwnerId;
 	}
 
+	function closeComposer() {
+		void handsFocusOnLeave([composer], '.conditions-header button');
+		composerOpen = false;
+	}
+
 	async function submit() {
 		if (submitting) return;
 		submitting = true;
@@ -129,7 +136,7 @@
 			});
 			conditions = [created, ...conditions];
 			note = '';
-			composerOpen = false;
+			closeComposer();
 			showToast(m('routeConditions.reported'), 'success');
 		} catch (e: any) {
 			showToast(m('routeConditions.reportFailed', { error: errorCopy(e, m, 'routeConditions.reportFailed') }), 'error');
@@ -163,7 +170,7 @@
 	<div class="conditions-header">
 		<h3>{m('routeConditions.title')}</h3>
 		{#if showComposer && !composerOpen}
-			<button class="btn btn-secondary btn-sm" onclick={() => (composerOpen = true)}>
+			<button class="btn btn-secondary btn-sm" onclick={handsFocus(() => (composerOpen = true), '.condition-composer select')}>
 				{m('routeConditions.report')}
 			</button>
 		{/if}
@@ -171,6 +178,7 @@
 
 	{#if composerOpen}
 		<form
+			bind:this={composer}
 			class="editor-form condition-composer"
 			onsubmit={(e) => {
 				e.preventDefault();
@@ -205,7 +213,7 @@
 				></textarea>
 			</label>
 			<div class="composer-actions">
-				<button type="button" class="btn btn-outline btn-sm" onclick={() => (composerOpen = false)}>
+				<button type="button" class="btn btn-outline btn-sm" onclick={closeComposer}>
 					{m('routeConditions.cancel')}
 				</button>
 				<button type="submit" class="btn btn-primary btn-sm" disabled={submitting}>
@@ -224,7 +232,7 @@
 				<strong>{m('routesPage.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline btn-sm" onclick={load}>{m('routesPage.retry')}</button>
+			<button class="btn btn-outline btn-sm conditions-retry" onclick={handsFocus(load, ['.conditions-retry', '.conditions-header h3'])}>{m('routesPage.retry')}</button>
 		</div>
 	{:else if conditions.length === 0}
 		<p class="muted empty">{m('routeConditions.empty')}</p>
@@ -281,6 +289,7 @@
 	}
 	.composer-actions {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: var(--space-sm);
 		margin-top: var(--space-sm);

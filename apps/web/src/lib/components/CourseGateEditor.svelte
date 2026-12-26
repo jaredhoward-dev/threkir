@@ -178,6 +178,7 @@
 	}
 
 	function applyForm() {
+		if (busy) return;
 		if (
 			formLat === null ||
 			formLng === null ||
@@ -376,7 +377,7 @@
 					<span aria-hidden="true">{m('courseLines.metresUnit')}</span>
 				</div>
 			</div>
-			<button type="button" class="btn btn-primary btn-sm" disabled={busy} onclick={applyForm} data-testid="course-gate-apply">
+			<button type="button" class="btn btn-primary btn-sm" aria-disabled={busy} onclick={applyForm} data-testid="course-gate-apply">
 				{m('courseLines.apply')}
 			</button>
 		</div>

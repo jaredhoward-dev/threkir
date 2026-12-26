@@ -42,6 +42,7 @@ import '../local_gym_store.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../missing_run_pull.dart';
+import '../offline_store_wipe.dart' show kRunsFiltersKey;
 import '../preferences.dart';
 import '../deleted_items.dart';
 import '../run_deletion.dart';
@@ -146,7 +147,7 @@ enum _HistoryKind { all, run, lift, meal }
 /// `runs_filters_v1` key — the shape is screen-local, not roamed
 /// through `user_settings`, because date filters are personal-context
 /// (the device + moment), not a cross-device preference.
-const String _kRunsFiltersKey = 'runs_filters_v1';
+const String _kRunsFiltersKey = kRunsFiltersKey;
 
 /// Page size for the cloud fetch + the visible-list window. Mirrors the
 /// web app's `/runs` PAGE_SIZE so a returning user sees the same shape

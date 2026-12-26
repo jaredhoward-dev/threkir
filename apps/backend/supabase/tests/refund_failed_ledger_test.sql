@@ -14,8 +14,7 @@
 --   * enforce_paid_order_for_priced_event excludes it, on INSERT and on the
 --     re-validating UPDATE, for `going` and for `waitlisted`, while
 --     `partially_refunded` keeps its seat;
---   * the buyer-cancel RLS policy excludes it, so the failed order offers no
---     second automated refund at a rail Stripe has said cannot deliver;
+--   * no client can stamp or move it (or any other order);
 --   * nothing re-seats the buyer, and the waitlisted runner who took the
 --     released seat keeps it;
 --   * fundraiser_totals and fundraiser_feed exclude it — the money is owed
@@ -26,7 +25,7 @@
 -- donations_status_lock_test fail on a workstation CLI image (decisions § 799).
 
 begin;
-select plan(30);
+select plan(28);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -249,58 +248,29 @@ select is(
   'nothing re-seats the buyer when their refund fails'
 );
 
--- ── 5. the buyer-cancel policy excludes it ──────────────────────────────────
-set local role service_role;
-set local "request.jwt.claims" = '{"role":"service_role"}';
-update event_orders set refund_initiated_at = '2026-06-30 00:00+00'
-  where id in ('4efd0000-0000-0000-0000-0000000000a1',
-               '4efd0000-0000-0000-0000-0000000000a2');
-
+-- ── 5. a client writes neither ledger state ─────────────────────────────────
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"4efd0000-0000-0000-0000-000000000003","role":"authenticated"}';
-
-select lives_ok(
+select is_empty(
   $$ update event_orders set refund_initiated_at = '2099-01-01 00:00+00'
-      where id = '4efd0000-0000-0000-0000-0000000000a2' $$,
-  'a buyer can still stamp a partially_refunded order (control for the policy''s IN-list)'
+      where id = '4efd0000-0000-0000-0000-0000000000a2' returning id $$,
+  'a buyer cannot stamp their partially_refunded order'
 );
 
 set local "request.jwt.claims" = '{"sub":"4efd0000-0000-0000-0000-000000000002","role":"authenticated"}';
-update event_orders set refund_initiated_at = '2099-01-01 00:00+00'
-  where id = '4efd0000-0000-0000-0000-0000000000a1';
-
--- A no-op on the real policy: the row is outside its USING, so zero rows
--- change and the status lock trigger is never reached. Wrapped so that a
--- policy widened to admit refund_failed reports itself here — the trigger
--- raises 42501 the moment the row becomes visible — rather than aborting the
--- file at an unnamed statement.
-select lives_ok(
-  $$ update event_orders set status = 'paid'
-      where id = '4efd0000-0000-0000-0000-0000000000a1' $$,
-  'a refund_failed order is outside the buyer-cancel policy, so the flip touches no row'
+select is_empty(
+  $$ update event_orders set refund_initiated_at = '2099-01-01 00:00+00', status = 'paid'
+      where id = '4efd0000-0000-0000-0000-0000000000a1' returning id $$,
+  'nor ask again on, or walk back, their refund_failed one'
 );
 
 set local role service_role;
 set local "request.jwt.claims" = '{"role":"service_role"}';
-
-select is(
-  (select refund_initiated_at from event_orders
-    where id = '4efd0000-0000-0000-0000-0000000000a2'),
-  '2099-01-01 00:00+00'::timestamptz,
-  'the partially_refunded buyer''s stamp landed'
-);
-
-select is(
-  (select refund_initiated_at from event_orders
-    where id = '4efd0000-0000-0000-0000-0000000000a1'),
-  '2026-06-30 00:00+00'::timestamptz,
-  'the buyer cannot re-request a refund on their refund_failed order'
-);
 
 select is(
   (select status from event_orders where id = '4efd0000-0000-0000-0000-0000000000a1'),
   'refund_failed',
-  'the buyer cannot walk their refund_failed order back to paid'
+  'and it still says refund_failed'
 );
 
 -- ── 6. the donation ledger ──────────────────────────────────────────────────

@@ -382,4 +382,44 @@ test.describe('course start and finish: the park page', () => {
 			);
 		});
 	}
+
+	// The strip and the key are painted in the map's colours, the card in the
+	// theme's, and a runner can have one light and the other dark. Whichever
+	// map this run resolves, each swatch parts from its card (decisions § 3418).
+	for (const colorScheme of ['light', 'dark'] as const) {
+		test(`in the ${colorScheme} theme a course's strip and the key's marks stand apart from the card`, async ({ page }) => {
+			await page.emulateMedia({ colorScheme });
+			await previewOnPark(page, APART);
+			for (const swatch of [
+				page.getByTestId('park-course-preview').locator('.preview-strip'),
+				page.getByTestId('park-course-card').first().locator('.strip'),
+			]) {
+				const seen = await swatch.evaluate((el) => {
+					const lum = (css: string) => {
+						const [r, g, b] = css.match(/[\d.]+/g)!.slice(0, 3).map((v) => {
+							const c = Number(v) / 255;
+							return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+						});
+						return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+					};
+					const ratio = (a: string, b: string) => {
+						const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+						return (x + 0.05) / (y + 0.05);
+					};
+					const own = getComputedStyle(el);
+					const edge = own.boxShadow.match(/rgba?\([^)]*\)/)![0];
+					let card = el.parentElement;
+					while (card && /^rgba\(.*, 0\)$|^transparent$/.test(getComputedStyle(card).backgroundColor)) card = card.parentElement;
+					const ground = getComputedStyle(card!).backgroundColor;
+					return {
+						fillOnEdge: ratio(own.backgroundColor, edge),
+						fromCard: Math.max(ratio(own.backgroundColor, ground), ratio(edge, ground)),
+					};
+				});
+				expect(seen.fillOnEdge).toBeGreaterThanOrEqual(3);
+				expect(seen.fromCard).toBeGreaterThanOrEqual(3);
+			}
+			await expect(page.getByTestId('park-map-legend').locator('.swatch').first()).toHaveCSS('box-shadow', /0px 0px 0px 2px/);
+		});
+	}
 });

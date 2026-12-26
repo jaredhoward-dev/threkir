@@ -158,6 +158,8 @@
   "importRestoreWarnProfile": "Profil und Einstellungen wurden nicht wiederhergestellt: {error}",
   "importRestoreWarnRunNoId": "Lauf #{index} im Backup hat keine ID und wurde übersprungen.",
   "importRestoreWarnRouteNoId": "Route #{index} im Backup hat keine ID und wurde übersprungen.",
+  "importRestoreWarnRunUnusableId": "Lauf #{index} im Backup hat eine ID, die diese App nicht verwenden kann, und wurde übersprungen.",
+  "importRestoreWarnRouteUnusableId": "Route #{index} im Backup hat eine ID, die diese App nicht verwenden kann, und wurde übersprungen.",
   "importRestoreWarnRunPresent": "Lauf {id} ist bereits auf diesem Gerät und wurde übersprungen.",
   "importRestoreWarnTrack": "Der GPS-Track von Lauf {id} wurde nicht wiederhergestellt: {error}",
   "importRestoreWarnHeartRate": "Die Herzfrequenzdaten von Lauf {id} wurden nicht wiederhergestellt: {error}",
@@ -1664,7 +1666,7 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
-  "profileNotifStravaRunRemoved": "Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht",
+  "profileNotifStravaRunRemoved": "Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
@@ -2530,6 +2532,7 @@
   "recentlyDeletedKindRun": "Lauf",
   "recentlyDeletedOn": "Gelöscht am {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Weniger als ein Tag übrig} one{Noch {days} Tag} other{Noch {days} Tage}}",
+  "recentlyDeletedGoneOnStrava": "Der Lauf wurde auf Strava gelöscht. Er wird deshalb innerhalb von 2 Tagen endgültig gelöscht, auch wenn du ihn wiederherstellst.",
   "recentlyDeletedRestore": "Wiederherstellen",
   "recentlyDeletedRestoring": "Wird wiederhergestellt…",
   "recentlyDeletedRestoreLabel": "{name} wiederherstellen",
@@ -4355,6 +4358,11 @@
   "gymSessionLeaveSaveFailed": "Entwurf konnte nicht gespeichert werden — du bist noch hier, es ist nichts verloren. Versuche es erneut oder verwirf die Einheit bewusst.",
   "gymSessionLeaveTitle": "Einheit verlassen?",
   "gymSessionLeaveBody": "Deine protokollierten Sätze bleiben als Entwurf erhalten — du kannst die Einheit über den Gym-Tab fortsetzen oder sie verwerfen.",
+  "gymSessionFinishedElsewhere": "Du hast dieses Training auf einem anderen Gerät beendet. Sätze, die du hier protokollierst, kommen dazu.",
+  "gymSessionFinishedElsewhereLeaveBody": "Die hier protokollierten Sätze kommen zu dem Training, das du auf einem anderen Gerät beendet hast.",
+  "gymSessionLeaveFinished": "Verlassen",
+  "gymKeptBoth": "Dieses Training wurde auch auf einem anderen Gerät geändert. Wir haben die Sätze von beiden behalten. Prüfe, ob welche doppelt sind.",
+  "gymBroughtBack": "Dieses Training wurde auf einem anderen Gerät gelöscht. Wir haben es behalten, weil du es hier geändert hast.",
   "gymSessionLeaveDraft": "Verlassen — Entwurf behalten",
   "gymSessionKeepGoing": "Weitermachen",
   "gymDraftTitle": "Laufende Einheit",
@@ -7375,6 +7383,7 @@
   "courseClaimAdded": "{course}: Deine Zeit steht in der Bestenliste.",
   "courseClaimAddedOffBoard": "Hinzugefügt, aber deine Zeit auf {course} zählt nicht für die Bestenliste.",
   "courseClaimNotOnBoard": "Nicht in der Bestenliste",
+  "courseClaimPrivateNote": "Nur du siehst diese Zeit. Für deine Bestzeit, absolvierte Parks und Erfolge zählt sie erst, wenn du sie zur Bestenliste hinzufügst.",
   "courseClaimChecking": "Deine Zeit wird für die Bestenliste geprüft. Das kann ein paar Minuten dauern.",
   "courseClaimCheckedAfterUpload": "Deine Zeit wird für die Bestenliste geprüft, sobald dieser Lauf hochgeladen ist.",
   "courseClaimFailed": "Deine Zeit konnte nicht zur Bestenliste hinzugefügt werden. Versuch es noch einmal.",

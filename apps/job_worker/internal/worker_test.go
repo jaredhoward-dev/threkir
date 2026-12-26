@@ -1247,12 +1247,19 @@ type followedActivity struct {
 	removal string
 	asked   []bool // `confirmed` of each deletion call
 	err     error
+	// followErr fails FollowsStravaActivity; takeErrs is each edit call's error.
+	followErr error
+	takeErrs  []error
 }
 
 func (f *fakeBackend) FollowsStravaActivity(_ context.Context, userID string, activityID int64) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.stravaFollowed[importedKey{userID, activityID}] != nil, nil
+	a := f.stravaFollowed[importedKey{userID, activityID}]
+	if a != nil && a.followErr != nil {
+		return false, a.followErr
+	}
+	return a != nil, nil
 }
 
 func (f *fakeBackend) TakeStravaEdit(_ context.Context, userID string, activityID int64, edit StravaEdit) (string, error) {
@@ -1263,6 +1270,13 @@ func (f *fakeBackend) TakeStravaEdit(_ context.Context, userID string, activityI
 		return "gone", nil
 	}
 	a.edits = append(a.edits, edit)
+	if len(a.takeErrs) > 0 {
+		err := a.takeErrs[0]
+		a.takeErrs = a.takeErrs[1:]
+		if err != nil {
+			return "", err
+		}
+	}
 	if len(a.takes) == 0 {
 		return "done", nil
 	}

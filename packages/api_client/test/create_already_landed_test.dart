@@ -34,6 +34,13 @@ class _FakeRest extends http.BaseClient {
       failOn = null;
       throw http.ClientException('lost');
     }
+    if (name == 'restore_gym_workout_row') {
+      final row = (jsonDecode(body) as Map)['p_row'] as Map<String, dynamic>;
+      final stored = !trash.contains(row['id']);
+      if (stored) rows('gym_workouts').add(row);
+      return http.StreamedResponse(Stream.value(utf8.encode('$stored')), 200,
+          headers: {'content-type': 'application/json'}, request: request);
+    }
     if (name == 'list_deleted_items') {
       return _reply(request, [
         for (final id in trash)

@@ -941,6 +941,18 @@ abstract class AppLocalizations {
   /// **'Route #{index} in the backup has no ID and was skipped.'**
   String importRestoreWarnRouteNoId(int index);
 
+  /// Backup-restore warning: a run row's id is not one the app can store, because it holds a slash. index is 1-based
+  ///
+  /// In en, this message translates to:
+  /// **'Run #{index} in the backup has an ID this app can\'t use and was skipped.'**
+  String importRestoreWarnRunUnusableId(int index);
+
+  /// Backup-restore warning: a route row's id is not one the app can store, because it holds a slash. index is 1-based
+  ///
+  /// In en, this message translates to:
+  /// **'Route #{index} in the backup has an ID this app can\'t use and was skipped.'**
+  String importRestoreWarnRouteUnusableId(int index);
+
   /// Backup-restore warning: the run is already on this device
   ///
   /// In en, this message translates to:
@@ -9718,7 +9730,7 @@ abstract class AppLocalizations {
   /// Notification line for a run moved to Recently deleted because its activity was deleted on Strava
   ///
   /// In en, this message translates to:
-  /// **'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days'**
+  /// **'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it'**
   String get profileNotifStravaRunRemoved;
 
   /// Notification text for a refund the bank reversed, on an event order or a donation
@@ -14717,6 +14729,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{days, plural, =0{Less than a day left} one{{days} day left} other{{days} days left}}'**
   String recentlyDeletedDaysLeft(int days);
+
+  /// Recently deleted: on a run the runner deleted on Strava, and beside the result of restoring it; restoring does not keep it
+  ///
+  /// In en, this message translates to:
+  /// **'It was deleted on Strava, so it is erased for good within 2 days, even if you restore it.'**
+  String get recentlyDeletedGoneOnStrava;
 
   /// Recently deleted: button that puts an item back
   ///
@@ -24859,6 +24877,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your logged sets are kept as a draft — you can pick the session back up from the Gym tab, or discard it.'**
   String get gymSessionLeaveBody;
+
+  /// Notice on the guided gym session screen: the same session was finished on another device while this one was still open.
+  ///
+  /// In en, this message translates to:
+  /// **'You finished this workout on another device. Sets you log here are added to it.'**
+  String get gymSessionFinishedElsewhere;
+
+  /// Leave dialog body, in place of gymSessionLeaveBody, once the session was finished on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'The sets you logged here are added to the workout you finished on another device.'**
+  String get gymSessionFinishedElsewhereLeaveBody;
+
+  /// Leave dialog button, in place of gymSessionLeaveDraft: there is no draft left to keep.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get gymSessionLeaveFinished;
+
+  /// Notice on a workout edited on two devices at once: a set changed on both is in it twice.
+  ///
+  /// In en, this message translates to:
+  /// **'This workout was also changed on another device. We kept the sets from both, so check for doubles.'**
+  String get gymKeptBoth;
+
+  /// Notice on a workout deleted on one device while an edit to it was waiting on this one.
+  ///
+  /// In en, this message translates to:
+  /// **'This workout was deleted on another device. We kept it because you changed it here.'**
+  String get gymBroughtBack;
 
   /// Leave-session dialog action that exits while keeping the resumable draft
   ///
@@ -42747,6 +42795,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not on the board'**
   String get courseClaimNotOnBoard;
+
+  /// Run detail: under a park course time the runner has not added to the board, beneath courseClaimNotOnBoard. Web key courseClaim.privateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see this time. It doesn\'t count for your best time, done parks or achievements until you add it to the board.'**
+  String get courseClaimPrivateNote;
 
   /// Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded
   ///

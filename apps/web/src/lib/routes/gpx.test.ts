@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toGpx, toRunGpx, toKml } from './gpx';
 
+const RUN_ID = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
+
 const COORDS_3: [number, number][] = [
 	[8.54, 47.37],
 	[8.541, 47.371],
@@ -50,7 +52,7 @@ test('toRunGpx — emits per-point time when present', () => {
 	const xml = toRunGpx('Run', '2026-04-01T07:00:00Z', [
 		{ lat: 47.37, lng: 8.54, ele: 400, ts: '2026-04-01T07:00:00Z' },
 		{ lat: 47.371, lng: 8.541, ele: 405, ts: '2026-04-01T07:00:10Z' },
-	]);
+	], RUN_ID);
 	assert.match(xml, /<time>2026-04-01T07:00:00Z<\/time>/);
 	assert.match(xml, /<time>2026-04-01T07:00:10Z<\/time>/);
 });
@@ -58,7 +60,7 @@ test('toRunGpx — emits per-point time when present', () => {
 test('toRunGpx — omits ele when null and time when missing', () => {
 	const xml = toRunGpx('Run', '2026-04-01T07:00:00Z', [
 		{ lat: 47.37, lng: 8.54, ele: null, ts: null },
-	]);
+	], RUN_ID);
 	assert.ok(!xml.includes('<ele>'), 'no <ele> when ele is null');
 	// The header still has its own <time> in metadata; the per-trkpt
 	// shouldn't carry one when ts is null. Count the occurrences inside
@@ -68,14 +70,14 @@ test('toRunGpx — omits ele when null and time when missing', () => {
 });
 
 test('toRunGpx — header time uses the provided startedAtIso', () => {
-	const xml = toRunGpx('Run', '2025-12-31T23:59:59Z', [{ lat: 0, lng: 0 }]);
+	const xml = toRunGpx('Run', '2025-12-31T23:59:59Z', [{ lat: 0, lng: 0 }], RUN_ID);
 	// The metadata <time> should reflect the run start, not the local
 	// generation timestamp.
 	assert.match(xml, /<metadata>\s*<name>Run<\/name>\s*<time>2025-12-31T23:59:59Z<\/time>/);
 });
 
 test('toRunGpx — escapes the name', () => {
-	const xml = toRunGpx('5K "PB"', '2026-04-01T00:00:00Z', [{ lat: 0, lng: 0 }]);
+	const xml = toRunGpx('5K "PB"', '2026-04-01T00:00:00Z', [{ lat: 0, lng: 0 }], RUN_ID);
 	assert.ok(xml.includes('5K &quot;PB&quot;'));
 });
 
@@ -106,7 +108,7 @@ test('toRunGpx — escapes the start time and every point timestamp, not only th
 	// closes the element and the file stops being GPX.
 	const xml = toRunGpx('Run', '2026-04-01T00:00:00Z</time><x>', [
 		{ lat: 1, lng: 2, ts: '2026-04-01T00:00:01Z</time><evil/>' },
-	]);
+	], RUN_ID);
 	assert.ok(!xml.includes('<x>') && !xml.includes('<evil/>'), xml);
 	assert.ok(xml.includes('&lt;/time&gt;&lt;evil/&gt;'), xml);
 });
@@ -118,7 +120,7 @@ test('toRunGpx — a point whose coordinates are not numbers is dropped, never w
 		{ lat: Number.NaN, lng: 8.542 },
 		{ lat: 47.373, lng: 8.543 },
 	];
-	const xml = toRunGpx('Run', '2026-04-01T00:00:00Z', track);
+	const xml = toRunGpx('Run', '2026-04-01T00:00:00Z', track, RUN_ID);
 	assert.equal((xml.match(/<trkpt /g) ?? []).length, 2, xml);
 	assert.ok(!xml.includes('onload') && !xml.includes('NaN'), xml);
 });
@@ -128,7 +130,7 @@ test('toRunGpx — an elevation that is not a number is omitted, not printed', (
 		{ lat: 1, lng: 2, ele: '12</ele><x>' as unknown as number },
 		{ lat: 1, lng: 2.001, ele: Number.NaN },
 		{ lat: 1, lng: 2.002, ele: 0 },
-	]);
+	], RUN_ID);
 	assert.equal((xml.match(/<ele>/g) ?? []).length, 1, 'only the real 0 m reading is kept');
 	assert.ok(xml.includes('<ele>0</ele>'));
 	assert.ok(!xml.includes('<x>'));
@@ -150,7 +152,7 @@ test('toGpx / toRunGpx / toKml — a control character in the name cannot make t
 	const name = 'Bell\u0007 lap\u000B \uD83C';
 	for (const xml of [
 		toGpx(name, COORDS_3, ELEVS_3),
-		toRunGpx(name, '2026-04-01T00:00:00Z', [{ lat: 1, lng: 2 }]),
+		toRunGpx(name, '2026-04-01T00:00:00Z', [{ lat: 1, lng: 2 }], RUN_ID),
 		toKml(name, COORDS_3, ELEVS_3),
 	]) {
 		assert.ok(!XML_FORBIDDEN.test(xml), JSON.stringify(xml.slice(0, 400)));

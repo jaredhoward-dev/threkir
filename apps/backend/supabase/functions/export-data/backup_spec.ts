@@ -45,6 +45,22 @@ export function connectedAppsSpec(userId: string): BackupTableSpec {
 	};
 }
 
+/**
+ * How many background jobs of each kind are about the subject. The count is
+ * the disclosure: a raw payload would leak internal retry state. The database
+ * finds them (decisions § 3423), because a job may name only a run or a photo's
+ * owner. The Go worker reads the same function into the same entry.
+ */
+export function jobsSummarySpec(userId: string): BackupTableSpec {
+	return {
+		entry: 'jobs_summary.json',
+		table: 'rpc/export_job_counts',
+		filter: `p_user_id=${encodeURIComponent(userId)}`,
+		select: '*',
+		order: 'kind',
+	};
+}
+
 /// Offset paging is only stable under a total order, and PostgREST
 /// applies none by default — two pages of an unordered read can repeat
 /// a row and skip another, which in an Art 20 export means a row the
@@ -889,17 +905,4 @@ export function buildBackupManifest(input: {
 		complete: incomplete.length === 0,
 		incomplete,
 	};
-}
-
-/// Aggregate raw `jobs.kind` strings into a count-by-kind summary —
-/// the audit's preferred shape over the raw payload (which would
-/// leak internal retry state).
-export function summariseJobsByKind(
-	rows: Array<{ kind: string }>,
-): Array<{ kind: string; count: number }> {
-	const counts: Record<string, number> = {};
-	for (const r of rows) {
-		counts[r.kind] = (counts[r.kind] ?? 0) + 1;
-	}
-	return Object.entries(counts).map(([kind, count]) => ({ kind, count }));
 }

@@ -157,7 +157,7 @@ class PushMessagingBridge {
           case AuthChangeEvent.tokenRefreshed:
             _onSignedIn();
           case AuthChangeEvent.signedOut:
-            _onSignedOut();
+            handleSignedOut();
           default:
             break;
         }
@@ -221,18 +221,24 @@ class PushMessagingBridge {
     }
   }
 
-  Future<void> _onSignedOut() async {
+  @visibleForTesting
+  Future<void> handleSignedOut() async {
     final token = _currentToken;
     _currentToken = null;
+    // Dropping the platform token is what stops this phone receiving the
+    // departing account's pushes. The row can only be removed while there is a
+    // session, which is usually over by now, so neither waits on the other;
+    // the worker drops a row whose token the platform no longer knows.
     try {
-      // Forget the row for the signed-out user, then drop the platform token so
-      // the next user on the device gets a fresh registration.
-      if (token != null) {
-        await _api.removeDeviceToken(token);
-      }
       await _messaging.deleteToken();
     } catch (e) {
-      debugPrint('PushMessagingBridge: sign-out cleanup failed: $e');
+      debugPrint('PushMessagingBridge: token not deleted: $e');
+    }
+    if (token == null) return;
+    try {
+      await _api.removeDeviceToken(token);
+    } catch (e) {
+      debugPrint('PushMessagingBridge: token row not removed: $e');
     }
   }
 

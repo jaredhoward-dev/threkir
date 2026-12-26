@@ -34,8 +34,12 @@ test('a row is created, updated or deleted only inside a turn', () => {
 
 test('every save goes to the row whose id was chosen up front', () => {
 	assert.equal(src.match(/createGymWorkout\(\{/g)?.length, 1, 'a second create is a second row');
-	assert.match(src, /create: \(id, fields\) =>\s*createGymWorkout\(\{ id, /);
-	assert.equal(src.match(/updateGymWorkout\(/g)?.length, 1);
+	const create = src.slice(src.indexOf('create: async (id, fields)'), src.indexOf('update: writeOver'));
+	assert.match(create, /await createGymWorkout\(\{ id, /);
+	const first = create.indexOf('firstSent ??= lastWritten = asCopy(fields)');
+	assert.ok(first >= 0 && first < create.indexOf('await '), 'a set logged after an unanswered first save is still sent');
+	assert.match(src, /update: writeOver,/);
+	assert.match(body('writeOver'), /saveGymEdit\(gymEditServer, id, \{/, 'over the version read, never by id alone');
 });
 
 test('the discard marks the session abandoned before it waits, and looks for the row after', () => {
@@ -69,17 +73,25 @@ test('a draft save that was passed while stalled undoes what it wrote late', () 
 	);
 });
 
-test('a draft the server refuses over a finished workout ends the saving, not the session', () => {
-	const write = body('writeDraft');
-	const refused = write.indexOf('if (isDraftOverFinishedError(e)) {');
-	const logged = write.indexOf("console.error('gym session durable save failed', e)");
-	assert.ok(refused >= 0 && logged > refused, 'the refusal is read before the failure is reported');
-	assert.match(write, /isDraftOverFinishedError\(e\)\) \{\s*loggedAlready = true;\s*return true;/);
-	assert.ok(write.includes('if (loggedAlready) return true;'), 'a queued save is not sent again');
-	assert.ok(body('durableSave').includes('loggedAlready'), 'nor is the next tick');
+test('a session finished on another device is said, and its sets still saved', () => {
+	const over = body('writeOver');
+	assert.match(over, /finishedElsewhere = !finishedWrite;/);
 	assert.ok(
-		body('discardSession').includes('if (!row.sent() || loggedAlready) return;'),
-		'a discard must not delete the workout that was finished elsewhere',
+		!/finishedElsewhere/.test(body('writeDraft') + body('durableSave') + body('finish') + body('leaveKeepingDraft')),
+		'every later save still writes: a set logged after it is not dropped (decisions § 3420)',
 	);
-	assert.ok(!body('finish').includes('loggedAlready'), 'Finish still writes: the server accepts it');
+	assert.match(src, /\{#if finishedElsewhere\}\s*<p[^>]*role="status"/);
+	assert.match(src, /\{#if !finishedElsewhere\}\s*<button[^>]*?class="btn btn-danger"/, 'nothing offers to discard it');
+});
+
+test('a discard reads the workout first and leaves one finished elsewhere', () => {
+	const discard = body('discardSession');
+	const read = discard.indexOf('gymEditServer.save(row.id, null, {}, null)');
+	const kept = discard.indexOf('!hasSessionDraft(held.copy.row.metadata)');
+	const gone = discard.indexOf('await deleteGymWorkout(row.id)');
+	assert.ok(read >= 0 && kept > read && gone > kept);
+});
+
+test('a discarded session is not brought back by a save still on its way', () => {
+	assert.match(body('writeOver'), /bringBack: \(\) => !abandoned && /);
 });

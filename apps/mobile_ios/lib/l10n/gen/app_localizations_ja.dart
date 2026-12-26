@@ -700,6 +700,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'バックアップ内のラン #$index のIDはこのアプリで使えないため、スキップしました。';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'バックアップ内のルート #$index のIDはこのアプリで使えないため、スキップしました。';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'ラン $id はすでにこのデバイスにあるため、スキップしました。';
   }
@@ -6003,7 +6013,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get profileNotifStravaRunRemoved =>
-      'Stravaでランを削除したため、ここからも削除されました。2日以内に完全に消去されます';
+      'Stravaでランを削除したため、ここからも削除されました。復元しても、2日以内に完全に消去されます';
 
   @override
   String get profileNotifRefundFailed =>
@@ -9053,6 +9063,10 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Stravaで削除されたため、復元しても2日以内に完全に消去されます。';
 
   @override
   String get recentlyDeletedRestore => '元に戻す';
@@ -15120,6 +15134,24 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get gymSessionLeaveBody =>
       '記録済みのセットは下書きとして保存されます。ジムタブからセッションを再開するか、破棄できます。';
+
+  @override
+  String get gymSessionFinishedElsewhere =>
+      'このワークアウトは別の端末で終了しています。ここで記録したセットはそのワークアウトに追加されます。';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'ここで記録したセットは、別の端末で終了したワークアウトに追加されます。';
+
+  @override
+  String get gymSessionLeaveFinished => '終了する';
+
+  @override
+  String get gymKeptBoth =>
+      'このワークアウトは別の端末でも変更されました。両方のセットを残したので、重複がないか確認してください。';
+
+  @override
+  String get gymBroughtBack => 'このワークアウトは別の端末で削除されましたが、ここで変更されていたため残しました。';
 
   @override
   String get gymSessionLeaveDraft => '中断して下書きを保存';
@@ -25942,6 +25974,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get courseClaimNotOnBoard => 'ランキング未掲載';
+
+  @override
+  String get courseClaimPrivateNote =>
+      'このタイムはあなたにしか表示されません。ランキングに追加するまで、ベストタイム、完走した公園、実績には反映されません。';
 
   @override
   String get courseClaimChecking => 'タイムをランキング用に確認しています。数分かかることがあります。';

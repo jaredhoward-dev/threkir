@@ -95,7 +95,7 @@ void main() {
     (
       'strava_run_removed',
       'You deleted a run on Strava, so it was removed here too. It is erased '
-          'for good within 2 days',
+          'for good within 2 days, even if you restore it',
       SettingsDestination.recentlyDeleted,
     ),
   ]) {

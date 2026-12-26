@@ -35,6 +35,10 @@ export function start(): void {
 				: null,
 		beforeSendSpan: (span) => redactStreamedSpan(span),
 	});
+	// `beforeSend` sees errors only. The client asks `enabled` before it sends
+	// anything, a trace or a session too, so a withdrawal stops all of it.
+	const options = Sentry.getClient()?.getOptions();
+	if (options) Object.defineProperty(options, 'enabled', { get: hasAcceptedConsent });
 }
 
 // @sentry/sveltekit's exported type lists the server-side RequestEvent shape,

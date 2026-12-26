@@ -759,6 +759,12 @@ and install from there.
   `integrations.end_dismissed_for` (`20280627110000`); against a database
   without them every export fails. No job kind is new, so the check that the
   worker goes first has nothing to say here. Web and the phones come last.
+- **The data export's jobs summary needs `backend@*` before `worker@*`**
+  ([decisions § 3423](../architecture/decisions.md)). The worker counts a
+  runner's jobs with `export_job_counts` (`20280629130000`). On an older
+  database the export is still made, without `jobs_summary.json`, and its
+  manifest lists `jobs_summary` as incomplete. An older worker runs on the new
+  database unchanged.
 - **The connector's saved route tools need `backend@*` before the `mcp`
   function is used against it** (issue #1684 P5.5,
   [decisions § 3218](../architecture/decisions.md)). Migration
@@ -839,7 +845,14 @@ and install from there.
 - **Strava edits and deletions need `backend@*` before `worker@*`**
   ([decisions § 3412](../architecture/decisions.md)): every Strava update or
   delete event calls functions from migration `20280628140200`, so on an older
-  database those jobs fail and retry. No job kind is new. Web and the phones
+  database those jobs end as failed and are not retried (`jobs-failed-alert`
+  raises them). An update still narrows who can see the run first; its edit is
+  taken with the activity's next event. The time between the two releases loses
+  no deletion the `strava-webhook` function receives: it is kept in
+  `private.reported_strava_deletions` and queued again each hour until the new
+  worker takes it up. The receiver inside an older worker drops deletions, so
+  if Strava posts there, release the two back to back. No job kind is new. Web
+  and the phones
   follow, since they word the `strava_run_removed` notice; removing runs stays
   off until its switch
   ([deployment.md](deployment.md#strava-deletes)). The phones also read

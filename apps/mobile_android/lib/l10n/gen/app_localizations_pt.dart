@@ -803,6 +803,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'A corrida n.º $index da cópia de segurança tem um ID que esta app não pode usar e foi ignorada.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'O percurso n.º $index da cópia de segurança tem um ID que esta app não pode usar e foi ignorado.';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'A corrida $id já está neste dispositivo e foi ignorada.';
   }
@@ -6540,7 +6550,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get profileNotifStravaRunRemoved =>
-      'Eliminou uma corrida no Strava, por isso também foi removida daqui. Será apagada definitivamente no prazo de 2 dias';
+      'Eliminou uma corrida no Strava, por isso também foi removida daqui. Será apagada definitivamente no prazo de 2 dias, mesmo que a restaure';
 
   @override
   String get profileNotifRefundFailed =>
@@ -9832,6 +9842,10 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Esta corrida foi eliminada no Strava, por isso será apagada definitivamente no prazo de 2 dias, mesmo que a restaure.';
 
   @override
   String get recentlyDeletedRestore => 'Restaurar';
@@ -16392,6 +16406,25 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get gymSessionLeaveBody =>
       'As suas séries registadas ficam guardadas como rascunho — pode retomar a sessão no separador Ginásio ou descartá-la.';
+
+  @override
+  String get gymSessionFinishedElsewhere =>
+      'Terminou este treino noutro dispositivo. As séries que registar aqui são adicionadas a ele.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'As séries que registou aqui são adicionadas ao treino que terminou noutro dispositivo.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Sair';
+
+  @override
+  String get gymKeptBoth =>
+      'Este treino também foi alterado noutro dispositivo. Guardámos as séries de ambos; veja se há alguma repetida.';
+
+  @override
+  String get gymBroughtBack =>
+      'Este treino foi eliminado noutro dispositivo. Mantivemo-lo porque o alterou aqui.';
 
   @override
   String get gymSessionLeaveDraft => 'Sair — manter o rascunho';
@@ -27952,6 +27985,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Fora da classificação';
 
   @override
+  String get courseClaimPrivateNote =>
+      'Este tempo só é visível para si. Não conta para o seu melhor tempo, parques concluídos ou conquistas até o adicionar à classificação.';
+
+  @override
   String get courseClaimChecking =>
       'O seu tempo está a ser verificado para a classificação. Pode demorar alguns minutos.';
 
@@ -29903,6 +29940,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String importRestoreWarnRouteNoId(int index) {
     return 'A rota nº $index do backup não tem ID e foi ignorada.';
+  }
+
+  @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'A corrida nº $index do backup tem um ID que este app não pode usar e foi ignorada.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'A rota nº $index do backup tem um ID que este app não pode usar e foi ignorada.';
   }
 
   @override
@@ -35642,7 +35689,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get profileNotifStravaRunRemoved =>
-      'Você excluiu uma corrida no Strava, então ela também foi removida daqui. Ela será apagada de vez em até 2 dias';
+      'Você excluiu uma corrida no Strava, então ela também foi removida daqui. Ela será apagada de vez em até 2 dias, mesmo que você a restaure';
 
   @override
   String get profileNotifRefundFailed =>
@@ -38926,6 +38973,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
+
+  @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Esta corrida foi excluída no Strava, então será apagada de vez em até 2 dias, mesmo que você a restaure.';
 
   @override
   String get recentlyDeletedRestore => 'Restaurar';
@@ -45485,6 +45536,25 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get gymSessionLeaveBody =>
       'Suas séries registradas ficam salvas como rascunho — você pode retomar a sessão na aba Academia ou descartá-la.';
+
+  @override
+  String get gymSessionFinishedElsewhere =>
+      'Você terminou este treino em outro dispositivo. As séries que você registrar aqui são adicionadas a ele.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'As séries que você registrou aqui são adicionadas ao treino que você terminou em outro dispositivo.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Sair';
+
+  @override
+  String get gymKeptBoth =>
+      'Este treino também foi alterado em outro dispositivo. Mantivemos as séries dos dois; veja se há alguma repetida.';
+
+  @override
+  String get gymBroughtBack =>
+      'Este treino foi excluído em outro dispositivo. Ele foi mantido porque você o alterou aqui.';
 
   @override
   String get gymSessionLeaveDraft => 'Sair e manter o rascunho';
@@ -57035,6 +57105,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get courseClaimNotOnBoard => 'Fora da classificação';
+
+  @override
+  String get courseClaimPrivateNote =>
+      'Só você vê este tempo. Ele não conta para o seu melhor tempo, parques concluídos ou conquistas até você adicioná-lo à classificação.';
 
   @override
   String get courseClaimChecking =>

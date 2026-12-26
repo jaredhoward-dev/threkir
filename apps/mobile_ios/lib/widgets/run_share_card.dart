@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:convert' show htmlEscape;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -639,13 +640,13 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
       switch (format) {
         case 'tcx':
           file = File('${tmp.path}/run-${run.id}.tcx');
-          await file.writeAsString(_runToTcx(run, title));
+          await file.writeAsString(runToTcx(run, title));
         case 'fit':
           file = File('${tmp.path}/run-${run.id}.fit');
           await file.writeAsBytes(_runToFitBytes(run));
         default:
           file = File('${tmp.path}/run-${run.id}.gpx');
-          await file.writeAsString(_runToGpx(run, title));
+          await file.writeAsString(runToGpx(run, title));
       }
       if (!mounted) return;
       await shareFilesFrom(context,
@@ -1681,9 +1682,18 @@ class RunShareCard extends StatelessWidget {
 
 }
 
+/// The run's id as web's `exportedRunId` reads it back (`exported_run_id.ts`,
+/// decisions § 3417).
+String _runIdElement(Run r) =>
+    '<threkir:run xmlns:threkir="https://threkir.com/xmlschemas/run/1">'
+    '${htmlEscape.convert(r.id)}</threkir:run>';
+
 /// The GPX, TCX and FIT exports carry the run's line ([trackLine]), as every
 /// server export does: off-track fixes are distance input, not path.
-String _runToGpx(Run r, String title) {
+///
+/// Each names the run in [_runIdElement], so an import can tell it is this one.
+@visibleForTesting
+String runToGpx(Run r, String title) {
   String esc(String s) => s
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
@@ -1700,6 +1710,7 @@ String _runToGpx(Run r, String title) {
   buf.writeln('  </metadata>');
   buf.writeln('  <trk>');
   buf.writeln('    <name>${esc(title)}</name>');
+  buf.writeln('    <extensions>${_runIdElement(r)}</extensions>');
   buf.writeln('    <trkseg>');
   for (final w in trackLine(r.track)) {
     buf.write('      <trkpt lat="${w.lat}" lon="${w.lng}">');
@@ -1717,7 +1728,8 @@ String _runToGpx(Run r, String title) {
   return buf.toString();
 }
 
-String _runToTcx(Run r, String title) {
+@visibleForTesting
+String runToTcx(Run r, String title) {
   String esc(String s) => s
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
@@ -1756,6 +1768,7 @@ String _runToTcx(Run r, String title) {
   }
   buf.writeln('        </Track>');
   buf.writeln('      </Lap>');
+  buf.writeln('      <Extensions>${_runIdElement(r)}</Extensions>');
   buf.writeln('    </Activity>');
   buf.writeln('  </Activities>');
   buf.writeln('</TrainingCenterDatabase>');

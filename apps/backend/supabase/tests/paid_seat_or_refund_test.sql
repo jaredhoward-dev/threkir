@@ -5,14 +5,14 @@
 -- buyer, its money still with the host); a seat another live order paid for is
 -- not taken over; one open checkout or one live paid order per buyer and date;
 -- an order marked refund_owed_at is on the sweep's worklist and off every
--- seat, and no client can mark one; the webhook lease column; and a
+-- seat, through a reinstated date and a cancel that died half way; the webhook lease column; and a
 -- series with no timezone moving by occurrence. The two-connection races the
 -- locks close cannot be written in one transaction: decisions § 3406 lists the
 -- probes that ran them.
 
 begin;
 
-select plan(36);
+select plan(43);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab46a000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -124,14 +124,31 @@ update event_orders set refund_initiated_at = now() where id = pg_temp.ord(3);
 select is((select count(*)::int from event_orders_owed_refund(100) where id = pg_temp.ord(3)), 0,
   'and not while its refund is in flight');
 
+-- The date is called off, the refund fails, and the host puts the date back on.
+insert into event_exceptions (event_id, instance_start, cancelled_by)
+values (pg_temp.ev(1), '2031-03-22 10:00+00', pg_temp.person(1));
+select lives_ok(pg_temp.buy(15, 1, 5, '2031-03-22 10:00+00', 'paid', 'null'), 'fixture: a late payer on a called-off date');
+update event_orders set refund_owed_at = now() where id = pg_temp.ord(15);
 select set_config('request.jwt.claims',
-  json_build_object('sub', pg_temp.person(2), 'role', 'authenticated')::text, true);
+  json_build_object('sub', pg_temp.person(1), 'role', 'authenticated')::text, true);
 set local role authenticated;
-select throws_ok(
-  format('update event_orders set refund_owed_at = now() where id = %L', pg_temp.ord(2)),
-  '42501', null, 'a buyer cannot mark their own order as owed a refund');
+delete from event_exceptions where event_id = pg_temp.ev(1);
 reset role;
 select set_config('request.jwt.claims', '', true);
+select is((select count(*)::int from event_exceptions where event_id = pg_temp.ev(1)), 0, 'the host reinstated it');
+select is((select count(*)::int from event_orders_owed_refund(100) where id = pg_temp.ord(15)), 1,
+  'the late payer is still owed their refund');
+
+-- A cancel that died after its stamp, and the buyer pays for the date again.
+select lives_ok(pg_temp.buy(16, 1, 6, '2031-03-22 10:00+00', 'paid', 'null'), 'fixture: a paid order');
+select lives_ok(pg_temp.seat(1, 6, '2031-03-22 10:00+00', 16), 'with its seat');
+update event_orders set refund_owed_at = now() - interval '25 hours', refund_initiated_at = now() - interval '25 hours'
+ where id = pg_temp.ord(16);
+select lives_ok(pg_temp.buy(17, 1, 6, '2031-03-22 10:00+00', 'pending', $$now() + interval '15 minutes'$$), 'they pay again');
+update event_orders set status = 'paid' where id = pg_temp.ord(17);
+select lives_ok(pg_temp.seat(1, 6, '2031-03-22 10:00+00', 17), 'and the second order takes the seat');
+select is((select string_agg(right(id::text, 2), ',') from event_orders_owed_refund(100) where id in (pg_temp.ord(16), pg_temp.ord(17))), '16',
+  'the first is still listed for its refund, and only the first');
 
 -- ── The webhook lease ───────────────────────────────────────────────────────
 

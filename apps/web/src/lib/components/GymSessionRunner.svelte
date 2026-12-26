@@ -6,8 +6,8 @@
 	import {
 		createGymWorkout,
 		deleteGymWorkout,
+		gymEditServer,
 		removeLiveGymWorkout,
-		updateGymWorkout,
 		type GymSetInput,
 	} from '#lib/core/data.ts';
 	import {
@@ -20,6 +20,7 @@
 	import type { EnteredSet, StepOutcome } from '#lib/gym/gym_session_types.ts';
 	import {
 		draftMetadata,
+		hasSessionDraft,
 		restoreSessionDraft,
 		resumedStartedAt,
 		serialWrites,
@@ -31,7 +32,8 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { toastMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { isDraftOverFinishedError } from '#lib/core/supabase_error.ts';
+	import type { GymWorkoutCopy } from '#lib/gym/gym_workout_merge.ts';
+	import type { StoredGymWorkout } from '#lib/gym/gym_workout_save.ts';
 
 	interface Props {
 		routine: Pick<GymRoutineSummary, 'id' | 'title'>;
@@ -71,14 +73,58 @@
 	const row = sessionRow<SessionFields>(
 		untrack(() => draft?.id ?? null),
 		{
-			create: (id, fields) =>
-				createGymWorkout({ id, title: routine.title, started_at: startedAt, ...fields }),
-			update: (id, { sets, ...patch }) => updateGymWorkout(id, patch, sets),
+			create: async (id, fields) => {
+				// A create sent again may find the first one stored: what was logged
+				// since is then still to be laid over it.
+				firstSent ??= lastWritten = asCopy(fields);
+				try {
+					await createGymWorkout({ id, title: routine.title, started_at: startedAt, ...fields });
+				} catch (e) {
+					// No row came back: an earlier save landed and was deleted
+					// elsewhere. The update that follows brings it back.
+					if ((e as { code?: unknown }).code !== 'PGRST116') throw e;
+				}
+			},
+			update: writeOver,
 		},
 	);
+
+	function asCopy(
+		fields: (Omit<SessionFields, 'metadata' | 'duration_s'> & Pick<GymWorkout, 'metadata' | 'duration_s'>) | null,
+	): GymWorkoutCopy {
+		return {
+			row: {
+				title: draft ? draft.title : routine.title,
+				notes: draft?.notes ?? null,
+				is_public: draft?.is_public ?? false,
+				duration_s: fields?.duration_s ?? null,
+				metadata: fields?.metadata ?? {},
+			},
+			sets: fields?.sets ?? [],
+		};
+	}
+
+	async function writeOver(id: string, fields: SessionFields) {
+		const { saveGymEdit, sessionStillWanted } = await import('#lib/gym/gym_workout_save.ts');
+		const local = asCopy(fields);
+		const from = lastWritten;
+		const saved = await saveGymEdit(gymEditServer, id, {
+			from,
+			local,
+			seen,
+			startedAt: draft?.started_at ?? startedAt,
+			bringBack: () => !abandoned && (leaveSaving || sessionStillWanted(from, local)),
+		});
+		if (!saved) return;
+		seen = saved.stored;
+		lastWritten = local;
+		if (hasSessionDraft(fields.metadata) && !hasSessionDraft(saved.stored.row.metadata)) {
+			finishedElsewhere = !finishedWrite;
+		}
+	}
+
 	let leaveTarget: string | null = null;
 	let abandoned = false;
-	let loggedAlready = false;
 	let departing = false;
 	// The autosave, the discard and the finish all write one row. Each waits
 	// for the one before, so none acts on a row an earlier write is still
@@ -94,6 +140,13 @@
 	let startedAt = untrack(() =>
 		draft ? resumedStartedAt(draft.duration_s, Date.now()) : new Date().toISOString(),
 	);
+
+	// Another device can have added to the row since this session last wrote
+	// it: only what changed here is laid over it (decisions § 3420).
+	let lastWritten = untrack(() => asCopy(draft ? { ...draft, sets: buildSets() } : null));
+	let firstSent: GymWorkoutCopy | null = null;
+	let seen: StoredGymWorkout | null = null;
+	let finishedElsewhere = $state(false);
 
 	const currentStep = $derived(steps[currentIndex] as RoutineStep | undefined);
 	const finished = $derived(currentIndex >= steps.length);
@@ -247,13 +300,12 @@
 	// and walk away, a swallowed failure loses the whole session silently — so
 	// that caller checks the result.
 	function durableSave(): Promise<boolean> {
-		if (abandoned || saving || loggedAlready) return Promise.resolve(true);
+		if (abandoned || saving) return Promise.resolve(true);
 		return inTurn(writeDraft);
 	}
 
 	async function writeDraft(turn: WriteTurn): Promise<boolean> {
 		if (abandoned || saving) return true;
-		if (loggedAlready) return true;
 		const sets = buildSets();
 		if (sets.length === 0 && !row.stored()) return true;
 		const metadata = draftMetadata(routine.id, steps, outcomes, currentIndex, new Date().toISOString());
@@ -268,13 +320,6 @@
 			}
 			return true;
 		} catch (e) {
-			// The workout was finished first, in this tab or on another device,
-			// and the server keeps it that way (decisions § 3273): there is no
-			// draft left to save, and nothing here failed.
-			if (isDraftOverFinishedError(e)) {
-				loggedAlready = true;
-				return true;
-			}
 			console.error('gym session durable save failed', e);
 			return false;
 		}
@@ -337,6 +382,7 @@
 	}
 
 	async function leaveKeepingDraft() {
+		if (leaveSaving) return;
 		const target = leaveTarget;
 		leaveSaveFailed = false;
 		leaveSaving = true;
@@ -357,8 +403,13 @@
 		const target = leaveTarget;
 		abandoned = true;
 		await inTurn(async () => {
-			if (!row.sent() || loggedAlready) return;
+			if (!row.sent()) return;
 			try {
+				const held = await gymEditServer.save(row.id, null, {}, null);
+				if (held.status !== 'gone' && !hasSessionDraft(held.copy.row.metadata)) {
+					showToast(t('gym.session.finishedElsewhere'));
+					return;
+				}
 				if ((await deleteGymWorkout(row.id)) === 'trashed') {
 					discardedToTrash = true;
 					toastMovedToTrash('gym_workout', routine.title);
@@ -396,6 +447,11 @@
 </script>
 
 <div class="runner" data-testid="gym-session-runner">
+	{#if finishedElsewhere}
+		<p class="leave-message" role="status" data-testid="gym-finished-elsewhere">
+			{t('gym.session.finishedElsewhere')}
+		</p>
+	{/if}
 	{#if resting}
 		<RestTimer seconds={restSeconds} ondone={onRestDone} onskip={onRestSkip} />
 	{:else if !finished && currentStep}
@@ -449,7 +505,7 @@
 	onclose={dismissLeave}
 	bodyClass="leave-body"
 >
-	<p class="leave-message">{t('gym.session.leaveBody')}</p>
+	<p class="leave-message">{t(finishedElsewhere ? 'gym.session.finishedElsewhereLeaveBody' : 'gym.session.leaveBody')}</p>
 	{#if leaveSaveFailed}
 		<p class="leave-save-failed" role="alert" data-testid="gym-leave-save-failed">
 			{t('gym.session.leaveSaveFailed')}
@@ -463,20 +519,24 @@
 			type="button"
 			class="btn btn-secondary"
 			onclick={leaveKeepingDraft}
-			disabled={leaveSaving}
+			aria-disabled={leaveSaving}
 			data-testid="gym-leave-keep-draft"
 		>
-			{leaveSaveFailed ? t('gym.session.leaveRetry') : t('gym.session.leaveKeepDraft')}
+			{leaveSaveFailed
+				? t('gym.session.leaveRetry')
+				: t(finishedElsewhere ? 'gym.session.leaveFinished' : 'gym.session.leaveKeepDraft')}
 		</button>
-		<button
-			type="button"
-			class="btn btn-danger"
-			onclick={discardSession}
-			disabled={leaveSaving}
-			data-testid="gym-leave-discard"
-		>
-			{t('gym.session.discardConfirm')}
-		</button>
+		{#if !finishedElsewhere}
+			<button
+				type="button"
+				class="btn btn-danger"
+				onclick={discardSession}
+				disabled={leaveSaving}
+				data-testid="gym-leave-discard"
+			>
+				{t('gym.session.discardConfirm')}
+			</button>
+		{/if}
 	</div>
 </Modal>
 
@@ -512,6 +572,7 @@
 	}
 	.finish-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-sm);
 	}
 	.leave-message {

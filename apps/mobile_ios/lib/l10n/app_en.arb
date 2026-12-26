@@ -893,6 +893,24 @@
       }
     }
   },
+  "importRestoreWarnRunUnusableId": "Run #{index} in the backup has an ID this app can't use and was skipped.",
+  "@importRestoreWarnRunUnusableId": {
+    "description": "Backup-restore warning: a run row's id is not one the app can store, because it holds a slash. index is 1-based",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "importRestoreWarnRouteUnusableId": "Route #{index} in the backup has an ID this app can't use and was skipped.",
+  "@importRestoreWarnRouteUnusableId": {
+    "description": "Backup-restore warning: a route row's id is not one the app can store, because it holds a slash. index is 1-based",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "importRestoreWarnRunPresent": "Run {id} is already on this device and was skipped.",
   "@importRestoreWarnRunPresent": {
     "description": "Backup-restore warning: the run is already on this device",
@@ -8307,7 +8325,7 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
-  "profileNotifStravaRunRemoved": "You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days",
+  "profileNotifStravaRunRemoved": "You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it",
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
@@ -12599,6 +12617,10 @@
         "type": "int"
       }
     }
+  },
+  "recentlyDeletedGoneOnStrava": "It was deleted on Strava, so it is erased for good within 2 days, even if you restore it.",
+  "@recentlyDeletedGoneOnStrava": {
+    "description": "Recently deleted: on a run the runner deleted on Strava, and beside the result of restoring it; restoring does not keep it"
   },
   "recentlyDeletedRestore": "Restore",
   "@recentlyDeletedRestore": {
@@ -20637,6 +20659,26 @@
   "gymSessionLeaveBody": "Your logged sets are kept as a draft — you can pick the session back up from the Gym tab, or discard it.",
   "@gymSessionLeaveBody": {
     "description": "Body of the leave-session dialog explaining the draft-and-resume path"
+  },
+  "gymSessionFinishedElsewhere": "You finished this workout on another device. Sets you log here are added to it.",
+  "@gymSessionFinishedElsewhere": {
+    "description": "Notice on the guided gym session screen: the same session was finished on another device while this one was still open."
+  },
+  "gymSessionFinishedElsewhereLeaveBody": "The sets you logged here are added to the workout you finished on another device.",
+  "@gymSessionFinishedElsewhereLeaveBody": {
+    "description": "Leave dialog body, in place of gymSessionLeaveBody, once the session was finished on another device."
+  },
+  "gymSessionLeaveFinished": "Leave",
+  "@gymSessionLeaveFinished": {
+    "description": "Leave dialog button, in place of gymSessionLeaveDraft: there is no draft left to keep."
+  },
+  "gymKeptBoth": "This workout was also changed on another device. We kept the sets from both, so check for doubles.",
+  "@gymKeptBoth": {
+    "description": "Notice on a workout edited on two devices at once: a set changed on both is in it twice."
+  },
+  "gymBroughtBack": "This workout was deleted on another device. We kept it because you changed it here.",
+  "@gymBroughtBack": {
+    "description": "Notice on a workout deleted on one device while an edit to it was waiting on this one."
   },
   "gymSessionLeaveDraft": "Leave — keep draft",
   "@gymSessionLeaveDraft": {
@@ -35807,6 +35849,10 @@
   "courseClaimNotOnBoard": "Not on the board",
   "@courseClaimNotOnBoard": {
     "description": "Run detail: the standing of a park course time the runner has not added to the board, shown in place of a place"
+  },
+  "courseClaimPrivateNote": "Only you can see this time. It doesn't count for your best time, done parks or achievements until you add it to the board.",
+  "@courseClaimPrivateNote": {
+    "description": "Run detail: under a park course time the runner has not added to the board, beneath courseClaimNotOnBoard. Web key courseClaim.privateNote."
   },
   "courseClaimChecking": "Your time is being checked for the board. This can take a few minutes.",
   "@courseClaimChecking": {

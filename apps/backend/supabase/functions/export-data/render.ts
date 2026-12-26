@@ -325,6 +325,9 @@ export function buildGpx(run: GpxRef, track: readonly RenderTrackPoint[]): strin
 	lines.push(`    <name>${escapedTitle}</name>`);
 	const activity = GPX_ACTIVITY[run.activityType ?? ''];
 	if (activity) lines.push(`    <type>${activity}</type>`);
+	lines.push(
+		`    <extensions><threkir:run xmlns:threkir="https://threkir.com/xmlschemas/run/1">${xmlEscape(run.id)}</threkir:run></extensions>`,
+	);
 	lines.push('    <trkseg>');
 	for (const p of track) {
 		const lat = gpxNumber(p.lat);
