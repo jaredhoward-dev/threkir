@@ -233,6 +233,9 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
   /// Only the create path drafts. An edit already has a stored workout behind
   /// it, so the unsaved state is a diff against a row that still exists —
   /// losing it loses a revision, not the session.
+  /// The workout as it was when the form was filled from it.
+  GymEditStart? _openedOn;
+
   bool get _draftable => widget.existing == null;
 
   /// Customs created from the picker this session, kept locally so they bind +
@@ -317,6 +320,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
     _titleCtl = TextEditingController(
         text:
             existing?.workout.title ?? widget.seedTitle ?? widget.prefillTitle ?? '');
+    if (existing != null) _openedOn = widget.store.editStart(existing.copy);
     _isPublic = existing?.workout.isPublic ?? false;
     // Edit path reads the stored workout's sets; the new-log seed path
     // (Start routine / Repeat last) reads the prefilled seed sets.
@@ -646,6 +650,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
       if (existing != null) {
         await widget.store.updateLocal(
           existing.id,
+          from: _openedOn,
           title: title,
           isPublic: _isPublic,
           sets: sets,

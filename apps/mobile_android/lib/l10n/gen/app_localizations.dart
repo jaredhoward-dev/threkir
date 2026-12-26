@@ -24824,6 +24824,36 @@ abstract class AppLocalizations {
   /// **'Your logged sets are kept as a draft — you can pick the session back up from the Gym tab, or discard it.'**
   String get gymSessionLeaveBody;
 
+  /// Notice on the guided gym session screen: the same session was finished on another device while this one was still open.
+  ///
+  /// In en, this message translates to:
+  /// **'You finished this workout on another device. Sets you log here are added to it.'**
+  String get gymSessionFinishedElsewhere;
+
+  /// Leave dialog body, in place of gymSessionLeaveBody, once the session was finished on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'The sets you logged here are added to the workout you finished on another device.'**
+  String get gymSessionFinishedElsewhereLeaveBody;
+
+  /// Leave dialog button, in place of gymSessionLeaveDraft: there is no draft left to keep.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get gymSessionLeaveFinished;
+
+  /// Notice on a workout edited on two devices at once: a set changed on both is in it twice.
+  ///
+  /// In en, this message translates to:
+  /// **'This workout was also changed on another device. We kept the sets from both, so check for doubles.'**
+  String get gymKeptBoth;
+
+  /// Notice on a workout deleted on one device while an edit to it was waiting on this one.
+  ///
+  /// In en, this message translates to:
+  /// **'This workout was deleted on another device. We kept it because you changed it here.'**
+  String get gymBroughtBack;
+
   /// Leave-session dialog action that exits while keeping the resumable draft
   ///
   /// In en, this message translates to:

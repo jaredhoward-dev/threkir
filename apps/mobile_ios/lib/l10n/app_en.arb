@@ -20604,6 +20604,26 @@
   "@gymSessionLeaveBody": {
     "description": "Body of the leave-session dialog explaining the draft-and-resume path"
   },
+  "gymSessionFinishedElsewhere": "You finished this workout on another device. Sets you log here are added to it.",
+  "@gymSessionFinishedElsewhere": {
+    "description": "Notice on the guided gym session screen: the same session was finished on another device while this one was still open."
+  },
+  "gymSessionFinishedElsewhereLeaveBody": "The sets you logged here are added to the workout you finished on another device.",
+  "@gymSessionFinishedElsewhereLeaveBody": {
+    "description": "Leave dialog body, in place of gymSessionLeaveBody, once the session was finished on another device."
+  },
+  "gymSessionLeaveFinished": "Leave",
+  "@gymSessionLeaveFinished": {
+    "description": "Leave dialog button, in place of gymSessionLeaveDraft: there is no draft left to keep."
+  },
+  "gymKeptBoth": "This workout was also changed on another device. We kept the sets from both, so check for doubles.",
+  "@gymKeptBoth": {
+    "description": "Notice on a workout edited on two devices at once: a set changed on both is in it twice."
+  },
+  "gymBroughtBack": "This workout was deleted on another device. We kept it because you changed it here.",
+  "@gymBroughtBack": {
+    "description": "Notice on a workout deleted on one device while an edit to it was waiting on this one."
+  },
   "gymSessionLeaveDraft": "Leave — keep draft",
   "@gymSessionLeaveDraft": {
     "description": "Leave-session dialog action that exits while keeping the resumable draft"

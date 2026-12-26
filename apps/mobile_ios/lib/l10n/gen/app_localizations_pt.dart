@@ -16360,6 +16360,25 @@ class AppLocalizationsPt extends AppLocalizations {
       'As suas séries registadas ficam guardadas como rascunho — pode retomar a sessão no separador Ginásio ou descartá-la.';
 
   @override
+  String get gymSessionFinishedElsewhere =>
+      'Terminou este treino noutro dispositivo. As séries que registar aqui são adicionadas a ele.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'As séries que registou aqui são adicionadas ao treino que terminou noutro dispositivo.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Sair';
+
+  @override
+  String get gymKeptBoth =>
+      'Este treino também foi alterado noutro dispositivo. Guardámos as séries de ambos; veja se há alguma repetida.';
+
+  @override
+  String get gymBroughtBack =>
+      'Este treino foi eliminado noutro dispositivo. Mantivemo-lo porque o alterou aqui.';
+
+  @override
   String get gymSessionLeaveDraft => 'Sair — manter o rascunho';
 
   @override
@@ -45413,6 +45432,25 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get gymSessionLeaveBody =>
       'Suas séries registradas ficam salvas como rascunho — você pode retomar a sessão na aba Academia ou descartá-la.';
+
+  @override
+  String get gymSessionFinishedElsewhere =>
+      'Você terminou este treino em outro dispositivo. As séries que você registrar aqui são adicionadas a ele.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'As séries que você registrou aqui são adicionadas ao treino que você terminou em outro dispositivo.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Sair';
+
+  @override
+  String get gymKeptBoth =>
+      'Este treino também foi alterado em outro dispositivo. Mantivemos as séries dos dois; veja se há alguma repetida.';
+
+  @override
+  String get gymBroughtBack =>
+      'Este treino foi excluído em outro dispositivo. Ele foi mantido porque você o alterou aqui.';
 
   @override
   String get gymSessionLeaveDraft => 'Sair e manter o rascunho';

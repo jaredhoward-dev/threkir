@@ -16176,6 +16176,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your logged sets are kept as a draft — you can pick the session back up from the Gym tab, or discard it.';
 
   @override
+  String get gymSessionFinishedElsewhere =>
+      'You finished this workout on another device. Sets you log here are added to it.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'The sets you logged here are added to the workout you finished on another device.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Leave';
+
+  @override
+  String get gymKeptBoth =>
+      'This workout was also changed on another device. We kept the sets from both, so check for doubles.';
+
+  @override
+  String get gymBroughtBack =>
+      'This workout was deleted on another device. We kept it because you changed it here.';
+
+  @override
   String get gymSessionLeaveDraft => 'Leave — keep draft';
 
   @override

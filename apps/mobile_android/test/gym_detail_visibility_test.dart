@@ -27,6 +27,7 @@ class _CountingGymStore extends LocalGymStore {
     bool? isPublic,
     Map<String, dynamic>? metadata,
     List<GymSetInput>? sets,
+    GymEditStart? from,
   }) async {
     updateCalls++;
     return super.updateLocal(
@@ -37,6 +38,7 @@ class _CountingGymStore extends LocalGymStore {
       isPublic: isPublic,
       metadata: metadata,
       sets: sets,
+      from: from,
     );
   }
 }

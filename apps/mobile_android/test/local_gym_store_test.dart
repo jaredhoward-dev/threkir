@@ -5,9 +5,9 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/local_gym_store.dart';
+import 'gym_account_fake.dart';
 
 /// Fake [ApiClient] that records gym CRUD calls and lets a test inject
 /// per-method failure modes. Tracks the order of operations so we can
@@ -56,33 +56,20 @@ class _GatedGymApi extends _FakeGymApi {
   }
 
   @override
-  Future<void> updateGymWorkout(
+  Future<GymEditAnswer> saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
     await _hold();
-    return super.updateGymWorkout(
-      id,
-      title: title,
-      durationS: durationS,
-      notes: notes,
-      isPublic: isPublic,
-      lastModifiedAt: lastModifiedAt,
-      metadata: metadata,
-      sets: sets,
-    );
+    return super.saveGymWorkoutEdit(id, seen: seen, patch: patch, sets: sets);
   }
 }
 
 class _FakeGymApi extends ApiClient {
   final List<String> calls = [];
-  final Map<String, List<GymSetInput>> sentSets = {};
+  final Map<String, List<Map<String, dynamic>>> sentSets = {};
   Set<String> failedCreates = const {};
   Set<String> failedUpdates = const {};
   Set<String> failedDeletes = const {};
@@ -101,7 +88,7 @@ class _FakeGymApi extends ApiClient {
     List<GymSetInput> sets = const [],
   }) async {
     calls.add('create:$id');
-    sentSets['create:$id'] = sets;
+    sentSets['create:$id'] = LocalGymStore.gymSetMaps(sets);
     if (failedCreates.contains(id)) throw StateError('create failed');
     return GymWorkoutRow(
       id: id ?? 'server-generated',
@@ -124,19 +111,22 @@ class _FakeGymApi extends ApiClient {
   }
 
   @override
-  Future<void> updateGymWorkout(
+  Future<GymEditAnswer> saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
     calls.add('update:$id');
     if (sets != null) sentSets['update:$id'] = sets;
     if (failedUpdates.contains(id)) throw StateError('update failed');
+    return answerGymEdit(
+      {'last_modified_at': seen!.version, ...seen.row},
+      seen.sets,
+      seen: seen,
+      patch: patch,
+      newSets: sets,
+    );
   }
 
   @override
@@ -150,20 +140,11 @@ class _FakeGymApi extends ApiClient {
 }
 
 /// A server on which every workout in [finished] was finished on another
-/// device: a create leaves it alone, and a draft sent as an edit is refused the
-/// way `gym_workouts_keep_finished` refuses it.
+/// device: a create leaves it alone.
 class _FinishedElsewhereApi extends _FakeGymApi {
   _FinishedElsewhereApi(this.finished);
 
   final Map<String, Map<String, dynamic>> finished;
-
-  void _refuseDraft(String? id, Map<String, dynamic>? metadata) {
-    if (finished.containsKey(id) &&
-        (metadata?.containsKey('gym_session_draft') ?? false)) {
-      throw const PostgrestException(
-          message: 'gym workout is already logged', code: 'GYFD1');
-    }
-  }
 
   @override
   Future<GymWorkoutRow> createGymWorkout({
@@ -183,19 +164,25 @@ class _FinishedElsewhereApi extends _FakeGymApi {
   }
 
   @override
-  Future<void> updateGymWorkout(
+  Future<GymEditAnswer> saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
-    calls.add('update:$id');
-    _refuseDraft(id, metadata);
-    if (sets != null) sentSets['update:$id'] = sets;
+    final held = (await fetchGymWorkoutWithSets(id))!;
+    final answer = answerGymEdit(
+      held.workout.toJson(),
+      const [],
+      seen: seen,
+      patch: patch,
+      newSets: sets,
+    );
+    if (answer.status == GymWorkoutSaveStatus.saved) {
+      calls.add('update:$id');
+      if (sets != null) sentSets['update:$id'] = sets;
+    }
+    return answer;
   }
 
   @override
@@ -743,11 +730,11 @@ void main() {
       expect(api.calls.single, 'create:${stored.id}',
           reason:
               'pendingCreate must use the local-minted id so server + cache stay in lockstep.');
-      expect(api.sentSets['create:${stored.id}']!.single.exerciseName, 'Bench');
+      expect(api.sentSets['create:${stored.id}']!.single['exercise_name'], 'Bench');
       expect(store.hasPending, isFalse);
     });
 
-    test('drains pendingUpdate via updateGymWorkout', () async {
+    test('drains pendingUpdate via saveGymWorkoutEdit', () async {
       await store.replaceFromServer([_serverWorkout('srv-1', title: 'Old')]);
       await store.updateLocal('srv-1',
           title: 'New', sets: [_set('Row', reps: 12, kg: 40)]);
@@ -757,11 +744,11 @@ void main() {
 
       expect(drained, 1);
       expect(api.calls.single, 'update:srv-1');
-      expect(api.sentSets['update:srv-1']!.single.exerciseName, 'Row');
+      expect(api.sentSets['update:srv-1']!.single['exercise_name'], 'Row');
       expect(store.hasPending, isFalse);
     });
 
-    test('a draft the server refuses over a finished workout is replaced by it',
+    test('a draft of a workout finished elsewhere gives it the sets logged here',
         () async {
       await store.replaceFromServer([_serverWorkout('srv-1', title: 'Leg day')]);
       await store.updateLocal('srv-1',
@@ -777,9 +764,8 @@ void main() {
 
       await store.syncWithServer(api);
 
-      expect(api.calls, ['update:srv-1', 'fetch:srv-1']);
-      expect(api.sentSets, isEmpty,
-          reason: 'the refused draft must not go on to replace the sets');
+      expect(api.calls, ['fetch:srv-1', 'fetch:srv-1', 'update:srv-1']);
+      expect(api.sentSets['update:srv-1']!.single['exercise_name'], 'Squat');
       final kept = store.byId('srv-1')!;
       expect(kept.syncState, GymSyncState.synced);
       expect(kept.row['title'], 'Finished on the web');
@@ -789,7 +775,7 @@ void main() {
       expect(store.hasPending, isFalse);
 
       await store.syncWithServer(api);
-      expect(api.calls, hasLength(2), reason: 'and it is not sent again');
+      expect(api.calls, hasLength(3), reason: 'and it is not sent again');
     });
 
     test('a draft whose create was never acknowledged is replaced by it too', () async {

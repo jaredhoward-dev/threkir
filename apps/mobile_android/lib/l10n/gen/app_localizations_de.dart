@@ -16338,6 +16338,25 @@ class AppLocalizationsDe extends AppLocalizations {
       'Deine protokollierten Sätze bleiben als Entwurf erhalten — du kannst die Einheit über den Gym-Tab fortsetzen oder sie verwerfen.';
 
   @override
+  String get gymSessionFinishedElsewhere =>
+      'Du hast dieses Training auf einem anderen Gerät beendet. Sätze, die du hier protokollierst, kommen dazu.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'Die hier protokollierten Sätze kommen zu dem Training, das du auf einem anderen Gerät beendet hast.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Verlassen';
+
+  @override
+  String get gymKeptBoth =>
+      'Dieses Training wurde auch auf einem anderen Gerät geändert. Wir haben die Sätze von beiden behalten. Prüfe, ob welche doppelt sind.';
+
+  @override
+  String get gymBroughtBack =>
+      'Dieses Training wurde auf einem anderen Gerät gelöscht. Wir haben es behalten, weil du es hier geändert hast.';
+
+  @override
   String get gymSessionLeaveDraft => 'Verlassen — Entwurf behalten';
 
   @override

@@ -15092,6 +15092,24 @@ class AppLocalizationsJa extends AppLocalizations {
       '記録済みのセットは下書きとして保存されます。ジムタブからセッションを再開するか、破棄できます。';
 
   @override
+  String get gymSessionFinishedElsewhere =>
+      'このワークアウトは別の端末で終了しています。ここで記録したセットはそのワークアウトに追加されます。';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'ここで記録したセットは、別の端末で終了したワークアウトに追加されます。';
+
+  @override
+  String get gymSessionLeaveFinished => '終了する';
+
+  @override
+  String get gymKeptBoth =>
+      'このワークアウトは別の端末でも変更されました。両方のセットを残したので、重複がないか確認してください。';
+
+  @override
+  String get gymBroughtBack => 'このワークアウトは別の端末で削除されましたが、ここで変更されていたため残しました。';
+
+  @override
   String get gymSessionLeaveDraft => '中断して下書きを保存';
 
   @override

@@ -11853,6 +11853,16 @@ export type Database = {
           status: string
         }[]
       }
+      save_gym_workout_edit: {
+        Args: {
+          p_expected_last_modified_at: string
+          p_expected_sets: Json
+          p_id: string
+          p_patch: Json
+          p_sets: Json
+        }
+        Returns: Json
+      }
       save_session_plan: {
         Args: { p_expected_updated_at: string; p_id: string; payload: Json }
         Returns: {
