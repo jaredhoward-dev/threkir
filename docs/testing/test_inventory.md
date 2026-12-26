@@ -147,7 +147,7 @@ The `session_pacing` parity pair, the follow-along runner's clock-free state mac
 
 Which of start, rest, switch and done the player acts on: every way into a running clock, rest steps, a movement that ends into a wait or lead-in, the switching pause and the other side of a reps step, the finish, the moments that say nothing (wait, lead-in, Restart, Back), one pattern each, and a whole plan driven through the pacing machine; a rest that runs out into a wait for Start is a start, and into a lead-in is nothing (decisions § 3246).
 
-### `apps/mobile_android/test/session_player_cues_test.dart` — 20 tests
+### `apps/mobile_android/test/session_player_cues_test.dart` — 21 tests
 
 The player against the voice and vibration switches: both on, voice off, vibration off, both off, a change mid-session, a voice and a vibration that both throw, a pause and resume, and the phase in words at 2x text on a 320 dp phone; the spoken list and on-screen phase of a hold with repeats and rests, the same with a cue that names times and sides (identical but for the cue read once), and voice off with the wait on: a rest that ends into Start buzzes once and then stays quiet; and the halfway call (5): off by default; once at the middle of a 30 s hold and not again after a pause; the same with a cue that names a different time; none on a 20 s hold, a rest or a reps step; none with the voice off or after the clock jumps past the middle (decisions § 3246).
 
@@ -249,7 +249,7 @@ End-to-end workflows that pin the "Fully offline mode — record without an acco
 
 **SyncService gate clauses (2 tests):** no api configured → no drain attempt; signed-out api → no drain attempt.
 
-### `apps/mobile_android/test/backup_format_compat_test.dart` — 12 tests
+### `apps/mobile_android/test/backup_format_compat_test.dart` — 13 tests
 
 Cross-language wire-format compatibility test. The Go service at `apps/job_worker/internal/dataexport/server.go` produces `run-app-backup` v1 archives via `BuildBackupZip`; the mobile `BackupService.restore` reads them. These two implementations live in different languages and can drift on JSON shape, ZIP entry encoding, or manifest fields. This file hand-crafts an archive that mirrors what the Go writer produces — `json.MarshalIndent` 2-space encoding, `zip.Store` for raw gzipped tracks, manifest emitted last — and runs the Dart reader against it.
 
@@ -345,7 +345,7 @@ The **BackupOutcome** group covers what the settings screen is allowed to claim 
 
 The **member names a re-zip changed** group (10 tests, decisions § 3267) restores a backup whose member names use `\` and compares it with the same backup under `/` names, signed out and signed in; heart rate under `hr\` still counts as health data and the owner in the manifest is still read. The first of two members that fold to one name is the one read, a name that differs by case or holds `..` segments is not the member and writes nothing outside the store, a run or route whose id holds a separator is skipped, and a backup zipped inside one folder is refused.
 
-### `apps/mobile_android/test/csv_run_importer_test.dart` — 34 tests
+### `apps/mobile_android/test/csv_run_importer_test.dart` — 38 tests
 
 Pure-Dart coverage of `CsvRunImporter.parse` — the lossy summary path that round-trips Settings → "Export runs as CSV". Two header shapes are exercised: the 5-column mobile/web Settings export and the 17-column backend `/export-data` GDPR shape. The parser is offline-first by design (no API, no Supabase) and idempotent on re-import via a stable `external_id`. See `decisions.md § 65`.
 
@@ -726,7 +726,7 @@ The Dart half of the `board_prompt` parity pair (decisions § 2973), case for ca
 
 Run detail's "Show this run on the board?" card over an in-file fake `ApiClient` (issue #1588): the card with the course and the time, Make public and Not now each calling the screen once, and no card for a run answered Not now, a run that is not private, a run with no time, a time with an off-board note, a signed-out viewer or a screen with no make-public path; the German strings; and `Preferences.dismissBoardPrompt` kept across a cold start, newest last.
 
-### `apps/mobile_android/test/run_park_course_attempts_test.dart` — 40 tests
+### `apps/mobile_android/test/run_park_course_attempts_test.dart` — 42 tests
 
 Run detail's park course section over an in-file fake `ApiClient`: the "why no time" attempt cards (stopped short, missed checkpoint, off course, wrong way, GPS gap, mocked location) in the runner's unit, opening the course, and silent while loading, signed out or on a failed read; the off-board notes (issue #1455, decisions § 2629) for an excluded or under-review time and for an `ok` time the server says does not count, worded from the provenance or the activity type. The self-fixes (decisions § 2635): an excluded time's "Ask for a review" keeps Send disabled until a note is written, sends it trimmed through `appealSegmentEffort` and then reads "Review requested"; a ride offers "Change activity type" only with an edit path, offering the on-foot types only and handing back the chosen one; a run already on foot says its times are being checked again and offers nothing; a manual import offers neither; `kOnFootActivityTypes` / `isOnFootActivity` match the boards.
 
@@ -778,7 +778,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,169 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,173 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1401,7 +1401,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1303 tests across 139 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1304 tests across 139 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1708,7 +1708,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2364 deno tests across 179 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2373 deno tests across 179 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -1721,7 +1721,7 @@ Run the pure-helper slices with `cd apps/backend && deno test --no-check supabas
 - **`_shared/input_validation.test.ts`** — 6 tests. `isValidUuid` (8-4-4-4-12 hex, rejects malformed / non-string) and `isValidTimestamptz` (accepts every shape the clients emit — `toISOString`, Dart `toIso8601String`, PostgREST read-back, naive literal; rejects a bare date, the JS `toString()` form `Date.parse` happily accepts but Postgres does not, and an in-shape out-of-range date like `2026-02-30` that V8 silently rolls forward). Both exist to turn a Postgres cast failure (`22P02` / `22007`, surfacing as a 500) into a 400.
 - **`_shared/redirect_allowlist.test.ts`** — 18 tests over the redirect allowlist four Edge Functions share (`strava-import` on `STRAVA_ALLOWED_REDIRECTS`; `donations-checkout` / `events-checkout` / `events-connect-onboard` on `STRIPE_EVENTS_ALLOWED_REDIRECTS`). `parseRedirectAllowlist` (single / several / trimmed / blanks dropped — a parse that kept `''` would admit a caller claiming an empty `redirect_uri` / unset / whitespace-only). `isExactRedirectAllowed` **both ways**: the configured callback accepted, accepted from anywhere in a multi-entry list, a custom-scheme mobile callback accepted; and refused for a foreign origin, **another path under the same origin** (the window Strava's own path-prefix-loose domain check leaves open), a prefix or extension of an entry, a case-folded host or scheme, an empty allowlist, and a non-string claim. Four source guards: `strava-import` routes through the shared module, gates BEFORE the `/oauth/token` exchange, still fails closed on an unset allowlist, and no function re-spells the parse inline. Two lane guards pin `.env.development` + `.env.example`'s `STRAVA_ALLOWED_REDIRECTS` to the port `apps/web/tests-e2e/fixtures/base-url.ts` declares and the path the web client sends, so the dev callback URL has one source. All six of the mutations these exist to catch were verified killing them — see [decisions § 750](../architecture/decisions.md)
 - **`_shared/apple_auth.test.ts`** — 9 tests. The Sign in with Apple server calls: the ES256 client secret verifies against the key that signed it with the right `iss`/`aud`/`sub`/`exp`, the key config fails closed when any piece is blank, `idTokenSubject` rejects malformed tokens, and the code exchange, refresh-token proof and revoke each post the right form and report a refusal or a response with no `id_token` as an error (decisions § 1757).
-- **`_shared/strava_disconnect.test.ts`** — 7 tests. `isAthleteDeauthorization` matches only `athlete` / `update` with `authorized` `"false"` (or boolean false); `disconnectStravaLocally` drops the Vault tokens then stamps `disconnected_at` + reason + a cleared cursor, does not stamp when the vault cleanup fails, and reports a failed stamp; `disconnectDeauthorizedAthlete` disconnects every live integration linked to the athlete (filtered on `disconnected_at is null`), is a no-op for an unlinked athlete, keeps going past one failed user, and counts a failed lookup as a failure.
+- **`_shared/strava_disconnect.test.ts`** — 8 tests. `isAthleteDeauthorization` matches only `athlete` / `update` with `authorized` `"false"` (or boolean false); `disconnectStravaLocally` drops the Vault tokens then stamps `disconnected_at` + reason + a cleared cursor, does not stamp when the vault cleanup fails, and reports a failed stamp; `disconnectDeauthorizedAthlete` disconnects every live integration linked to the athlete (filtered on `disconnected_at is null`), is a no-op for an unlinked athlete, keeps going past one failed user, and counts a failed lookup as a failure.
 - **`_shared/strava_athlete_link.test.ts`** — 17 tests (decisions § 2622). `liveStravaAthleteHolders` filters live strava rows for the athlete, newest first, and reports a failed lookup as `lookup_failed` rather than nobody; `resolveStravaAthleteOwner` answers `none`, `one`, `many` (the most recently updated user, with the count) and `lookup_failed`, and the fake refuses `.single()`; `deauthorizeStravaToken` posts the bearer to `/oauth/deauthorize`, reports a refusal or a thrown fetch as `failed`, and makes no call without a token; `ownGrantRevokeDecision` / `ownStravaGrantRevocable` (Disconnect's and account deletion's gate) read the caller's own athlete with `.maybeSingle()` then its live holders, and answer `revoke` when nobody else holds it (or there is no row or athlete id), `shared` when another live link does, and `lookup_failed` when either read fails.
 - **`strava-import/connect_link.test.ts`** — 10 tests (decisions § 2622). `connectLinkDecision` proceeds for an unheld or self-held athlete, refuses another live holder, and refuses on a failed lookup; `mayDeauthorizeRefusedGrant` only when nobody holds the athlete live; `mayDeauthorizePreviousGrant` for a different athlete held by no one else, never for the same athlete, another holder, a failed lookup or no token; `deauthorizePreviousGrant` revokes a live token as stored, refreshes an expired one once and revokes with the fresh token, and falls back to the stored token when the refresh is refused or throws.
 - **`apple-token-exchange/lib.test.ts`** — 6 tests. Exactly one credential is accepted, a code must name its flow (an Android code goes to the Services ID, never the bundle id), each flow maps to its own client id, the Apple subject comes only from the Apple identity, and a source-order guard pins identity → rate limit → config → Apple → subject match → store.
@@ -1764,7 +1764,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,169 declared tests across 773 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,172 declared tests across 773 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3822,7 +3822,7 @@ The dashboard's runs, the gym set history, the food log and the recap, run again
 
 The paging cursor, days left, every restore answer read from the migration, off only on `0A000`, focus after a removal, the copy's 28 days against the database's, the entry point under the switch (decisions § 3213); and which delete runs in each switch state, that a promised restore is never swapped for a permanent delete, and that a failed move removes nothing (decisions § 3225). On the phone (decisions § 3214): `deleted_items_test.dart`, `restored_items_test.dart` (waiting deletes, open instances, a delete on the wire, old workouts), `recently_deleted_screen_test.dart` and `settings_account_recently_deleted_test.dart`.
 
-### `packages/api_client/test/save_runs_batch_imports_test.dart` — 9 tests
+### `packages/api_client/test/save_runs_batch_imports_test.dart` — 10 tests
 
 Imports uploaded late are compared with the account, and wait when it cannot be read (decisions § 3211). `packages/core_models/test/run_import_test.dart` holds `runIsImport` to the live SQL of `private.run_is_import`.
 
@@ -3844,7 +3844,7 @@ New ([decisions § 3239](../architecture/decisions.md)). The invented archive th
 
 `strava_archive_test.dart` (8 tests) and `strava_importer_zip_test.dart` keep their counts: an empty `.gz` member now leaves its run, and the blank-name case expects no title.
 
-### `apps/mobile_android/test/csv_everything_export_import_test.dart` — 16 tests
+### `apps/mobile_android/test/csv_everything_export_import_test.dart` — 18 tests
 
 Sixteen declared and nineteen run: the three list-header cases run once in kilometres and once in miles. New ([decisions § 3240](../architecture/decisions.md)). `CsvRunImporter` over the `runs.csv` and `runs.json` of the committed download (`apps/job_worker/internal/dataexport/testdata/everything_export.zip`, the file the Go builder is held to): every row against the account's own rows (id, start as a UTC instant, rounded distance, duration, source, external id, activity, route, the whole `metadata` cell, `is_dnf` lifted onto `metadata.is_dnf`); importing into the account the file came from adds nothing, by the file's ids and by start, length and time; and the same rows through `buildRunsCsv`, so the list header is held to the same account.
 
@@ -3902,7 +3902,7 @@ A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`
 
 `disconnectIntegration('strava')` posts the `disconnect` action to `strava-import` and deletes no row, a coded refusal throws its reason, a failed teardown throws and is not followed by a delete, and another provider's row is still deleted.
 
-### `apps/mobile_android/test/settings_integrations_strava_disconnect_test.dart` — 12 tests
+### `apps/mobile_android/test/settings_integrations_strava_disconnect_test.dart` — 17 tests
 
 The Strava tile's Disconnect on the phone: what it says when the call succeeds, when the function refuses with a worded reason and when it fails any other way, with the tile left connected on a failure.
 
