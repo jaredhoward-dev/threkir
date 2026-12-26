@@ -45,6 +45,8 @@
 	} from '#lib/parks/park_course_distance.ts';
 	import { fmtCourseDistance } from '#lib/parks/course_distance_format.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
+	import { readClosureNote } from '#lib/parks/closure_note.ts';
 	import ParkCoursesMap from '#lib/components/parks/ParkCoursesMap.svelte';
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
@@ -143,6 +145,7 @@
 	const shownUrl = () => page.shallow?.url ?? page.url;
 	const selectedSlug = $derived(selectedCourseSlug(shownUrl().search, courses.map((c) => c.slug)));
 	const selected = $derived(sorted.find((c) => c.slug === selectedSlug) ?? null);
+	const selectedClosure = $derived(readClosureNote(selected?.status_note));
 	const selectedEnds = $derived.by(() => {
 		if (!selected) return null;
 		// This map draws pins at the ends of the line, never the boxes, so the
@@ -475,7 +478,8 @@
 							</div>
 							{#if closed}
 								<p class="preview-closed" data-testid="park-course-preview-closed">
-									{selected.status_note?.trim() || m('parks.closedBanner')}
+									{selectedClosure.text || m('parks.closedBanner')}
+									{#if selectedClosure.source}<ClosureSourceLink source={selectedClosure.source} />{/if}
 								</p>
 							{/if}
 							<dl class="preview-facts">

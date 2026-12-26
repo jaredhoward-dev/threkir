@@ -13,7 +13,7 @@
 -- the alert is over.
 
 begin;
-select plan(33);
+select plan(36);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -148,6 +148,21 @@ select is(
     where pc.slug like 'pac-%'),
   0, 'the status history and the closures say nothing');
 
+select pg_temp.act_as_admin(true);
+select is(
+  (select (admin_park_alert_activity(30) ->> 'close_enabled')
+          || ':' || string_agg(x ->> 'course_slug' || '=' || (x ->> 'matched_trail')
+                               || '=' || ((x ->> 'alert_title') is not null)::text, ',' order by x ->> 'course_slug')
+     from jsonb_array_elements(admin_park_alert_activity(30) -> 'would_close') x where x ->> 'park_slug' = 'pac-main'),
+  'false:pac-linked=Limberlost Trail=true,pac-longlink=Limberlost Trail=true,pac-plain=Limberlost Trail=true,'
+  || 'pac-reopen=Limberlost Trail=true',
+  'the activity page lists each would-be closure with its alert, its course and the trail, and says closing is off');
+select is(
+  (select count(*)::int from jsonb_array_elements(admin_park_alert_activity(1) -> 'would_close') x
+    where x ->> 'park_slug' = 'pac-main'),
+  4, 'a flag stamped today is in the shortest period');
+select pg_temp.act_as_admin(false);
+
 -- ── Flag on ─────────────────────────────────────────────────────────────────
 
 update private.feature_flags set enabled = true where name = 'park_course_alert_close';
@@ -278,6 +293,10 @@ select is(
      from jsonb_array_elements(admin_park_alert_activity(30) -> 'changes') x where x ->> 'park_slug' = 'pac-main'),
   'pac-linked:alert:close,pac-longlink:alert:close,pac-plain:alert:close,pac-reopen:alert:close,pac-reopen:alert:reopen',
   'the activity page lists each closure and reopening with the alert as its source');
+select is(
+  (select (admin_park_alert_activity(30) ->> 'close_enabled') || ':' || count(*)
+     from jsonb_array_elements(admin_park_alert_activity(30) -> 'would_close') x where x ->> 'park_slug' = 'pac-main'),
+  'true:0', 'a flag that closed its course is no longer a would-be closure, and closing reads as on');
 select pg_temp.act_as_admin(false);
 
 select * from finish();
