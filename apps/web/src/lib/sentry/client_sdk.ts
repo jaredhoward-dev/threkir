@@ -1,7 +1,7 @@
 // The browser half of Sentry, and the only client module that may import the
 // SDK. Reach it with `import()` after the reader has consented, never
 // statically: a static import puts the whole SDK in the entry chunk every
-// reader downloads (decisions § 3410; client_sdk_guard.test.ts and
+// reader downloads (decisions § 3410; client_sdk.test.ts and
 // scripts/check_web_bundle_budget.mjs both fail on one).
 
 import * as Sentry from '@sentry/sveltekit';

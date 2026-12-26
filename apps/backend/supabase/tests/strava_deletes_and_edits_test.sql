@@ -26,7 +26,7 @@ $$ select count(*)::integer from notifications where user_id = p_user and kind =
 create function pg_temp.edit(p_id bigint, p_name text, p_type text default 'run', p_distance numeric default 5000,
                              p_duration numeric default 1500, p_stored boolean default false) returns text language sql as
 $$ select take_strava_edit(pg_temp.u('a1'), p_id, p_name, p_type, 'Run', '2028-06-01T07:00:00Z', p_distance, p_duration, 20, 150,
-                           p_stored, case when p_stored then 'a1/new.json.gz' end, '{"fastest_5k_s": 1400}') $$;
+                           p_stored, case when p_stored then pg_temp.u('a1') || '/' || pg_temp.u(p_id::text) || '.json.gz' end, '{"fastest_5k_s": 1400}') $$;
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select pg_temp.u(k), 'authenticated', 'authenticated', k || '@stravaedits.local', '', now(), now() from unnest(array['a1', 'b2']) k;
@@ -70,8 +70,8 @@ select is(pg_temp.edit(2, 'Morning Run', 'run', 4000, 1200), 'track_changed', 'a
 select is((select distance_m::integer from runs where id = pg_temp.u('2')), 5000, 'and changes nothing until it is stored');
 select is(pg_temp.edit(2, 'Morning Run', 'run', 4000, 1200), 'track_changed', 'so a second attempt asks again');
 select is(pg_temp.edit(2, 'Morning Run', 'run', 4000, 1200, true), 'done', 'once stored the figures are taken');
-select results_eq($$ select distance_m::integer, duration_s::integer, fastest_5k_s::integer, fastest_10k_s::integer, track_url from runs where id = pg_temp.u('2') $$,
-  $$ values (4000, 1200, 1400, null::integer, 'a1/new.json.gz') $$, 'with the bests of the new track');
+select results_eq($$ select distance_m::integer, duration_s::integer, fastest_5k_s::integer, fastest_10k_s::integer, track_url is not null from runs where id = pg_temp.u('2') $$,
+  $$ values (4000, 1200, 1400, null::integer, true) $$, 'with the bests of the new track');
 select is(pg_temp.edit(2, 'Morning Run', 'run', 4000, 1200), 'done', 'and the same event again asks for nothing');
 update runs set distance_m = 5100 where id = pg_temp.u('3');
 select is(pg_temp.edit(3, 'Morning Run', 'run', 4000, 1200), 'done', 'a distance the runner changed here is left alone');

@@ -140,7 +140,7 @@ select is((select count(*)::int from event_orders_owed_refund(100) where id = pg
   'the late payer is still owed their refund');
 
 -- A cancel that died after its stamp, and the buyer pays for the date again.
-select lives_ok(pg_temp.buy(16, 1, 6, '2031-03-22 10:00+00', 'paid', 'null'), 'fixture: a paid order');
+select lives_ok(pg_temp.buy(16, 1, 6, '2031-03-22 10:00+00', 'paid', 'null'), 'fixture: a paid order for another date');
 select lives_ok(pg_temp.seat(1, 6, '2031-03-22 10:00+00', 16), 'with its seat');
 update event_orders set refund_owed_at = now() - interval '25 hours', refund_initiated_at = now() - interval '25 hours'
  where id = pg_temp.ord(16);
