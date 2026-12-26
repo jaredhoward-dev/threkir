@@ -6539,6 +6539,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'A sua exportação de dados expirou. Peça outra se ainda precisar dela';
 
   @override
+  String get profileNotifStravaRunRemoved =>
+      'Eliminou uma corrida no Strava, por isso também foi removida daqui. Será apagada definitivamente no prazo de 2 dias';
+
+  @override
   String get profileNotifRefundFailed =>
       'Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.';
 
@@ -35622,6 +35626,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get profileNotifDataExportExpired =>
       'Sua exportação de dados expirou. Peça outra se ainda precisar dela';
+
+  @override
+  String get profileNotifStravaRunRemoved =>
+      'Você excluiu uma corrida no Strava, então ela também foi removida daqui. Ela será apagada de vez em até 2 dias';
 
   @override
   String get profileNotifRefundFailed =>

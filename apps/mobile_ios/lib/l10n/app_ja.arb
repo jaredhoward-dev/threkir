@@ -1664,6 +1664,10 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
+  "profileNotifStravaRunRemoved": "Stravaでランを削除したため、ここからも削除されました。2日以内に完全に消去されます",
+  "@profileNotifStravaRunRemoved": {
+    "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
+  },
   "profileNotifRefundFailed": "開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。",
   "profileNotifPolicyNotice": "接続するAIアシスタントについて、プライバシーポリシーを変更します。開いて変更内容をお読みください。",
   "@profileNotifPolicyNotice": {

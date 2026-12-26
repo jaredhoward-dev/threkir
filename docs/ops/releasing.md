@@ -836,6 +836,13 @@ and install from there.
   queued. From decisions § 3408 a run's delete names the version it read and
   calls `delete_run_for_good` (migration `20280628120000`), so both clients need
   that backend first, for the same reason. Older clients keep working on it.
+- **Strava edits and deletions need `backend@*` before `worker@*`**
+  ([decisions § 3412](../architecture/decisions.md)): every Strava update or
+  delete event calls functions from migration `20280628140200`, so on an older
+  database those jobs fail and retry. No job kind is new. Web and the phones
+  follow, since they word the `strava_run_removed` notice; removing runs stays
+  off until its switch
+  ([deployment.md](deployment.md#strava-deletes)).
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;

@@ -426,6 +426,7 @@ apps/job_worker/
 │   │   ├── server.go        # shared secret, only wrong guesses rate-limited; classify Resend/SES event → suppress hard bounce + complaint (soft bounce no-op)
 │   │   └── server_test.go   # 16 tests: resend/ses bounce+complaint / soft-bounce no-op / dedupe / 503 / 403 / 405 / 400 / 500 / classify branches
 │   ├── handler_strava_event.go   # kind='strava_event' fetch + insert + upload
+│   ├── handler_strava_edits.go   # what an edit or a delete on Strava does to an imported run (§ 3412)
 │   ├── handler_strava_event_test.go # 10 tests on the ingest dispatch
 │   ├── handler_photo_process.go  # kind='photo_process' run-photo EXIF strip + 512w thumbnail
 │   ├── handler_club_photo_process.go # kind='club_photo_process' club-photo EXIF strip + 512w thumbnail (sibling of photo_process, against the club-photos bucket + club_photos table)

@@ -37,8 +37,10 @@ import '../preferences.dart';
 import '../push_target.dart';
 import 'plan_library_screen.dart';
 import 'plan_target_screen.dart';
+import '../deleted_items.dart';
 import '../race_controller.dart';
 import '../race_service.dart';
+import '../restored_items.dart';
 import '../return_to_shell.dart';
 import '../run_route_request.dart';
 import '../run_stop_dock.dart';
@@ -87,6 +89,7 @@ import 'profile_screen.dart';
 import 'public_route_screen.dart';
 import 'public_run_screen.dart';
 import 'race_detail_screen.dart';
+import 'recently_deleted_screen.dart';
 import 'route_detail_screen.dart';
 import 'run_detail_screen.dart';
 import 'run_screen.dart';
@@ -709,6 +712,8 @@ class _HomeScreenState extends State<HomeScreen>
         ));
       case PushTargetKind.settingsAccount:
         await _pushSettings(SettingsDestination.downloadMyData);
+      case PushTargetKind.recentlyDeleted:
+        await _pushSettings(SettingsDestination.recentlyDeleted);
       case PushTargetKind.courseAlert:
         final service = RaceService(api: api);
         ({String? listingId, String? routeId})? alert;
@@ -805,6 +810,19 @@ class _HomeScreenState extends State<HomeScreen>
               runStore: widget.runStore,
               gymStore: widget.gymStore,
               foodStore: widget.foodStore,
+            ),
+          ),
+        SettingsDestination.recentlyDeleted => (
+            ScreenName.recentlyDeleted,
+            RecentlyDeletedScreen(
+              api: SupabaseDeletedItemsApi(),
+              apiClient: widget.apiClient,
+              restored: RestoredItems(
+                api: widget.apiClient,
+                gymStore: widget.gymStore,
+                foodStore: widget.foodStore,
+                runStore: widget.runStore,
+              ),
             ),
           ),
         SettingsDestination.safety => (

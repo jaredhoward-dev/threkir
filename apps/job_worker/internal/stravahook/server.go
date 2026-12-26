@@ -317,9 +317,10 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 
 	// Aspect filter: a create is ingested, and any update is queued so the
 	// worker can narrow the run here to who sees the activity on Strava now
-	// (decisions § 3130). Deletes are 200-no-op. Skipping here keeps the
-	// dedupe table from filling with rows for noise.
-	if event.AspectType != "create" && !event.IsActivityUpdate() {
+	// (decisions § 3130) and take an edit made there; a delete is queued so it
+	// can ask Strava and remove the run (decisions § 3412). Skipping anything
+	// else here keeps the dedupe table from filling with rows for noise.
+	if event.AspectType != "create" && event.AspectType != "delete" && !event.IsActivityUpdate() {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "skipped": "non_create"})
 		return
 	}

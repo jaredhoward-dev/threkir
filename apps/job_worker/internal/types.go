@@ -186,6 +186,12 @@ func (p StravaEventPayload) IsActivityUpdate() bool {
 	return p.ObjectType == "activity" && p.AspectType == "update"
 }
 
+// IsActivityDelete is Strava saying an activity is gone, or no longer ours to
+// see; the worker asks Strava which.
+func (p StravaEventPayload) IsActivityDelete() bool {
+	return p.ObjectType == "activity" && p.AspectType == "delete"
+}
+
 // NotificationEmailPayload is the payload the notifications AFTER INSERT
 // trigger writes for `kind='notification_email'` jobs (migration
 // `20261130_001_notification_email_channel.sql`). The handler loads the
@@ -681,6 +687,9 @@ const (
 type StravaActivityResult struct {
 	Status   StravaFetchOutcome
 	Activity *StravaActivity
+	// Gone marks the NotFound that is Strava's own 404: a refused token is
+	// NotFound too, and says nothing about the activity.
+	Gone bool
 }
 
 // IngestedRunInfo is the projection of an inserted run row the

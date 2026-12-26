@@ -83,6 +83,9 @@ enum PushTargetKind {
   /// tab on mobile), where a finished Art 20 export is collected. Carries no id: the export lives in
   /// `data_export_jobs` and the screen reads the subject's latest one.
   settingsAccount,
+
+  /// Recently deleted (web `/settings/account/deleted`).
+  recentlyDeleted,
 }
 
 /// A resolved push target: a [kind] plus the entity id when the kind carries
@@ -196,7 +199,10 @@ PushTarget pushTargetFromUrl(String? url) {
           ? PushTarget.inbox
           : PushTarget(PushTargetKind.profile, id);
     case 'settings':
-      // Only Download my data is a push destination today, at
+      if (id == 'account' && segments.length == 3 && segments[2] == 'deleted') {
+        return const PushTarget(PushTargetKind.recentlyDeleted);
+      }
+      // Download my data is the other push destination, at
       // `/settings/account/data`, or `/settings/account` in a mail sent
       // before it moved there (decisions § 3083). Any other settings path
       // degrades to the inbox rather than dumping the runner on a screen the

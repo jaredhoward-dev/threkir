@@ -6075,6 +6075,7 @@ export const messages = {
 	"notificationsList.verbDataExportReady": "Dein Datenexport steht zum Download bereit. Er wird 7 Tage aufbewahrt",
 	"notificationsList.verbDataExportFailed": "Dein Datenexport konnte nicht erstellt werden",
 	"notificationsList.verbDataExportExpired": "Dein Datenexport ist abgelaufen. Fordere einen neuen an, wenn du ihn noch brauchst",
+	"notificationsList.verbStravaRunRemoved": "Du hast einen Lauf auf Strava gelöscht, deshalb wurde er auch hier entfernt. Er wird innerhalb von 2 Tagen endgültig gelöscht",
 	"notificationsList.verbPolicyNotice": "Wir ändern unsere Datenschutzerklärung zu KI-Assistenten, die du verbindest. Öffne dies, um zu lesen, was sich ändert.",
 	"notificationsList.verbRefundFailed": "Eine von uns gestartete Erstattung konnte nicht abgeschlossen werden. Das Geld liegt noch bei uns, und wir finden einen anderen Weg, es zurückzuzahlen.",
 	"notificationsList.verbGeneric": "Du hast eine neue Benachrichtigung",

@@ -6556,6 +6556,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre export de données a expiré. Demandez-en un autre si vous en avez encore besoin';
 
   @override
+  String get profileNotifStravaRunRemoved =>
+      'Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours';
+
+  @override
   String get profileNotifRefundFailed =>
       'Un remboursement que nous avions lancé n\'a pas pu aboutir. L\'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.';
 

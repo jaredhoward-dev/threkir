@@ -8307,6 +8307,10 @@
   "@profileNotifDataExportExpired": {
     "description": "Notification line for a finished data export that was removed after 7 days"
   },
+  "profileNotifStravaRunRemoved": "You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days",
+  "@profileNotifStravaRunRemoved": {
+    "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
+  },
   "profileNotifRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
   "@profileNotifRefundFailed": {
     "description": "Notification text for a refund the bank reversed, on an event order or a donation"

@@ -6093,6 +6093,7 @@ export const en = {
 	"notificationsList.verbDataExportReady": "Your data export is ready to download. It is kept for 7 days",
 	"notificationsList.verbDataExportFailed": "Your data export couldn't be made",
 	"notificationsList.verbDataExportExpired": "Your data export has expired. Ask for another if you still need it",
+	"notificationsList.verbStravaRunRemoved": "You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days",
 	"notificationsList.verbPolicyNotice": "We're changing our Privacy Policy on AI assistants you connect. Open this to read what changes.",
 	"notificationsList.verbRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
 	"notificationsList.verbGeneric": "You have a new notification",
