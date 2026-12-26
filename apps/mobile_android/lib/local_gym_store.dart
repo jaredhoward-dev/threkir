@@ -183,7 +183,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   // it are read once and kept in memory, for the record surfaces only.
   //
   // Whether there is anything behind the store is kept on disk beside the
-  // workouts (decisions § 3326): the bound of the last full page, or null once
+  // workouts (decisions § 3329): the bound of the last full page, or null once
   // a fetch has brought the whole history.
 
   List<DatedGymSet>? _olderSets;
