@@ -124,6 +124,7 @@ The GDPR Art 5(1)(e) storage-limitation principle requires retention to be "no l
 | `purge-stale-run-deletions` (`private.purge_stale_run_deletions()`) | 04:47 UTC daily (`47 4 * * *`) | `run_deletions` rows older than 365 days: the ids of runs deleted from an account ([decisions § 3160](../architecture/decisions.md)) | `20280329100000_run_deletions.sql` |
 | `purge-policy-notice-deliveries` (`private.purge_policy_notice_deliveries()`) | 04:53 UTC daily (`53 4 * * *`) | `private.policy_notice_deliveries` rows of a notice that completed over 365 days ago: who it went to and what became of the email (decisions § 3204) | `20280422120200_policy_notices.sql` |
 | `purge-deleted-items` (`private.purge_deleted_items()`) | 04:57 UTC daily (`57 4 * * *`) | `deleted_items` rows deleted 28 days ago or longer: what is in Recently deleted ([decisions § 3202](../architecture/decisions.md)); for a run, also queues the erasure of its files, and of any an earlier job left | `20280422110000_deleted_items.sql`, `20280501100000_deleted_runs.sql` |
+| `sweep-stray-run-files` (`private.sweep_stray_run_files()`) | 05:13 UTC daily (`13 5 * * *`) | lists for the `run_file_erase` job the `runs/{user}/{run}.*` and `run-photos/{user}/{photo}.*` files that no run, photo, run in Recently deleted, pending export or queued job names, last written more than 30 days ago; at most 200 runs and photos a night. Its own counts are kept 90 days. **Only counts until its `run_file_stray_sweep` gate is on** ([decisions § 3408](../architecture/decisions.md)) | `20280628120000_stray_run_files_and_late_deletes.sql` |
 | `purge-change-requests` (`private.purge_change_requests()`) | 05:02 UTC daily (`2 5 * * *`) | `change_requests` rows that were refused, undone, found stale or closed with the app's access, unanswered for 24 hours, or asked for 28 days ago or longer ([decisions § 3221](../architecture/decisions.md)) | `20280430100000_change_requests.sql` |
 | `purge-stale-jobs` | 03:35 UTC daily | `jobs` rows in terminal state with `finished_at` older than 30 days | `20260928_001_gdpr_dsar_closeouts.sql` |
 | `purge-stale-direct-messages` | 03:41 UTC daily | Three steps in one run: `direct_messages` older than 2 years (`created_at`); then messages no participant can still see, because every sender and live recipient has deleted the conversation past them (`20271107000002`); then group messages its sender hid that no active member in whose window they sit can see, groups with no active member, and invites past 14 days (`20271216000008`); then the conversation sweep, direct `conversations` no message references and groups with no message and no active member, with their `conversation_participants` rows (`20271105000010`) | `20261119_001_purge_stale_direct_messages.sql`, `20271105000010_dm_conversations.sql`, `20271107000002_dm_purge_hidden.sql`, `20271216000008_group_purge_and_deletion.sql` |
@@ -133,12 +134,13 @@ The GDPR Art 5(1)(e) storage-limitation principle requires retention to be "no l
 | `purge-stale-reports` | 03:59 UTC daily | Resolved `reports` (and their direct-message snapshots) 6 months after `reviewed_at` when dismissed, 12 months when reviewed; never a pending or `legal_hold` report. Gated on `private.feature_flags` `reports_retention_purge` (absent = off), which `20271022000001` switched on after the owner's sign-off ([decisions § 2234](../architecture/decisions.md)) | `20271021000040_reports_keep_on_reporter_delete_retention.sql` |
 | `cleanup-deletion-audit-log` | 03:53 UTC daily | `deletion_audit_log` rows whose `deleted_at` is over 7 years old (six years being the longest ordinary civil limitation period among the jurisdictions served, plus a year of margin; nothing becomes eligible before September 2033) | `20270713000002_deletion_evidence_retention.sql` |
 
-38 `cron.schedule`d retention jobs are live — every row above except
+39 `cron.schedule`d retention jobs are live — every row above except
 `cleanup-stale-export-blobs`, which is deliberately unscheduled and is listed
 so nobody re-derives it as missing. Each live one deletes rows, except the
 checkpoint health job (scrubs columns), the export reap and the route-photo
 orphan sweep (each enqueues the job that erases Storage bytes; the DM photo
-housekeeping deletes rows and enqueues one too), and the
+housekeeping deletes rows and enqueues one too), the stray run file sweep (lists
+files for that job once its `run_file_stray_sweep` gate, seeded off, is on), and the
 reports purge. The reports purge and the route-photo orphan sweep each read a
 `private.feature_flags` gate; the reports one is on (`20271022000001`), and the
 route-photo sweep does nothing until its gate is. The park course month-close

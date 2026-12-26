@@ -35,8 +35,8 @@ through the Storage API; gated on `private.feature_flags`
 service-role `club_logo_orphan_paths` RPC, erase through the Storage API; gated
 on `private.feature_flags` `club_logo_orphan_sweep`, seeded off, decisions
 § 2979), `run_file_erase` (erases the track, derived files and photos of a run
-deleted for good or purged from Recently deleted: queued by either and by the
-nightly purge while any are left, worklist from the service-role
+deleted for good or purged from Recently deleted, or that no row names: queued by
+each and by the nightly purge while any are left, worklist from the service-role
 `run_file_erase_paths` RPC, which never lists a live or trashed run's files,
 decisions § 3224), and
 `distance_recompute`
