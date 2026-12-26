@@ -3,6 +3,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { formatRelativeTime } from '#lib/format/time.ts';
 	import { currentLocale, m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import {
@@ -328,7 +329,7 @@
 			<span class="kudos-count">{kudos.count}</span>
 			<span class="kudos-label">{t('runSocial.kudosLabel')}</span>
 		</button>
-		<span class="comment-count">
+		<span class="comment-count" data-testid="run-comment-count">
 			<span class="material-symbols">chat_bubble_outline</span>
 			{t('runSocial.commentCount', { n: comments.length })}
 		</span>
@@ -361,13 +362,13 @@
 
 	{#if !loading}
 		{#if loadError !== null}
-			<div class="error-banner" role="alert">
+			<div class="error-banner" role="alert" data-testid="run-social-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>
 					<strong>{t('runs.loadFailed')}</strong>
 					{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 				</div>
-				<button class="btn btn-outline btn-sm" onclick={load}>{t('runs.retry')}</button>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(load, ['[data-testid="run-social-error"] button', '[data-testid="run-comment-count"]'])}>{t('runs.retry')}</button>
 			</div>
 		{:else}
 		<div class="comments">

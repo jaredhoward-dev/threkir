@@ -4,6 +4,7 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm, fmtPace, formatDistance, formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { FASTEST_PACE_MIN_M, type YearInRunningRecap } from '#lib/runs/recap.ts';
 	import { RECAP_SITE, recapActiveMonths, recapBadgeText } from '#lib/share/recap_card_text.ts';
 	import { formatHoursMinutes } from '#lib/format/time.ts';
@@ -244,13 +245,13 @@
 	{/if}
 </header>
 
-{#snippet countCard(label: string, value: number, sub: string, failed: boolean)}
-	<div class="card" role={failed ? 'alert' : undefined} data-testid={failed ? 'recap-count-error' : undefined}>
+{#snippet countCard(id: string, label: string, value: number, sub: string, failed: boolean)}
+	<div class="card" {id} role={failed ? 'alert' : undefined} data-testid={failed ? 'recap-count-error' : undefined}>
 		<span class="card-label">{label}</span>
 		<span class="card-value">{failed ? '—' : value}</span>
 		<span class="card-sub">{failed ? t('profile.sectionLoadError') : sub}</span>
 		{#if failed && onretryunread}
-			<button type="button" class="btn btn-outline btn-sm" onclick={onretryunread}>{t('runs.retry')}</button>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(onretryunread, [`#${id} button`, `#${id}`])}>{t('runs.retry')}</button>
 		{/if}
 	</div>
 {/snippet}
@@ -292,8 +293,8 @@
 		<span class="card-value">{recap.earliestStartLocal ?? '—'}</span>
 		<span class="card-sub">{t('recap.localTime')}</span>
 	</div>
-	{@render countCard(t('recap.personalRecords'), recap.personalRecordCount, t('recap.setThisYear'), unread.records)}
-	{@render countCard(t('recap.photos'), recap.photoCount, t('recap.momentsCaptured'), unread.photos)}
+	{@render countCard('recap-records-card', t('recap.personalRecords'), recap.personalRecordCount, t('recap.setThisYear'), unread.records)}
+	{@render countCard('recap-photos-card', t('recap.photos'), recap.photoCount, t('recap.momentsCaptured'), unread.photos)}
 	{#if recap.parkCourseCount > 0}
 		<div class="card" data-testid="recap-park-courses">
 			<span class="card-label">{t('recap.parkCourses')}</span>

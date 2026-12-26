@@ -3,6 +3,7 @@
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -242,7 +243,7 @@
 		{:else if sharesFailed}
 			<p class="muted" role="alert" data-testid="audience-shares-error">
 				{tr('audience.loadFailed')}
-				<button type="button" class="btn btn-secondary btn-sm" onclick={loadShares}>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(loadShares, ['[data-testid="audience-shares-error"] button', '#audience-shared-heading'])}>
 					{tr('audience.retry')}
 				</button>
 			</p>
@@ -278,7 +279,7 @@
 			{:else if peopleFailed}
 				<p class="muted" role="alert" data-testid="audience-people-error">
 					{tr('audience.peopleLoadFailed')}
-					<button type="button" class="btn btn-secondary btn-sm" onclick={loadPeople}>
+					<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(loadPeople, ['[data-testid="audience-people-error"] button', '#audience-add-heading'])}>
 						{tr('audience.retry')}
 					</button>
 				</p>

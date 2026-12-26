@@ -380,6 +380,7 @@ test.describe('/gym/routines/[id]/edit', () => {
 		failing = false;
 		await editError.getByRole('button').click();
 		await expect(page.getByTestId('routine-edit-unfinished')).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 
 		failing = true;
 		await page.goto(`/gym/session/${r.id}`);

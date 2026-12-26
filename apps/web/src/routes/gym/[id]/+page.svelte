@@ -43,6 +43,7 @@
 	import { reviewFromMetadata } from '#lib/gym/gym_workout_review.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -390,7 +391,7 @@
 			data-testid="gym-detail-load-error"
 		>
 			{#snippet actions()}
-				<button class="btn btn-outline" onclick={load}>{t('gym.routine.retry')}</button>
+				<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="gym-detail-load-error"] button', '#main-content h1', '#main-content .empty-state-title'])}>{t('gym.routine.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	{:else if notFound}
@@ -497,7 +498,7 @@
 			<div class="error-banner" role="alert" data-testid="gym-history-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>{t('gym.historyLoadFailed')}</div>
-				<button class="btn btn-outline btn-sm" onclick={() => loadHistory(data)}>{t('gym.routine.retry')}</button>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(() => loadHistory(data), ['[data-testid="gym-history-error"] button', '#main-content .exercise-block h2', '#main-content h1'])}>{t('gym.routine.retry')}</button>
 			</div>
 		{/if}
 

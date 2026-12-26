@@ -23,6 +23,7 @@
 	import { fmtKm, getUnit } from '#lib/format/units.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { Run } from '#lib/types.ts';
 
@@ -196,7 +197,7 @@
 			data-testid="recap-load-error"
 		>
 			{#snippet actions()}
-				<button type="button" class="btn btn-primary" data-testid="recap-load-retry" onclick={load}>
+				<button type="button" class="btn btn-primary" data-testid="recap-load-retry" onclick={handsFocus(load, ['[data-testid="recap-load-retry"]', '#main-content h1'])}>
 					{t('runs.retry')}
 				</button>
 			{/snippet}

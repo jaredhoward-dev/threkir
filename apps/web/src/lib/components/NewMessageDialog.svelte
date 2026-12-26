@@ -10,6 +10,7 @@
 	import Avatar from './Avatar.svelte';
 	import AppSearchField from './AppSearchField.svelte';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { hashHue } from '#lib/format/avatar.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { fetchFollowGraph } from '#lib/core/data.ts';
@@ -59,7 +60,7 @@
 	{:else if loadFailed}
 		<p class="muted" role="alert" data-testid="new-message-load-error">
 			{tr('messages.newMessageLoadFailed')}
-			<button type="button" class="btn btn-secondary btn-sm" onclick={() => void load()}>
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(load, ['[data-testid="new-message-load-error"] button', '[data-testid="new-message-search"]', '[data-testid="new-message-empty"]'])}>
 				{tr('messages.retry')}
 			</button>
 		</p>

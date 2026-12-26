@@ -37,6 +37,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { adminHideKind, adminHideRefusalKey, reportTargetHref, reportTargetLabelKey, resolvableByQueue } from './report_target';
 	import SegmentEffortPanel from './SegmentEffortPanel.svelte';
@@ -566,7 +567,7 @@
 					data-testid="admin-resolved-error"
 				>
 					{#snippet actions()}
-						<button type="button" class="btn btn-outline" onclick={loadResolved}>
+						<button type="button" class="btn btn-outline" onclick={handsFocus(loadResolved, ['[data-testid="admin-resolved-error"] button', '[data-testid="admin-tab-resolved"]'])}>
 							{t('admin.reports.retry')}
 						</button>
 					{/snippet}

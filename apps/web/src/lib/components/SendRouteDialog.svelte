@@ -3,6 +3,7 @@
 	import Modal from './Modal.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { hashHue } from '#lib/format/avatar.ts';
@@ -91,7 +92,7 @@
 
 	function retry() {
 		requested = true;
-		void load();
+		return load();
 	}
 
 	async function send(recipient: DmRecipient) {
@@ -150,7 +151,7 @@
 		{:else if loadFailed}
 			<p class="muted" role="alert" data-testid="send-route-load-error">
 				{tr('routeDetail.sendDm.loadFailed')}
-				<button type="button" class="btn btn-secondary btn-sm" onclick={retry}>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(retry, ['[data-testid="send-route-load-error"] button', '[data-testid="send-route-search"]', '[data-testid="send-route-note"]'])}>
 					{tr('messages.retry')}
 				</button>
 			</p>

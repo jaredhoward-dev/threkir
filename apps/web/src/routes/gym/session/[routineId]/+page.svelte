@@ -28,6 +28,7 @@
 	import { normaliseExerciseName } from '#lib/gym/gym_prs.ts';
 	import GymSessionRunner from '#lib/components/GymSessionRunner.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 
 	const routineId = $derived(page.params.routineId ?? '');
@@ -208,6 +209,13 @@
 	function oncancel() {
 		goto(`/gym/routines/${routineId}`);
 	}
+
+	const AFTER_LOAD = [
+		'[data-testid="session-load-error"] button',
+		'[data-testid="session-history-error"] button',
+		'#main-content h1',
+		'#main-content .not-found',
+	];
 </script>
 
 <svelte:head>
@@ -225,7 +233,7 @@
 	{:else if loadError !== null}
 		<div class="not-found" role="alert" data-testid="session-load-error">
 			<p>{t('gym.routine.loadError')}</p>
-			<button class="btn btn-outline" onclick={load}>{t('gym.routine.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, AFTER_LOAD)}>{t('gym.routine.retry')}</button>
 		</div>
 	{:else if !routine}
 		<p class="not-found">{t('gym.routine.notFound')}</p>
@@ -253,7 +261,7 @@
 	{:else if historyFailed}
 		<div class="not-found" role="alert" data-testid="session-history-error">
 			<p>{t('gym.historyLoadFailed')}</p>
-			<button class="btn btn-primary" onclick={load}>{t('gym.routine.retry')}</button>
+			<button class="btn btn-primary" onclick={handsFocus(load, AFTER_LOAD)}>{t('gym.routine.retry')}</button>
 			<button
 				class="btn btn-outline"
 				onclick={() => (historyFailed = false)}
