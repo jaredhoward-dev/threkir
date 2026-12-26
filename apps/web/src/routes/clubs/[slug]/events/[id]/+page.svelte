@@ -1796,7 +1796,9 @@
 	}
 
 	/// Every answer this page writes goes through here. False when the
-	/// occurrence was called off: nothing was sent, and the reader is told.
+	/// occurrence was called off, or the organiser moved the event off it:
+	/// nothing was saved, and the reader is told. A date that is gone is
+	/// dropped from the page, so the caller's reload lands on the next one.
 	async function sendAnswer(
 		eventId: string,
 		instance: string,
@@ -1810,6 +1812,11 @@
 			send: () => rsvpEvent(eventId, status, instance, courseId)
 		});
 		if (sent === 'sent') return true;
+		if (sent === 'date_gone') {
+			showToast(m('clubEvent.occurrenceMoved'), 'error');
+			activeInstance = null;
+			return false;
+		}
 		showToast(
 			m(event?.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'),
 			'error'

@@ -2777,6 +2777,7 @@ export const messages = {
 	"clubEvent.getDirectionsTo": "{label}までの経路",
 	"clubEvent.getDirections": "経路を表示",
 	"clubEvent.occurrenceCancelled": "この回はキャンセルされました。",
+	"clubEvent.occurrenceMoved": "この日程はスケジュールからなくなったため、回答は保存されませんでした。現在の日程を確認して、もう一度回答してください。",
 	"clubEvent.reinstateOccurrence": "この回を再開する",
 	"clubEvent.yourRsvp": "あなたの参加可否",
 	"clubEvent.imIn": "参加する",

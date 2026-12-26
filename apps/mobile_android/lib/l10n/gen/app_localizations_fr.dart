@@ -7171,6 +7171,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get eventOccurrenceCancelled => 'Cette occurrence a été annulée.';
 
   @override
+  String get eventOccurrenceMoved =>
+      'Cette date n\'est plus au programme, votre réponse n\'a donc pas été enregistrée. Vérifiez la date actuelle et répondez à nouveau.';
+
+  @override
   String get eventRsvpWaitlisted => 'En liste d\'attente';
 
   @override

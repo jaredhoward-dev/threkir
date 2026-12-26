@@ -1854,6 +1854,7 @@
   "eventAttendanceFailed": "Teilnahme konnte nicht aktualisiert werden. Bitte erneut versuchen.",
   "eventRsvpFailed": "Deine Zusage konnte nicht aktualisiert werden: {error}",
   "eventOccurrenceCancelled": "Dieser Termin wurde abgesagt.",
+  "eventOccurrenceMoved": "Dieser Termin steht nicht mehr im Plan, deshalb wurde deine Antwort nicht gespeichert. Sieh dir den aktuellen Termin an und antworte noch einmal.",
   "eventRsvpWaitlisted": "Warteliste",
   "eventRsvpGoing": "Bin dabei",
   "eventRsvpMaybe": "Vielleicht",

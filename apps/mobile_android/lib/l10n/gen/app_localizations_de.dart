@@ -7162,6 +7162,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get eventOccurrenceCancelled => 'Dieser Termin wurde abgesagt.';
 
   @override
+  String get eventOccurrenceMoved =>
+      'Dieser Termin steht nicht mehr im Plan, deshalb wurde deine Antwort nicht gespeichert. Sieh dir den aktuellen Termin an und antworte noch einmal.';
+
+  @override
   String get eventRsvpWaitlisted => 'Warteliste';
 
   @override

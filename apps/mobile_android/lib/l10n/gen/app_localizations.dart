@@ -10831,6 +10831,12 @@ abstract class AppLocalizations {
   /// **'This occurrence was cancelled.'**
   String get eventOccurrenceCancelled;
 
+  /// Banner when an RSVP is refused because the organiser moved the event and it no longer has that date; the page reloads itself
+  ///
+  /// In en, this message translates to:
+  /// **'This date is no longer on the schedule, so your answer wasn\'t saved. Check the current date and answer again.'**
+  String get eventOccurrenceMoved;
+
   /// Shown when the server demoted a full event RSVP to the waitlist
   ///
   /// In en, this message translates to:

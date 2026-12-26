@@ -1854,6 +1854,7 @@
   "eventAttendanceFailed": "No se pudo actualizar la asistencia. Inténtalo de nuevo.",
   "eventRsvpFailed": "No se pudo actualizar tu confirmación de asistencia: {error}",
   "eventOccurrenceCancelled": "Esta ocurrencia se canceló.",
+  "eventOccurrenceMoved": "Esta fecha ya no está en el calendario, así que tu respuesta no se guardó. Consulta la fecha actual y vuelve a responder.",
   "eventRsvpWaitlisted": "En lista de espera",
   "eventRsvpGoing": "Me apunto",
   "eventRsvpMaybe": "Quizás",

@@ -752,6 +752,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       final club = headResults[0] as ClubView?;
       final event = headResults[1] as EventView?;
       if (event == null) {
+        // The page still up needs a date: a refused RSVP may have dropped it.
+        _activeInstance ??= _event?.nextInstanceStart;
         if (mounted) setState(() => _loading = false);
         return;
       }
@@ -1348,6 +1350,18 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         await widget.social
             .rsvpEvent(e.row.id, status, inst, courseId: courseId);
       } catch (err) {
+        if (isDateGoneRefusal(err)) {
+          // Dropped, so the caller's reload lands on the event's next date.
+          _activeInstance = null;
+          if (mounted) {
+            showTopBanner(
+              context,
+              AppLocalizations.of(context).eventOccurrenceMoved,
+              duration: const Duration(seconds: 6),
+            );
+          }
+          return;
+        }
         if (!isCalledOffRefusal(err)) rethrow;
         calledOff = true;
       }
@@ -1413,7 +1427,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       }
       return;
     }
-    // The RSVP landed or was called off; a failed reload after it is not a
+    // The RSVP landed, or was refused and said so; a failed reload after it is not a
     // failed RSVP.
     try {
       await _load();

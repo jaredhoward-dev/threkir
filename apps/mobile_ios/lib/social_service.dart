@@ -769,6 +769,13 @@ bool isCalledOffRefusal(Object error) =>
     error is PostgrestException &&
     error.message == 'event_occurrence_called_off';
 
+/// Whether [error] is the server refusing an RSVP for a date the event does
+/// not have, because the organiser moved it after the page read it
+/// (`event_attendees_occurrence_guard`, 20280626100000).
+bool isDateGoneRefusal(Object error) =>
+    error is PostgrestException &&
+    error.message == 'event_occurrence_not_found';
+
 /// All Supabase calls for the social layer. Instances are notifier-backed so
 /// the screens can subscribe to refresh events (joined a club, posted an
 /// update, RSVP'd) without threading callbacks. One instance per app.
