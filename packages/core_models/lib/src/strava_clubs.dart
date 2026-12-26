@@ -199,6 +199,7 @@ enum StravaClubLinkError {
   reconnect,
   unavailable,
   rateLimited,
+  tooManyRequests,
   generic,
 }
 
@@ -219,6 +220,8 @@ StravaClubLinkError stravaClubLinkError(String? code) {
       return StravaClubLinkError.unavailable;
     case 'strava_rate_limited':
       return StravaClubLinkError.rateLimited;
+    case 'rate_limit_exceeded':
+      return StravaClubLinkError.tooManyRequests;
     default:
       return StravaClubLinkError.generic;
   }
@@ -230,8 +233,8 @@ class StravaClubLinkFailure implements Exception {
 
   final StravaClubLinkError reason;
 
-  /// Seconds until Strava takes requests again, when it throttled the call
-  /// and the function could tell.
+  /// Seconds until the call may be made again, when Strava or our own limiter
+  /// throttled it and the function could tell.
   final int? retryAfterS;
 
   @override

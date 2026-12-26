@@ -254,6 +254,16 @@ export const NOT_PAIRS = [
 		shared: ['stravaWaitText'],
 	},
 	{
+		web: 'apps/web/src/lib/components/session_phase_line.ts',
+		mobile: 'apps/mobile_android/lib/session_phase_line.dart',
+		reason:
+			'Render glue over `session_steps` and `session_pacing`, which are the registered ' +
+			'pairs. Each half picks catalogue keys whose identifiers differ by convention, ' +
+			'and web also words the pill here, which the phone draws in its own band ' +
+			'(decisions § 3375).',
+		shared: ['sessionPhaseStatus', 'sessionRepeatLine'],
+	},
+	{
 		web: 'apps/web/src/lib/core/password_change.ts',
 		mobile: 'apps/mobile_android/lib/screens/settings_account_screen.dart',
 		reason:

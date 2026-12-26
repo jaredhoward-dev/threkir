@@ -108,6 +108,16 @@ void main() {
           null
         ),
         (
+          429,
+          {
+            'error': 'rate_limit_exceeded',
+            'bucket': 'strava-clubs:list',
+            'retry_after_seconds': 450
+          },
+          StravaClubLinkError.tooManyRequests,
+          450
+        ),
+        (
           503,
           {'error': 'strava_unavailable'},
           StravaClubLinkError.unavailable,
@@ -155,6 +165,7 @@ void main() {
       (503, 'strava_unavailable', StravaClubLinkError.unavailable),
       (503, 'strava_rate_limited', StravaClubLinkError.rateLimited),
       (503, 'strava_not_configured', StravaClubLinkError.notConfigured),
+      (429, 'rate_limit_exceeded', StravaClubLinkError.tooManyRequests),
       (500, 'link_failed', StravaClubLinkError.generic),
     ]) {
       test('a $status $code refusal names ${reason.name}', () async {

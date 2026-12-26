@@ -9453,8 +9453,8 @@ class ApiClient {
   /// The signed-in runner's own Strava clubs (decisions § 1959), fetched per
   /// call and never stored. Not being connected comes back as a status, so the
   /// caller renders nothing rather than an error. A refusal the function names
-  /// throws [StravaClubLinkFailure], with the wait when Strava throttled the
-  /// read; any other failure, or a body in none of the three shapes, throws as
+  /// throws [StravaClubLinkFailure], with the wait when Strava or our own
+  /// limiter throttled the read; any other failure, or a body in none of the three shapes, throws as
   /// it came. Mirrors web `fetchMyStravaClubs`.
   Future<StravaClubsResult> fetchMyStravaClubs() async {
     try {
@@ -9475,8 +9475,10 @@ class ApiClient {
     final code = details is Map ? details['error'] : null;
     return StravaClubLinkFailure(
       stravaClubLinkError(code is String ? code : null),
-      retryAfterS:
-          stravaRetryAfterS(details is Map ? details['retry_after_s'] : null),
+      // Strava's throttle sends the first; our own limiter sends the second.
+      retryAfterS: stravaRetryAfterS(details is Map
+          ? details['retry_after_s'] ?? details['retry_after_seconds']
+          : null),
     );
   }
 

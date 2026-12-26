@@ -232,6 +232,7 @@ const _setKeys = {
   'target_percent_1rm',
   'target_rpe',
   'rest_s',
+  'tempo',
   'target_duration_s',
   'target_distance_m',
 };
@@ -247,6 +248,14 @@ String _setType(AppLocalizations l10n, String type) => switch (type) {
       'failure' => l10n.gymRoutineSetTypeFailure,
       'backoff' => l10n.gymRoutineSetTypeBackoff,
       _ => type,
+    };
+
+String _modality(AppLocalizations l10n, String modality) => switch (modality) {
+      'weight_reps' => l10n.gymRoutineModalityWeightReps,
+      'time' => l10n.gymRoutineModalityTime,
+      'distance' => l10n.gymRoutineModalityDistance,
+      'bodyweight_reps' => l10n.gymRoutineModalityBodyweightReps,
+      _ => modality,
     };
 
 /// Null when it is not a list of sets.
@@ -291,8 +300,8 @@ typedef _Routine = ({
   List<_Set> sets,
   Map<String, String> notes,
 
-  /// Each exercise's kind, which shows only through its sets.
-  List<String> modalities,
+  /// What each exercise is measured by, in the order they are done.
+  List<({String exercise, String? modality})> modalities,
 });
 
 /// A routine's exercises as one list of sets, worded as targets. Null when it
@@ -300,7 +309,7 @@ typedef _Routine = ({
 _Routine? _readRoutine(AppLocalizations l10n, String tag, Object? v) {
   final sets = <_Set>[];
   final notes = <String, String>{};
-  final modalities = <String>[];
+  final modalities = <({String exercise, String? modality})>[];
   if (v == null) return (sets: sets, notes: notes, modalities: modalities);
   if (v is! List) return null;
   String? words(Object? s) =>
@@ -315,7 +324,7 @@ _Routine? _readRoutine(AppLocalizations l10n, String tag, Object? v) {
       notes[exercise] =
           notes.containsKey(exercise) ? '${notes[exercise]}\n$note' : note;
     }
-    modalities.add('$exercise/${words(e['modality']) ?? ''}');
+    modalities.add((exercise: exercise, modality: words(e['modality'])));
     for (final s in list) {
       if (s is! Map) return null;
       final min = s['target_reps_min'];
@@ -349,6 +358,8 @@ _Routine? _readRoutine(AppLocalizations l10n, String tag, Object? v) {
           UnitFormat.shortDistance(metres.toDouble(), activeDistanceUnit, tag),
         if (rpe is num) '${l10n.gymRpe} ${n(rpe)}',
         if (rest is num) '${l10n.gymRoutineRestLabel} ${n(rest)}',
+        if (words(s['tempo']) case final tempo?)
+          '${l10n.waitingFieldTempo} $tempo',
         if (type is String && type.trim().isNotEmpty && type != 'working')
           _setType(l10n, type),
       ];
@@ -372,6 +383,24 @@ ChangeText _routineLines(
   final lines = [...sets.lines];
   bool there(_Routine side, String exercise) =>
       side.sets.any((s) => sameExerciseName(s.exercise, exercise));
+  List<String> names(_Routine side) =>
+      [for (final e in side.modalities) e.exercise];
+  List<String> measured(_Routine side, String exercise) => [
+        for (final e in side.modalities)
+          if (e.exercise == exercise && e.modality != null)
+            _modality(l10n, e.modality!),
+      ];
+  for (final exercise in {...names(before)}) {
+    final a = measured(before, exercise);
+    final b = measured(after, exercise);
+    if (!names(after).contains(exercise) || _same(a, b)) continue;
+    lines.add((
+      label: formatList(l10n, [exercise, l10n.gymRoutineModality],
+          kind: ListKind.plain),
+      before: a,
+      after: b,
+    ));
+  }
   for (final exercise in {...before.notes.keys, ...after.notes.keys}) {
     final a = before.notes[exercise];
     final b = after.notes[exercise];
@@ -388,7 +417,7 @@ ChangeText _routineLines(
   return (
     lines: lines,
     partial: (setsDiffer && sets.partial) ||
-        (sets.lines.isEmpty && !_same(before.modalities, after.modalities)) ||
+        (sets.lines.isEmpty && !_same(names(before), names(after))) ||
         lines.isEmpty,
   );
 }

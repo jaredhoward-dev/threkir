@@ -15036,6 +15036,12 @@ abstract class AppLocalizations {
   /// **'Order of exercises'**
   String get waitingFieldOrder;
 
+  /// Waiting for you: how fast each rep of a gym set is done; a code such as 3110 follows it
+  ///
+  /// In en, this message translates to:
+  /// **'Tempo'**
+  String get waitingFieldTempo;
+
   /// Waiting for you: field: the order the foods of a saved meal are listed in
   ///
   /// In en, this message translates to:
@@ -33615,6 +33621,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Strava is limiting requests right now. Try again in {wait}.'**
   String stravaClubsErrRateLimited(String wait);
+
+  /// Clubs list not shown, or link not made: this runner asked Threkir too often in the last hour. Strava is not the cause, so it is not named
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries in a short time. Try again in {wait}.'**
+  String stravaClubsErrTooManyRequests(String wait);
 
   /// Link failed for another reason
   ///

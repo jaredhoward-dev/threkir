@@ -527,13 +527,13 @@ void main() {
       'Bench press, Notes: Pause on the chest > Touch and go',
     ]);
     expect(t.partial, isFalse);
-    final tempo = changeText(
+    final unknown = changeText(
         _l10n,
         'en',
         _edit({
           'exercises': [
             exercise('Row', [
-              routineSet(8, 40, {'tempo': '3110'})
+              routineSet(8, 40, {'grip': 'wide'})
             ])
           ]
         }, {
@@ -541,12 +541,50 @@ void main() {
             exercise('Row', [routineSet(8, 45)])
           ]
         }, kind: 'gym_routine'));
-    expect(tempo.partial, isTrue);
+    expect(unknown.partial, isTrue);
     expect(
         changeText(_l10n, 'en',
                 _edit({'exercises': 'x'}, {'exercises': []}, kind: 'gym_routine'))
             .partial,
         isTrue);
+  });
+
+  test('a routine request says a tempo and what an exercise is measured by',
+      () {
+    ChangeText routine(List<Map<String, dynamic>> before,
+            List<Map<String, dynamic>> after) =>
+        changeText(
+            _l10n,
+            'en',
+            _edit({'exercises': before}, {'exercises': after},
+                kind: 'gym_routine'));
+    final tempo = routine([
+      exercise('Row', [
+        routineSet(8, 40, {'tempo': '3110'})
+      ])
+    ], [
+      exercise('Row', [routineSet(8, 40)])
+    ]);
+    expect(_lines(tempo),
+        ['Row, set 1: 8 × 40.0 kg, Tempo 3110 > 8 × 40.0 kg']);
+    expect(tempo.partial, isFalse);
+    final dip = exercise('Dip', [routineSet(8, null)]);
+    final bodyweight =
+        exercise('Dip', [routineSet(8, null)], modality: 'bodyweight_reps');
+    final kind = routine([dip], [bodyweight]);
+    expect(_lines(kind),
+        ['Dip, Measured by: Weight × reps > Bodyweight reps']);
+    expect(kind.partial, isFalse);
+    final both = routine([
+      exercise('Dip', [routineSet(8, 10)])
+    ], [
+      bodyweight
+    ]);
+    expect([for (final l in both.lines) l.label],
+        ['Dip, set 1', 'Dip, Measured by']);
+    final emptied = routine([dip, exercise('Row', [])], [bodyweight]);
+    expect(emptied.partial, isTrue,
+        reason: 'an exercise with no sets that goes away is not on any line');
   });
 
   test('a routine delete says how many logged workouts are kept', () {

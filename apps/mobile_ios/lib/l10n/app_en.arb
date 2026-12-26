@@ -12869,6 +12869,10 @@
   "@waitingFieldOrder": {
     "description": "Waiting for you: field: the order the exercises are done in"
   },
+  "waitingFieldTempo": "Tempo",
+  "@waitingFieldTempo": {
+    "description": "Waiting for you: how fast each rep of a gym set is done; a code such as 3110 follows it"
+  },
   "waitingFieldFoodOrder": "Order of foods",
   "@waitingFieldFoodOrder": {
     "description": "Waiting for you: field: the order the foods of a saved meal are listed in"
@@ -27506,6 +27510,15 @@
   "stravaClubsErrRateLimited": "Strava is limiting requests right now. Try again in {wait}.",
   "@stravaClubsErrRateLimited": {
     "description": "Link not made: Strava is limiting the app's requests for now; waiting repairs it",
+    "placeholders": {
+      "wait": {
+        "type": "String"
+      }
+    }
+  },
+  "stravaClubsErrTooManyRequests": "Too many tries in a short time. Try again in {wait}.",
+  "@stravaClubsErrTooManyRequests": {
+    "description": "Clubs list not shown, or link not made: this runner asked Threkir too often in the last hour. Strava is not the cause, so it is not named",
     "placeholders": {
       "wait": {
         "type": "String"

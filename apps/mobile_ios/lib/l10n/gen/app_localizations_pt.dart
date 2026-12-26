@@ -9941,6 +9941,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingFieldOrder => 'Ordem dos exercícios';
 
   @override
+  String get waitingFieldTempo => 'Tempo';
+
+  @override
   String get waitingFieldFoodOrder => 'Ordem dos alimentos';
 
   @override
@@ -21742,6 +21745,11 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String stravaClubsErrRateLimited(String wait) {
     return 'O Strava está a limitar os pedidos neste momento. Tente novamente dentro de $wait.';
+  }
+
+  @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return 'Demasiadas tentativas em pouco tempo. Tente novamente dentro de $wait.';
   }
 
   @override
@@ -38743,6 +38751,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get waitingFieldOrder => 'Ordem dos exercícios';
 
   @override
+  String get waitingFieldTempo => 'Tempo';
+
+  @override
   String get waitingFieldFoodOrder => 'Ordem dos alimentos';
 
   @override
@@ -50530,6 +50541,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String stravaClubsErrRateLimited(String wait) {
     return 'O Strava está limitando as solicitações agora. Tente de novo daqui a $wait.';
+  }
+
+  @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return 'Muitas tentativas em pouco tempo. Tente de novo daqui a $wait.';
   }
 
   @override

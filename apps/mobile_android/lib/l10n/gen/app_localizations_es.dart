@@ -9926,6 +9926,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get waitingFieldOrder => 'Orden de los ejercicios';
 
   @override
+  String get waitingFieldTempo => 'Tempo';
+
+  @override
   String get waitingFieldFoodOrder => 'Orden de los alimentos';
 
   @override
@@ -21708,6 +21711,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String stravaClubsErrRateLimited(String wait) {
     return 'Strava está limitando las solicitudes en este momento. Inténtalo de nuevo en $wait.';
+  }
+
+  @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return 'Demasiados intentos en poco tiempo. Inténtalo de nuevo en $wait.';
   }
 
   @override

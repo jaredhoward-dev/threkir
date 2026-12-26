@@ -133,6 +133,7 @@ export type StravaClubLinkError =
 	| 'reconnect'
 	| 'unavailable'
 	| 'rate_limited'
+	| 'too_many_requests'
 	| 'generic';
 
 export function stravaClubLinkError(code: string | null | undefined): StravaClubLinkError {
@@ -150,6 +151,8 @@ export function stravaClubLinkError(code: string | null | undefined): StravaClub
 			return 'unavailable';
 		case 'strava_rate_limited':
 			return 'rate_limited';
+		case 'rate_limit_exceeded':
+			return 'too_many_requests';
 		default:
 			return 'generic';
 	}
@@ -164,5 +167,6 @@ export const STRAVA_CLUB_LINK_ERROR_KEYS: Record<StravaClubLinkError, MessageKey
 	reconnect: 'stravaClubs.errReconnect',
 	unavailable: 'settingsIntegrations.stravaErrUnavailable',
 	rate_limited: 'stravaClubs.errRateLimited',
+	too_many_requests: 'stravaClubs.errTooManyRequests',
 	generic: 'stravaClubs.errGeneric',
 };

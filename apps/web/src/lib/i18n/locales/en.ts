@@ -5100,6 +5100,7 @@ export const en = {
 	"stravaClubs.errNotClubAdmin": "Only an owner or admin of the Threkir club can link it.",
 	"stravaClubs.errReconnect": "Reconnect Strava in Settings, then try again.",
 	"stravaClubs.errRateLimited": "Strava is limiting requests right now. Try again in {wait}.",
+	"stravaClubs.errTooManyRequests": "Too many tries in a short time. Try again in {wait}.",
 	"stravaClubs.errGeneric": "Couldn't link the club. Try again.",
 	"stravaClubs.errUnlink": "Couldn't unlink the club. Try again.",
 	"socialFeed.activityTypeGroup": "Activity type",

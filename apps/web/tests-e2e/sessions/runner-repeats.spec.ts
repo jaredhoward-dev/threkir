@@ -68,6 +68,8 @@ test.describe('/sessions/[id] - repeats inside a movement', () => {
 			await expect(repeat).toHaveText('Repeat 1 of 2');
 			await doneOnceRunning(runner);
 			await expect(name).toHaveText('Rest');
+			await expect(repeat).toHaveText('Then Repeat 2 of 2');
+			await expect(status).toHaveText('Rest, Then Repeat 2 of 2');
 			await pressDone(runner);
 			await expect(side).toHaveText(which);
 			await expect(repeat).toHaveText('Repeat 2 of 2');
