@@ -900,7 +900,12 @@ class _RunsScreenState extends State<RunsScreen>
       // A parked run and a deferred one read differently: one is coming back
       // on its own, the other needs the runner to decide something.
       if (outcome.retryable.isNotEmpty) {
-        lastError = l10n.historySyncTrackFailed(outcome.retryable.length);
+        final uncompared = outcome.uncompared.length;
+        final failedTracks = outcome.retryable.length - uncompared;
+        lastError = [
+          if (failedTracks > 0) l10n.historySyncTrackFailed(failedTracks),
+          if (uncompared > 0) l10n.historySyncImportsWaiting(uncompared),
+        ].join('\n');
       } else if (outcome.blocked.isNotEmpty || parked > 0) {
         lastError = l10n.historySyncBlocked(outcome.blocked.length + parked);
       }

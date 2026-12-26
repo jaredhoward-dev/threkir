@@ -3586,9 +3586,22 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count corridas não conseguiram enviar o seu trajeto de GPS — o restante foi sincronizado. As corridas com falha serão tentadas novamente no próximo ciclo.',
+          '$count corridas não conseguiram enviar o seu trajeto de GPS. Será tentado novamente na próxima sincronização.',
       one:
-          '$count corrida não conseguiu enviar o seu trajeto de GPS — o restante foi sincronizado. Será tentado novamente no próximo ciclo.',
+          '$count corrida não conseguiu enviar o seu trajeto de GPS. Será tentado novamente na próxima sincronização.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas importadas não foram enviadas, porque a app não conseguiu verificar se já estão na sua conta. Será tentado novamente na próxima sincronização.',
+      one:
+          '$count corrida importada não foi enviada, porque a app não conseguiu verificar se já está na sua conta. Será tentado novamente na próxima sincronização.',
     );
     return '$_temp0';
   }
@@ -32450,9 +32463,22 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other:
-          '$count corridas não conseguiram enviar seu trajeto de GPS — o restante foi sincronizado. As corridas com falha serão tentadas novamente no próximo ciclo.',
+          '$count corridas não conseguiram enviar seu trajeto de GPS. Será tentado novamente na próxima sincronização.',
       one:
-          '$count corrida não conseguiu enviar seu trajeto de GPS — o restante foi sincronizado. Será tentado novamente no próximo ciclo.',
+          '$count corrida não conseguiu enviar seu trajeto de GPS. Será tentado novamente na próxima sincronização.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas importadas não foram enviadas, porque o app não conseguiu verificar se elas já estão na sua conta. Será tentado novamente na próxima sincronização.',
+      one:
+          '$count corrida importada não foi enviada, porque o app não conseguiu verificar se ela já está na sua conta. Será tentado novamente na próxima sincronização.',
     );
     return '$_temp0';
   }

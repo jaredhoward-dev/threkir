@@ -3536,9 +3536,22 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count runs failed to upload their GPS track — the rest were synced. The failed runs will retry on the next cycle.',
+          '$count runs failed to upload their GPS track. They will retry on the next sync.',
       one:
-          '$count run failed to upload its GPS track — the rest were synced. It will retry on the next cycle.',
+          '$count run failed to upload its GPS track. It will retry on the next sync.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count imported runs were not uploaded, because the app could not check whether your account already has them. They will retry on the next sync.',
+      one:
+          '$count imported run was not uploaded, because the app could not check whether your account already has it. It will retry on the next sync.',
     );
     return '$_temp0';
   }

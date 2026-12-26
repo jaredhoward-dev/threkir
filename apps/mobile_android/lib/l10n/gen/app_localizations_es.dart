@@ -3579,9 +3579,22 @@ class AppLocalizationsEs extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count carreras no pudieron subir su traza GPS — el resto se sincronizó. Las carreras fallidas se reintentarán en el próximo ciclo.',
+          '$count carreras no pudieron subir su traza GPS. Se reintentarán en la próxima sincronización.',
       one:
-          '$count carrera no pudo subir su traza GPS — el resto se sincronizó. Se reintentará en el próximo ciclo.',
+          '$count carrera no pudo subir su traza GPS. Se reintentará en la próxima sincronización.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras importadas no se subieron porque la app no pudo comprobar si ya están en tu cuenta. Se reintentarán en la próxima sincronización.',
+      one:
+          '$count carrera importada no se subió porque la app no pudo comprobar si ya está en tu cuenta. Se reintentará en la próxima sincronización.',
     );
     return '$_temp0';
   }

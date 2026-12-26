@@ -5510,8 +5510,14 @@ abstract class AppLocalizations {
   /// Detail message (used as the error in historySyncPartial) when some runs' track uploads fail during a manual sync
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} run failed to upload its GPS track — the rest were synced. It will retry on the next cycle.} other{{count} runs failed to upload their GPS track — the rest were synced. The failed runs will retry on the next cycle.}}'**
+  /// **'{count, plural, one{{count} run failed to upload its GPS track. It will retry on the next sync.} other{{count} runs failed to upload their GPS track. They will retry on the next sync.}}'**
   String historySyncTrackFailed(int count);
+
+  /// Detail message (used as the error in historySyncPartial, on its own line after historySyncTrackFailed when both apply) when a manual sync kept imported runs back because the account could not be read to look for duplicates
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} imported run was not uploaded, because the app could not check whether your account already has it. It will retry on the next sync.} other{{count} imported runs were not uploaded, because the app could not check whether your account already has them. They will retry on the next sync.}}'**
+  String historySyncImportsWaiting(int count);
 
   /// Banner shown after every unsynced run uploads successfully
   ///

@@ -1415,8 +1415,8 @@ class ApiClient {
   /// account first, as [saveImportedRuns] does: this is the way up for one
   /// whose own push was put off. One the account holds as another row is not
   /// sent and is reported in [RunPushOutcome.alreadyStored]. When the
-  /// comparison cannot be made the imports are retryable and the rest still
-  /// go. A recorded run is never compared (decisions § 3211).
+  /// comparison cannot be made the imports are retryable, named in
+  /// [RunPushOutcome.uncompared], and the rest still go. A recorded run is never compared (decisions § 3211).
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
     int uploadConcurrency = 8,
@@ -1459,6 +1459,7 @@ class ApiClient {
           retryable: {...outcome.retryable, ...waiting},
           blocked: outcome.blocked,
           refused: outcome.refused,
+          uncompared: waiting,
           alreadyStored: check.storedAs,
           holdsMore: check.holdsMore,
         ));
@@ -1516,6 +1517,7 @@ class ApiClient {
         for (final e in outcome.refused.entries)
           if (!trashed.contains(e.key)) e.key: e.value,
       },
+      uncompared: outcome.uncompared,
       alreadyStored: {
         ...outcome.alreadyStored,
         for (final id in imports) id: id,
@@ -1545,6 +1547,7 @@ class ApiClient {
       retryable: {...outcome.retryable, ...unseen},
       blocked: outcome.blocked,
       refused: outcome.refused,
+      uncompared: outcome.uncompared,
       alreadyStored: outcome.alreadyStored,
       holdsMore: outcome.holdsMore,
       inTrash: outcome.inTrash,
