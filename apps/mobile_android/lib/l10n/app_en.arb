@@ -35765,6 +35765,14 @@
   "@courseClaimNotOnBoard": {
     "description": "Run detail: the standing of a park course time the runner has not added to the board, shown in place of a place"
   },
+  "courseClaimChecking": "Your time is being checked for the board. This can take a few minutes.",
+  "@courseClaimChecking": {
+    "description": "Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded"
+  },
+  "courseClaimCheckedAfterUpload": "Your time will be checked for the board once this run has uploaded.",
+  "@courseClaimCheckedAfterUpload": {
+    "description": "Finished-run summary: under a park course time before the run has uploaded, so before the server can decide whether it is on the board"
+  },
   "courseClaimFailed": "Couldn't add your time to the board. Try again.",
   "@courseClaimFailed": {
     "description": "Run detail: Add to board did not go through; the line stays so the runner can try again"

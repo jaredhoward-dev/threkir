@@ -7365,6 +7365,8 @@
   "courseClaimAdded": "{course} : votre temps est au classement.",
   "courseClaimAddedOffBoard": "Ajouté, mais votre temps sur {course} ne compte pas pour le classement.",
   "courseClaimNotOnBoard": "Pas au classement",
+  "courseClaimChecking": "Votre temps est en cours de vérification pour le classement. Cela peut prendre quelques minutes.",
+  "courseClaimCheckedAfterUpload": "Votre temps sera vérifié pour le classement une fois cette course envoyée.",
   "courseClaimFailed": "Impossible d'ajouter votre temps au classement. Réessayez.",
   "courseClaimRefused": "Ce temps ne peut plus être ajouté au classement.",
   "courseClaimClosed": "Ce parcours est fermé, son classement n'accepte plus de nouveaux temps.",

@@ -407,6 +407,11 @@ class LiveCourseTracker {
   double? _finishedSeconds;
   double? get finishedSeconds => _finishedSeconds;
 
+  DateTime? _finishedStartedAt;
+
+  /// When the time in [finishedSeconds] started: the effort's `started_at`.
+  DateTime? get finishedStartedAt => _finishedStartedAt;
+
   int _seen = 0;
   double _prevMs = double.negativeInfinity;
 
@@ -573,6 +578,7 @@ class LiveCourseTracker {
     if (effort == null) return null;
     _phase = LiveCoursePhase.finished;
     _finishedSeconds = effort.timeSeconds;
+    _finishedStartedAt = effort.startedAt;
     _clearAttempt();
     return LiveCourseEvent.finished(effort.timeSeconds);
   }
@@ -582,6 +588,7 @@ class LiveCourseTracker {
     _entryDetector = GateCrossingDetector(_edges.finishEntry);
     _phase = LiveCoursePhase.waiting;
     _finishedSeconds = null;
+    _finishedStartedAt = null;
     _seen = 0;
     _prevMs = double.negativeInfinity;
     _startSaid = false;
@@ -733,6 +740,7 @@ class LiveCourseTracker {
       if (effort != null) {
         _phase = LiveCoursePhase.finished;
         _finishedSeconds = effort.timeSeconds;
+        _finishedStartedAt = effort.startedAt;
         _clearAttempt();
         return LiveCourseEvent.finished(effort.timeSeconds);
       }
@@ -905,10 +913,20 @@ class LiveCourseDetector {
     }
   }
 
-  /// The courses the recording has covered so far, with the board's time.
-  List<({LiveCourseCandidate candidate, double timeSeconds})> get times => [
+  /// The courses the recording has covered so far, with the board's time and
+  /// when it started.
+  List<
+      ({
+        LiveCourseCandidate candidate,
+        double timeSeconds,
+        DateTime? startedAt,
+      })> get times => [
         for (final e in _entries)
           if (e.tracker.finishedSeconds case final s?)
-            (candidate: e.candidate, timeSeconds: s),
+            (
+              candidate: e.candidate,
+              timeSeconds: s,
+              startedAt: e.tracker.finishedStartedAt,
+            ),
       ];
 }

@@ -27905,6 +27905,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Fora da classificação';
 
   @override
+  String get courseClaimChecking =>
+      'O seu tempo está a ser verificado para a classificação. Pode demorar alguns minutos.';
+
+  @override
+  String get courseClaimCheckedAfterUpload =>
+      'O seu tempo será verificado para a classificação quando esta corrida tiver sido enviada.';
+
+  @override
   String get courseClaimFailed =>
       'Não foi possível adicionar o seu tempo à classificação. Tente novamente.';
 
@@ -56849,6 +56857,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get courseClaimNotOnBoard => 'Fora da classificação';
+
+  @override
+  String get courseClaimChecking =>
+      'Seu tempo está sendo verificado para a classificação. Isso pode levar alguns minutos.';
+
+  @override
+  String get courseClaimCheckedAfterUpload =>
+      'Seu tempo será verificado para a classificação quando esta corrida tiver sido enviada.';
 
   @override
   String get courseClaimFailed =>

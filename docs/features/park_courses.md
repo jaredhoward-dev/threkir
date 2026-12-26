@@ -998,7 +998,21 @@ narrow column at 2x text. No new strings. It has two sources, in this order:
    course could not be read at the start, and one whose route the after-Stop
    auto-link then files the run under. The line shows with the detector's
    time and the course's short name (`short_name`, else the full name) before
-   anything is uploaded, and offline.
+   anything is uploaded, and offline. Under it, until the server answers, is
+   where the time stands as far as the phone knows (decisions § 3400). A time
+   inside the window of a group run on the course that the runner is going to
+   is one the server counts with no tap: it reads "Your time will be checked
+   for the board once this run has uploaded.", then "Your time is being
+   checked for the board. This can take a few minutes.", with no button. A
+   time the phone knows is no group run's reads "Not on the board" with Add to
+   board. A time it cannot place (the going read failed, or does not reach
+   the time) has the checking sentence and the button. Signed out it is "Not
+   on the board", since nothing will upload. The window is
+   `GoingCourseRuns.counts` in `event_course_run_offer.dart`
+   (`eventCourseRunBefore`, `eventCourseRunAfter`, tested against the
+   migrations' own functions), read against the time's own start as the
+   server does; the going list is the idle Run page's last good read, so no
+   request is added and it answers offline.
 2. **The server, once the run is scored.** The claim needs the effort's id,
    which exists only after the upload and `segment-match`. When the summary's
    sync finishes, the widget asks `run_park_courses_scored` every 3 s, up to
@@ -1006,8 +1020,8 @@ narrow column at 2x text. No new strings. It has two sources, in this order:
    run's times replace the phone's lines (matched by `global_segment_id`, by
    name from a row without one). An `unclaimed` time keeps the line and the
    button, at the board's time. A time in any other state is one the server
-   already counts as chosen (a group run on the course inside its window is
-   something the phone does not know), so its line becomes the standing
+   already counts as chosen (a group run on the course inside its window, for
+   one), so its line becomes the standing
    sentence with no button and no "Not on the board": "{course}: your time is
    on the board." for `ok`, the under-review or excluded sentence otherwise.
    A course the server did not time goes away.

@@ -326,6 +326,7 @@ class CourseClaimLine extends StatelessWidget {
     this.busy = false,
     this.showAdd = true,
     this.stacked = false,
+    this.standing,
     this.error,
     this.errorKey,
   });
@@ -340,6 +341,9 @@ class CourseClaimLine extends StatelessWidget {
   /// column at large text. Otherwise beside it where both fit on one line,
   /// and under it where they do not: the label is long in most languages.
   final bool stacked;
+
+  /// Where the time stands, in place of "Not on the board".
+  final String? standing;
   final String? error;
   final Key? errorKey;
 
@@ -379,7 +383,7 @@ class CourseClaimLine extends StatelessWidget {
             children: [line, if (showAdd) add],
           ),
         Text(
-          l10n.courseClaimNotOnBoard,
+          standing ?? l10n.courseClaimNotOnBoard,
           textAlign: align,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,

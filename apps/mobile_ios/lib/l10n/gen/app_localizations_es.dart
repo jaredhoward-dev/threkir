@@ -27882,6 +27882,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Fuera de la clasificación';
 
   @override
+  String get courseClaimChecking =>
+      'Tu tiempo se está revisando para la clasificación. Puede tardar unos minutos.';
+
+  @override
+  String get courseClaimCheckedAfterUpload =>
+      'Tu tiempo se revisará para la clasificación cuando esta carrera se haya subido.';
+
+  @override
   String get courseClaimFailed =>
       'No se pudo añadir tu tiempo a la clasificación. Inténtalo de nuevo.';
 

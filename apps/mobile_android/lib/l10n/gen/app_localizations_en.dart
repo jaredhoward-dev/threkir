@@ -27573,6 +27573,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Not on the board';
 
   @override
+  String get courseClaimChecking =>
+      'Your time is being checked for the board. This can take a few minutes.';
+
+  @override
+  String get courseClaimCheckedAfterUpload =>
+      'Your time will be checked for the board once this run has uploaded.';
+
+  @override
   String get courseClaimFailed =>
       'Couldn\'t add your time to the board. Try again.';
 

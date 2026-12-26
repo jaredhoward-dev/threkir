@@ -25904,6 +25904,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get courseClaimNotOnBoard => 'ランキング未掲載';
 
   @override
+  String get courseClaimChecking => 'タイムをランキング用に確認しています。数分かかることがあります。';
+
+  @override
+  String get courseClaimCheckedAfterUpload =>
+      'このランのアップロードが済むと、タイムがランキング用に確認されます。';
+
+  @override
   String get courseClaimFailed => 'タイムをランキングに追加できませんでした。もう一度お試しください。';
 
   @override

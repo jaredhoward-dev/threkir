@@ -1,4 +1,6 @@
 // ignore_for_file: avoid_relative_lib_imports
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/event_course_run_offer.dart';
@@ -136,6 +138,97 @@ void main() {
     test('an open course only', () {
       expect(offered(Duration.zero, status: 'seasonal'), isFalse);
       expect(offered(Duration.zero, status: 'closed'), isFalse);
+    });
+  });
+
+  group("the server's window", () {
+    final sql = [
+      for (final f in Directory('../backend/supabase/migrations')
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.sql'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path)))
+        f.readAsStringSync(),
+    ];
+
+    /// The body of the newest definition of private.[name].
+    String newest(String name) {
+      final definition = RegExp(
+        r'create (?:or replace )?function private\.' +
+            name +
+            r'\(.*?\$\$(.*?)\$\$',
+        dotAll: true,
+      );
+      return [for (final s in sql) ...definition.allMatches(s)].last.group(1)!;
+    }
+
+    Duration interval(String name) {
+      final m = RegExp(r"interval '(\d+) (minutes?|hours?)'")
+          .firstMatch(newest(name))!;
+      final n = int.parse(m.group(1)!);
+      return m.group(2)!.startsWith('hour')
+          ? Duration(hours: n)
+          : Duration(minutes: n);
+    }
+
+    test('has the bounds the phone holds', () {
+      expect(eventCourseRunBefore, interval('event_course_times_before'));
+      expect(eventCourseRunAfter, interval('event_course_times_after'));
+    });
+
+    test('takes its first instant and not its last, as the phone does', () {
+      final rule = newest('run_chose_global_segment')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+          rule,
+          contains('>= a.instance_start - '
+              'private.event_course_times_before()'));
+      expect(
+          rule,
+          contains('< a.instance_start + '
+              'private.event_course_times_after()'));
+      expect(rule, contains("a.status = 'going'"));
+    });
+  });
+
+  group('GoingCourseRuns.counts', () {
+    const tick = Duration(milliseconds: 1);
+    bool? counts(DateTime startedAt,
+            {DateTime? readAt, String courseId = 'c1'}) =>
+        GoingCourseRuns(
+          userId: 'u1',
+          readAt: readAt ?? start.subtract(const Duration(hours: 1)),
+          runs: [(courseId: 'c1', start: start)],
+        ).counts(courseId: courseId, startedAt: startedAt);
+
+    test('from 30 minutes before the start, to the instant', () {
+      final opens = start.subtract(const Duration(minutes: 30));
+      expect(counts(opens), isTrue);
+      expect(counts(opens.subtract(tick)), isFalse);
+    });
+
+    test('until 2 hours after it, that instant left out', () {
+      final closes = start.add(const Duration(hours: 2));
+      expect(counts(closes.subtract(tick)), isTrue);
+      expect(counts(closes, readAt: start.add(const Duration(hours: 1))),
+          isFalse);
+    });
+
+    test('another course is no group run time', () {
+      expect(counts(start, courseId: 'c2'), isFalse);
+    });
+
+    test('a time in either time zone is the same instant', () {
+      expect(counts(start.toLocal()), isTrue);
+    });
+
+    test('a read that does not reach the time cannot tell', () {
+      final readAt = start.subtract(const Duration(hours: 1));
+      final reach = readAt.add(const Duration(minutes: 90));
+      expect(counts(reach, courseId: 'c2'), isFalse);
+      expect(counts(reach.add(tick), courseId: 'c2'), isNull);
+      expect(counts(readAt.subtract(tick), courseId: 'c2'), isNull);
     });
   });
 }
