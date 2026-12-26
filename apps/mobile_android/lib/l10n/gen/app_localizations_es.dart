@@ -4729,7 +4729,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get routeBuilderLoopDialogBody =>
-      'Distancia objetivo: crearemos un bucle radial alrededor del centro actual del mapa.';
+      'Distancia objetivo. El circuito empieza y termina en el centro del mapa.';
 
   @override
   String get routeBuilderCancel => 'Cancelar';
@@ -28620,6 +28620,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
       'Ningún circuito aquí sigue tu preferencia de calles, y este tampoco.';
+
+  @override
+  String get routeBuilderLoopProUpsell =>
+      'Los circuitos trazados sobre la red de calles real son una ventaja Pro — este usó el generador integrado.';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>

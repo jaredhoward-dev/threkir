@@ -4408,7 +4408,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderModeStraight => '直線';
 
   @override
-  String get routeBuilderLoopDialogBody => '目標距離 — 現在の地図の中心を基点に放射状のループを作成します。';
+  String get routeBuilderLoopDialogBody => '目標距離。ループは地図の中心から出発し、同じ地点に戻ります。';
 
   @override
   String get routeBuilderCancel => 'キャンセル';
@@ -26613,6 +26613,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
       'この場所には道の希望に沿うループがないため、このループも沿っていません。';
+
+  @override
+  String get routeBuilderLoopProUpsell =>
+      '実際の道路網をたどるループ生成はPro特典です。今回は内蔵ジェネレーターを使用しました。';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>

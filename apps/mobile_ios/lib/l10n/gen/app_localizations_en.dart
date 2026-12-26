@@ -4671,7 +4671,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeBuilderLoopDialogBody =>
-      'Target distance — we\'ll build a radial loop around the current map centre.';
+      'Target distance. The loop starts and ends at the centre of the map.';
 
   @override
   String get routeBuilderCancel => 'Cancel';
@@ -28307,6 +28307,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
       'No loop here follows your street preference, so this one does not.';
+
+  @override
+  String get routeBuilderLoopProUpsell =>
+      'Loops traced on the real street network are a Pro perk — this one used the built-in generator.';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>

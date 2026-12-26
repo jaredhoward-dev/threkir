@@ -7326,7 +7326,7 @@ abstract class AppLocalizations {
   /// Body text of the generate-loop dialog
   ///
   /// In en, this message translates to:
-  /// **'Target distance — we\'ll build a radial loop around the current map centre.'**
+  /// **'Target distance. The loop starts and ends at the centre of the map.'**
   String get routeBuilderLoopDialogBody;
 
   /// Cancel action in route builder dialogs
@@ -43857,6 +43857,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No loop here follows your street preference, so this one does not.'**
   String get routeBuilderLoopPreferenceNotFollowed;
+
+  /// Route builder notice beside a See Pro link, when the server refused to draw the loop because the runner is not Pro and the phone built it instead. Same sentence as web's routeNew.generateProUpsell
+  ///
+  /// In en, this message translates to:
+  /// **'Loops traced on the real street network are a Pro perk — this one used the built-in generator.'**
+  String get routeBuilderLoopProUpsell;
 
   /// Route builder notice: quiet streets only could not be kept because the start is not on a quiet street
   ///

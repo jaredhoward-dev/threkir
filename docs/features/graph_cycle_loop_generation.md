@@ -906,6 +906,18 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
   cannot read: the call is caught and logged in its own `try`, and the
   on-device loop is built exactly as before. If a preference was chosen, a
   banner says it could not be used. With no preference the fallback is silent.
+- **Not Pro says so** ([decisions § 3341](../architecture/decisions.md)). The
+  403 `pro_required` is the one refusal the phone names. The loop is still
+  built on the phone; under the map the notice then carries web's own sentence
+  (`routeBuilderLoopProUpsell`, the wording of `routeNew.generateProUpsell`)
+  beside the See Pro link every phone upsell uses (`ProUpsellLink`), and, when
+  a preference was chosen, the line that it could not be used in place of the
+  banner. As on web, it shows only when the deploy advertises the perk
+  (`route_gen` in `/app-capabilities.json`, read after the refusal); an
+  unreadable manifest or a perk that is off leaves the fallback as above. Any
+  other 403 is an ordinary failure.
+- **The dialog's sentence** says only that the loop starts and ends at the
+  centre of the map, which holds whichever generator answers.
 - **A padded loop says so.** A served quiet-streets loop, or the offered shorter
   one, that carries `padding` adds one sentence about the out-and-back stretches.
 - **An edit withdraws the notice.** Moving, adding or removing a pin, Undo, or a
@@ -916,7 +928,7 @@ needs, and one 25 s bound on the whole call. The server route was not changed.
   shows neither the notice nor the banner.
 - **Not built on the phone:** the allow-a-street control, `largestLoopM` (the
   loop-poor three-way choice), `runOnceShare`, `turnArounds`, `quietNetworkM`,
-  and the crossings drawn as markers on the map. The phone shows no Pro upsell on a 403.
+  and the crossings drawn as markers on the map.
 
 ### Strict quiet mode on the web page — BUILT (2026-12-23, web)
 

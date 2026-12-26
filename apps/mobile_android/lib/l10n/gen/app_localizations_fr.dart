@@ -4735,7 +4735,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeBuilderLoopDialogBody =>
-      'Distance cible — nous créerons une boucle radiale autour du centre actuel de la carte.';
+      'Distance cible. La boucle part du centre de la carte et y revient.';
 
   @override
   String get routeBuilderCancel => 'Annuler';
@@ -28714,6 +28714,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
       'Aucune boucle ici ne suit votre préférence de rues, celle-ci non plus.';
+
+  @override
+  String get routeBuilderLoopProUpsell =>
+      'Les boucles tracées sur le vrai réseau routier sont un avantage Pro — celle-ci vient du générateur intégré.';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>

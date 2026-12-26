@@ -6072,7 +6072,7 @@
   "@routeBuilderModeStraight": {
     "description": "Mode-toggle label for the straight-line (no routing) profile"
   },
-  "routeBuilderLoopDialogBody": "Target distance — we'll build a radial loop around the current map centre.",
+  "routeBuilderLoopDialogBody": "Target distance. The loop starts and ends at the centre of the map.",
   "@routeBuilderLoopDialogBody": {
     "description": "Body text of the generate-loop dialog"
   },
@@ -36839,6 +36839,10 @@
   "routeBuilderLoopPreferenceNotFollowed": "No loop here follows your street preference, so this one does not.",
   "@routeBuilderLoopPreferenceNotFollowed": {
     "description": "Route builder notice when the server drew a loop but could not follow the chosen street preference"
+  },
+  "routeBuilderLoopProUpsell": "Loops traced on the real street network are a Pro perk — this one used the built-in generator.",
+  "@routeBuilderLoopProUpsell": {
+    "description": "Route builder notice beside a See Pro link, when the server refused to draw the loop because the runner is not Pro and the phone built it instead. Same sentence as web's routeNew.generateProUpsell"
   },
   "routeBuilderLoopStrictStartNotQuiet": "There is no quiet street at this start, so this loop may run along busy roads.",
   "@routeBuilderLoopStrictStartNotQuiet": {
