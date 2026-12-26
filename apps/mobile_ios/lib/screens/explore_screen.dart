@@ -23,6 +23,7 @@ import 'package:ui_kit/ui_kit.dart'
         ReaderPlaceDot,
         showFilterSheet;
 
+import '../auth_change_aware.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../club_events_layer.dart';
@@ -317,7 +318,7 @@ class ExploreScreen extends StatefulWidget {
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
 
-class _ExploreScreenState extends State<ExploreScreen> {
+class _ExploreScreenState extends State<ExploreScreen> with AuthChangeAware {
   static const _clusterRadiusPx = 44.0;
 
   /// The gap kept between the centres of two layers' pins: a cluster dot is
@@ -432,6 +433,34 @@ class _ExploreScreenState extends State<ExploreScreen> {
     _sheet.dispose();
     _parksSearch.dispose();
     super.dispose();
+  }
+
+  @override
+  ApiClient? get authApi => widget.apiClient;
+
+  @override
+  void onAuthUserChanged(String? userId) {
+    setState(() {
+      _tickedParks = const {};
+      _bookmarkedIds = const {};
+    });
+    _ticksAsked = false;
+    _ensureCatalogues();
+    unawaited(_loadBookmarkedIds());
+  }
+
+  /// Where the map stands is usually the last account's home: it opens again
+  /// as it would for a new reader, and moves to a fix when one comes.
+  @override
+  void onAccountLeft() {
+    _debounce?.cancel();
+    _query = '';
+    _close();
+    _pending = null;
+    _moved = false;
+    _openedOnSearch = false;
+    _openedOn = MapOpening.world;
+    if (_ready) _map.move(const LatLng(20, 0), 2);
   }
 
   Future<void> _recall() async {
@@ -550,10 +579,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Future<void> _loadBookmarkedIds() async {
     final api = widget.apiClient;
-    if (api == null || api.userId == null) return;
+    final userId = api?.userId;
+    if (api == null || userId == null) return;
     try {
       final saved = await api.fetchBookmarkedRoutes(limit: 1000);
-      if (mounted) setState(() => _bookmarkedIds = {for (final r in saved) r.id});
+      if (!mounted || api.userId != userId) return;
+      setState(() => _bookmarkedIds = {for (final r in saved) r.id});
     } catch (e) {
       debugPrint('fetchBookmarkedRoutes failed: $e');
     }
@@ -616,11 +647,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Future<void> _loadTicks() async {
     final api = widget.apiClient;
-    if (api == null || api.userId == null) return;
+    final userId = api?.userId;
+    if (api == null || userId == null) return;
     _ticksAsked = true;
     try {
       final ticks = await api.fetchParkTicks().timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted || api.userId != userId) return;
       setState(() => _tickedParks = tickedParkIds(ticks));
     } catch (e) {
       // L4: the map and its cards draw as they would signed out.

@@ -16,6 +16,7 @@ import 'package:ui_kit/ui_kit.dart'
         PageHeader,
         PushedPage;
 
+import '../auth_change_aware.dart';
 import '../elevation.dart';
 import '../fuel_plan.dart';
 import '../goal_time.dart';
@@ -254,7 +255,8 @@ class RoadbookScreen extends StatefulWidget {
   State<RoadbookScreen> createState() => _RoadbookScreenState();
 }
 
-class _RoadbookScreenState extends State<RoadbookScreen> {
+class _RoadbookScreenState extends State<RoadbookScreen>
+    with AuthChangeAware, ClosesForAnotherAccount {
   static const _defaultSecPerKm = kRoadbookDefaultSecPerKm;
 
   List<cm.RouteMarkerRow> _markers = const [];
@@ -326,7 +328,17 @@ class _RoadbookScreenState extends State<RoadbookScreen> {
           ? weightFluidPerHourMl(_consentedWeightKg)
           : null;
 
+  @override
+  ApiClient? get authApi => widget.api;
+
+  @override
+  void onAuthUserChanged(String? userId) {
+    if (openerSignedOut) setState(() => _consentedWeightKg = null);
+    super.onAuthUserChanged(userId);
+  }
+
   void _persistPlan() {
+    if (openerSignedOut) return;
     unawaited(saveRoadbookPlan(
       widget.route.id,
       RoadbookPlan(

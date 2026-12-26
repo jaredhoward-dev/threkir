@@ -72,6 +72,22 @@ class _ScriptedApi extends ApiClient {
       result;
 }
 
+class _SwitchApi extends ApiClient {
+  String? _user = 'a';
+  final _changes = StreamController<String?>.broadcast(sync: true);
+
+  @override
+  String? get userId => _user;
+
+  @override
+  Stream<String?> get authUserChanges => _changes.stream;
+
+  void become(String? id) {
+    _user = id;
+    _changes.add(id);
+  }
+}
+
 ExerciseRow _row(String id, String name, String nameKey) => ExerciseRow(
       id: id,
       authorId: 'me',
@@ -1444,6 +1460,43 @@ void main() {
       } finally {
         f.dir.deleteSync(recursive: true);
         d.dir.deleteSync(recursive: true);
+      }
+    });
+
+    testWidgets('a form left open is never saved into the next account',
+        (tester) async {
+      final f = await _store('next_');
+      final api = _SwitchApi();
+      try {
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () => showGymComposeSheet(
+                    context: ctx, store: f.store, api: api),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ));
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).at(1), 'Squat');
+        await tester.enterText(find.byType(TextField).at(2), '5');
+
+        api.become(null);
+        await tester.pump();
+        expect(find.byType(GymComposeSheet), findsOneWidget,
+            reason: 'an expired session does not lose what was typed');
+        api.become('b');
+        await tester.pumpAndSettle();
+        expect(find.byType(GymComposeSheet), findsNothing);
+        await pumpUntilStoreWritesSettle(tester);
+        expect(f.store.workouts, isEmpty);
+      } finally {
+        f.dir.deleteSync(recursive: true);
       }
     });
 

@@ -27,6 +27,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../widgets/grisnir_moments.dart';
 import '../map_browse.dart' show MapLayerId;
 import '../widgets/explore_map_chrome.dart';
+import '../auth_change_aware.dart';
 import '../auth_error.dart';
 import '../catalogue_browse.dart' show compareFoldedNames, fold;
 import '../l10n/gen/app_localizations.dart';
@@ -36,6 +37,7 @@ import '../fab_clearance.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../map_view_memory.dart' show lastRunStart;
+import '../offline_store_wipe.dart' show kRoutesFiltersKey;
 import '../official_distance.dart';
 import '../preferences.dart';
 import '../route_file_import.dart';
@@ -61,10 +63,6 @@ export '../routes_views.dart' show RoutesShow;
 /// across surfaces a load-bearing rule.
 const int _kRoutesPageSize = 20;
 
-/// SharedPreferences key for the persisted filter blob (search /
-/// surface / distance / sort / starredOnly). Matches the web app's
-/// localStorage key so the convention is the same on every surface.
-const String _kRoutesFiltersKey = 'routes_filters_v1';
 
 enum _RouteSort { newest, longest, shortest, mostRun, az }
 
@@ -132,7 +130,7 @@ class RoutesScreen extends StatefulWidget {
   State<RoutesScreen> createState() => RoutesScreenState();
 }
 
-class RoutesScreenState extends State<RoutesScreen> {
+class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
   bool _syncing = false;
   /// Set while one of the two FABs has its one-shot surface open — the builder
   /// route or the file picker. Both disable: a second tap during the push
@@ -362,7 +360,7 @@ class RoutesScreenState extends State<RoutesScreen> {
   Future<void> _hydrateFilters() async {
     try {
       final p = await SharedPreferences.getInstance();
-      final raw = p.getString(_kRoutesFiltersKey);
+      final raw = p.getString(kRoutesFiltersKey);
       if (raw == null || !mounted) return;
       final j = jsonDecode(raw) as Map<String, dynamic>;
       final search = j['search'];
@@ -408,7 +406,7 @@ class RoutesScreenState extends State<RoutesScreen> {
   void _persistFilters() {
     SharedPreferences.getInstance().then((p) {
       p.setString(
-        _kRoutesFiltersKey,
+        kRoutesFiltersKey,
         jsonEncode({
           'search': _search,
           'surface': _surfaceFilter.name,
@@ -446,7 +444,23 @@ class RoutesScreenState extends State<RoutesScreen> {
   }
 
 
+  @override
+  ApiClient? get authApi => widget.apiClient;
+
+  /// The search and filters are the last account's; so is what they leave in
+  /// the preferences, which the sign-out removes.
+  @override
+  void onAccountLeft() => _resetFilters();
+
+  @override
+  void onAuthUserChanged(String? userId) {}
+
   void _clearFilters() {
+    _resetFilters();
+    _persistFilters();
+  }
+
+  void _resetFilters() {
     _searchCtl.clear();
     setState(() {
       _search = '';
@@ -455,7 +469,6 @@ class RoutesScreenState extends State<RoutesScreen> {
       _starredOnly = false;
       _visibleCount = _kRoutesPageSize;
     });
-    _persistFilters();
   }
 
   bool _inDistanceBucket(double metres) {
