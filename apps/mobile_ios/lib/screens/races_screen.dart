@@ -513,7 +513,7 @@ class _RacesScreenState extends State<RacesScreen> {
           controller: _placeCtl,
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.place),
-            hintText: l.racesNearPlace,
+            labelText: l.racesNearPlace,
             isDense: true,
           ),
           onChanged: (v) => apply(() {

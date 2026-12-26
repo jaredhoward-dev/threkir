@@ -6487,7 +6487,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discoverNearLabel => 'Near';
 
   @override
-  String get discoverNearPlaceholder => 'Near a place…';
+  String get discoverNearPlaceholder => 'Near a place';
 
   @override
   String get discoverNearMe => 'Near me';
@@ -12524,10 +12524,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runPhotosAdd => 'Add photo';
 
   @override
-  String get runPhotosCaptionPendingHint => 'Caption (optional, 280 chars)';
-
-  @override
-  String get runPhotosCaptionHint => 'Caption…';
+  String get photoCaptionLabel => 'Caption (optional)';
 
   @override
   String get runPhotosCancel => 'Cancel';
@@ -12593,12 +12590,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routePhotosAdd => 'Add photo';
 
   @override
-  String get routePhotosCaptionPendingHint => 'Caption (optional, 280 chars)';
-
-  @override
-  String get routePhotosCaptionHint => 'Caption…';
-
-  @override
   String get routePhotosCancel => 'Cancel';
 
   @override
@@ -12657,12 +12648,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clubPhotosEmpty => 'No photos in this club yet.';
-
-  @override
-  String get clubPhotosCaptionPendingHint => 'Caption (optional, 280 chars)';
-
-  @override
-  String get clubPhotosCaptionHint => 'Caption…';
 
   @override
   String get clubPhotosCancel => 'Cancel';
@@ -14702,7 +14687,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymEditorTitlePlaceholder => 'e.g. Push day';
 
   @override
-  String get gymEditorExercisePlaceholder => 'Exercise name';
+  String get gymEditorExerciseLabel => 'Exercise name';
+
+  @override
+  String get gymEditorExercisePlaceholder => 'e.g. Back squat';
 
   @override
   String get gymEditorRemoveExercise => 'Remove exercise';
@@ -17562,7 +17550,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get racesDistanceGroup => 'Distance';
 
   @override
-  String get racesNearPlace => 'Near a place…';
+  String get racesNearPlace => 'Near a place';
 
   @override
   String racesDistanceAway(String distance) {

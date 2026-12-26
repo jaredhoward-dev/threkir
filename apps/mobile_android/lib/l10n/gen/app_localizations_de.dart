@@ -6560,7 +6560,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get discoverNearLabel => 'In der Nähe';
 
   @override
-  String get discoverNearPlaceholder => 'In der Nähe eines Ortes…';
+  String get discoverNearPlaceholder => 'In der Nähe eines Ortes';
 
   @override
   String get discoverNearMe => 'In meiner Nähe';
@@ -12659,11 +12659,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runPhotosAdd => 'Foto hinzufügen';
 
   @override
-  String get runPhotosCaptionPendingHint =>
-      'Bildunterschrift (optional, 280 Zeichen)';
-
-  @override
-  String get runPhotosCaptionHint => 'Bildunterschrift…';
+  String get photoCaptionLabel => 'Bildunterschrift (optional)';
 
   @override
   String get runPhotosCancel => 'Abbrechen';
@@ -12729,13 +12725,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routePhotosAdd => 'Foto hinzufügen';
 
   @override
-  String get routePhotosCaptionPendingHint =>
-      'Bildunterschrift (optional, 280 Zeichen)';
-
-  @override
-  String get routePhotosCaptionHint => 'Bildunterschrift…';
-
-  @override
   String get routePhotosCancel => 'Abbrechen';
 
   @override
@@ -12794,13 +12783,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get clubPhotosEmpty => 'Noch keine Fotos in diesem Club.';
-
-  @override
-  String get clubPhotosCaptionPendingHint =>
-      'Bildunterschrift (optional, 280 Zeichen)';
-
-  @override
-  String get clubPhotosCaptionHint => 'Bildunterschrift…';
 
   @override
   String get clubPhotosCancel => 'Abbrechen';
@@ -14850,7 +14832,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gymEditorTitlePlaceholder => 'z. B. Push-Tag';
 
   @override
-  String get gymEditorExercisePlaceholder => 'Übungsname';
+  String get gymEditorExerciseLabel => 'Übungsname';
+
+  @override
+  String get gymEditorExercisePlaceholder => 'z. B. Kniebeuge';
 
   @override
   String get gymEditorRemoveExercise => 'Übung entfernen';
@@ -17732,7 +17717,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get racesDistanceGroup => 'Distanz';
 
   @override
-  String get racesNearPlace => 'In der Nähe eines Ortes…';
+  String get racesNearPlace => 'In der Nähe eines Ortes';
 
   @override
   String racesDistanceAway(String distance) {

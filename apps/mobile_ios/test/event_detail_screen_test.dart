@@ -19,6 +19,7 @@ import '../lib/screens/event_detail_screen.dart';
 import '../lib/session_steps.dart';
 import '../lib/social_service.dart';
 import '../lib/widgets/loading_skeletons.dart';
+import '../lib/widgets/option_dialog.dart';
 import 'pump_until.dart';
 import 'realtime_drain.dart';
 import 'worst_case_layout.dart';
@@ -2142,7 +2143,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.byType(OptionDialog), findsNothing);
       expect(social.rsvpCalls, 1);
       expect(social.lastRsvpCourseId, 'c-5k');
     });
@@ -2187,7 +2188,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.byType(OptionDialog), findsNothing);
       expect(social.rsvpCalls, 0);
     });
 
@@ -2204,7 +2205,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.byType(OptionDialog), findsNothing);
       expect(social.lastRsvpCourseId, isNull);
     });
 

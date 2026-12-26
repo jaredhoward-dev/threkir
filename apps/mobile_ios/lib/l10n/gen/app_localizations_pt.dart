@@ -6553,7 +6553,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get discoverNearLabel => 'Perto de';
 
   @override
-  String get discoverNearPlaceholder => 'Perto de um local…';
+  String get discoverNearPlaceholder => 'Perto de um local';
 
   @override
   String get discoverNearMe => 'Perto de mim';
@@ -12664,11 +12664,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runPhotosAdd => 'Adicionar fotografia';
 
   @override
-  String get runPhotosCaptionPendingHint =>
-      'Legenda (opcional, 280 caracteres)';
-
-  @override
-  String get runPhotosCaptionHint => 'Legenda…';
+  String get photoCaptionLabel => 'Legenda (opcional)';
 
   @override
   String get runPhotosCancel => 'Cancelar';
@@ -12734,13 +12730,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get routePhotosAdd => 'Adicionar fotografia';
 
   @override
-  String get routePhotosCaptionPendingHint =>
-      'Legenda (opcional, 280 caracteres)';
-
-  @override
-  String get routePhotosCaptionHint => 'Legenda…';
-
-  @override
   String get routePhotosCancel => 'Cancelar';
 
   @override
@@ -12799,13 +12788,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get clubPhotosEmpty => 'Ainda não há fotografias neste clube.';
-
-  @override
-  String get clubPhotosCaptionPendingHint =>
-      'Legenda (opcional, 280 caracteres)';
-
-  @override
-  String get clubPhotosCaptionHint => 'Legenda…';
 
   @override
   String get clubPhotosCancel => 'Cancelar';
@@ -14870,7 +14852,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymEditorTitlePlaceholder => 'ex.: Dia de push';
 
   @override
-  String get gymEditorExercisePlaceholder => 'Nome do exercício';
+  String get gymEditorExerciseLabel => 'Nome do exercício';
+
+  @override
+  String get gymEditorExercisePlaceholder => 'ex.: Agachamento';
 
   @override
   String get gymEditorRemoveExercise => 'Remover exercício';
@@ -17761,7 +17746,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get racesDistanceGroup => 'Distância';
 
   @override
-  String get racesNearPlace => 'Perto de um lugar…';
+  String get racesNearPlace => 'Perto de um lugar';
 
   @override
   String racesDistanceAway(String distance) {
@@ -35432,7 +35417,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get discoverNearLabel => 'Perto de';
 
   @override
-  String get discoverNearPlaceholder => 'Perto de um lugar…';
+  String get discoverNearPlaceholder => 'Perto de um lugar';
 
   @override
   String get discoverNearMe => 'Perto de mim';
@@ -41532,11 +41517,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get runPhotosAdd => 'Adicionar foto';
 
   @override
-  String get runPhotosCaptionPendingHint =>
-      'Legenda (opcional, 280 caracteres)';
-
-  @override
-  String get runPhotosCaptionHint => 'Legenda…';
+  String get photoCaptionLabel => 'Legenda (opcional)';
 
   @override
   String get runPhotosCancel => 'Cancelar';
@@ -41602,13 +41583,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get routePhotosAdd => 'Adicionar foto';
 
   @override
-  String get routePhotosCaptionPendingHint =>
-      'Legenda (opcional, 280 caracteres)';
-
-  @override
-  String get routePhotosCaptionHint => 'Legenda…';
-
-  @override
   String get routePhotosCancel => 'Cancelar';
 
   @override
@@ -41667,13 +41641,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get clubPhotosEmpty => 'Ainda não há fotos neste clube.';
-
-  @override
-  String get clubPhotosCaptionPendingHint =>
-      'Legenda (opcional, 280 caracteres)';
-
-  @override
-  String get clubPhotosCaptionHint => 'Legenda…';
 
   @override
   String get clubPhotosCancel => 'Cancelar';
@@ -43741,7 +43708,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymEditorTitlePlaceholder => 'ex.: Dia de push';
 
   @override
-  String get gymEditorExercisePlaceholder => 'Nome do exercício';
+  String get gymEditorExerciseLabel => 'Nome do exercício';
+
+  @override
+  String get gymEditorExercisePlaceholder => 'ex.: Agachamento';
 
   @override
   String get gymEditorRemoveExercise => 'Remover exercício';
@@ -46628,7 +46598,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get racesDistanceGroup => 'Distância';
 
   @override
-  String get racesNearPlace => 'Perto de um lugar…';
+  String get racesNearPlace => 'Perto de um lugar';
 
   @override
   String racesDistanceAway(String distance) {

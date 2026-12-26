@@ -11,10 +11,11 @@ import '../auth_error.dart';
 import '../exif_strip.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../widgets/photo_lightbox.dart';
-import '../widgets/caption_editor.dart';
+import '../widgets/caption_sheet.dart';
 import '../widgets/top_banner.dart';
 import 'confirm_destructive.dart';
 import 'display_sized_image.dart';
+import 'photo_tile_grid.dart';
 import 'section_scroll_view.dart';
 
 /// Mirrors the web `ClubPhotos.svelte` — grid of photos for a club.
@@ -49,7 +50,6 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
   final _picker = ImagePicker();
   bool _loading = true;
   bool _uploading = false;
-  String? _editingId;
   final _pendingCaptionCtrl = TextEditingController();
   XFile? _pending;
   List<ClubPhotoRow> _photos = const [];
@@ -232,7 +232,17 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
     }
   }
 
-  void _startEdit(ClubPhotoRow p) => setState(() => _editingId = p.id);
+  Future<void> _startEdit(ClubPhotoRow p) {
+    final l10n = AppLocalizations.of(context);
+    return showCaptionSheet(
+      context,
+      title: l10n.clubPhotosEditCaption,
+      initial: p.caption,
+      saveLabel: l10n.clubPhotosSave,
+      cancelLabel: l10n.clubPhotosCancel,
+      onSave: (value) => _saveCaption(p.id, value),
+    );
+  }
 
   /// Answers whether the caption was stored, so the editor closes only then
   /// and a failed write keeps the typed text (issue #1374 FS-11).
@@ -353,9 +363,8 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
                         maxLength: 280,
                         enabled: !_uploading,
                         decoration: InputDecoration(
-                          hintText: l10n.clubPhotosCaptionPendingHint,
+                          labelText: l10n.photoCaptionLabel,
                           isDense: true,
-                          counterText: '',
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -396,11 +405,9 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
           SliverToBoxAdapter(child: header),
           if (_photos.isNotEmpty)
             SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 180,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.85,
+              gridDelegate: PhotoTileGridDelegate(
+                context,
+                [for (final p in _photos) p.caption],
               ),
               itemCount: _photos.length,
               itemBuilder: (context, i) => _buildTile(_photos[i], theme),
@@ -413,7 +420,6 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
   Widget _buildTile(ClubPhotoRow p, ThemeData theme) {
     final cs = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    final editing = _editingId == p.id;
     return Stack(
       children: [
         Column(
@@ -449,33 +455,18 @@ class _ClubPhotosState extends State<ClubPhotos> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            const SizedBox(height: 4),
-            if (editing)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: CaptionEditor(
-                  key: ValueKey(p.id),
-                  initial: p.caption,
-                  hint: l10n.clubPhotosCaptionHint,
-                  cancelLabel: l10n.clubPhotosCancel,
-                  saveLabel: l10n.clubPhotosSave,
-                  onSave: (value) => _saveCaption(p.id, value),
-                  onClose: () {
-                    if (mounted) setState(() => _editingId = null);
-                  },
-                ),
-              )
-            else if (p.caption != null && p.caption!.isNotEmpty)
+            if (p.caption != null && p.caption!.isNotEmpty) ...[
+              const SizedBox(height: PhotoTileGridDelegate.captionGap),
               Text(
                 p.caption!,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: cs.onSurfaceVariant),
-                maxLines: 3,
+                style: PhotoTileGridDelegate.captionStyle(context),
+                maxLines: PhotoTileGridDelegate.captionLines,
                 overflow: TextOverflow.ellipsis,
               ),
+            ],
           ],
         ),
-        if (!editing && (_isOwner(p) || _canDelete(p)))
+        if (_isOwner(p) || _canDelete(p))
           // The 48 dp boxes inset each disc 6 dp, so the row sits at the
           // corner and the discs keep the old 4 dp-ish margin.
           Positioned(

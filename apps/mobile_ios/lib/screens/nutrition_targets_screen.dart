@@ -24,6 +24,7 @@ import '../nutrition_targets.dart';
 import '../preferences.dart';
 import '../settings_sync.dart';
 import '../widgets/error_state.dart';
+import '../widgets/option_dialog.dart';
 import '../widgets/top_banner.dart';
 import 'settings_body_metrics_screen.dart';
 import '../screen_names.dart';
@@ -216,9 +217,9 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
   }) {
     return showDialog<String>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(title),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: title,
+        options: [
           for (var i = 0; i < options.length; i++)
             RadioListTile<String>(
               title: Text(labels[i]),

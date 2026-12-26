@@ -8,6 +8,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/l10n/locale_support.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_preferences_screen.dart';
+import '../lib/widgets/option_dialog.dart';
 import '../lib/settings_sync.dart';
 
 /// `synced` true so the tiles are enabled; `service` null so the one-shot
@@ -94,7 +95,7 @@ void main() {
       final label = localeLabels[localeToTag(locale)]!;
       expect(
         find.descendant(
-          of: find.byType(SimpleDialog),
+          of: find.byType(OptionDialog),
           matching: find.text(label),
         ),
         findsOneWidget,
@@ -125,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.descendant(
-      of: find.byType(SimpleDialog),
+      of: find.byType(OptionDialog),
       matching: find.text(localeLabels['pt-PT']!),
     ));
     await tester.pumpAndSettle();

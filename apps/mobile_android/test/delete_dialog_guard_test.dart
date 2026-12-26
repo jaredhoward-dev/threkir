@@ -22,7 +22,8 @@ import 'worst_case_layout.dart';
 /// § 3371): a question the runner cannot read to its end is cut off whether or
 /// not it deletes anything. Only `scrollable: true` counts. A
 /// `SingleChildScrollView` in `content:` gets what the title and the buttons
-/// leave, which at 2x text can be nothing.
+/// leave, which at 2x text can be nothing. A picker is an `OptionDialog`, never
+/// a `SimpleDialog` (decisions § 3379).
 void main() {
   Iterable<(String, String)> dialogs() sync* {
     for (final f in Directory('lib')
@@ -59,6 +60,19 @@ void main() {
     expect(bad, isEmpty,
         reason: 'add `scrollable: true`, and draw a list inside it as a '
             'Column:\n${bad.join('\n')}');
+  });
+
+  test('no picker is a SimpleDialog, whose title does not scroll', () {
+    final bad = [
+      for (final f in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart')))
+        if (RegExp(r'\bSimpleDialog\(').hasMatch(f.readAsStringSync())) f.path,
+    ];
+    expect(bad, isEmpty,
+        reason: 'use OptionDialog (lib/widgets/option_dialog.dart), whose '
+            'title scrolls with its options:\n${bad.join('\n')}');
   });
 
   test('the scan finds a plain one, and passes the others', () {

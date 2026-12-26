@@ -7,6 +7,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../settings_destination.dart';
 import '../strava_wait_message.dart';
 import '../undo_queue.dart';
+import 'option_dialog.dart';
 import 'top_banner.dart';
 import 'undo_bar.dart';
 
@@ -174,9 +175,9 @@ class _StravaClubsSectionState extends State<StravaClubsSection> {
     final l10n = AppLocalizations.of(context);
     final target = await showDialog<ClubRow>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.stravaClubsPickClubLabel),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: l10n.stravaClubsPickClubLabel,
+        options: [
           for (final c in widget.adminClubs)
             SimpleDialogOption(
               onPressed: () => Navigator.of(ctx).pop(c),

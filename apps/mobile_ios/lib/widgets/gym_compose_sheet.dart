@@ -885,6 +885,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
           isDense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          labelText: l10n.gymEditorExerciseLabel,
           hintText: l10n.gymEditorExercisePlaceholder,
           errorText: _needExercise && !namesAnExercise(ex.name.text)
               ? l10n.gymEditorNeedExercise

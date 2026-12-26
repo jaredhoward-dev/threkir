@@ -6034,7 +6034,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get discoverNearLabel => '近く';
 
   @override
-  String get discoverNearPlaceholder => '場所の近く…';
+  String get discoverNearPlaceholder => '場所の近く';
 
   @override
   String get discoverNearMe => '現在地の近く';
@@ -11723,10 +11723,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runPhotosAdd => '写真を追加';
 
   @override
-  String get runPhotosCaptionPendingHint => 'キャプション（任意、280文字）';
-
-  @override
-  String get runPhotosCaptionHint => 'キャプション…';
+  String get photoCaptionLabel => 'キャプション（任意）';
 
   @override
   String get runPhotosCancel => 'キャンセル';
@@ -11789,12 +11786,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routePhotosAdd => '写真を追加';
 
   @override
-  String get routePhotosCaptionPendingHint => 'キャプション（任意、280文字）';
-
-  @override
-  String get routePhotosCaptionHint => 'キャプション…';
-
-  @override
   String get routePhotosCancel => 'キャンセル';
 
   @override
@@ -11852,12 +11843,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get clubPhotosEmpty => 'このクラブにはまだ写真がありません。';
-
-  @override
-  String get clubPhotosCaptionPendingHint => 'キャプション（任意、280文字）';
-
-  @override
-  String get clubPhotosCaptionHint => 'キャプション…';
 
   @override
   String get clubPhotosCancel => 'キャンセル';
@@ -13718,7 +13703,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymEditorTitlePlaceholder => '例：プッシュの日';
 
   @override
-  String get gymEditorExercisePlaceholder => '種目名';
+  String get gymEditorExerciseLabel => '種目名';
+
+  @override
+  String get gymEditorExercisePlaceholder => '例：スクワット';
 
   @override
   String get gymEditorRemoveExercise => '種目を削除';
@@ -16437,7 +16425,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesDistanceGroup => '距離';
 
   @override
-  String get racesNearPlace => '場所の近くで…';
+  String get racesNearPlace => '場所の近く';
 
   @override
   String racesDistanceAway(String distance) {

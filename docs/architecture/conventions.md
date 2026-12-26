@@ -991,7 +991,7 @@ On the Flutter apps (`apps/mobile_android`, `apps/mobile_ios`), the canonical tr
 
 **Don't call `ScaffoldMessenger.of(context).showSnackBar(...)` inside `lib/screens/` or `lib/widgets/`.** Material's floating SnackBar docks at the bottom of the screen, where it overlapped the Pause / Stop / Lap controls on the recording surface — a runner couldn't reach Stop without dismissing a snack first. Top-anchored eliminates that overlap on every screen and gives notifications a consistent shape app-wide. Two architecture-guard tests in `apps/mobile_android/test/architecture_guards_test.dart` (mirrored on iOS) fail any new `showSnackBar` or `ScaffoldMessenger.of(context)` use under those folders.
 
-If the notification has an action (e.g. "Settings" on the GPS-unavailable banner), pass `actionLabel:` + `onAction:`. Tapping the action runs the callback and dismisses the banner.
+If the notification has an action (e.g. "Settings" on the GPS-unavailable banner), pass `actionLabel:` + `onAction:`. Tapping the action runs the callback and dismisses the banner. The button sits beside the message, and moves under it when that makes the pill shorter: at large text a long label beside a long message left it a few words to a line (decisions § 3379).
 
 ## Mobile OS share sheet — `shareFilesFrom` / `shareTextFrom`, never `share_plus` directly
 
@@ -1829,6 +1829,9 @@ are mobile-specific:
   view above the buttons. A `SingleChildScrollView` in `content:` is not enough:
   it gets what the title and buttons leave, which at 320 dp and 2x text can be
   nothing. The same test fails one without it (decisions § 3371).
+- **A dialog that picks one of a list is an `OptionDialog`**
+  (`lib/widgets/option_dialog.dart`), never a `SimpleDialog`, which scrolls its
+  options and not its title. The same test fails a `SimpleDialog`.
 - **An item Recently deleted can keep** (a gym workout, an unfinished session, a
   routine) asks through `confirmDeleteItem` (`lib/widgets/delete_item_dialog.dart`):
   a choice between two deletes, one of which cannot be reversed, so a dialog
@@ -2080,6 +2083,8 @@ Every create / edit editor (`ClubEditor`, `EventEditor`, `RunEditor`, `GymEditor
 - Exempt: a search field (`AppSearchField`), and a one-box composer (a comment, a chat message) whose send button says what it is.
 
 `apps/web/src/lib/form_visible_label_guard.test.ts` checks the forms in its `FORMS` list (the gym workout and routine editors, the manual run form and `/runs/[id]`'s edit form): a field there with no `<label>` around it, no `<label for>` and no caption row over its grid fails (decisions § 3250). It reads markup, so it proves a caption exists, not that the layout shows it; a form not in the list has not been swept, and adding it is how the sweep grows.
+
+**On the phone** the label is the field's `labelText`, with an example of an answer in `hintText`, or a `Text` or `SectionHeader` directly above it. `form_visible_label_guard_test.dart` reads every field in `apps/mobile_android/lib` and fails one with neither; a search box, a composer or a field its row or dialog already names is in the test's `_judged` list with the reason (decisions § 3379).
 
 ### How much help text a form shows
 
