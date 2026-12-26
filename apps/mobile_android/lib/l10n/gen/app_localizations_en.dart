@@ -785,6 +785,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'Run #$index in the backup has an ID this app can\'t use and was skipped.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'Route #$index in the backup has an ID this app can\'t use and was skipped.';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'Run $id is already on this device and was skipped.';
   }

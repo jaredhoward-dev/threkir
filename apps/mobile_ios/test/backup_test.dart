@@ -2339,8 +2339,14 @@ void main() {
         expect(result.routesImported, 0);
         expect(
             result.warnings.map((w) => w.kind),
-            containsAll(
-                [RestoreWarningKind.runNoId, RestoreWarningKind.routeNoId]));
+            containsAll([
+              RestoreWarningKind.runUnusableId,
+              RestoreWarningKind.routeUnusableId,
+            ]));
+        expect(
+            result.warnings.map((w) => w.kind),
+            isNot(anyOf(contains(RestoreWarningKind.runNoId),
+                contains(RestoreWarningKind.routeNoId))));
 
         final api = await restoredOnline(zip);
         expect(api.trackUploads, isEmpty);

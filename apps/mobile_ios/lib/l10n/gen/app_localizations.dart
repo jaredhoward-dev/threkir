@@ -935,6 +935,18 @@ abstract class AppLocalizations {
   /// **'Route #{index} in the backup has no ID and was skipped.'**
   String importRestoreWarnRouteNoId(int index);
 
+  /// Backup-restore warning: a run row's id is not one the app can store, because it holds a slash. index is 1-based
+  ///
+  /// In en, this message translates to:
+  /// **'Run #{index} in the backup has an ID this app can\'t use and was skipped.'**
+  String importRestoreWarnRunUnusableId(int index);
+
+  /// Backup-restore warning: a route row's id is not one the app can store, because it holds a slash. index is 1-based
+  ///
+  /// In en, this message translates to:
+  /// **'Route #{index} in the backup has an ID this app can\'t use and was skipped.'**
+  String importRestoreWarnRouteUnusableId(int index);
+
   /// Backup-restore warning: the run is already on this device
   ///
   /// In en, this message translates to:

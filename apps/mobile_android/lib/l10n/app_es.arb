@@ -157,6 +157,8 @@
   "importRestoreWarnProfile": "No se restauraron el perfil ni los ajustes: {error}",
   "importRestoreWarnRunNoId": "La carrera n.º {index} de la copia no tiene ID y se omitió.",
   "importRestoreWarnRouteNoId": "La ruta n.º {index} de la copia no tiene ID y se omitió.",
+  "importRestoreWarnRunUnusableId": "La carrera n.º {index} de la copia tiene un ID que esta app no puede usar y se omitió.",
+  "importRestoreWarnRouteUnusableId": "La ruta n.º {index} de la copia tiene un ID que esta app no puede usar y se omitió.",
   "importRestoreWarnRunPresent": "La carrera {id} ya está en este dispositivo y se omitió.",
   "importRestoreWarnTrack": "No se restauró la traza GPS de la carrera {id}: {error}",
   "importRestoreWarnHeartRate": "No se restauraron los datos de frecuencia cardíaca de la carrera {id}: {error}",

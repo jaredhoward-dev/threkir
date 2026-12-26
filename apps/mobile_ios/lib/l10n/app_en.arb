@@ -889,6 +889,24 @@
       }
     }
   },
+  "importRestoreWarnRunUnusableId": "Run #{index} in the backup has an ID this app can't use and was skipped.",
+  "@importRestoreWarnRunUnusableId": {
+    "description": "Backup-restore warning: a run row's id is not one the app can store, because it holds a slash. index is 1-based",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "importRestoreWarnRouteUnusableId": "Route #{index} in the backup has an ID this app can't use and was skipped.",
+  "@importRestoreWarnRouteUnusableId": {
+    "description": "Backup-restore warning: a route row's id is not one the app can store, because it holds a slash. index is 1-based",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "importRestoreWarnRunPresent": "Run {id} is already on this device and was skipped.",
   "@importRestoreWarnRunPresent": {
     "description": "Backup-restore warning: the run is already on this device",

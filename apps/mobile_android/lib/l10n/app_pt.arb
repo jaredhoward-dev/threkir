@@ -157,6 +157,8 @@
   "importRestoreWarnProfile": "O perfil e as definições não foram restaurados: {error}",
   "importRestoreWarnRunNoId": "A corrida n.º {index} da cópia de segurança não tem ID e foi ignorada.",
   "importRestoreWarnRouteNoId": "O percurso n.º {index} da cópia de segurança não tem ID e foi ignorado.",
+  "importRestoreWarnRunUnusableId": "A corrida n.º {index} da cópia de segurança tem um ID que esta app não pode usar e foi ignorada.",
+  "importRestoreWarnRouteUnusableId": "O percurso n.º {index} da cópia de segurança tem um ID que esta app não pode usar e foi ignorado.",
   "importRestoreWarnRunPresent": "A corrida {id} já está neste dispositivo e foi ignorada.",
   "importRestoreWarnTrack": "O trajeto GPS da corrida {id} não foi restaurado: {error}",
   "importRestoreWarnHeartRate": "Os dados de frequência cardíaca da corrida {id} não foram restaurados: {error}",

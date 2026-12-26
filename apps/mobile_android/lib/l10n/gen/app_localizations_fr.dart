@@ -793,6 +793,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'La course n° $index de la sauvegarde a un identifiant que cette application ne peut pas utiliser et a été ignorée.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'L\'itinéraire n° $index de la sauvegarde a un identifiant que cette application ne peut pas utiliser et a été ignoré.';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'La course $id est déjà sur cet appareil et a été ignorée.';
   }

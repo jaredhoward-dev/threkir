@@ -799,6 +799,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'A corrida n.º $index da cópia de segurança tem um ID que esta app não pode usar e foi ignorada.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'O percurso n.º $index da cópia de segurança tem um ID que esta app não pode usar e foi ignorado.';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'A corrida $id já está neste dispositivo e foi ignorada.';
   }
@@ -29781,6 +29791,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String importRestoreWarnRouteNoId(int index) {
     return 'A rota nº $index do backup não tem ID e foi ignorada.';
+  }
+
+  @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'A corrida nº $index do backup tem um ID que este app não pode usar e foi ignorada.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'A rota nº $index do backup tem um ID que este app não pode usar e foi ignorada.';
   }
 
   @override
