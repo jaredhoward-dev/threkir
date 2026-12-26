@@ -13,6 +13,8 @@ import type { DbClient, Json, TablesUpdate } from './database.ts';
 import { type GpsEvent, smoothDistance } from './gps_distance.ts';
 import { type ImportAudience, OWNER_ONLY } from './privacy_default.ts';
 import { classifyStravaActivity, stravaActivityIndoor } from './strava_activity_kind.ts';
+import { stravaClient } from './strava_client.ts';
+import { readStravaRefreshRefusal } from './strava_refresh_refusal.ts';
 import { KEYSET_WALK_PAGE_SIZE, type KeysetKey, walkKeyset } from './keyset_page.ts';
 
 export type StravaTokens = {
@@ -359,12 +361,10 @@ export function stravaGrantFromRead<T extends { access_token?: string | null }>(
 	return row?.access_token ? row : null;
 }
 
-/// Reason a Strava refresh permanently failed. `invalid_grant` — the
-/// refresh token was revoked or expired (Strava 400 invalid_grant);
-/// `unauthorized` — any other 4xx. Both mean the grant is dead and the
-/// integration should stop being swept. Mirrors the Go worker's
-/// handler_token_refresh.go classification.
-export type StravaRefreshFailureReason = 'invalid_grant' | 'unauthorized';
+/// Reason a Strava refresh permanently failed: Strava refused the refresh
+/// token itself, so the grant is dead and the integration should stop being
+/// swept. The Go worker's sweep stamps the same reason.
+export type StravaRefreshFailureReason = 'invalid_grant';
 
 /// Refresh a Strava access token. Used ad-hoc (from `sync`), by the
 /// `strava-webhook` handler, and proactively by the cron-driven
@@ -372,9 +372,11 @@ export type StravaRefreshFailureReason = 'invalid_grant' | 'unauthorized';
 /// failure (caller decides whether that's fatal — for `sync` it isn't,
 /// the stale token may still work).
 ///
-/// `onPermanentFailure` is invoked on a 4xx from Strava (dead grant) so a
-/// caller can wire a side effect — the cron sweep stamps `disconnected_at`
-/// so the row isn't retried forever. A 5xx, a throttle (429) or a timeout
+/// `onPermanentFailure` is invoked only when Strava's refusal names the
+/// refresh token (a dead grant), so a caller can wire a side effect: the cron
+/// sweep stamps `disconnected_at` so the row isn't retried forever. A 4xx about
+/// our own client id or secret, or one that names nothing, is logged and keeps
+/// the link (decisions § 3357). A 5xx, a throttle (429) or a timeout
 /// (408, 425) is transient and says nothing about the grant: no callback, the
 /// caller retries next tick. Mirrors the Go worker's isRetryableUpstreamStatus.
 export async function refreshStravaToken(
@@ -395,22 +397,17 @@ export async function refreshStravaToken(
 	});
 	if (!resp.ok) {
 		const forNow = resp.status === 408 || resp.status === 425 || resp.status === 429;
-		if (resp.status >= 400 && resp.status < 500 && !forNow && onPermanentFailure) {
-			let reason: StravaRefreshFailureReason = 'unauthorized';
-			if (resp.status === 400) {
-				try {
-					const errBody = await resp.json();
-					if (
-						typeof errBody?.error === 'string' &&
-						(errBody.error.includes('invalid_grant') || errBody.error.includes('expired'))
-					) {
-						reason = 'invalid_grant';
-					}
-				} catch (_) {
-					/* keep default reason */
-				}
+		if (resp.status >= 400 && resp.status < 500 && !forNow) {
+			const refusal = readStravaRefreshRefusal(resp.status, await resp.text().catch(() => ''));
+			if (refusal.grantRefused) {
+				await onPermanentFailure?.('invalid_grant');
+			} else {
+				console.error(
+					'refreshStravaToken: refused, but not for the refresh token; the link is kept. ' +
+						'Check STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET',
+					{ status: resp.status, names: refusal.names },
+				);
 			}
-			await onPermanentFailure(reason);
 		}
 		return null;
 	}
@@ -480,7 +477,8 @@ export async function fetchStravaActivity(
 /// Read an activity with a stored grant, refreshing the access token first
 /// when it is within five minutes of expiry (a webhook can arrive hours after
 /// the runner last opened the app). A refresh that failed for now (a throttle
-/// or an outage at the token endpoint) leaves the old token in use, and a
+/// or an outage at the token endpoint), or that was never asked for because this
+/// deployment has no Strava credentials, leaves the old token in use, and a
 /// refusal read with that token says nothing about the activity: it is
 /// reported as `rate_limited`, so the event comes again instead of being
 /// acknowledged with the run left open. Only a refusal read with a valid
@@ -495,10 +493,15 @@ export async function fetchStravaActivityWithGrant(
 	let refreshFailedForNow = false;
 	if (grant.token_expiry && Date.now() + 300_000 > new Date(grant.token_expiry).getTime()) {
 		let grantDead = false;
-		const refreshed = await refreshStravaToken(supabase, userId, grant.refresh_token ?? '', () => {
-			grantDead = true;
-			return Promise.resolve();
-		});
+		let refreshed: string | null = null;
+		if (stravaClient()) {
+			refreshed = await refreshStravaToken(supabase, userId, grant.refresh_token ?? '', () => {
+				grantDead = true;
+				return Promise.resolve();
+			});
+		} else {
+			console.error('strava: STRAVA_CLIENT_ID or STRAVA_CLIENT_SECRET is not set; the token was not refreshed');
+		}
 		if (refreshed) accessToken = refreshed;
 		else refreshFailedForNow = !grantDead;
 	}

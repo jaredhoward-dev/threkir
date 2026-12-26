@@ -201,7 +201,7 @@ Deno.test('list — a refresh that failed for now with an expired token is Strav
 	for (const refresh of ['for_now', 'throws'] as const) {
 		const { handler, rec } = harness({ tokens: EXPIRED, refresh });
 		const res = await handler(post({ action: 'list' }));
-		assertEquals(res.status, 502, refresh);
+		assertEquals(res.status, 503, refresh);
 		assertEquals(await res.json(), { error: 'strava_unavailable' }, refresh);
 		assertEquals(rec.refreshes, ['refresh-token']);
 		assertEquals(rec.fetches.length + rec.links.length + rec.linkedLookups.length, 0);
@@ -219,14 +219,14 @@ Deno.test('list — Strava rejecting the token asks for a reconnect', async () =
 	assertEquals(await (await handler(post({ action: 'list' }))).json(), { status: 'reconnect_required' });
 });
 
-Deno.test('list — Strava throttling is a 503, an outage a 502', async () => {
+Deno.test('list — Strava throttling and an outage are both a 503, told apart by the code', async () => {
 	const throttled = harness({ strava: () => new Response('', { status: 429 }) });
 	const r1 = await throttled.handler(post({ action: 'list' }));
 	assertEquals(r1.status, 503);
 	assertEquals(await r1.json(), { error: 'strava_rate_limited', retry_after_s: null });
 	const down = harness({ strava: () => new Response('', { status: 500 }) });
 	const r2 = await down.handler(post({ action: 'list' }));
-	assertEquals(r2.status, 502);
+	assertEquals(r2.status, 503);
 	assertEquals(await r2.json(), { error: 'strava_unavailable' });
 });
 
@@ -345,7 +345,7 @@ Deno.test('link — a refresh that failed for now with an expired token is Strav
 	for (const refresh of ['for_now', 'throws'] as const) {
 		const { handler, rec } = harness({ tokens: EXPIRED, refresh, strava: () => Response.json(ADMIN_DETAIL) });
 		const res = await handler(post({ action: 'link', club_id: CLUB, strava_club_id: 101 }));
-		assertEquals(res.status, 502, refresh);
+		assertEquals(res.status, 503, refresh);
 		assertEquals(await res.json(), { error: 'strava_unavailable' }, refresh);
 		assertEquals(rec.refreshes, ['refresh-token']);
 		assertEquals(rec.fetches.length + rec.links.length, 0);

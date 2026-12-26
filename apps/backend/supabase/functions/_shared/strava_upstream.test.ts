@@ -29,6 +29,10 @@ import {
 	uploadTrack,
 } from './strava.ts';
 
+// A deployment without these refreshes nothing (decisions § 3357).
+Deno.env.set('STRAVA_CLIENT_ID', '1');
+Deno.env.set('STRAVA_CLIENT_SECRET', 'fake');
+
 function stubFetch(responder: (url: string, init?: RequestInit) => Response) {
 	const original = globalThis.fetch;
 	const calls: Array<{ url: string; init?: RequestInit }> = [];

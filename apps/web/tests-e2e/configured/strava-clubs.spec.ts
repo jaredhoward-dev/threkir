@@ -150,7 +150,7 @@ test.describe('Your Strava clubs — configured build', () => {
 	for (const { name, refusal, sentence } of [
 		{
 			name: 'a Strava outage',
-			refusal: { status: 502, error: 'strava_unavailable' },
+			refusal: { status: 503, error: 'strava_unavailable' },
 			sentence:
 				"Strava couldn't be reached just now. Your Strava connection is fine, so there is nothing to reconnect. Try again in a little while.",
 		},

@@ -25,6 +25,17 @@ type StravaClient struct {
 	HTTP         *http.Client
 }
 
+// NewStravaClient is nil when either credential is unset or blank: Strava
+// refuses a refresh sent without them, and that says nothing about anyone's
+// grant (decisions § 3357).
+func NewStravaClient(clientID, clientSecret string, httpClient *http.Client) *StravaClient {
+	clientID, clientSecret = strings.TrimSpace(clientID), strings.TrimSpace(clientSecret)
+	if clientID == "" || clientSecret == "" {
+		return nil
+	}
+	return &StravaClient{ClientID: clientID, ClientSecret: clientSecret, HTTP: httpClient}
+}
+
 // StravaTokenResponse is the subset of Strava's `/oauth/token` reply
 // the worker writes back. Strava returns more (`token_type`, `athlete`,
 // the original `scope`) but only these three matter for the refresh
@@ -40,9 +51,8 @@ type StravaTokenResponse struct {
 // with `grant_type=refresh_token` instead of `authorization_code`.
 //
 // Returns the response struct on 200 + parseable body. Non-2xx
-// responses surface as *HTTPError so the worker's transient/permanent
-// classifier can branch on the code (5xx → transient retry, 4xx →
-// permanent skip).
+// responses surface as *HTTPError, whose body readStravaRefreshRefusal reads
+// to tell a dead grant from a refusal of our own credentials.
 func (c *StravaClient) Refresh(ctx context.Context, refreshToken string) (*StravaTokenResponse, error) {
 	base := c.BaseURL
 	if base == "" {

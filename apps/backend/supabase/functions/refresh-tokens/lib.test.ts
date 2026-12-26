@@ -16,6 +16,10 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 import { refreshExpiringStravaTokens } from './lib.ts';
 import { refreshStravaToken } from '../_shared/strava.ts';
 
+// A deployment without these refreshes nothing (decisions § 3357).
+Deno.env.set('STRAVA_CLIENT_ID', '1');
+Deno.env.set('STRAVA_CLIENT_SECRET', 'fake');
+
 type RpcCall = { name: string; args: Record<string, unknown> };
 
 interface VaultRow {
@@ -167,7 +171,7 @@ Deno.test('CAS keeps the winner: a stale-token refresh cannot clobber the rotate
 	assertEquals(vault.access_token, 'winner-at');
 });
 
-Deno.test('4xx on refresh stamps disconnected via the wired callback, no CAS write', async () => {
+Deno.test('a refused refresh token stamps disconnected via the wired callback, no CAS write', async () => {
 	const { supabase, rpcCalls, updates } = makeMock({
 		expiring: [{ id: 'i1', user_id: 'u1' }],
 		vault: { refresh_token: 'stale-rt', access_token: 'old-at', token_expiry: 'x' },
@@ -185,21 +189,6 @@ Deno.test('4xx on refresh stamps disconnected via the wired callback, no CAS wri
 			!rpcCalls.some((c) => c.name.startsWith('set_integration_tokens')),
 			'no token write on a dead grant',
 		);
-	} finally {
-		restore();
-	}
-});
-
-Deno.test('other 4xx classifies as unauthorized', async () => {
-	const { supabase, updates } = makeMock({
-		expiring: [{ id: 'i1', user_id: 'u1' }],
-		vault: { refresh_token: 'stale-rt', access_token: 'old-at', token_expiry: 'x' },
-	});
-	const restore = stubFetch(() => new Response('nope', { status: 401 }));
-	try {
-		await refreshExpiringStravaTokens(supabase);
-		assertEquals(updates.length, 1);
-		assertEquals(updates[0].payload.disconnected_reason, 'unauthorized');
 	} finally {
 		restore();
 	}

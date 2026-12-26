@@ -210,7 +210,7 @@ function upstreamFailure(failure: UpstreamFailure): Response {
 		case 'rate_limited':
 			return json({ error: 'strava_rate_limited', retry_after_s: failure.retryAfterS }, 503);
 		case 'unavailable':
-			return json({ error: 'strava_unavailable' }, 502);
+			return json({ error: 'strava_unavailable' }, 503);
 		case 'not_configured':
 			return json({ error: 'strava_not_configured' }, 503);
 	}

@@ -23,6 +23,10 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { refreshExpiringStravaTokens } from './lib.ts';
 
+// A deployment without these refreshes nothing (decisions § 3357).
+Deno.env.set('STRAVA_CLIENT_ID', '1');
+Deno.env.set('STRAVA_CLIENT_SECRET', 'fake');
+
 interface QueryCall {
 	fn: string;
 	args: unknown[];
