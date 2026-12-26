@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppTabBar, KeepAliveChild, PinnedHeaderScope, RootPage;
+    show AppTabBar, AppTheme, KeepAliveChild, PinnedHeaderScope, RootPage;
 
+import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/stale_refresh_banner.dart';
 import '../lib/widgets/top_banner.dart';
+import 'app_font.dart';
 import 'worst_case_layout.dart';
 
 /// Coverage of the top-banner notification primitive.
@@ -861,6 +863,85 @@ void main() {
     expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
     await tester.pump(kTopBannerMaxDuration);
     await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  // The background-location banner is the longest message with a long button
+  // (« Configurações »): beside it, the text ran to a dozen narrow lines
+  // (decisions § 3379). Measured in the app's own font at 360 dp.
+  Future<({Rect text, Rect action, String message})> pumpAction(
+    WidgetTester tester, {
+    required Locale locale,
+    required double scale,
+    required String Function(AppLocalizations) message,
+    required String Function(AppLocalizations) action,
+  }) async {
+    await loadAppFont();
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final l10n = l10nFor(locale);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showTopBanner(context, message(l10n),
+              actionLabel: action(l10n), onAction: () {}),
+          child: const Text('SHOW'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('SHOW'));
+    await tester.pump();
+    final result = (
+      text: tester.getRect(find.text(message(l10n))),
+      action: tester.getRect(find.byKey(const Key('topBannerAction'))),
+      message: message(l10n),
+    );
+    expect(tester.takeException(), isNull);
+    hideTopBanner();
+    await tester.pump();
+    return result;
+  }
+
+  for (final locale in kWorstCaseLocales) {
+    for (final scale in [1.5, 2.0]) {
+      testWidgets('[${locale.toLanguageTag()}] at ${scale}x a long message '
+          'is not squeezed by its button',
+          (tester) async {
+        final r = await pumpAction(tester,
+            locale: locale,
+            scale: scale,
+            message: (l) => l.runBackgroundLocationPaused,
+            action: (l) => l.runSettings);
+        // Japanese's two-character button leaves the text its room, so it
+        // stays beside it.
+        if (locale.languageCode != 'ja') {
+          expect(r.action.top, greaterThanOrEqualTo(r.text.bottom));
+        }
+        expect(r.text.width, greaterThan(230));
+        expect(r.action.right, lessThanOrEqualTo(344));
+        expect(r.action.bottom, lessThan(480),
+            reason: 'the run controls sit in the bottom quarter');
+      });
+    }
+  }
+
+  testWidgets('a short message keeps its button beside it', (tester) async {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      final r = await pumpAction(tester,
+          locale: const Locale('en'),
+          scale: scale,
+          message: (_) => 'Run deleted',
+          action: (l) => l.undoAction);
+      expect(r.action.left, greaterThanOrEqualTo(r.text.right),
+          reason: '${scale}x');
+      expect(r.action.center.dy, closeTo(r.text.center.dy, 1));
+    }
   });
 
   // Issue #1374: on a hub the tab strip sits under the large title, not in
