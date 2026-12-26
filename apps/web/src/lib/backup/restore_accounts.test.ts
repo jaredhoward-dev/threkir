@@ -305,6 +305,39 @@ test('a copy whose race is gone gains nothing and is not refused', async () => {
 	assert.deepEqual(db.runs.get(copy), { id: copy, user_id: ALICE, external_id: 'strava:3' });
 });
 
+test('a route only another account holds is never linked', async () => {
+	const db = new Database();
+	const file = await backupOf();
+	await restoreInto(db, ALICE, file);
+	const archive = { ...(await parseBackupArchive(file)), routes: [] };
+	const restore = () => restoreOrchestrate(archive, BEN, db.as(BEN, true));
+	const copy = await restoredCopyId(BEN, run(1));
+	for (const held of [true, false]) {
+		db.runs.delete(copy);
+		if (held) {
+			db.runs.set(copy, { id: copy, user_id: BEN, started_at: '2026-06-01T06:00:00Z', distance_m: 1000 });
+		}
+		const result = await restore();
+		assert.deepEqual(result.warnings, []);
+		assert.ok(db.runs.get(copy)!.track_url);
+		assert.equal(db.runs.get(copy)!.route_id, undefined);
+	}
+	const mine = await restoredCopyId(BEN, ROUTE);
+	db.routes.set(mine, { id: mine, user_id: BEN });
+	await restore();
+	assert.equal(db.runs.get(copy)!.route_id, mine);
+});
+
+test('when Recently deleted cannot be read, nothing is restored', async () => {
+	const db = new Database();
+	const backend = db.as(ALICE, true);
+	backend.fetchOwned = async () => {
+		throw new Error('offline');
+	};
+	await assert.rejects(restoreOrchestrate(await parseBackupArchive(await backupOf()), ALICE, backend));
+	assert.equal(db.runs.size + db.routes.size + db.files.size, 0);
+});
+
 test('a copy in Recently deleted is left there, not added under the first id', async () => {
 	for (const uid of [ALICE, BEN]) {
 		const db = new Database();
