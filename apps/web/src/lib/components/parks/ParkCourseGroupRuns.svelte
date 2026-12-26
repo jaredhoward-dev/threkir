@@ -1,6 +1,6 @@
 <!--
 	Upcoming group runs that name a park course (issue #1627, decisions
-	§ 3028): the course page lists its own, the park page lists every
+	§ 3028, § 3339): the course page lists its own, the park page lists every
 	course's and names the course on each row. An auxiliary read of its own:
 	nothing renders until it answers, none and a failed read both leave the
 	section out, and a row is a link to the run's page, so the section adds
@@ -10,7 +10,6 @@
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
-	import { fetchClublessGroupRunsEnabled } from '#lib/core/data.ts';
 	import { formatClubEventStart } from '#lib/explore/club_events.ts';
 	import { fetchCourseGroupRuns, type CourseGroupRun } from '#lib/parks/course_group_runs.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
@@ -40,10 +39,7 @@
 		(async () => {
 			await auth.ready();
 			try {
-				const next = await fetchCourseGroupRuns(supabase, ids, {
-					userId: auth.user?.id ?? null,
-					hostRunsEnabled: fetchClublessGroupRunsEnabled,
-				});
+				const next = await fetchCourseGroupRuns(supabase, ids);
 				if (live) runs = next;
 			} catch (e) {
 				console.error('course group runs read failed', e);
