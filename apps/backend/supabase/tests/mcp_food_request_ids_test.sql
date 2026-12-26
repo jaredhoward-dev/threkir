@@ -113,7 +113,7 @@ select pg_temp.act_as('app');
 select is(pg_temp.log('ids-req-0003') -> 'repeated', 'false', 'a new id logs the meal again');
 select is(pg_temp.log('ids-req-0003') -> 'repeated', 'true', 'and its own retry answers the entries');
 reset role;
-select is(pg_temp.entries(), 2, 'once');
+select is(pg_temp.entries(), 2, 'the retried meal is in the log once');
 select matches(pg_temp.refusal($$ select pg_temp.log('ids-req-0004', '[{"item_name":" ","is_estimate":false}]') $$), '^MCPV1', 'a refused meal');
 select is((select count(*)::int from private.mcp_food_requests where request_id = 'ids-req-0004'), 0, 'leaves its id unused');
 
@@ -167,7 +167,7 @@ select is((select jsonb_agg(v -> 'item_name') from said where k in ('gel gone', 
   'nor does it come back from a delete, or from its retry');
 insert into said select 'gel back', pg_temp.log(pg_temp.undo_id((select (v ->> 'id')::uuid from said where k = 'gel')), '[{"calories":110,"is_estimate":false}]');
 select is((select v #> '{entries,0,item_name}' from said where k = 'gel back'), 'null'::jsonb, 'the undo, which has no name to send, logs it and still holds the name back');
-select is(pg_temp.log(pg_temp.undo_id((select (v ->> 'id')::uuid from said where k = 'gel')), '[{"calories":110,"is_estimate":false}]') -> 'repeated', 'true', 'once');
+select is(pg_temp.log(pg_temp.undo_id((select (v ->> 'id')::uuid from said where k = 'gel')), '[{"calories":110,"is_estimate":false}]') -> 'repeated', 'true', 'and that undo, sent again, answers what it did');
 select matches(pg_temp.refusal($$ select pg_temp.log('ids-req-0302', '[{"calories":110,"is_estimate":false}]') $$),
   '^MCPV1 entry 1: needs item_name', 'any other meal still needs its names');
 select matches(pg_temp.refusal($$ select pg_temp.log('undo-3f00000000004000800000000000abcd', '[{"calories":110,"is_estimate":false}]') $$),
