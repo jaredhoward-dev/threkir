@@ -2604,6 +2604,7 @@ export const messages = {
 	"settingsIntegrations.stravaConnectedPartial": "Strava を連携しましたが、最初のインポートが途中で停止しました。{imported, plural, other {#件}}のランをインポート、{skipped}件は既に存在します — もう一度同期して完了させてください。",
 	"settingsIntegrations.stravaConnectedPartialRateLimited": "Strava を連携しましたが、Strava がリクエストを制限しているため最初のインポートが途中で停止しました。{imported, plural, other {#件}}のランをインポート、{skipped}件は既に存在します。{wait}後にもう一度同期してください。",
 	"settingsIntegrations.stravaConnectFailed": "Strava の連携に失敗しました：{error}",
+	"settingsIntegrations.stravaErrNotConfigured": "このサーバーではまだ Strava が設定されていません。",
 	"settingsIntegrations.stravaErrMissingScope": "Strava がすべてのアクティビティを共有しませんでした。もう一度連携し、すべての権限にチェックを入れたままにしてください。",
 	"settingsIntegrations.stravaErrAlreadyLinked": "この Strava アカウントはすでに別のアカウントに連携されています。先にそちらで連携を解除するか、別の Strava アカウントを連携してください。",
 	"settingsIntegrations.stravaErrCodeRejected": "Strava がサインインを受け付けませんでした。もう一度連携してください。",

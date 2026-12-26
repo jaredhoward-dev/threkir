@@ -2609,6 +2609,7 @@ export const messages = {
 	"settingsIntegrations.stravaConnectedPartial": "Strava conectado, pero la primera importación se detuvo antes de tiempo. {imported, plural, one {# carrera importada} other {# carreras importadas}}, {skipped, plural, one {{skipped} ya presente} other {{skipped} ya presentes}}: vuelve a sincronizar para terminar.",
 	"settingsIntegrations.stravaConnectedPartialRateLimited": "Strava conectado, pero Strava está limitando las solicitudes, así que la primera importación se detuvo antes de tiempo. {imported, plural, one {# carrera importada} other {# carreras importadas}}, {skipped, plural, one {{skipped} ya presente} other {{skipped} ya presentes}}. Vuelve a sincronizar en {wait}.",
 	"settingsIntegrations.stravaConnectFailed": "Error al conectar con Strava: {error}",
+	"settingsIntegrations.stravaErrNotConfigured": "Strava todavía no está configurado en este servidor.",
 	"settingsIntegrations.stravaErrMissingScope": "Strava no compartió todas tus actividades. Vuelve a conectar y deja marcados todos los permisos.",
 	"settingsIntegrations.stravaErrAlreadyLinked": "Esta cuenta de Strava ya está conectada a otra cuenta. Desconéctala allí primero o conecta otra cuenta de Strava.",
 	"settingsIntegrations.stravaErrCodeRejected": "Strava no aceptó el inicio de sesión. Intenta conectar de nuevo.",

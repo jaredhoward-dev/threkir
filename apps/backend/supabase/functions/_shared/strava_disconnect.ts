@@ -108,6 +108,30 @@ export async function deauthorizeStravaToken(
 	}
 }
 
+/// The outcome when [userId]'s grant is theirs to revoke but no access token
+/// is stored to do it with. `skipped` only when no live link names an athlete:
+/// a link still live without its tokens is what a Disconnect that dropped the
+/// tokens and then failed to stamp the row leaves behind, and nothing says
+/// Strava ended its side (decisions § 3348). A failed lookup is `failed` for
+/// the same reason.
+export async function tokenlessDeauthOutcome(
+	supabase: DbClient,
+	userId: string,
+): Promise<StravaDeauthOutcome> {
+	const { data, error } = await supabase
+		.from('integrations')
+		.select('external_id')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.is('disconnected_at', null)
+		.maybeSingle();
+	if (error) {
+		console.error('strava disconnect: live link lookup failed (code):', error.code ?? 'unknown');
+		return 'failed';
+	}
+	return data?.external_id ? 'failed' : 'skipped';
+}
+
 export type AthleteHolders =
 	| { status: 'ok'; userIds: string[] }
 	| { status: 'lookup_failed' };

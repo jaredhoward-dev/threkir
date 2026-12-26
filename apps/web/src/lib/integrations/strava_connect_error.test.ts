@@ -49,7 +49,8 @@ test('a refused sync or disconnect shows the sentence for a worded code, never t
 	const err = await stravaRefusal(httpError(503, JSON.stringify({ error: 'strava_not_configured' })));
 	assert.ok(err instanceof AppError);
 	const shown = errorCopy(err, t, 'test');
-	assert.equal(shown, t('settingsIntegrations.stravaNotConfigured'));
+	assert.equal(shown, t('settingsIntegrations.stravaErrNotConfigured'));
+	assert.doesNotMatch(shown, /PUBLIC_/, 'the build may be fine: the server is what lacks its credentials');
 	assert.ok(!shown.includes('strava_not_configured'));
 });
 

@@ -204,7 +204,10 @@ Deno.test('the previous grant is read before Vault is overwritten and revoked on
 });
 
 Deno.test('Disconnect revokes through the shared deauthorize helper', () => {
-	assert(SRC.includes("grant === 'revoke'\n\t\t? await deauthorizeStravaToken(accessToken)"));
+	assert(SRC.includes("grant === 'revoke'\n\t\t? accessToken\n\t\t\t? await deauthorizeStravaToken(accessToken)\n\t\t\t: await tokenlessDeauthOutcome(supabase, userId)"),
+		'with no stored token the live link decides whether the grant may remain');
+	assert(SRC.indexOf('tokenlessDeauthOutcome(supabase, userId)') < SRC.indexOf("disconnectStravaLocally(supabase, userId, 'user_initiated')"),
+		'the live link is read before the row is stamped disconnected');
 	assert(!SRC.includes("fetch('https://www.strava.com/oauth/deauthorize'"),
 		'the deauthorize call lives in _shared/strava_disconnect.ts only');
 });

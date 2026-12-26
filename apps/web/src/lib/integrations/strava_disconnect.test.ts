@@ -59,7 +59,7 @@ test('an unfinished disconnect says Strava is still connected, never its code', 
 test('every other disconnect refusal is worded as any strava-import refusal', async () => {
 	const err = await stravaDisconnectRefusal(httpError(503, 'strava_not_configured'));
 	assert.ok(err instanceof AppError);
-	assert.equal(err.key, 'settingsIntegrations.stravaNotConfigured');
+	assert.equal(err.key, 'settingsIntegrations.stravaErrNotConfigured');
 	const limited = await stravaDisconnectRefusal(httpError(429, 'rate_limit_exceeded'));
 	assert.equal(errorCopy(limited, t, 'test'), t('errorCopy.tooManyRequests'));
 });

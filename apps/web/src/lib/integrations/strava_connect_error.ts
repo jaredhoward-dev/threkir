@@ -9,7 +9,7 @@ import type { MessageKey } from '../i18n/messages';
 import { stravaConnectError, type StravaConnectError } from './strava_sync_result';
 
 export const STRAVA_CONNECT_ERROR_KEYS: Record<Exclude<StravaConnectError, 'generic'>, MessageKey> = {
-	not_configured: 'settingsIntegrations.stravaNotConfigured',
+	not_configured: 'settingsIntegrations.stravaErrNotConfigured',
 	missing_scope: 'settingsIntegrations.stravaErrMissingScope',
 	already_linked: 'settingsIntegrations.stravaErrAlreadyLinked',
 	code_rejected: 'settingsIntegrations.stravaErrCodeRejected',

@@ -11,6 +11,7 @@ import {
 	disconnectStravaLocally,
 	liveStravaAthleteHolders,
 	ownStravaGrantRevocable,
+	tokenlessDeauthOutcome,
 	type StravaDeauthOutcome,
 } from '../_shared/strava_disconnect.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
@@ -242,7 +243,9 @@ async function handleDisconnect(
 	// that is not also theirs); 'failed' when the holder lookup failed,
 	// because the grant may then still be live and nobody revoked it.
 	const stravaDeauthOutcome: StravaDeauthOutcome = grant === 'revoke'
-		? await deauthorizeStravaToken(accessToken)
+		? accessToken
+			? await deauthorizeStravaToken(accessToken)
+			: await tokenlessDeauthOutcome(supabase, userId)
 		: grant === 'shared'
 		? 'skipped'
 		: 'failed';
