@@ -165,7 +165,7 @@ export function registerGymLogTools(server: McpServer, deps: GymLogDeps, tokenOf
     {
       title: 'Undo a gym workout this app logged',
       description:
-        'Removes a gym workout that this same app logged with log_gym_workout, when the runner says it was wrong or did not happen. Tell the runner which one (its date and exercises) and remove it only after they say yes in this conversation. Its sets leave their gym totals, lift records and training load. A workout the runner or another connected app logged, or one the runner has edited or shared since, cannot be removed here; they can delete it in Threkir. ' +
+        'Removes a gym workout that this same app logged with log_gym_workout, when the runner says it was wrong or did not happen. Tell the runner which one (its date and exercises) and remove it only after they say yes in this conversation. Its sets leave their gym totals, lift records and training load. A workout the runner or another connected app logged, or one the runner has edited, shared or restored from Recently deleted since, cannot be removed here; they can delete it in Threkir. ' +
         RESTORE_NOTICE,
       inputSchema: strictInput<{ workout_id: string }>({
         type: 'object',

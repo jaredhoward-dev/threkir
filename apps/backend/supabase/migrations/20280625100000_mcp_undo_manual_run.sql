@@ -24,13 +24,14 @@
 --     logged, as the consent page says. private.mcp_gym_workout_requests keeps
 --     the app from now on; a workout with none on record is refused, because
 --     nothing says whose it is. That write has never been on in production.
+--     Refused as well once the runner has restored the workout, as for a run.
 --
 -- SQLSTATEs as the training writes: MCPN1 this app logged no such run, MCPP1
 -- changed or built on since, MCPF1 off, revoked or not on the approved page,
 -- MCPL1 the daily limit.
 --
 -- Lock: one new private table and functions. private.mcp_gym_workout_requests
--- gains a nullable column, a catalogue change that rewrites nothing
+-- gains two nullable columns, a catalogue change that rewrites nothing
 -- (docs/backend/migration_locks.md).
 
 set local lock_timeout = '5s';
@@ -601,16 +602,21 @@ $$;
 
 -- ─────────────────────────── The gym log ───────────────────────────
 
-alter table private.mcp_gym_workout_requests add column client_id text;
+alter table private.mcp_gym_workout_requests
+  add column client_id text,
+  add column restored_at timestamptz;
 -- Set apart from the column, so rows already there keep null.
 alter table private.mcp_gym_workout_requests
   alter column client_id set default private.request_client_id();
 
 comment on column private.mcp_gym_workout_requests.client_id is
   'The connected app that logged the workout, from its own token. Null for one logged before 20280625100000, which mcp_undo_gym_workout refuses (decisions § 3384).';
+comment on column private.mcp_gym_workout_requests.restored_at is
+  'When the runner restored the workout from Recently deleted. A restore says they want it, so mcp_undo_gym_workout refuses it from then on (decisions § 3384).';
 
--- From 20280501100000_deleted_runs.sql, plus the app of a workout's request row:
--- private.put_in_trash keeps the whole row in the item's links.
+-- From 20280501100000_deleted_runs.sql, plus the app of a workout's request row
+-- (private.put_in_trash keeps the whole row in the item's links) and its
+-- restored_at mark.
 create or replace function public.restore_deleted_item(p_kind text, p_id uuid)
 returns text
 language plpgsql
@@ -692,12 +698,12 @@ begin
       from jsonb_array_elements_text(v_item.links -> 'event_ids') l(id);
   end if;
   if p_kind = 'gym_workout' then
-    insert into private.mcp_gym_workout_requests as q (user_id, request_id, payload_hash, workout_id, content_hash, created_at, client_id)
-    select v_uid, a.request_id, a.payload_hash, p_id, a.content_hash, a.created_at, a.client_id
+    insert into private.mcp_gym_workout_requests as q (user_id, request_id, payload_hash, workout_id, content_hash, created_at, client_id, restored_at)
+    select v_uid, a.request_id, a.payload_hash, p_id, a.content_hash, a.created_at, a.client_id, now()
       from jsonb_to_recordset(v_item.links -> 'app_requests')
         as a(request_id text, payload_hash text, content_hash text, created_at timestamptz, client_id text)
     on conflict (user_id, request_id) do update
-      set workout_id = excluded.workout_id
+      set workout_id = excluded.workout_id, restored_at = excluded.restored_at
       where q.workout_id is null and q.payload_hash = excluded.payload_hash;
   elsif p_kind = 'gym_routine' then
     update public.events e
@@ -730,7 +736,7 @@ begin
 end;
 $$;
 
--- From 20280425100000_mcp_deletes_to_trash.sql, plus the app check.
+-- From 20280425100000_mcp_deletes_to_trash.sql, plus the app and restore checks.
 create or replace function public.mcp_undo_gym_workout(p_id uuid)
 returns table (id uuid, started_at timestamptz, restorable_until timestamptz)
 language plpgsql
@@ -744,12 +750,13 @@ declare
   v_started timestamptz;
   v_public boolean;
   v_logged_hash text;
+  v_restored timestamptz;
 begin
   if v_trash then
     perform 1 from public.user_profiles p where p.id = v_uid for share;
   end if;
-  select g.started_at, g.is_public, q.content_hash
-    into v_started, v_public, v_logged_hash
+  select g.started_at, g.is_public, q.content_hash, q.restored_at
+    into v_started, v_public, v_logged_hash, v_restored
     from public.gym_workouts g
     join private.mcp_gym_workout_requests q on q.workout_id = g.id and q.user_id = v_uid
       and q.client_id = private.request_client_id()
@@ -758,6 +765,10 @@ begin
   if not found then
     raise exception 'This app logged no gym workout with that id, or it is removed already. A connected app can remove only a workout it logged itself; the runner deletes others in Threkir.'
       using errcode = 'MCPN1';
+  end if;
+  if v_restored is not null then
+    raise exception 'The runner restored this workout from Recently deleted, so it stays. You can ask the runner to approve deleting it with request_gym_workout_delete, or request_session_delete for a follow-along session, if those tools are offered; otherwise they can do it in Threkir.'
+      using errcode = 'MCPP1';
   end if;
   if v_public then
     raise exception 'The runner has shared this workout, so a connected app cannot remove it; the runner can delete it in Threkir.'

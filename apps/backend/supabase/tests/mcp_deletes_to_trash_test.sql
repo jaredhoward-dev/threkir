@@ -6,8 +6,9 @@
 --   2. On: every refusal still refuses, and puts nothing in the trash.
 --   3. On: each of the four puts the item in the trash whole, for 28 days, and
 --      a restore gives back identical rows.
---   4. An app may undo again what was restored, also when the record of its
---      request was cleared meanwhile.
+--   4. An app may delete again what was restored, also when the record of its
+--      request was cleared meanwhile, except a gym workout: its restore says
+--      the runner wants it (decisions § 3384).
 --   5. A repeated food delete answers as the first did; an entry logged again
 --      with the undo is not restored beside the copy, and an undo sent after a
 --      restore, once or twice, writes nothing and answers the restored entry;
@@ -199,9 +200,11 @@ select is(pg_temp.stored(kind, pg_temp.id_of(kind, 'on')), rows, 'identical rows
 -- ── 4. Undone again ──
 select pg_temp.act_as('app');
 set local role mcp_connector;
-select lives_ok(format('select pg_temp.remove(%L, %L, %L)', kind, 'on', 'second'), 'after a restore an app deletes it again: ' || kind) from kinds order by kind;
+select lives_ok(format('select pg_temp.remove(%L, %L, %L)', kind, 'on', 'second'), 'after a restore an app deletes it again: ' || kind) from kinds where kind <> 'gym_workout' order by kind;
+select throws_ok($$ select mcp_undo_gym_workout(pg_temp.id_of('gym_workout', 'on')) $$, 'MCPP1', null,
+  'but not a gym workout: restoring it said the runner wants it, as for a run, even with its record cleared meanwhile');
 reset role;
-select is((select count(*)::int from replies where k = 'second' and until is not null), 4, 'and all four can be restored again');
+select is((select count(*)::int from replies where k = 'second' and until is not null), 3, 'and those three can be restored again');
 
 -- ── 5. Food: undo and restore, and gone for good ──
 -- Restored first. The 'edited' and 'shared' entries are ordinary ones.
