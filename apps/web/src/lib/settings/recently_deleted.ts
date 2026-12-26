@@ -167,10 +167,12 @@ export async function runDelete(choice: DeleteChoice, steps: DeleteSteps): Promi
 	throw new Error('move_to_trash: unexpected answer');
 }
 
-/// SQLSTATE 55006: the database will not put this run in the trash, because it
-/// is still being recorded or a payment must always find it.
+/// SQLSTATE 55006: this run cannot be deleted now, because it is still being
+/// recorded or a payment must always find it.
+export const RUN_IN_USE = '55006';
+
 export function isRunInUse(error: unknown): boolean {
-	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '55006';
+	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === RUN_IN_USE;
 }
 
 export interface BulkDeleteOutcome {
@@ -178,6 +180,8 @@ export interface BulkDeleteOutcome {
 	/// Gone, and not to the trash.
 	deleted: string[];
 	failed: string[];
+	/// How many of `failed` were refused because they are in use.
+	inUse: number;
 	/// Set when the trash was switched off part way through a delete that
 	/// promised a restore. The ids it stopped are in `failed`.
 	off: unknown;
@@ -189,11 +193,12 @@ export function bulkDeleteOutcome(
 	results: readonly PromiseSettledResult<DeleteOutcome>[],
 	choice: DeleteChoice,
 ): BulkDeleteOutcome {
-	const out: BulkDeleteOutcome = { trashed: [], deleted: [], failed: [], off: null };
+	const out: BulkDeleteOutcome = { trashed: [], deleted: [], failed: [], inUse: 0, off: null };
 	for (const [i, r] of results.entries()) {
 		if (r.status === 'fulfilled') out[r.value].push(ids[i]);
 		else {
 			out.failed.push(ids[i]);
+			if (isRunInUse(r.reason)) out.inUse++;
 			if (choice === 'restorable' && isRecentlyDeletedOff(r.reason)) out.off = r.reason;
 		}
 	}

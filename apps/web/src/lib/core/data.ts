@@ -332,6 +332,7 @@ import { deleteRunsBounded } from './bulk_delete';
 import { deleteItem } from '../settings/recently_deleted_api';
 import {
 	bulkDeleteOutcome,
+	RUN_IN_USE,
 	type BulkDeleteOutcome,
 	type DeleteChoice,
 	type DeleteOutcome,
@@ -1521,7 +1522,17 @@ export async function deleteRun(id: string, choice: DeleteChoice): Promise<Delet
 	return deleteItem('run', id, choice, () => eraseRun(id));
 }
 
+/// Refuses, as `move_to_trash` does, a run whose fundraiser has donations: the
+/// permanent delete would take their records with it (decisions § 3402). A
+/// failed read refuses too.
+async function refuseIfDonatedTo(runId: string): Promise<void> {
+	const fundraiser = await fetchFundraiserForRun(runId);
+	if (!fundraiser || !(await fetchFundraiserTotals(fundraiser.id))?.donor_count) return;
+	throw Object.assign(new Error('eraseRun: the fundraiser has donations'), { code: RUN_IN_USE });
+}
+
 async function eraseRun(id: string): Promise<void> {
+	await refuseIfDonatedTo(id);
 	// Best-effort sweep of attached Storage objects before the row delete:
 	//   - the gzipped track file in the `runs` bucket
 	//   - every photo blob in the `run-photos` bucket

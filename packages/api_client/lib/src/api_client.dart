@@ -2377,6 +2377,24 @@ class ApiClient {
     );
   }
 
+  /// Refuses, as `move_to_trash` does, a run whose fundraiser has donations:
+  /// the permanent delete would take their records with it (decisions § 3402).
+  /// A failed read refuses too.
+  Future<void> _refuseIfDonatedTo(String runId) async {
+    final fundraisers = await _client
+        .from(FundraiserRow.table)
+        .select(FundraiserRow.colId)
+        .eq(FundraiserRow.colRunId, runId);
+    for (final f in fundraisers) {
+      final totals = await _client.rpc<List<dynamic>>('fundraiser_totals',
+          params: {'p_fundraiser_id': f[FundraiserRow.colId]}, get: true);
+      if (totals.any((t) => ((t as Map)['donor_count'] as num? ?? 0) > 0)) {
+        throw const PostgrestException(
+            message: 'the fundraiser has donations', code: '55006');
+      }
+    }
+  }
+
   /// Delete a run of the caller's: its files, then its row, from the id alone,
   /// so a queued delete does all of it even when the phone holds no copy.
   ///
@@ -2384,7 +2402,9 @@ class ApiClient {
   /// [RunDeleteWithdrawnException]: the runner has kept the run.
   ///
   /// Throws a [RunDeleteRefusedException] when the account changed on the way or
-  /// the run is still there after a delete that removed nothing.
+  /// the run is still there after a delete that removed nothing, and a
+  /// [PostgrestException] of code 55006, with nothing removed, when the run's
+  /// fundraiser has donations.
   Future<void> deleteRunById(
     String runId, {
     bool Function()? stillWanted,
@@ -2416,6 +2436,7 @@ class ApiClient {
       smoothedSidecarPath(userId, runId),
       '$userId/$runId.matched.json.gz',
     ];
+    await _refuseIfDonatedTo(runId);
     step();
     try {
       _storedTracks.remove(_trackPath(userId, runId));
