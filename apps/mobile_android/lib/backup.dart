@@ -838,6 +838,12 @@ class BackupService {
         food.isNotEmpty;
     final owned =
         hasRows ? await apiNonNull.fetchOwnedRows() : const OwnedRows();
+    // Read before anything is written, and never guessed at: a copy deleted
+    // here has another id than the run in the file, so without this list the
+    // run would come back as a second one. Web stops here too.
+    final trashed = (runs ?? const []).isEmpty
+        ? const <String>{}
+        : await apiNonNull.trashedRunIds();
     String idFor(String original, Set<String> held) =>
         foreign && !held.contains(original)
             ? restoredCopyId(uid, original)
@@ -898,14 +904,6 @@ class BackupService {
       var i = 0;
       final droppedRunColumns = <String>{};
       final held = KnownEfforts(owned.runEfforts);
-      var trashed = const <String>{};
-      try {
-        trashed = await apiNonNull.trashedRunIds();
-      } catch (e) {
-        // The account still skips each one, after its files were tried.
-        debugPrint('[restore] deleted runs not read: '
-            '${loggableMessage('$e')}');
-      }
       // The CSV import saves a run of this very account under its copy's id
       // (decisions § 3378), so a copy that is here or in Recently deleted is
       // the run, whichever account the file is from.
@@ -1002,13 +1000,21 @@ class BackupService {
 
         final ev = r['event_id'];
         final eventId = (ev is String && validEventIds.contains(ev)) ? ev : null;
-        final copiedRoute = routeIds[r['route_id']];
+        // Not the file's own id unless the route is this account's: another
+        // account's exists too, so the database would take the link.
+        final fileRoute = r['route_id'];
+        final ownRoute = routeIds[fileRoute] ??
+            (fileRoute is String
+                ? [fileRoute, restoredCopyId(uid, fileRoute)]
+                    .where(owned.routeIds.contains)
+                    .firstOrNull
+                : null);
 
         if (filling) {
           final offered = <String, Object?>{
             cm.RunRow.colTrackUrl: trackUrl,
             cm.RunRow.colHrSeriesUrl: hrSeriesUrl,
-            cm.RunRow.colRouteId: copiedRoute ?? r['route_id'],
+            cm.RunRow.colRouteId: ownRoute,
             cm.RunRow.colEventId: eventId,
             cm.RunRow.colRaceListingId: r['race_listing_id'],
           };
@@ -1047,7 +1053,9 @@ class BackupService {
         // column null, which is the truthful value there.
         _setOrDrop(r, 'track_url', trackUrl);
         _setOrDrop(r, 'hr_series_url', hrSeriesUrl);
-        if (copiedRoute != null) r['route_id'] = copiedRoute;
+        if (ownRoute != null || foreign) {
+          _setOrDrop(r, 'route_id', ownRoute);
+        }
 
         if (here) {
           kAudienceColumns.forEach(r.remove);

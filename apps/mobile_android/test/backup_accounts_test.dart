@@ -418,14 +418,55 @@ void main() {
 
   test('one the account skips is never called restored', () async {
     final db = _Database()
-      ..trashUnread = true
-      ..trash.add(_run(1))
       ..trashedExternalIds.add('strava:3');
     final res = await into(db, _alice);
-    expect(res.runsInTrash, 2);
-    expect(res.runsImported, 1);
+    expect(res.runsInTrash, 1);
+    expect(res.runsImported, 2);
     expect(db.files.where((f) => f.contains(_run(3))), isEmpty,
         reason: 'nothing names a file sent for a run that was not saved');
+  });
+
+  test('when Recently deleted cannot be read, nothing is restored', () async {
+    final db = _Database()
+      ..trashUnread = true
+      ..trash.add(restoredCopyId(_alice, _run(1)));
+    await expectLater(into(db, _alice), throwsA(isA<SocketException>()));
+    expect(db.runs, isEmpty);
+    expect(db.routes, isEmpty);
+    expect(db.files, isEmpty);
+  });
+
+  test('a route only another account holds is never linked', () async {
+    final db = _Database();
+    await into(db, _alice);
+    final archive = ZipDecoder().decodeBytes(zip.readAsBytesSync());
+    final without = Archive();
+    for (final f in archive.files.where((f) => f.name != 'routes.json')) {
+      without.addFile(ArchiveFile(f.name, f.size, f.content));
+    }
+    zip.writeAsBytesSync(ZipEncoder().encode(without));
+
+    final copy = restoredCopyId(_ben, _run(1));
+    for (final held in [true, false]) {
+      db.runs.remove(copy);
+      if (held) {
+        db.runs[copy] = {
+          'id': copy,
+          'user_id': _ben,
+          'started_at': '2026-06-01T06:00:00Z',
+          'distance_m': 1000,
+        };
+      }
+      final res = await into(db, _ben);
+      expect(res.warnings, isEmpty);
+      expect(db.runs[copy]!['track_url'], isNotNull);
+      expect(db.runs[copy]!['route_id'], isNull);
+    }
+
+    final mine = restoredCopyId(_ben, _route);
+    db.routes[mine] = {'id': mine, 'user_id': _ben};
+    await into(db, _ben);
+    expect(db.runs[copy]!['route_id'], mine);
   });
 
   test('a run the account did not hold is marked as brought back, one it holds '

@@ -51,6 +51,7 @@ export 'src/run_push_outcome.dart';
 export 'src/run_row_shape.dart';
 export 'src/run_source.dart';
 export 'src/run_summary.dart';
+export 'src/restored_copy_id.dart';
 export 'src/same_effort.dart';
 export 'src/social.dart';
 export 'src/strava_activity_kind.dart';
