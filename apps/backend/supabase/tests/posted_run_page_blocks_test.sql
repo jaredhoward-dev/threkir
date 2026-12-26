@@ -7,6 +7,11 @@
 --     runner who blocked the host, and neither can RSVP;
 --   * a blocked runner with an RSVP still ahead (going, maybe, waitlisted)
 --     keeps the page and can drop out; a declined or past RSVP does not keep it;
+--   * that RSVP cannot renew itself: no RSVP to another date, none taken up
+--     again once dropped, by insert, upsert or update; the held one can move
+--     between going and maybe;
+--   * a runner's own past RSVPs and results stay readable and deletable, and
+--     nobody else's do;
 --   * the host, a site admin, an unblocked runner and a signed-out reader read
 --     it as before, and a club event never follows its author's blocks;
 --   * private.is_event_visible_to agrees with the policy for every reader.
@@ -16,7 +21,7 @@
 -- and went last month, 9 blocked and a site admin, 10 blocked and waitlisted.
 
 begin;
-select plan(28);
+select plan(46);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('c1ec0000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'authenticated', 'authenticated',
@@ -71,6 +76,10 @@ insert into event_exceptions (event_id, instance_start, cancelled_by)
 select r.id, e.starts_at + interval '7 days', pg_temp.reader(1)
   from prpb r join events e on e.id = r.id where r.k = 'run';
 
+insert into event_results (event_id, instance_start, user_id, finisher_name, duration_s, distance_m, finisher_status, note)
+select r.id, e.starts_at - interval '28 days', pg_temp.reader(n), 'Reader ' || n, 1500 + n, 5000, 'finished', 'note ' || n
+  from prpb r join events e on e.id = r.id cross join unnest(array[4, 8]) n where r.k = 'run';
+
 -- Reader 3 blocks the host; the host blocks the rest but the unblocked 4.
 insert into user_blocks (blocker_id, blocked_id)
 select pg_temp.reader(1), pg_temp.reader(n) from unnest(array[2, 5, 6, 7, 8, 9, 10]) n
@@ -107,6 +116,9 @@ select throws_ok(
          (select id from prpb where k = 'run'), pg_temp.reader(2)),
   '42501', null, 'and cannot RSVP to it');
 select is(pg_temp.sees('club event'), 1, 'the host''s club event stays readable: it is the club''s listing');
+select lives_ok(
+  format($$ select submit_report('event', %L, 'harassment', null) $$, (select id from prpb where k = 'run')),
+  'but they can still report the run: a block must not take that away');
 reset role;
 
 -- ── Blocked the host ────────────────────────────────────────────────────────
@@ -168,6 +180,41 @@ set local role authenticated;
 select is(pg_temp.sees('run'), 0, 'having gone last month does not keep the page');
 reset role;
 
+-- ── What is theirs stays theirs ─────────────────────────────────────────────
+
+select pg_temp.sign_in(8);
+set local role authenticated;
+select is(
+  (select array_agg(user_id) from event_attendees where event_id = (select id from prpb where k = 'run')),
+  array[pg_temp.reader(8)], 'a blocked past attendee reads their own RSVP and nobody else''s');
+select is(
+  (select array_agg(user_id || ' ' || note) from event_results_redacted where event_id = (select id from prpb where k = 'run')),
+  array[pg_temp.reader(8) || ' note 8'], 'and their own result, unmasked, and nobody else''s');
+select throws_ok(
+  $$ select needs_review from event_results limit 1 $$,
+  '42501', null, 'the column lock on event_results still holds for their own row');
+select throws_ok(
+  format($$ update event_attendees set status = 'maybe' where event_id = %L $$, (select id from prpb where k = 'run')),
+  '42501', null, 'they cannot answer an old RSVP again');
+delete from event_attendees where event_id = (select id from prpb where k = 'run');
+delete from event_results where event_id = (select id from prpb where k = 'run');
+reset role;
+select is(
+  (select count(*)::int from event_attendees where user_id = pg_temp.reader(8))
+  + (select count(*)::int from event_results where user_id = pg_temp.reader(8)),
+  0, 'they can delete both');
+select is(
+  array[(select count(*)::int from event_attendees where event_id = (select id from prpb where k = 'run')),
+        (select count(*)::int from event_results where event_id = (select id from prpb where k = 'run'))],
+  array[5, 1], 'and only theirs went');
+
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+set local role anon;
+select is(
+  (select array_agg(note) from event_results_redacted where event_id = (select id from prpb where k = 'run')),
+  array[null::text], 'a signed-out reader still gets a result with its note masked');
+reset role;
+
 -- ── is_event_visible_to restates the policy ─────────────────────────────────
 
 create temp table seen (event_id uuid, user_id uuid) on commit drop;
@@ -193,11 +240,53 @@ select is(
 select pg_temp.sign_in(5);
 set local role authenticated;
 select is(array[pg_temp.sees('run'), pg_temp.pin()], array[1, 1], 'a blocked runner who is going keeps the page and its pin');
+
+create function pg_temp.rsvp(p_n int, p_weeks int, p_status text, p_upsert boolean) returns void
+language plpgsql as $$
+declare
+  v_run uuid := (select id from prpb where k = 'run');
+  v_at  timestamptz := (select starts_at from public.events where id = v_run) + make_interval(weeks => p_weeks);
+begin
+  if p_upsert then
+    insert into public.event_attendees (event_id, user_id, instance_start, status)
+    values (v_run, pg_temp.reader(p_n), v_at, p_status)
+    on conflict (event_id, user_id, instance_start) do update set status = excluded.status;
+  else
+    insert into public.event_attendees (event_id, user_id, instance_start, status)
+    values (v_run, pg_temp.reader(p_n), v_at, p_status);
+  end if;
+end;
+$$;
+
+select throws_ok($$ select pg_temp.rsvp(5, 2, 'going', false) $$, '42501', null, 'but cannot RSVP to another date');
+select throws_ok($$ select pg_temp.rsvp(5, 2, 'maybe', true) $$, '42501', null, 'nor through the clients'' upsert');
+select throws_ok($$ select pg_temp.rsvp(5, 2, 'waitlisted', false) $$, '42501', null, 'nor onto its waitlist');
+select lives_ok($$ select pg_temp.rsvp(5, 0, 'maybe', true) $$, 'the RSVP they hold can become a maybe');
+select lives_ok(
+  format($$ update event_attendees set status = 'going' where event_id = %L and user_id = %L $$,
+         (select id from prpb where k = 'run'), pg_temp.reader(5)),
+  'and going again');
+select lives_ok($$ select pg_temp.rsvp(5, 3, 'declined', false) $$, 'declining another date gains nothing and is allowed');
+select throws_ok($$ select pg_temp.rsvp(5, 3, 'going', true) $$, '42501', null, 'and cannot then be turned into going by upsert');
+select throws_ok(
+  format($$ update event_attendees set status = 'going' where event_id = %L and user_id = %L and status = 'declined' $$,
+         (select id from prpb where k = 'run'), pg_temp.reader(5)),
+  '42501', null, 'nor by update');
 select lives_ok(
   format($$ update event_attendees set status = 'declined' where event_id = %L and user_id = %L $$,
          (select id from prpb where k = 'run'), pg_temp.reader(5)),
   'and can drop out');
 select is(pg_temp.sees('run'), 0, 'after which the page is gone');
+reset role;
+
+select pg_temp.sign_in(5);
+set local role authenticated;
+select throws_ok($$ select pg_temp.rsvp(5, 0, 'going', true) $$, '42501', null, 'nor can they take the dropped one up again');
+reset role;
+
+select pg_temp.sign_in(4);
+set local role authenticated;
+select lives_ok($$ select pg_temp.rsvp(4, 2, 'going', true) $$, 'an unblocked runner still RSVPs to another date');
 reset role;
 
 -- ── The block lifted ────────────────────────────────────────────────────────
@@ -211,6 +300,8 @@ reset role;
 select ok(
   not has_function_privilege('authenticated', 'private.posted_run_blocked_for(uuid, uuid, uuid)', 'execute')
   and not has_function_privilege('anon', 'private.posted_run_blocked_for(uuid, uuid, uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'private.posted_run_block_covers(uuid, uuid)', 'execute')
+  and not has_function_privilege('anon', 'private.posted_run_block_covers(uuid, uuid)', 'execute')
   and has_function_privilege('anon', 'private.viewer_blocked_from_posted_run(uuid, uuid)', 'execute'),
   'clients can ask only about themselves, never whether two other people are blocked');
 

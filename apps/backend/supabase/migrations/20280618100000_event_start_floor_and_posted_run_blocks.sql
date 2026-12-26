@@ -29,6 +29,10 @@
 --       - The monthly walk stops at the first occurrence past p_until or p_to.
 --         Its instants rise with the month, so a stop inside the skipped part
 --         is also a stop at the first step taken.
+--     A window with no end (NULL or infinite p_to), no start (NULL p_from) or
+--     an infinite one returns nothing for a series: a monthly walk with a NULL
+--     p_to never stopped. `-infinity` stays a valid p_from, meaning "from the
+--     first start": the reschedule and the wall-clock remap pass it.
 --     A series with a count keeps the full walk: which occurrences are left
 --     depends on how many came before. The floor bounds it.
 --
@@ -51,6 +55,21 @@
 -- page: a host who blocks somebody who came once means next week too. A host
 -- club has no members but its owner (20280214100002).
 --
+-- That RSVP must not renew itself. A runner the block covers may keep, change
+-- between going and maybe, or drop an RSVP they hold, but not add one for
+-- another date or take up again one they dropped: both self-RSVP policies ask
+-- private.viewer_rsvp_refused_by_block. It looks at the row as it was before
+-- the statement, so the clients' upsert on a held RSVP still passes. Waitlist
+-- promotion is not touched: it moves a row the runner already holds, for the
+-- same occurrence, and adds no time to the exemption.
+--
+-- And a runner's own rows stay theirs. event_attendees and event_results were
+-- readable only through the event, so a blocked past attendee read none of
+-- their own RSVPs or results, and could not delete them (a filtered DELETE
+-- needs SELECT). Each gets an own-row SELECT policy. Column grants and the
+-- masks of event_results_redacted are unchanged. It holds for any event a
+-- runner can no longer see, a club they left included.
+--
 -- The exemption reads event_attendees, whose own policy reads events, so it
 -- sits in a SECURITY DEFINER function; inline it would recurse. The named-user
 -- form answers whether two people are blocked, so no client role may run it.
@@ -59,16 +78,14 @@
 -- when that finds a block.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
--- ADD CONSTRAINT ... NOT VALID and ALTER POLICY take ACCESS EXCLUSIVE on
--- events for a catalogue change; no scan, no rewrite. 20280618100100 validates.
+-- CREATE / ALTER POLICY and ADD CONSTRAINT ... NOT VALID take ACCESS EXCLUSIVE
+-- on event_attendees, event_results and then events for catalogue changes; no
+-- scan, no rewrite, none in the guarded set. That is the order a read of an
+-- RSVP or a result takes them in (its policy reads events), so the two cannot
+-- deadlock. 20280618100100 validates the constraint.
 -- The rest is function DDL. No column changes, so no generated type moves.
 
-alter table public.events
-  add constraint events_starts_at_floor
-  check (starts_at >= timestamptz '1999-12-31 00:00:00+00' and starts_at < 'infinity')
-  not valid;
-
--- Body from 20270808000011 plus v_near. CREATE OR REPLACE keeps the grants.
+-- Body from 20270808000011 plus v_near and the window check. CREATE OR REPLACE keeps the grants.
 create or replace function private.recurrence_occurrences(
   p_starts_at timestamptz,
   p_freq      text,
@@ -112,6 +129,10 @@ begin
     return;
   end if;
   if p_count is not null and p_count <= 0 then
+    return;
+  end if;
+  if p_from is null or p_to is null or not isfinite(p_to)
+     or p_from = 'infinity' or p_until = '-infinity' then
     return;
   end if;
 
@@ -175,6 +196,24 @@ begin
 end;
 $$;
 
+create or replace function private.posted_run_block_covers(
+  p_host_id uuid,
+  p_user_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_user_id is not null
+     and public.is_blocked_either_way(p_user_id, p_host_id)
+     and not private.is_admin(p_user_id);
+$$;
+
+revoke execute on function private.posted_run_block_covers(uuid, uuid)
+  from public, anon, authenticated;
+
 create or replace function private.posted_run_blocked_for(
   p_event_id uuid,
   p_host_id  uuid,
@@ -186,9 +225,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select p_user_id is not null
-     and public.is_blocked_either_way(p_user_id, p_host_id)
-     and not private.is_admin(p_user_id)
+  select private.posted_run_block_covers(p_host_id, p_user_id)
      and not exists (
        select 1
          from public.event_attendees a
@@ -218,6 +255,67 @@ $$;
 revoke execute on function private.viewer_blocked_from_posted_run(uuid, uuid) from public;
 grant execute on function private.viewer_blocked_from_posted_run(uuid, uuid)
   to anon, authenticated, service_role;
+
+create or replace function private.viewer_rsvp_refused_by_block(
+  p_event_id       uuid,
+  p_instance_start timestamptz,
+  p_status         text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_status is distinct from 'declined'
+     and exists (
+       select 1
+         from public.events e
+         join public.clubs c on c.id = e.club_id
+        where e.id = p_event_id
+          and c.kind = 'host'
+          and private.posted_run_block_covers(c.owner_id, auth.uid())
+     )
+     and not exists (
+       select 1
+         from public.event_attendees a
+        where a.event_id = p_event_id
+          and a.user_id = auth.uid()
+          and a.instance_start = p_instance_start
+          and a.status in ('going', 'maybe', 'waitlisted')
+     );
+$$;
+
+revoke execute on function private.viewer_rsvp_refused_by_block(uuid, timestamptz, text) from public;
+grant execute on function private.viewer_rsvp_refused_by_block(uuid, timestamptz, text)
+  to anon, authenticated, service_role;
+
+alter policy "users RSVP to visible events" on public.event_attendees
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.events where events.id = event_attendees.event_id)
+    and not private.viewer_rsvp_refused_by_block(event_id, instance_start, status)
+  );
+
+alter policy "users can update their own RSVP" on public.event_attendees
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.events where events.id = event_attendees.event_id)
+    and not private.viewer_rsvp_refused_by_block(event_id, instance_start, status)
+  );
+
+create policy "users read their own RSVPs"
+  on public.event_attendees for select to authenticated
+  using (user_id = (select auth.uid()));
+
+create policy "users read their own results"
+  on public.event_results for select to authenticated
+  using (user_id = (select auth.uid()));
+
+alter table public.events
+  add constraint events_starts_at_floor
+  check (starts_at >= timestamptz '1999-12-31 00:00:00+00' and starts_at < 'infinity')
+  not valid;
 
 alter policy "events readable with their club" on public.events
   using (
