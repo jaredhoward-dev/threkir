@@ -8,8 +8,8 @@
 // one number per guide (decisions § 3395).
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { Plugin } from 'vite';
+import { dirname, join } from 'node:path';
+import type { Plugin, ViteDevServer } from 'vite';
 import { estimateReadingMinutes } from './guides_index.ts';
 
 export const READING_MINUTES_ID = 'virtual:learn-reading-minutes';
@@ -38,6 +38,17 @@ export function learnReadingMinutes(options: { guidesDir: string }): Plugin {
 		name: 'learn-reading-minutes',
 		resolveId(id) {
 			return id === READING_MINUTES_ID ? `\0${id}` : null;
+		},
+		// `addWatchFile` covers the guides there are; one added or removed while
+		// the dev server runs is a new list.
+		configureServer(server: ViteDevServer) {
+			const listChanged = (file: string) => {
+				if (dirname(file) !== guidesDir) return;
+				const module = server.moduleGraph.getModuleById(`\0${READING_MINUTES_ID}`);
+				if (module) server.moduleGraph.invalidateModule(module);
+			};
+			server.watcher.on('add', listChanged);
+			server.watcher.on('unlink', listChanged);
 		},
 		load(id) {
 			if (id !== `\0${READING_MINUTES_ID}`) return null;

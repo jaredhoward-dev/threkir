@@ -39,6 +39,23 @@ test('the module the app imports carries numbers and no guide text', () => {
 	assert.equal(load.call(context, '\0virtual:other'), null);
 });
 
+test('a guide added while the dev server runs is counted', () => {
+	const plugin = learnReadingMinutes({ guidesDir });
+	const handlers: Record<string, (file: string) => void> = {};
+	const invalidated: unknown[] = [];
+	const module = { id: 'minutes' };
+	const server = {
+		watcher: { on: (event: string, run: (file: string) => void) => (handlers[event] = run) },
+		moduleGraph: { getModuleById: () => module, invalidateModule: (m: unknown) => invalidated.push(m) },
+	};
+	(plugin.configureServer as unknown as (s: typeof server) => void)(server);
+	handlers.add(join(here, 'elsewhere.md'));
+	assert.equal(invalidated.length, 0);
+	handlers.add(join(guidesDir, 'new-guide.md'));
+	handlers.unlink(join(guidesDir, 'new-guide.md'));
+	assert.deepEqual(invalidated, [module, module]);
+});
+
 test('the guide index never imports a guide as raw text', () => {
 	const source = readFileSync(join(here, 'guides.ts'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
 	assert.doesNotMatch(source, /\?raw/);
