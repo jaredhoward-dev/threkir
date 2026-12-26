@@ -12,8 +12,10 @@ library;
 
 import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart' show MetadataKeys;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:run_recorder/run_recorder.dart' show GymRunnerStep;
 
+import 'backend_timeout.dart' show kUnfinishedSessionWait;
 import 'gym_prs.dart';
 import 'gym_routine.dart';
 import 'local_gym_store.dart';
@@ -254,6 +256,37 @@ Future<void> refreshOpenGymDraft(
     final there =
         await store.pullOne(api, held.draft.id, mayWrite: mayWrite);
     if (there == null) return;
+  }
+}
+
+/// [refreshOpenGymDraft] before a session is started or resumed. One started,
+/// carried on or finished on another device since the last refresh is not in
+/// the phone's store. Waits [kUnfinishedSessionWait] at most, and not at all
+/// when this phone holds an unfinished session it has yet to send. An answer
+/// after that is dropped (decisions § 3390). Never throws.
+Future<void> askForOpenGymDraft(
+  ApiClient? api,
+  LocalGymStore store, {
+  required String routineId,
+  required GymDraftOffer? Function() offer,
+}) async {
+  final reader = api?.userId;
+  if (api == null || reader == null) return;
+  final held = offer();
+  if (held != null && held.draft.syncState != SyncState.synced) return;
+  var waiting = true;
+  try {
+    await refreshOpenGymDraft(
+      api,
+      store,
+      routineId: routineId,
+      offer: offer,
+      mayWrite: () => waiting && api.userId == reader,
+    ).timeout(kUnfinishedSessionWait);
+  } catch (e) {
+    debugPrint('gym_session_draft: asking for a draft failed: $e');
+  } finally {
+    waiting = false;
   }
 }
 

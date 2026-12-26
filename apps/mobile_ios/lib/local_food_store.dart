@@ -29,7 +29,8 @@ class StoredFood implements SyncEntry {
   /// Columns a pending edit changed, which are all its push may send: the rest
   /// of the row is what this device last read, and may be older than the
   /// server's. Null on an edit kept before this was recorded, which still
-  /// pushes the whole row.
+  /// pushes the whole row. On a pending create, what was changed after the
+  /// create was first sent (decisions § 3396).
   final Set<String>? edited;
   @override
   final SyncState syncState;
@@ -121,10 +122,17 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         lastModifiedAt: entry.lastModifiedAt,
       );
 
+  /// Keeps an edit not yet sent: the account may still hold the entry, and a
+  /// create alone would leave it there and drop the edit.
   @override
   StoredFood asPendingCreate(StoredFood entry) => StoredFood(
         row: entry.row,
         syncState: SyncState.pendingCreate,
+        cleared: entry.cleared,
+        edited: entry.edited ??
+            (entry.syncState == SyncState.pendingUpdate
+                ? entry.row.keys.toSet()
+                : null),
         lastModifiedAt: entry.lastModifiedAt,
       );
 
@@ -250,7 +258,8 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// Patch an existing entry. A null field keeps its value; a `clear` flag
   /// sets its amount to unknown and wins over a value. Preserves
   /// `pendingCreate` if the entry hasn't been pushed yet — the next sync
-  /// replays the full insert with the merged values.
+  /// replays the full insert with the merged values. Decided when this write's
+  /// turn comes, so an edit made as the create leaves knows it was sent.
   Future<void> updateLocal(
     String id, {
     String? itemName,
@@ -270,58 +279,61 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     double? cholesterolMg,
     bool? isPublic,
   }) async {
-    final existing = rowsById[id];
-    if (existing == null) return;
-    final now = DateTime.now().toUtc();
-    final values = <String, dynamic>{
-      'item_name': ?itemName,
-      'meal_slot': ?mealSlot,
-      'calories': ?calories,
-      'protein_g': ?proteinG,
-      'carbs_g': ?carbsG,
-      'fat_g': ?fatG,
-      'fiber_g': ?fiberG,
-      'sugar_g': ?sugarG,
-      'sodium_mg': ?sodiumMg,
-      'saturated_fat_g': ?saturatedFatG,
-      'cholesterol_mg': ?cholesterolMg,
-      'is_public': ?isPublic,
-    };
-    final next = {...existing.row, ...values};
-    final clearing = {
-      if (clearCalories) 'calories',
-      if (clearProteinG) 'protein_g',
-      if (clearCarbsG) 'carbs_g',
-      if (clearFatG) 'fat_g',
-    };
-    for (final column in clearing) {
-      next[column] = null;
-    }
-    next['last_modified_at'] = now.toIso8601String();
-    final stored = StoredFood(
-      row: next,
-      syncState: existing.syncState == SyncState.pendingCreate
-          ? SyncState.pendingCreate
-          : SyncState.pendingUpdate,
-      cleared: {
-        for (final column in {...existing.cleared, ...clearing})
-          if (next[column] == null) column,
-      },
-      edited: switch (existing) {
-        StoredFood(syncState: SyncState.synced) => {
-            ...values.keys,
-            ...clearing,
-          },
-        StoredFood(syncState: SyncState.pendingUpdate, :final edited?) => {
-            ...edited,
-            ...values.keys,
-            ...clearing,
-          },
-        _ => null,
-      },
-      lastModifiedAt: now,
-    );
-    await persist(stored);
+    await changeRow(id, (existing) {
+      if (existing == null) return null;
+      final now = DateTime.now().toUtc();
+      final values = <String, dynamic>{
+        'item_name': ?itemName,
+        'meal_slot': ?mealSlot,
+        'calories': ?calories,
+        'protein_g': ?proteinG,
+        'carbs_g': ?carbsG,
+        'fat_g': ?fatG,
+        'fiber_g': ?fiberG,
+        'sugar_g': ?sugarG,
+        'sodium_mg': ?sodiumMg,
+        'saturated_fat_g': ?saturatedFatG,
+        'cholesterol_mg': ?cholesterolMg,
+        'is_public': ?isPublic,
+      };
+      final next = {...existing.row, ...values};
+      final clearing = {
+        if (clearCalories) 'calories',
+        if (clearProteinG) 'protein_g',
+        if (clearCarbsG) 'carbs_g',
+        if (clearFatG) 'fat_g',
+      };
+      for (final column in clearing) {
+        next[column] = null;
+      }
+      next['last_modified_at'] = now.toIso8601String();
+      return StoredFood(
+        row: next,
+        syncState: existing.syncState == SyncState.pendingCreate
+            ? SyncState.pendingCreate
+            : SyncState.pendingUpdate,
+        cleared: {
+          for (final column in {...existing.cleared, ...clearing})
+            if (next[column] == null) column,
+        },
+        edited: switch (existing) {
+          StoredFood(syncState: SyncState.synced) => {
+              ...values.keys,
+              ...clearing,
+            },
+          StoredFood(syncState: SyncState.pendingUpdate, :final edited?) => {
+              ...edited,
+              ...values.keys,
+              ...clearing,
+            },
+          StoredFood(syncState: SyncState.pendingCreate, :final edited)
+              when !isOnlyHere(id) =>
+            {...?edited, ...values.keys, ...clearing},
+          _ => null,
+        },
+        lastModifiedAt: now,
+      );
+    });
   }
 
   /// Delete an entry. An entry that was never sent (pendingCreate)
@@ -431,26 +443,57 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     notifyListeners();
   }
 
+  /// A create sent before may have landed with its answer lost. An edit made
+  /// here since goes up as one; with none, the entry is left as the account has
+  /// it and this copy takes that version (decisions § 3396).
   @override
-  Future<void> pushCreate(ApiClient api, StoredFood stored) => api.logFood(
-        id: stored.id,
-        startedAt: stored.startedAt ?? DateTime.now().toUtc(),
-        itemName: stored.row['item_name'] as String,
-        mealSlot: stored.row['meal_slot'] as String?,
-        calories: (stored.row['calories'] as num?)?.toDouble(),
-        proteinG: (stored.row['protein_g'] as num?)?.toDouble(),
-        carbsG: (stored.row['carbs_g'] as num?)?.toDouble(),
-        fatG: (stored.row['fat_g'] as num?)?.toDouble(),
-        fiberG: (stored.row['fiber_g'] as num?)?.toDouble(),
-        sugarG: (stored.row['sugar_g'] as num?)?.toDouble(),
-        sodiumMg: (stored.row['sodium_mg'] as num?)?.toDouble(),
-        saturatedFatG: (stored.row['saturated_fat_g'] as num?)?.toDouble(),
-        cholesterolMg: (stored.row['cholesterol_mg'] as num?)?.toDouble(),
-        isEstimate: stored.entry.isEstimate,
-        isPublic: (stored.row['is_public'] as bool?) ?? false,
-        productRef: stored.entry.productRef,
-        lastModifiedAt: stored.lastModifiedAt,
-      );
+  Future<void> pushCreate(ApiClient api, StoredFood stored) async {
+    final landed = await api.logFood(
+      id: stored.id,
+      startedAt: stored.startedAt ?? DateTime.now().toUtc(),
+      itemName: stored.row['item_name'] as String,
+      mealSlot: stored.row['meal_slot'] as String?,
+      calories: (stored.row['calories'] as num?)?.toDouble(),
+      proteinG: (stored.row['protein_g'] as num?)?.toDouble(),
+      carbsG: (stored.row['carbs_g'] as num?)?.toDouble(),
+      fatG: (stored.row['fat_g'] as num?)?.toDouble(),
+      fiberG: (stored.row['fiber_g'] as num?)?.toDouble(),
+      sugarG: (stored.row['sugar_g'] as num?)?.toDouble(),
+      sodiumMg: (stored.row['sodium_mg'] as num?)?.toDouble(),
+      saturatedFatG: (stored.row['saturated_fat_g'] as num?)?.toDouble(),
+      cholesterolMg: (stored.row['cholesterol_mg'] as num?)?.toDouble(),
+      isEstimate: stored.entry.isEstimate,
+      isPublic: (stored.row['is_public'] as bool?) ?? false,
+      productRef: stored.entry.productRef,
+      lastModifiedAt: stored.lastModifiedAt,
+    );
+    final version = landed.lastModifiedAt;
+    if (version.isAtSameMomentAs(stored.lastModifiedAt)) return;
+    // Still the version first made here: an edit kept by an app version that
+    // did not record it.
+    final asMade = parseServerTimestamp(stored.row['created_at']);
+    if (stored.edited != null ||
+        (asMade != null && version.isAtSameMomentAs(asMade))) {
+      return pushUpdate(api, stored);
+    }
+    await changeRow(
+      stored.id,
+      (existing) => identical(existing, stored)
+          ? StoredFood(
+              row: landed.toJson(),
+              syncState: SyncState.synced,
+              lastModifiedAt: version.toUtc(),
+            )
+          : null,
+    );
+  }
+
+  /// The push may have stored the account's version already.
+  @override
+  Future<void> markSynced(StoredFood pushed) async {
+    if (rowsById[pushed.id]?.syncState == SyncState.synced) return;
+    await super.markSynced(pushed);
+  }
 
   @override
   Future<void> pushUpdate(ApiClient api, StoredFood stored) {

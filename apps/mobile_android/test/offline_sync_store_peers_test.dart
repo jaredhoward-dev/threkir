@@ -182,7 +182,11 @@ void main() {
     final drain = first.syncWithServer(api);
     await api.started.future;
 
-    await second.updateLocal('f', itemName: 'Second edit');
+    await second.persist(StoredFood(
+      row: {..._serverRow('f'), 'item_name': 'Second edit'},
+      syncState: SyncState.pendingUpdate,
+      lastModifiedAt: DateTime.now().toUtc(),
+    ));
     api.gate!.complete();
     await drain;
     await first.debugWritesSettled();
@@ -192,6 +196,26 @@ void main() {
     final afterKill = await open();
     expect(nameIn(afterKill, 'f'), 'Second edit');
     expect(afterKill.rowsById['f']!.syncState, SyncState.pendingUpdate);
+  });
+
+  test('an edit made in another open store during a send is taken up by the '
+      'one sending, and sent once', () async {
+    await first.updateLocal('f', itemName: 'First edit');
+    final second = await open();
+    api.gate = Completer<void>();
+    final drain = first.syncWithServer(api);
+    await api.started.future;
+
+    await second.updateLocal('f', itemName: 'Second edit');
+    api.gate!.complete();
+    await drain;
+    expect(nameIn(first, 'f'), 'Second edit');
+    expect(first.rowsById['f']!.syncState, SyncState.pendingUpdate);
+
+    await first.syncWithServer(api);
+    await second.syncWithServer(api);
+    expect(api.calls, ['update:f First edit', 'update:f Second edit']);
+    expect(second.rowsById['f']!.syncState, SyncState.synced);
   });
 
   test('a newer edit in another open store outlives a delete sent meanwhile',
