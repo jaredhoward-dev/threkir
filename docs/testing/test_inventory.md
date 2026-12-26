@@ -3902,7 +3902,7 @@ A whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`
 
 `disconnectIntegration('strava')` posts the `disconnect` action to `strava-import` and deletes no row, a coded refusal throws its reason, a failed teardown throws and is not followed by a delete, and another provider's row is still deleted.
 
-### `apps/mobile_android/test/settings_integrations_strava_disconnect_test.dart` — 8 tests
+### `apps/mobile_android/test/settings_integrations_strava_disconnect_test.dart` — 9 tests
 
 The Strava tile's Disconnect on the phone: what it says when the call succeeds, when the function refuses with a worded reason and when it fails any other way, with the tile left connected on a failure.
 

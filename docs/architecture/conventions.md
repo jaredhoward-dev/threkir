@@ -310,6 +310,12 @@ Rules:
   error branch ordered *before* the empty and not-found branches. A page that
   clears `loading` only on the success path skeletons forever when the read
   rejects; put it in a `finally`.
+- **A Retry shows loading, a background re-read keeps the failure, and neither
+  shows zero or empty.** A failed read leaves its value unread (`undefined`,
+  `null` or `loaded = false`), never `0` or `[]`, with a loading branch ahead of
+  the empty one. Only a press clears the error before the answer arrives; a poll
+  leaves the error and its Retry up until a read succeeds.
+  `read_failure_guards.test.ts` holds this ([decisions § 3362](decisions.md)).
 
 The exception is an **auxiliary** read (see below): something genuinely
 additive, like a suggestion chip or an attached-plan panel, degrades to absent
