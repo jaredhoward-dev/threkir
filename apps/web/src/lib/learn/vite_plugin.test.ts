@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripComments } from '#lib/core/strip_comments';
+import { stripComments } from '../core/strip_comments';
 import { estimateReadingMinutes } from './guides_index';
 import { READING_MINUTES_ID, learnReadingMinutes, readingMinutesBySlug } from './vite_plugin';
 
