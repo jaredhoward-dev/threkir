@@ -172,11 +172,11 @@
 		return true;
 	}
 
-	function onApplyClick(): void {
-		if (!result || result.check.verdict === 'reject') return;
+	function onApplyClick(): void | Promise<void> {
+		if (!result || result.check.verdict === 'reject' || saving) return;
 		if (dayTurned()) return;
 		if (result.check.verdict === 'confirm') confirmHarder = true;
-		else void persist();
+		else return persist();
 	}
 
 	function payload() {
@@ -371,8 +371,8 @@
 					<button
 						type="button"
 						class="btn {reviewer ? 'btn-outline' : 'btn-primary'} btn-sm"
-						onclick={onApplyClick}
-						disabled={saving}
+						onclick={handsFocus(onApplyClick)}
+						aria-disabled={saving}
 						aria-busy={saving}
 					>
 						{reviewer ? m('planChange.applyAnyway') : m('planDetail.aiAdjustApply')}

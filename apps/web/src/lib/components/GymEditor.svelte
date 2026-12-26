@@ -22,6 +22,7 @@
 	import ExerciseCataloguePicker from '#lib/components/ExerciseCataloguePicker.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
+	import { handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { noteModalityData } from '#lib/stores/modality_visibility.svelte.ts';
 
 	interface PrefillSetRow {
@@ -269,6 +270,7 @@
 	}
 
 	async function save() {
+		if (saving) return;
 		const sets = buildSets();
 		if (sets.length === 0) {
 			error = t('gym.editor.needExercise');
@@ -357,7 +359,8 @@
 						class="icon-btn"
 						title={t('gym.editor.removeExercise')}
 						aria-label={t('gym.editor.removeExercise')}
-						onclick={() => removeExercise(ei)}
+						data-remove="exercise"
+						onclick={handsFocusToNext(() => removeExercise(ei), '[data-remove="exercise"]')}
 					>
 						<span class="material-symbols">delete</span>
 					</button>
@@ -455,7 +458,8 @@
 							class="icon-btn set-remove"
 							title={t('gym.editor.removeSet')}
 							aria-label={t('gym.editor.removeSet')}
-							onclick={() => removeSet(ei, si)}
+							data-remove="set-{ei}"
+							onclick={handsFocusToNext(() => removeSet(ei, si), `[data-remove="set-${ei}"]`)}
 						>
 							<span class="material-symbols">close</span>
 						</button>
@@ -493,7 +497,7 @@
 		<button type="button" class="btn btn-secondary" onclick={oncancel} disabled={saving}>
 			{t('gym.editor.cancel')}
 		</button>
-		<button type="button" class="btn btn-primary" onclick={save} disabled={saving}>
+		<button type="button" class="btn btn-primary" onclick={save} aria-disabled={saving}>
 			{t('gym.editor.save')}
 		</button>
 	</div>

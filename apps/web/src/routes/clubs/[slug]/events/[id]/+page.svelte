@@ -156,6 +156,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive, undoStore } from '#lib/stores/undo.svelte.ts';
 	import { hasEventPhotoWindowOpened } from '#lib/social/event_photo_window.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
 	import { groupSessionStepsByRound } from '#lib/social/session_step_rounds.ts';
@@ -719,8 +720,10 @@
 	// page, so the skeleton holds rather than a club layout flashing up.
 	let leavingForRun = false;
 
-	async function load() {
-		loading = true;
+	/// `inPlace` keeps the page up while it reads, so an answer keeps the
+	/// focus that is on its button (decisions § 3424).
+	async function load({ inPlace = false } = {}) {
+		loading = !inPlace;
 		loadError = null;
 		const prevInstance = activeInstance;
 		try {
@@ -865,9 +868,13 @@
 			: [];
 	}
 
+	let attendeesShown = 0;
+	const firstAddedAttendee = () => document.querySelectorAll<HTMLElement>('.attendees .attendee')[attendeesShown];
+
 	async function loadMoreAttendees() {
 		if (!event || !activeInstance || attendeesLoadingMore || !attendeesHasMore || !attendeesNext) return;
 		attendeesLoadingMore = true;
+		attendeesShown = attendees.length;
 		try {
 			const more = await fetchEventAttendees(event.id, activeInstance, {
 				limit: ROSTER_PAGE_SIZE,
@@ -1237,6 +1244,14 @@
 			raceBusy = false;
 		}
 	}
+
+	/// A decided result swaps its button for the opposite one, or for none.
+	const resultRow = (id: string) => [
+		`[data-result="${id}"] .approve`,
+		`[data-result="${id}"] .reject`,
+		`[data-result="${id}"]`,
+		'#event-results-title'
+	];
 
 	async function handleApprove(userId: string, approve: boolean) {
 		if (!event || !activeInstance || resultActionBusy) return;
@@ -1824,6 +1839,9 @@
 		return false;
 	}
 
+	/// The page after a full read: its Retry when that failed, else its title.
+	const LOADED = ['[data-testid="club-event-load-retry"]', '#main-content h1'];
+
 	async function rsvp(status: RsvpStatus) {
 		if (!event || !activeInstance || busy) return;
 		busy = true;
@@ -1844,7 +1862,7 @@
 				courseError = null;
 				await sendAnswer(event.id, activeInstance, status, rsvpCourseId());
 			}
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed');
 		} finally {
@@ -1871,7 +1889,7 @@
 			if (await sendAnswer(event.id, activeInstance, viewerRsvpForActive, id)) {
 				showToast(m('clubEvent.courseChanged'), 'success');
 			} else {
-				await load();
+				await load({ inPlace: true });
 			}
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed');
@@ -2088,7 +2106,7 @@
 		retryingRefundsFor = instanceStart;
 		try {
 			reportOccurrenceRefunds(await cancelPaidEventInstance(event.id, instanceStart, null));
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			showToast(occurrenceCancelError(e), 'error');
 		} finally {
@@ -2268,7 +2286,7 @@
 				<strong>{m('clubEvent.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load} data-testid="club-event-load-retry"
+			<button class="btn btn-outline" onclick={handsFocus(() => load(), LOADED)} data-testid="club-event-load-retry"
 				>{m('clubEvent.retry')}</button
 			>
 		</div>
@@ -2422,7 +2440,7 @@
 						</div>
 						<button
 							class="btn btn-outline"
-							onclick={reloadInstance}
+							onclick={handsFocus(reloadInstance)}
 							data-testid="club-event-instance-retry">{m('clubEvent.retry')}</button
 						>
 					</div>
@@ -2511,7 +2529,7 @@
 							<button
 								type="button"
 								class="btn btn-outline register-cta"
-								onclick={reloadInstance}
+								onclick={handsFocus(reloadInstance, ['[data-testid="register-cta"]', '#main-content h1'])}
 								data-testid="register-unknown-retry"
 							>
 								{m('clubEvent.retry')}
@@ -2608,8 +2626,11 @@
 							<span>{m('clubEvent.yourCourse')}</span>
 							<select
 								value={courseChoice}
-								onchange={(e) => chooseCourse(e.currentTarget.value)}
-								disabled={busy}
+								onchange={(e) => {
+									if (busy) e.currentTarget.value = courseChoice;
+									else void chooseCourse(e.currentTarget.value);
+								}}
+								aria-busy={busy}
 								data-testid="rsvp-course-select"
 								aria-describedby={courseError ? 'rsvp-course-error' : undefined}
 							>
@@ -2638,8 +2659,8 @@
 								: viewerRsvpForActive === 'waitlisted'
 									? rsvpStatusLabel('waitlisted')
 									: m('clubEvent.imIn')}
-							onclick={() => rsvp('going')}
-							disabled={busy}
+							onclick={handsFocus(() => rsvp('going'), LOADED)}
+							aria-disabled={busy}
 						>
 							<span class="material-symbols" aria-hidden="true">
 								{viewerRsvpForActive === 'going'
@@ -2663,8 +2684,8 @@
 							class:active={viewerRsvpForActive === 'maybe'}
 							aria-pressed={viewerRsvpForActive === 'maybe'}
 							aria-label={rsvpStatusLabel('maybe')}
-							onclick={() => rsvp('maybe')}
-							disabled={busy}
+							onclick={handsFocus(() => rsvp('maybe'), LOADED)}
+							aria-disabled={busy}
 						>
 							<span class="material-symbols" aria-hidden="true">help_outline</span>
 							<span class="rsvp-label">{rsvpStatusLabel('maybe')}</span>
@@ -2676,8 +2697,8 @@
 							class:active={viewerRsvpForActive === 'declined'}
 							aria-pressed={viewerRsvpForActive === 'declined'}
 							aria-label={m('clubEvent.cantMakeIt')}
-							onclick={() => rsvp('declined')}
-							disabled={busy}
+							onclick={handsFocus(() => rsvp('declined'), LOADED)}
+							aria-disabled={busy}
 						>
 							<span class="material-symbols" aria-hidden="true">close</span>
 							<span class="rsvp-label">{m('clubEvent.cantMakeIt')}</span>
@@ -2845,7 +2866,7 @@
 									type="button"
 									class="btn btn-primary btn-sm"
 									onclick={() => retryOccurrenceRefunds(row.instanceStart)}
-									disabled={retryingRefundsFor !== null}
+									aria-disabled={retryingRefundsFor !== null}
 									data-testid="occurrence-refunds-retry"
 								>
 									{retryingRefundsFor === row.instanceStart
@@ -3031,10 +3052,10 @@
 
 		<section class="card">
 			<div class="results-head">
-				<h3>{m('clubEvent.resultsTitle', { n: results.length })}</h3>
+				<h3 id="event-results-title">{m('clubEvent.resultsTitle', { n: results.length })}</h3>
 				<div class="results-actions">
 					{#if isEventOrganiser}
-						<button type="button" class="btn-link" onclick={openImport}>{m('clubEvent.importResultsCsv')}</button>
+						<button type="button" class="btn-link" onclick={openImport} id="event-import-results">{m('clubEvent.importResultsCsv')}</button>
 						{#if results.length > 0}
 							<button type="button" class="btn-link" onclick={exportResultsCsv}>{m('clubEvent.downloadResultsCsv')}</button>
 						{/if}
@@ -3064,7 +3085,7 @@
 				{:else}
 				<ol class="results" data-testid="course-board">
 					{#each board.results as r (rowKey(r))}
-						<li class="result" class:me={r.user_id !== null && r.user_id === myUserId} class:pending={!r.organiser_approved}>
+						<li class="result" data-result={r.id} class:me={r.user_id !== null && r.user_id === myUserId} class:pending={!r.organiser_approved}>
 							<span class="rank">{r.organiser_approved ? (r.rank ?? '—') : '…'}</span>
 							<Avatar url={r.avatar_url} name={r.display_name} size="2rem" font="0.85rem" bg="seed" seedHue={hashHue(rowKey(r))} />
 							<div class="res-info">
@@ -3099,13 +3120,13 @@
 								</button>
 							{/if}
 							{#if isRaceDirector && r.user_id !== null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" disabled={resultActionBusy !== null} onclick={() => handleApprove(r.user_id!, true)}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApprove(r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
 							{:else if isRaceDirector && r.user_id !== null && r.organiser_approved && r.user_id !== myUserId}
-								<button type="button" class="btn-link reject" disabled={resultActionBusy !== null} onclick={() => handleApprove(r.user_id!, false)}>{m('clubEvent.unverify')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApprove(r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
 							{:else if isRaceDirector && r.user_id === null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" disabled={resultActionBusy !== null} onclick={() => handleApproveById(r.id, true)}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApproveById(r.id, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
 							{:else if isRaceDirector && r.user_id === null && r.organiser_approved}
-								<button type="button" class="btn-link reject" disabled={resultActionBusy !== null} onclick={() => handleApproveById(r.id, false)}>{m('clubEvent.unverify')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApproveById(r.id, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
 							{/if}
 							{#if isRaceDirector || (isEventOrganiser && r.user_id === null)}
 								<button
@@ -3120,7 +3141,7 @@
 								{#if myClaims.get(r.id) === 'pending'}
 									<span class="claim-pending">{m('clubEvent.claimPending')}</span>
 								{:else}
-									<button type="button" class="btn-link claim" disabled={resultActionBusy !== null} onclick={() => claimResult(r.id)}>{m('clubEvent.thisIsMe')}</button>
+									<button type="button" class="btn-link claim" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => claimResult(r.id), resultRow(r.id))}>{m('clubEvent.thisIsMe')}</button>
 								{/if}
 							{/if}
 						</li>
@@ -3159,7 +3180,7 @@
 						<button type="button" class="btn btn-primary-sm" onclick={saveEditResult} disabled={editBusy} data-testid="edit-result-save">
 							{editBusy ? m('clubEvent.submitting') : m('clubEvent.editResultSave')}
 						</button>
-						<button type="button" class="btn-link" onclick={() => (editingResult = null)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => (editingResult = null), `[data-result="${editingResult.id}"] .edit-result`)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -3175,8 +3196,8 @@
 									<strong>{c.claimant_name ?? m('clubEvent.runnerFallback')}</strong> {m('clubEvent.claimsBib', { bib: c.bib ?? '—' })}
 									{#if c.finisher_name}<span class="muted">({c.finisher_name})</span>{/if}
 								</span>
-								<button type="button" class="btn-link approve" disabled={resultActionBusy !== null} onclick={() => decideClaim(c.id, true)}>{m('clubEvent.approve')}</button>
-								<button type="button" class="btn-link reject" disabled={resultActionBusy !== null} onclick={() => decideClaim(c.id, false)}>{m('clubEvent.reject')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null} onclick={handsFocusToNext(() => decideClaim(c.id, true), '.claims-queue .approve', '#event-results-title')}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null} onclick={handsFocusToNext(() => decideClaim(c.id, false), '.claims-queue .reject', '#event-results-title')}>{m('clubEvent.reject')}</button>
 							</li>
 						{/each}
 					</ul>
@@ -3261,7 +3282,7 @@
 								? m('clubEvent.importing')
 								: m('clubEvent.importButton', { n: importPreview.length })}
 						</button>
-						<button type="button" class="btn-link" onclick={closeImport} disabled={importBusy}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(closeImport, '#event-import-results')} disabled={importBusy}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -3353,7 +3374,7 @@
 
 		<section class="card" data-testid="event-photos">
 			<div class="results-head">
-				<h3>{m('clubEvent.photosTitle', { n: eventPhotos.filter((p) => !p.hidden_at).length })}</h3>
+				<h3 id="event-photos-title">{m('clubEvent.photosTitle', { n: eventPhotos.filter((p) => !p.hidden_at).length })}</h3>
 				<div class="photo-actions">
 					{#if stewardCanPost}
 						<button
@@ -3429,7 +3450,7 @@
 			{#if eventPhotosError}
 				<p class="error" role="alert" data-testid="event-photos-error">
 					{m('clubEvent.photosLoadFailed', { error: eventPhotosError })}
-					<button type="button" class="btn-link" onclick={reloadEventPhotos}>{m('clubEvent.retry')}</button>
+					<button type="button" class="btn-link" onclick={handsFocus(reloadEventPhotos, '#event-photos-title')}>{m('clubEvent.retry')}</button>
 				</p>
 			{:else if eventPhotos.length === 0}
 				<p class="muted">
@@ -3552,7 +3573,7 @@
 				</div>
 				{#if attendeesHasMore}
 					<div class="load-more">
-						<button class="btn btn-outline" onclick={loadMoreAttendees} disabled={attendeesLoadingMore}>
+						<button class="btn btn-outline" onclick={handsFocus(loadMoreAttendees, firstAddedAttendee)} aria-disabled={attendeesLoadingMore}>
 							{attendeesLoadingMore ? m('profile.loadingShort') : m('profile.loadMore')}
 						</button>
 					</div>
@@ -4392,10 +4413,11 @@
 		cursor: pointer;
 		transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 	}
-	.rsvp-opt:hover:not(:disabled) {
+	.rsvp-opt:hover:not([aria-disabled='true']) {
 		background: var(--color-bg-secondary);
 	}
-	.rsvp-opt:disabled {
+	.course-pick select[aria-busy='true'],
+	.rsvp-opt[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: not-allowed;
 	}

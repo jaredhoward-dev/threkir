@@ -161,7 +161,8 @@
 				type="button"
 				class="btn btn-primary"
 				onclick={submit}
-				disabled={busy || !clubId}
+				disabled={!clubId}
+				aria-disabled={busy}
 				data-testid="organiser-dispute-submit"
 			>{busy ? m('reportDialog.submitting') : m('reportDialog.submit')}</button>
 		</div>

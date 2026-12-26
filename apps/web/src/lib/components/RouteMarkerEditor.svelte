@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
@@ -109,6 +110,7 @@
 	let distanceClamped = $state(false);
 	let formOpen = $state(false);
 	let saving = $state(false);
+	let form = $state<HTMLFormElement>();
 
 
 	const METRES_PER_MILE = 1609.344;
@@ -354,6 +356,8 @@
 	}
 
 	function closeForm() {
+		const id = editingId;
+		void handsFocusOnLeave([form], [`[data-marker="${id}"]`, '.markers-head button']);
 		formOpen = false;
 		placing = false;
 		resetDraft();
@@ -568,7 +572,7 @@
 	<div class="markers-head">
 		<h3 id="markers-heading">{m('routeMarker.heading')}</h3>
 		{#if auth.loggedIn && !formOpen && !reversed}
-			<button type="button" class="btn btn-sm btn-outline" onclick={openAdd}>
+			<button type="button" class="btn btn-sm btn-outline" onclick={handsFocus(openAdd, '.marker-form input')}>
 				<span class="material-symbols">add_location_alt</span>
 				{m('routeMarker.add')}
 			</button>
@@ -585,7 +589,7 @@
 	{#if loadFailed}
 		<p class="markers-load-error" role="alert" data-testid="markers-load-error">
 			{m('routeMarker.loadFailed')}
-			<button type="button" class="btn btn-outline btn-sm" onclick={() => void reload()}>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(reload, ['[data-testid="markers-load-error"] button', '#markers-heading'])}>
 				{m('routeDetail.retry')}
 			</button>
 		</p>
@@ -638,7 +642,8 @@
 								class="icon-btn"
 								title={m('routeMarker.edit')}
 								aria-label={m('routeMarker.edit')}
-								onclick={() => openEdit(mk)}
+								data-marker={mk.id}
+								onclick={handsFocus(() => openEdit(mk), '.marker-form input')}
 							>
 								<span class="material-symbols">edit</span>
 							</button>
@@ -659,7 +664,7 @@
 	{/if}
 
 	{#if formOpen}
-		<form class="editor-form marker-form" onsubmit={(e) => (e.preventDefault(), save())}>
+		<form class="editor-form marker-form" bind:this={form} onsubmit={(e) => (e.preventDefault(), save())}>
 			<p class="marker-hint">
 				<span class="material-symbols" aria-hidden="true">
 					{draftLat == null ? 'ads_click' : 'open_with'}

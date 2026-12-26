@@ -61,6 +61,7 @@
 	const coachOn = coachEnabled();
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusOnLeave, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import {
 		officialDistanceInputValue,
@@ -458,7 +459,7 @@
 	}
 
 	async function addTag() {
-		if (!route) return;
+		if (!route || tagsSaving) return;
 		const next = tagDraft.trim().toLowerCase();
 		if (!next) return;
 		const current = distinctTags(route.tags);
@@ -502,6 +503,7 @@
 		route ? routeDisplayDistanceM(route.distance_m, route.official_distance_m) : 0,
 	);
 	let detailsSaving = $state(false);
+	let detailsForm = $state<HTMLFormElement>();
 	let detailsError = $state<string | null>(null);
 
 	function startEditDetails() {
@@ -511,6 +513,11 @@
 		officialDraft = officialDistanceInputValue(route.official_distance_m, unitM);
 		detailsError = null;
 		editingDetails = true;
+	}
+
+	function closeDetails() {
+		void handsFocusOnLeave([detailsForm], '[data-testid="route-edit-details"]');
+		editingDetails = false;
 	}
 
 	async function saveDetails() {
@@ -544,7 +551,7 @@
 					}
 				: details;
 		if (result.kind === 'unchanged') {
-			editingDetails = false;
+			closeDetails();
 			return;
 		}
 		if (result.kind === 'nameRequired') {
@@ -564,7 +571,7 @@
 			if (result.patch.official_distance_m !== undefined) {
 				route.official_distance_m = result.patch.official_distance_m;
 			}
-			editingDetails = false;
+			closeDetails();
 			showToast(m('routeDetail.detailsSaved'), 'success');
 		} catch (e) {
 			showToast(
@@ -981,7 +988,7 @@
 		<div class="not-found" role="alert" data-testid="route-load-error">
 			<h1>{m('routeDetail.loadFailedTitle')}</h1>
 			<p>{m('routeDetail.loadFailedBody')}</p>
-			<button type="button" class="btn btn-primary" onclick={() => void loadRoute()}>
+			<button type="button" class="btn btn-primary" onclick={handsFocus(loadRoute, ['[data-testid="route-load-error"] button', '#main-content h1'])}>
 				{m('routeDetail.retry')}
 			</button>
 		</div>
@@ -1095,6 +1102,7 @@
 					</div>
 					{#if editingDetails}
 						<form
+							bind:this={detailsForm}
 							class="details-form"
 							data-testid="route-details-form"
 							onsubmit={(e) => {
@@ -1108,7 +1116,7 @@
 								type="text"
 								bind:value={nameDraft}
 								maxlength={lengthLimit('routes.name')}
-								disabled={detailsSaving}
+								readonly={detailsSaving}
 								required
 							/>
 							<label for="route-description-input">{m('routeDetail.descriptionLabel')}</label>
@@ -1117,7 +1125,7 @@
 								rows="4"
 								bind:value={descriptionDraft}
 								maxlength={lengthLimit('routes.description')}
-								disabled={detailsSaving}
+								readonly={detailsSaving}
 							></textarea>
 							<label for="route-official-distance-input">
 								{m('routeDetail.officialDistanceLabel', { unit: getUnit() })}
@@ -1128,7 +1136,7 @@
 								inputmode="decimal"
 								autocomplete="off"
 								bind:value={officialDraft}
-								disabled={detailsSaving}
+								readonly={detailsSaving}
 								aria-describedby="route-official-distance-hint"
 								data-testid="route-official-distance-input"
 							/>
@@ -1146,11 +1154,11 @@
 									type="button"
 									class="btn btn-outline btn-sm"
 									disabled={detailsSaving}
-									onclick={() => (editingDetails = false)}
+									onclick={closeDetails}
 								>
 									{m('routeDetail.cancel')}
 								</button>
-								<button type="submit" class="btn btn-primary btn-sm" disabled={detailsSaving}>
+								<button type="submit" class="btn btn-primary btn-sm" aria-disabled={detailsSaving}>
 									{detailsSaving ? m('routeDetail.saving') : m('routeDetail.save')}
 								</button>
 							</div>
@@ -1196,7 +1204,7 @@
 								<span class="tag-chip">
 									{t}
 									{#if isOwner}
-										<button type="button" class="tag-x" aria-label={m('routeDetail.removeTag', { tag: t })} onclick={() => removeTag(t)} disabled={tagsSaving}>×</button>
+										<button type="button" class="tag-x" aria-label={m('routeDetail.removeTag', { tag: t })} onclick={handsFocusToNext(() => removeTag(t), '.tag-x', '.tag-add input')} aria-disabled={tagsSaving}>×</button>
 									{/if}
 								</span>
 							{/each}
@@ -1208,7 +1216,7 @@
 										placeholder={m('routeDetail.addTagPlaceholder')}
 										aria-label={m('routeDetail.addTagPlaceholder')}
 										maxlength="24"
-										disabled={tagsSaving}
+										readonly={tagsSaving}
 									/>
 								</form>
 							{/if}
@@ -1542,8 +1550,8 @@
 						<button
 							type="button"
 							class="btn btn-outline"
-							onclick={retryLine}
-							disabled={lineRetrying}
+							onclick={handsFocus(retryLine, '.map-panel [role="region"]')}
+							aria-disabled={lineRetrying}
 						>{m('routeDetail.retry')}</button>
 					</div>
 				{:else}

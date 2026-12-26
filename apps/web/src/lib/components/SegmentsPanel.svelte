@@ -19,6 +19,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { distanceInPreferred } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import HeadToHeadDialog from './HeadToHeadDialog.svelte';
@@ -291,7 +292,7 @@
 				<strong>{t('routesPage.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline btn-sm" onclick={load}>{t('routesPage.retry')}</button>
+			<button class="btn btn-outline btn-sm segments-retry" onclick={handsFocus(load, ['.segments-retry', '.seg-row'])}>{t('routesPage.retry')}</button>
 		</div>
 	{:else if segments.length === 0}
 		<p class="muted">{t('segments.empty')}</p>
@@ -343,11 +344,11 @@
 									<button
 										class="clear-btn"
 										type="button"
-										onclick={() => {
+										onclick={handsFocus(() => {
 											genderFilter = null;
 											ageFilter = null;
 											clubOnly = false;
-										}}
+										}, '.tier-filters select')}
 										title={t('segments.clearFilters')}
 									>
 										{t('segments.reset')}
@@ -363,7 +364,7 @@
 									</div>
 									<button
 										class="btn btn-outline btn-sm"
-										onclick={() => refreshLeaderboard(seg.id)}
+										onclick={handsFocus(() => refreshLeaderboard(seg.id), ['.leaderboard .error-banner button', '.tier-filters select'])}
 									>
 										{t('routesPage.retry')}
 									</button>

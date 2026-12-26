@@ -143,6 +143,7 @@
 	import { fmtCompactDistance, fmtKm, fmtPace } from '#lib/format/units.svelte.ts';
 	import { fmtOverrun } from '#lib/format/overrun.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -631,10 +632,10 @@
 			);
 			showToast(m('planDetail.replanApplied', { n: changes.length }));
 			taperPreview = null;
-			await load();
+			await load({ inPlace: true });
 		} catch (e) {
 			showToast(m('planDetail.bulkFailed', { error: errorCopy(e, m, 'planDetail.bulkFailed') }), 'error');
-			await load();
+			await load({ inPlace: true });
 		} finally {
 			bulkBusy = false;
 		}
@@ -1118,7 +1119,7 @@
 			replanPreview = null;
 			makeUpAnswers = null;
 			adaptiveInfo = null;
-			await load();
+			await load({ inPlace: true });
 		} catch (e) {
 			showToast(
 				answers
@@ -1126,7 +1127,7 @@
 					: m('planDetail.bulkFailed', { error: errorCopy(e, m, 'planDetail.bulkFailed') }),
 				'error'
 			);
-			await load();
+			await load({ inPlace: true });
 		} finally {
 			bulkBusy = false;
 		}
@@ -1803,7 +1804,7 @@
 				<strong>{m('plansPage.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={() => load()}>{m('plansPage.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(() => load(), ['.page > .error-banner button', '#main-content h1'])}>{m('plansPage.retry')}</button>
 		</div>
 	</div>
 {:else if !plan}
@@ -2089,7 +2090,7 @@
 					<button type="button" class="btn btn-secondary btn-sm" onclick={dismissReplan} disabled={bulkBusy}>
 						{m('planDetail.replanCancel')}
 					</button>
-					<button type="button" class="btn btn-primary btn-sm" onclick={applyReplan} disabled={bulkBusy}>
+					<button type="button" class="btn btn-primary btn-sm" onclick={handsFocus(applyReplan, () => adjustButton)} aria-disabled={bulkBusy}>
 						{m('planDetail.replanApply')}
 					</button>
 				</div>
@@ -2118,7 +2119,7 @@
 					<button type="button" class="btn btn-secondary btn-sm" onclick={dismissRaceTaper} disabled={bulkBusy}>
 						{m('planDetail.replanCancel')}
 					</button>
-					<button type="button" class="btn btn-primary btn-sm" onclick={applyRaceTaper} disabled={bulkBusy}>
+					<button type="button" class="btn btn-primary btn-sm" onclick={handsFocus(applyRaceTaper, () => adjustButton)} aria-disabled={bulkBusy}>
 						{m('planDetail.replanApply')}
 					</button>
 				</div>
@@ -2739,7 +2740,7 @@
 							min={shiftIsoDate(today, 1)}
 							aria-label={m('planDetail.raceDateAria')}
 							data-testid="race-date-input"
-							disabled={bulkBusy}
+							readonly={bulkBusy}
 						/>
 						<button
 							type="button"
@@ -2923,7 +2924,7 @@
 					value={restartStart}
 					min={today}
 					onchange={onRestartStartChange}
-					disabled={restartBusy}
+					readonly={restartBusy}
 				/>
 			</label>
 			{#if restartValid && restartEnd}
@@ -2953,7 +2954,8 @@
 					class="btn btn-danger"
 					data-testid="restart-confirm"
 					onclick={doRestartPlan}
-					disabled={restartBusy || !restartValid}
+					disabled={!restartValid}
+					aria-disabled={restartBusy}
 				>
 					{m('planDetail.restartPlan')}
 				</button>

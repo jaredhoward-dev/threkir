@@ -208,11 +208,11 @@
 		return true;
 	}
 
-	function onApplyClick(): void {
+	function onApplyClick(): void | Promise<void> {
 		if (!shown || shown.verdict === 'reject' || saving) return;
 		if (dayTurned()) return;
 		if (shown.verdict === 'confirm') confirmHarder = true;
-		else void persist();
+		else return persist();
 	}
 
 	async function persist(): Promise<void> {
@@ -249,6 +249,7 @@
 	}
 
 	function discard(): void {
+		if (saving) return;
 		edits = null;
 		phase = 'discarded';
 	}
@@ -384,15 +385,15 @@
 			<p class="note" data-testid="coach-plan-edit-coach-hint">{m('planChange.coachAssignedHint')}</p>
 		{/if}
 		<div class="actions">
-			<button type="button" class="btn btn-secondary btn-sm" onclick={discard} disabled={saving}>
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(discard, () => card)} aria-disabled={saving}>
 				{m('coachChat.planEditDiscard')}
 			</button>
 			{#if shown.verdict !== 'reject'}
 				<button
 					type="button"
 					class="btn {reviewer ? 'btn-outline' : 'btn-primary'} btn-sm"
-					onclick={onApplyClick}
-					disabled={saving}
+					onclick={handsFocus(onApplyClick, () => card)}
+					aria-disabled={saving}
 					aria-busy={saving}
 				>
 					{reviewer ? m('planChange.applyAnyway') : m('coachChat.planEditApply')}

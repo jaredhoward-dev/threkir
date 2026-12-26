@@ -253,7 +253,7 @@
 		</label>
 		<div class="form-actions">
 			<button type="button" class="btn btn-secondary" onclick={() => (showEditor = false)}>{m('checkpoint.cancel')}</button>
-			<button type="submit" class="btn btn-primary" disabled={busy || !fName.trim()} data-testid="checkpoint-save">{m('checkpoint.save')}</button>
+			<button type="submit" class="btn btn-primary" disabled={!fName.trim()} aria-disabled={busy} data-testid="checkpoint-save">{m('checkpoint.save')}</button>
 		</div>
 	</form>
 </Modal>

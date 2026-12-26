@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { fetchClublessGroupRunsEnabled, fetchHappeningNear, type HappeningNearRow } from '#lib/core/data.ts';
 	import { isNearYouHostRun, nearYouHref, pickNearYouRows, type NearYouKind } from '#lib/explore/near_you.ts';
 	import { NEAR_YOU_KIND_ICON, nearYouMetaLine } from '#lib/explore/near_you_text.ts';
@@ -38,6 +39,7 @@
 	let placeError = $state('');
 	let looking = $state(false);
 	let placeInput = $state<HTMLInputElement | null>(null);
+	let placeForm = $state<HTMLFormElement>();
 
 	const shown = $derived(pickNearYouRows(rows));
 	const placeLine = $derived(
@@ -67,11 +69,16 @@
 		}
 	}
 
+	function closeTyping() {
+		void handsFocusOnLeave([placeForm], ['[data-testid="near-you-change"]', '[data-testid="near-you-type-place"]']);
+		typing = false;
+	}
+
 	function lookAt(at: { lat: number; lng: number }, from: PlaceSource, name = '') {
 		center = at;
 		source = from;
 		placeName = name;
-		typing = false;
+		closeTyping();
 		placeError = '';
 		void load();
 	}
@@ -182,7 +189,7 @@
 	{/if}
 
 	{#if typing}
-		<form class="near-you-form" onsubmit={submitPlace} data-testid="near-you-place-form">
+		<form class="near-you-form" bind:this={placeForm} onsubmit={submitPlace} data-testid="near-you-place-form">
 			<AppSearchField
 				bind:value={typed}
 				bind:input={placeInput}
@@ -205,7 +212,7 @@
 						{m('nearYou.useLocation')}
 					</button>
 				{/if}
-				<button type="button" class="btn btn-outline" onclick={() => (typing = false)}>
+				<button type="button" class="btn btn-outline" onclick={closeTyping}>
 					{m('nearYou.placeCancel')}
 				</button>
 			</div>
@@ -226,7 +233,7 @@
 		<div class="near-you-error" role="alert" data-testid="near-you-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<span>{m('nearYou.error')}</span>
-			<button type="button" class="btn btn-outline" onclick={load} data-testid="near-you-retry">
+			<button type="button" class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="near-you-retry"]', '#near-you-heading'])} data-testid="near-you-retry">
 				{m('dash.retry')}
 			</button>
 		</div>

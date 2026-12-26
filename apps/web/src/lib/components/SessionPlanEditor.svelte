@@ -20,6 +20,7 @@
 		type SessionPlanInput as ExpandInput
 	} from '#lib/social/session_steps.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { sessionAmount, sessionBlockMeta } from '#lib/social/session_step_label.ts';
 	import {
 		MAX_SESSION_REPEAT_REST_S,
@@ -263,6 +264,13 @@
 			.join(' · ')
 	);
 
+	/// The row that took a removed one's place, or the last when it was last.
+	const rowAt = (testid: string, at: number, none: string) => () => {
+		const rows = document.querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`);
+		return rows[Math.min(at, rows.length - 1)] ?? document.querySelector<HTMLElement>(none);
+	};
+	const shownAt = (index: number) => groups.flatMap((g) => g.rows).findIndex((row) => row.index === index);
+
 	function toggleOpen(id: string) {
 		open = open === id ? null : id;
 	}
@@ -350,7 +358,11 @@
 		items = moveTarget(index, by) ?? items;
 	}
 
+	/// The buttons a save, a conflict and its answers swap between.
+	const SAVE_ROW = ['[data-testid="session-load-latest"]', '[data-testid="session-save"]'];
+
 	async function keepMine() {
+		if (saving) return;
 		if (conflict?.kind !== 'changed') return;
 		baseUpdatedAt = conflict.updatedAt;
 		await save();
@@ -389,6 +401,7 @@
 	}
 
 	async function save() {
+		if (saving) return;
 		const trimmedTitle = title.trim();
 		if (!trimmedTitle) {
 			showToast(t('session.titleRequired'), 'error');
@@ -677,7 +690,7 @@
 						<span class="field-hint" id="{uid}-rest-hint">{t('session.restHint')}</span>
 					</div>
 					<div class="panel-foot">
-						<button type="button" class="text-danger" onclick={() => removeBlock(bi)}>
+						<button type="button" class="text-danger" onclick={handsFocus(() => removeBlock(bi), rowAt('session-edit-block', bi, '.add-block'))}>
 							{t('session.removeBlock')}
 						</button>
 					</div>
@@ -896,7 +909,7 @@
 								>
 									<span class="material-symbols" aria-hidden="true">content_copy</span>
 								</button>
-								<button type="button" class="text-danger" onclick={() => removeItem(index)}>
+								<button type="button" class="text-danger" onclick={handsFocus(() => removeItem(index), rowAt('session-movement-row', shownAt(index), '.add-movement'))}>
 									{t('session.removeItem')}
 								</button>
 							</div>
@@ -933,8 +946,8 @@
 				<button
 					type="button"
 					class="btn btn-outline"
-					onclick={loadLatest}
-					disabled={saving}
+					onclick={handsFocus(loadLatest, SAVE_ROW)}
+					aria-disabled={saving}
 					data-testid="session-load-latest"
 				>
 					{t('session.loadLatest')}
@@ -942,14 +955,14 @@
 				<button
 					type="button"
 					class="btn btn-primary"
-					onclick={keepMine}
-					disabled={saving}
+					onclick={handsFocus(keepMine, SAVE_ROW)}
+					aria-disabled={saving}
 					data-testid="session-keep-mine"
 				>
 					{t('session.keepMine')}
 				</button>
 			{:else}
-				<button type="button" class="btn btn-primary" onclick={save} disabled={saving}>
+				<button type="button" class="btn btn-primary" onclick={handsFocus(save, SAVE_ROW)} aria-disabled={saving} data-testid="session-save">
 					{conflict ? t('session.saveAsNew') : t('session.save')}
 				</button>
 			{/if}

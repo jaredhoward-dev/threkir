@@ -59,6 +59,7 @@
 	import { paceSecPerKmHundredths, paceSecPerUnit } from '#lib/format/pace_format.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { Route, RecurrenceFreq, Weekday, EventCategory, RefundPolicy, Event as ClubEvent } from '#lib/types.ts';
 	import type { RouteListItem } from '#lib/routes/route_list_columns.ts';
@@ -968,7 +969,7 @@
 			{#if routesLoadFailed}
 				<div class="routes-error" role="alert" data-testid="event-routes-load-error">
 					<span>{m('eventEditor.routesLoadFailed')}</span>
-					<button class="btn-secondary btn-sm" type="button" onclick={retryPickerRoutes} disabled={routesRetrying}>
+					<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(retryPickerRoutes, '[data-testid="event-route-select"]')} aria-disabled={routesRetrying}>
 						{m('eventEditor.routesRetry')}
 					</button>
 				</div>
@@ -1052,7 +1053,7 @@
 									type="button"
 									class="course-icon"
 									aria-label={m('eventEditor.removeCourse', { name: c.name || m('eventEditor.courseDefaultName') })}
-									onclick={() => removeCourse(i)}
+									onclick={handsFocusToNext(() => removeCourse(i), '[data-testid="event-remove-course"]', '[data-testid="event-add-course"]')}
 									data-testid="event-remove-course"
 								>
 									<span class="material-symbols" aria-hidden="true">delete</span>
@@ -1322,7 +1323,7 @@
 		{#if oncancel}
 			<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>{m('eventEditor.cancel')}</button>
 		{/if}
-		<button type="submit" class="btn btn-primary" disabled={!title.trim() || busy}>
+		<button type="submit" class="btn btn-primary" disabled={!title.trim()} aria-disabled={busy}>
 			{#if existing}
 				{busy ? m('eventEditor.saving') : m('eventEditor.saveChanges')}
 			{:else}
@@ -1340,7 +1341,7 @@
 	danger
 	onconfirm={() => {
 		showCategoryWarn = false;
-		void persist();
+		return persist();
 	}}
 	oncancel={() => (showCategoryWarn = false)}
 />

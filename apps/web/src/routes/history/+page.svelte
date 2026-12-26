@@ -19,6 +19,7 @@
 	import { goto } from '$app/navigation';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -160,7 +161,7 @@
 		activitiesLoaded = false;
 		const gen = ++fetchGen;
 		const token = listToken('history');
-		fetchActivitiesWithError(200)
+		return fetchActivitiesWithError(200)
 			.then((res) => {
 				if (gen !== fetchGen) return;
 				if (res.error) loadError = errorCopy(res.error, m, 'history: loadError');
@@ -436,7 +437,7 @@
 						type="button"
 						class="btn btn-primary"
 						data-testid="history-load-error-retry"
-						onclick={() => loadActivities()}
+						onclick={handsFocus(loadActivities, ['[data-testid="history-load-error-retry"]', '#main-content h1'])}
 					>
 						{m('history.retry')}
 					</button>
