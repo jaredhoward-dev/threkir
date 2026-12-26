@@ -64,6 +64,11 @@ export type ShownFoodRow = Omit<FoodLogRow, 'item_name'> & { item_name: string |
 export const FOOD_NAME_WITHHELD_NOTE =
   'A food name that is null mentions heart rate, so it is not shown. The runner sees it in Threkir.';
 
+/// After a delete that kept nothing in Recently deleted: the database holds the
+/// name for a day, and the undo cannot send it.
+export const FOOD_UNDO_ONE_DAY_NOTE =
+  'Because the name is not shown, "undo" works only within a day of the delete.';
+
 export interface FoodMacros {
   calories: number;
   proteinG: number;

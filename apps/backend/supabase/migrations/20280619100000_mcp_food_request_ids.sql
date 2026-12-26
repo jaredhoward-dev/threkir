@@ -16,7 +16,8 @@
 --      a name the runner typed, so such a name could still reach the app. Both
 --      now answer through the rule list_food_log follows. The undo of a delete
 --      then has no name to send, so mcp_log_food reads it from the kept delete
---      or the trash.
+--      or the trash, and says it is too late once neither has it. An update
+--      gives no entry such a name and replaces none, so its undo always works.
 --
 -- Lock (docs/backend/migration_locks.md): one new, empty table and its index,
 -- and functions. The withdrawal trigger on user_profiles is not touched, only
@@ -134,6 +135,7 @@ declare
   v_undone uuid;
   v_product text;
   v_kept_name text;
+  v_too_late boolean := false;
 begin
   perform private.mcp_food_write_gate();
 
@@ -166,9 +168,11 @@ begin
 
   -- A delete's undo leaves out a name that mentions heart rate, since its reply
   -- could not show it, and the entry gets it back from what the delete kept.
+  -- The function code deployed before this migration sends that missing name as
+  -- the text "null".
   if v_request ~ '^undo-[0-9a-f]{32}$' and jsonb_array_length(v_entries) = 1
      and jsonb_typeof(v_entries -> 0) = 'object'
-     and coalesce(jsonb_typeof(v_entries #> '{0,item_name}'), 'null') = 'null' then
+     and coalesce(v_entries #>> '{0,item_name}', 'null') = 'null' then
     v_undone := substr(v_request, 6)::uuid;
     select coalesce(
              (select d.entry ->> 'item_name' from private.mcp_food_deletions d
@@ -177,9 +181,10 @@ begin
              (select t.content #>> '{food_log,0,item_name}' from public.deleted_items t
                where t.user_id = v_uid and t.item_kind = 'food' and t.item_id = v_undone))
       into v_kept_name;
-    if v_kept_name is not null then
-      v_entries := jsonb_set(v_entries, '{0,item_name}', to_jsonb(v_kept_name));
-    end if;
+    -- Too late is said below, once the meal is known not to be back already;
+    -- until then the entry is checked under a stand-in name.
+    v_too_late := v_kept_name is null;
+    v_entries := jsonb_set(v_entries, '{0,item_name}', to_jsonb(coalesce(v_kept_name, 'too late')));
   end if;
 
   -- Every entry is checked before any is written, so a bad fifth entry
@@ -203,6 +208,10 @@ begin
        where f.user_id = v_uid and f.id in (select private.food_undo_chain(v_uid, v_undone));
     if found then
       return;
+    end if;
+    if v_too_late then
+      raise exception 'it is too late to undo this delete, because Threkir no longer keeps the entry''s name. Ask the runner what the food was and log it with a new request_id'
+        using errcode = 'MCPV1';
     end if;
     -- The undo's arguments carry no product, so the copy takes the deleted
     -- entry's, while it is still the same food.
@@ -501,6 +510,11 @@ begin
     perform private.mcp_food_time_in_window(v_at);
   end if;
   v_row := private.mcp_food_entry(private.mcp_food_row(v_old) || v_changes, 'the entry', null, v_changes ?| c_amounts);
+  -- Nor into such a name: the undo would be refused above.
+  if v_changes ? 'item_name' and private.mcp_mentions_heart_rate(v_row ->> 'item_name') then
+    raise exception 'Threkir reads that name as mentioning heart rate, so a connected app cannot give it to an entry; pick another name for the food'
+      using errcode = 'MCPV1';
+  end if;
 
   update public.food_log f set
     item_name = v_row ->> 'item_name',

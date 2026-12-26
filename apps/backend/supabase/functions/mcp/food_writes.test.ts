@@ -12,7 +12,7 @@ import {
   shownFoodRow,
   writeEntryOf,
 } from './food_writes.ts';
-import { FOOD_NAME_WITHHELD_NOTE, type FoodLogRow, type ShownFoodRow } from './nutrition.ts';
+import { FOOD_NAME_WITHHELD_NOTE, FOOD_UNDO_ONE_DAY_NOTE, type FoodLogRow, type ShownFoodRow } from './nutrition.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
@@ -78,6 +78,7 @@ interface Opts {
   repeated?: boolean;
   logged?: ShownFoodRow[];
   nameHeldBack?: boolean;
+  restorableUntil?: string;
 }
 
 function setup(o: Opts = {}) {
@@ -103,7 +104,7 @@ function setup(o: Opts = {}) {
     },
     deleteFoodEntry: (token, entryId) => {
       calls.push({ dep: 'delete', token, args: [entryId] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: held(COFFEE), repeated: o.repeated ?? false, restorable_until: null });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: held(COFFEE), repeated: o.repeated ?? false, restorable_until: o.restorableUntil ?? null });
     },
   };
   const deps = testDeps({
@@ -397,8 +398,10 @@ Deno.test('a changed or deleted entry whose name is held back comes back without
   assert(!back.result?.isError && !back.error, 'the undo passes update_food_entry\'s own schema');
   const gone = (await call(handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result;
   assertEquals(gone.structuredContent.deleted.item_name, null);
-  assertEquals(gone.structuredContent.names_note, FOOD_NAME_WITHHELD_NOTE);
-  assertStringIncludes(gone.content[0].text, FOOD_NAME_WITHHELD_NOTE);
+  assertEquals(gone.structuredContent.names_note, `${FOOD_NAME_WITHHELD_NOTE} ${FOOD_UNDO_ONE_DAY_NOTE}`);
+  assertStringIncludes(gone.content[0].text, FOOD_UNDO_ONE_DAY_NOTE);
+  const kept = (await call(setup({ nameHeldBack: true, restorableUntil: '2027-01-15T12:00:00Z' }).handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result;
+  assertEquals(kept.structuredContent.names_note, FOOD_NAME_WITHHELD_NOTE, 'the trash keeps the name past the day');
   assert(!('item_name' in gone.structuredContent.undo.entries[0]));
   const again = await call(handler, gone.structuredContent.undo);
   assert(!again.result?.isError && !again.error, 'the undo passes log_food\'s own schema');
