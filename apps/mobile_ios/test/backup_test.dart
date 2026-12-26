@@ -173,6 +173,9 @@ class _CapturingOnlineApi extends ApiClient {
   Future<OwnedRows> fetchOwnedRows() async => const OwnedRows();
 
   @override
+  Future<Set<String>> trashedRunIds() async => const {};
+
+  @override
   Future<bool> fetchHealthDataConsented() async => true;
 
   @override

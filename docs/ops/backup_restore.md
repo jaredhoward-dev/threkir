@@ -120,7 +120,9 @@ race that is gone, never the run. No run is saved under the file's own id: signe
 in it takes the id a backup of the same account would give it, so importing the
 CSV and later restoring the backup lands on one run and adds the map. Such a copy
 only gains the map, heart rate, route and race links it lacks: an edit made to it
-is kept, and a copy in Recently deleted stays there and is counted. A CSV read
+is kept, and a copy in Recently deleted stays there and is counted. When Recently
+deleted cannot be read, the restore stops before it writes anything. A run keeps
+its route only when the account holds that route or the file brings it. A CSV read
 signed out takes that id when an account first uploads it
 ([decisions § 3378](../architecture/decisions.md)). Pinned by
 `apps/mobile_android/test/csv_everything_export_import_test.dart`

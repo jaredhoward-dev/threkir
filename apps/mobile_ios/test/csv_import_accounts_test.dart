@@ -26,6 +26,7 @@ const _csv = 'id,started_at,distance_m,duration_s\n'
 class _Server extends http.BaseClient {
   final rows = <String, Map<String, dynamic>>{};
   final trash = <String, String>{};
+  final routes = <String, String>{};
   late String user;
 
   @override
@@ -40,6 +41,13 @@ class _Server extends http.BaseClient {
               'item_id': e.key,
               'deleted_at': '2026-12-20T00:00:00Z',
             },
+      ], 200, request);
+    }
+    if (path.endsWith('/rest/v1/routes')) {
+      final ids = '${request.url.queryParametersAll['id']}';
+      return _json([
+        for (final e in routes.entries)
+          if (e.value == user && ids.contains(e.key)) {'id': e.key},
       ], 200, request);
     }
     if (!path.endsWith('/rest/v1/runs')) {
@@ -68,6 +76,14 @@ class _Server extends http.BaseClient {
         return _json({'code': '42501', 'message': 'row-level security'}, 403,
             request);
       }
+    }
+    final externalIds = [for (final r in sent) ?r['external_id']];
+    if (externalIds.toSet().length != externalIds.length) {
+      return _json({
+        'code': '21000',
+        'message': 'ON CONFLICT DO UPDATE command cannot affect row a second '
+            'time',
+      }, 500, request);
     }
     for (final r in sent) {
       rows[r['id'] as String] = {...?rows[r['id']], ...r};
@@ -202,22 +218,197 @@ void main() {
         {for (final u in [_alice, _ben]) restoredCopyId(u, _original)});
   });
 
-  group('taking up a run read signed out', () {
-    Run read() => CsvRunImporter.parse(_csv).runs.single;
-
-    test('keeps an edit, and survives a relaunch', () async {
-      final store = await phone('a');
-      final run = await store.save(read());
-      await store.update(Run(
+  Run titled(Run run, String title) => Run(
         id: run.id,
         startedAt: run.startedAt,
         duration: run.duration,
         distanceMetres: run.distanceMetres,
         track: run.track,
+        routeId: run.routeId,
         source: run.source,
         externalId: run.externalId,
-        metadata: {...run.metadata!, 'title': 'With Sam'},
+        metadata: {...?run.metadata, 'title': title},
+      );
+
+  test('an edited copy goes up once the runner deletes the other and retries',
+      () async {
+    server.rows[_original] = held(_alice);
+    final store = await phone('a');
+    final id = restoredCopyId(_alice, _original);
+    await store.update(titled(
+        await store.save(
+            CsvRunImporter.parse(_csv, userId: _alice).runs.single),
+        'With Sam'));
+    final api = await signIn(_alice);
+    Future<void> push() async {
+      final o = await api.saveRunsBatch(store.unsyncedRuns);
+      await store.yieldToStored(o.alreadyStored,
+          owner: _alice, holdsMore: o.holdsMore);
+    }
+
+    await push();
+    expect(store.blockedReason(id), RunPushBlockReason.alreadyInAccount);
+
+    await store.retryAlreadyInAccount(id);
+    await push();
+    expect(store.blockedReason(id), RunPushBlockReason.alreadyInAccount,
+        reason: 'the other one is still there');
+
+    server.rows.remove(_original);
+    server.trash[_original] = _alice;
+    await store.retryAlreadyInAccount(id);
+    await push();
+    expect(store.blockedReason(id), isNull);
+    expect(server.rows.keys, {id});
+    expect('${server.rows[id]}', allOf(contains('With Sam'),
+        isNot(contains('upload_asked'))));
+  });
+
+  test('two runs with one external id never go up together', () async {
+    final api = await signIn(_alice);
+    Run run(String id, String? externalId, int day) => Run(
+          id: id,
+          startedAt: DateTime.utc(2026, 7, day),
+          duration: const Duration(minutes: 9),
+          distanceMetres: 2000,
+          track: const [],
+          source: RunSource.app,
+          externalId: externalId,
+        );
+    final outcome = await api.saveRunsBatch(
+        [run('a', 'x', 1), run('b', 'x', 2), run('c', null, 3)]);
+    expect(outcome.retryable, {'b'});
+    expect(server.rows.keys, {'a', 'c'});
+  });
+
+  test('a run keeps its route only when the account holds it', () async {
+    const route = '33333333-3333-4333-8333-000000000001';
+    const csv = 'id,started_at,distance_m,duration_s,route_id\n'
+        '$_original,2026-06-01T06:00:00Z,0,600,$route\n';
+    final copy = restoredCopyId(_ben, route);
+    for (final (holders, expected) in [
+      ({route: _alice}, null),
+      ({route: _alice, copy: _ben}, copy),
+      ({route: _ben}, route),
+    ]) {
+      for (final insert in [true, false]) {
+        server.rows.clear();
+        server.routes
+          ..clear()
+          ..addAll(holders);
+        final api = await signIn(_ben);
+        final run = CsvRunImporter.parse(csv, userId: _ben).runs.single;
+        await (insert ? api.saveImportedRuns([run]) : api.saveRunsBatch([run]));
+        expect(server.rows.values.single['route_id'], expected);
+      }
+    }
+  });
+
+  group('taking up a run read signed out', () {
+    Run read() => CsvRunImporter.parse(_csv).runs.single;
+
+    /// [name]'s folder as a stop between the new file and the old one's
+    /// removal leaves it.
+    Future<LocalRunStore> stopped(String name, {bool edited = false}) async {
+      final store = await phone(name);
+      final old = await store.save(read());
+      if (edited) {
+        await store.update(titled(old, 'With Sam'));
+      }
+      final file = File('${dir.path}/$name/${old.id}.json');
+      final bytes = file.readAsBytesSync();
+      await store.adoptImports(_alice);
+      file.writeAsBytesSync(bytes);
+      for (final f in Directory('${dir.path}/$name').listSync()) {
+        if (f.path.contains('index')) f.deleteSync();
+      }
+      return phone(name);
+    }
+
+    test('finishes one that was stopped halfway', () async {
+      for (final edited in [false, true]) {
+        final store = await stopped('$edited', edited: edited);
+        expect(store.unsyncedRuns, hasLength(2));
+        final api = await signIn(_alice);
+        server.rows.clear();
+        await store.adoptImports(_alice);
+        final id = restoredCopyId(_alice, _original);
+        final outcome = await api.saveRunsBatch(store.unsyncedRuns);
+        expect(outcome.failedIds, isEmpty);
+        expect(server.rows.keys, {id});
+        expect(store.summaryRuns.single.id, id);
+        expect('${server.rows[id]}',
+            edited ? contains('With Sam') : isNot(contains('With Sam')));
+      }
+    });
+
+    test('keeps an edit made to the old copy after the stop', () async {
+      final store = await stopped('a');
+      await store.update(titled(read(), 'With Sam'));
+      await store.adoptImports(_alice);
+      final left = store.unsyncedRuns.single;
+      expect(left.id, restoredCopyId(_alice, _original));
+      expect(left.metadata!['title'], 'With Sam');
+      final reopened = await phone('a');
+      expect(reopened.unsyncedRuns.single.metadata!['title'], 'With Sam');
+    });
+
+    test('two copies edited apart are both kept, and neither blocks the rest',
+        () async {
+      final store = await stopped('a');
+      final id = restoredCopyId(_alice, _original);
+      await store.update(titled((await store.runById(id))!, 'New'));
+      await store.update(titled(read(), 'Old'));
+      await store.save(Run(
+        id: '99999999-9999-4999-8999-999999999999',
+        startedAt: DateTime.utc(2026, 7, 1),
+        duration: const Duration(minutes: 9),
+        distanceMetres: 2000,
+        track: const [],
+        source: RunSource.app,
       ));
+      await store.adoptImports(_alice);
+      expect(store.unsyncedRuns, hasLength(3));
+      final api = await signIn(_alice);
+      final first = await api.saveRunsBatch(store.unsyncedRuns);
+      expect(first.retryable, hasLength(1));
+      expect(server.rows, hasLength(2));
+      await store.markManySynced([
+        for (final r in store.unsyncedRuns)
+          if (!first.failedIds.contains(r.id)) r,
+      ]);
+      final waiting = store.unsyncedRuns.single.id;
+      final second = await api.saveRunsBatch(store.unsyncedRuns);
+      await store.yieldToStored(second.alreadyStored,
+          owner: _alice, holdsMore: second.holdsMore);
+      expect(store.blockedReason(waiting), RunPushBlockReason.alreadyInAccount);
+      expect(server.rows, hasLength(2));
+    });
+
+    test('takes up many with one write of the index', () async {
+      final csv = StringBuffer('id,started_at,distance_m,duration_s\n');
+      for (var i = 0; i < 40; i++) {
+        final at = DateTime.utc(2024).add(Duration(hours: i * 9));
+        csv.writeln('22222222-2222-4222-8222-${'$i'.padLeft(12, '0')},'
+            '${at.toIso8601String()},5000,1800');
+      }
+      final store = await phone('a');
+      for (final r in CsvRunImporter.parse('$csv').runs) {
+        await store.save(r);
+      }
+      var told = 0;
+      store.addListener(() => told++);
+      await store.adoptImports(_alice);
+      expect(told, 1);
+      expect(store.unsyncedRuns, hasLength(40));
+      expect((await phone('a')).unsyncedRuns.map((r) => r.id).toSet(),
+          store.unsyncedRuns.map((r) => r.id).toSet());
+    });
+
+    test('keeps an edit, and survives a relaunch', () async {
+      final store = await phone('a');
+      final run = await store.save(read());
+      await store.update(titled(run, 'With Sam'));
       await store.adoptImports(_alice);
       final reopened = await phone('a');
       for (final s in [store, reopened]) {

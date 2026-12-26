@@ -621,10 +621,15 @@ class LocalRunStore extends ChangeNotifier {
   /// the same for every account, and the database takes it only once
   /// (decisions § 3378).
   ///
-  /// Saved under the new id before the old one goes, so a stop in between
-  /// leaves both, and the upload finds the second by its external id.
+  /// The new files are written before the old ones go. A stop in between
+  /// leaves both, and the next call finishes: the id is derived from the
+  /// account and the file, so a run that has it already is the same import.
   Future<void> adoptImports(String userId) => _serialised(() async {
         final deleting = pendingRemoteDeletesForUser(userId);
+        final known = knownIds;
+        final now = DateTime.now();
+        final taken = <String, Run>{};
+        final gone = <String>{};
         for (final run in unsyncedRuns) {
           final exported = run.metadata?[MetadataKeys.exportedRunId];
           final owner = run.metadata?[MetadataKeys.createdByUserId];
@@ -634,15 +639,63 @@ class LocalRunStore extends ChangeNotifier {
             continue;
           }
           final id = restoredCopyId(userId, exported);
-          if (id == run.id || hasRun(id)) continue;
-          try {
-            await _save(_withCreatedByUserId(_withId(run, id), userId));
-            await _deleteMany([run.id]);
-          } catch (e) {
-            debugPrint('Failed to take up the import ${run.id}: $e');
-          }
+          if (id == run.id || taken.containsKey(id)) continue;
+          final beside = known.contains(id)
+              ? await _oldCopyBeside(run, id)
+              : _OldCopy.replace;
+          if (beside == _OldCopy.keep) continue;
+          gone.add(run.id);
+          if (beside == _OldCopy.drop) continue;
+          taken[id] = _withLastModified(
+              _withCreatedByUserId(_withId(run, id), userId), now);
         }
+        if (gone.isEmpty) return;
+        final adopted = taken.values.toList();
+        try {
+          _unbury(taken.keys);
+          final encoded = await compute(_encodeRunFiles, adopted);
+          await Future.wait([
+            for (var i = 0; i < adopted.length; i++)
+              writeStringAtomic(
+                  File('${_dir.path}/${adopted[i].id}.json'), encoded[i]),
+          ]);
+        } catch (e) {
+          debugPrint('Failed to take up ${adopted.length} imports: $e');
+          return;
+        }
+        _runs = [
+          ...adopted,
+          for (final r in _runs)
+            if (!taken.containsKey(r.id)) r,
+        ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+        for (final run in adopted) {
+          _upsertSummary(run, synced: false);
+        }
+        // Writes the index once, for the new runs and the old.
+        await _deleteMany(gone);
       });
+
+  static bool _isEdited(Run run) =>
+      run.metadata?[MetadataKeys.editedHere] == true;
+
+  /// What becomes of [old] when the same import is here already as [id]. It is
+  /// kept when both were edited apart, or when the other has gone up without
+  /// this one's edit: the upload then compares them and asks the runner.
+  Future<_OldCopy> _oldCopyBeside(Run old, String id) async {
+    final other = await _runByIdRaw(id);
+    if (other == null) return _OldCopy.keep;
+    if (!_isEdited(old) ||
+        changedRunFields(other, old)
+            .difference({RunEditField.metadata(MetadataKeys.createdByUserId)})
+            .isEmpty) {
+      return _OldCopy.drop;
+    }
+    return _isEdited(other) ||
+            _syncedIds.contains(id) ||
+            _blocked.containsKey(id)
+        ? _OldCopy.keep
+        : _OldCopy.replace;
+  }
 
   static Run _withId(Run run, String id) => Run(
         id: id,
@@ -1003,7 +1056,10 @@ class LocalRunStore extends ChangeNotifier {
   /// merge with the server and is never sent ([kRunClientOnlyMetadataKeys]).
   /// Marks an import the runner changed before it reached the account, so its
   /// copy never gives way unasked ([yieldToStored]). Never sent.
-  static Run _withEditedHere(Run run) => Run(
+  static Run _withEditedHere(Run run) =>
+      _withMetadata(run, {MetadataKeys.editedHere: true});
+
+  static Run _withMetadata(Run run, Map<String, dynamic> more) => Run(
         id: run.id,
         startedAt: run.startedAt,
         duration: run.duration,
@@ -1012,7 +1068,7 @@ class LocalRunStore extends ChangeNotifier {
         routeId: run.routeId,
         source: run.source,
         externalId: run.externalId,
-        metadata: {...?run.metadata, MetadataKeys.editedHere: true},
+        metadata: {...?run.metadata, ...more},
         createdAt: run.createdAt,
       );
 
@@ -2095,11 +2151,13 @@ class LocalRunStore extends ChangeNotifier {
 
   /// Have a run parked as [RunPushBlockReason.alreadyInAccount] compared with
   /// the account again: the runner has deleted the other one. It is parked
-  /// again if the account still has it.
+  /// again if the account still has it. The other one being in Recently
+  /// deleted does not hold this one back: the runner put it there.
   Future<void> retryAlreadyInAccount(String runId) => _serialised(() async {
         if (_blocked[runId] != RunPushBlockReason.alreadyInAccount) return;
         final run = await _runByIdRaw(runId);
-        if (run != null) await _update(run);
+        if (run == null) return;
+        await _update(_withMetadata(run, {MetadataKeys.uploadAsked: true}));
       });
 
   /// Keep the heart-rate series of a run a backup is bringing back, to go up
@@ -3278,6 +3336,8 @@ class _LoadedRun {
 
 /// The run files of [runs], encoded in a `compute()` isolate like
 /// [_encodeJson]. `Run.toJson` runs there too.
+enum _OldCopy { keep, drop, replace }
+
 List<String> _encodeRunFiles(List<Run> runs) => [
       for (final r in runs)
         jsonEncode({

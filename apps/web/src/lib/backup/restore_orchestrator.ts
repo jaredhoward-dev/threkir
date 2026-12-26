@@ -505,13 +505,21 @@ export async function restoreOrchestrate(
 				typeof r.event_id === 'string' && validEventIds.has(r.event_id)
 					? r.event_id
 					: null;
-			const route = typeof r.route_id === 'string' ? routeIds.get(r.route_id) : undefined;
+			// Not the file's own id unless the route is this account's: another
+			// account's exists too, so the database would take the link.
+			const route =
+				typeof r.route_id === 'string'
+					? (routeIds.get(r.route_id) ??
+						[r.route_id, await restoredCopyId(userId, r.route_id)].find((id) =>
+							owned.routeIds.has(id)
+						))
+					: undefined;
 
 			if (filling) {
 				const offered: Record<RunFillColumn, unknown> = {
 					track_url: trackUrl,
 					hr_series_url: hrSeriesUrl,
-					route_id: route ?? r.route_id,
+					route_id: route,
 					event_id: eventId,
 					race_listing_id: r.race_listing_id
 				};
@@ -571,6 +579,7 @@ export async function restoreOrchestrate(
 			else delete row.hr_series_url;
 			if (owned.runIds.has(newId)) for (const key of AUDIENCE_COLUMNS) delete row[key];
 			if (route !== undefined) row.route_id = route;
+			else if (foreign) delete row.route_id;
 
 			const known = keepKnownColumns(row, RUN_RESTORE_COLUMNS);
 			for (const name of known.dropped) droppedRunColumns.add(name);

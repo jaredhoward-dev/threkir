@@ -48,6 +48,7 @@ const Set<String> kRunClientOnlyMetadataKeys = <String>{
   MetadataKeys.lastModifiedAt,
   MetadataKeys.editedHere,
   MetadataKeys.exportedRunId,
+  MetadataKeys.uploadAsked,
 };
 
 /// The bag as it is persisted: every [kRunPromotedMetadataColumns] and

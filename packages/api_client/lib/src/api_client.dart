@@ -1442,7 +1442,7 @@ class ApiClient {
     final send = [
       for (final r in runs)
         if (!waiting.contains(r.id) && !check.storedAs.containsKey(r.id))
-          _withoutKeys(r, {
+          _forUpload(r, routes: check.routes, without: {
             if (check.neverRestored.contains(r.id)) MetadataKeys.restoredAt,
             if (check.unseenEvents.contains(r.metadata?[MetadataKeys.eventId]))
               MetadataKeys.eventId,
@@ -1460,6 +1460,7 @@ class ApiClient {
       debugPrint('saveRunsBatch: push failed after the comparison: $e');
       outcome = RunPushOutcome(retryable: {for (final r in send) r.id});
     }
+    _noteDroppedRoutes(runs, check.routes, outcome.failedIds);
     return _noteTrashed(
         send,
         RunPushOutcome(
@@ -1612,6 +1613,9 @@ class ApiClient {
       unseenEvents: await _unseenEvents([
         for (final r in imports) if (!stored.containsKey(r.id)) r,
       ]),
+      routes: await _routesForImports(userId, [
+        for (final r in imports) if (!stored.containsKey(r.id)) r,
+      ]),
       neverRestored: {
         for (final r in imports)
           if (held.containsKey(r.id) &&
@@ -1662,12 +1666,17 @@ class ApiClient {
       for (final r in runs)
         if (r.metadata?[MetadataKeys.editedHere] == true) r.id,
     };
+    final asked = {
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.uploadAsked] == true) r.id,
+    };
     final stored = <String, _StoredRun>{};
     final inTrash = <String>{};
     for (final MapEntry(key: id, value: original) in exported.entries) {
       if (rows[id] case final own?) {
         if (!edited.contains(id)) stored[id] = own;
-      } else if (trashed.contains(id) || trashed.contains(original)) {
+      } else if (trashed.contains(id) ||
+          (trashed.contains(original) && !asked.contains(id))) {
         inTrash.add(id);
       } else if (rows[original] case final first?) {
         stored[id] = first;
@@ -1689,7 +1698,58 @@ class ApiClient {
     return linked.difference(await fetchExistingEventIds(linked.toList()));
   }
 
-  static Run _withoutKeys(Run run, Set<String> keys) => keys.isEmpty
+  /// The route each of [runs] read from a file is sent with, for those whose
+  /// file named one. The id in the file may be another account's route: it is
+  /// this account's own, the copy a restore made of it here, or none.
+  Future<Map<String, String?>> _routesForImports(
+      String userId, List<Run> runs) async {
+    final named = {
+      for (final r in runs)
+        if ((r.metadata?.containsKey(MetadataKeys.exportedRunId) ?? false) &&
+            _present(r.routeId))
+          r.id: r.routeId!,
+    };
+    if (named.isEmpty) return const {};
+    final ids = {
+      for (final id in named.values)
+        if (_uuid.hasMatch(id)) ...{id, restoredCopyId(userId, id)},
+    };
+    final rows = await readChunked<Map<String, dynamic>>(
+      ids.toList(),
+      (chunk) async => _client
+          .from(RouteRow.table)
+          .select(RouteRow.colId)
+          .eq(RouteRow.colUserId, userId)
+          .inFilter(RouteRow.colId, chunk),
+    );
+    final held = {for (final row in rows) row[RouteRow.colId] as String};
+    return {
+      for (final MapEntry(key: run, value: route) in named.entries)
+        run: [route, restoredCopyId(userId, route)]
+            .where(held.contains)
+            .firstOrNull,
+    };
+  }
+
+  /// Say which landed runs went up without the route they have here, as a dead
+  /// link does: one still waiting on this phone is linked once it is sent.
+  static void _noteDroppedRoutes(
+      List<Run> runs, Map<String, String?> routes, Set<String> failed) {
+    for (final r in runs) {
+      if (routes.containsKey(r.id) &&
+          routes[r.id] == null &&
+          !failed.contains(r.id)) {
+        _notifyRunRouteLinkDropped(r.id, r.routeId!);
+      }
+    }
+  }
+
+  static Run _forUpload(
+    Run run, {
+    required Map<String, String?> routes,
+    required Set<String> without,
+  }) =>
+      without.isEmpty && !routes.containsKey(run.id)
       ? run
       : Run(
         id: run.id,
@@ -1697,10 +1757,11 @@ class ApiClient {
         duration: run.duration,
         distanceMetres: run.distanceMetres,
         track: run.track,
-        routeId: run.routeId,
+        routeId: routes.containsKey(run.id) ? routes[run.id] : run.routeId,
         source: run.source,
         externalId: run.externalId,
-        metadata: {...?run.metadata}..removeWhere((k, _) => keys.contains(k)),
+        metadata: {...?run.metadata}
+          ..removeWhere((k, _) => without.contains(k)),
         createdAt: run.createdAt,
       );
 
@@ -1807,17 +1868,21 @@ class ApiClient {
         if (e.value.id != e.key) e.key: e.value,
     };
     final unseen = await _unseenEvents(fresh);
+    final routes = await _routesForImports(userId, fresh);
     // One with our own id is a push whose answer was lost: it has landed.
     final send = [
       for (final r in fresh)
         if (near[r.id] == null)
-          _withoutKeys(r, {
+          _forUpload(r, routes: routes, without: {
             if (unseen.contains(r.metadata?[MetadataKeys.eventId]))
               MetadataKeys.eventId,
           }),
     ];
     final outcome =
         await _saveRuns(send, insertOnly: true, onProgress: onProgress);
+    _noteDroppedRoutes([
+      for (final r in fresh) if (near[r.id] == null) r,
+    ], routes, outcome.failedIds);
     return _noteTrashed(
         send,
         RunPushOutcome(
@@ -1991,6 +2056,27 @@ class ApiClient {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     if (runs.isEmpty) return const RunPushOutcome();
+    // Postgres refuses the whole statement when two of its rows share an
+    // external id, so the second waits: the account is compared with it once
+    // the first is there.
+    final externalIds = <String>{};
+    final again = {
+      for (final r in runs)
+        if (_present(r.externalId) && !externalIds.add(r.externalId!)) r.id,
+    };
+    if (again.isNotEmpty) {
+      final first = await _saveRuns(
+          [for (final r in runs) if (!again.contains(r.id)) r],
+          uploadConcurrency: uploadConcurrency,
+          rowChunkSize: rowChunkSize,
+          onProgress: onProgress,
+          insertOnly: insertOnly);
+      return RunPushOutcome(
+        retryable: {...first.retryable, ...again},
+        blocked: first.blocked,
+        refused: first.refused,
+      );
+    }
     runs = [for (final r in runs) await _runAsConsented(r)];
 
     // Upload tracks in parallel groups. A failure on ANY single
@@ -14195,6 +14281,7 @@ class _ImportCheck {
     this.neverRestored = const {},
     this.inTrash = const {},
     this.unseenEvents = const {},
+    this.routes = const {},
   });
 
   /// Runs the account holds as another row: the id here to the id there.
@@ -14212,6 +14299,9 @@ class _ImportCheck {
 
   /// Events the runs name and the account cannot see.
   final Set<String> unseenEvents;
+
+  /// The route to send each run with, for those whose file named one.
+  final Map<String, String?> routes;
 }
 
 class _RefusalProbe {
