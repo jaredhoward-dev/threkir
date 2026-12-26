@@ -2626,6 +2626,7 @@ export const messages = {
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, other {足りなかった写真を#枚追加}}",
 	"settingsIntegrations.stravaResultPrivate": "インポートしたランは非公開です。公開範囲はランごとに変更できます。",
 	"settingsIntegrations.stravaResultViewRuns": "ランを見る",
+	"settingsIntegrations.stravaResultLostPhotos": "{count, plural, other {写真#枚は取り込まれませんでした}}",
 	"settingsIntegrations.stravaZipImportDroppedPhotos": "{photos, plural, other {#枚}}の写真は未インポート（アクティビティごとに最大10枚）。",
 	"settingsIntegrations.garminImport": "Garmin インポート：新規{imported}件、既存{skipped}件。",
 	"settingsIntegrations.garminImportWithFailed": "Garmin インポート：新規{imported}件、既存{skipped}件、失敗{failed}件。",

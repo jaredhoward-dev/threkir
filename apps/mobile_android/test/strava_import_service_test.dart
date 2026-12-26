@@ -75,7 +75,7 @@ class _FakeServer extends ApiClient {
   }
 
   @override
-  Future<void> addImportedRunPhoto({
+  Future<PhotoAdd> addImportedRunPhoto({
     required String runId,
     required String photoId,
     required Uint8List bytes,
@@ -85,6 +85,7 @@ class _FakeServer extends ApiClient {
     await onPhoto?.call();
     if (photosFail) throw const SocketException('offline');
     photos.add((runId: runId, bytes: bytes, id: photoId));
+    return PhotoAdd.added;
   }
 
   /// What each run is owed, as last recorded.

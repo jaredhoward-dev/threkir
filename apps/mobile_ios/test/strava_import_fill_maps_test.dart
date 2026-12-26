@@ -74,7 +74,7 @@ class _Server extends ApiClient {
       };
 
   @override
-  Future<void> addImportedRunPhoto({
+  Future<PhotoAdd> addImportedRunPhoto({
     required String runId,
     required String photoId,
     required Uint8List bytes,
@@ -82,12 +82,40 @@ class _Server extends ApiClient {
     required String extension,
   }) async {
     if (photosFail) throw const SocketException('offline');
+    if (photos.containsKey(photoId)) return PhotoAdd.alreadyThere;
     photos[photoId] = runId;
+    return PhotoAdd.added;
   }
 
   @override
-  Future<void> setImportPendingPhotos(String runId, List<String> paths) async =>
-      owed[runId.replaceFirst('server-', '')] = paths;
+  Future<void> setImportPendingPhotos(String runId, List<String> paths) async {
+    if (clearsFailing > 0) {
+      clearsFailing--;
+      throw const SocketException('offline');
+    }
+    owed[runId.replaceFirst('server-', '')] = paths;
+  }
+
+  /// How many of the next records of what a run is owed fail.
+  int clearsFailing = 0;
+
+  /// The queue cannot reach the account.
+  bool runsFail = false;
+
+  @override
+  Future<RunPushOutcome> saveImportedRuns(
+    List<Run> runs, {
+    void Function(int saved)? onProgress,
+  }) async {
+    if (runsFail) throw const SocketException('offline');
+    for (final r in runs) {
+      hasMap[r.externalId!] = r.track.isNotEmpty;
+      if (r.metadata?[MetadataKeys.importPendingPhotos] case final List p) {
+        owed[r.externalId!] = p.cast<String>();
+      }
+    }
+    return const RunPushOutcome();
+  }
 
   @override
   Future<List<Run>> getRunsByIds(Iterable<String> ids) async => [
@@ -103,13 +131,6 @@ class _Server extends ApiClient {
             metadata: {'title': 'My own title', 'track_url': 'user-1/$id'},
           ),
       ];
-
-  @override
-  Future<RunPushOutcome> saveImportedRuns(
-    List<Run> runs, {
-    void Function(int saved)? onProgress,
-  }) async =>
-      const RunPushOutcome();
 }
 
 FullStravaRow _row(int n, {String file = ''}) => FullStravaRow(
@@ -119,6 +140,9 @@ FullStravaRow _row(int n, {String file = ''}) => FullStravaRow(
       file: file,
       metres: 5000,
     );
+
+/// The smallest JPEG the EXIF strip reads.
+const jpeg = [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0x01, 0x02, 0xFF, 0xD9];
 
 void main() {
   late Directory dir;
@@ -230,24 +254,78 @@ void main() {
       'strava:1': ['media/a.jpg', 'media/gone.jpg'],
       'strava:9': ['media/a.jpg'],
     });
-    final jpeg = [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0x01, 0x02, 0xFF, 0xD9];
     server.photosFail = true;
     final first = await import([_row(1), _row(2)], {'media/a.jpg': jpeg});
     expect(first.progress.filledPhotos, 0);
     expect(first.progress.missingPhotos, 1);
+    expect(first.progress.photos, 1, reason: 'the archive has no gone.jpg');
     expect(server.owed['strava:1'], hasLength(2));
 
     server.photosFail = false;
     final service = await import([_row(1), _row(2)], {'media/a.jpg': jpeg});
     expect(service.progress.filledPhotos, 1);
-    expect(service.progress.missingPhotos, 1);
-    expect(service.progress.photos, 0);
+    expect(service.progress.missingPhotos, 0,
+        reason: 'this file has nothing more to give');
+    expect(service.progress.photos, 1);
     expect(server.photos,
         {stravaPhotoId('server-strava:1', 'media/a.jpg'): 'server-strava:1'});
     expect(server.owed, {
       'strava:1': ['media/gone.jpg'],
       'strava:9': ['media/a.jpg'],
     }, reason: 'a run this archive has no row for is not touched');
+  });
+
+  test('the pass that sends a waiting run also sends its photos', () async {
+    const row = FullStravaRow(
+      id: '1',
+      date: 'Mar 1, 2024, 6:30:00 AM',
+      name: 'Run 1',
+      metres: 5000,
+      media: 'media/a.jpg',
+    );
+    server.runsFail = true;
+    final first = await import([row], {'media/a.jpg': jpeg});
+    expect(first.progress.missingPhotos, 1);
+
+    final stillWaiting = await import([row], {'media/a.jpg': jpeg});
+    expect(stillWaiting.toUpload, 1);
+    expect(stillWaiting.progress.missingPhotos, 1);
+
+    server.runsFail = false;
+    final sent = await import([row], {'media/a.jpg': jpeg});
+    expect(sent.toUpload, 0);
+    expect(sent.progress.filledPhotos, 1);
+    expect(sent.progress.missingPhotos, 0);
+    expect(server.photos, hasLength(1));
+    expect(server.owed['strava:1'], isEmpty);
+  });
+
+  test('a photo that can never be stored is given up, and said once', () async {
+    server.hasMap['strava:1'] = true;
+    server.owed['strava:1'] = ['media/a.jpg'];
+    final heic = [0, 0, 0, 0x18, ...ascii.encode('ftypheic'), 0, 0, 0, 0];
+    final first = await import([_row(1)], {'media/a.jpg': heic});
+    expect(first.progress.photos, 1);
+    expect(first.progress.missingPhotos, 0);
+    expect(server.owed['strava:1'], isEmpty);
+
+    final second = await import([_row(1)], {'media/a.jpg': heic});
+    expect(second.progress.photos, 0);
+  });
+
+  test('a photo already there is not counted as added, and the list is '
+      'cleared on a second try', () async {
+    server.hasMap['strava:1'] = true;
+    server.owed['strava:1'] = ['media/a.jpg'];
+    server.clearsFailing = 2;
+    final first = await import([_row(1)], {'media/a.jpg': jpeg});
+    expect(first.progress.filledPhotos, 1);
+    expect(server.owed['strava:1'], ['media/a.jpg']);
+
+    server.clearsFailing = 1;
+    final second = await import([_row(1)], {'media/a.jpg': jpeg});
+    expect(second.progress.filledPhotos, 0);
+    expect(server.owed['strava:1'], isEmpty);
   });
 
   test('a run whose copy on this phone holds a track is left alone', () async {

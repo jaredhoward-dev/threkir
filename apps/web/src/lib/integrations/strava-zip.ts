@@ -68,6 +68,9 @@ export interface StravaZipProgress {
 	leftOut: Partial<Record<StravaLeftOutKind, number>>;
 	/// Photos past the per-activity limit.
 	droppedPhotos: number;
+	/// Photos running this archive again will not bring: one it does not hold,
+	/// or a file that can never be stored.
+	lostPhotos: number;
 	/// Runs imported without their heart rate: the runner has no health-data
 	/// consent (decisions § 2514). The rest of each run was imported.
 	droppedHeartRate: number;
@@ -131,12 +134,14 @@ export interface StravaArchiveStore {
 	saveRun(
 		run: StravaRunInput,
 	): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean } | null>;
+	/// False when the run has a map by now, or is gone.
 	attachTrack(
 		runId: string,
 		input: { track: TrackPoint[]; embedded_bests: Partial<Record<EmbeddedBestColumn, number>> },
-	): Promise<void>;
+	): Promise<boolean>;
 	/// Uploading the same archive path to the same run twice adds it once.
-	addPhoto(runId: string, archivePath: string, file: File): Promise<void>;
+	/// 'unusable' is a file that can never be stored; a failed upload throws.
+	addPhoto(runId: string, archivePath: string, file: File): Promise<'added' | 'already_there' | 'unusable'>;
 	setPendingPhotos(runId: string, archivePaths: readonly string[]): Promise<void>;
 	setShoe(runId: string, shoeId: string): Promise<void>;
 }
@@ -151,6 +156,7 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		trashed: 0,
 		leftOut: {},
 		droppedPhotos: 0,
+		lostPhotos: 0,
 		droppedHeartRate: 0,
 		failed: 0,
 		failures: newImportFailureLog(),
@@ -444,11 +450,11 @@ async function fillGaps(
 			if (unreadable !== null) {
 				recordImportFailure(progress.unreadableMaps, entry, unreadable);
 			} else if (track) {
-				await store.attachTrack(existing.id, {
+				const attached = await store.attachTrack(existing.id, {
 					track,
 					embedded_bests: computeEmbeddedBests(track, activityType, deviceDistance),
 				});
-				progress.filledMaps++;
+				if (attached) progress.filledMaps++;
 			}
 		} catch (err) {
 			recordImportFailure(progress.missingMaps, entry, err);
@@ -472,7 +478,9 @@ function photoPaths({ zip, root }: Archive, row: StravaExportRow): { kept: strin
 	return { kept, dropped: all.length - kept.length };
 }
 
-/// Upload what is still owed and record what is owed after it. Auxiliary: a
+/// Upload what is still owed, record what is owed after it, and answer how many
+/// were added. A photo this archive does not hold stays owed, since another
+/// download may have it; one that can never be stored does not. Auxiliary: a
 /// photo that fails never fails its run.
 async function uploadPhotos(
 	store: StravaArchiveStore,
@@ -484,31 +492,39 @@ async function uploadPhotos(
 ): Promise<number> {
 	if (owed.length === 0) return 0;
 	const left: string[] = [];
+	let added = 0;
+	let failed = false;
 	let firstError: unknown = null;
 	for (const p of owed) {
 		try {
 			const blob = await zip.blob(root + p);
-			if (blob === null) throw new Error(`Malformed export: photo not found in zip: ${p}`);
+			if (blob === null) {
+				progress.lostPhotos++;
+				left.push(p);
+				continue;
+			}
 			const ext = (p.split('.').pop() ?? '').toLowerCase();
-			await store.addPhoto(
+			const outcome = await store.addPhoto(
 				runId,
 				p,
 				new File([blob], p.split('/').pop()!, { type: STRAVA_PHOTO_MIME[ext] }),
 			);
+			if (outcome === 'added') added++;
+			else if (outcome === 'unusable') progress.lostPhotos++;
 		} catch (err) {
+			failed = true;
 			firstError ??= err;
 			left.push(p);
 		}
 	}
 	if (left.length < owed.length) {
-		try {
-			await store.setPendingPhotos(runId, left);
-		} catch (e) {
-			console.warn('strava import: the photos still owed were not recorded', e);
-		}
+		await store
+			.setPendingPhotos(runId, left)
+			.catch(() => store.setPendingPhotos(runId, left))
+			.catch((e: unknown) => console.warn('strava import: the photos still owed were not recorded', e));
 	}
-	if (left.length > 0) recordImportFailure(progress.missingPhotos, entry, firstError);
-	return owed.length - left.length;
+	if (failed) recordImportFailure(progress.missingPhotos, entry, firstError);
+	return added;
 }
 
 // --- CSV parsing ---

@@ -2647,6 +2647,7 @@ export const en = {
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {# missing photo added} other {# missing photos added}}",
 	"settingsIntegrations.stravaResultPrivate": "Imported runs are private. You can change that on each run.",
 	"settingsIntegrations.stravaResultViewRuns": "See your runs",
+	"settingsIntegrations.stravaResultLostPhotos": "{count, plural, one {# photo was not imported} other {# photos were not imported}}",
 	"settingsIntegrations.stravaZipImportDroppedPhotos": "{photos, plural, one {# photo} other {# photos}} not imported (limit 10 per activity).",
 	"settingsIntegrations.garminImport": "Garmin import: {imported} new, {skipped} already present.",
 	"settingsIntegrations.garminImportWithFailed": "Garmin import: {imported} new, {skipped} already present, {failed} failed.",

@@ -28,6 +28,7 @@ import { isEntityId } from './entity_id';
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
+import { attachTrackWhereNone } from './run_track_attach';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
 	keysetAfter,
@@ -2199,13 +2200,12 @@ export async function saveRun(input: {
 	return { id: runId, trackUploaded, trackError, heartRateDropped };
 }
 
-/// Upload a run's track and link it on the row, with any columns computed from
-/// that track in the same write. Answers the failure's message, or null.
+/// Upload a run's track and link it on the row. Answers the failure's message,
+/// or null.
 async function uploadRunTrack(
 	userId: string,
 	runId: string,
 	track: Array<{ lat: number; lng: number }>,
-	columns: Pick<Updatable<'runs'>, EmbeddedBestColumn> = {},
 ): Promise<string | null> {
 	try {
 		const path = `${userId}/${runId}.json.gz`;
@@ -2219,7 +2219,7 @@ async function uploadRunTrack(
 		if (upErr) return upErr.message;
 		const { error: linkErr } = await supabase
 			.from(TABLES.runs)
-			.update({ ...columns, track_url: path })
+			.update({ track_url: path })
 			.eq('id', runId);
 		return linkErr ? linkErr.message : null;
 	} catch (e) {
@@ -2228,21 +2228,66 @@ async function uploadRunTrack(
 }
 
 /// Give a run that was saved without its map the track an import found for it
-/// later. Heart rate is kept only with consent, as in `saveRun`. Throws when
-/// the track did not land, so the importer reports it and tries again next time.
+/// later. Heart rate is kept only with consent, as in `saveRun`. False when the
+/// run has a map by now or is gone. Throws when the track did not land, so the
+/// importer reports it and tries again next time.
 export async function attachRunTrack(
 	runId: string,
 	input: {
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
 	},
-): Promise<void> {
+): Promise<boolean> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
 	markListsStale('runs', 'history', 'routes');
-	const err = await uploadRunTrack(userId, runId, track, input.embedded_bests);
-	if (err !== null) throw new Error(err);
+	const name = `${runId}.json.gz`;
+	const path = `${userId}/${name}`;
+	const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
+	const bucket = supabase.storage.from(BUCKETS.runs);
+	return attachTrackWhereNone({
+		row: async () => {
+			const { data, error } = await supabase
+				.from(TABLES.runs)
+				.select('track_url')
+				.eq('id', runId)
+				.eq('user_id', userId)
+				.maybeSingle();
+			if (error) throw dbError(error);
+			if (!data) return 'gone';
+			return data.track_url === null ? 'no_map' : 'mapped';
+		},
+		upload: async (replace) => {
+			const { error } = await bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+				contentType: 'application/gzip',
+				upsert: replace,
+			});
+			if (!error) return 'stored';
+			if (!replace && (error as { statusCode?: unknown }).statusCode === '409') return 'taken';
+			throw new Error(error.message);
+		},
+		storedAt: async () => {
+			const { data, error } = await bucket.list(userId, { search: name, limit: 1 });
+			if (error) throw new Error(error.message);
+			const file = data.find((f) => f.name === name);
+			return file ? new Date(file.updated_at ?? NaN) : null;
+		},
+		link: async () => {
+			const { data, error } = await supabase
+				.from(TABLES.runs)
+				.update({ ...input.embedded_bests, track_url: path })
+				.eq('id', runId)
+				.eq('user_id', userId)
+				.is('track_url', null)
+				.select('id');
+			if (error) throw dbError(error);
+			return data.length > 0;
+		},
+		remove: async () => {
+			await bucket.remove([path]);
+		},
+	});
 }
 
 /// Record which of an imported run's photos are still to be uploaded, or clear

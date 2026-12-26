@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show gzip;
 import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
@@ -39,6 +40,13 @@ class _FakeServer extends http.BaseClient {
   http.BaseRequest? owedRead;
   final List<Map<String, dynamic>> photoRows = [];
   bool photoStored = false;
+
+  /// When the track already at the run's path was last written, if one is.
+  String? trackStoredAt;
+  final List<Uint8List> uploadBodies = [];
+
+  /// The status Storage refuses a photo with, if it does.
+  String? photoRefusal;
 
   /// The run row a track is attached to, and the runs that have none.
   Map<String, dynamic>? trackRow = {'track_url': null};
@@ -83,6 +91,10 @@ class _FakeServer extends http.BaseClient {
         path.contains(StorageBuckets.runPhotos) &&
         request.method != 'DELETE') {
       uploads.add(path);
+      if (photoRefusal case final status?) {
+        return _json({'statusCode': status, 'error': 'x', 'message': 'x'}, 400,
+            request);
+      }
       if (photoStored) {
         return _json({'statusCode': '409', 'error': 'Duplicate', 'message': 'exists'},
             400, request);
@@ -93,8 +105,18 @@ class _FakeServer extends http.BaseClient {
       removals.add((request as http.Request).body);
       return _json(const <Object>[], 200, request);
     }
+    if (path.contains('/object/list/')) {
+      return _json([
+        {'name': 'web-2.json.gz', 'updated_at': trackStoredAt},
+      ], 200, request);
+    }
     if (path.contains('/storage/')) {
       uploads.add(path);
+      if (trackStoredAt != null && request.headers['x-upsert'] != 'true') {
+        return _json({'statusCode': '409', 'error': 'Duplicate', 'message': 'exists'},
+            400, request);
+      }
+      uploadBodies.add(await request.finalize().toBytes());
       return _json({'Key': path, 'Id': 'x'}, 200, request);
     }
     if (path.endsWith('/rpc/get_my_profile')) {
@@ -157,6 +179,14 @@ class _FakeServer extends http.BaseClient {
       http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(payload))),
           status,
           headers: {'content-type': 'application/json'}, request: request);
+}
+
+/// The gzipped file inside a multipart upload, as text.
+String _gunzipPart(Uint8List body) {
+  final text = latin1.decode(body);
+  final start = text.indexOf('\x1f\x8b\x08');
+  final end = text.lastIndexOf('\r\n--', text.length - 5);
+  return utf8.decode(gzip.decode(body.sublist(start, end)));
 }
 
 Run _run(String id, String externalId) => Run(
@@ -299,6 +329,61 @@ void main() {
       expect(fake.removals.single, contains('user-1/web-2.json.gz'));
     });
 
+    String ago(Duration age) =>
+        DateTime.now().toUtc().subtract(age).toIso8601String();
+
+    test('a map attached while this one went up keeps its file', () async {
+      fake.trackStoredAt = ago(Duration.zero);
+      fake.during = (request) async {
+        if (request.url.path.contains('/object/')) {
+          fake.trackRow = {'track_url': 'user-1/web-2.json.gz'};
+        }
+      };
+      expect(await attach(), TrackAttach.alreadyThere);
+      expect(fake.uploadBodies, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
+    test('a file no row names is left while it may still be linked, and '
+        'replaced once it is old', () async {
+      fake.trackStoredAt = ago(const Duration(minutes: 1));
+      await expectLater(attach(), throwsStateError);
+      expect(fake.uploadBodies, isEmpty);
+
+      fake.trackStoredAt = ago(const Duration(hours: 1));
+      expect(await attach(), TrackAttach.stored);
+      expect(fake.uploadBodies, hasLength(1));
+      expect(fake.runWrites, hasLength(1));
+    });
+
+    test('the file holds heart rate only with consent', () async {
+      final withHeartRate = Run(
+        id: 'archive-id',
+        startedAt: from.startedAt,
+        duration: from.duration,
+        distanceMetres: from.distanceMetres,
+        track: [
+          for (final w in from.track)
+            Waypoint(lat: w.lat, lng: w.lng, timestamp: w.timestamp, bpm: 151),
+        ],
+        source: RunSource.strava,
+        externalId: 'strava:2',
+      );
+      for (final (consentAt, matcher) in [
+        ('2026-01-01T00:00:00Z', contains('"bpm":151')),
+        (null, isNot(anyOf(contains('bpm'), contains('151')))),
+      ]) {
+        fake
+          ..consentAt = consentAt
+          ..uploadBodies.clear();
+        await ApiClient.withClient(client)
+            .attachImportedTrack(runId: 'web-2', from: withHeartRate);
+        final text = _gunzipPart(fake.uploadBodies.single);
+        expect(text, contains('"lat"'));
+        expect(text, matcher);
+      }
+    });
+
     test('lists the runs of a source that have no map', () async {
       fake.trackless = [
         {
@@ -310,7 +395,7 @@ void main() {
       expect(await api.fetchRunIdsWithoutTrack('strava:'),
           {'strava:2': 'web-2'});
       final query = fake.tracklessRead!.url.queryParameters;
-      expect(query['external_id'], 'like.strava:%');
+      expect(query['external_id'], 'match.^strava:');
       expect(query['user_id'], 'eq.user-1');
     });
   });
@@ -331,6 +416,7 @@ void main() {
       expect(owed['strava:2']!.photos, ['media/a.jpg']);
       final query = fake.owedRead!.url.queryParameters;
       expect(query['metadata->import_pending_photos'], 'not.is.null');
+      expect(query['external_id'], 'match.^strava:');
       expect(query['user_id'], 'eq.user-1');
     });
 
@@ -369,7 +455,7 @@ void main() {
       expect(fake.runWrites, hasLength(3));
     });
 
-    Future<void> add() => api.addImportedRunPhoto(
+    Future<PhotoAdd> add() => api.addImportedRunPhoto(
           runId: 'web-2',
           photoId: 'photo-1',
           bytes: Uint8List.fromList([1]),
@@ -378,7 +464,7 @@ void main() {
         );
 
     test('a photo goes in after the ones the run has', () async {
-      await add();
+      expect(await add(), PhotoAdd.added);
       expect(fake.photoRows.single, {
         'id': 'photo-1',
         'run_id': 'web-2',
@@ -390,9 +476,18 @@ void main() {
 
     test('one already added is left as it is, its file too', () async {
       fake.photoStored = true;
-      await add();
+      expect(await add(), PhotoAdd.alreadyThere);
       expect(fake.photoRows, isEmpty);
       expect(fake.removals, isEmpty);
+    });
+
+    test('one Storage will never take is told apart from a failed upload',
+        () async {
+      fake.photoRefusal = '413';
+      expect(await add(), PhotoAdd.unusable);
+      fake.photoRefusal = '500';
+      await expectLater(add(), throwsA(isA<StorageException>()));
+      expect(fake.photoRows, isEmpty);
     });
   });
 
