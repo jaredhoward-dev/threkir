@@ -39,7 +39,7 @@ const order = (over: Partial<PendingOrderRow> = {}): PendingOrderRow => ({
 /// everything Stripe joins the key to rather than over the key alone.
 function bodyFor(orderId: string, anchorMs: number) {
   return {
-    key: checkoutIdempotencyKey(orderId),
+    key: checkoutIdempotencyKey(orderId, '2026-06-08T10:00:00Z'),
     params: buildCheckoutSessionParams({
       amountCents: 5000,
       currency: 'usd',
@@ -142,14 +142,14 @@ Deno.test('a replacement hold shares no part of the superseded one', () => {
 });
 
 Deno.test('checkoutIdempotencyKey — the order id is the whole of the key, namespaced', () => {
-  assertEquals(checkoutIdempotencyKey('ord_1'), 'events-checkout:ord_1');
+  assertEquals(checkoutIdempotencyKey('ord_1', '2026-06-08T10:00:00Z'), `events-checkout:ord_1:${Date.parse('2026-06-08T10:00:00Z')}`);
   // Distinct orders never collide, and the same order never differs.
-  const keys = new Set(['a', 'b', 'c'].map(checkoutIdempotencyKey));
+  const keys = new Set(['a', 'b', 'c'].map((id) => checkoutIdempotencyKey(id, '2026-06-08T10:00:00Z')));
   assertEquals(keys.size, 3);
-  assertEquals(checkoutIdempotencyKey('a'), checkoutIdempotencyKey('a'));
+  assertEquals(checkoutIdempotencyKey('a', '2026-06-08T10:00:00Z'), checkoutIdempotencyKey('a', '2026-06-08T10:00:00Z'));
   // The namespace is what stops it colliding with the donation rail's key for
   // an id that happened to be the same uuid.
-  assert(checkoutIdempotencyKey('x').startsWith('events-checkout:'));
+  assert(checkoutIdempotencyKey('x', '2026-06-08T10:00:00Z').startsWith('events-checkout:'));
 });
 
 Deno.test('checkoutExpiresAtUnix — anchored on the order and nowhere near the clock', () => {
@@ -267,4 +267,15 @@ Deno.test('computeApplicationFeeCents — a value it cannot use as money takes n
   // The positive control beside it: a real pair still yields a real fee, so
   // the guard is not a blanket zero.
   assertEquals(computeApplicationFeeCents(5000, 250), 125);
+});
+
+Deno.test('checkoutIdempotencyKey — a moved order gets a fresh key, and one instant has one key however spelled', () => {
+  assert(
+    checkoutIdempotencyKey('a', '2026-06-08T10:00:00Z') !== checkoutIdempotencyKey('a', '2026-06-08T11:00:00Z'),
+    'the body names the date, so the old key would be refused',
+  );
+  assertEquals(
+    checkoutIdempotencyKey('a', '2026-06-08T10:00:00Z'),
+    checkoutIdempotencyKey('a', '2026-06-08T12:00:00+02:00'),
+  );
 });

@@ -101,8 +101,13 @@ export function capacityDecision(
 /// which the WHOLE body is constant — a double-click inside a live hold
 /// resolves to the same order and replays the session already open, and a
 /// lapsed hold mints a fresh order id, so a fresh key that cannot collide.
-export function checkoutIdempotencyKey(orderId: string): string {
-  return `events-checkout:${orderId}`;
+///
+/// The occurrence is in the key because a host who moves the event moves the
+/// pending order with it, and the body names the date: without it, Pay after
+/// the move replayed the key with a changed body and 502'd until the hold
+/// lapsed (decisions § 3386). `moved_session.ts` retires the old session.
+export function checkoutIdempotencyKey(orderId: string, instanceStart: string): string {
+  return `events-checkout:${orderId}:${Date.parse(instanceStart)}`;
 }
 
 /// The Checkout Session's `expires_at`, anchored on the order's creation

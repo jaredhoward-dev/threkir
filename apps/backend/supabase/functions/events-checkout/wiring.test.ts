@@ -34,8 +34,8 @@ Deno.test('the idempotency key is scoped to the order, not to (buyer, event, ins
   const arg = SRC.match(/idempotencyKey:\s*([^\n}]+)/);
   assert(arg, 'no idempotencyKey found on the Stripe create call');
   assert(
-    arg[1].trim().startsWith('checkoutIdempotencyKey(orderId)'),
-    `the key must be checkoutIdempotencyKey(orderId), got: ${arg[1]}`,
+    arg[1].trim().startsWith('checkoutIdempotencyKey(orderId, instanceStart)'),
+    `the key must be checkoutIdempotencyKey(orderId, instanceStart), got: ${arg[1]}`,
   );
 });
 
@@ -153,5 +153,22 @@ Deno.test('the block gate asks about the signed-in caller, before any service-ro
     /if \(blocked\) \{\s*return Response\.json\(\{ error: blocked\.error \}, \{ status: blocked\.status \}\);/
       .test(SRC),
     'a refusal from the gate must end the request',
+  );
+});
+
+Deno.test('a moved order stores its new session before the old one is retired, and hands over no URL until it is', () => {
+  const store = SRC.indexOf('.update({ stripe_checkout_session_id: session.id })');
+  const retire = SRC.indexOf('await retireMovedSession(');
+  const refuse = SRC.indexOf('if (!retired)');
+  const url = SRC.indexOf('checkout_url: session.url');
+  assert(store !== -1 && retire !== -1 && refuse !== -1 && url !== -1, 'a step is gone from the handler');
+  assert(store < retire && retire < refuse && refuse < url, 'the steps are out of order');
+  assert(
+    /const retired = !updErr && await retireMovedSession\(/.test(SRC),
+    'an order still naming the old session must not have it expired: that would cancel the hold',
+  );
+  assert(
+    /instance_start: new Date\(instanceStart\)\.toISOString\(\),\s*buyer_user_id/.test(SRC),
+    'the metadata must spell the instant one way, as the key does',
   );
 });

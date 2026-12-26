@@ -78,9 +78,9 @@ Deno.test('capacityDecision — going + pending at/over cap -> full', () => {
 });
 
 Deno.test('checkoutIdempotencyKey — keyed on the order, one key per hold', () => {
-  assertStrictEquals(checkoutIdempotencyKey('order1'), 'events-checkout:order1');
-  assertStrictEquals(checkoutIdempotencyKey('order1'), checkoutIdempotencyKey('order1'));
-  assertStrictEquals(checkoutIdempotencyKey('order1') === checkoutIdempotencyKey('order2'), false);
+  assertStrictEquals(checkoutIdempotencyKey('order1', '2026-06-08T10:00:00Z'), `events-checkout:order1:${Date.parse('2026-06-08T10:00:00Z')}`);
+  assertStrictEquals(checkoutIdempotencyKey('order1', '2026-06-08T10:00:00Z'), checkoutIdempotencyKey('order1', '2026-06-08T10:00:00Z'));
+  assertStrictEquals(checkoutIdempotencyKey('order1', '2026-06-08T10:00:00Z') === checkoutIdempotencyKey('order2', '2026-06-08T10:00:00Z'), false);
 });
 
 Deno.test('checkoutExpiresAtUnix — anchored on the order, never on the clock', () => {
@@ -179,7 +179,7 @@ function attempt(order: PendingOrderRow | null, nowMs: number) {
   const orderId = hold.orderId ?? 'freshly-minted-uuid';
   const anchorMs = hold.anchorMs ?? nowMs;
   return {
-    key: checkoutIdempotencyKey(orderId),
+    key: checkoutIdempotencyKey(orderId, '2026-06-08T10:00:00Z'),
     body: buildCheckoutSessionParams({
       amountCents: 2200,
       currency: 'usd',
