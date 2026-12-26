@@ -7996,6 +7996,7 @@ export const messages = {
 	"checkpoint.anonymousRunner": "Läufer",
 	"checkpoint.refresh": "Aktualisieren",
 	"checkpoint.loadFailed": "Ergebnistafel konnte nicht geladen werden.",
+	"checkpoint.refreshFailed": "Die Ergebnistafel konnte nicht aktualisiert werden. Du siehst den vorherigen Stand.",
 	"checkpoint.notOrganiser": "Nur Rennveranstalter können diese Tafel sehen.",
 	"checkpoint.weighInTitle": "Wiegen",
 	"checkpoint.bodyWeightLabel": "Körpergewicht ({unit})",

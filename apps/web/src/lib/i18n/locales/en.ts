@@ -8020,6 +8020,7 @@ export const en = {
 	"checkpoint.anonymousRunner": "Runner",
 	"checkpoint.refresh": "Refresh",
 	"checkpoint.loadFailed": "Couldn't load the results board.",
+	"checkpoint.refreshFailed": "Couldn't refresh the board. This is what it showed before.",
 	"checkpoint.notOrganiser": "Only race organisers can view this board.",
 	// Weigh-in (gated)
 	"checkpoint.weighInTitle": "Weigh-in",

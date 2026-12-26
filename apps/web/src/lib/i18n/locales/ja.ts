@@ -7991,6 +7991,7 @@ export const messages = {
 	"checkpoint.anonymousRunner": "ランナー",
 	"checkpoint.refresh": "更新",
 	"checkpoint.loadFailed": "結果ボードを読み込めませんでした。",
+	"checkpoint.refreshFailed": "結果ボードを更新できませんでした。表示しているのは更新前の内容です。",
 	"checkpoint.notOrganiser": "このボードはレース主催者のみが閲覧できます。",
 	"checkpoint.weighInTitle": "計量",
 	"checkpoint.bodyWeightLabel": "体重（{unit}）",

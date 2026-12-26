@@ -7996,6 +7996,7 @@ export const messages = {
 	"checkpoint.anonymousRunner": "Coureur",
 	"checkpoint.refresh": "Actualiser",
 	"checkpoint.loadFailed": "Impossible de charger le tableau des résultats.",
+	"checkpoint.refreshFailed": "Impossible d'actualiser le tableau. Il affiche les données précédentes.",
 	"checkpoint.notOrganiser": "Seuls les organisateurs de la course peuvent voir ce tableau.",
 	"checkpoint.weighInTitle": "Pesée",
 	"checkpoint.bodyWeightLabel": "Poids corporel ({unit})",

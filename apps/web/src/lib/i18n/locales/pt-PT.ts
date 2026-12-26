@@ -7995,6 +7995,7 @@ export const messages = {
 	"checkpoint.anonymousRunner": "Corredor",
 	"checkpoint.refresh": "Atualizar",
 	"checkpoint.loadFailed": "Não foi possível carregar o painel de resultados.",
+	"checkpoint.refreshFailed": "Não foi possível atualizar o painel. Mostra os dados anteriores.",
 	"checkpoint.notOrganiser": "Apenas organizadores da prova podem ver este painel.",
 	"checkpoint.weighInTitle": "Pesagem",
 	"checkpoint.bodyWeightLabel": "Peso corporal ({unit})",
