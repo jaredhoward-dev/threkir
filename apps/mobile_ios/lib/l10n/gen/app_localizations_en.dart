@@ -27586,6 +27586,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Not on the board';
 
   @override
+  String get courseClaimPrivateNote =>
+      'Only you can see this time. It doesn\'t count for your best time, done parks or achievements until you add it to the board.';
+
+  @override
   String get courseClaimChecking =>
       'Your time is being checked for the board. This can take a few minutes.';
 

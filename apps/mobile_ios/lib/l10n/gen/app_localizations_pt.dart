@@ -27918,6 +27918,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Fora da classificação';
 
   @override
+  String get courseClaimPrivateNote =>
+      'Este tempo só é visível para si. Não conta para o seu melhor tempo, parques concluídos ou conquistas até o adicionar à classificação.';
+
+  @override
   String get courseClaimChecking =>
       'O seu tempo está a ser verificado para a classificação. Pode demorar alguns minutos.';
 
@@ -56883,6 +56887,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get courseClaimNotOnBoard => 'Fora da classificação';
+
+  @override
+  String get courseClaimPrivateNote =>
+      'Só você vê este tempo. Ele não conta para o seu melhor tempo, parques concluídos ou conquistas até você adicioná-lo à classificação.';
 
   @override
   String get courseClaimChecking =>

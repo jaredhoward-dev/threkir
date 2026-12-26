@@ -7366,6 +7366,7 @@
   "courseClaimAdded": "{course}: o seu tempo está na classificação.",
   "courseClaimAddedOffBoard": "Adicionado, mas o seu tempo em {course} não conta para a classificação.",
   "courseClaimNotOnBoard": "Fora da classificação",
+  "courseClaimPrivateNote": "Este tempo só é visível para si. Não conta para o seu melhor tempo, parques concluídos ou conquistas até o adicionar à classificação.",
   "courseClaimChecking": "O seu tempo está a ser verificado para a classificação. Pode demorar alguns minutos.",
   "courseClaimCheckedAfterUpload": "O seu tempo será verificado para a classificação quando esta corrida tiver sido enviada.",
   "courseClaimFailed": "Não foi possível adicionar o seu tempo à classificação. Tente novamente.",

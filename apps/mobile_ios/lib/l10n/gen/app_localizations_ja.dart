@@ -25914,6 +25914,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get courseClaimNotOnBoard => 'ランキング未掲載';
 
   @override
+  String get courseClaimPrivateNote =>
+      'このタイムはあなたにしか表示されません。ランキングに追加するまで、ベストタイム、完走した公園、実績には反映されません。';
+
+  @override
   String get courseClaimChecking => 'タイムをランキング用に確認しています。数分かかることがあります。';
 
   @override

@@ -42712,6 +42712,12 @@ abstract class AppLocalizations {
   /// **'Not on the board'**
   String get courseClaimNotOnBoard;
 
+  /// Run detail: under a park course time the runner has not added to the board, beneath courseClaimNotOnBoard. Web key courseClaim.privateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see this time. It doesn\'t count for your best time, done parks or achievements until you add it to the board.'**
+  String get courseClaimPrivateNote;
+
   /// Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded
   ///
   /// In en, this message translates to:

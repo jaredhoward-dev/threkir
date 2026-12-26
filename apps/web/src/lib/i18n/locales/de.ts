@@ -3460,7 +3460,7 @@ export const messages = {
 	"courseClaim.line": "Du bist auch {course} in {time} gelaufen",
 	"courseClaim.add": "Zur Bestenliste hinzufügen",
 	"courseClaim.addAria": "Zur Bestenliste hinzufügen: {course}",
-	"courseClaim.privateNote": "Nur du siehst diese Zeit. Füge sie hinzu, damit sie in der Bestenliste der Strecke steht.",
+	"courseClaim.privateNote": "Nur du siehst diese Zeit. Für deine Bestzeit, absolvierte Parks und Erfolge zählt sie erst, wenn du sie zur Bestenliste hinzufügst.",
 	"courseClaim.closed": "Diese Strecke ist derzeit gesperrt, deshalb nimmt ihre Bestenliste keine neuen Zeiten an. Deine Zeit bleibt bei diesem Lauf.",
 	"courseClaim.gone": "Diese Zeit lässt sich hier nicht hinzufügen. Vielleicht steht sie schon in der Bestenliste: Lade die Seite neu, um nachzusehen.",
 	"courseClaim.failed": "Deine Zeit konnte nicht zur Bestenliste hinzugefügt werden. Prüfe deine Verbindung und versuche es noch einmal.",

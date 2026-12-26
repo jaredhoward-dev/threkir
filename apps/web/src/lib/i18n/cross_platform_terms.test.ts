@@ -86,6 +86,7 @@ const PAIRS: [web: string, arb: string][] = [
 	// A time its runner has not added yet, an age-group place, and an app whose
 	// access was removed (decisions § 3374).
 	['courseClaim.notOnBoard', 'courseClaimNotOnBoard'],
+	['courseClaim.privateNote', 'courseClaimPrivateNote'],
 	['races.ageGroup', 'racesAgeGroup'],
 	['races.ageGroupPlace', 'racesAgeGroupPlace'],
 	['waiting.asksEditRemoved', 'waitingAsksEditRemoved'],

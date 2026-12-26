@@ -27910,6 +27910,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get courseClaimNotOnBoard => 'Nicht in der Bestenliste';
 
   @override
+  String get courseClaimPrivateNote =>
+      'Nur du siehst diese Zeit. Für deine Bestzeit, absolvierte Parks und Erfolge zählt sie erst, wenn du sie zur Bestenliste hinzufügst.';
+
+  @override
   String get courseClaimChecking =>
       'Deine Zeit wird für die Bestenliste geprüft. Das kann ein paar Minuten dauern.';
 

@@ -35774,6 +35774,10 @@
   "@courseClaimNotOnBoard": {
     "description": "Run detail: the standing of a park course time the runner has not added to the board, shown in place of a place"
   },
+  "courseClaimPrivateNote": "Only you can see this time. It doesn't count for your best time, done parks or achievements until you add it to the board.",
+  "@courseClaimPrivateNote": {
+    "description": "Run detail: under a park course time the runner has not added to the board, beneath courseClaimNotOnBoard. Web key courseClaim.privateNote."
+  },
   "courseClaimChecking": "Your time is being checked for the board. This can take a few minutes.",
   "@courseClaimChecking": {
     "description": "Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded"

@@ -251,6 +251,11 @@ void main() {
       expect(find.text(line), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Add to board'), findsOneWidget);
       expect(find.text('Not on the board'), findsOneWidget);
+      expect(
+        find.text("Only you can see this time. It doesn't count for your best time, "
+            'done parks or achievements until you add it to the board.'),
+        findsOneWidget,
+      );
       expect(find.byType(ActionChip), findsNothing);
       expect(api.claims, isEmpty);
     });
@@ -276,8 +281,14 @@ void main() {
             home: Scaffold(
               body: Padding(
                 padding: const EdgeInsets.all(32),
-                child: CourseClaimLine(
-                    courseName: 'Burke Lake', time: '24:10', onAdd: () {}),
+                child: Builder(
+                  builder: (context) => CourseClaimLine(
+                    courseName: 'Burke Lake',
+                    time: '24:10',
+                    note: AppLocalizations.of(context).courseClaimPrivateNote,
+                    onAdd: () {},
+                  ),
+                ),
               ),
             ),
           ),

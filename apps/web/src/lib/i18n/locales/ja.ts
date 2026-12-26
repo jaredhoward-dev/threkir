@@ -3455,7 +3455,7 @@ export const messages = {
 	"courseClaim.line": "{course}も{time}で走りました",
 	"courseClaim.add": "ランキングに追加",
 	"courseClaim.addAria": "ランキングに追加：{course}",
-	"courseClaim.privateNote": "このタイムはあなたにしか表示されません。追加するとコースのランキングに載ります。",
+	"courseClaim.privateNote": "このタイムはあなたにしか表示されません。ランキングに追加するまで、ベストタイム、完走した公園、実績には反映されません。",
 	"courseClaim.closed": "このコースは現在閉鎖中のため、ランキングは新しいタイムを受け付けていません。タイムはこのランに残ります。",
 	"courseClaim.gone": "このタイムはここから追加できません。すでにランキングに載っている可能性があります。ページを再読み込みして確認してください。",
 	"courseClaim.failed": "タイムをランキングに追加できませんでした。接続を確認して、もう一度お試しください。",
