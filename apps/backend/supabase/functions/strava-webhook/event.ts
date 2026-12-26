@@ -33,7 +33,7 @@ import { disconnectDeauthorizedAthlete, resolveStravaAthleteOwner } from '../_sh
 export type StravaEventJob = {
 	object_type: 'activity' | 'athlete';
 	object_id: number;
-	aspect_type: 'create' | 'update';
+	aspect_type: 'create' | 'update' | 'delete';
 	owner_id: number;
 	event_time: number;
 	updates?: { authorized: 'false' };
@@ -152,6 +152,9 @@ export async function handleStravaActivityEvent(
 		console.error('strava-webhook: dedupe insert failed (code):', dedupeErr.code ?? 'unknown');
 		return await handToWorker(supabase, jobId);
 	}
+	// Only the worker removes a run: it is one decision, asked of Strava first
+	// (decisions § 3412).
+	if (event.aspect_type === 'delete') return await handToWorker(supabase, jobId);
 
 	let finished = false;
 	const imported: { runId?: string } = {};
@@ -214,7 +217,17 @@ async function processEvent(
 	};
 
 	if (event.aspect_type === 'update') {
-		return (await narrowRunOnStravaUpdate(supabase, userId, activityId, fetchActivity)) !== 'retry';
+		const outcome = await narrowRunOnStravaUpdate(supabase, userId, activityId, fetchActivity);
+		if (outcome === 'retry') return false;
+		if (outcome === 'no_grant' || outcome === 'unreadable') return true;
+		// Who can see the run is settled here at once. A new name, type or crop
+		// is the worker's to take, for a run the link imported.
+		const { data: followed, error } = await supabase.rpc('follows_strava_activity', {
+			p_user_id: userId,
+			p_activity_id: activityId,
+		});
+		if (error) throw error;
+		return followed !== true;
 	}
 
 	// A backfill running concurrently may have already written this activity.

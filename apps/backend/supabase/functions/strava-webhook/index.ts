@@ -135,8 +135,8 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	//     event_time, updates }
 	// Three events are acted on: 'athlete' / 'update' with
 	// `updates.authorized: "false"` (the athlete revoked our access),
-	// 'activity' / 'create', and any 'activity' / 'update' for a run held
-	// here. Deletes are ignored.
+	// 'activity' / 'create', and any 'activity' / 'update' or 'delete' for a
+	// run held here.
 	const guarded = await readJsonWithLimit<StravaWebhookEvent>(req, 4096);
 	if ('tooLarge' in guarded) return guarded.tooLarge;
 	const event = guarded.body ?? {};
@@ -166,7 +166,8 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	// only for a move to or from Only You, so a move from Everyone to
 	// Followers arrives looking like any other edit (decisions § 3130).
 	const updated = event.object_type === 'activity' && event.aspect_type === 'update';
-	if (event.object_type !== 'activity' || (event.aspect_type !== 'create' && !updated)) {
+	const deleted = event.object_type === 'activity' && event.aspect_type === 'delete';
+	if (event.object_type !== 'activity' || (event.aspect_type !== 'create' && !updated && !deleted)) {
 		// Strava expects a 200 within 2s for any POST; logging 'OK' for
 		// non-actionable events keeps the subscription healthy without
 		// implying we did work. Don't burn a webhook_events row for
@@ -202,7 +203,7 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		{
 			object_type: 'activity',
 			object_id: activityId,
-			aspect_type: updated ? 'update' : 'create',
+			aspect_type: updated ? 'update' : deleted ? 'delete' : 'create',
 			owner_id: ownerId,
 			event_time: eventTime,
 		},

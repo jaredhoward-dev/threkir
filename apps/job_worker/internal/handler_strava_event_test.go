@@ -33,7 +33,7 @@ func newStravaWorker(be Backend, st StravaIngestor) *Worker {
 	return w
 }
 
-func TestStravaEvent_DropsNonCreateAspects(t *testing.T) {
+func TestStravaEvent_ADeleteForAnAthleteNobodyIsLinkedToIsDropped(t *testing.T) {
 	be := newFakeBackend()
 	st := &fakeStrava{}
 	be.jobs = []*Job{{
@@ -52,10 +52,10 @@ func TestStravaEvent_DropsNonCreateAspects(t *testing.T) {
 		t.Fatalf("delete aspect should finish done; got %v", be.finished)
 	}
 	if len(st.activityCalls) != 0 {
-		t.Errorf("non-create must not hit Strava; got %d activity fetches", len(st.activityCalls))
+		t.Errorf("an unlinked athlete's delete must not hit Strava; got %d activity fetches", len(st.activityCalls))
 	}
 	if len(be.insertedStravaRuns) != 0 {
-		t.Errorf("non-create must not insert a runs row; got %d", len(be.insertedStravaRuns))
+		t.Errorf("a delete must not insert a runs row; got %d", len(be.insertedStravaRuns))
 	}
 }
 
