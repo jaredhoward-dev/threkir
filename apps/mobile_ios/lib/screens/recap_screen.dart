@@ -195,7 +195,9 @@ class _RecapScreenState extends State<RecapScreen> {
   /// the runs cannot give are read first, and a failed read publishes nothing.
   Future<Map<String, dynamic>> _snapshotToPublish(ApiClient api) async {
     final (counts, parks) = await (
-      api.fetchRecapCounts(_year),
+      _period == RecapPeriod.year
+          ? api.fetchRecapCounts(_year)
+          : _readMonthCounts(api),
       _readParks(api),
     ).wait;
     return recapSnapshotJson(_recapWith(RecapExtras(
@@ -204,6 +206,26 @@ class _RecapScreenState extends State<RecapScreen> {
       parkCourseCount: parks.courseCount,
       parkCount: parks.parkCount,
     )));
+  }
+
+  Future<({int photoCount, int personalRecordCount})> _readMonthCounts(
+      ApiClient api) async {
+    final from = DateTime(_year, _month);
+    final before = DateTime(_year, _month + 1);
+    final read = await api.fetchMonthRecapCounts(from, before);
+    List<RecapRecord> records(List<Map<String, dynamic>> rows) => [
+          for (final r in rows)
+            (
+              distance: r['distance'] as String,
+              bestTimeS: (r['best_time_s'] as num).toInt(),
+              achievedAt: DateTime.parse(r['achieved_at'] as String),
+            ),
+        ];
+    return (
+      photoCount: read.photoCount,
+      personalRecordCount: recordsSetBetween(
+          records(read.standing), records(read.log), from, before),
+    );
   }
 
   Future<void> _publishAndShare(String label) async {

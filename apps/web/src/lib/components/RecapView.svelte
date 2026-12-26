@@ -5,7 +5,7 @@
 	import { fmtKm, fmtPace, formatDistance, formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
-	import { FASTEST_PACE_MIN_M, type YearInRunningRecap } from '#lib/runs/recap.ts';
+	import { FASTEST_PACE_MIN_M, recapCountsShown, type YearInRunningRecap } from '#lib/runs/recap.ts';
 	import { RECAP_SITE, recapActiveMonths, recapBadgeText } from '#lib/share/recap_card_text.ts';
 	import { formatHoursMinutes } from '#lib/format/time.ts';
 	import type { RecapSlideFormat } from '#lib/share/recap_slideshow.ts';
@@ -293,8 +293,10 @@
 		<span class="card-value">{recap.earliestStartLocal ?? '—'}</span>
 		<span class="card-sub">{t('recap.localTime')}</span>
 	</div>
-	{@render countCard('recap-records-card', t('recap.personalRecords'), recap.personalRecordCount, t('recap.setThisYear'), unread.records)}
-	{@render countCard('recap-photos-card', t('recap.photos'), recap.photoCount, t('recap.momentsCaptured'), unread.photos)}
+	{#if recapCountsShown(recap)}
+		{@render countCard('recap-records-card', t('recap.personalRecords'), recap.personalRecordCount, t(recap.month == null ? 'recap.setThisYear' : 'recap.setThatMonth'), unread.records)}
+		{@render countCard('recap-photos-card', t('recap.photos'), recap.photoCount, t('recap.momentsCaptured'), unread.photos)}
+	{/if}
 	{#if recap.parkCourseCount > 0}
 		<div class="card" data-testid="recap-park-courses">
 			<span class="card-label">{t('recap.parkCourses')}</span>

@@ -5,7 +5,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import {
 		fetchRunsForRecap,
-		fetchRecapExtras,
+		fetchMonthRecapExtras,
 		type RecapCounts,
 		fetchRecapParkCourses,
 		publishRecap,
@@ -80,7 +80,7 @@
 		try {
 			[runs, extras] = await Promise.all([
 				valid ? fetchRunsForRecap(yr) : Promise.resolve([] as RecapRun[]),
-				valid ? fetchRecapExtras(yr) : Promise.resolve({ photoCount: 0, personalRecordCount: 0 })
+				valid ? fetchMonthRecapExtras(yr, mo) : Promise.resolve({ photoCount: 0, personalRecordCount: 0 })
 			]);
 		} catch (e) {
 			loadError = errorCopy(e, t, 'recap: loadError');
@@ -89,7 +89,7 @@
 	}
 
 	async function reloadExtras() {
-		extras = await fetchRecapExtras(year);
+		extras = await fetchMonthRecapExtras(year, month);
 	}
 
 	$effect(() => {

@@ -4243,6 +4243,7 @@ export const messages = {
 	"recap.localTime": "現地時間",
 	"recap.personalRecords": "自己ベスト",
 	"recap.setThisYear": "今年達成",
+	"recap.setThatMonth": "その月に達成（その後の更新分も含む）",
 	"recap.photos": "写真",
 	"recap.momentsCaptured": "とらえた瞬間",
 	"recap.parkCourses": "公園コース",

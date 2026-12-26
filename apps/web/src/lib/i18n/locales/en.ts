@@ -4264,6 +4264,7 @@ export const en = {
 	"recap.localTime": "local time",
 	"recap.personalRecords": "Personal records",
 	"recap.setThisYear": "set this year",
+	"recap.setThatMonth": "set that month, even if beaten since",
 	"recap.photos": "Photos",
 	"recap.momentsCaptured": "moments captured",
 	"recap.parkCourses": "Park courses",
