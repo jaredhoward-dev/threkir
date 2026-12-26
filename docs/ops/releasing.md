@@ -836,6 +836,12 @@ and install from there.
   queued. From decisions § 3408 a run's delete names the version it read and
   calls `delete_run_for_good` (migration `20280628120000`), so both clients need
   that backend first, for the same reason. Older clients keep working on it.
+- **Paid seats and donation records ship whole in `backend@*`**
+  ([decisions § 3406, § 3407](../architecture/decisions.md)): the migrations run
+  before the functions, which need their columns for every refund. Arm
+  `events-refund-sweep` when payments go live, not before.
+- **The stray run file sweep is armed after the backend release**, once its
+  dry-run counts have been read ([decisions § 3408](../architecture/decisions.md)).
 - **Strava edits and deletions need `backend@*` before `worker@*`**
   ([decisions § 3412](../architecture/decisions.md)): every Strava update or
   delete event calls functions from migration `20280628140200`, so on an older
