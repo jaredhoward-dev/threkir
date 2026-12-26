@@ -566,6 +566,12 @@ class LocalRunStore extends ChangeNotifier {
 
   Future<Run> _save(Run run) async {
     _unbury([run.id]);
+    if (run.metadata?[MetadataKeys.exportedRunId] case final String from
+        when from == run.externalId && hasRun(run.id)) {
+      // Written again with a map it did not have. It is no longer a copy as
+      // read, which gives way to the account's, so what it gained is sent.
+      run = _withMetadata(run, const {}, without: MetadataKeys.exportedRunId);
+    }
     Run stamped = _withLastModified(
         _withClimb(_withCanonicalRoute(run)), DateTime.now());
     // Owner-tag the run with the userId that was signed in at save
@@ -624,51 +630,127 @@ class LocalRunStore extends ChangeNotifier {
   /// The new files are written before the old ones go. A stop in between
   /// leaves both, and the next call finishes: the id is derived from the
   /// account and the file, so a run that has it already is the same import.
-  Future<void> adoptImports(String userId) => _serialised(() async {
-        final deleting = pendingRemoteDeletesForUser(userId);
-        final known = knownIds;
-        final now = DateTime.now();
-        final taken = <String, Run>{};
-        final gone = <String>{};
-        for (final run in unsyncedRuns) {
-          final exported = run.metadata?[MetadataKeys.exportedRunId];
-          final owner = run.metadata?[MetadataKeys.createdByUserId];
-          if (exported is! String ||
-              (owner is String && owner.isNotEmpty) ||
-              deleting.contains(run.id)) {
-            continue;
-          }
-          final id = restoredCopyId(userId, exported);
-          if (id == run.id || taken.containsKey(id)) continue;
-          final beside = known.contains(id)
-              ? await _oldCopyBeside(run, id)
-              : _OldCopy.replace;
-          if (beside == _OldCopy.keep) continue;
-          gone.add(run.id);
-          if (beside == _OldCopy.drop) continue;
-          taken[id] = _withLastModified(
-              _withCreatedByUserId(_withId(run, id), userId), now);
-        }
-        if (gone.isEmpty) return;
-        final adopted = taken.values.toList();
-        try {
-          _unbury(taken.keys);
-          await _writeRunFiles(adopted);
-        } catch (e) {
-          debugPrint('Failed to take up ${adopted.length} imports: $e');
-          return;
-        }
-        _runs = [
-          ...adopted,
-          for (final r in _runs)
-            if (!taken.containsKey(r.id)) r,
-        ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-        for (final run in adopted) {
-          _upsertSummary(run, synced: false);
-        }
-        // Writes the index once, for the new runs and the old.
-        await _deleteMany(gone);
-      });
+  ///
+  /// [notOnAccount] are the members of [sharedImportIds] the account has no row
+  /// for. The others keep their id: such a run went up before and its answer
+  /// was lost, so its edit belongs on that row (decisions § 3398).
+  Future<void> adoptImports(String userId,
+          {Set<String> notOnAccount = const {}}) =>
+      _serialised(() => _adopt(userId, unsyncedRuns, notOnAccount));
+
+  /// [adoptImports] for runs a bulk import left in the queue, which are read a
+  /// few at a time ([loadQueuedImports]).
+  Future<void> adoptQueuedImports(String userId, List<Run> runs,
+          {required Set<String> notOnAccount}) =>
+      _serialised(() => _adopt(
+          userId,
+          [
+            for (final r in runs)
+              if (_importQueue.contains(r.id)) r,
+          ],
+          notOnAccount));
+
+  /// The unsent runs of [userId], or of nobody yet, that an older build saved
+  /// under the id every account would give the same activity, and may have
+  /// sent. A newer one marks them with [MetadataKeys.exportedRunId] and gives
+  /// them the account's id before they first go up.
+  Set<String> sharedImportIds(String userId) => {
+        for (final r in unsyncedRuns)
+          if (_mayBe(r, userId) &&
+              hasSharedImportId(r) &&
+              r.metadata?[MetadataKeys.exportedRunId] == null)
+            r.id,
+      };
+
+  static bool _untaggedRun(Run run) {
+    final owner = run.metadata?[MetadataKeys.createdByUserId];
+    return owner is! String || owner.isEmpty;
+  }
+
+  static bool _mayBe(Run run, String userId) =>
+      _untaggedRun(run) ||
+      run.metadata?[MetadataKeys.createdByUserId] == userId;
+
+  Future<void> _adopt(
+      String userId, List<Run> from, Set<String> notOnAccount) async {
+    final deleting = pendingRemoteDeletesForUser(userId);
+    final known = knownIds;
+    final now = DateTime.now();
+    final taken = <String, Run>{};
+    final gone = <String>{};
+    final queued = <String>{};
+    for (final run in from) {
+      if (deleting.contains(run.id) || !_mayBe(run, userId)) continue;
+      final exported = run.metadata?[MetadataKeys.exportedRunId];
+      final shared = hasSharedImportId(run);
+      final String original;
+      if (exported is String && (shared || _untaggedRun(run))) {
+        original = exported;
+      } else if (shared && notOnAccount.contains(run.id)) {
+        original = run.externalId!;
+      } else {
+        continue;
+      }
+      final id = restoredCopyId(userId, original);
+      if (id == run.id || taken.containsKey(id)) continue;
+      final beside = known.contains(id)
+          ? await _oldCopyBeside(run, id)
+          : _OldCopy.replace;
+      if (beside == _OldCopy.keep) continue;
+      if (!await _copyImportedHeartRate(run.id, id)) continue;
+      gone.add(run.id);
+      if (beside == _OldCopy.drop) continue;
+      if (_importQueue.contains(run.id)) queued.add(id);
+      taken[id] = _withLastModified(
+          _withCreatedByUserId(
+              _withMetadata(
+                  _withId(run, id), {MetadataKeys.exportedRunId: original}),
+              userId),
+          now);
+    }
+    if (gone.isEmpty) return;
+    final adopted = taken.values.toList();
+    try {
+      _unbury(taken.keys);
+      if (queued.isNotEmpty) {
+        // First, as in [_saveImportedRuns].
+        _importQueue.addAll(queued);
+        _clearedQueued.removeAll(queued);
+        await _persistImportQueue(unwritten: queued);
+      }
+      await _writeRunFiles(adopted);
+    } catch (e) {
+      debugPrint('Failed to take up ${adopted.length} imports: $e');
+      return;
+    }
+    _runs = [
+      for (final r in adopted)
+        if (!queued.contains(r.id)) r,
+      for (final r in _runs)
+        if (!taken.containsKey(r.id)) r,
+    ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    for (final run in adopted) {
+      _upsertSummary(run, synced: false);
+    }
+    // Writes the index once, for the new runs and the old.
+    await _deleteMany(gone);
+  }
+
+  /// Put the heart rate waiting for [from] beside [to] too. [from]'s goes with
+  /// the run. False when it could not be read or written.
+  Future<bool> _copyImportedHeartRate(String from, String to) async {
+    if (_dirOrNull == null) return true;
+    final file = _importedHeartRateFile(from);
+    if (!file.existsSync() || _importedHeartRateFile(to).existsSync()) {
+      return true;
+    }
+    try {
+      return await _writeImportedHeartRate(to, await file.readAsBytes());
+    } catch (e) {
+      debugPrint('Failed to read the heart rate of import $from: $e');
+      return false;
+    }
+  }
 
   /// Writes in groups of [kRemoteWriteBatch]: a phone lets an app hold only so
   /// many files open, and an import can bring a thousand runs.
@@ -1066,7 +1148,9 @@ class LocalRunStore extends ChangeNotifier {
   static Run _withEditedHere(Run run) =>
       _withMetadata(run, {MetadataKeys.editedHere: true});
 
-  static Run _withMetadata(Run run, Map<String, dynamic> more) => Run(
+  static Run _withMetadata(Run run, Map<String, dynamic> more,
+          {String? without}) =>
+      Run(
         id: run.id,
         startedAt: run.startedAt,
         duration: run.duration,
@@ -1075,7 +1159,7 @@ class LocalRunStore extends ChangeNotifier {
         routeId: run.routeId,
         source: run.source,
         externalId: run.externalId,
-        metadata: {...?run.metadata, ...more},
+        metadata: {...?run.metadata, ...more}..remove(without),
         createdAt: run.createdAt,
       );
 

@@ -3,6 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/imported_run_id.dart';
 
 void main() {
+  test('importedRunId is the account\'s own, and shared only signed out', () {
+    const ext = 'strava:98765';
+    expect(importedRunId('a', ext), restoredCopyId('a', ext));
+    expect(importedRunId('a', ext), isNot(importedRunId('b', ext)));
+    expect(importedRunId(null, ext), stableRunIdFromExternalId(ext));
+    expect(importedRunId('', ext), stableRunIdFromExternalId(ext));
+  });
+
   group('stableRunIdFromExternalId', () {
     test('is deterministic for the same external_id', () {
       final a = stableRunIdFromExternalId('strava:98765');

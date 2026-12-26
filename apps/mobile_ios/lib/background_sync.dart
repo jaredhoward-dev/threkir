@@ -147,7 +147,7 @@ Future<void> runBackgroundSyncCycle(
     debugPrint('Background sync route marker push failed: $e');
   }
   await store.syncDeletes();
-  if (api.userId case final user?) await store.adoptImports(user);
+  await takeUpImports(api, store);
   final allUnsynced = store.pushableRuns;
   final unsyncedForOwner = filterRunsForCurrentUser(allUnsynced, api.userId);
   final skippedForeignOwner = allUnsynced.length - unsyncedForOwner.length;
@@ -218,6 +218,7 @@ Future<void> runBackgroundSyncCycle(
     final until = DateTime.now().add(const Duration(minutes: 7));
     try {
       await drainImportQueue(api, store,
+          takeUp: false,
           stop: () => stop() || DateTime.now().isAfter(until));
     } catch (e) {
       debugPrint('Background sync import queue drain failed: $e');

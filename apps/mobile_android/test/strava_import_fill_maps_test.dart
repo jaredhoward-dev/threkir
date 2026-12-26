@@ -263,7 +263,7 @@ void main() {
     server.tooLarge = true;
     final rows = [_row(1, file: 'activities/1.fit')];
     final files = {'activities/1.fit': gpsFit()};
-    final id = stableRunIdFromExternalId('strava:1');
+    final id = importedRunId('user-1', 'strava:1');
     for (final added in [1, 0]) {
       final service = await import(rows, files);
       expect(service.progress.added, added);
@@ -411,6 +411,6 @@ void main() {
     expect(service.progress.added, 1);
     expect(service.progress.alreadyHere, 1);
     expect(server.given, isEmpty);
-    expect(store.hasRun(stableRunIdFromExternalId('strava:2')), isTrue);
+    expect(store.hasRun(importedRunId('user-1', 'strava:2')), isTrue);
   });
 }

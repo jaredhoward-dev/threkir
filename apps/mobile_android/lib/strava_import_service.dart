@@ -430,6 +430,7 @@ class StravaImportService extends ChangeNotifier {
     final consented = await healthDataConsented(api);
     final archive = await StravaArchive.open(
       File(_path!),
+      userId: api?.userId,
       startRow: _progress.nextRow,
       knownIds: knownIds,
       withoutMap: withoutMap.keys.toSet(),
@@ -548,9 +549,13 @@ class StravaImportService extends ChangeNotifier {
       }
     }
     final queued = {for (final x in _extras) x.runId};
+    final localIds = {
+      for (final s in _store.summaries) ?s.externalId: s.id,
+    };
     for (final row in _knownRows) {
       final owed = onServer[row];
-      final id = owed?.id ?? stableRunIdFromExternalId(row);
+      final id = owed?.id ?? localIds[row];
+      if (id == null) continue;
       var photos = owed?.photos ?? const <String>[];
       if (owed == null && _store.isQueuedImport(id)) {
         final local = (await _store.runById(id))
@@ -563,6 +568,24 @@ class StravaImportService extends ChangeNotifier {
     }
     _knownRows = [];
     await _writeState();
+  }
+
+  /// Follow the runs read before an account took them up to the ids it gave
+  /// them ([takeUpImports]), or their shoes and photos would wait on a run that
+  /// is no longer here.
+  void _followTakenUpRuns() {
+    if (_extras.every((x) => x.owed || _store.hasRun(x.runId))) return;
+    final moved = {
+      for (final s in _store.summaries)
+        if (s.externalId case final ext? when ext.startsWith('strava:'))
+          stableRunIdFromExternalId(ext): s.id,
+    };
+    _extras = [
+      for (final x in _extras)
+        x.owed || _store.hasRun(x.runId)
+            ? x
+            : x.forRun(moved[x.runId] ?? x.runId),
+    ];
   }
 
   /// Runs read at a time to attach: their photos are in memory together.
@@ -580,6 +603,7 @@ class StravaImportService extends ChangeNotifier {
   Future<void> _attachExtras(ApiClient? api) async {
     final path = _path;
     if (_extras.isEmpty) return;
+    _followTakenUpRuns();
     if (api?.userId == null || path == null || !File(path).existsSync()) {
       _missRest();
       return;

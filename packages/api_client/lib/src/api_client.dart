@@ -1634,7 +1634,8 @@ class ApiClient {
   /// ([MetadataKeys.exportedRunId]), or already under their own. Neither is
   /// written over: a copy read from a file has no map and may be older. Its id
   /// here is not the deleted run's, so only this can tell a deleted run is
-  /// coming back (decisions § 3378).
+  /// coming back (decisions § 3378). A file or a health app that names no run
+  /// id has only their own to ask about.
   ///
   /// One held under its own id and edited here is left to the ordinary update.
   /// Parked instead, it would offer to delete this copy, and with it the
@@ -1643,9 +1644,8 @@ class ApiClient {
       _checkExportedIds(String userId, List<Run> runs) async {
     final exported = {
       for (final r in runs)
-        if (r.metadata?[MetadataKeys.exportedRunId] case final String id
-            when _uuid.hasMatch(id))
-          r.id: id.toLowerCase(),
+        if (r.metadata?[MetadataKeys.exportedRunId] case final String id)
+          r.id: _uuid.hasMatch(id) ? id.toLowerCase() : null,
     };
     if (exported.isEmpty) {
       return (stored: const <String, _StoredRun>{}, inTrash: const <String>{});
@@ -1653,7 +1653,7 @@ class ApiClient {
     final trashed = await trashedRunIds();
     final rows = {
       for (final row in await readChunked<Map<String, dynamic>>(
-        {...exported.keys, ...exported.values}.toList(),
+        {...exported.keys, ...exported.values.nonNulls}.toList(),
         (chunk) async => _client
             .from(RunRow.table)
             .select(_storedRunColumns)

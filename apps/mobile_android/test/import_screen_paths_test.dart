@@ -752,6 +752,52 @@ void main() {
       expect(find.textContaining(l10n.importFileUnreadable), findsNothing);
     });
 
+    for (final (owner, reader, left) in [
+      ('ben', 'ben', 1),
+      ('alice', 'ben', 2),
+      ('alice', null, 1),
+    ]) {
+      testWidgets('a workout $owner has, corrected, read by '
+          '${reader ?? 'nobody signed in'}, is left as it is', (tester) async {
+        const external = 'healthconnect:w';
+        final shared = stableRunIdFromExternalId(external);
+        Run workout(String? user, {double metres = 5000, String? title}) =>
+            Run(
+              id: importedRunId(user, external),
+              startedAt: DateTime.utc(2026, 6, 1, 6),
+              duration: const Duration(minutes: 30),
+              distanceMetres: metres,
+              track: const [],
+              source: RunSource.healthconnect,
+              externalId: external,
+              metadata: {'imported_from': 'health_connect', 'title': ?title},
+            );
+        String? user = owner;
+        final store = await _makeStore();
+        store.currentUserIdProvider = () => user;
+        await tester.runAsync(() async {
+          await store.save(workout(null, metres: 8000, title: 'Corrected'));
+          await store.markManySynced(store.unsyncedRuns);
+        });
+        user = reader;
+        await pumpHealth(tester, store,
+            workouts: () async => (
+                  runs: [workout(reader)],
+                  withheldSessionIds: <String>{},
+                  failures: newImportFailureLog(),
+                ));
+        final button = find.widgetWithText(FilledButton, 'Import from $label');
+        await _tapUntil(tester, button,
+            until: () => tester.widget<FilledButton>(button).enabled,
+            describe: 'the import to finish');
+        expect(store.knownIds, hasLength(left));
+        user = owner;
+        final kept = store.summaryRuns.single;
+        expect(kept.id, shared);
+        expect(kept.metadata!['title'], 'Corrected');
+      });
+    }
+
     testWidgets('a route backfill that throws a FormatException is not a bad '
         'file', (tester) async {
       final store = await _makeStore();

@@ -352,7 +352,7 @@ class SyncService with WidgetsBindingObserver {
     _syncing = true;
     try {
       await runStore.syncDeletes();
-      if (userId != null) await runStore.adoptImports(userId);
+      await takeUpImports(api, runStore);
     } finally {
       _syncing = false;
     }
