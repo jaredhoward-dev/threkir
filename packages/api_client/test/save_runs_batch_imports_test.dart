@@ -360,6 +360,28 @@ void main() {
       });
     }
 
+    for (final MapEntry(key: how, value: push) in pushes.entries) {
+      test('$how: a Strava file that names a run finds the copy a restore made',
+          () async {
+        final restored = restoredCopyId('user-1', original);
+        final strava = _run('strava-run',
+            externalId: 'strava:1', metadata: {'exported_run_id': original});
+        fake.trash.add(restored);
+        final deleted = await push([strava]);
+        expect(deleted.inTrash, {'strava-run'});
+
+        // The copy is still here, though the run it was made from is deleted.
+        fake.trash
+          ..clear()
+          ..add(original);
+        fake.held.add(row(restored));
+        final here = await push([strava]);
+        expect(here.alreadyStored, {'strava-run': restored});
+        expect(here.inTrash, isEmpty);
+        expect(fake.sent, isEmpty);
+      });
+    }
+
     test('a copy already on the account is never written over', () async {
       fake.held.add(row(copy));
       final outcome = await api.saveRunsBatch([csv()]);

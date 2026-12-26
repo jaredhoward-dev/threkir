@@ -1671,10 +1671,15 @@ class ApiClient {
     if (exported.isEmpty) {
       return (stored: const <String, _StoredRun>{}, inTrash: const <String>{});
     }
+    // A Strava file this app wrote names a run a backup may have brought here,
+    // under the copy's id (decisions § 3417).
+    final copies = {
+      for (final id in exported.values.nonNulls) id: restoredCopyId(userId, id),
+    };
     final trashed = await trashedRunIds();
     final rows = {
       for (final row in await readChunked<Map<String, dynamic>>(
-        {...exported.keys, ...exported.values.nonNulls}.toList(),
+        {...exported.keys, ...copies.keys, ...copies.values}.toList(),
         (chunk) async => _client
             .from(RunRow.table)
             .select(_storedRunColumns)
@@ -1699,10 +1704,12 @@ class ApiClient {
       } else if (trashed.contains(id)) {
         // One edited here is sent, skipped, and parked for the runner.
         if (!edited.contains(id)) inTrash.add(id);
-      } else if (trashed.contains(original) && !asked.contains(id)) {
-        inTrash.add(id);
-      } else if (rows[original] case final first?) {
+      } else if (rows[original] ?? rows[copies[original]] case final first?) {
         stored[id] = first;
+      } else if ((trashed.contains(original) ||
+              trashed.contains(copies[original])) &&
+          !asked.contains(id)) {
+        inTrash.add(id);
       }
     }
     return (stored: stored, inTrash: inTrash);
