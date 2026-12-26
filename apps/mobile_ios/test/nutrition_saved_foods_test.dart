@@ -135,6 +135,40 @@ void main() {
       expect(coffee.calories, isNull);
     });
 
+    test('with no meal chosen each food goes back to the meal it was saved in',
+        () async {
+      await templates.createLocal(name: 'Usual', mealSlot: 'breakfast', items: [
+        StoredMealTemplateItem(itemName: 'Oats'),
+        StoredMealTemplateItem(itemName: 'Banana', mealSlot: 'snack'),
+      ]);
+      await templates.createLocal(
+          name: 'Loose', items: [StoredMealTemplateItem(itemName: 'Tea')]);
+      await recipes.createLocal(
+          name: 'Chili',
+          servings: 2,
+          mealSlot: 'dinner',
+          ingredients: [StoredRecipeIngredient(itemName: 'Beans')]);
+
+      final all = options();
+      expect({for (final o in all) o.name: o.savedSlots}, {
+        'Usual': ['breakfast', 'snack'],
+        'Loose': ['snack'],
+        'Chili': ['dinner'],
+      });
+      for (final o in all) {
+        expect(await o.onLog(null, lunch), isTrue);
+      }
+      expect({
+        for (final e in foods.rows.map(FoodEntry.fromRow))
+          e.itemName: e.mealSlot,
+      }, {
+        'Oats': 'breakfast',
+        'Banana': 'snack',
+        'Tea': null,
+        'Chili': 'dinner',
+      });
+    });
+
     test('a recipe logs one serving as one entry at the slot given', () async {
       await recipes.createLocal(
         name: 'Chili',

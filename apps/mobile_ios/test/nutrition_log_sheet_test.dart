@@ -704,7 +704,65 @@ void main() {
       expect(store.rows.single['meal_slot'], other);
     });
 
-    Future<void> writeTwo(LocalFoodStore s, String slot, DateTime at) async {
+    testWidgets('a saved meal says and keeps its own meal until one is picked',
+        (tester) async {
+      final slots = <String?>[];
+      await open(tester,
+          initialSlot: null,
+          recentFor: (_) => const [],
+          saved: (s) => [
+                SavedFoodOption(
+                  name: 'Burrito bowl',
+                  detail: '2 items',
+                  isRecipe: false,
+                  savedSlots: const ['breakfast', 'snack'],
+                  onLog: (slot, at) async {
+                    slots.add(slot);
+                    await s.createLocal(startedAt: at, itemName: 'Rice');
+                    return true;
+                  },
+                ),
+              ]);
+      expect(find.text('Breakfast, Snack · 2 items'), findsOneWidget);
+      expect(
+          find.byTooltip(
+              l10n.nutritionAddUsual('Burrito bowl', 'Breakfast, Snack')),
+          findsOneWidget);
+      await tapAndAdd(tester, find.text('Burrito bowl'), 1);
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dinner').last);
+      await tester.pumpAndSettle();
+      expect(find.text('2 items'), findsOneWidget);
+      expect(find.byTooltip(l10n.nutritionAddUsual('Burrito bowl', 'Dinner')),
+          findsOneWidget);
+      await tapAndAdd(tester, find.text('Burrito bowl'), 2);
+      expect(slots, [null, 'dinner']);
+    });
+
+    testWidgets('a form opened on a meal sends a saved meal there',
+        (tester) async {
+      final slots = <String?>[];
+      await open(tester, saved: (s) => [
+            SavedFoodOption(
+              name: 'Burrito bowl',
+              detail: '2 items',
+              isRecipe: false,
+              savedSlots: const ['breakfast'],
+              onLog: (slot, at) async {
+                slots.add(slot);
+                await s.createLocal(startedAt: at, itemName: 'Rice');
+                return true;
+              },
+            ),
+          ]);
+      expect(find.text('2 items'), findsOneWidget);
+      await tapAndAdd(tester, find.text('Burrito bowl'), 1);
+      expect(slots, ['dinner']);
+    });
+
+    Future<void> writeTwo(LocalFoodStore s, String? slot, DateTime at) async {
       for (final name in ['Rice', 'Beans']) {
         await s.createLocal(startedAt: at, itemName: name, mealSlot: slot);
       }

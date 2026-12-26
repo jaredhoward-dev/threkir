@@ -19,9 +19,6 @@ List<Map<String, Object?>> _entries(Map<String, dynamic> c) {
   final items = (saved['items'] as List).cast<Map<String, dynamic>>();
   final named = c['meal_slot'] as String?;
   final servings = _d(c['servings'])!;
-  // A meal the runner names replaces the saved ones, as in
-  // nutrition_saved_foods.dart.
-  String? slot(Object? own) => named == null ? own as String? : null;
   double? amount(double? v) => v == null ? null : _round1(v * servings);
   Map<String, Object?> row(String name, String? mealSlot, double? kcal,
           double? protein, double? carbs, double? fat, String? ref) =>
@@ -40,13 +37,13 @@ List<Map<String, Object?>> _entries(Map<String, dynamic> c) {
       for (final e in entriesFromTemplate(
         PlannedTemplate(
           name: saved['name'] as String,
-          mealSlot: slot(saved['meal_slot']),
+          mealSlot: saved['meal_slot'] as String?,
           items: [
             for (final (i, it) in items.indexed)
               PlannedTemplateItem(
                 position: i,
                 itemName: it['item_name'] as String,
-                mealSlot: slot(it['meal_slot']),
+                mealSlot: it['meal_slot'] as String?,
                 calories: _d(it['calories']),
                 proteinG: _d(it['protein_g']),
                 carbsG: _d(it['carbs_g']),
@@ -65,7 +62,7 @@ List<Map<String, Object?>> _entries(Map<String, dynamic> c) {
     PlannedRecipe(
       name: saved['name'] as String,
       servings: _d(saved['servings'])!,
-      mealSlot: slot(saved['meal_slot']),
+      mealSlot: saved['meal_slot'] as String?,
       ingredients: [
         for (final (i, it) in items.indexed)
           PlannedRecipeIngredient(

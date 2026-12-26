@@ -177,20 +177,23 @@ void main() {
     expect(inputs[1].calories, 105);
   });
 
-  test('entriesFromTemplate item slot wins over template + override', () {
+  test('entriesFromTemplate override wins over item + template slot', () {
     final inputs = entriesFromTemplate(
-      tpl([pitem(0, 'Oats', mealSlot: 'breakfast')], mealSlot: 'dinner'),
+      tpl([pitem(0, 'Oats', mealSlot: 'breakfast'), pitem(1, 'Tea')],
+          mealSlot: 'dinner'),
       slotOverride: 'lunch',
     );
-    expect(inputs[0].mealSlot, 'breakfast');
+    expect(inputs.map((i) => i.mealSlot), ['lunch', 'lunch']);
   });
 
-  test('entriesFromTemplate template default slot fills a slotless item', () {
+  test(
+      'entriesFromTemplate with no override keeps the item slot, else the '
+      'template default', () {
     final inputs = entriesFromTemplate(
-      tpl([pitem(0, 'Oats')], mealSlot: 'dinner'),
-      slotOverride: 'lunch',
+      tpl([pitem(0, 'Oats', mealSlot: 'breakfast'), pitem(1, 'Tea')],
+          mealSlot: 'dinner'),
     );
-    expect(inputs[0].mealSlot, 'dinner');
+    expect(inputs.map((i) => i.mealSlot), ['breakfast', 'dinner']);
   });
 
   test('entriesFromTemplate override fills when item + template slot are null',
