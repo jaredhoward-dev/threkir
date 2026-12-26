@@ -5848,6 +5848,10 @@ void main() {
       // deduped against what is already there, so a wider window can only add
       // runs — there is nothing here to lose.
       'screens/settings_integrations_screen.dart::l10n.integrationsStravaLookbackTitle': 1,
+      // Shown after a disconnect Strava did not confirm (decisions § 3348). The
+      // disconnect is already done; one button closes it, the other opens
+      // Strava's own page. Nothing is discarded either way.
+      'screens/settings_integrations_screen.dart::l10n.integrationsStravaGrantTitle': 1,
       // Explains what a feature is. Its only action is dismissal; nothing is
       // decided here and nothing can be lost by tapping it.
       'widgets/info_tip.dart::title': 1,
