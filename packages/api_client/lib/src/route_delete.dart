@@ -72,3 +72,14 @@ class RouteAlreadySavedException implements Exception {
   @override
   String toString() => 'RouteAlreadySavedException(route $routeId)';
 }
+
+/// `saveRoute` found another account's row under this id, so the route cannot
+/// be saved under it however often it is tried.
+class RouteIdTakenException implements Exception {
+  final String routeId;
+
+  const RouteIdTakenException(this.routeId);
+
+  @override
+  String toString() => 'RouteIdTakenException(route $routeId)';
+}

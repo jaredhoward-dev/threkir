@@ -1077,6 +1077,34 @@ class ApiClient {
     }
   }
 
+  /// A ticket the phone keeps while a deletion is unanswered, so it can ask
+  /// [accountIsGoneByTicket] once the session has ended (decisions § 3421).
+  /// Its own function rather than an option of `delete-account`, which an
+  /// older server would read as the deletion itself.
+  Future<String> deletionTicket() async {
+    final res = await _client.functions
+        .invoke('deletion-status', body: {'issue': true});
+    final body = res.data;
+    final ticket = body is Map ? body['ticket'] : null;
+    if (ticket is! String || ticket.isEmpty) {
+      throw Exception('deletion-status gave no ticket');
+    }
+    return ticket;
+  }
+
+  /// Whether [userId] no longer exists on the server, asked with the [ticket]
+  /// taken before its deletion and with no need of its session. The caller
+  /// erases the phone's copy on true, so only the server's own `gone: true` is
+  /// one. Throws on anything that is not an answer.
+  Future<bool> accountIsGoneByTicket(String userId, String ticket) async {
+    final res = await _client.functions.invoke('deletion-status',
+        body: {'user_id': userId, 'ticket': ticket});
+    final body = res.data;
+    final gone = res.status == 200 && body is Map ? body['gone'] : null;
+    if (gone is! bool) throw Exception('deletion-status gave no answer');
+    return gone;
+  }
+
   // -- Safety contacts (decisions §131) --
   //
   // Mirrors the web `apps/web/src/lib/core/data.ts` safety-contact functions.
@@ -4035,7 +4063,8 @@ class ApiClient {
   /// Throws [RouteAlreadySavedException] when the caller already owns a row
   /// with this id, which is what a push whose answer was lost looks like on
   /// the next try, and what restoring a backup over a saved route looks like.
-  /// The row is left as it is: [updateRouteFields] is the edit.
+  /// The row is left as it is: [updateRouteFields] is the edit. Throws
+  /// [RouteIdTakenException] when the row with this id is another account's.
   Future<void> saveRoute(Route route) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
@@ -4045,7 +4074,7 @@ class ApiClient {
     } on PostgrestException catch (e) {
       if (e.code != '23505') rethrow;
       final owners = await fetchRouteOwners([route.id]);
-      if (owners[route.id] != userId) rethrow;
+      if (owners[route.id] != userId) throw RouteIdTakenException(route.id);
       throw RouteAlreadySavedException(route.id);
     }
   }
