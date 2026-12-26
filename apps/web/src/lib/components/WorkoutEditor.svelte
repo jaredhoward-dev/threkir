@@ -853,7 +853,8 @@
 			<button
 				class="btn btn-outline"
 				onclick={toggleCompleted}
-				disabled={busy || hasLinkedRun}
+				disabled={hasLinkedRun}
+				aria-disabled={busy}
 				title={hasLinkedRun
 					? t('workoutEditor.linkedRunTitle')
 					: wasCompleted
@@ -865,7 +866,8 @@
 			<button
 				class="btn btn-outline"
 				onclick={toggleSkipped}
-				disabled={busy || hasLinkedRun}
+				disabled={hasLinkedRun}
+				aria-disabled={busy}
 				title={hasLinkedRun
 					? t('workoutEditor.skipLinkedRunTitle')
 					: wasSkipped

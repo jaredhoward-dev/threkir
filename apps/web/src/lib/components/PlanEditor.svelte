@@ -1030,7 +1030,8 @@
 						type="button"
 						class="btn btn-secondary"
 						onclick={fillFromDescription}
-						disabled={aiBusy || !aiRequest.trim()}
+						disabled={!aiRequest.trim()}
+						aria-disabled={aiBusy}
 						aria-busy={aiBusy}
 					>
 						{aiBusy ? t('planEditor.aiWorking') : t('planEditor.aiButton')}

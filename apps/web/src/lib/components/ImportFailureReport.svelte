@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
@@ -82,7 +83,7 @@
 			{m('importFailures.download')}
 		</button>
 		{#if ondismiss}
-			<button type="button" class="btn btn-sm" onclick={ondismiss}>
+			<button type="button" class="btn btn-sm" onclick={handsFocus(ondismiss)}>
 				{m('importFailures.dismiss')}
 			</button>
 		{/if}

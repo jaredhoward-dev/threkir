@@ -273,7 +273,7 @@
 	confirmLabel={confirming?.kind === 'plan-draft' ? m('planAppChange.discard') : m('planAppChange.undo')}
 	cancelLabel={m('planChange.keep')}
 	onconfirm={() => {
-		if (confirming) void act(confirming);
+		if (confirming) return act(confirming);
 	}}
 	oncancel={() => (confirming = null)}
 />

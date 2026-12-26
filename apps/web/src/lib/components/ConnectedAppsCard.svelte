@@ -72,7 +72,7 @@
 	function allowEdit() {
 		const app = allowingEdit;
 		allowingEdit = null;
-		if (app) void saveLevel(app, 'edit');
+		if (app) return saveLevel(app, 'edit');
 	}
 
 	async function saveLevel(app: ConnectedApp, level: ConnectorLevel) {

@@ -375,7 +375,7 @@
 		const id = groupId;
 		const photo = groupPhoto;
 		const body = drafts[id] ?? '';
-		if (!active || sending || (!body.trim() && !photo)) return;
+		if (!active || sending || preparingPhoto || (!body.trim() && !photo)) return;
 		sending = true;
 		sendError = null;
 		try {
@@ -556,7 +556,7 @@
 					class="icon-action"
 					data-testid="group-mute-toggle"
 					aria-pressed={muted}
-					disabled={muteBusy}
+					aria-disabled={muteBusy}
 					title={muted ? tr('messages.unmute') : tr('messages.mute')}
 					aria-label={muted ? tr('messages.unmute') : tr('messages.mute')}
 					onclick={() => void toggleMuted()}
@@ -591,7 +591,7 @@
 		{:else if loadError}
 			<p class="muted center" role="alert">
 				{tr('messages.threadLoadFailed')}
-				<button type="button" class="btn btn-secondary btn-sm" onclick={() => void open(groupId)}>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => open(groupId), ['.messages [role="alert"] button', '.composer textarea'])}>
 					{tr('messages.retry')}
 				</button>
 			</p>
@@ -652,7 +652,7 @@
 										{#if editError}<p class="edit-error" role="alert">{editError}</p>{/if}
 										<div class="edit-actions">
 											<button type="button" class="msg-action" onclick={cancelEdit}>{tr('messages.editCancel')}</button>
-											<button type="button" class="msg-action" disabled={editBusy || !editDraft.trim()} onclick={() => void saveEdit()} data-testid="dm-edit-save">
+											<button type="button" class="msg-action" disabled={!editDraft.trim()} aria-disabled={editBusy} onclick={() => void saveEdit()} data-testid="dm-edit-save">
 												{tr('messages.editSave')}
 											</button>
 										</div>
@@ -697,7 +697,7 @@
 		{#if groupPhoto}
 			<div class="photo-draft">
 				<img src={groupPhoto.preview} alt={tr('messages.photoDraftAlt')} />
-				<button type="button" class="btn btn-secondary btn-sm" onclick={clearPhotoDraft} aria-label={tr('messages.photoRemove')}>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(clearPhotoDraft, '.composer textarea')} aria-label={tr('messages.photoRemove')}>
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>
 			</div>
@@ -733,7 +733,7 @@
 				rows="1"
 				maxlength="4000"
 			></textarea>
-			<button class="btn btn-primary" onclick={send} disabled={sending || preparingPhoto || (!draft.trim() && !groupPhoto)}>
+			<button class="btn btn-primary" onclick={send} aria-disabled={sending || preparingPhoto || (!draft.trim() && !groupPhoto)}>
 				{sending ? '…' : tr('messages.send')}
 			</button>
 		</div>

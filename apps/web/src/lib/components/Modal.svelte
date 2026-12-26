@@ -13,7 +13,7 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { landFocus, resolveFocusTarget, type FocusTarget } from '#lib/util/focus_handoff.ts';
+	import { handsFocusBack, type FocusTarget } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		open: boolean;
@@ -32,8 +32,8 @@
 		/// than the action warrants.
 		dimBackdrop?: boolean;
 		/// Where focus goes on close when the control that opened the dialog
-		/// is no longer on the page (the dialog's own action removed it).
-		/// Without it focus falls to the page body (WCAG 2.4.3).
+		/// is gone or disabled (the dialog's own action removed it). Without
+		/// it, the heading nearest to where that control was (WCAG 2.4.3).
 		returnFocus?: FocusTarget;
 		children: Snippet;
 		/// Forwarded to the rendered dialog element so e2e specs
@@ -85,6 +85,7 @@
 		const self = Symbol();
 		openModals.push(self);
 		prevFocus = document.activeElement as HTMLElement | null;
+		const handBack = handsFocusBack();
 		const prevOverflow = document.body.style.overflow;
 		document.body.style.overflow = 'hidden';
 
@@ -157,11 +158,9 @@
 			const opener = prevFocus;
 			if (opener && document.body.contains(opener)) opener.focus();
 			// The action that closed the dialog may take the opener away in
-			// the same update, so the fallback is read once the page settles.
-			const fallback = returnFocus;
-			if (fallback !== undefined) {
-				void tick().then(() => landFocus(opener, resolveFocusTarget(fallback, document), document));
-			}
+			// the same update, so where to go is read once the page settles.
+			const target = returnFocus;
+			void tick().then(() => handBack(target));
 		};
 	});
 </script>

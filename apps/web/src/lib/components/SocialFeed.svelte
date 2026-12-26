@@ -473,7 +473,7 @@
 								class="kudos-pill"
 								class:given={eng.viewer_has_kudos}
 								type="button"
-								disabled={kudosBusy.has(entry.id)}
+								aria-disabled={kudosBusy.has(entry.id)}
 								onclick={() => toggleKudos(entry.id)}
 								aria-label={eng.viewer_has_kudos ? m('socialFeed.rescindKudos') : m('socialFeed.giveKudos')}
 							>
@@ -686,7 +686,8 @@
 		color: var(--color-danger-text);
 		border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
 	}
-	.kudos-pill:disabled { opacity: 0.6; cursor: progress; }
+	.kudos-pill:disabled,
+	.kudos-pill[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
 	.load-more {
 		display: flex;
 		justify-content: center;

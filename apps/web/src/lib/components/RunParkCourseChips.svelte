@@ -167,7 +167,7 @@
 								<button
 									type="button"
 									class="btn btn-secondary claim-add"
-									disabled={claiming !== null}
+									aria-disabled={claiming !== null}
 									aria-busy={claiming === t.effort_id}
 									aria-label={m('courseClaim.addAria', { course: courseTimeLabel(t) })}
 									data-testid="run-course-claim-add"

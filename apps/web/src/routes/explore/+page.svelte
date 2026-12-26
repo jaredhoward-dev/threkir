@@ -1163,7 +1163,7 @@
 						type="button"
 						class="btn btn-secondary"
 						aria-pressed={saved}
-						disabled={saveBusy.has(selected.id)}
+						aria-disabled={saveBusy.has(selected.id)}
 						onclick={() => selected && void toggleSave(selected)}
 						data-testid="explore-card-save"
 					>

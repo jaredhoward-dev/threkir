@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount, onDestroy } from 'svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
@@ -2723,7 +2724,7 @@
 							type="button"
 							class="search-retry"
 							onmousedown={(e) => e.preventDefault()}
-							onclick={() => handleSearch(searchQuery)}
+							onclick={handsFocus(() => handleSearch(searchQuery), () => searchInput)}
 						>
 							{t('placeSearch.retry')}
 						</button>

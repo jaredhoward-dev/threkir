@@ -137,7 +137,7 @@
 							type="button"
 							class="btn btn-primary"
 							onclick={join}
-							disabled={busy}
+							aria-disabled={busy}
 							data-testid="challenge-join-button"
 						>
 							{busy ? m('challengeJoin.joining') : m('challengeJoin.join')}

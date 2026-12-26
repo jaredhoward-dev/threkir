@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// A group's members and what its owner and admins can do to them (issue
 	// #1365 slice 2, group_messages.md § 2). Removal and handing over ownership
 	// cannot be taken back from here, so each is confirmed; a role change is one
@@ -119,8 +120,9 @@
 		if (ok) renaming = false;
 	}
 
-	function setRole(x: GroupMember, role: 'admin' | 'member') {
-		void run(
+	async function setRole(x: GroupMember, role: 'admin' | 'member') {
+		if (busy) return;
+		await run(
 			() => setGroupMemberRole(conversationId, x.userId, role),
 			role === 'admin' ? tr('groups.madeAdminToast', { name: nameOf(x) }) : tr('groups.removedAdminToast', { name: nameOf(x) }),
 			'groups.actionFailed',
@@ -232,11 +234,11 @@
 					<span class="row-actions">
 						{#if canChangeGroupRoles(myRole) && x.state === 'active' && x.role !== 'owner'}
 							{#if x.role === 'admin'}
-								<button type="button" class="link-action" disabled={busy} onclick={() => setRole(x, 'member')} data-testid="group-member-demote">
+								<button type="button" class="link-action" aria-disabled={busy} onclick={handsFocus(() => setRole(x, 'member'), `[data-user-id="${x.userId}"] [data-testid="group-member-promote"]`)} data-testid="group-member-demote">
 									{tr('groups.removeAdmin')}
 								</button>
 							{:else}
-								<button type="button" class="link-action" disabled={busy} onclick={() => setRole(x, 'admin')} data-testid="group-member-promote">
+								<button type="button" class="link-action" aria-disabled={busy} onclick={handsFocus(() => setRole(x, 'admin'), `[data-user-id="${x.userId}"] [data-testid="group-member-demote"]`)} data-testid="group-member-promote">
 									{tr('groups.makeAdmin')}
 								</button>
 							{/if}

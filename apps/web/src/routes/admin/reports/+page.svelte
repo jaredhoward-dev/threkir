@@ -797,7 +797,7 @@
 			{:else if adminHideKind(selected.target_kind)}
 				<div class="hide-action">
 					<p class="muted">{t('admin.reports.hideHint')}</p>
-					<button type="button" class="btn btn-secondary" data-testid="admin-hide" onclick={doHide}
+					<button type="button" class="btn btn-secondary" data-testid="admin-hide" onclick={handsFocus(doHide, '[data-testid="admin-unhide"]')}
 						>{t('admin.reports.hide')}</button
 					>
 				</div>
@@ -1102,7 +1102,7 @@
 	onconfirm={() => {
 		const status = confirm?.status;
 		confirm = null;
-		if (status) doResolve(status);
+		if (status) return doResolve(status);
 	}}
 	oncancel={() => (confirm = null)}
 />
@@ -1117,7 +1117,7 @@
 	onconfirm={() => {
 		const report = confirmLiftHold;
 		confirmLiftHold = null;
-		if (report) setHold(report, false);
+		if (report) return setHold(report, false);
 	}}
 	oncancel={() => (confirmLiftHold = null)}
 />
@@ -1144,7 +1144,7 @@
 	onconfirm={() => {
 		const action = confirmDispute;
 		confirmDispute = null;
-		if (action) doDisputeAction(action);
+		if (action) return doDisputeAction(action);
 	}}
 	oncancel={() => (confirmDispute = null)}
 />
@@ -1161,7 +1161,7 @@
 	onconfirm={() => {
 		const status = confirmCourse;
 		confirmCourse = null;
-		if (status) doCourseStatus(status);
+		if (status) return doCourseStatus(status);
 	}}
 	oncancel={() => (confirmCourse = null)}
 />
@@ -1174,7 +1174,7 @@
 	data-testid="admin-unhide-confirm"
 	onconfirm={() => {
 		confirmUnhide = false;
-		doUnhide();
+		return doUnhide();
 	}}
 	oncancel={() => (confirmUnhide = false)}
 />

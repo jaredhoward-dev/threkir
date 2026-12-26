@@ -258,9 +258,9 @@
 						<button
 							type="button"
 							class="btn btn-outline btn-sm"
-							disabled={pendingRecipient !== null}
+							aria-disabled={pendingRecipient !== null}
 							aria-label={tr('audience.revokeAria', { name: nameOf(s.displayName) })}
-							onclick={() => revoke(s)}
+							onclick={handsFocus(() => revoke(s))}
 						>
 							<span class="material-symbols" aria-hidden="true">person_remove</span>
 							{tr('audience.revoke')}
@@ -298,8 +298,9 @@
 								<button
 									type="button"
 									class="candidate"
-									disabled={pendingRecipient !== null || sharedIds.has(p.id)}
-									onclick={() => share(p)}
+									disabled={sharedIds.has(p.id)}
+									aria-disabled={pendingRecipient !== null}
+									onclick={handsFocus(() => share(p))}
 								>
 									<Avatar url={p.avatarUrl} name={p.displayName} size="2rem" font="0.85rem" bg="seed" seedHue={hashHue(p.id)} />
 									<span class="who"><strong>{nameOf(p.displayName)}</strong></span>
@@ -408,10 +409,11 @@
 		color: inherit;
 		cursor: pointer;
 	}
-	.candidate:hover:not(:disabled) {
+	.candidate:hover:not(:disabled):not([aria-disabled='true']) {
 		background: var(--color-bg-secondary);
 	}
-	.candidate:disabled {
+	.candidate:disabled,
+	.candidate[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: default;
 	}

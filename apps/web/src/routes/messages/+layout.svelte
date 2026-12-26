@@ -378,8 +378,8 @@
 											type="button"
 											class="btn btn-primary btn-sm"
 											data-testid="group-invite-accept"
-											disabled={inviteBusy !== null}
-											onclick={() => void acceptInvite(invite)}
+											aria-disabled={inviteBusy !== null}
+											onclick={handsFocus(() => acceptInvite(invite))}
 										>
 											{m('groups.inviteAccept')}
 										</button>
@@ -440,7 +440,7 @@
 										class="pin-toggle"
 										data-testid="inbox-coach-pin"
 										aria-pressed={pinned}
-										disabled={placing}
+										aria-disabled={placing}
 										title={pinned ? m('messages.coachUnpin') : m('messages.coachPin')}
 										aria-label={pinned ? m('messages.coachUnpin') : m('messages.coachPin')}
 										onclick={togglePin}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { untrack } from 'svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import HealthConsentNotice from '#lib/components/HealthConsentNotice.svelte';
@@ -199,7 +200,8 @@
 			<button
 				class="btn btn-primary"
 				type="button"
-				disabled={!file || estimating}
+				disabled={!file}
+				aria-disabled={estimating}
 				onclick={estimate}
 				data-testid="plate-photo-estimate"
 			>
@@ -232,8 +234,9 @@
 							<button
 								class="icon-btn"
 								type="button"
+								data-testid="plate-photo-remove"
 								aria-label={m('nutrition.platePhotoRemoveItem', { name: d.item_name })}
-								onclick={() => removeDraft(d.key)}
+								onclick={handsFocusToNext(() => removeDraft(d.key), '[data-testid="plate-photo-remove"]', '[data-testid="plate-photo-slot"]')}
 							>
 								<span class="material-symbols" aria-hidden="true">close</span>
 							</button>

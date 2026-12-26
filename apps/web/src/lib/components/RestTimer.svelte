@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { untrack } from 'svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { isRestAnnouncementMark } from './rest_timer.ts';
@@ -46,7 +47,7 @@
 	<span class="rest-remaining" data-testid="rest-remaining">
 		{t('gym.session.restRemaining', { seconds: remaining })}
 	</span>
-	<button type="button" class="btn btn-secondary btn-sm" onclick={onskip} data-testid="rest-skip">
+	<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(onskip)} data-testid="rest-skip">
 		{t('gym.session.restSkip')}
 	</button>
 </div>

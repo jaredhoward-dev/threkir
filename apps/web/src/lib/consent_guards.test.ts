@@ -677,7 +677,7 @@ test('every AI consent prompt sends the runner to the one place that can record 
 
 	const settings = stripComments(read('src/routes/settings/account/+page.svelte'));
 	assert.ok(settings.includes(`id="${anchor}"`), `the ${path} consent section must carry id="${anchor}"`);
-	const accepts = settings.match(/onclick=\{acceptAiDisclosure\}/g) ?? [];
+	const accepts = settings.match(/onclick=\{handsFocus\(acceptAiDisclosure,/g) ?? [];
 	assert.equal(accepts.length, 2, `${path} must offer acceptance both for a stale record and for none`);
 
 	const files = [

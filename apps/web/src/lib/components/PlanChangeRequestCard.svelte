@@ -118,9 +118,9 @@
 		);
 	}
 
-	function withdraw(): void {
+	function withdraw(): Promise<void> {
 		confirmWithdraw = false;
-		void run(() => withdrawPlanChange(request.id), m('planChange.withdrawnToast'));
+		return run(() => withdrawPlanChange(request.id), m('planChange.withdrawnToast'));
 	}
 
 	function applyMyself(): void {

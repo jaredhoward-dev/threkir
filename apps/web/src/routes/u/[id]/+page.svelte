@@ -248,9 +248,13 @@
 		}
 	}
 
+	let peopleShown = 0;
+	const firstAddedPerson = () => document.querySelectorAll<HTMLElement>('.people-list .person-main')[peopleShown];
+
 	async function loadMoreFollowers() {
 		if (followersLoadingMore || !followersHasMore || !followersNext) return;
 		followersLoadingMore = true;
+		peopleShown = followers.length;
 		try {
 			const more = await fetchFollowers(userId, {
 				limit: FOLLOW_PAGE_SIZE,
@@ -270,6 +274,7 @@
 	async function loadMoreFollowing() {
 		if (followingLoadingMore || !followingHasMore || !followingNext) return;
 		followingLoadingMore = true;
+		peopleShown = following.length;
 		try {
 			const more = await fetchFollowing(userId, {
 				limit: FOLLOW_PAGE_SIZE,
@@ -359,7 +364,7 @@
 	// or neither. Unfollowing a private profile closes its content again, so
 	// the sections reload rather than keep what an approved follower saw.
 	async function toggleFollow() {
-		if (!profile || !auth.loggedIn || isSelf) return;
+		if (!profile || !auth.loggedIn || isSelf || busy) return;
 		busy = true;
 		try {
 			if (profile.viewer_follows) {
@@ -643,7 +648,7 @@
 					<button
 						class="btn {profile.viewer_follows || profile.viewer_requested ? 'btn-outline' : 'btn-primary'} btn-follow"
 						type="button"
-						disabled={busy}
+						aria-disabled={busy}
 						onclick={toggleFollow}
 						data-testid="profile-follow-button"
 						aria-label={profile.viewer_follows
@@ -700,8 +705,12 @@
 						class="btn btn-outline btn-icon-only btn-block"
 						class:active={viewerHasBlocked}
 						type="button"
-						disabled={blockBusy}
-						onclick={() => (viewerHasBlocked ? unblock() : (showBlockConfirm = true))}
+						aria-disabled={blockBusy}
+						onclick={() => {
+							if (blockBusy) return;
+							if (viewerHasBlocked) void unblock();
+							else showBlockConfirm = true;
+						}}
 						aria-label={viewerHasBlocked ? m('profile.unblockProfile') : m('profile.blockProfile')}
 						title={viewerHasBlocked ? m('profile.unblockProfile') : m('profile.blockProfile')}
 						aria-pressed={viewerHasBlocked}
@@ -924,7 +933,7 @@
 								<button
 									type="button"
 									class="btn btn-sm {viewerFollowsRow ? 'btn-outline' : 'btn-primary'} person-toggle"
-									disabled={rowBusy.has(p.id)}
+									aria-disabled={rowBusy.has(p.id)}
 									onclick={() => toggleRowFollow(p.id)}
 									aria-label={viewerFollowsRow
 										? m('profile.unfollowName', { name: p.display_name ?? m('profile.runnerLower') })
@@ -943,7 +952,7 @@
 				</div>
 				{#if followersHasMore}
 					<div class="load-more">
-						<button class="btn btn-outline" onclick={loadMoreFollowers} disabled={followersLoadingMore}>
+						<button class="btn btn-outline" onclick={handsFocus(loadMoreFollowers, firstAddedPerson)} aria-disabled={followersLoadingMore}>
 							{followersLoadingMore ? m('profile.loadingShort') : m('profile.loadMore')}
 						</button>
 					</div>
@@ -985,7 +994,7 @@
 								<button
 									type="button"
 									class="btn btn-sm {viewerFollowsRow ? 'btn-outline' : 'btn-primary'} person-toggle"
-									disabled={rowBusy.has(p.id)}
+									aria-disabled={rowBusy.has(p.id)}
 									onclick={() => toggleRowFollow(p.id)}
 									aria-label={viewerFollowsRow
 										? m('profile.unfollowName', { name: p.display_name ?? m('profile.runnerLower') })
@@ -1004,7 +1013,7 @@
 				</div>
 				{#if followingHasMore}
 					<div class="load-more">
-						<button class="btn btn-outline" onclick={loadMoreFollowing} disabled={followingLoadingMore}>
+						<button class="btn btn-outline" onclick={handsFocus(loadMoreFollowing, firstAddedPerson)} aria-disabled={followingLoadingMore}>
 							{followingLoadingMore ? m('profile.loadingShort') : m('profile.loadMore')}
 						</button>
 					</div>

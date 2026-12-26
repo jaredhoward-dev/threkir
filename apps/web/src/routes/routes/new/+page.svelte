@@ -5,7 +5,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { tick } from 'svelte';
 	import { smartBack } from '#lib/util/smart_back.ts';
-	import { lostItsFocus } from '#lib/util/focus_handoff.ts';
+	import { lostItsFocus, handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { nudgeLatLng, waypointKeyAction } from '#lib/routes/waypoint_keyboard.ts';
 	import type { TrackPoint } from '#lib/types.ts';
 	import { page } from '$app/state';
@@ -860,7 +860,7 @@
 				<button
 					class="routing-error-dismiss"
 					aria-label={m('routeNew.dismiss')}
-					onclick={() => { routingError = null; generateShortfall = null; }}
+					onclick={handsFocus(() => { routingError = null; generateShortfall = null; })}
 				>
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>
@@ -1136,7 +1136,8 @@
 							<button
 								type="submit"
 								class="btn btn-secondary btn-sm"
-								disabled={nlBusy || nlRequest.trim().length === 0}
+								disabled={nlRequest.trim().length === 0}
+								aria-disabled={nlBusy}
 							>
 								{#if nlBusy}
 									<span class="btn-spinner" aria-hidden="true"></span>
@@ -1396,7 +1397,11 @@
 											<span>{street}</span>
 											<button
 												class="point-btn"
-												onclick={() => (allowedStreets = allowedStreets.filter((s) => s !== street))}
+												onclick={handsFocusToNext(
+													() => (allowedStreets = allowedStreets.filter((s) => s !== street)),
+													'[data-testid="route-allowed-streets"] button',
+													'[data-testid="route-allow-street-input"]',
+												)}
 												aria-label={m('routeNew.allowStreetRemove', { street })}
 											>
 												<span class="material-symbols" aria-hidden="true">close</span>
@@ -2446,7 +2451,7 @@
 		border: none;
 		color: var(--color-text-secondary);
 	}
-	.btn-ghost:hover:not(:disabled) {
+	.btn-ghost:hover:not(:disabled):not([aria-disabled='true']) {
 		background: var(--color-surface);
 		color: var(--color-text);
 	}
