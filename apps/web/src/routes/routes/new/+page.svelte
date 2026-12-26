@@ -5,6 +5,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { tick } from 'svelte';
 	import { smartBack } from '#lib/util/smart_back.ts';
+	import { lostItsFocus } from '#lib/util/focus_handoff.ts';
 	import { nudgeLatLng, waypointKeyAction } from '#lib/routes/waypoint_keyboard.ts';
 	import type { TrackPoint } from '#lib/types.ts';
 	import { page } from '$app/state';
@@ -216,9 +217,22 @@
 		};
 	});
 
+	let pointToolbar = $state<HTMLDivElement>();
+	let addPointButton = $state<HTMLButtonElement>();
+
+	// Taking the last point away disables Undo and Clear and removes the
+	// point's own row. [control] is what had focus then: the map keeps its own.
+	async function focusAddPointAfter(control: Element | null) {
+		await tick();
+		if (!lostItsFocus(control, document.body)) return;
+		(addPointButton?.disabled ? pointToolbar : addPointButton)?.focus();
+	}
+
 	function handleUndo() {
+		const pressed = document.activeElement;
 		builder?.undoWaypoint();
 		routed = false;
+		if (waypointCount === 0) void focusAddPointAfter(pressed);
 	}
 
 	// --- Keyboard waypoint list (WCAG 2.1.1) ---
@@ -259,6 +273,7 @@
 
 	async function handleWaypointRemove(i: number) {
 		if (builderBusy) return;
+		const pressed = document.activeElement;
 		builder?.removeWaypoint(i);
 		announce(m('routeNew.pointRemoved', { n: String(i + 1) }));
 		const next = Math.min(i, waypointList.length - 1);
@@ -266,6 +281,8 @@
 			activeWaypointIdx = next;
 			await tick();
 			waypointEls[next]?.focus();
+		} else {
+			await focusAddPointAfter(pressed);
 		}
 	}
 
@@ -302,6 +319,7 @@
 	}
 
 	let showClearConfirm = $state(false);
+	let clearAskedFrom: Element | null = null;
 
 	function handleClear(): boolean {
 		// Confirm before discarding a route the user has actually started —
@@ -309,6 +327,7 @@
 		// Returns true so the RouteBuilder's Esc shortcut treats this as the
 		// owner of the clear (and routes Esc through the same confirm gate as
 		// the Clear button) instead of clearing the canvas directly.
+		if (!showClearConfirm) clearAskedFrom = document.activeElement;
 		if (waypointCount >= 2) {
 			showClearConfirm = true;
 			return true;
@@ -325,6 +344,8 @@
 		// generator over something no longer on the map.
 		preferenceOutcome = null;
 		strictOutcome = null;
+		void focusAddPointAfter(clearAskedFrom);
+		clearAskedFrom = null;
 	}
 
 	// Strip a route name down to a filesystem-safe ASCII basename for the
@@ -1023,8 +1044,8 @@
 				{/if}
 			</div>
 
-			<div class="toolbar-group" role="toolbar" aria-label={m('routeNew.waypointActions')}>
-				<button class="btn btn-ghost btn-sm" disabled={builderBusy} onclick={handleAddAtCentre} title={m('routeNew.addPointAtCentreTitle')}>
+			<div bind:this={pointToolbar} class="toolbar-group" role="toolbar" tabindex="-1" aria-label={m('routeNew.waypointActions')}>
+				<button bind:this={addPointButton} class="btn btn-ghost btn-sm" disabled={builderBusy} onclick={handleAddAtCentre} title={m('routeNew.addPointAtCentreTitle')}>
 					<span class="material-symbols" aria-hidden="true">add_location_alt</span>
 					{m('routeNew.addPointAtCentre')}
 				</button>

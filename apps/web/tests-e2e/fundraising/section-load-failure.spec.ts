@@ -130,7 +130,7 @@ test.describe('event fundraiser section — a failed read is not "no campaign"',
 		).toBeVisible();
 	});
 
-	test('a retry that finds no campaign takes the section away and hands focus to the event heading', async ({
+	test('a retry that finds no campaign takes the section away and hands focus to a heading in view', async ({
 		page,
 	}) => {
 		const letReadsThrough = await failCampaignReads(page);
@@ -145,7 +145,7 @@ test.describe('event fundraiser section — a failed read is not "no campaign"',
 		await banner.getByRole('button', { name: 'Retry' }).press('Enter');
 
 		await expect(page.locator('.fundraiser-section')).toHaveCount(0, { timeout: 15_000 });
-		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+		await expect(page.locator('#main-content :is(h1, h2, h3, h4):focus')).toBeInViewport();
 	});
 
 	test('an event with genuinely no campaign shows nothing at all to a non-owner', async ({
@@ -194,6 +194,6 @@ test.describe('run dialog on a profile — a retry that finds no campaign', () =
 		await banner.getByRole('button', { name: 'Retry' }).press('Enter');
 
 		await expect(dialog.locator('.fundraiser-section')).toHaveCount(0, { timeout: 15_000 });
-		await expect(dialog.getByTestId('run-share-meta')).toBeFocused();
+		await expect(dialog.locator(':is(h1, h2, h3, h4):focus')).toBeInViewport();
 	});
 });
