@@ -16,7 +16,7 @@
 --   7. The daily cap, the switch off and a revoked connection refuse.
 --   8. Only mcp_connector and service_role may call the two functions.
 begin;
-select plan(65);
+select plan(69);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 
@@ -274,6 +274,26 @@ select throws_ok($$ select mcp_undo_gym_workout((select v from ids where k = 'mi
   'and so is one with no app on record');
 reset role;
 select is((select count(*)::integer from gym_workouts where id = (select v from ids where k = 'mine')), 1, 'the workout is still there');
+
+-- Deleted and restored by the runner, with nothing else changed.
+update private.feature_flags set enabled = true where name = 'recently_deleted';
+insert into private.feature_flags (name, enabled) values ('recently_deleted', true) on conflict (name) do nothing;
+set local role mcp_connector;
+insert into ids select 'kept', id from mcp_log_gym_workout(pg_temp.workout('pgtap-glog-0032', '{"started_at": "2024-03-14T18:00:00Z"}'));
+reset role;
+select pg_temp.act_as('a');
+set local role authenticated;
+select is(move_to_trash('gym_workout', (select v from ids where k = 'kept')), 'moved', 'the runner deletes a workout the app logged and never touched');
+select is(restore_deleted_item('gym_workout', (select v from ids where k = 'kept')), 'restored', 'and restores it');
+reset role;
+select pg_temp.act_as('app');
+set local role mcp_connector;
+select throws_ok($$ select mcp_undo_gym_workout((select v from ids where k = 'kept')) $$, 'MCPP1',
+  'The runner restored this workout from Recently deleted, so it stays. You can ask the runner to approve deleting it with request_gym_workout_delete, or request_session_delete for a follow-along session, if those tools are offered; otherwise they can do it in Threkir.',
+  'so the app''s undo is refused, as for a run');
+reset role;
+select is((select count(*)::integer from gym_workouts where id = (select v from ids where k = 'kept')), 1, 'and the workout stays');
+update private.feature_flags set enabled = false where name = 'recently_deleted';
 
 -- The runner corrects one set, as the app does: the workout row, then its sets.
 reset role;
