@@ -15289,7 +15289,7 @@ export async function closeGymDraft(draft: GymWorkout): Promise<void> {
 		seen: null,
 		bringBack: () => false,
 	});
-	if (!closed) throw new Error('closeGymDraft failed');
+	if (!closed) throw new Error('closeGymDraft');
 }
 
 /// Flip a gym workout's visibility. Mirrors `setRoutePublic` — bidirectional
