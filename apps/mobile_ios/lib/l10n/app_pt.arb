@@ -7585,6 +7585,7 @@
   "runDetailDeletedElsewhereDeleteBody": "A corrida é removida deste telemóvel. Se tiver sido restaurada na sua conta, também é eliminada lá, mas só se estiver online.",
   "historyDeleteElsewhereBody": "Isto não pode ser desfeito. As corridas já eliminadas noutro dispositivo são removidas deste telemóvel. Se alguma tiver sido restaurada na sua conta, também é eliminada lá, mas só se estiver online.",
   "runDetailDeletedElsewhereTooLate": "Esta corrida já foi eliminada, por isso não pode ser mantida.",
+  "runDetailDeletedOnStrava": "Esta corrida foi eliminada no Strava, por isso não pode ser mantida aqui.",
   "runDetailDeletedElsewhereBody": "Este telemóvel manteve a corrida porque uma alteração feita aqui ainda não tinha sido guardada. Mantenha-a para a guardar novamente na sua conta.",
   "runDetailDeletedElsewhereKeep": "Manter esta corrida",
   "historyDeletedElsewhere": "{count, plural, one{{count} corrida foi eliminada noutro dispositivo, mas tem uma alteração feita aqui. Abra-a para a manter ou eliminar.} other{{count} corridas foram eliminadas noutro dispositivo, mas têm alterações feitas aqui. Abra cada uma para a manter ou eliminar.}}",

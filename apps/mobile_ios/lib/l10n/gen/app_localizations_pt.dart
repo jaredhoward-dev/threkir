@@ -28872,6 +28872,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta corrida já foi eliminada, por isso não pode ser mantida.';
 
   @override
+  String get runDetailDeletedOnStrava =>
+      'Esta corrida foi eliminada no Strava, por isso não pode ser mantida aqui.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Este telemóvel manteve a corrida porque uma alteração feita aqui ainda não tinha sido guardada. Mantenha-a para a guardar novamente na sua conta.';
 
@@ -57942,6 +57946,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runDetailDeletedElsewhereTooLate =>
       'Esta corrida já foi excluída, então não pode ser mantida.';
+
+  @override
+  String get runDetailDeletedOnStrava =>
+      'Esta corrida foi excluída no Strava, então não pode ser mantida aqui.';
 
   @override
   String get runDetailDeletedElsewhereBody =>

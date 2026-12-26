@@ -28866,6 +28866,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieser Lauf wurde bereits gelöscht und kann nicht mehr behalten werden.';
 
   @override
+  String get runDetailDeletedOnStrava =>
+      'Dieser Lauf wurde auf Strava gelöscht und kann deshalb hier nicht behalten werden.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Dieses Handy hat den Lauf behalten, weil eine Änderung von hier noch nicht gespeichert war. Behalte ihn, um ihn wieder in deinem Konto zu speichern.';
 

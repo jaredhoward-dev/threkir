@@ -28942,6 +28942,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette course a déjà été supprimée et ne peut plus être gardée.';
 
   @override
+  String get runDetailDeletedOnStrava =>
+      'Cette course a été supprimée sur Strava, elle ne peut donc pas être gardée ici.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Ce téléphone a gardé la course, car une modification faite ici n\'était pas encore enregistrée. Gardez-la pour l\'enregistrer à nouveau dans votre compte.';
 

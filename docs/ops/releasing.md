@@ -842,7 +842,10 @@ and install from there.
   database those jobs fail and retry. No job kind is new. Web and the phones
   follow, since they word the `strava_run_removed` notice; removing runs stays
   off until its switch
-  ([deployment.md](deployment.md#strava-deletes)).
+  ([deployment.md](deployment.md#strava-deletes)). The phones also read
+  `run_deletions.gone_on_strava` (migration `20280629140100`, decisions § 3425):
+  on an older database Keep on a Strava run says to try again, and a pushed
+  Strava run the account does not show waits for the next sync.
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;

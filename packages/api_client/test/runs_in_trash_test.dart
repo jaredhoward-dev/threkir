@@ -14,6 +14,7 @@ const _off = {'code': '0A000', 'message': 'recently deleted is not switched on'}
 class _FakeServer extends http.BaseClient {
   final trashed = <String>{};
   final trashedExternalIds = <String>{};
+  final goneOnStrava = <String>{};
   final stored = <String>{};
   final asked = <String>[];
   final files = <String>{};
@@ -62,6 +63,14 @@ class _FakeServer extends http.BaseClient {
       ];
       return _json(rows.skip(from).take(limit).toList(), 200, request);
     }
+    if (name == 'run_deletions') {
+      final q = request.url.queryParameters;
+      asked.add('$name ${q['gone_on_strava']} ${q['user_id']}');
+      return _json([
+        for (final id in goneOnStrava)
+          if ((q['run_id'] ?? '').contains(id)) {'run_id': id},
+      ], 200, request);
+    }
     if (name != 'runs') return _json(const <Object>[], 200, request);
     if (runsDown && request.method != 'GET') {
       return _json(const {'message': 'down'}, 503, request);
@@ -77,6 +86,7 @@ class _FakeServer extends http.BaseClient {
     final landed = [
       for (final r in body is List ? body : [body])
         if (!trashed.contains(r['id']) &&
+            !goneOnStrava.contains(r['id']) &&
             !trashedExternalIds.contains(r['external_id']))
           {'id': r['id'] as String},
     ];
@@ -181,6 +191,26 @@ void main() {
     ]);
     expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
     expect(out.retryable, isEmpty);
+  });
+
+  // Decisions § 3425.
+  test('a run removed because of Strava is parked, not sent on every sync',
+      () async {
+    fake.goneOnStrava.add('gone');
+    final out = await api.saveRunsBatch([
+      _run('gone', source: RunSource.strava, externalId: 'strava:6'),
+      _run('here'),
+    ]);
+    expect(out.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+    expect(out.retryable, isEmpty);
+    expect(out.inTrash, isEmpty);
+    expect(fake.stored, {'here'});
+    expect(fake.asked, contains('run_deletions eq.true eq.user-1'));
+  });
+
+  test('runs that never came from Strava cost no question about it', () async {
+    await api.saveRunsBatch([_run('here')]);
+    expect(fake.asked.where((a) => a.startsWith('run_deletions')), isEmpty);
   });
 
   test('a lone run whose map Storage refuses for another reason is counted as '

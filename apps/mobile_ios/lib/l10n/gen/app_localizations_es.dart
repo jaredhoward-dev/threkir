@@ -28846,6 +28846,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esta carrera ya se ha eliminado, así que no se puede conservar.';
 
   @override
+  String get runDetailDeletedOnStrava =>
+      'Esta carrera se eliminó en Strava, así que no se puede conservar aquí.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Este teléfono conservó la carrera porque un cambio que hiciste aquí aún no se había guardado. Consérvala para guardarla de nuevo en tu cuenta.';
 

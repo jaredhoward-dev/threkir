@@ -28534,6 +28534,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This run has already been deleted, so it can\'t be kept.';
 
   @override
+  String get runDetailDeletedOnStrava =>
+      'This run was deleted on Strava, so it can\'t be kept here.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.';
 

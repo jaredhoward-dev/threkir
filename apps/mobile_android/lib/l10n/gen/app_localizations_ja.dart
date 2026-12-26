@@ -26803,6 +26803,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailDeletedElsewhereTooLate => 'このランはすでに削除されているため、残せません。';
 
   @override
+  String get runDetailDeletedOnStrava => 'このランは Strava で削除されたため、ここには残せません。';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'ここで行った変更がまだ保存されていなかったため、このスマートフォンにランを残しました。残すと、アカウントにもう一度保存されます。';
 

@@ -44013,6 +44013,12 @@ abstract class AppLocalizations {
   /// **'This run has already been deleted, so it can\'t be kept.'**
   String get runDetailDeletedElsewhereTooLate;
 
+  /// Banner after Keep this run, when the run was removed from the account because its activity was deleted on Strava.
+  ///
+  /// In en, this message translates to:
+  /// **'This run was deleted on Strava, so it can\'t be kept here.'**
+  String get runDetailDeletedOnStrava;
+
   /// Body of that card. Says why the run is still on this phone and what the Keep button does.
   ///
   /// In en, this message translates to:

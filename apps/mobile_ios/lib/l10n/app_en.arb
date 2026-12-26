@@ -37047,6 +37047,10 @@
   "@runDetailDeletedElsewhereTooLate": {
     "description": "Banner after Keep this run, when a delete the runner had asked for earlier finished first."
   },
+  "runDetailDeletedOnStrava": "This run was deleted on Strava, so it can't be kept here.",
+  "@runDetailDeletedOnStrava": {
+    "description": "Banner after Keep this run, when the run was removed from the account because its activity was deleted on Strava."
+  },
   "runDetailDeletedElsewhereBody": "This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.",
   "@runDetailDeletedElsewhereBody": {
     "description": "Body of that card. Says why the run is still on this phone and what the Keep button does."
