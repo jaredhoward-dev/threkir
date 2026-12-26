@@ -1594,22 +1594,34 @@ course from the run* below).
   (`COURSE_GROUP_RUNS_SHOWN`), with no "see all" yet. No runs, or a failed
   read, shows no section at all.
   - *The read* (`apps/web/src/lib/parks/course_group_runs.ts`, shown by
-    `ParkCourseGroupRuns.svelte`) is a plain select on `events` under the
-    reader's own row security, filtered on `park_course_id`: a signed-out
-    reader gets public events of public clubs that are not hidden, a member
-    also their club's members-only events. No RPC or migration was added.
-    The candidates are a one-off not yet started or a series not past its
-    until-date, and a series is one row at its next occurrence not called
-    off (`nextLiveInstance` over `event_exceptions`), as the club Events tab
-    picks it. A one-off that has started is dropped.
-  - *Posted runs* follow the discovery rules in the client: they leave the
-    list while `clubless_group_runs_enabled()` is false, and a run whose
-    host the reader has blocked is left out. A failed flag or block read
-    hides posted runs. A host who has blocked the reader is not filtered
-    (the reader cannot read that row); that needs a server read and is open.
+    `ParkCourseGroupRuns.svelte`; on the phone
+    `SocialService.fetchCourseGroupRuns`) is the `park_course_group_runs`
+    RPC (migration `20280614100000`, decisions § 3339, replacing the plain
+    select of § 3028). It is SECURITY INVOKER, so which events a reader gets
+    is still the `events` and `clubs` policies' answer: a signed-out reader
+    gets public events of public clubs that are not hidden, a member also
+    their club's members-only events. It returns the candidates for up to
+    100 courses, a one-off not yet started or a series not past its
+    until-date, soonest start first, at most 100; a series is one row at its
+    next occurrence not called off (`nextLiveInstance` over
+    `event_exceptions`, read by the client), as the club Events tab picks
+    it. A one-off that has started is dropped.
+  - *Posted runs* follow the discovery rules on the server, in the
+    predicates `happening_near` and the other discovery reads use: a posted
+    run is left out while `private.clubless_group_runs_enabled()` is false,
+    and when the reader and its host are blocked either way
+    (`private.viewer_blocks`, so a host who blocked the reader hides the run
+    as well as the other way round; the reader could never read that row,
+    which is why the client's own filter was dropped rather than extended).
+    A club event is the club's listing and is not filtered by its author's
+    blocks. A signed-out reader holds no blocks and sees every posted run
+    while the flag is on. The run's own page is still reachable by its link.
   - The course's own status is not checked here: a course that closed after
     a run named it still lists the run, under the page's own closed notice.
   - Tests: `course_group_runs.test.ts`;
+    `apps/backend/supabase/tests/park_course_group_runs_test.sql`; on the
+    phone `course_group_runs_test.dart` and
+    `social_service_course_group_runs_test.dart`;
     `tests-e2e/parks/park-course-group-runs.spec.ts`.
 
 Still to build: the course picker in the phone event editor and in the
