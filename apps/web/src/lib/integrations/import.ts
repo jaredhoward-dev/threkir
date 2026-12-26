@@ -17,6 +17,7 @@ import { computeElevationGain } from '../routes/route_simplify';
 import { gpxPosition, isUsableLatLng } from './gpx_position';
 import { markersForLines, readWaypoint, type ImportedMarker } from '../routes/route_marker_import';
 import { AppError } from '../core/app_error';
+import { exportedRunId } from './exported_run_id';
 import { repairXml } from './xml_repair';
 
 export interface ImportedRoute {
@@ -84,6 +85,8 @@ export interface ActivityFile {
 	indoor: TcxIndoorSummary | null;
 	/** True when the file held exactly one usable position: no line, yet not a recording without GPS. */
 	loneFix: boolean;
+	/** The id of the run this app wrote the file from; null for any other file. */
+	exportedRunId: string | null;
 }
 
 /**
@@ -169,14 +172,14 @@ export function tcxIndoorSummary(activity: XmlLike): TcxIndoorSummary {
 export async function parseActivityFile(file: File): Promise<ActivityFile> {
 	const ext = file.name.split('.').pop()?.toLowerCase();
 	if (ext !== 'gpx' && ext !== 'tcx') {
-		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [], indoor: null, loneFix: false };
+		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [], indoor: null, loneFix: false, exportedRunId: null };
 	}
 	const doc = parseWholeXml(await file.text(), ext === 'gpx' ? 'GPX' : 'TCX');
 	const routes = ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc);
 	// One fix is not a line: a treadmill session that caught a stray position
 	// is still read from its laps and its heart rate.
 	if (routes.length > 0 && routes[0].waypoints.length >= 2) {
-		return { route: routes[0], hrSeries: [], indoor: null, loneFix: false };
+		return { route: routes[0], hrSeries: [], indoor: null, loneFix: false, exportedRunId: exportedRunId(doc) };
 	}
 	const root = ext === 'gpx' ? 'gpx' : 'TrainingCenterDatabase';
 	if (doc.documentElement?.localName !== root) {
@@ -196,6 +199,7 @@ export async function parseActivityFile(file: File): Promise<ActivityFile> {
 		hrSeries,
 		indoor: activity ? tcxIndoorSummary(activity) : null,
 		loneFix: routes.length > 0,
+		exportedRunId: exportedRunId(doc),
 	};
 }
 

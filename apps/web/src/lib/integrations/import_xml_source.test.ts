@@ -19,7 +19,6 @@ test('a file with none of the three faults comes back as written', () => {
 		'<?xml version="1.0"?>\n<a xmlns:p="u"><p:b p:c="1 &amp; 2">&lt;&#38;&#x26;&quot;&apos;&gt;</p:b></a>\n',
 		'<a><!-- x & <p:b> \0 --><![CDATA[x & <p:b> \0]]><?pi x & <p:b>?></a><!-- & \0 -->',
 		'<a b="x:y=\'1\'" xml:lang="en"/>',
-		'<!DOCTYPE a [<!ENTITY co "A & B">]><a>&co; & <p:b/></a>\0',
 		'<a><b>cut off',
 		'',
 	]) {
@@ -47,10 +46,34 @@ test('a prefix the root does not declare is declared there, once', () => {
 	);
 });
 
+test('a DOCTYPE goes, and what it defines is never expanded', () => {
+	const read = '<?xml version="1.0"?><a>&amp;co; &amp; x</a>';
+	for (const doctype of [
+		'<!DOCTYPE a>',
+		'<!DOCTYPE a SYSTEM "a>b[.dtd">',
+		'<!DOCTYPE a [<!ENTITY co "A & B ]>">]>',
+		"<!DOCTYPE a PUBLIC 'x' 'y' [<!ENTITY % p SYSTEM 'file:///etc/passwd'> %p; <!-- it's ]> \" --><?pi ]> ' ?>] >",
+	]) {
+		assert.equal(repairXml(`<?xml version="1.0"?>${doctype}<a>&co; & x</a> left over`), read, doctype);
+	}
+});
+
+test('a DOCTYPE that never ends, a second one or one past the root is left as written', () => {
+	for (const xml of [
+		'<!DOCTYPE a [<!ENTITY b "c"><a> & </a>',
+		'<!DOCTYPE a "<a> & </a>',
+		'<!DOCTYPE a><!DOCTYPE a><a> & </a>',
+		'<a> & <!DOCTYPE a></a>',
+		'<a> & </a><!DOCTYPE a>',
+	]) {
+		assert.equal(repairXml(xml), xml);
+	}
+});
+
 test('a hostile megabyte is scanned in one pass', () => {
 	const mb = 1_000_000;
-	for (const unit of ['&', '<!--', '<', '<a', '<a ', '<a "', '<a "\'', '<a b="', '<a:', '<![CDATA[', '<?', '&#1', ' a', 'a', '</a>\0', '<a>', '" \'']) {
-		for (const lead of ['', '<a>', '<a ']) {
+	for (const unit of ['&', '<!--', '<', '<a', '<a ', '<a "', '<a "\'', '<a b="', '<a:', '<![CDATA[', '<?', '&#1', ' a', 'a', '</a>\0', '<a>', '" \'', '"', '<!DOCTYPE', '<!DOCTYPE a>', '[', ']>']) {
+		for (const lead of ['', '<a>', '<a ', '<!DOCTYPE a', '<!DOCTYPE a [']) {
 			const text = lead + unit.repeat(mb / unit.length);
 			// CPU time, not the clock: a busy machine makes the wait longer, not the scan.
 			const from = process.cpuUsage();

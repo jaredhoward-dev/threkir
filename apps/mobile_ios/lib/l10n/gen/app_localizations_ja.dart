@@ -700,6 +700,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'バックアップ内のラン #$index のIDはこのアプリで使えないため、スキップしました。';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'バックアップ内のルート #$index のIDはこのアプリで使えないため、スキップしました。';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'ラン $id はすでにこのデバイスにあるため、スキップしました。';
   }

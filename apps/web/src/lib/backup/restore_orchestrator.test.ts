@@ -657,6 +657,44 @@ for (const outcome of ['skipped', 'refused'] as const) {
 	});
 }
 
+for (const [from, manifest] of [
+	['this account', { user_id: 'u-1' }],
+	['another account', { user_id: 'u-2' }]
+] as const) {
+	test(`a row with no id, or one that names a path, sends nothing (a backup of ${from})`, async () => {
+		const backend = makeFakeBackend();
+		const bad = ['../../u-2/r', '..\\u-2\\r', '', null, 7];
+		const { value: result, logged } = await capturingWarn(() =>
+			restoreOrchestrate(
+				makeParsedBackup({
+					manifest,
+					runs: [...bad, 'r-ok'].map((id) => ({ id }) as JsonObject),
+					routes: [...bad, 'rt-ok'].map((id) => ({ id }) as JsonObject),
+					tracks: Object.fromEntries([...bad, 'r-ok'].map((id) => [String(id), new Uint8Array([1])]))
+				}),
+				'u-1',
+				backend
+			)
+		);
+		assert.deepEqual([result.runsImported, result.routesImported, result.tracksUploaded], [1, 1, 1]);
+		assert.deepEqual(
+			backend.calls.map((c) => c.method),
+			['upsertRoute', 'upsertRun', 'uploadTrack', 'fillRun']
+		);
+		assert.deepEqual(
+			result.warnings.map((w) => [w.kind, w.index]),
+			(['route', 'run'] as const).flatMap((row) => [
+				[`${row}UnusableId`, 0],
+				[`${row}UnusableId`, 1],
+				[`${row}NoId`, 2],
+				[`${row}NoId`, 3],
+				[`${row}NoId`, 4]
+			])
+		);
+		assert.ok(!JSON.stringify([result.warnings, logged]).includes('u-2'));
+	});
+}
+
 test('a file that could not be linked is a warning, not an uploaded track', async () => {
 	const backend = makeFakeBackend();
 	const result = await restoreOrchestrate(

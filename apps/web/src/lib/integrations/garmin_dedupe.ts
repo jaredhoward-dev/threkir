@@ -65,6 +65,26 @@ export function isCrossProviderDuplicate(
 	return false;
 }
 
+/// What a file that carries no id is to the runs in Recently deleted, whose
+/// starts are [deletedStarts] (null where unknown). `same`: one started in the
+/// same second, which two runs cannot do. `near`: one started within the
+/// cross-provider tolerance. The list of deleted items gives no distance to tell
+/// those apart by, and a false start the runner deleted sits this close to the
+/// run they kept, so a near one is for the runner to judge (decisions § 3417).
+export function deletedRunMatch(
+	startedAt: string,
+	deletedStarts: Iterable<string | null>,
+): 'same' | 'near' | null {
+	const at = Date.parse(startedAt);
+	let near = false;
+	for (const start of deletedStarts) {
+		const gapMs = Math.abs(at - Date.parse(start ?? ''));
+		if (gapMs < 1000) return 'same';
+		if (gapMs <= CROSS_PROVIDER_START_TOLERANCE_S * 1000) near = true;
+	}
+	return near ? 'near' : null;
+}
+
 /// Whether an import is already present under any of [distancesM]: its
 /// normalised `compositeKey` is in [seenComposite], or it is a
 /// `isCrossProviderDuplicate` of [existing]. An importer whose distance rule

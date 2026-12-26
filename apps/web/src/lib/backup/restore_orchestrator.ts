@@ -59,6 +59,10 @@ export type RestoreWarningKind =
 	| 'settings'
 	| 'runUnreadable'
 	| 'routeUnreadable'
+	| 'runNoId'
+	| 'routeNoId'
+	| 'runUnusableId'
+	| 'routeUnusableId'
 	| 'track'
 	| 'heartRate'
 	| 'run'
@@ -282,6 +286,15 @@ function isRowObject(r: unknown): r is JsonObject {
 	return typeof r === 'object' && r !== null && !Array.isArray(r);
 }
 
+/// Why a run or route row cannot be told apart from the rest, or null when its
+/// id will do. An id names the run's files here and in the archive, so one that
+/// names a path is refused before anything is sent. The phone's restore applies
+/// the same rule (`RestoreWarning.unusableId`, decisions § 3267, § 3417).
+function idProblem(id: unknown): 'NoId' | 'UnusableId' | null {
+	if (typeof id !== 'string' || id === '') return 'NoId';
+	return /[/\\]/.test(id) ? 'UnusableId' : null;
+}
+
 /// Who may see a row. A run or route the account still holds keeps the
 /// audience it has now: an old file must not show again what its owner has
 /// hidden since (decisions § 3193). A row the restore adds takes the file's.
@@ -400,6 +413,12 @@ export async function restoreOrchestrate(
 				i++;
 				continue;
 			}
+			const problem = idProblem(r.id);
+			if (problem !== null) {
+				warn(result, { kind: `route${problem}`, index: i });
+				i++;
+				continue;
+			}
 			const origId = r.id as string;
 			const newId = await idFor(origId, owned.routeIds);
 			const row: JsonObject = { ...r, id: newId, user_id: userId };
@@ -441,6 +460,12 @@ export async function restoreOrchestrate(
 			onProgress?.({ stage: 'runs', current: i, total: runs.length });
 			if (!isRowObject(r)) {
 				warn(result, { kind: 'runUnreadable', index: i });
+				i++;
+				continue;
+			}
+			const problem = idProblem(r.id);
+			if (problem !== null) {
+				warn(result, { kind: `run${problem}`, index: i });
 				i++;
 				continue;
 			}

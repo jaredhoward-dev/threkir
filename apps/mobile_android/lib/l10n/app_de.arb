@@ -158,6 +158,8 @@
   "importRestoreWarnProfile": "Profil und Einstellungen wurden nicht wiederhergestellt: {error}",
   "importRestoreWarnRunNoId": "Lauf #{index} im Backup hat keine ID und wurde übersprungen.",
   "importRestoreWarnRouteNoId": "Route #{index} im Backup hat keine ID und wurde übersprungen.",
+  "importRestoreWarnRunUnusableId": "Lauf #{index} im Backup hat eine ID, die diese App nicht verwenden kann, und wurde übersprungen.",
+  "importRestoreWarnRouteUnusableId": "Route #{index} im Backup hat eine ID, die diese App nicht verwenden kann, und wurde übersprungen.",
   "importRestoreWarnRunPresent": "Lauf {id} ist bereits auf diesem Gerät und wurde übersprungen.",
   "importRestoreWarnTrack": "Der GPS-Track von Lauf {id} wurde nicht wiederhergestellt: {error}",
   "importRestoreWarnHeartRate": "Die Herzfrequenzdaten von Lauf {id} wurden nicht wiederhergestellt: {error}",

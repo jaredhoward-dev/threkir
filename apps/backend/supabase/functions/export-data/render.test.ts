@@ -452,7 +452,7 @@ Deno.test('buildGpx leaves out an off-track fix, as the run line does', () => {
 Deno.test('buildGpx names the activity, so a ride does not arrive as a run', () => {
 	const ref = { id: 'r', startedAt: '2026-06-01T06:00:00Z', title: 'Out', key: 'k' };
 	const ride = buildGpx({ ...ref, activityType: 'cycle' }, [{ lat: 1, lng: 2 }]);
-	assertStringIncludes(ride, '<type>cycling</type>\n    <trkseg>');
+	assertStringIncludes(ride, '<type>cycling</type>\n    <extensions><threkir:run xmlns:threkir="https://threkir.com/xmlschemas/run/1">r</threkir:run></extensions>\n    <trkseg>');
 	assertStringIncludes(ride, 'creator="Threkir"');
 	assertEquals(buildGpx(ref, []).includes('<type>'), false);
 });

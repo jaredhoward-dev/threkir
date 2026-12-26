@@ -1482,6 +1482,7 @@
 				ele: p.ele ?? null,
 				ts: p.ts ?? null,
 			})),
+			run.id,
 		);
 		const safeName = title.replace(/[^a-z0-9\-_. ]/gi, '_').replace(/\s+/g, '_');
 		downloadFile(gpx, `${safeName}.gpx`, 'application/gpx+xml');

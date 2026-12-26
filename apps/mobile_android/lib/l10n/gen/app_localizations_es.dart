@@ -796,6 +796,16 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'La carrera n.º $index de la copia tiene un ID que esta app no puede usar y se omitió.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'La ruta n.º $index de la copia tiene un ID que esta app no puede usar y se omitió.';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'La carrera $id ya está en este dispositivo y se omitió.';
   }

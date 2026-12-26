@@ -106,6 +106,29 @@ void main() {
     expect(r.photos, 2);
   });
 
+  test('a file this app wrote keeps the id of the run it names for the upload',
+      () async {
+    const id = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
+    const mark = '<extensions><threkir:run '
+        'xmlns:threkir="https://threkir.com/xmlschemas/run/1">$id'
+        '</threkir:run></extensions>';
+    final r = await readWholeArchive(zip([
+      _row(1, file: 'activities/1.tcx'),
+      _row(2, file: 'activities/2.gpx'),
+      _row(3, file: 'activities/3.tcx'),
+    ], files: {
+      'activities/1.tcx':
+          utf8.encode(_tcx().replaceFirst('</Activity>', '$mark</Activity>')),
+      'activities/2.gpx': utf8.encode('<gpx><trk>$mark<trkseg>'
+          '<trkpt lat="1" lon="2"/><trkpt lat="1" lon="2.1"/>'
+          '</trkseg></trk></gpx>'),
+      'activities/3.tcx': utf8.encode(_tcx()),
+    }));
+    expect(r.runs.map((x) => x.metadata!['exported_run_id']),
+        [id, id, 'strava:3'],
+        reason: 'the upload asks the account and Recently deleted about it');
+  });
+
   test('a folder that was unzipped and zipped again reads the same', () async {
     final files = {'activities/9.tcx': utf8.encode(_tcx())};
     final rows = [_row(1, file: 'activities/9.tcx')];

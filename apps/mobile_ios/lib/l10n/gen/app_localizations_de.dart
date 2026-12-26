@@ -794,6 +794,16 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'Lauf #$index im Backup hat eine ID, die diese App nicht verwenden kann, und wurde übersprungen.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'Route #$index im Backup hat eine ID, die diese App nicht verwenden kann, und wurde übersprungen.';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'Lauf $id ist bereits auf diesem Gerät und wurde übersprungen.';
   }

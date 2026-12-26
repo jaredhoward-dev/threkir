@@ -2649,6 +2649,7 @@ export const messages = {
 	"importRefusal.garminUnsupportedFile": "Escolha um arquivo .fit ou um pacote .zip — nenhum outro tipo de arquivo pode ser importado aqui.",
 	"importRefusal.threkirDownload": "Esse zip é um download do Threkir, não uma exportação de outro app, então nada foi importado. Para trazer de volta as corridas dele, use Restaurar uma cópia nesta página com um download de Tudo ou um backup completo.",
 	"settingsIntegrations.garminHrZonesImported": "Suas zonas de frequência cardíaca foram importadas da Garmin.",
+	"settingsIntegrations.garminNearDeleted": "{count, plural, one {# corrida adicionada começou a menos de 3 minutos de uma que você excluiu. Se for a mesma, exclua-a novamente.} other {# corridas adicionadas começaram a menos de 3 minutos de uma que você excluiu. Se forem as mesmas, exclua-as novamente.}}",
 	"settingsIntegrations.stravaSyncComplete": "Sincronização do Strava concluída. {imported} novas, {skipped} já presentes.",
 	"settingsIntegrations.stravaSyncCompleteWithFailed": "Sincronização do Strava concluída. {imported} novas, {skipped} já presentes, {failed} com falha.",
 	"settingsIntegrations.stravaSyncPartial": "A sincronização do Strava parou antes do fim. {imported} novas, {skipped} já presentes — algumas atividades não foram baixadas. Sincronize de novo para concluir.",
