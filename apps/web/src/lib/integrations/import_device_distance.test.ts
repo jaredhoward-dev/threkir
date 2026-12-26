@@ -1,9 +1,10 @@
 // A TCX carries the device's own cumulative distance on every Trackpoint
 // (`<DistanceMeters>`); the run importers stamp it on the track as `distM`
 // the same way the FIT path does, so an imported TCX splits on the watch's
-// distance rather than the hop-sum of its positions (#1387). DOMParser is not
-// available under node, so the parse is pinned through the per-point reader
-// and the importers' `withDeviceDistances` step. Mirrors
+// distance rather than the hop-sum of its positions (#1387). This pins the
+// per-point reader and the importers' `withDeviceDistances` step; a whole TCX
+// is read in strava_archive_xml_members.test.ts, through the DOMParser
+// xml_test_dom.ts supplies. Mirrors
 // packages/gpx_parser/test/route_parser_test.dart (`RouteParser.tcxWithDistances`).
 
 import { test } from 'node:test';

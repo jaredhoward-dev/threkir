@@ -1,8 +1,9 @@
 // The Strava archive import end to end against an account held in memory:
 //   npx tsx --test src/lib/integrations/strava_archive_import.test.ts
 //
-// Tracks are GeoJSON members: node has no DOMParser, so GPX and TCX are
-// covered in a browser by tests-e2e/settings/strava-archive-import.spec.ts.
+// Tracks here are GeoJSON or FIT members. GPX and TCX ones are in
+// strava_archive_xml_members.test.ts, through the DOMParser xml_test_dom.ts
+// supplies, and in a browser in tests-e2e/settings/strava-archive-import.spec.ts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
