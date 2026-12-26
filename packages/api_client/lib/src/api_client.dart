@@ -7924,9 +7924,9 @@ class ApiClient {
   }
 
   /// Photos attached to the year's runs, and personal records set in the year.
-  /// Year bounds are UTC. Mirrors web `fetchRecapExtras`, a month recap's
-  /// whole-year counts included, so either client publishes the same numbers.
-  /// Throws on a failed read: a 0 would be published as the answer.
+  /// Year bounds are UTC. Mirrors web `fetchRecapExtras`, so either client
+  /// publishes the same numbers. Throws on a failed read: a 0 would be
+  /// published as the answer.
   Future<({int photoCount, int personalRecordCount})> fetchRecapCounts(
       int year) async {
     final uid = _client.auth.currentUser?.id;
@@ -7949,6 +7949,46 @@ class ApiClient {
         .lt(PersonalRecordRow.colAchievedAt, end);
     return (photoCount: photos.count, personalRecordCount: records);
   }
+
+  /// What a month recap counts between [from] and [before], the runner's own
+  /// midnights: the photos on its runs, and the best times to judge its records
+  /// from, those standing now and every one logged up to the month's end.
+  /// Mirrors web `fetchMonthRecapExtras`. Throws on a failed read.
+  Future<
+      ({
+        int photoCount,
+        List<Map<String, dynamic>> standing,
+        List<Map<String, dynamic>> log,
+      })> fetchMonthRecapCounts(DateTime from, DateTime before) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('not signed in');
+    final end = before.toUtc().toIso8601String();
+    final photos = await _client
+        .from(RunPhotoRow.table)
+        .select('id, runs!inner(started_at)')
+        .eq(RunPhotoRow.colOwnerId, uid)
+        .gte('runs.started_at', from.toUtc().toIso8601String())
+        .lt('runs.started_at', end)
+        .limit(1)
+        .count(CountOption.exact);
+    final standing = await _client
+        .from(PersonalRecordRow.table)
+        .select('distance, best_time_s, achieved_at')
+        .eq(PersonalRecordRow.colUserId, uid);
+    final log = await _walk(
+      _recordLogOrder,
+      () => _client
+          .from(PersonalRecordImprovementRow.table)
+          .select('id, distance, best_time_s, achieved_at')
+          .eq(PersonalRecordImprovementRow.colUserId, uid)
+          .lt(PersonalRecordImprovementRow.colAchievedAt, end),
+    );
+    return (photoCount: photos.count, standing: standing, log: log);
+  }
+
+  static const List<KeysetKey> _recordLogOrder = [
+    KeysetKey(PersonalRecordImprovementRow.colId, ascending: true, nullsFirst: false),
+  ];
 
   static const List<KeysetKey> _effortIdOrder = [
     KeysetKey(GlobalSegmentEffortRow.colId, ascending: true, nullsFirst: false),
@@ -9979,8 +10019,8 @@ class ApiClient {
   /// Every set the signed-in user logged in a workout started at or before
   /// [at], each with its workout's `started_at` under `gym_workouts`: the
   /// history behind the page [fetchGymWorkoutsWithSets] returns, which an
-  /// all-time record has to be judged against. Only the columns a record
-  /// reads. Walked, because it is the longer part of a long history; a failed
+  /// all-time record has to be judged against. Only the columns a record or a
+  /// suggested weight reads. Walked, because it is the longer part of a long history; a failed
   /// page throws rather than answering with a shorter one.
   Future<List<Map<String, dynamic>>> fetchGymSetsUpTo(DateTime at) async {
     final uid = _client.auth.currentUser?.id;
@@ -9990,7 +10030,7 @@ class ApiClient {
       () => _client
           .from(GymSetRow.table)
           .select('id, workout_id, set_index, exercise_name, reps, weight_kg, '
-              'gym_workouts!inner(started_at, user_id)')
+              'rpe, set_type, gym_workouts!inner(started_at, user_id)')
           .eq('gym_workouts.user_id', uid)
           .lte('gym_workouts.started_at', at.toUtc().toIso8601String()),
       pageTimeout: gymSetsPageTimeout,

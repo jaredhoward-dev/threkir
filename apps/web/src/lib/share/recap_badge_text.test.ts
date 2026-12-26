@@ -15,7 +15,7 @@ import { messages as ptBR } from '../i18n/locales/pt-BR';
 import { messages as ptPT } from '../i18n/locales/pt-PT';
 import type { MessageKey } from '../i18n/messages';
 import { RECAP_BADGE_IDS } from '../runs/recap';
-import { recapBadgeFromSnapshot, recapBadgeText } from './recap_card_text';
+import { recapBadgeFromSnapshot, recapBadgesFromSnapshot, recapBadgeText } from './recap_card_text';
 
 const tEn = (key: MessageKey, params?: Record<string, string | number>) => interpolate(en[key], params, 'en');
 const tFr = (key: MessageKey, params?: Record<string, string | number>) => interpolate(fr[key], params, 'fr');
@@ -90,4 +90,13 @@ test('a snapshot badge this build does not know is dropped', () => {
 	assert.equal(recapBadgeFromSnapshot({ id: 'dist-9000', icon: 'public' }), null);
 	assert.equal(recapBadgeFromSnapshot(null), null);
 	assert.equal(recapBadgeFromSnapshot('dist-100'), null);
+});
+
+test("an old month snapshot loses the trophies its year's counts earned, a new one keeps them", () => {
+	const badges = ['runs-50', 'pr-5', 'photo-1'].map((id) => ({ id, icon: 'x', value: 5 }));
+	const ids = (s: Parameters<typeof recapBadgesFromSnapshot>[0]) => recapBadgesFromSnapshot(s).map((b) => b.id);
+	assert.deepEqual(ids({ month: 3, badges }), ['runs-50']);
+	assert.deepEqual(ids({ month: 3, countsPeriod: 'month', badges }), ['runs-50', 'pr-5', 'photo-1']);
+	assert.deepEqual(ids({ badges }), ['runs-50', 'pr-5', 'photo-1']);
+	assert.deepEqual(ids({ month: 3, badges: 'none' }), []);
 });

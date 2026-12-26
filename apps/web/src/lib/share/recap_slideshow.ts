@@ -112,7 +112,7 @@ export function recapSlides(recap: YearInRunningRecap, f: RecapSlideFormat): Rec
 			kind: 'stat',
 			label: t('recap.personalRecords'),
 			value: f.count(recap.personalRecordCount),
-			sub: t('recap.setThisYear'),
+			sub: t(recap.month == null ? 'recap.setThisYear' : 'recap.setThatMonth'),
 		});
 	}
 	if (recap.badges.length > 0) {

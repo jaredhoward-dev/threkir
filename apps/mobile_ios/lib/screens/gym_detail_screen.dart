@@ -20,6 +20,7 @@ import '../auth_error.dart';
 import '../deleted_items.dart';
 import '../exercise_history.dart';
 import '../exercise_records.dart' show DatedGymSet;
+import '../gym_logged_history.dart';
 import '../gym_progression.dart';
 import '../gym_prs.dart';
 import '../gym_routine.dart' as routine_helper;
@@ -32,7 +33,6 @@ import '../metrics.dart';
 import '../next_target_hints.dart';
 import '../offline_sync_store.dart' show parseServerTimestamp;
 import '../preferences.dart';
-import '../progression_prefill.dart';
 import '../widgets/error_state.dart';
 import '../widgets/next_target_chip.dart';
 import '../widgets/gym_compose_sheet.dart';
@@ -96,9 +96,9 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     // Before the first build, so no chip is drawn on a history known to be
     // short; again after the fetch, which may be what finds it is.
     widget.store.ensureOlderSets(widget.api);
-    _ensureLoaded().then((_) {
-      widget.store.ensureOlderSets(widget.api);
-      return _loadNextTargets();
+    _ensureLoaded().then((_) async {
+      await widget.store.ensureOlderSets(widget.api);
+      if (mounted) await _loadNextTargets();
     });
     _initRoutines();
   }
@@ -201,21 +201,8 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     if (exes == null) return;
 
     // The 5×5 back-off needs a miss count across sessions, which no authored
-    // params bag carries — the offline gym store holds the history it derives
-    // from.
-    final history = <DatedLoggedSet>[
-      for (final logged in widget.store.workouts)
-        for (final s in logged.sets)
-          DatedLoggedSet(
-            workoutId: logged.id,
-            startedAt: logged.row['started_at'] as String? ?? '',
-            exerciseName: (s['exercise_name'] as String?) ?? '',
-            reps: s['reps'] as num?,
-            weightKg: s['weight_kg'] as num?,
-            rpe: s['rpe'] as num?,
-            setType: s['set_type'] as String?,
-          ),
-    ];
+    // params bag carries — the logged history supplies it.
+    final history = gymLoggedHistory(widget.store);
 
     final out = buildNextTargetHints(
       exercises: [

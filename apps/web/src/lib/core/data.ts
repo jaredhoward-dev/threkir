@@ -270,7 +270,7 @@ import { GYM_SESSION_DRAFT_KEY, hasSessionDraft } from '../gym/gym_session_draft
 import { dedupeShadowedExercises } from '../gym/exercise_catalogue';
 import { namesAnExercise } from '../gym/gym_prs';
 import type { RoutineHistoryAggregate, RoutineSessionRow } from '../gym/routine_history';
-import type { YearInRunningRecap } from '../runs/recap';
+import { recordsSetBetween, type YearInRunningRecap } from '../runs/recap';
 import type { PlatformFeeMonthRow } from '../billing/platform_fee_summary';
 import { mergeRecapRuns, recapYearWindow } from '../runs/recap_window';
 import type {
@@ -813,6 +813,48 @@ export async function fetchRecapExtras(year: number): Promise<RecapCounts> {
 		personalRecordCount: prs.error ? null : prs.count,
 	};
 }
+
+/// `fetchRecapExtras` for one calendar month (1-based), between the runner's own
+/// midnights: the photos on the month's runs, and the records set in it, beaten
+/// since or not (`recordsSetBetween`). A year counts only the records that
+/// still stand. Mirrored by the phone's `fetchMonthRecapCounts`.
+export async function fetchMonthRecapExtras(year: number, month: number): Promise<RecapCounts> {
+	const userId = auth.user?.id;
+	if (!userId) return { photoCount: 0, personalRecordCount: 0 };
+	const from = new Date(year, month - 1, 1);
+	const before = new Date(year, month, 1);
+
+	const [photos, standing, log] = await Promise.all([
+		supabase
+			.from(TABLES.run_photos)
+			.select('id, runs!inner(started_at)', { count: 'exact', head: true })
+			.eq('owner_id', userId)
+			.gte('runs.started_at', from.toISOString())
+			.lt('runs.started_at', before.toISOString()),
+		supabase
+			.from(TABLES.personal_records)
+			.select('distance, best_time_s, achieved_at')
+			.eq('user_id', userId),
+		walkKeyset(RECORD_LOG_ORDER, (after, limit) => {
+			let q = supabase
+				.from(TABLES.personal_record_improvements)
+				.select('id, distance, best_time_s, achieved_at')
+				.eq('user_id', userId)
+				.lt('achieved_at', before.toISOString());
+			if (after) q = q.or(after);
+			for (const k of RECORD_LOG_ORDER) q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+			return q.limit(limit);
+		}),
+	]);
+
+	return {
+		photoCount: photos.error ? null : photos.count,
+		personalRecordCount:
+			standing.error || !log.complete ? null : recordsSetBetween(standing.data, log.rows, from, before),
+	};
+}
+
+const RECORD_LOG_ORDER: readonly KeysetKey[] = [{ column: 'id', ascending: true, nullsFirst: false }];
 
 /// The signed-in runner's park course efforts started in `[startIso, endIso)`,
 /// each joined to its course and park, for the recap's park card and list

@@ -4247,6 +4247,7 @@ export const messages = {
 	"recap.localTime": "hora local",
 	"recap.personalRecords": "Recordes pessoais",
 	"recap.setThisYear": "alcançados este ano",
+	"recap.setThatMonth": "alcançados nesse mês, mesmo que já superados",
 	"recap.photos": "Fotografias",
 	"recap.momentsCaptured": "momentos capturados",
 	"recap.parkCourses": "Percursos de parque",

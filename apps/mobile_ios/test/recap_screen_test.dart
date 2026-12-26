@@ -43,6 +43,7 @@ class _PublishApi extends _ParkApi {
   final ({int photoCount, int personalRecordCount})? counts;
   final List<Map<String, dynamic>> published = [];
   int? countedYear;
+  (DateTime, DateTime)? countedMonth;
   _PublishApi(super.rows, {this.counts, super.fail});
 
   @override
@@ -50,6 +51,28 @@ class _PublishApi extends _ParkApi {
       int year) async {
     countedYear = year;
     return counts ?? (throw Exception('offline'));
+  }
+
+  @override
+  Future<
+      ({
+        int photoCount,
+        List<Map<String, dynamic>> standing,
+        List<Map<String, dynamic>> log,
+      })> fetchMonthRecapCounts(DateTime from, DateTime before) async {
+    countedMonth = (from, before);
+    if (counts == null) throw Exception('offline');
+    Map<String, dynamic> record(int seconds, DateTime at) => {
+          'distance': '5k',
+          'best_time_s': seconds,
+          'achieved_at': at.toUtc().toIso8601String(),
+        };
+    final now = record(1300, DateTime(pastYear, 9, 6, 8));
+    return (
+      photoCount: 2,
+      standing: [now],
+      log: [record(1400, DateTime(pastYear, 5, 2, 8)), now],
+    );
   }
 
   @override
@@ -389,7 +412,8 @@ void main() {
     (parkId: 'p1', parkName: 'Pocahontas State Park', regionCode: 'US-VA', courseId: 'c1'),
   ];
 
-  Future<void> tapPublish(WidgetTester tester, _PublishApi api) async {
+  Future<void> tapPublish(WidgetTester tester, _PublishApi api,
+      {int? month}) async {
     late LocalRunStore runStore;
     late Preferences prefs;
     await tester.runAsync(() async {
@@ -398,7 +422,11 @@ void main() {
       prefs = seeded.prefs;
     });
     await _pump(tester,
-        runStore: runStore, prefs: prefs, year: pastYear, api: api);
+        runStore: runStore,
+        prefs: prefs,
+        year: pastYear,
+        month: month,
+        api: api);
     await tester.tap(find.byIcon(Icons.link));
     await tester.pump();
     await tester.pump();
@@ -414,6 +442,25 @@ void main() {
     expect(api.published.single['photoCount'], 12);
     expect(api.published.single['personalRecordCount'], 3);
     expect(api.published.single['parkCourseCount'], 1);
+  });
+
+  testWidgets('publishing a month counts the month, and says so',
+      (tester) async {
+    final api =
+        _PublishApi(parkRows, counts: (photoCount: 12, personalRecordCount: 3));
+    await tapPublish(tester, api, month: 5);
+    expect(api.countedYear, isNull);
+    expect(api.countedMonth, (DateTime(pastYear, 5), DateTime(pastYear, 6)));
+    expect(api.published.single['photoCount'], 2);
+    expect(api.published.single['personalRecordCount'], 1);
+    expect(api.published.single['countsPeriod'], 'month');
+  });
+
+  testWidgets('a failed month count publishes nothing', (tester) async {
+    final api = _PublishApi(parkRows);
+    await tapPublish(tester, api, month: 5);
+    expect(api.countedMonth, isNotNull);
+    expect(api.published, isEmpty);
   });
 
   for (final (what, api) in [
