@@ -139,6 +139,7 @@ class Account implements StravaArchiveStore {
 		this.run(runId).photos.push(path);
 		return 'added';
 	};
+	exportedRunHere = async () => null;
 	setPendingPhotos = async (runId: string, paths: readonly string[]) => {
 		if (this.clearsFailing > 0) {
 			this.clearsFailing--;

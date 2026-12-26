@@ -2642,6 +2642,7 @@ export const messages = {
 	"importRefusal.garminUnsupportedFile": ".fit ファイルまたは .zip バンドルを選択してください。ここではそれ以外の形式はインポートできません。",
 	"importRefusal.threkirDownload": "この zip は Threkir からダウンロードしたもので、ほかのアプリのエクスポートではないため、何もインポートしていません。ランを元に戻すには、このページの「コピーを復元」で「すべて」のダウンロードまたは完全バックアップを使用してください。",
 	"settingsIntegrations.garminHrZonesImported": "Garmin から心拍ゾーンをインポートしました。",
+	"settingsIntegrations.garminNearDeleted": "{count, plural, other {削除したランと開始時刻の差が3分以内のランを#件追加しました。同じランであれば、もう一度削除してください。}}",
 	"settingsIntegrations.stravaSyncComplete": "Strava の同期が完了しました。新規{imported}件、既存{skipped}件。",
 	"settingsIntegrations.stravaSyncCompleteWithFailed": "Strava の同期が完了しました。新規{imported}件、既存{skipped}件、失敗{failed}件。",
 	"settingsIntegrations.stravaSyncPartial": "Strava の同期が途中で停止しました。新規{imported}件、既存{skipped}件 — 一部のアクティビティは取得されていません。もう一度同期して完了させてください。",

@@ -12,6 +12,9 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 
 import { TrackTooLargeError } from '../core/run_track_attach';
+import { restoredCopyId } from '../backup/copy_id';
+import { RUN_ID_NAMESPACE } from './exported_run_id';
+import { ImportRefusedError } from './import_refusal';
 import { installDomParser } from './xml_test_dom';
 
 installDomParser();
@@ -36,6 +39,8 @@ const account = {
 	/// What Storage answers an upload with; null when it takes the file.
 	refusal: null as unknown,
 	trashed: false,
+	/// Recently deleted, as `list_deleted_items` answers; an error when set to one.
+	deleted: [] as Array<{ item_id: string; item_date: string | null }> | { code: string; message: string },
 };
 
 beforeEach(() => {
@@ -43,6 +48,7 @@ beforeEach(() => {
 	account.attached = [];
 	account.refusal = null;
 	account.trashed = false;
+	account.deleted = [];
 });
 
 function runsQuery() {
@@ -71,7 +77,13 @@ function runsQuery() {
 }
 
 (globalThis as Record<string, unknown>).__garminMaps = {
-	supabase: { from: () => runsQuery() },
+	supabase: {
+		from: () => runsQuery(),
+		rpc: async () =>
+			Array.isArray(account.deleted)
+				? { data: account.deleted.map((d) => ({ item_kind: 'run', name: null, deleted_at: '2026-06-02T00:00:00Z', expires_at: '2026-06-30T00:00:00Z', ...d })), error: null }
+				: { data: null, error: account.deleted },
+	},
 	auth: { user: { id: UID } },
 	saveRun: async (input: SavedInput) => {
 		if (account.trashed) return null;
@@ -213,4 +225,42 @@ test("another provider's run without a map is left alone", async () => {
 	Object.assign(account.runs[0], { source: 'strava', track_url: null });
 	const out = await importGarminBundle(file);
 	assert.deepEqual([out.skipped, out.filledMaps, account.attached.length], [1, 0, 0]);
+});
+
+const RUN_ID = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
+const named = (body: string) => {
+	const mark = `<extensions><threkir:run xmlns:threkir="${RUN_ID_NAMESPACE}">${RUN_ID}</threkir:run></extensions>`;
+	return body.replace('<trkseg>', `${mark}<trkseg>`).replace('</Activity>', `${mark}</Activity>`);
+};
+const tally = (p: Awaited<ReturnType<typeof importGarminBundle>>) => [p.imported, p.skipped, p.trashed ?? 0, p.nearDeleted, p.failed];
+
+test('a file this app wrote is known by its run id, deleted or not, whatever its start says', async () => {
+	const file = await bundle({ 'one.gpx': named(gpx('2026-06-01')), 'two.tcx': named(treadmill) });
+	for (const id of [RUN_ID, await restoredCopyId(UID, RUN_ID)]) {
+		account.deleted = [{ item_id: id, item_date: '2020-01-01T00:00:00+00:00' }];
+		assert.deepEqual(tally(await importGarminBundle(file)), [0, 0, 2, 0, 0]);
+		account.deleted = [];
+		account.runs = [{ id, user_id: UID, source: 'app', started_at: '2020-01-01T00:00:00+00:00', distance_m: 1, metadata: null, track_url: null }];
+		assert.deepEqual(tally(await importGarminBundle(file)), [0, 2, 0, 0, 0]);
+		account.runs = [];
+	}
+	assert.deepEqual(tally(await importGarminBundle(file)), [2, 0, 0, 0, 0], 'a run neither here nor deleted is added');
+});
+
+test('a file with no id is left out when a deleted run started that second, and added with a note when one started near it', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01'), 'two.tcx': treadmill });
+	const other = { item_id: 'a', item_date: null };
+	account.deleted = [other, { item_id: 'b', item_date: '2026-06-01T06:30:00.4+00:00' }, { item_id: 'c', item_date: '2026-06-03T06:00:00+00:00' }];
+	assert.deepEqual(tally(await importGarminBundle(file)), [0, 0, 2, 0, 0]);
+	account.deleted = [other, { item_id: 'b', item_date: '2026-06-01T06:28:00+00:00' }, { item_id: 'c', item_date: '2026-06-03T06:03:01+00:00' }];
+	assert.deepEqual(tally(await importGarminBundle(file)), [2, 0, 0, 1, 0], 'two minutes is near, three minutes and a second is not');
+});
+
+test('an import that cannot read Recently deleted adds nothing, and one where it is off goes on', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
+	account.deleted = { code: '57014', message: 'timeout' };
+	await assert.rejects(importGarminBundle(file), (e: unknown) => e instanceof ImportRefusedError && e.reason === 'existing_runs_unread');
+	assert.equal(account.runs.length, 0);
+	account.deleted = { code: '0A000', message: 'off' };
+	assert.equal((await importGarminBundle(file)).imported, 1);
 });

@@ -233,6 +233,24 @@ class RouteParser {
     );
   }
 
+  /// The id of the run this app wrote a GPX or TCX from, or null for any other
+  /// file: `<threkir:run>` in the track's or the activity's extensions. A file
+  /// that names two is not one run's export. Web's `exportedRunId` applies the
+  /// same rule (`exported_run_id.ts`, decisions § 3417).
+  static String? exportedRunId(String xmlString) {
+    if (!xmlString.contains(_runIdNamespace)) return null;
+    final named = XmlDocument.parse(xmlString)
+        .findAllElements('run', namespace: _runIdNamespace)
+        .toList();
+    if (named.length != 1) return null;
+    final id = named.single.innerText.trim().toLowerCase();
+    return _runId.hasMatch(id) ? id : null;
+  }
+
+  static const _runIdNamespace = 'https://threkir.com/xmlschemas/run/1';
+  static final _runId =
+      RegExp(r'^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
+
   /// The first TCX `<Activity>`'s distance as its laps total it, for a
   /// treadmill run with no positions to measure: a lap's own
   /// `<DistanceMeters>`, else the furthest Trackpoint distance in the lap.

@@ -295,6 +295,7 @@
 	let garminError = $state('');
 	let garminHeartRateDropped = $state(0);
 	let garminTrashed = $state(0);
+	let garminNearDeleted = $state(0);
 	let garminMaps = $state<MapReport | null>(null);
 	let garminFailures = $state<ImportFailureLog | null>(null);
 	let garminFileInput: HTMLInputElement | null = $state(null);
@@ -312,6 +313,7 @@
 		garminMaps = null;
 		garminHeartRateDropped = 0;
 		garminTrashed = 0;
+		garminNearDeleted = 0;
 		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), ...newMapReport(), currentName: m('settingsIntegrations.readingFile') };
 		window.addEventListener('beforeunload', beforeUnloadGuard);
 		try {
@@ -326,6 +328,7 @@
 			);
 			garminHeartRateDropped = result.heartRateDropped ?? 0;
 			garminTrashed = result.trashed ?? 0;
+			garminNearDeleted = result.nearDeleted ?? 0;
 			if (result.filledMaps + result.missingMaps.items.length + result.tooLargeMaps.items.length > 0) {
 				garminMaps = result;
 			}
@@ -661,6 +664,11 @@
 				/>
 			{/if}
 			<RunsInTrashNote count={garminTrashed} />
+			{#if garminNearDeleted > 0}
+				<p role="status" data-testid="garmin-near-deleted">
+					{m('settingsIntegrations.garminNearDeleted', { count: garminNearDeleted })}
+				</p>
+			{/if}
 			{#if garminMaps}
 				<div class="garmin-maps" role="status" data-testid="garmin-import-maps">
 					{#if garminMaps.filledMaps > 0}

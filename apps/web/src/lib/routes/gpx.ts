@@ -3,6 +3,7 @@
  */
 
 import { escapeXml, xmlNumber } from '../util/html_escape';
+import { RUN_ID_NAMESPACE } from '../integrations/exported_run_id';
 import { gpxAttributionMetadata, type GpxAttribution } from './route_gpx';
 
 export function toGpx(
@@ -45,12 +46,14 @@ ${trackpoints}
  * Generate a GPX XML from a run — includes per-point `<time>` so the
  * trace round-trips into Strava / Garmin / Komoot as a real activity
  * (not just a route). Leaves a `<trkpt>` without `<ele>` when the
- * point didn't carry elevation; mirrors what GPX 1.1 allows.
+ * point didn't carry elevation; mirrors what GPX 1.1 allows. The run's own id
+ * goes along in a track extension, so an import can tell it is this run.
  */
 export function toRunGpx(
 	name: string,
 	startedAtIso: string,
 	track: Array<{ lat: number; lng: number; ele?: number | null; ts?: string | null }>,
+	runId: string,
 ): string {
 	const trackpoints = track
 		.flatMap((p) => {
@@ -77,6 +80,7 @@ export function toRunGpx(
   </metadata>
   <trk>
     <name>${escapeXml(name)}</name>
+    <extensions><threkir:run xmlns:threkir="${RUN_ID_NAMESPACE}">${escapeXml(runId)}</threkir:run></extensions>
     <trkseg>
 ${trackpoints}
     </trkseg>

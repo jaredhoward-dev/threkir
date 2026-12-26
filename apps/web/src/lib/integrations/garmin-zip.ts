@@ -39,6 +39,7 @@ import { loadSettings, effective, updateUniversal } from '../settings/settings';
 import {
 	compositeKey,
 	collectRunIdentities,
+	deletedRunMatch,
 	isCrossProviderDuplicate,
 	isImportDuplicate,
 	RUN_DEDUPE_ORDER,
@@ -53,6 +54,8 @@ import {
 import { newMapReport, recordMapNotStored, type MapReport } from './import_maps';
 import { ImportRefusedError } from './import_refusal';
 import { ownDownloadFormat } from './own_download';
+import { exportedRunHere } from './exported_run_id';
+import { trashedRunStarts } from '../settings/recently_deleted_api';
 
 export interface GarminZipProgress extends MapReport {
 	total: number;
@@ -72,6 +75,9 @@ export interface GarminZipProgress extends MapReport {
 	heartRateDropped?: number;
 	/// Activities the runner deleted and can still restore. Not added again.
 	trashed?: number;
+	/// Runs that were added and started within minutes of one in Recently
+	/// deleted, which may be the same run.
+	nearDeleted?: number;
 }
 
 /// Every run from a Garmin file is private, whatever the runner's default. The
@@ -90,6 +96,12 @@ interface ImportCollector {
 	/// The runs already here from Garmin with no map, by `garmin_id` and by
 	/// `compositeKey`.
 	mapless: Map<string, string>;
+	/// The ids of every run the account has.
+	ownedIds: ReadonlySet<string>;
+	/// When each run in Recently deleted started, by id. Filled only for an
+	/// archive, as a FIT file's own id is checked by the database.
+	deletedStarts: ReadonlyMap<string, string | null>;
+	nearDeleted: number;
 }
 
 /// A map that did not reach the account leaves its run here without one, so it
@@ -208,7 +220,8 @@ export async function importGarminBundle(
 	// skips a run already present under any provider. `collectRunIdentities`
 	// walks the whole history by keyset cursor — PostgREST caps an unbounded
 	// SELECT at 1000 rows, the very histories this guard exists to protect.
-	const existingIdentities = await collectRunIdentities((after, limit) => {
+	const ownedIds = new Set<string>();
+	const existingIdentities = await collectRunIdentities(async (after, limit) => {
 		let q = supabase
 			.from(TABLES.runs)
 			.select('id, started_at, distance_m')
@@ -217,7 +230,9 @@ export async function importGarminBundle(
 		for (const k of RUN_DEDUPE_ORDER) {
 			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
 		}
-		return q.limit(limit);
+		const page = await q.limit(limit);
+		for (const r of page.data ?? []) ownedIds.add(r.id);
+		return page;
 	}, undefined, () => {
 		throw new ImportRefusedError('existing_runs_unread');
 	});
@@ -226,6 +241,9 @@ export async function importGarminBundle(
 		heartRateDropped: 0,
 		maps: newMapReport(),
 		mapless,
+		ownedIds,
+		deletedStarts: new Map(),
+		nearDeleted: 0,
 	};
 
 	if (lower.endsWith('.fit')) {
@@ -278,6 +296,16 @@ export async function importGarminBundle(
 		if (p.endsWith('.fit')) entries.push({ path, kind: 'fit' });
 		else if (/\.(gpx|tcx)$/.test(p)) entries.push({ path, kind: 'route' });
 		else if (p.endsWith('.zip')) entries.push({ path, kind: 'fit-zip' });
+	}
+
+	// A GPX or TCX carries no id the database could know a deleted run by.
+	if (entries.some((e) => e.kind !== 'fit')) {
+		try {
+			collector.deletedStarts = await trashedRunStarts();
+		} catch (err) {
+			console.warn('importGarminBundle: Recently deleted could not be read', err);
+			throw new ImportRefusedError('existing_runs_unread');
+		}
 	}
 
 	const progress: GarminZipProgress = {
@@ -360,6 +388,7 @@ export async function importGarminBundle(
 	await seedHrZonesIfUnset(uid, collector, progress);
 	progress.heartRateDropped = collector.heartRateDropped;
 	progress.filledMaps = collector.maps.filledMaps;
+	progress.nearDeleted = collector.nearDeleted;
 	progress.currentName = null;
 	onProgress?.(progress);
 	return progress;
@@ -464,6 +493,23 @@ async function importFitFile(
 	return saved ? 'imported' : 'trashed';
 }
 
+/// What the account already knows of the run in a GPX or TCX: it has it, it is in
+/// Recently deleted, or one deleted started so close that it may be. A file this
+/// app wrote names its run; any other is matched by its start.
+async function knownRun(
+	exportedId: string | null,
+	startedAt: string,
+	{ ownedIds, deletedStarts }: ImportCollector,
+): Promise<'skipped' | 'trashed' | 'near' | null> {
+	const uid = auth.user?.id;
+	if (exportedId !== null && uid) {
+		const here = await exportedRunHere(uid, exportedId, ownedIds, deletedStarts);
+		if (here !== null) return here;
+	}
+	const match = deletedRunMatch(startedAt, deletedStarts.values());
+	return match === 'same' ? 'trashed' : match;
+}
+
 /// GPX / TCX fallback path — Garmin exports include user-uploaded
 /// originals in those formats. Synthesises a Run with the basic
 /// distance/duration/track, or, for a TCX recorded without GPS, from its
@@ -479,7 +525,7 @@ async function importRouteFile(
 	if (r === null) {
 		if (tracklessActivityKind(activity) === 'lone_fix') return 'skipped';
 		if (indoor === null) throw new Error('File contains no track points');
-		return importIndoorTcx(file, indoor, hrSeries, seenComposite, existingIdentities, collector);
+		return importIndoorTcx(file, activity.exportedRunId, indoor, hrSeries, seenComposite, existingIdentities, collector);
 	}
 	// A TCX's own distance stream, when it validates, is stamped on the track
 	// as `distM` and gives the run's distance, as on the FIT path (#1387).
@@ -532,6 +578,8 @@ async function importRouteFile(
 		);
 		return 'skipped';
 	}
+	const known = await knownRun(activity.exportedRunId, startedAt, collector);
+	if (known === 'skipped' || known === 'trashed') return known;
 
 	const metadata: JsonObject = {
 		imported_from: 'garmin',
@@ -558,6 +606,7 @@ async function importRouteFile(
 	if (Number.isFinite(startMs)) {
 		existingIdentities.push({ startedAtMs: startMs, distanceM });
 	}
+	if (saved && known === 'near') collector.nearDeleted++;
 	return saved ? 'imported' : 'trashed';
 }
 
@@ -565,6 +614,7 @@ async function importRouteFile(
 /// `Biking` activity is an indoor ride, which is not a run here.
 async function importIndoorTcx(
 	file: File,
+	exportedId: string | null,
 	summary: TcxIndoorSummary,
 	hrSeries: { bpm: number; ts?: string }[],
 	seenComposite: Set<string>,
@@ -580,6 +630,8 @@ async function importIndoorTcx(
 	if (isImportDuplicate(startedAt, [summary.distanceM], seenComposite, existingIdentities)) {
 		return 'skipped';
 	}
+	const known = await knownRun(exportedId, startedAt, collector);
+	if (known === 'skipped' || known === 'trashed') return known;
 	const saved = await saveRun({
 		...GARMIN_IMPORT_AUDIENCE,
 		embedded_bests: {},
@@ -602,5 +654,6 @@ async function importIndoorTcx(
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	seenComposite.add(compositeKey(startedAt, summary.distanceM));
 	existingIdentities.push({ startedAtMs: startMs, distanceM });
+	if (saved && known === 'near') collector.nearDeleted++;
 	return saved ? 'imported' : 'trashed';
 }

@@ -1425,6 +1425,35 @@ void main() {
   // open a route file, which arrives from an OS "Open with" share and is
   // therefore attacker-supplied, to entity expansion and local file
   // disclosure.
+  group('exportedRunId', () {
+    const id = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
+    String mark(String id, [String ns = 'https://threkir.com/xmlschemas/run/1']) =>
+        '<threkir:run xmlns:threkir="$ns">$id</threkir:run>';
+    String gpx(String inside) =>
+        '<gpx><trk><extensions>$inside</extensions><trkseg/></trk></gpx>';
+
+    test('reads the run this app wrote a GPX or TCX from', () {
+      expect(RouteParser.exportedRunId(gpx(mark(' ${id.toUpperCase()}\n'))), id);
+      expect(
+          RouteParser.exportedRunId('<TrainingCenterDatabase><Activities>'
+              '<Activity><Lap/><Extensions>${mark(id)}</Extensions></Activity>'
+              '</Activities></TrainingCenterDatabase>'),
+          id);
+    });
+
+    test('is null for any other file', () {
+      for (final inside in [
+        '',
+        mark(id, 'http://example.com/run'),
+        mark('not an id'),
+        mark('../$id'),
+        mark(id) + mark(id),
+      ]) {
+        expect(RouteParser.exportedRunId(gpx(inside)), isNull, reason: inside);
+      }
+    });
+  });
+
   group('XML entity hostility', () {
     test('a billion-laughs DTD does not expand', () {
       const gpx = '''<?xml version="1.0"?>

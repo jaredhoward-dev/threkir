@@ -14,6 +14,7 @@ import JSZip from 'jszip';
 import { AppError } from '../core/app_error';
 import { parseActivityFile, parseRouteFile } from './import';
 import { importStravaZip, type ExistingRun, type StravaArchiveStore, type StravaRunInput } from './strava-zip';
+import { RUN_ID_NAMESPACE } from './exported_run_id';
 import { installDomParser } from './xml_test_dom';
 
 installDomParser();
@@ -75,6 +76,7 @@ class Account implements StravaArchiveStore {
 		return true;
 	};
 	addPhoto = async () => 'added' as const;
+	exportedRunHere: StravaArchiveStore['exportedRunHere'] = async () => null;
 	setPendingPhotos = async () => {};
 	setShoe = async () => {};
 	run = (id: string) => this.saved.find((r) => r.external_id === `strava:${id}`)!;
@@ -555,4 +557,30 @@ test('a run already here whose file the archive cannot give is not told to choos
 	assert.deepEqual(account.attached, ['run-3']);
 	assert.deepEqual(out.unreadableMaps.items.map((f) => f.name), ['Run 1', 'Run 2']);
 	assert.equal(out.missingMaps.items.length, 0);
+});
+
+test('a file this app wrote, back from Strava, is the run it names: here, deleted, or new', async () => {
+	const id = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
+	const named = GPX.replace('<trkseg>', `<extensions><threkir:run xmlns:threkir="${RUN_ID_NAMESPACE}">${id}</threkir:run></extensions><trkseg>`);
+	for (const [answer, expected] of [
+		['skipped', [0, 1, 0]],
+		['trashed', [0, 0, 1]],
+		[null, [1, 0, 0]],
+	] as const) {
+		const account = new Account();
+		const asked: string[] = [];
+		account.exportedRunHere = async (run) => {
+			asked.push(run);
+			return answer;
+		};
+		const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', file: 'activities/1.gpx' }]), 'activities/1.gpx': named }), account);
+		assert.deepEqual([out.imported, out.skipped, out.trashed], expected);
+		assert.deepEqual([asked, account.saved.length], [[id], expected[0]]);
+	}
+	const account = new Account();
+	account.exportedRunHere = async () => {
+		throw new Error('timeout');
+	};
+	const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', file: 'activities/1.gpx' }]), 'activities/1.gpx': named }), account);
+	assert.deepEqual([out.failed, account.saved.length], [1, 0], 'not known is not added');
 });

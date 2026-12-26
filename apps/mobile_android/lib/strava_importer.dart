@@ -27,6 +27,7 @@ typedef _ActivityFile = ({
   double? totalMetres,
   bool indoor,
   List<HeartRateSample> heartRate,
+  String? exportedRunId,
 });
 
 /// The heart-rate series as the server holds it: gzipped JSON, one
@@ -617,7 +618,9 @@ class StravaArchiveReader {
           if (row.description.isNotEmpty) MetadataKeys.notes: row.description,
           MetadataKeys.activityType: activityType,
           MetadataKeys.stravaId: row.id,
-          MetadataKeys.exportedRunId: externalId,
+          // A file this app wrote names the run itself, which may be deleted
+          // here or still there (decisions § 3417).
+          MetadataKeys.exportedRunId: file?.exportedRunId ?? externalId,
           MetadataKeys.importedFrom: 'strava',
           MetadataKeys.stravaActivityType: row.type,
           // Written with the run and cleared once they are up, so an import
@@ -679,12 +682,14 @@ class StravaArchiveReader {
       final _ActivityFile file;
       switch (format) {
         case 'gpx':
+          final xml = utf8.decode(bytes);
           file = (
-            route: RouteParser.fromGpx(utf8.decode(bytes)),
+            route: RouteParser.fromGpx(xml),
             distancesMetres: null,
             totalMetres: null,
             indoor: false,
             heartRate: const [],
+            exportedRunId: RouteParser.exportedRunId(xml),
           );
         case 'tcx':
           final xml = utf8.decode(bytes);
@@ -699,6 +704,7 @@ class StravaArchiveReader {
             heartRate: tcx.route.waypoints.isEmpty
                 ? RouteParser.tcxHeartRateSeries(xml)
                 : const [],
+            exportedRunId: RouteParser.exportedRunId(xml),
           );
         default:
           final fit = FitParser.parseActivity(bytes);
@@ -708,6 +714,7 @@ class StravaArchiveReader {
             totalMetres: fit.sessionDistanceMetres,
             indoor: fit.indoor,
             heartRate: fit.heartRateSeries,
+            exportedRunId: null,
           );
       }
       return (file: file, unreadable: null);

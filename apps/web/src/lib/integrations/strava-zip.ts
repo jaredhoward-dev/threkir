@@ -134,6 +134,9 @@ export interface StravaArchiveStore {
 	/// partial list would import what it could not see a second time.
 	existingRuns(): Promise<ExistingRun[]>;
 	shoes(): Promise<ShoeLike[]>;
+	/// What the account has of the run this app wrote a file from. Throws when it
+	/// cannot tell.
+	exportedRunHere(exportedRunId: string): Promise<'skipped' | 'trashed' | null>;
 	/// Null when the runner deleted the activity and can still restore it.
 	saveRun(
 		run: StravaRunInput,
@@ -287,6 +290,8 @@ interface ActivityTrack {
 	/// a FIT cut off before its session. The csv row is still a whole run, so
 	/// it is kept and reported as a map the archive cannot give.
 	unreadable: Error | null;
+	/// The run this app wrote the file from, before it was uploaded to Strava.
+	exportedRunId: string | null;
 }
 
 const NO_TRACK: ActivityTrack = {
@@ -296,6 +301,7 @@ const NO_TRACK: ActivityTrack = {
 	hrSeries: [],
 	indoor: false,
 	unreadable: null,
+	exportedRunId: null,
 };
 
 /// The recording behind a csv row, or none when the row names no file or the
@@ -325,9 +331,9 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 			indoor: parsed.indoor,
 		};
 	}
-	const { route, hrSeries, indoor } = await parseActivityFile(new File([blob], innerName));
+	const { route, hrSeries, indoor, exportedRunId } = await parseActivityFile(new File([blob], innerName));
 	if (route === null || route.waypoints.length < 2) {
-		return { ...NO_TRACK, fileDistanceM: indoor?.distanceM ?? null, hrSeries };
+		return { ...NO_TRACK, fileDistanceM: indoor?.distanceM ?? null, hrSeries, exportedRunId };
 	}
 	return {
 		...NO_TRACK,
@@ -337,6 +343,7 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 		track: withDeviceDistances(route.waypoints, route.distance_stream),
 		deviceDistance: route.distance_stream,
 		fileDistanceM: route.distance_m,
+		exportedRunId,
 	};
 }
 
@@ -349,7 +356,13 @@ async function importOne(
 	shoes: readonly ShoeLike[],
 	progress: StravaZipProgress,
 ): Promise<void> {
-	const { track, deviceDistance, fileDistanceM, hrSeries, indoor, unreadable } = await readTrack(archive, row);
+	const { track, deviceDistance, fileDistanceM, hrSeries, indoor, unreadable, exportedRunId } =
+		await readTrack(archive, row);
+	const here = exportedRunId === null ? null : await store.exportedRunHere(exportedRunId);
+	if (here !== null) {
+		progress[here]++;
+		return;
+	}
 	const photos = photoPaths(archive, row);
 	const entry = { name: row.name || row.id, startedAt };
 

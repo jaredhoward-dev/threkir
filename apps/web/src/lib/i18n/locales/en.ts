@@ -2663,6 +2663,7 @@ export const en = {
 	"importRefusal.garminUnsupportedFile": "Choose a .fit file or a .zip bundle — no other file type can be imported here.",
 	"importRefusal.threkirDownload": "That zip is a Threkir download, not an export from another app, so nothing was imported. To bring its runs back, use Restore a copy on this page with an Everything download or a full backup.",
 	"settingsIntegrations.garminHrZonesImported": "Imported your heart-rate zones from Garmin.",
+	"settingsIntegrations.garminNearDeleted": "{count, plural, one {# run was added that started within 3 minutes of one you deleted. If it is the same run, delete it again.} other {# runs were added that started within 3 minutes of one you deleted. If they are the same runs, delete them again.}}",
 	"settingsIntegrations.stravaSyncComplete": "Strava sync complete. {imported} new, {skipped} already present.",
 	"settingsIntegrations.stravaSyncCompleteWithFailed": "Strava sync complete. {imported} new, {skipped} already present, {failed} failed.",
 	"settingsIntegrations.stravaSyncPartial": "Strava sync stopped early. {imported} new, {skipped} already present — some activities were not fetched. Sync again to finish.",
