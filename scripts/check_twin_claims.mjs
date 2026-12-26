@@ -147,7 +147,7 @@ export const RELATIVE_DECLARATION = new RegExp(
 /// against a census of 106 it had 46 of slack, so the 25 % of the tree the
 /// reader could not see (decisions § 1243) passed it unremarked — the guard's
 /// own failure mode, undetected by the check written for it.
-export const MIN_DECLARATIONS = 316;
+export const MIN_DECLARATIONS = 322;
 
 /**
  * @typedef {{ file: string, counterpart: string, reason: string }} KnownGap
@@ -242,6 +242,16 @@ export const NOT_PAIRS = [
 			'identifiers differ by convention, so CLAUDE.md states outright that this ' +
 			'half is not part of the enforced lockstep (decisions § 744).',
 		shared: ['rateLimitErrorMessage', 'rateLimitMessage', 'rateLimitWait'],
+	},
+	{
+		web: 'apps/web/src/lib/integrations/strava_wait_message.ts',
+		mobile: 'apps/mobile_android/lib/strava_wait_message.dart',
+		reason:
+			'Render glue for `stravaRetryWait`, which the registered ' +
+			'`strava_sync_result` pair holds in lockstep. This half only picks a ' +
+			'catalogue key, and the key identifiers differ by convention, as in ' +
+			'`rate_limit_message` (decisions § 3349).',
+		shared: ['stravaWaitText'],
 	},
 	{
 		web: 'apps/web/src/lib/core/password_change.ts',
