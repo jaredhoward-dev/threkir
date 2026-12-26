@@ -44043,6 +44043,36 @@ abstract class AppLocalizations {
   /// **'Quiet streets only'**
   String get routeBuilderLoopPreferenceQuietStrict;
 
+  /// Heading of the generate-loop dialog field that names a busier street a quiet-streets loop may run along
+  ///
+  /// In en, this message translates to:
+  /// **'Allow a busier street'**
+  String get routeBuilderAllowStreetLabel;
+
+  /// Sentence under the allow-a-busier-street heading in the generate-loop dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Name up to three busier streets the loop may run along.'**
+  String get routeBuilderAllowStreetHint;
+
+  /// Label of the text field for a street name in the generate-loop dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Street name'**
+  String get routeBuilderAllowStreetField;
+
+  /// Tooltip of the button that adds the typed street to the streets a quiet-streets loop may run along
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get routeBuilderAllowStreetAdd;
+
+  /// Tooltip of the button that takes a street back off the allowed list; street is the name the runner typed
+  ///
+  /// In en, this message translates to:
+  /// **'Stop allowing {street}'**
+  String routeBuilderAllowStreetRemove(String street);
+
   /// Banner when the loop was built on the phone because the server could not be reached, so the chosen street preference was ignored
   ///
   /// In en, this message translates to:
@@ -44133,17 +44163,89 @@ abstract class AppLocalizations {
   /// **'no signal, stop sign or marked crossing on the map'**
   String get routeBuilderLoopCrossingNoneMapped;
 
-  /// Route builder notice offering a shorter loop that stays on quiet streets; distance is already formatted with its unit
+  /// Route builder notice when the loop on the map is not close to the length asked for; both are already formatted with their unit
   ///
   /// In en, this message translates to:
-  /// **'A loop of {distance} that stays on quiet streets is available from here.'**
-  String routeBuilderLoopShorterOffer(String distance);
+  /// **'No {target} loop fits the streets here, so this one is {distance}.'**
+  String routeBuilderLoopLengthMissed(String target, String distance);
 
-  /// Button that replaces the loop on the map with the shorter quiet-streets loop on offer
+  /// Button on the route builder notice: make the longest good loop found near this start instead; distance is already formatted with its unit
   ///
   /// In en, this message translates to:
-  /// **'Use the quiet loop'**
-  String get routeBuilderLoopUseShorter;
+  /// **'Try a longer loop ({distance})'**
+  String routeBuilderLoopTryLonger(String distance);
+
+  /// Tooltip of the close button on the route builder notice: keep the loop on the map and put the other choices away
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this loop'**
+  String get routeBuilderLoopKeep;
+
+  /// Route builder notice after Try a different start; a Generate loop button follows it
+  ///
+  /// In en, this message translates to:
+  /// **'Move the map until its centre is where you want to start, then make a new loop.'**
+  String get routeBuilderLoopMoveMap;
+
+  /// Route builder notice on a quiet-streets loop: how many dead-end streets it runs to the end of and back
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This loop runs to the end of 1 dead-end street and back.} other{This loop runs to the end of {count} dead-end streets and back.}}'**
+  String routeBuilderLoopDeadEnds(int count);
+
+  /// Route builder notice on a quiet-streets loop: the length of street the runner covers a second time; distance is already formatted with its unit
+  ///
+  /// In en, this message translates to:
+  /// **'You run {distance} of street twice.'**
+  String routeBuilderLoopRunTwice(String distance);
+
+  /// Route builder notice on a quiet-streets loop: the allowed streets it runs along, already joined as a list
+  ///
+  /// In en, this message translates to:
+  /// **'Runs along streets you allowed: {streets}'**
+  String routeBuilderLoopAllowedUsed(String streets);
+
+  /// Route builder notice: the allowed streets the map does not have near the start, already joined as a list
+  ///
+  /// In en, this message translates to:
+  /// **'Not found near this start: {streets}'**
+  String routeBuilderLoopAllowedNotFound(String streets);
+
+  /// Route builder notice: the server ignored the streets the runner allowed
+  ///
+  /// In en, this message translates to:
+  /// **'The streets you allowed could not be taken into account.'**
+  String get routeBuilderLoopAllowedUnreported;
+
+  /// Route builder notice: the quiet-streets loop runs along none of the allowed streets
+  ///
+  /// In en, this message translates to:
+  /// **'This loop did not need the streets you allowed.'**
+  String get routeBuilderLoopAllowedNotNeeded;
+
+  /// Route builder notice when no quiet-streets loop was made: how much quiet street the start reaches; distance is already formatted with its unit
+  ///
+  /// In en, this message translates to:
+  /// **'About {distance} of quiet streets can be reached from this start.'**
+  String routeBuilderLoopQuietReach(String distance);
+
+  /// As routeBuilderLoopQuietReach, when the measurement stopped early and the real figure may be higher
+  ///
+  /// In en, this message translates to:
+  /// **'At least {distance} of quiet streets can be reached from this start.'**
+  String routeBuilderLoopQuietReachAtLeast(String distance);
+
+  /// Button on the route builder notice: make the loop from another start
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different start'**
+  String get routeBuilderLoopTryOtherStart;
+
+  /// Button that replaces the loop on the map with the shorter quiet-streets loop on offer; distance is already formatted with its unit
+  ///
+  /// In en, this message translates to:
+  /// **'Use the quiet loop ({distance})'**
+  String routeBuilderLoopUseShorter(String distance);
 
   /// Route builder notice on a quiet-streets loop that was lengthened with out-and-back runs along dead-end streets
   ///

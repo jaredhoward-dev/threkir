@@ -39,6 +39,7 @@ import '../auth_error.dart';
 import '../elevation.dart';
 import '../geocoding.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../local_route_store.dart';
 import '../map_zoom_step.dart';
 import '../preferences.dart';
@@ -213,6 +214,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// being that drawing.
   ArtFidelity? _artFidelity;
   _LoopNotice? _loopNotice;
+
+  /// The last loop asked for, which the dialog opens on next time.
+  _LoopAsk? _lastLoopAsk;
 
   // Mode toggle + in-flight flags.
   RouteBuilderMode _mode = RouteBuilderMode.trail;
@@ -698,46 +702,42 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     final unit = activeDistanceUnit;
     final choice = await _pickLoopDistance(unit);
     if (choice == null || !mounted) return;
-    final picked = choice.metres;
-    final preference = choice.preference;
-    if (!isValidTargetDistance(picked)) {
+    if (!isValidTargetDistance(choice.metres)) {
       showTopBanner(
           context, AppLocalizations.of(context).routeBuilderTargetTooLong);
       return;
     }
+    await _buildLoop((
+      centre: centre,
+      metres: choice.metres,
+      preference: choice.preference,
+      allowedStreets: choice.allowedStreets,
+    ));
+  }
 
+  Future<void> _buildLoop(_LoopAsk ask) async {
+    if (_routing || _saving || _serverGenerating) return;
+    final preference = ask.preference;
+    _lastLoopAsk = ask;
     setState(() {
       _loopNotice = null;
       _framingLoop = false;
     });
-    final answer = await _generateOnServer(centre, picked, preference);
+    final answer = await _generateOnServer(ask);
     if (!mounted || answer.stale) return;
     final reply = answer.reply;
     final served = reply?.loop;
     if (reply != null && served != null) {
       _applyServedLoop(served);
-      _showLoopNotice(_LoopNotice(
-        crossings: served.crossings,
-        strictServed:
-            preference == LoopPreference.quietStrict && reply.preferenceApplied,
-        padded: served.padded,
-        preferenceMissed: preference != null &&
-            preference != LoopPreference.quietStrict &&
-            !reply.preferenceApplied,
-        reason: reply.strictFallbackReason,
-        shorterLoop: reply.shorterQuietLoop,
-      ));
+      _showLoopNotice(_LoopNotice.ofReply(ask, reply, drawnM: served.distanceM));
       _frameLoop();
       return;
     }
-    final landed = await _generateLoopOnDevice(centre, picked);
+    final landed = await _generateLoopOnDevice(ask.centre, ask.metres);
     if (!mounted || !landed) return;
     _frameLoop();
     if (reply != null) {
-      _showLoopNotice(_LoopNotice(
-        reason: reply.strictFallbackReason,
-        shorterLoop: reply.shorterQuietLoop,
-      ));
+      _showLoopNotice(_LoopNotice.ofReply(ask, reply, drawnM: _distanceM));
       return;
     }
     final landedGen = _routeGeneration;
@@ -772,11 +772,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// edit made while it is pending wins: the answer comes back `stale`, and
   /// the caller neither draws it nor falls back over the runner's pins.
   Future<({RouteGenerateReply? reply, bool stale, bool proRequired})>
-      _generateOnServer(
-    LatLng centre,
-    double targetDistanceM,
-    LoopPreference? preference,
-  ) async {
+      _generateOnServer(_LoopAsk ask) async {
     final myGen = ++_routeGeneration;
     setState(() {
       _routing = true;
@@ -786,9 +782,12 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     var proRequired = false;
     try {
       reply = await (widget.routeGenerateFn ?? requestGeneratedLoop)(
-        start: centre,
-        targetDistanceM: targetDistanceM,
-        preference: preference,
+        start: ask.centre,
+        targetDistanceM: ask.metres,
+        preference: ask.preference,
+        allowedStreets: ask.preference == LoopPreference.quietStrict
+            ? ask.allowedStreets
+            : const [],
       );
     } on RouteGenerateProRequired {
       proRequired = true;
@@ -844,17 +843,62 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   }
 
   void _useShorterQuietLoop() {
-    final loop = _loopNotice?.shorterLoop;
+    final notice = _loopNotice;
+    final loop = notice?.shorterLoop;
     if (loop == null || _routing || _saving || _serverGenerating) return;
     _applyServedLoop(loop);
     setState(() {
       _loopNotice = _LoopNotice(
-        crossings: loop.crossings,
-        strictServed: true,
-        padded: loop.padded,
+        servedStrict: loop,
+        // Which allowed streets this loop runs along is not reported.
+        allowedNotFound: notice!.allowedNotFound,
       );
     });
     _frameLoop();
+  }
+
+  /// Ask again for the longest clean loop the server found, from the same
+  /// start: the camera has moved to frame the loop on the map since.
+  void _tryLongerLoop() {
+    final ask = _lastLoopAsk;
+    final metres = _loopNotice?.longerLoopM;
+    if (ask == null || metres == null) return;
+    unawaited(_buildLoop((
+      centre: ask.centre,
+      metres: metres,
+      preference: ask.preference,
+      allowedStreets: ask.allowedStreets,
+    )));
+  }
+
+  void _keepLoop() {
+    final kept = _loopNotice?.kept();
+    setState(() => _loopNotice = kept != null && kept.hasContent ? kept : null);
+  }
+
+  /// The loop stays on the map until the next one replaces it, and the camera
+  /// is the runner's from here.
+  void _tryOtherStart() {
+    _claimCamera();
+    setState(() => _loopNotice = const _LoopNotice(movingStart: true));
+  }
+
+  void _showCrossing(LoopCrossing crossing) {
+    _claimCamera();
+    try {
+      animateCameraFit(
+        context,
+        _map,
+        _move,
+        CameraFit.coordinates(
+          coordinates: [crossing.point],
+          padding: _clearMapInsets(),
+          maxZoom: math.max(_map.camera.zoom, 17),
+        ),
+      );
+    } catch (e) {
+      debugPrint('route builder: showing a crossing failed: $e');
+    }
   }
 
   /// The runner has put the camera where they want it: a late opening fix
@@ -1047,7 +1091,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     // listener from the popped TextField's deferred disposal).
     return showDialog<_LoopChoice>(
       context: context,
-      builder: (ctx) => _GenerateLoopDialog(unit: unit),
+      builder: (ctx) => _GenerateLoopDialog(unit: unit, last: _lastLoopAsk),
     );
   }
 
@@ -1702,6 +1746,26 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
                       ),
                   ],
                 ),
+              if (_loopNotice?.servedStrict?.crossings case final crossings?
+                  when crossings.isNotEmpty)
+                MarkerLayer(
+                  key: const ValueKey('builder-crossings'),
+                  markers: [
+                    for (final c in crossings)
+                      Marker(
+                        point: c.point,
+                        width: 44,
+                        height: 44,
+                        // Stands on its point, so a pin there stays in reach.
+                        alignment: Alignment.topCenter,
+                        // A picked-up pin can be put down on a crossing.
+                        child: IgnorePointer(
+                          ignoring: _dragIndex != null,
+                          child: _CrossingMarker(crossing: c),
+                        ),
+                      ),
+                  ],
+                ),
               if (_readerPlace case final me?)
                 MarkerLayer(
                   markers: [
@@ -1810,6 +1874,11 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
                   child: _LoopNoticeCard(
                     notice: notice,
                     onUseShorterLoop: _useShorterQuietLoop,
+                    onTryLonger: _tryLongerLoop,
+                    onKeep: _keepLoop,
+                    onTryOtherStart: _tryOtherStart,
+                    onGenerate: canGenerate ? _generateLoop : null,
+                    onShowCrossing: _showCrossing,
                   ),
                 ),
               ),
@@ -2277,21 +2346,41 @@ class _WaypointListSheetState extends State<WaypointListSheet> {
 /// Flutter's ChangeNotifier disposal contract expects.
 class _GenerateLoopDialog extends StatefulWidget {
   final DistanceUnit unit;
-  const _GenerateLoopDialog({required this.unit});
+
+  /// What the runner asked for last on this screen, to start from.
+  final _LoopAsk? last;
+  const _GenerateLoopDialog({required this.unit, this.last});
 
   @override
   State<_GenerateLoopDialog> createState() => _GenerateLoopDialogState();
 }
 
 class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
-  late final TextEditingController _ctl = TextEditingController(
-    text: widget.unit == DistanceUnit.mi ? '3' : '5',
-  );
-  LoopPreference? _preference;
+  late final TextEditingController _ctl =
+      TextEditingController(text: _openingDistance());
+  final TextEditingController _streetCtl = TextEditingController();
+  late LoopPreference? _preference = widget.last?.preference;
+  late List<String> _allowed = widget.last?.allowedStreets ?? const [];
+
+  double get _unitMetres => widget.unit == DistanceUnit.mi ? 1609.344 : 1000;
+
+  String _openingDistance() {
+    final last = widget.last;
+    if (last == null) return widget.unit == DistanceUnit.mi ? '3' : '5';
+    return (last.metres / _unitMetres)
+        .toStringAsFixed(2)
+        .replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
+  void _allowStreet() {
+    setState(() => _allowed = addAllowedStreet(_allowed, _streetCtl.text));
+    _streetCtl.clear();
+  }
 
   @override
   void dispose() {
     _ctl.dispose();
+    _streetCtl.dispose();
     super.dispose();
   }
 
@@ -2301,10 +2390,12 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
       Navigator.pop(context);
       return;
     }
-    final metres = widget.unit == DistanceUnit.mi
-        ? v * 1609.344
-        : v * 1000;
-    Navigator.pop(context, (metres: metres, preference: _preference));
+    Navigator.pop(context, (
+      metres: v * _unitMetres,
+      preference: _preference,
+      // A name still in the field was meant too.
+      allowedStreets: addAllowedStreet(_allowed, _streetCtl.text),
+    ));
   }
 
   @override
@@ -2366,6 +2457,48 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
                 ),
             ],
           ),
+          if (_preference == LoopPreference.quietStrict) ...[
+            const SizedBox(height: 16),
+            Text(
+              l10n.routeBuilderAllowStreetLabel,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.routeBuilderAllowStreetHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            for (final street in _allowed)
+              Row(
+                children: [
+                  Expanded(child: Text(street)),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    tooltip: l10n.routeBuilderAllowStreetRemove(street),
+                    onPressed: () => setState(() => _allowed = [
+                          for (final s in _allowed)
+                            if (s != street) s,
+                        ]),
+                  ),
+                ],
+              ),
+            if (_allowed.length < kMaxAllowedStreets)
+              TextField(
+                key: const Key('route-builder-allow-street'),
+                controller: _streetCtl,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: l10n.routeBuilderAllowStreetField,
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.add),
+                    tooltip: l10n.routeBuilderAllowStreetAdd,
+                    onPressed: _allowStreet,
+                  ),
+                ),
+                onEditingComplete: _allowStreet,
+              ),
+          ],
         ],
       ),
       actions: [
@@ -2439,26 +2572,120 @@ class _ModeToggle extends StatelessWidget {
   }
 }
 
-typedef _LoopChoice = ({double metres, LoopPreference? preference});
+typedef _LoopChoice = ({
+  double metres,
+  LoopPreference? preference,
+  List<String> allowedStreets,
+});
+
+typedef _LoopAsk = ({
+  LatLng centre,
+  double metres,
+  LoopPreference? preference,
+  List<String> allowedStreets,
+});
 
 class _LoopNotice {
   const _LoopNotice({
-    this.crossings,
-    this.strictServed = false,
-    this.padded = false,
+    this.servedStrict,
     this.preferenceMissed = false,
     this.reason,
     this.shorterLoop,
+    this.missedLength,
+    this.longerLoopM,
+    this.quietReachM,
+    this.quietReachCapped = false,
+    this.allowedUsed = const [],
+    this.allowedNotFound = const [],
+    this.allowedUnreported = false,
+    this.allowedNotNeeded = false,
+    this.offersOtherStart = false,
+    this.movingStart = false,
     this.proUpsell = false,
     this.preferenceUnused = false,
   });
 
-  final List<LoopCrossing>? crossings;
-  final bool strictServed;
-  final bool padded;
+  /// What to say about [reply], with a loop of [drawnM] on the map.
+  factory _LoopNotice.ofReply(
+    _LoopAsk ask,
+    RouteGenerateReply reply, {
+    required double drawnM,
+  }) {
+    final strictAsked = ask.preference == LoopPreference.quietStrict;
+    final strictServed = strictAsked && reply.preferenceApplied;
+    final reason = reply.strictFallbackReason;
+    final missed = !isWithinAcceptBand(
+      targetDistanceMetres: ask.metres,
+      actualDistanceMetres: drawnM,
+    );
+    final used = reply.allowedStreetsUsed;
+    final notFound = reply.allowedStreetsNotFound;
+    final named = strictAsked ? ask.allowedStreets.length : 0;
+    return _LoopNotice(
+      servedStrict: strictServed ? reply.loop : null,
+      preferenceMissed:
+          ask.preference != null && !strictAsked && !reply.preferenceApplied,
+      reason: reason,
+      shorterLoop: reply.shorterQuietLoop,
+      // A strict ask that was not served already says why, in one sentence.
+      missedLength: missed && reason == null
+          ? (target: ask.metres, drawn: drawnM)
+          : null,
+      // One other length on offer at a time, and the quiet one was asked for.
+      longerLoopM:
+          missed && reply.shorterQuietLoop == null ? reply.largestLoopM : null,
+      // The shorter loop on offer says what this start can do better.
+      quietReachM: reason == StrictFallbackReason.startNotQuiet ||
+              reply.shorterQuietLoop != null
+          ? null
+          : reply.quietNetworkM,
+      quietReachCapped: reply.quietNetworkCapped,
+      allowedUsed: used ?? const [],
+      allowedNotFound: notFound ?? const [],
+      // A server that reads the list always answers with both.
+      allowedUnreported:
+          strictServed && named > 0 && used == null && notFound == null,
+      allowedNotNeeded: strictServed &&
+          used != null &&
+          used.isEmpty &&
+          named > (notFound?.length ?? 0),
+      offersOtherStart: missed ||
+          reply.shorterQuietLoop != null ||
+          switch (reason) {
+            StrictFallbackReason.startNotQuiet ||
+            StrictFallbackReason.crossingCap ||
+            StrictFallbackReason.distance =>
+              true,
+            StrictFallbackReason.undetermined ||
+            StrictFallbackReason.unavailable ||
+            null =>
+              false,
+          },
+    );
+  }
+
+  /// The loop on the map when it keeps the quiet-streets rules.
+  final ServedLoop? servedStrict;
   final bool preferenceMissed;
   final StrictFallbackReason? reason;
   final ServedLoop? shorterLoop;
+
+  /// Set when the loop on the map is not close to the length asked for.
+  final ({double target, double drawn})? missedLength;
+  final double? longerLoopM;
+  final double? quietReachM;
+  final bool quietReachCapped;
+  final List<String> allowedUsed;
+  final List<String> allowedNotFound;
+  final bool allowedUnreported;
+  final bool allowedNotNeeded;
+
+  /// The runner has a choice to make about this loop: keep it, or start
+  /// somewhere else.
+  final bool offersOtherStart;
+
+  /// The runner chose another start and has yet to generate from it.
+  final bool movingStart;
 
   /// The server refused because the runner is not Pro, and the loop on the
   /// map is the phone's own.
@@ -2467,26 +2694,131 @@ class _LoopNotice {
   /// A street preference was chosen and the phone's own loop ignores it.
   final bool preferenceUnused;
 
+  /// The runner keeps this loop: the choices go, and what is true of the loop
+  /// (its crossings, that it may run along a busy road) stays.
+  _LoopNotice kept() => _LoopNotice(
+        servedStrict: servedStrict,
+        preferenceMissed: preferenceMissed,
+        reason: reason,
+        allowedUsed: allowedUsed,
+        allowedNotFound: allowedNotFound,
+        allowedUnreported: allowedUnreported,
+        allowedNotNeeded: allowedNotNeeded,
+      );
+
   bool get hasContent =>
-      strictServed || preferenceMissed || reason != null || proUpsell;
+      servedStrict != null ||
+      preferenceMissed ||
+      reason != null ||
+      missedLength != null ||
+      movingStart ||
+      proUpsell;
+}
+
+/// "High Street: traffic signal", as the card and the map marker both say it.
+String _crossingLine(AppLocalizations l10n, LoopCrossing c) =>
+    l10n.routeBuilderLoopCrossingLine(
+      c.roadName ?? l10n.routeBuilderLoopCrossingUnnamedRoad,
+      switch (c.control) {
+        CrossingControl.signal => l10n.routeBuilderLoopCrossingSignal,
+        CrossingControl.stop => l10n.routeBuilderLoopCrossingStop,
+        CrossingControl.marked => l10n.routeBuilderLoopCrossingMarked,
+        CrossingControl.noneMapped => l10n.routeBuilderLoopCrossingNoneMapped,
+      },
+    );
+
+/// The square badge of one busy-road crossing, the same on the map and beside
+/// its line in the card. Square, so it never reads as a waypoint pin.
+class _CrossingBadge extends StatelessWidget {
+  const _CrossingBadge({required this.control});
+
+  final CrossingControl control;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = AppSemanticColors.ofTheme(theme);
+    return Container(
+      width: 26,
+      height: 26,
+      decoration: BoxDecoration(
+        color: semantic.warning,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: theme.colorScheme.surface, width: 2),
+      ),
+      child: Icon(
+        switch (control) {
+          CrossingControl.signal => Icons.traffic,
+          CrossingControl.stop => Icons.pan_tool,
+          CrossingControl.marked => Icons.directions_walk,
+          CrossingControl.noneMapped => Icons.question_mark,
+        },
+        size: 16,
+        color: semantic.onWarning,
+      ),
+    );
+  }
+}
+
+class _CrossingMarker extends StatelessWidget {
+  const _CrossingMarker({required this.crossing});
+
+  final LoopCrossing crossing;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = _crossingLine(AppLocalizations.of(context), crossing);
+    return Tooltip(
+      message: line,
+      triggerMode: TooltipTriggerMode.tap,
+      excludeFromSemantics: true,
+      child: Semantics(
+        label: line,
+        excludeSemantics: true,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [_CrossingBadge(control: crossing.control)],
+        ),
+      ),
+    );
+  }
 }
 
 /// What the server said about the loop on the map: a quiet-streets loop's
-/// busy-road crossings, or why the preference was not followed and the
-/// shorter quiet loop on offer. Text wraps rather than truncates.
+/// busy-road crossings, or why the ask was not met and what the runner can do
+/// about it. Text wraps rather than truncates.
 class _LoopNoticeCard extends StatelessWidget {
-  const _LoopNoticeCard({required this.notice, required this.onUseShorterLoop});
+  const _LoopNoticeCard({
+    required this.notice,
+    required this.onUseShorterLoop,
+    required this.onTryLonger,
+    required this.onKeep,
+    required this.onTryOtherStart,
+    required this.onGenerate,
+    required this.onShowCrossing,
+  });
 
   final _LoopNotice notice;
   final VoidCallback onUseShorterLoop;
+  final VoidCallback onTryLonger;
+  final VoidCallback onKeep;
+  final VoidCallback onTryOtherStart;
+  final VoidCallback? onGenerate;
+  final ValueChanged<LoopCrossing> onShowCrossing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final crossings = notice.crossings;
+    final strict = notice.servedStrict;
+    final crossings = strict?.crossings;
     final shorter = notice.shorterLoop;
-    final lines = <String>[
+    final longer = notice.longerLoopM;
+    final deadEnds = strict?.deadEnds ?? 0;
+    final runTwiceM = strict?.runTwiceM ?? 0;
+    Widget line(String text) => Text(text, style: theme.textTheme.bodyMedium);
+    final before = <String>[
+      if (notice.movingStart) l10n.routeBuilderLoopMoveMap,
       if (notice.preferenceUnused) l10n.routeBuilderLoopPreferenceNotApplied,
       if (notice.preferenceMissed) l10n.routeBuilderLoopPreferenceNotFollowed,
       if (notice.reason case final reason?)
@@ -2500,28 +2832,73 @@ class _LoopNoticeCard extends StatelessWidget {
           StrictFallbackReason.unavailable =>
             l10n.routeBuilderLoopStrictUnavailable,
         },
-      if (notice.strictServed)
+      if (notice.missedLength case final missed?)
+        l10n.routeBuilderLoopLengthMissed(
+          formatDistanceForPref(missed.target),
+          formatDistanceForPref(missed.drawn),
+        ),
+      if (strict != null)
         crossings == null
             ? l10n.routeBuilderLoopCrossingsUnknown
             : l10n.routeBuilderLoopCrossings(crossings.length),
-      if (notice.strictServed && crossings != null)
-        for (final c in crossings)
-          l10n.routeBuilderLoopCrossingLine(
-            c.roadName ?? l10n.routeBuilderLoopCrossingUnnamedRoad,
-            switch (c.control) {
-              CrossingControl.signal => l10n.routeBuilderLoopCrossingSignal,
-              CrossingControl.stop => l10n.routeBuilderLoopCrossingStop,
-              CrossingControl.marked => l10n.routeBuilderLoopCrossingMarked,
-              CrossingControl.noneMapped =>
-                l10n.routeBuilderLoopCrossingNoneMapped,
-            },
-          ),
-      if (notice.strictServed && notice.padded) l10n.routeBuilderLoopPadded,
-      if (shorter != null)
-        l10n.routeBuilderLoopShorterOffer(
-            formatDistanceForPref(shorter.distanceM)),
+    ];
+    final after = <String>[
+      if (deadEnds > 0)
+        l10n.routeBuilderLoopDeadEnds(deadEnds)
+      else if (strict != null && strict.padded)
+        l10n.routeBuilderLoopPadded,
+      // Under this it is the odd corner, not something a runner would notice.
+      if (runTwiceM >= 100)
+        l10n.routeBuilderLoopRunTwice(formatDistanceForPref(runTwiceM)),
+      if (notice.allowedUsed.isNotEmpty)
+        l10n.routeBuilderLoopAllowedUsed(formatList(l10n, notice.allowedUsed)),
+      if (notice.allowedNotFound.isNotEmpty)
+        l10n.routeBuilderLoopAllowedNotFound(
+            formatList(l10n, notice.allowedNotFound)),
+      if (notice.allowedNotNeeded) l10n.routeBuilderLoopAllowedNotNeeded,
+      if (notice.allowedUnreported) l10n.routeBuilderLoopAllowedUnreported,
+      if (notice.quietReachM case final reach?)
+        notice.quietReachCapped
+            ? l10n.routeBuilderLoopQuietReachAtLeast(
+                formatDistanceForPref(reach))
+            : l10n.routeBuilderLoopQuietReach(formatDistanceForPref(reach)),
       if (shorter != null && shorter.padded)
         l10n.routeBuilderLoopShorterPadded,
+    ];
+    // Lined up under the sentence, with the width left to the words.
+    final choiceStyle = TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm));
+    final choices = <Widget>[
+      if (shorter != null)
+        TextButton(
+          key: const Key('route-builder-use-shorter-loop'),
+          style: choiceStyle,
+          onPressed: onUseShorterLoop,
+          child: Text(l10n.routeBuilderLoopUseShorter(
+              formatDistanceForPref(shorter.distanceM))),
+        ),
+      if (longer != null)
+        TextButton(
+          key: const Key('route-builder-try-longer-loop'),
+          style: choiceStyle,
+          onPressed: onTryLonger,
+          child: Text(
+              l10n.routeBuilderLoopTryLonger(formatDistanceForPref(longer))),
+        ),
+      if (notice.offersOtherStart)
+        TextButton(
+          key: const Key('route-builder-try-other-start'),
+          style: choiceStyle,
+          onPressed: onTryOtherStart,
+          child: Text(l10n.routeBuilderLoopTryOtherStart),
+        ),
+      if (notice.movingStart)
+        TextButton(
+          key: const Key('route-builder-generate-here'),
+          style: choiceStyle,
+          onPressed: onGenerate,
+          child: Text(l10n.routeBuilderGenerateLoop),
+        ),
     ];
     return ListCard(
       key: const Key('route-builder-loop-notice'),
@@ -2532,31 +2909,117 @@ class _LoopNoticeCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final line in lines)
-                    Text(line, style: theme.textTheme.bodyMedium),
-                  if (notice.proUpsell)
-                    ProUpsellLink(
-                      message: l10n.routeBuilderLoopProUpsell,
-                      style: theme.textTheme.bodyMedium,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _NoticeScroll(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final text in before) line(text),
+                        if (crossings != null)
+                          for (final c in crossings)
+                            _CrossingRow(
+                              crossing: c,
+                              onTap: () => onShowCrossing(c),
+                            ),
+                        for (final text in after) line(text),
+                        if (notice.proUpsell)
+                          ProUpsellLink(
+                            message: l10n.routeBuilderLoopProUpsell,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+                ),
+                if (notice.offersOtherStart)
+                  IconButton(
+                    key: const Key('route-builder-keep-loop'),
+                    icon: const Icon(Icons.close),
+                    tooltip: l10n.routeBuilderLoopKeep,
+                    onPressed: onKeep,
+                  ),
+              ],
             ),
           ),
-          if (shorter != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                key: const Key('route-builder-use-shorter-loop'),
-                onPressed: onUseShorterLoop,
-                child: Text(l10n.routeBuilderLoopUseShorter),
+          // Its own half, so the choices show without scrolling past the text
+          // and neither can overflow the card on a short map.
+          if (choices.isNotEmpty)
+            Flexible(
+              child: _NoticeScroll(
+                child: Wrap(spacing: AppSpace.lg, children: choices),
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Scrolls with its bar always showing, so a line or a button past the edge
+/// at a large text size is never missed.
+class _NoticeScroll extends StatefulWidget {
+  const _NoticeScroll({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_NoticeScroll> createState() => _NoticeScrollState();
+}
+
+class _NoticeScrollState extends State<_NoticeScroll> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _controller,
+          // Room for the bar beside the words.
+          padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
+          child: widget.child,
+        ),
+      );
+}
+
+/// One crossing in the card: a tap shows it on the map.
+class _CrossingRow extends StatelessWidget {
+  const _CrossingRow({required this.crossing, required this.onTap});
+
+  final LoopCrossing crossing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints:
+              const BoxConstraints(minHeight: kMinInteractiveDimension),
+          child: Row(
+            children: [
+              _CrossingBadge(control: crossing.control),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Text(
+                  _crossingLine(AppLocalizations.of(context), crossing),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

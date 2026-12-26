@@ -92,6 +92,13 @@ const _shorter = [
   LatLng(51.500, -0.100),
 ];
 
+/// [RouteGenerateFn] without the allowed streets, which the harness records.
+typedef _Answer = Future<RouteGenerateReply> Function({
+  required LatLng start,
+  required double targetDistanceM,
+  LoopPreference? preference,
+});
+
 void main() {
   late Directory tmpDir;
 
@@ -114,21 +121,25 @@ void main() {
   });
 
   final asked = <LoopPreference?>[];
+  final asks = <({LatLng start, double metres, List<String> streets})>[];
 
   Future<void> pumpBuilder(
     WidgetTester tester,
-    RouteGenerateFn generate, {
+    _Answer generate, {
     Future<String> Function(Uri url) osrm = _stubOsrm,
     ThemeData? theme,
+    Locale? locale,
     Future<bool> Function()? routeGenAvailable,
   }) async {
     asked.clear();
+    asks.clear();
     final store = LocalRouteStore();
     await tester.runAsync(() => store.init(
         overrideDirectory: Directory(p.join(tmpDir.path, 'routes'))));
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: SizedBox(
@@ -146,8 +157,14 @@ void main() {
               required start,
               required targetDistanceM,
               preference,
+              allowedStreets = const [],
             }) {
               asked.add(preference);
+              asks.add((
+                start: start,
+                metres: targetDistanceM,
+                streets: allowedStreets,
+              ));
               return generate(
                 start: start,
                 targetDistanceM: targetDistanceM,
@@ -709,6 +726,410 @@ void main() {
     expect(notice, findsNothing);
   });
 
+  group('a loop that misses the length asked for', () {
+    final longer = find.byKey(const Key('route-builder-try-longer-loop'));
+    final keep = find.byKey(const Key('route-builder-keep-loop'));
+    final other = find.byKey(const Key('route-builder-try-other-start'));
+
+    _Answer answering(RouteGenerateReply reply) =>
+        ({required start, required targetDistanceM, preference}) async => reply;
+
+    const short = RouteGenerateReply(
+      loop: ServedLoop(coordinates: _served, distanceM: 2600),
+      largestLoopM: 3900,
+    );
+
+    testWidgets('says so, and the longer loop is asked for from the same start',
+        (tester) async {
+      await pumpBuilder(tester, answering(short));
+      await generate(tester);
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the length notice');
+      expect(
+        find.text('No 5.00 km loop fits the streets here, so this one is '
+            '2.60 km.'),
+        findsOneWidget,
+      );
+      expect(find.text('Try a longer loop (3.90 km)'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+
+      await tester.tap(longer);
+      await tester.pump();
+      expect(asks, hasLength(2));
+      expect(asks.last.metres, 3900);
+      expect(asks.last.start, asks.first.start);
+    });
+
+    testWidgets('keeping it puts the notice away and leaves the loop',
+        (tester) async {
+      await pumpBuilder(tester, answering(short));
+      await generate(tester);
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the length notice');
+      await tester.tap(keep);
+      await tester.pump();
+      expect(notice, findsNothing);
+      expect(draftPoints(tester), _served.length);
+    });
+
+    testWidgets('a loop of the right length offers nothing', (tester) async {
+      await pumpBuilder(
+        tester,
+        answering(const RouteGenerateReply(
+          loop: ServedLoop(coordinates: _served, distanceM: 5100),
+          largestLoopM: 6000,
+        )),
+      );
+      await generate(tester);
+      await pumpUntil(tester, () => draft.evaluate().isNotEmpty,
+          describe: 'the served loop');
+      expect(notice, findsNothing);
+    });
+
+    testWidgets(
+        'another start keeps the loop until the next one, and the dialog '
+        'opens on the last ask', (tester) async {
+      await pumpBuilder(tester, answering(short));
+      await generate(tester, preference: 'scenic');
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the length notice');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(other);
+      await tester.pump();
+      expect(find.textContaining('Move the map until its centre'),
+          findsOneWidget);
+      expect(draftPoints(tester), _served.length);
+
+      final map = tester.getRect(find.byType(FlutterMap));
+      await tester.dragFrom(
+          map.center.translate(-90, -80), const Offset(80, 60));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const Key('route-builder-generate-here')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        tester
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('loop-preference-scenic')))
+            .selected,
+        isTrue,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
+      await tester.pump();
+      expect(asks.map((a) => a.metres), [5000, 5000]);
+      expect(asked, [LoopPreference.scenic, LoopPreference.scenic]);
+      expect(asks.last.start, isNot(asks.first.start));
+    });
+
+    testWidgets(
+        'an unserved strict ask says why once, offers the quiet loop and no '
+        'other length, and keeping the loop keeps the warning', (tester) async {
+      await pumpBuilder(
+        tester,
+        answering(const RouteGenerateReply(
+          loop: ServedLoop(coordinates: _served, distanceM: 2600),
+          largestLoopM: 3900,
+          strictFallbackReason: StrictFallbackReason.distance,
+          quietNetworkM: 2100,
+          shorterQuietLoop: ServedLoop(
+              coordinates: _shorter, distanceM: 1500, crossings: []),
+        )),
+      );
+      await generate(tester, preference: 'quiet_strict');
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the reason');
+      expect(find.byKey(const Key('route-builder-use-shorter-loop')),
+          findsOneWidget);
+      expect(longer, findsNothing);
+      expect(find.textContaining('loop fits the streets'), findsNothing);
+      expect(find.textContaining('can be reached'), findsNothing);
+
+      await tester.tap(keep);
+      await tester.pump();
+      expect(find.textContaining('may run along busy roads'), findsOneWidget);
+      expect(find.byKey(const Key('route-builder-use-shorter-loop')),
+          findsNothing);
+      expect(other, findsNothing);
+      expect(keep, findsNothing);
+    });
+
+    for (final (capped, says) in [
+      (false, 'About 2.10 km of quiet streets can be reached from this start.'),
+      (
+        true,
+        'At least 2.10 km of quiet streets can be reached from this start.'
+      ),
+    ]) {
+      testWidgets(
+          'with no quiet loop to offer it says how much quiet street there is, '
+          'capped: $capped', (tester) async {
+        await pumpBuilder(
+          tester,
+          answering(RouteGenerateReply(
+            loop: const ServedLoop(coordinates: _served, distanceM: 5000),
+            strictFallbackReason: StrictFallbackReason.distance,
+            quietNetworkM: 2100,
+            quietNetworkCapped: capped,
+          )),
+        );
+        await generate(tester, preference: 'quiet_strict');
+        await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+            describe: 'the reason');
+        expect(find.text(says), findsOneWidget);
+        expect(other, findsOneWidget);
+      });
+    }
+  });
+
+  group('allowing a busier street', () {
+    final field = find.byKey(const Key('route-builder-allow-street'));
+
+    Future<void> openDialog(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('More'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Generate loop'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> pick(WidgetTester tester, String preference) async {
+      final chip = find.byKey(ValueKey('loop-preference-$preference'));
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pump();
+    }
+
+    Future<void> send(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Generate'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    const strictLoop =
+        ServedLoop(coordinates: _served, distanceM: 5000, crossings: []);
+
+    testWidgets(
+        'shows with quiet streets only, and sends the names added and the one '
+        'still being typed', (tester) async {
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) async =>
+            const RouteGenerateReply(
+          preferenceApplied: true,
+          loop: strictLoop,
+          allowedStreetsUsed: ['Mill Road'],
+          allowedStreetsNotFound: ['Hope Street'],
+        ),
+      );
+      await openDialog(tester);
+      expect(field, findsNothing);
+      await pick(tester, 'quiet_strict');
+      await tester.ensureVisible(field);
+      await tester.enterText(field, ' Mill Road ');
+      await tester.tap(find.byTooltip('Allow'));
+      await tester.pump();
+      expect(find.text('Mill Road'), findsOneWidget);
+      await tester.enterText(field, 'Hope Street');
+      await send(tester);
+      expect(asks.single.streets, ['Mill Road', 'Hope Street']);
+      expect(find.text('Runs along streets you allowed: Mill Road'),
+          findsOneWidget);
+      expect(find.text('Not found near this start: Hope Street'),
+          findsOneWidget);
+
+      // The next dialog opens with them; another preference sends none.
+      await openDialog(tester);
+      await tester.ensureVisible(find.byTooltip('Stop allowing Mill Road'));
+      await tester.tap(find.byTooltip('Stop allowing Mill Road'));
+      await tester.pump();
+      expect(find.text('Mill Road'), findsNothing);
+      await pick(tester, 'quiet');
+      expect(field, findsNothing);
+      await send(tester);
+      expect(asks.last.streets, isEmpty);
+    });
+
+    testWidgets('takes three at most', (tester) async {
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) async =>
+            const RouteGenerateReply(preferenceApplied: true, loop: strictLoop),
+      );
+      await openDialog(tester);
+      await pick(tester, 'quiet_strict');
+      for (final name in ['A Road', 'B Road', 'C Road']) {
+        await tester.ensureVisible(field);
+        await tester.enterText(field, name);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+      }
+      expect(field, findsNothing);
+      await send(tester);
+      expect(asks.single.streets, ['A Road', 'B Road', 'C Road']);
+      // The reply names no list at all: an older server.
+      expect(
+        find.text('The streets you allowed could not be taken into account.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a loop that needed none of them says so', (tester) async {
+      await pumpBuilder(
+        tester,
+        ({required start, required targetDistanceM, preference}) async =>
+            const RouteGenerateReply(
+          preferenceApplied: true,
+          loop: strictLoop,
+          allowedStreetsUsed: [],
+          allowedStreetsNotFound: [],
+        ),
+      );
+      await openDialog(tester);
+      await pick(tester, 'quiet_strict');
+      await tester.enterText(field, 'Mill Road');
+      await send(tester);
+      expect(find.text('This loop did not need the streets you allowed.'),
+          findsOneWidget);
+    });
+  });
+
+  group('busy-road crossings on the map', () {
+    final layer = find.byKey(const ValueKey('builder-crossings'));
+    const crossed = RouteGenerateReply(
+      preferenceApplied: true,
+      loop: ServedLoop(
+        coordinates: _served,
+        distanceM: 5000,
+        deadEnds: 2,
+        runTwiceM: 640,
+        crossings: [
+          LoopCrossing(
+            point: LatLng(51.505, -0.09),
+            roadName: 'High Street',
+            control: CrossingControl.signal,
+          ),
+        ],
+      ),
+    );
+
+    testWidgets('carry the same words as the list, and a row shows its own',
+        (tester) async {
+      await pumpBuilder(
+          tester,
+          ({required start, required targetDistanceM, preference}) async =>
+              crossed);
+      await generate(tester, preference: 'quiet_strict');
+      await pumpUntil(tester, () => notice.evaluate().isNotEmpty,
+          describe: 'the crossings notice');
+      await tester.pump(const Duration(seconds: 2));
+      const line = 'High Street: traffic signal';
+      final badge = find.descendant(
+          of: layer, matching: find.byIcon(Icons.traffic));
+      expect(badge, findsOneWidget);
+      expect(find.text(line), findsOneWidget);
+      expect(
+        find.text('This loop runs to the end of 2 dead-end streets and back.'),
+        findsOneWidget,
+      );
+      expect(find.text('You run 640 m of street twice.').evaluate().length +
+          find.text('You run 0.64 km of street twice.').evaluate().length, 1);
+
+      final before = MapCamera.of(tester.element(draft)).zoom;
+      await tester.tap(find.text(line));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(MapCamera.of(tester.element(draft)).zoom, greaterThan(before));
+      expect(tester.takeException(), isNull);
+      expect(badge, findsOneWidget);
+
+      await tester.tap(badge);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(line), findsNWidgets(2));
+      expect(notice, findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('go with the notice when the runner edits the loop',
+        (tester) async {
+      await pumpBuilder(
+          tester,
+          ({required start, required targetDistanceM, preference}) async =>
+              crossed);
+      await generate(tester, preference: 'quiet_strict');
+      await pumpUntil(tester, () => layer.evaluate().isNotEmpty,
+          describe: 'the crossing markers');
+      await tester.tap(find.byTooltip('Undo'));
+      await tester.pump();
+      await advanceUntil(tester, () => layer.evaluate().isEmpty,
+          describe: 'the markers withdrawn');
+      await tester.pump(const Duration(seconds: 20));
+    });
+  });
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    for (final scale in [1.5, 2.0]) {
+      testWidgets(
+          'the choices and the street field fit a 320 dp phone in $locale at '
+          '${scale}x text', (tester) async {
+        await loadAppFont();
+        tester.view.physicalSize = const Size(640, 1136);
+        tester.view.devicePixelRatio = 2;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final l10n = lookupAppLocalizations(locale);
+        await pumpBuilder(
+          tester,
+          ({required start, required targetDistanceM, preference}) async =>
+              const RouteGenerateReply(
+            loop: ServedLoop(coordinates: _served, distanceM: 2600),
+            strictFallbackReason: StrictFallbackReason.crossingCap,
+            largestLoopM: 13900,
+            quietNetworkM: 12100,
+            allowedStreetsNotFound: ['Old Kent Road'],
+          ),
+          theme: AppTheme.light,
+          locale: locale,
+        );
+        await tester.tap(find.byTooltip(l10n.commonMore));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text(l10n.routeBuilderGenerateLoop));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        final chip =
+            find.byKey(const ValueKey('loop-preference-quiet_strict'));
+        await tester.ensureVisible(chip);
+        await tester.tap(chip);
+        await tester.pump();
+        final field = find.byKey(const Key('route-builder-allow-street'));
+        await tester.ensureVisible(field);
+        await tester.enterText(field, 'Old Kent Road');
+        await tester.tap(find.byTooltip(l10n.routeBuilderAllowStreetAdd));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await tester
+            .tap(find.widgetWithText(FilledButton, l10n.routeBuilderGenerate));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        expect(notice, findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        final card = tester.getRect(notice);
+        final longer = find.byKey(const Key('route-builder-try-longer-loop'));
+        expect(tester.getRect(longer).top, lessThan(card.bottom - 24));
+        final other = find.byKey(const Key('route-builder-try-other-start'));
+        await tester.ensureVisible(other);
+        await tester.pump();
+        await tester.tap(other);
+        await tester.pump();
+        expect(find.text(l10n.routeBuilderLoopMoveMap), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   group('the camera frames a generated loop', () {
     void phone(WidgetTester tester, double textScale) {
       tester.view.physicalSize = const Size(720, 1560);
@@ -938,8 +1359,10 @@ void main() {
       expectLoopClear(tester, notice);
       final last = find.textContaining('Road 20:');
       await tester.scrollUntilVisible(last, 200,
-          scrollable: find.descendant(
-              of: notice, matching: find.byType(Scrollable)));
+          scrollable: find
+              .descendant(
+                  of: notice, matching: find.byType(Scrollable))
+              .first);
       expect(tester.getRect(last).bottom,
           lessThanOrEqualTo(tester.getRect(notice).bottom));
     });

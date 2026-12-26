@@ -28548,6 +28548,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeBuilderLoopPreferenceQuietStrict => 'Quiet streets only';
 
   @override
+  String get routeBuilderAllowStreetLabel => 'Allow a busier street';
+
+  @override
+  String get routeBuilderAllowStreetHint =>
+      'Name up to three busier streets the loop may run along.';
+
+  @override
+  String get routeBuilderAllowStreetField => 'Street name';
+
+  @override
+  String get routeBuilderAllowStreetAdd => 'Allow';
+
+  @override
+  String routeBuilderAllowStreetRemove(String street) {
+    return 'Stop allowing $street';
+  }
+
+  @override
   String get routeBuilderLoopPreferenceNotApplied =>
       'Your street preference could not be used. This loop was built on your phone without it.';
 
@@ -28613,12 +28631,73 @@ class AppLocalizationsEn extends AppLocalizations {
       'no signal, stop sign or marked crossing on the map';
 
   @override
-  String routeBuilderLoopShorterOffer(String distance) {
-    return 'A loop of $distance that stays on quiet streets is available from here.';
+  String routeBuilderLoopLengthMissed(String target, String distance) {
+    return 'No $target loop fits the streets here, so this one is $distance.';
   }
 
   @override
-  String get routeBuilderLoopUseShorter => 'Use the quiet loop';
+  String routeBuilderLoopTryLonger(String distance) {
+    return 'Try a longer loop ($distance)';
+  }
+
+  @override
+  String get routeBuilderLoopKeep => 'Keep this loop';
+
+  @override
+  String get routeBuilderLoopMoveMap =>
+      'Move the map until its centre is where you want to start, then make a new loop.';
+
+  @override
+  String routeBuilderLoopDeadEnds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This loop runs to the end of $count dead-end streets and back.',
+      one: 'This loop runs to the end of 1 dead-end street and back.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routeBuilderLoopRunTwice(String distance) {
+    return 'You run $distance of street twice.';
+  }
+
+  @override
+  String routeBuilderLoopAllowedUsed(String streets) {
+    return 'Runs along streets you allowed: $streets';
+  }
+
+  @override
+  String routeBuilderLoopAllowedNotFound(String streets) {
+    return 'Not found near this start: $streets';
+  }
+
+  @override
+  String get routeBuilderLoopAllowedUnreported =>
+      'The streets you allowed could not be taken into account.';
+
+  @override
+  String get routeBuilderLoopAllowedNotNeeded =>
+      'This loop did not need the streets you allowed.';
+
+  @override
+  String routeBuilderLoopQuietReach(String distance) {
+    return 'About $distance of quiet streets can be reached from this start.';
+  }
+
+  @override
+  String routeBuilderLoopQuietReachAtLeast(String distance) {
+    return 'At least $distance of quiet streets can be reached from this start.';
+  }
+
+  @override
+  String get routeBuilderLoopTryOtherStart => 'Try a different start';
+
+  @override
+  String routeBuilderLoopUseShorter(String distance) {
+    return 'Use the quiet loop ($distance)';
+  }
 
   @override
   String get routeBuilderLoopPadded =>
