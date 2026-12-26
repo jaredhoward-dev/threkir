@@ -1227,18 +1227,19 @@
 			? run.id
 			: null,
 	);
-	let courseStampsBefore: { runId: string; stamps: CourseEffortStamps } | null = null;
-	async function readCourseStampsBefore(runId: string) {
-		try {
-			courseStampsBefore = { runId, stamps: await fetchRunEffortStamps(runId) };
-		} catch (e) {
+	let courseStampsBefore: { runId: string; stamps: Promise<CourseEffortStamps | null> } | null = null;
+	function readCourseStampsBefore(runId: string) {
+		const stamps = fetchRunEffortStamps(runId).catch((e: unknown) => {
 			console.warn('run effort stamps read failed', e);
-		}
+			return null;
+		});
+		courseStampsBefore = { runId, stamps };
 	}
 	$effect(() => {
 		const runId = courseRescoreRunId;
 		if (!runId) return;
-		let before = courseStampsBefore?.runId === runId ? courseStampsBefore.stamps : null;
+		const opened = courseStampsBefore?.runId === runId ? courseStampsBefore.stamps : null;
+		let before: CourseEffortStamps | null = null;
 		let checks = 0;
 		let reading = false;
 		let stopped = false;
@@ -1247,6 +1248,7 @@
 			reading = true;
 			let done = ++checks >= COURSE_TIME_RECHECK_CAP;
 			try {
+				before ??= await opened;
 				const now = await fetchRunEffortStamps(runId);
 				if (!before) before = now;
 				else if (courseStampsChanged(before, now) && (await fetchRunParkCoursesScored(runId))) done = true;
@@ -2745,7 +2747,7 @@
 			appealed={appealedEfforts}
 			onappeal={(effortId, label) => (appealTarget = { effortId, label })}
 			onactivity={() => {
-				if (run) void readCourseStampsBefore(run.id);
+				if (run) readCourseStampsBefore(run.id);
 				activityDialogOpen = true;
 			}}
 			{boardPrompt}

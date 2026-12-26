@@ -19,7 +19,7 @@
 		fetchEventById,
 		fetchEventCheckpoints,
 		fetchOrganiserCrossings,
-		fetchRaceSession,
+		readRaceSession,
 		upsertCheckpointCrossing,
 		markCheckpointDnf,
 		type EventCheckpoint,
@@ -95,12 +95,12 @@
 			const [ev, cps, session] = await Promise.all([
 				fetchEventById(eventId),
 				fetchEventCheckpoints(eventId),
-				instanceStart ? fetchRaceSession(eventId, instanceStart) : Promise.resolve(null)
+				instanceStart ? readRaceSession(eventId, instanceStart) : Promise.resolve(null)
 			]);
 			// The organiser RPC throws 42501 for non-organisers.
 			const crossed = await fetchOrganiserCrossings(eventId, instanceStart);
 			if (seq !== loadSeq) return;
-			event = ev;
+			event = ev ?? event;
 			checkpoints = cps;
 			raceStartIso = session?.started_at ?? (instanceStart || null);
 			crossings = crossed;

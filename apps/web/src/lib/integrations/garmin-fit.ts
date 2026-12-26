@@ -556,8 +556,14 @@ export function fitTimestampIso(v: unknown): string | null {
 	return null;
 }
 
+/// The decoder on its own, for a caller that must tell a chunk that did not
+/// load from a file that cannot be read.
+export async function loadFitParser() {
+	return (await import('fit-file-parser')).default;
+}
+
 export async function parseFitBuffer(buf: ArrayBuffer): Promise<ParsedFitRun | null> {
-	const { default: FitParser } = await import('fit-file-parser');
+	const FitParser = await loadFitParser();
 	const parser = new FitParser({
 		// Match the rest of the codebase: metres + m/s + °C + Pa.
 		lengthUnit: 'm',

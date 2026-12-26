@@ -176,6 +176,16 @@ test.describe('race-director checkpoint board + public results', () => {
 			await expect(failed).toHaveCount(0);
 			await expect(row).toBeVisible();
 			await expect(refresh).toBeFocused();
+
+			// The race's start time sets every elapsed time, so a read that
+			// fails is not the same as a race with no session.
+			const before = await row.innerText();
+			await mockRoute(page, '**/rest/v1/race_sessions_redacted*', (route) =>
+				route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+			);
+			await page.keyboard.press('Enter');
+			await expect(failed).toBeVisible();
+			expect(await row.innerText()).toBe(before);
 		} finally {
 			await deleteEvent(eventId);
 		}

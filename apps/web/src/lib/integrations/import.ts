@@ -228,7 +228,8 @@ function parseWholeXml(text: string, format: 'GPX' | 'TCX'): Document {
 	return doc;
 }
 
-function readToItsEnd(doc: Document, text: string, format: 'GPX' | 'TCX'): boolean {
+function readToItsEnd(doc: Document, source: string, format: 'GPX' | 'TCX'): boolean {
+	const text = source.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, '');
 	const root = format === 'GPX' ? 'gpx' : 'TrainingCenterDatabase';
 	const parts = format === 'GPX' ? ['trkpt', 'rtept', 'wpt'] : ['Trackpoint', 'Lap'];
 	if (doc.documentElement?.localName !== root) return false;

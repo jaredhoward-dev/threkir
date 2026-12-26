@@ -19,6 +19,7 @@
 import { openZip, type ZipArchive } from '../core/zip_archive';
 import { parseActivityFile } from './import';
 import {
+	loadFitParser,
 	parseFitBuffer,
 	computeEmbeddedBests,
 	importedDistanceMetres,
@@ -435,6 +436,7 @@ async function fillGaps(
 	const entry = { name: row.name || row.id, startedAt: row.startedAt };
 	if (!existing.hasTrack) {
 		try {
+			if (/\.fit(\.gz)?$/i.test(row.filename)) await loadFitParser();
 			const { track, deviceDistance, unreadable } = await readTrack(archive, row).catch((err: unknown) => ({
 				...NO_TRACK,
 				unreadable: err,

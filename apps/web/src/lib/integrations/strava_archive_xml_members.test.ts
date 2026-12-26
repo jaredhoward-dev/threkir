@@ -389,6 +389,8 @@ test('a whole GPX with an undeclared prefix is still read where the browser read
 	await withChromiumParser(async () => {
 		const [route] = await parseRouteFile(new File([whole], 'run.gpx'));
 		assert.equal(route.waypoints.length, points);
+		const commented = `${whole.replace('<trkpt', '<!-- <trkpt lat="1" lon="1"/> --><trkpt')}\n<!-- exported -->`;
+		assert.equal((await parseRouteFile(new File([commented], 'run.gpx')))[0].waypoints.length, points);
 		await assert.rejects(
 			parseRouteFile(new File([whole.replace('<trkpt', '<trkpt lat="1" lon="1"/><trkpt')], 'run.gpx')),
 			(err: unknown) => err instanceof AppError && err.key === 'importRoute.fileDamaged',
