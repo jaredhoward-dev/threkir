@@ -1204,21 +1204,39 @@ void main() {
       expect(store.isSynced('kept'), isTrue);
     });
 
-    test('the other operations treat one as a route that is not held',
-        () async {
+    test(
+        'one already held in memory is still never written: edit, private '
+        'copy and adopt throw, the synced stamp skips it', () async {
       File('${tempDir.path}/x.json').writeAsStringSync('{"marker":1}');
       final store = await openStore();
-      for (final id in badIds()) {
-        expect(
-            await store.editRoute(id, isStarred: true, pushed: false), isNull);
-        await store.keepPrivateCopy(id);
+      final bad = badIds();
+      store.debugSeed([for (final id in bad) makeRoute(id: id, isPublic: true)]);
+
+      for (final id in bad) {
+        final reason = 'id ${jsonEncode(id)}';
+        await expectLater(
+            store.editRoute(id, isStarred: true, pushed: false),
+            throwsFormatException,
+            reason: reason);
+        await expectLater(store.keepPrivateCopy(id), throwsFormatException,
+            reason: reason);
+        await expectLater(
+            store.adoptServerRow(makeRoute(id: id)), throwsFormatException,
+            reason: reason);
         await store.markRouteSynced(id);
-        await store.adoptServerRow(makeRoute(id: id));
-        expect(await store.requeueUnlessOnServer(id), isFalse);
       }
-      expect(store.routes, isEmpty);
+
+      expect(store.routes.map((r) => r.id), bad);
+      expect(store.routes.every((r) => r.isPublic && !r.isStarred), isTrue);
       expect(File('${tempDir.path}/x.json').readAsStringSync(), '{"marker":1}');
       expect(written(), {'routes', 'x.json'});
+      for (final name in sidecars) {
+        final file = File('${dir.path}/$name');
+        if (!file.existsSync()) continue;
+        expect(jsonDecode(file.readAsStringSync()),
+            isNot(containsPair('waypoints', anything)),
+            reason: name);
+      }
     });
 
     test('a sidecar id is not kept because a file outside the folder exists',
@@ -1256,7 +1274,7 @@ void main() {
       expect(store.routes.map((r) => r.id), ['real']);
     });
 
-    test('ids the app writes, and odd but harmless ones, still round-trip',
+    test('control: ids the app writes, and odd but harmless ones, still round-trip',
         () async {
       const ids = [
         '0b9f3c1e-5d1a-4c57-9b43-6a1f2f8f6c11',
@@ -1284,7 +1302,7 @@ void main() {
       expect(reopened.routes, hasLength(5));
     });
 
-    test('a clock-time import id is still re-keyed, not refused', () async {
+    test('control: a clock-time import id is still re-keyed, not refused', () async {
       final store = await openStore();
       await store.save(makeRoute(id: '1765000000000'));
       expect(store.routes, hasLength(1));
