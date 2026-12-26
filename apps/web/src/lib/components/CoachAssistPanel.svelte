@@ -78,7 +78,7 @@
 			></textarea>
 			<div class="actions">
 				<button type="button" class="btn btn-outline btn-sm" onclick={() => (open = false)}>{m('common.cancel')}</button>
-				<button type="button" class="btn btn-primary btn-sm" disabled={busy} onclick={() => void run()} data-testid="coach-assist-run">
+				<button type="button" class="btn btn-primary btn-sm" aria-disabled={busy} onclick={() => void run()} data-testid="coach-assist-run">
 					{busy ? m('coachAssist.drafting') : m('coachAssist.draft')}
 				</button>
 			</div>

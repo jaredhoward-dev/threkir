@@ -2669,6 +2669,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       builder: (ctx) {
         final l10n = AppLocalizations.of(ctx);
         return AlertDialog(
+          scrollable: true,
           title: Text(l10n.runNoGpsStartTitle),
           content: Text(block == _GpsStartBlock.servicesOff
               ? l10n.runNoGpsStartServicesOffBody
@@ -5309,10 +5310,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// Explain what the runner just lost: under a foreground-only location
   /// grant ("While using the app") Android stopped feeding fixes while the
   /// app was off screen, so the clock kept running and the ground they
-  /// covered while away was not counted. The run itself never stopped and
-  /// nothing already recorded was lost, which is what the copy says — and
-  /// it is only ever shown once the gap is evidenced by a stale fix
-  /// (see [shouldDiscloseBackgroundLocationLimit]), never at run start.
+  /// covered while away was not counted. The copy says that and which option
+  /// to pick, and no more: the banner is up for six seconds. It is only ever
+  /// shown once the gap is evidenced by a stale fix (see
+  /// [shouldDiscloseBackgroundLocationLimit]), never at run start.
   void _notifyBackgroundLocationLimited() {
     if (!mounted) return;
     _showTopBanner(
@@ -5867,6 +5868,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             context: context,
             builder: (ctx) => AlertDialog(
               key: const ValueKey('live-share-keep-public-dialog'),
+              scrollable: true,
               title: Text(_l10n.runLiveShareEndedTitle),
               content: Text(_l10n.runLiveShareEndedBody),
               actions: [

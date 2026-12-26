@@ -237,6 +237,7 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 					skipped: 2,
 					failed: 0,
 					rate_limited: true,
+					retry_after_s: 450,
 					complete: false,
 				}),
 			});
@@ -251,6 +252,7 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 		const toast = page.locator('.toast-info');
 		await expect(toast).toBeVisible({ timeout: 5_000 });
 		await expect(toast).toContainText('limiting requests');
+		await expect(toast).toContainText('Try again in about 8 minutes.');
 		await expect(page.locator('.toast-success')).toHaveCount(0);
 	});
 
@@ -387,6 +389,48 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 
 		await expect(page.locator('.toast-success')).toBeVisible({ timeout: 5_000 });
 		await expect(page.locator('.toast-info')).toHaveCount(0);
+	});
+
+	test('a revoke Strava never confirmed is told on the next visit, once', async ({ page }) => {
+		// The tab that disconnected closed before Strava answered: only the row
+		// knows (decisions § 3380).
+		const admin = getAdminClient();
+		const at = new Date().toISOString();
+		const { error } = await admin.from('integrations').upsert(
+			{
+				user_id: USER_B.id,
+				provider: 'strava',
+				disconnected_at: at,
+				disconnected_reason: 'user_initiated',
+				revoke_unconfirmed_at: at,
+			},
+			{ onConflict: 'user_id,provider' },
+		);
+		if (error) throw error;
+
+		await page.goto('/settings/integrations');
+		const dialog = page.getByTestId('strava-grant-dialog');
+		await expect(dialog).toBeVisible({ timeout: 10_000 });
+		await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+		await expect(dialog).toHaveCount(0);
+
+		await expect
+			.poll(async () => {
+				const rows = await readRows(
+					'integrations by user_id+provider',
+					admin
+						.from('integrations')
+						.select('disconnected_at, revoke_unconfirmed_at')
+						.eq('user_id', USER_B.id)
+						.eq('provider', 'strava'),
+				);
+				return rows.map((r) => [r.disconnected_at !== null, r.revoke_unconfirmed_at]);
+			})
+			.toEqual([[true, null]]);
+
+		await page.reload();
+		await expect(page.locator('.integration-card', { hasText: 'Strava' })).toBeVisible({ timeout: 10_000 });
+		await expect(dialog).toHaveCount(0);
 	});
 
 	test('Disconnect cancel keeps the integration connected', async ({ page }) => {
@@ -559,5 +603,57 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 		expect(sawConnect, 'the connect exchange must have been the call that produced it').toBe(
 			true,
 		);
+	});
+
+	test('a first connect Strava throttles names the wait', async ({ page, mockRoute }) => {
+		await plantIntegration({ provider: 'strava', lastSyncAt: null });
+		await setStorageOnLoad(page, { session: { strava_oauth_state: 'e2e-throttled-state' } });
+
+		const actions: unknown[] = [];
+		await mockRoute(page, '**/functions/v1/strava-import**', async (route) => {
+			actions.push((route.request().postDataJSON() as { action?: string } | null)?.action);
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					imported: 5,
+					skipped: 0,
+					failed: 0,
+					rate_limited: true,
+					retry_after_s: 450,
+					complete: false,
+					resumable: true,
+				}),
+			});
+		});
+
+		await page.goto(
+			'/settings/integrations?code=e2e-code&scope=read,activity:read_all&state=e2e-throttled-state',
+		);
+
+		const toast = page.locator('.toast-info');
+		await expect(toast).toContainText('Strava connected, but Strava is limiting requests', { timeout: 10_000 });
+		await expect(toast).toContainText('Sync again in about 8 minutes.');
+		await expect(page.locator('.toast-success')).toHaveCount(0);
+		expect(actions).toEqual(['connect']);
+	});
+
+	test('access denied on Strava is said, and nothing is exchanged', async ({ page, mockRoute }) => {
+		// Strava returns `error=access_denied` with no `code`. The page used to
+		// treat only a `code` as a callback, so a runner who pressed Cancel on
+		// Strava came back to a silent page with the parameters still in the URL.
+		await setStorageOnLoad(page, { session: { strava_oauth_state: 'e2e-denied-state' } });
+
+		let sawConnect = false;
+		await mockRoute(page, '**/functions/v1/strava-import**', async (route) => {
+			sawConnect = true;
+			await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+		});
+
+		await page.goto('/settings/integrations?error=access_denied&state=e2e-denied-state');
+
+		await expect(page.getByText(/Access wasn't allowed on Strava/)).toBeVisible({ timeout: 10_000 });
+		await expect(page).toHaveURL(/\/settings\/integrations$/);
+		expect(sawConnect, 'a denied callback carries no code to exchange').toBe(false);
 	});
 });

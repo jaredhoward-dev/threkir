@@ -132,6 +132,10 @@ test.describe('run detail add to board', () => {
 			await expect(chip).toContainText('#1 in May, #1 in 2026');
 			await expect(page.getByTestId('run-course-claim')).toHaveCount(0);
 			expect(await effortState()).toBe('ok');
+			// The button went with its line: the result is spoken, and focus is
+			// on the chip that took its place rather than on the page body.
+			await expect(page.getByTestId('toast-live-polite')).toContainText(`Added. Your ${shortName} time is on the board.`);
+			await expect(chip).toBeFocused();
 		});
 
 		test('leaving the line alone changes nothing: the time is still offered on the next visit', async ({ page }) => {

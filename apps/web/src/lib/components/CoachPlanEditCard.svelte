@@ -14,6 +14,7 @@
 	// {@html} (decisions § 110). On a plan a coach assigned, with the link
 	// active, the runner can send the change to that coach for approval
 	// instead (decisions § 2382): the request carries the change set only.
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
@@ -61,6 +62,8 @@
 
 	type Phase = 'idle' | 'loading' | 'ready' | 'applied' | 'sent' | 'discarded' | 'error';
 	let phase = $state<Phase>('idle');
+	let card = $state<HTMLElement>();
+	const proposeFocus = () => card?.querySelector<HTMLElement>('[data-testid="coach-plan-edit-retry"]') ?? card;
 	let error = $state<{ text: string; consent: boolean } | null>(null);
 	let notes = $state<PlanEditNote[]>([]);
 	let dropped = $state(0);
@@ -268,7 +271,7 @@
 	});
 </script>
 
-<section class="plan-edit-card" aria-label={m('coachChat.planEditTitle')} data-testid="coach-plan-edit">
+<section bind:this={card} class="plan-edit-card" aria-label={m('coachChat.planEditTitle')} data-testid="coach-plan-edit">
 	<p class="title">
 		<span class="material-symbols" aria-hidden="true">tune</span>
 		{m('coachChat.planEditTitle')}
@@ -279,7 +282,7 @@
 	{/if}
 
 	{#if phase === 'idle'}
-		<button type="button" class="btn btn-outline btn-sm" onclick={propose}>
+		<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(propose, proposeFocus)}>
 			{m('coachChat.planEditReview')}
 		</button>
 	{:else if phase === 'loading'}
@@ -291,7 +294,7 @@
 				<a href={AI_CONSENT_HREF}>{m('planDetail.aiAdjustErrorConsentLink')}</a>
 			{/if}
 		</p>
-		<button type="button" class="btn btn-secondary btn-sm" onclick={propose}>
+		<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(propose, proposeFocus)} data-testid="coach-plan-edit-retry">
 			{m('coachChat.planEditRetry')}
 		</button>
 	{:else if phase === 'applied'}
@@ -398,8 +401,8 @@
 					<button
 						type="button"
 						class="btn btn-primary btn-sm"
-						onclick={sendToCoach}
-						disabled={saving}
+						onclick={handsFocus(sendToCoach)}
+						aria-disabled={saving}
 						aria-busy={saving}
 						data-testid="coach-plan-edit-send"
 					>

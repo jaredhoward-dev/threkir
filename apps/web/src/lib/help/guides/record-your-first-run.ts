@@ -20,7 +20,7 @@ export const guide: Guide = {
 					type: 'steps',
 					items: [
 						'Tap the big button in the middle of the bottom bar. It is named after your default activity, for example **Run**, and opens the Run page.',
-						'Tap **START**. The first time, your phone asks for location access: allow it, or the run records time only, with no distance or map.',
+						'Tap **START**. The first time, your phone asks for location access: allow it. If you refuse, no run starts. Tap **START** again and the app asks **Start without GPS?**, where **Record time only** starts a run with no map, distance or pace.',
 						'A three-second countdown runs while the GPS warms up, then the clock starts.',
 					],
 				},

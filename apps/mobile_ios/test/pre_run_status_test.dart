@@ -26,6 +26,7 @@ import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/nearby_courses.dart';
 import '../lib/pre_run_status.dart';
+import '../lib/screens/help_screen.dart' show GuideScreen;
 import '../lib/screens/run_glance_map_screen.dart';
 import '../lib/tile_cache.dart';
 import '../lib/widgets/live_run_map.dart';
@@ -1619,6 +1620,32 @@ void main() {
       expect(line, findsOneWidget);
       await openSheet(tester);
       expect(find.text(_l10n.runBackgroundLocationNudgeBody), findsOneWidget);
+      await tapInRow(
+          tester, PreRunExtra.backgroundLocation, _l10n.runOpenSettings);
+      expect(probe.calls, ['openAppSettings']);
+    });
+
+    testWidgets(
+        'the "Allow all the time" row, and no other, offers the location '
+        'guide, and coming back finds the sheet still open', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.backgroundLocation] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.batteryOptimisation] = ph.PermissionStatus.denied;
+      await _pump(tester, probe);
+      await openSheet(tester);
+      expect(find.text(_l10n.infoTipReadGuide), findsOneWidget);
+      await tapInRow(
+          tester, PreRunExtra.backgroundLocation, _l10n.infoTipReadGuide);
+      final guide = tester.widget<GuideScreen>(find.byType(GuideScreen));
+      expect(guide.guideId, 'location-permission');
+      expect(probe.calls, isEmpty);
+
+      await tester.pageBack();
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.byType(GuideScreen), findsNothing);
       await tapInRow(
           tester, PreRunExtra.backgroundLocation, _l10n.runOpenSettings);
       expect(probe.calls, ['openAppSettings']);

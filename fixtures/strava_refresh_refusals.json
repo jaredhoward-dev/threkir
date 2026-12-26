@@ -1,0 +1,20 @@
+{
+  "about": "What an answer from Strava's POST /oauth/token to a refresh says about the runner's grant. Read by the Edge Functions (_shared/strava_refresh_refusal.test.ts) and the Go worker (strava_refresh_refusal_test.go), which must judge every case alike. Strava documents no token-endpoint errors; the sources are in decisions § 3357.",
+  "cases": [
+    { "name": "Strava's own shape, the refresh token named", "status": 400, "body": "{\"message\":\"Bad Request\",\"errors\":[{\"resource\":\"RefreshToken\",\"field\":\"refresh_token\",\"code\":\"invalid\"}]}", "grantRefused": true, "names": "RefreshToken.refresh_token" },
+    { "name": "the refresh token named with a 401", "status": 401, "body": "{\"message\":\"Authorization Error\",\"errors\":[{\"resource\":\"RefreshToken\",\"field\":\"refresh_token\",\"code\":\"invalid\"}]}", "grantRefused": true, "names": "RefreshToken.refresh_token" },
+    { "name": "the OAuth standard's shape", "status": 400, "body": "{\"error\":\"invalid_grant\"}", "grantRefused": true, "names": "invalid_grant" },
+    { "name": "a client id Strava does not know", "status": 400, "body": "{\"message\":\"Bad Request\",\"errors\":[{\"resource\":\"Application\",\"field\":\"client_id\",\"code\":\"invalid\"}]}", "grantRefused": false, "names": "Application.client_id" },
+    { "name": "a wrong client secret", "status": 401, "body": "{\"message\":\"Authorization Error\",\"errors\":[{\"resource\":\"Application\",\"field\":\"\",\"code\":\"invalid\"}]}", "grantRefused": false, "names": "Application" },
+    { "name": "the client and the refresh token both named", "status": 400, "body": "{\"errors\":[{\"resource\":\"RefreshToken\",\"field\":\"refresh_token\",\"code\":\"invalid\"},{\"resource\":\"Application\",\"field\":\"client_id\",\"code\":\"invalid\"}]}", "grantRefused": false, "names": "RefreshToken.refresh_token Application.client_id" },
+    { "name": "the OAuth standard's client error", "status": 401, "body": "{\"error\":\"invalid_client\"}", "grantRefused": false, "names": "invalid_client" },
+    { "name": "a 401 that names nothing", "status": 401, "body": "{\"message\":\"Authorization Error\"}", "grantRefused": false, "names": "nothing" },
+    { "name": "a 403 with a page for a body", "status": 403, "body": "<html>invalid_grant</html>", "grantRefused": false, "names": "nothing" },
+    { "name": "an empty 400", "status": 400, "body": "", "grantRefused": false, "names": "nothing" },
+    { "name": "a body that is not an object", "status": 400, "body": "null", "grantRefused": false, "names": "nothing" },
+    { "name": "entries that are not objects", "status": 400, "body": "{\"errors\":[null,\"RefreshToken\",7]}", "grantRefused": false, "names": "nothing" },
+    { "name": "a name that is not an identifier is not repeated", "status": 400, "body": "{\"errors\":[{\"resource\":\"token abc=123\",\"field\":\"x y\"}]}", "grantRefused": false, "names": "nothing" },
+    { "name": "a throttle says nothing about the grant, whatever its body", "status": 429, "body": "{\"error\":\"invalid_grant\"}", "grantRefused": false, "names": "invalid_grant" },
+    { "name": "an outage says nothing about the grant, whatever its body", "status": 503, "body": "{\"error\":\"invalid_grant\"}", "grantRefused": false, "names": "invalid_grant" }
+  ]
+}

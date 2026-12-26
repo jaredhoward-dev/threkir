@@ -24,6 +24,7 @@
 	import { notificationLinkFor } from '#lib/social/notification_link.ts';
 	import { parkMonthNoticeMessage } from '#lib/social/park_month_notice_copy.ts';
 	import { groupNotifications, type NotificationGroup } from '#lib/social/notification_groups.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 
 	let items = $state<NotificationView[]>([]);
 	let loading = $state(true);
@@ -131,8 +132,7 @@
 	// One collapsed group is ONE intent, so it takes one undo slot and one
 	// restore of the whole snapshot — not N stacked offers. The queue's
 	// one-slot rule is about separate intents, and this is not one.
-	function removeGroup(group: NotificationGroup, event: Event) {
-		event.stopPropagation();
+	function removeGroup(group: NotificationGroup) {
 		const rows = [group.lead, ...group.others];
 		dismiss(
 			rows,
@@ -163,8 +163,7 @@
 		}
 	}
 
-	function remove(id: string, event: Event) {
-		event.stopPropagation();
+	function remove(id: string) {
 		const target = items.find((x) => x.row.id === id);
 		if (!target) return;
 		dismiss([target.row], m('notificationsList.dismissed'));
@@ -335,7 +334,7 @@
 			</button>
 		</div>
 		{#if items.some((x) => x.row.read_at == null)}
-			<button class="btn btn-outline btn-sm" type="button" onclick={handleMarkAll} disabled={markingAll}>
+			<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(handleMarkAll, '[data-testid="notifications-list"]')} aria-disabled={markingAll}>
 				{m('notificationsList.markAllRead')}
 			</button>
 		{/if}
@@ -344,13 +343,16 @@
 	{#if loading}
 		<p class="muted">{m('shell.loading')}</p>
 	{:else if loadError !== null}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="notifications-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('profile.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('profile.retry')}</button>
+			<button
+				class="btn btn-outline"
+				onclick={handsFocus(load, ['[data-testid="notifications-load-error"] button', '[data-testid="notifications-list"]', '[data-testid="notifications-empty"] .empty-state-title'])}
+			>{m('profile.retry')}</button>
 		</div>
 	{:else if visible.length === 0}
 		{#if filter === 'unread'}
@@ -363,7 +365,7 @@
 			</EmptyState>
 		{/if}
 	{:else}
-		<ul class="list">
+		<ul class="list" data-testid="notifications-list">
 			{#each groups as group (group.key + group.lead.id)}
 				{@const lead = viewById.get(group.lead.id)}
 				{#if lead}
@@ -415,7 +417,7 @@
 							type="button"
 							class="dismiss"
 							aria-label={m('notificationsList.dismiss')}
-							onclick={(e) => removeGroup(group, e)}
+							onclick={handsFocusToNext(() => removeGroup(group), '[data-testid="notifications-list"] .dismiss')}
 						>
 							<span class="material-symbols">close</span>
 						</button>
@@ -444,7 +446,7 @@
 										type="button"
 										class="dismiss"
 										aria-label={m('notificationsList.dismiss')}
-										onclick={(e) => remove(other.id, e)}
+										onclick={handsFocusToNext(() => remove(other.id), '[data-testid="notifications-list"] .dismiss')}
 									>
 										<span class="material-symbols">close</span>
 									</button>

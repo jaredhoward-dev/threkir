@@ -16,7 +16,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Tippe auf die große Schaltfläche in der Mitte der unteren Leiste. Sie ist nach deiner Standardaktivität benannt, zum Beispiel **Laufen**, und öffnet die Laufseite.',
-						'Tippe auf **START**. Beim ersten Mal fragt dein Handy nach Zugriff auf deinen Standort: Erlaube ihn, sonst zeichnet der Lauf nur die Zeit auf, ohne Distanz und Karte.',
+						'Tippe auf **START**. Beim ersten Mal fragt dein Handy nach Zugriff auf deinen Standort: Erlaube ihn. Lehnst du ab, startet kein Lauf. Tippe erneut auf **START**, dann fragt die App **Ohne GPS starten?**, und **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Tempo.',
 						'Ein Countdown von drei Sekunden läuft, während sich das GPS einpendelt, dann startet die Uhr.',
 					],
 				},
@@ -77,7 +77,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Wenn du stoppst, wird der Lauf zuerst auf deinem Handy gespeichert und dann in dein Konto hochgeladen. Die Zusammenfassung zeigt **Synchronisiert**, sobald er sicher in der Cloud ist, oder **Offline gespeichert.**, wenn du abgemeldet bist. Ein Lauf, der nicht hochgeladen werden konnte, bleibt auf dem Handy und wird später erneut hochgeladen.',
+					text: 'Wenn du die Aufzeichnung stoppst, wird der Lauf zuerst auf deinem Handy gespeichert und dann in dein Konto hochgeladen. Die Zusammenfassung zeigt **Synchronisiert**, sobald er sicher in der Cloud ist, oder **Offline gespeichert.**, wenn du abgemeldet bist. Ein Lauf, der nicht hochgeladen werden konnte, bleibt auf dem Handy und wird später erneut hochgeladen.',
 				},
 				{
 					type: 'list',
@@ -100,7 +100,7 @@ export const translation: GuideTranslation = {
 		's0.heading': '30756af0134e4bf1',
 		's0.b0': '6dc07a2b5e601838',
 		's0.b1.i0': '28ea403360a520f1',
-		's0.b1.i1': '68b860679cd99712',
+		's0.b1.i1': 'd9791860e31a3d4f',
 		's0.b1.i2': 'a406181fe0c90b54',
 		's0.b2': 'f776b4b4202d8779',
 		's1.heading': '7c0f775fc550ae67',

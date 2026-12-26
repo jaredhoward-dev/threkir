@@ -89,6 +89,7 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   delete_gym_routine: { routine_id: ID },
   delete_session_plan: { plan_id: ID },
   undo_gym_workout: { workout_id: ID },
+  undo_manual_run: { run_id: ID },
   request_gym_workout_edit: { request_id: REQUEST, workout_id: ID, title: 'Legs' },
   request_gym_workout_delete: { request_id: REQUEST, workout_id: ID },
   request_session_edit: { request_id: REQUEST, workout_id: ID, title: 'Hips' },

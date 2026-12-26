@@ -116,13 +116,18 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
     final photos = p.photos;
     final toUpload = widget.service.toUpload;
     final unreadable = widget.service.unreadableMaps;
+    final missing = widget.service.missingMaps.total;
     final lines = <String>[
       if (first != null && last != null)
         l10n.importResultDates(formatDateMed(first.toLocal(), tag),
             formatDateMed(last.toLocal(), tag)),
       if (p.alreadyHere > 0) l10n.importResultAlreadyHere(p.alreadyHere),
+      if (p.filledMaps > 0) l10n.importResultFilledMaps(p.filledMaps),
+      if (p.filledPhotos > 0) l10n.importResultFilledPhotos(p.filledPhotos),
       if (p.leftOutTotal > 0) l10n.importResultLeftOut(_kinds(l10n, p.leftOut)),
       if (photos > 0) l10n.importResultPhotos(photos),
+      if (p.missingPhotos > 0)
+        l10n.importResultMissingPhotos(p.missingPhotos),
       if (toUpload > 0) l10n.importResultToUpload(toUpload),
       if (p.added > 0) l10n.importResultPrivate,
     ];
@@ -166,6 +171,14 @@ class _StravaImportStatusState extends State<StravaImportStatus> {
           for (final line in lines) ...[
             const SizedBox(height: AppSpace.sm),
             Text(line, style: _quiet(theme)),
+          ],
+          if (missing > 0) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              l10n.importResultMissingMaps(missing),
+              key: const Key('strava-import-missing-maps'),
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+            ),
           ],
           if (unreadable.isNotEmpty)
             ..._unreadableMaps(l10n, theme, tag, unreadable),

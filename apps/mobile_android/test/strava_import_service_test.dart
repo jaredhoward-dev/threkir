@@ -13,6 +13,7 @@ import '../lib/import_queue_drain.dart';
 import '../lib/imported_run_id.dart';
 import '../lib/local_run_store.dart';
 import '../lib/strava_import_service.dart';
+import '../lib/strava_photo_id.dart';
 
 /// The whole import against a fake server: what is saved, what is sent, and
 /// what survives a kill, a second import and an edit.
@@ -57,7 +58,7 @@ class _FakeServer extends ApiClient {
 
   final List<Map<String, dynamic>> gear = [];
   final Map<String, List<String>> worn = {};
-  final List<({String? runId, Uint8List bytes, int position})> photos = [];
+  final List<({String runId, Uint8List bytes, String id})> photos = [];
   bool photosFail = false;
   FutureOr<void> Function()? onPhoto;
 
@@ -74,29 +75,25 @@ class _FakeServer extends ApiClient {
   }
 
   @override
-  Future<RunPhotoRow> addRunPhoto({
-    required String? runId,
+  Future<PhotoAdd> addImportedRunPhoto({
+    required String runId,
+    required String photoId,
     required Uint8List bytes,
     required String contentType,
     required String extension,
-    String? caption,
-    int positionIdx = 0,
-    String? eventId,
-    DateTime? eventInstanceStart,
   }) async {
     await onPhoto?.call();
     if (photosFail) throw const SocketException('offline');
-    photos.add((runId: runId, bytes: bytes, position: positionIdx));
-    return RunPhotoRow(
-      id: 'p${photos.length}',
-      runId: runId,
-      ownerId: 'user-1',
-      storagePath: 'user-1/p${photos.length}.$extension',
-      positionIdx: positionIdx,
-      createdAt: DateTime.utc(2026),
-      raceGallery: false,
-    );
+    photos.add((runId: runId, bytes: bytes, id: photoId));
+    return PhotoAdd.added;
   }
+
+  /// What each run is owed, as last recorded.
+  final Map<String, List<String>> owed = {};
+
+  @override
+  Future<void> setImportPendingPhotos(String runId, List<String> paths) async =>
+      owed[runId] = paths;
 
   @override
   Future<bool> fetchHealthDataConsented() async {
@@ -1000,11 +997,20 @@ void main() {
     expect(server.worn, {
       'shoe-1': [first],
     });
-    expect(server.photos.map((p) => (p.runId, p.position)), [(first, 0)]);
+    expect(server.photos.map((p) => (p.runId, p.id)),
+        [(first, stravaPhotoId(first, 'media/a.jpg'))]);
+    expect(server.owed, {first: isEmpty});
+    expect(
+        server.sent
+            .firstWhere((r) => r.id == first)
+            .metadata![MetadataKeys.importPendingPhotos],
+        ['media/a.jpg'],
+        reason: 'the run goes up saying what it is owed');
     expect(server.photos.single.bytes, isNot(contains(0xE1)),
         reason: 'the EXIF segment never leaves the phone');
     expect(service.progress.photos, 2,
         reason: 'the HEIC cannot be cleaned and the other is not in the zip');
+    expect(service.progress.missingPhotos, 0);
   });
 
   test('offline, the photos wait with nothing sent, and are counted as missed',
@@ -1014,7 +1020,9 @@ void main() {
     expect(service.progress.phase, StravaImportPhase.done);
     expect(server.photos, isEmpty);
     expect(server.worn, isEmpty);
-    expect(service.progress.photos, 3);
+    expect(service.progress.photos, 2);
+    expect(service.progress.missingPhotos, 1);
+    expect(server.owed, isEmpty, reason: 'the run still says it is owed it');
   });
 
   test('a photo that fails to upload is counted, and the run stays', () async {
@@ -1022,7 +1030,9 @@ void main() {
     final service = await run(archiveWithExtras(), server);
     expect(service.progress.phase, StravaImportPhase.done);
     expect(service.progress.added, 2);
-    expect(service.progress.photos, 3);
+    expect(service.progress.photos, 2);
+    expect(service.progress.missingPhotos, 1);
+    expect(server.owed, isEmpty, reason: 'the run still says it is owed it');
   });
 
   test('deleting the account stops the uploads', () async {

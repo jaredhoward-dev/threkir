@@ -272,21 +272,13 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
         ingredients: _ingredientsToInput(stored.ingredients),
       );
 
-  // There is no edit path (build / save / delete only), so a recipe never
-  // reaches pendingUpdate — but the base class requires the hook. Recreate to
-  // stay correct if a future edit path ever flips the state.
+  /// Nothing edits a saved recipe on the phone, so only an entry left on disk
+  /// gets here. It is written over the row it names, never deleted first: a
+  /// create that then failed would leave the account without the recipe
+  /// (decisions § 3377).
   @override
-  Future<void> pushUpdate(ApiClient api, StoredRecipe stored) async {
-    await api.deleteRecipe(stored.id);
-    await api.createRecipe(
-      id: stored.id,
-      name: stored.name,
-      servings: stored.servings,
-      mealSlot: stored.mealSlot,
-      lastModifiedAt: stored.lastModifiedAt,
-      ingredients: _ingredientsToInput(stored.ingredients),
-    );
-  }
+  Future<void> pushUpdate(ApiClient api, StoredRecipe stored) =>
+      pushCreate(api, stored);
 
   @override
   Future<void> pushDelete(ApiClient api, StoredRecipe stored) =>

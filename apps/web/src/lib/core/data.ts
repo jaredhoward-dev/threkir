@@ -28,6 +28,7 @@ import { isEntityId } from './entity_id';
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
+import { attachTrackWhereNone } from './run_track_attach';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
 	keysetAfter,
@@ -228,7 +229,11 @@ import {
 	type RunSource,
 } from '../types';
 import type { RaceImportLeg } from '../integrations/race_import_providers';
-import { stravaRefusal } from '../integrations/strava_connect_error';
+import {
+	stravaDisconnectOutcome,
+	stravaDisconnectRefusal,
+	type DisconnectOutcome,
+} from '../integrations/strava_disconnect';
 import {
 	filterRelinkCandidates,
 	DEFAULT_RELINK_WINDOW_DAYS,
@@ -266,7 +271,7 @@ import { GYM_SESSION_DRAFT_KEY, hasSessionDraft } from '../gym/gym_session_draft
 import { dedupeShadowedExercises } from '../gym/exercise_catalogue';
 import { namesAnExercise } from '../gym/gym_prs';
 import type { RoutineHistoryAggregate, RoutineSessionRow } from '../gym/routine_history';
-import type { YearInRunningRecap } from '../runs/recap';
+import { recordsSetBetween, type YearInRunningRecap } from '../runs/recap';
 import type { PlatformFeeMonthRow } from '../billing/platform_fee_summary';
 import { mergeRecapRuns, recapYearWindow } from '../runs/recap_window';
 import type {
@@ -810,6 +815,48 @@ export async function fetchRecapExtras(year: number): Promise<RecapCounts> {
 	};
 }
 
+/// `fetchRecapExtras` for one calendar month (1-based), between the runner's own
+/// midnights: the photos on the month's runs, and the records set in it, beaten
+/// since or not (`recordsSetBetween`). A year counts only the records that
+/// still stand. Mirrored by the phone's `fetchMonthRecapCounts`.
+export async function fetchMonthRecapExtras(year: number, month: number): Promise<RecapCounts> {
+	const userId = auth.user?.id;
+	if (!userId) return { photoCount: 0, personalRecordCount: 0 };
+	const from = new Date(year, month - 1, 1);
+	const before = new Date(year, month, 1);
+
+	const [photos, standing, log] = await Promise.all([
+		supabase
+			.from(TABLES.run_photos)
+			.select('id, runs!inner(started_at)', { count: 'exact', head: true })
+			.eq('owner_id', userId)
+			.gte('runs.started_at', from.toISOString())
+			.lt('runs.started_at', before.toISOString()),
+		supabase
+			.from(TABLES.personal_records)
+			.select('distance, best_time_s, achieved_at')
+			.eq('user_id', userId),
+		walkKeyset(RECORD_LOG_ORDER, (after, limit) => {
+			let q = supabase
+				.from(TABLES.personal_record_improvements)
+				.select('id, distance, best_time_s, achieved_at')
+				.eq('user_id', userId)
+				.lt('achieved_at', before.toISOString());
+			if (after) q = q.or(after);
+			for (const k of RECORD_LOG_ORDER) q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+			return q.limit(limit);
+		}),
+	]);
+
+	return {
+		photoCount: photos.error ? null : photos.count,
+		personalRecordCount:
+			standing.error || !log.complete ? null : recordsSetBetween(standing.data, log.rows, from, before),
+	};
+}
+
+const RECORD_LOG_ORDER: readonly KeysetKey[] = [{ column: 'id', ascending: true, nullsFirst: false }];
+
 /// The signed-in runner's park course efforts started in `[startIso, endIso)`,
 /// each joined to its course and park, for the recap's park card and list
 /// (`recapParkSummary`). A course whose park was pulled is left out (RLS
@@ -925,6 +972,19 @@ export async function fetchRunParkCoursesScored(runId: string): Promise<boolean>
 	const { data, error } = await supabase.rpc('run_park_courses_scored', { p_run_id: runId }, { get: true });
 	if (error) throw dbError(error);
 	return data === true;
+}
+
+/// When the server's matcher last wrote each effort of one of the caller's own
+/// runs, by effort id: what run detail compares to learn that a queued
+/// re-score has run (decisions § 3369). Throws on a failed read. Mirrors the
+/// phone's `fetchRunEffortStamps`.
+export async function fetchRunEffortStamps(runId: string): Promise<Record<string, string | null>> {
+	const { data, error } = await supabase
+		.from(TABLES.global_segment_efforts)
+		.select('id, server_matched_at')
+		.eq('run_id', runId);
+	if (error) throw dbError(error);
+	return Object.fromEntries((data ?? []).map((r) => [r.id, r.server_matched_at]));
 }
 
 /// Publish (or re-publish) a recap as a public, OG-unfurlable snapshot and
@@ -2140,13 +2200,12 @@ export async function saveRun(input: {
 	return { id: runId, trackUploaded, trackError, heartRateDropped };
 }
 
-/// Upload a run's track and link it on the row, with any columns computed from
-/// that track in the same write. Answers the failure's message, or null.
+/// Upload a run's track and link it on the row. Answers the failure's message,
+/// or null.
 async function uploadRunTrack(
 	userId: string,
 	runId: string,
 	track: Array<{ lat: number; lng: number }>,
-	columns: Pick<Updatable<'runs'>, EmbeddedBestColumn> = {},
 ): Promise<string | null> {
 	try {
 		const path = `${userId}/${runId}.json.gz`;
@@ -2160,7 +2219,7 @@ async function uploadRunTrack(
 		if (upErr) return upErr.message;
 		const { error: linkErr } = await supabase
 			.from(TABLES.runs)
-			.update({ ...columns, track_url: path })
+			.update({ track_url: path })
 			.eq('id', runId);
 		return linkErr ? linkErr.message : null;
 	} catch (e) {
@@ -2169,21 +2228,66 @@ async function uploadRunTrack(
 }
 
 /// Give a run that was saved without its map the track an import found for it
-/// later. Heart rate is kept only with consent, as in `saveRun`. Throws when
-/// the track did not land, so the importer reports it and tries again next time.
+/// later. Heart rate is kept only with consent, as in `saveRun`. False when the
+/// run has a map by now or is gone. Throws when the track did not land, so the
+/// importer reports it and tries again next time.
 export async function attachRunTrack(
 	runId: string,
 	input: {
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
 	},
-): Promise<void> {
+): Promise<boolean> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
 	markListsStale('runs', 'history', 'routes');
-	const err = await uploadRunTrack(userId, runId, track, input.embedded_bests);
-	if (err !== null) throw new Error(err);
+	const name = `${runId}.json.gz`;
+	const path = `${userId}/${name}`;
+	const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
+	const bucket = supabase.storage.from(BUCKETS.runs);
+	return attachTrackWhereNone({
+		row: async () => {
+			const { data, error } = await supabase
+				.from(TABLES.runs)
+				.select('track_url')
+				.eq('id', runId)
+				.eq('user_id', userId)
+				.maybeSingle();
+			if (error) throw dbError(error);
+			if (!data) return 'gone';
+			return data.track_url === null ? 'no_map' : 'mapped';
+		},
+		upload: async (replace) => {
+			const { error } = await bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+				contentType: 'application/gzip',
+				upsert: replace,
+			});
+			if (!error) return 'stored';
+			if (!replace && (error as { statusCode?: unknown }).statusCode === '409') return 'taken';
+			throw new Error(error.message);
+		},
+		storedAt: async () => {
+			const { data, error } = await bucket.list(userId, { search: name, limit: 1 });
+			if (error) throw new Error(error.message);
+			const file = data.find((f) => f.name === name);
+			return file ? new Date(file.updated_at ?? NaN) : null;
+		},
+		link: async () => {
+			const { data, error } = await supabase
+				.from(TABLES.runs)
+				.update({ ...input.embedded_bests, track_url: path })
+				.eq('id', runId)
+				.eq('user_id', userId)
+				.is('track_url', null)
+				.select('id');
+			if (error) throw dbError(error);
+			return data.length > 0;
+		},
+		remove: async () => {
+			await bucket.remove([path]);
+		},
+	});
 }
 
 /// Record which of an imported run's photos are still to be uploaded, or clear
@@ -3060,7 +3164,40 @@ export async function fetchIntegrations(): Promise<Integration[]> {
 	});
 }
 
-export async function disconnectIntegration(provider: string): Promise<void> {
+/// Whether a Disconnect of this runner's Strava went unconfirmed at Strava and
+/// they have not been told yet (decisions § 3380). A failed read is false: the
+/// row keeps it for the next visit.
+export async function fetchStravaRevokeUnconfirmed(): Promise<boolean> {
+	const userId = auth.user?.id;
+	if (!userId) return false;
+	const { data, error } = await supabase
+		.from(TABLES.integrations)
+		.select('id')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.not('disconnected_at', 'is', null)
+		.not('revoke_unconfirmed_at', 'is', null)
+		.maybeSingle();
+	if (error) console.warn('integrations: unconfirmed Strava revoke not read', error.code);
+	return !error && data !== null;
+}
+
+/// The runner has seen the notice. One that failed to clear is shown again on
+/// the next visit.
+export async function clearStravaRevokeUnconfirmed(): Promise<void> {
+	const userId = auth.user?.id;
+	if (!userId) return;
+	const { error } = await supabase
+		.from(TABLES.integrations)
+		.update({ revoke_unconfirmed_at: null })
+		.eq('user_id', userId)
+		.eq('provider', 'strava');
+	if (error) console.warn('integrations: unconfirmed Strava revoke not cleared', error.code);
+}
+
+/// Resolves `grant_may_remain` when the link is gone here but Strava did not
+/// confirm it ended ours; the caller has to say so.
+export async function disconnectIntegration(provider: string): Promise<DisconnectOutcome> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 
@@ -3070,14 +3207,14 @@ export async function disconnectIntegration(provider: string): Promise<void> {
 	// a bare DELETE on the integrations row which left vault material
 	// orphaned + the Strava-side connection live indefinitely.
 	if (provider === 'strava') {
-		const { error: fnError } = await supabase.functions.invoke('strava-import', {
+		const { data, error: fnError } = await supabase.functions.invoke('strava-import', {
 			body: { action: 'disconnect' },
 		});
 		// The caller renders this into "Couldn't disconnect: {error}", a slot
 		// written for a reason: a refusal the card words becomes its sentence,
 		// and no code reaches it (decisions § 904, § 2316).
-		if (fnError) throw await stravaRefusal(fnError);
-		return;
+		if (fnError) throw await stravaDisconnectRefusal(fnError);
+		return stravaDisconnectOutcome(data);
 	}
 
 	const { error } = await supabase
@@ -3086,6 +3223,7 @@ export async function disconnectIntegration(provider: string): Promise<void> {
 		.eq('user_id', userId)
 		.eq('provider', provider);
 	if (error) throw dbError(error);
+	return 'done';
 }
 
 // --- Clubs ---
@@ -9187,8 +9325,8 @@ export async function fetchFollowingFeed(
 		// Surface the error: a swallowed `{ data: null }` (5xx, RLS, gateway
 		// in-clause overflow) is indistinguishable from a genuinely empty
 		// feed, so the caller's try/catch could never show the load-failed
-		// toast — a silent blank feed. Throw so SocialFeed / the profile feed
-		// render the error state instead.
+		// toast — a silent blank feed. Throw so SocialFeed renders the
+		// error state instead.
 		const { data, error } = await q;
 		if (error) throw dbError(error);
 		return (data ?? []) as Run[];
@@ -15918,8 +16056,8 @@ function fetchEstimatedFoodKeys(userId: string): Promise<Set<string>> {
 
 /// Log every item of a template as a food_log entry at `startedAt` (default
 /// now), one round-trip. Returns the count logged. This is the one-tap
-/// "Log meal template" path; the slot/item shaping (item → template-default →
-/// `slotOverride`, position order) is the pure `entriesFromTemplate` parity
+/// "Log meal template" path; the slot/item shaping (`slotOverride` → item →
+/// template-default, position order) is the pure `entriesFromTemplate` parity
 /// helper so the resolution can't drift from the mobile twin.
 export async function logMealTemplate(
 	detail: MealTemplateDetail,

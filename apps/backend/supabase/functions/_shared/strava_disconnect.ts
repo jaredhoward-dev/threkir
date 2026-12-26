@@ -10,10 +10,16 @@ export type StravaDisconnectResult = 'ok' | 'vault_cleanup_failed' | 'stamp_fail
 /// Drop the user's Strava tokens from Vault and stamp the integration row
 /// disconnected. Idempotent. Needs a service-role client:
 /// `delete_user_provider_secrets` is granted to service_role only.
+///
+/// [deauth] is whether Strava ended its side. `failed` is stamped on the row so
+/// the runner can still be told after the tab or the app that asked is gone;
+/// `skipped` leaves an earlier stamp alone, because a second Disconnect has no
+/// token left to ask Strava with (decisions § 3380).
 export async function disconnectStravaLocally(
 	supabase: DbClient,
 	userId: string,
 	reason: 'user_initiated',
+	deauth: StravaDeauthOutcome,
 ): Promise<StravaDisconnectResult> {
 	const { error: rpcErr } = await supabase.rpc('delete_user_provider_secrets', {
 		p_user_id: userId,
@@ -26,12 +32,14 @@ export async function disconnectStravaLocally(
 
 	// The row is kept, not deleted, so the UI offers Reconnect and the
 	// token-refresh sweep skips it (20261004_001).
+	const now = new Date().toISOString();
 	const { error: stampErr } = await supabase
 		.from('integrations')
 		.update({
-			disconnected_at: new Date().toISOString(),
+			disconnected_at: now,
 			disconnected_reason: reason,
 			sync_cursor: null,
+			...(deauth === 'skipped' ? {} : { revoke_unconfirmed_at: deauth === 'failed' ? now : null }),
 		})
 		.eq('user_id', userId)
 		.eq('provider', 'strava');
@@ -106,6 +114,30 @@ export async function deauthorizeStravaToken(
 	} catch (_) {
 		return 'failed';
 	}
+}
+
+/// The outcome when [userId]'s grant is theirs to revoke but no access token
+/// is stored to do it with. `skipped` only when no live link names an athlete:
+/// a link still live without its tokens is what a Disconnect that dropped the
+/// tokens and then failed to stamp the row leaves behind, and nothing says
+/// Strava ended its side (decisions § 3348). A failed lookup is `failed` for
+/// the same reason.
+export async function tokenlessDeauthOutcome(
+	supabase: DbClient,
+	userId: string,
+): Promise<StravaDeauthOutcome> {
+	const { data, error } = await supabase
+		.from('integrations')
+		.select('external_id')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.is('disconnected_at', null)
+		.maybeSingle();
+	if (error) {
+		console.error('strava disconnect: live link lookup failed (code):', error.code ?? 'unknown');
+		return 'failed';
+	}
+	return data?.external_id ? 'failed' : 'skipped';
 }
 
 export type AthleteHolders =

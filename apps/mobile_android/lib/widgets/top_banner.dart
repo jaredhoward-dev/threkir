@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show PinnedHeaderScope;
@@ -276,7 +277,7 @@ class _TopBannerWidgetState extends State<_TopBannerWidget> {
                 padding: EdgeInsets.fromLTRB(
                   16,
                   6,
-                  widget.actionLabel == null ? 16 : 6,
+                  widget.actionLabel == null ? 16 : _pillEndWithAction,
                   6,
                 ),
                 decoration: BoxDecoration(
@@ -289,59 +290,103 @@ class _TopBannerWidgetState extends State<_TopBannerWidget> {
                     BoxShadow(color: Colors.black26, blurRadius: 8),
                   ],
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // The text portion is IgnorePointer'd so a tap on the
-                    // banner pill doesn't compete with whatever's
-                    // underneath; only the explicit action button is
-                    // interactive.
-                    Flexible(
-                      child: IgnorePointer(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          // liveRegion so TalkBack/VoiceOver announce the
-                          // message when the banner appears. This primitive
-                          // replaced Material's SnackBar, which auto-announced;
-                          // without this a blind user gets no feedback on the
-                          // failures (marker save failed, sync failed, …) that
-                          // flow through here.
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              widget.message,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (widget.actionLabel != null) ...[
-                      const SizedBox(width: 8),
-                      // A time-limited Undo / Retry: Material's 48 dp target,
-                      // not the 28 dp shrink-wrapped one it had (#1374
-                      // A11Y-15).
-                      TextButton(
-                        key: const Key('topBannerAction'),
-                        onPressed: widget.onAction,
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          tapTargetSize: MaterialTapTargetSize.padded,
-                        ),
-                        child: Text(
-                          widget.actionLabel!,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                child: LayoutBuilder(builder: _content),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+  static const _messageStyle = TextStyle(fontWeight: FontWeight.w600);
+  static const _actionStyle = TextStyle(fontWeight: FontWeight.w700);
+  static const double _actionPadding = 12;
+  static const double _actionGap = 8;
+
+  Widget _content(BuildContext context, BoxConstraints constraints) {
+    // The text portion is IgnorePointer'd so a tap on the banner pill
+    // doesn't compete with whatever's underneath; only the explicit action
+    // button is interactive.
+    final message = IgnorePointer(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        // liveRegion so TalkBack/VoiceOver announce the message when the
+        // banner appears. This primitive replaced Material's SnackBar, which
+        // auto-announced; without this a blind user gets no feedback on the
+        // failures (marker save failed, sync failed, …) that flow through
+        // here.
+        child: Semantics(
+          liveRegion: true,
+          child: Text(widget.message, style: _messageStyle),
+        ),
+      ),
+    );
+    final label = widget.actionLabel;
+    if (label == null) return message;
+
+    // A time-limited Undo / Retry: Material's 48 dp target, not the 28 dp
+    // shrink-wrapped one it had (#1374 A11Y-15).
+    final action = TextButton(
+      key: const Key('topBannerAction'),
+      onPressed: widget.onAction,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: _actionPadding),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      child: Text(label, style: _actionStyle),
+    );
+    if (_actionGoesUnder(context, constraints.maxWidth, label)) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16 - _pillEndWithAction),
+            child: message,
+          ),
+          action,
+        ],
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: message),
+        const SizedBox(width: _actionGap),
+        action,
+      ],
+    );
+  }
+
+  static const double _pillEndWithAction = 6;
+
+  /// Whether the button costs the pill less height under the message than
+  /// beside it, where it narrows the text (decisions § 3379).
+  bool _actionGoesUnder(BuildContext context, double maxWidth, String label) {
+    Size measure(String text, TextStyle style, double width) {
+      final painter = TextPainter(
+        text: TextSpan(
+            text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: math.max(0, width));
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    final labelStyle = Theme.of(context).textTheme.labelLarge;
+    final button = measure(label,
+        labelStyle?.merge(_actionStyle) ?? _actionStyle, double.infinity);
+    final buttonWidth = math.max(64, button.width + 2 * _actionPadding);
+    final buttonHeight = math.max(kMinInteractiveDimension, button.height);
+    double textHeight(double width) =>
+        measure(widget.message, _messageStyle, width).height + 8;
+
+    final beside = math.max(
+        buttonHeight, textHeight(maxWidth - _actionGap - buttonWidth));
+    final under =
+        textHeight(maxWidth - (16 - _pillEndWithAction)) + buttonHeight;
+    return under < beside;
   }
 }

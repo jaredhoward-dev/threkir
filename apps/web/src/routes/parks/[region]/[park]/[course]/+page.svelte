@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -81,6 +82,8 @@
 	import type { MapMarkerPin } from '#lib/components/RunMap.svelte';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
+	import { readClosureNote } from '#lib/parks/closure_note.ts';
 	import ParkCourseNotices from '#lib/components/parks/ParkCourseNotices.svelte';
 	import CourseEndsBlock from '#lib/components/parks/CourseEndsBlock.svelte';
 	import RecordInAppNote from '#lib/components/RecordInAppNote.svelte';
@@ -449,6 +452,7 @@
 	const routeGuide = $derived(parseRouteGuide(course?.route_guide));
 	const difficultyKey = $derived(labelKey(DIFFICULTY_LABEL, course?.difficulty));
 	const statusKey = $derived(labelKey(STATUS_LABEL, course?.status));
+	const closureNote = $derived(readClosureNote(course?.status_note));
 	const credit = $derived(courseCredit(course?.attribution, course?.geometry_source));
 
 	const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -555,7 +559,11 @@
 	{:else if loadFailed}
 		<EmptyState icon="error" tone="danger" title={m('parks.courseLoadFailed')} role="alert" data-testid="park-course-load-error">
 			{#snippet actions()}
-				<button type="button" class="btn btn-outline" onclick={load}>{m('parks.retry')}</button>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(load, ['[data-testid="park-course-load-error"] button', '#main-content h1', '#main-content .empty-state-title'])}
+				>{m('parks.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	{:else if !park || !course}
@@ -672,7 +680,7 @@
 							<button
 								type="button"
 								class="btn btn-outline btn-sm"
-								onclick={() => course && void probeBoard(course.segment.id)}
+								onclick={handsFocus(() => course && probeBoard(course.segment.id), ['[data-testid="park-board-error"] button', '#park-board-title'])}
 							>
 								{m('parks.retry')}
 							</button>
@@ -807,7 +815,7 @@
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
-									onclick={() => course && void refreshBoard(course.segment.id)}
+									onclick={handsFocus(() => course && refreshBoard(course.segment.id), ['[data-testid="park-board-error"] button', '#park-board-title'])}
 								>
 									{m('parks.retry')}
 								</button>
@@ -824,10 +832,10 @@
 									<button
 										type="button"
 										class="btn btn-outline btn-sm"
-										onclick={() => {
+										onclick={handsFocus(() => {
 											genderFilter = null;
 											ageFilter = null;
-										}}
+										}, '#park-board-title')}
 										data-testid="park-board-clear-filters"
 									>
 										{m('segments.clearFilters')}
@@ -938,11 +946,15 @@
 								{/if}
 							</p>
 							{#if course.status_note}
-								<p class="status-line" data-testid="park-course-status-note">{course.status_note}</p>
+								<p class="status-line" data-testid="park-course-status-note">
+									{closureNote.text}
+									{#if closureNote.source}<ClosureSourceLink source={closureNote.source} />{/if}
+								</p>
 							{/if}
 						{:else}
 							<p class="status-line">
-								{courseStatusLine(statusKey, course.status_note, m)}
+								{courseStatusLine(statusKey, closureNote.text, m)}
+								{#if closureNote.source}<ClosureSourceLink source={closureNote.source} />{/if}
 								{#if statusCheckedLabel}
 									<span class="muted">({m('parks.statusChecked', { date: statusCheckedLabel })})</span>
 								{/if}

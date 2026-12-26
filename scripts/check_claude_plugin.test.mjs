@@ -52,6 +52,7 @@ test('the connector registers the read and write tools the skills rely on, from 
 		'log_gym_workout',
 		'undo_gym_workout',
 		'log_manual_run',
+		'undo_manual_run',
 		'request_gym_workout_edit',
 		'request_gym_workout_delete',
 		'request_water_total',
@@ -138,7 +139,7 @@ test('the logging, fixing and tidy-up skills ship, and each names the tools its 
 	/** @type {Record<string, string[]>} */
 	const needs = {
 		'log-a-workout': ['log_gym_workout', 'log_manual_run', 'list_gym_workouts', 'list_recent_runs'],
-		'fix-a-mistake': ['undo_gym_workout', 'request_gym_workout_edit', 'request_gym_workout_delete', 'list_waiting_changes', 'undo_plan_change'],
+		'fix-a-mistake': ['undo_gym_workout', 'undo_manual_run', 'request_gym_workout_edit', 'request_gym_workout_delete', 'list_waiting_changes', 'undo_plan_change'],
 		'weekly-tidy-up': ['get_training_plan', 'list_food_log', 'get_nutrition_targets', 'mark_planned_workout', 'list_waiting_changes'],
 	};
 	for (const [skill, tools] of Object.entries(needs)) {

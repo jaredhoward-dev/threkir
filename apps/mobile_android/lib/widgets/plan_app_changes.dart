@@ -432,28 +432,27 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
     final ok = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
+            scrollable: true,
             title: Text(l10n.planDraftStartTitle),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.planDraftStartBody),
-                  if (d.sentToCoach) ...[
-                    const SizedBox(height: 12),
-                    Text(l10n.planDraftStartMyselfHint),
-                  ],
-                  if (reasons.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(l10n.planDraftStartReasons),
-                    for (final r in reasons)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text('• $r'),
-                      ),
-                  ],
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.planDraftStartBody),
+                if (d.sentToCoach) ...[
+                  const SizedBox(height: 12),
+                  Text(l10n.planDraftStartMyselfHint),
                 ],
-              ),
+                if (reasons.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(l10n.planDraftStartReasons),
+                  for (final r in reasons)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('• $r'),
+                    ),
+                ],
+              ],
             ),
             actions: [
               TextButton(

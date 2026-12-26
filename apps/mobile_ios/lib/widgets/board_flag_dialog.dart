@@ -118,45 +118,44 @@ class _BoardFlagDialogState extends State<BoardFlagDialog> {
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
+        scrollable: true,
         title: Text(l10n.boardFlagTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${widget.runnerName} · ${widget.timeLabel}',
-                style: theme.textTheme.titleSmall,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${widget.runnerName} · ${widget.timeLabel}',
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            Text(l10n.boardFlagBody, style: muted),
+            const SizedBox(height: 8),
+            Text(
+              l10n.boardFlagReason,
+              style: muted?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('board-flag-note'),
+              controller: _noteCtl,
+              maxLength: kFlagNoteMax,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(
+                labelText: l10n.boardFlagNoteLabel,
+                border: const OutlineInputBorder(),
               ),
-              const SizedBox(height: 8),
-              Text(l10n.boardFlagBody, style: muted),
-              const SizedBox(height: 8),
+            ),
+            if (_error != null)
               Text(
-                l10n.boardFlagReason,
-                style: muted?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('board-flag-note'),
-                controller: _noteCtl,
-                maxLength: kFlagNoteMax,
-                minLines: 2,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: l10n.boardFlagNoteLabel,
-                  border: const OutlineInputBorder(),
+                _error!,
+                key: const Key('board-flag-error'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
                 ),
               ),
-              if (_error != null)
-                Text(
-                  _error!,
-                  key: const Key('board-flag-error'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
         actions: [
           TextButton(

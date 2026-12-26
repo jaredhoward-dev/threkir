@@ -106,38 +106,37 @@ class _ParkCourseAppealDialogState extends State<ParkCourseAppealDialog> {
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
+        scrollable: true,
         title: Text(l10n.runDetailParkCourseAppealTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.label, style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
-              Text(l10n.runDetailParkCourseAppealBody, style: muted),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('park-course-appeal-note'),
-                controller: _noteCtl,
-                maxLength: kFlagNoteMax,
-                minLines: 2,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: l10n.runDetailParkCourseAppealNoteLabel,
-                  helperText: l10n.runDetailParkCourseAppealNoteOptional,
-                  border: const OutlineInputBorder(),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.label, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Text(l10n.runDetailParkCourseAppealBody, style: muted),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('park-course-appeal-note'),
+              controller: _noteCtl,
+              maxLength: kFlagNoteMax,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(
+                labelText: l10n.runDetailParkCourseAppealNoteLabel,
+                helperText: l10n.runDetailParkCourseAppealNoteOptional,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (_error != null)
+              Text(
+                _error!,
+                key: const Key('park-course-appeal-error'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
                 ),
               ),
-              if (_error != null)
-                Text(
-                  _error!,
-                  key: const Key('park-course-appeal-error'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
         actions: [
           TextButton(
@@ -178,38 +177,37 @@ class _ParkCourseActivityDialogState extends State<ParkCourseActivityDialog> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.runDetailParkCourseActivityTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.runDetailParkCourseActivityBody,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.runDetailParkCourseActivityBody,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 8),
-            RadioGroup<String>(
-              groupValue: _choice,
-              onChanged: (v) => setState(() => _choice = v ?? _choice),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final type in kOnFootActivityTypes)
-                    RadioListTile<String>(
-                      key: ValueKey('park-course-activity-$type'),
-                      value: type,
-                      contentPadding: EdgeInsets.zero,
-                      secondary: Icon(ActivityType.fromName(type).icon),
-                      title: Text(activityTypeLabelFor(l10n, type)),
-                    ),
-                ],
-              ),
+          ),
+          const SizedBox(height: 8),
+          RadioGroup<String>(
+            groupValue: _choice,
+            onChanged: (v) => setState(() => _choice = v ?? _choice),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final type in kOnFootActivityTypes)
+                  RadioListTile<String>(
+                    key: ValueKey('park-course-activity-$type'),
+                    value: type,
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(ActivityType.fromName(type).icon),
+                    title: Text(activityTypeLabelFor(l10n, type)),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       actions: [
         TextButton(

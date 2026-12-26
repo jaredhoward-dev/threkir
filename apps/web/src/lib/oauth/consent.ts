@@ -228,7 +228,7 @@ export type AccessLine = {
 /// Recorded with each approval. The database holds the app to that version on
 /// every read and write, and refuses one above its own
 /// private.mcp_newest_consent_page().
-export const CONSENT_PAGE_VERSION = 3;
+export const CONSENT_PAGE_VERSION = 4;
 
 /// How much one app may change (issue #1684 P3.2, decisions § 3216), narrowest
 /// first. An app nobody chose for is at 'add', what `change` below lists.

@@ -125,6 +125,13 @@ enum DistanceRecomputeRefusal { notAuthorized, noTrack }
 /// row may belong to an account that is no longer signed in.
 enum HrSeriesAttach { stored, alreadyThere, noRun, noConsent }
 
+/// What [ApiClient.attachImportedTrack] found.
+enum TrackAttach { stored, alreadyThere, noRun }
+
+/// What [ApiClient.addImportedRunPhoto] did. [unusable]: Storage will never
+/// take this file, for its size or its type.
+enum PhotoAdd { added, alreadyThere, unusable }
+
 /// A typed refusal from [ApiClient.requestDistanceRecompute], so a caller can
 /// tell "not yours" and "no track" apart from a transport failure.
 class DistanceRecomputeRefused implements Exception {
@@ -1412,8 +1419,8 @@ class ApiClient {
   /// account first, as [saveImportedRuns] does: this is the way up for one
   /// whose own push was put off. One the account holds as another row is not
   /// sent and is reported in [RunPushOutcome.alreadyStored]. When the
-  /// comparison cannot be made the imports are retryable and the rest still
-  /// go. A recorded run is never compared (decisions § 3211).
+  /// comparison cannot be made the imports are retryable, named in
+  /// [RunPushOutcome.uncompared], and the rest, if any, still go. A recorded run is never compared (decisions § 3211).
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
     int uploadConcurrency = 8,
@@ -1427,7 +1434,6 @@ class ApiClient {
       try {
         check = await _checkImports(imports);
       } catch (e) {
-        if (imports.length == runs.length) rethrow;
         debugPrint('saveRunsBatch: ${imports.length} imports wait, the '
             'account could not be read: $e');
         waiting.addAll(imports.map((r) => r.id));
@@ -1436,7 +1442,11 @@ class ApiClient {
     final send = [
       for (final r in runs)
         if (!waiting.contains(r.id) && !check.storedAs.containsKey(r.id))
-          check.neverRestored.contains(r.id) ? _withoutRestoredAt(r) : r,
+          _forUpload(r, routes: check.routes, without: {
+            if (check.neverRestored.contains(r.id)) MetadataKeys.restoredAt,
+            if (check.unseenEvents.contains(r.metadata?[MetadataKeys.eventId]))
+              MetadataKeys.eventId,
+          }),
     ];
     RunPushOutcome outcome;
     try {
@@ -1450,14 +1460,17 @@ class ApiClient {
       debugPrint('saveRunsBatch: push failed after the comparison: $e');
       outcome = RunPushOutcome(retryable: {for (final r in send) r.id});
     }
+    _noteDroppedRoutes(runs, check.routes, outcome.failedIds);
     return _noteTrashed(
         send,
         RunPushOutcome(
           retryable: {...outcome.retryable, ...waiting},
           blocked: outcome.blocked,
           refused: outcome.refused,
+          uncompared: waiting,
           alreadyStored: check.storedAs,
           holdsMore: check.holdsMore,
+          inTrash: check.inTrash,
         ));
   }
 
@@ -1513,12 +1526,13 @@ class ApiClient {
         for (final e in outcome.refused.entries)
           if (!trashed.contains(e.key)) e.key: e.value,
       },
+      uncompared: outcome.uncompared,
       alreadyStored: {
         ...outcome.alreadyStored,
         for (final id in imports) id: id,
       },
       holdsMore: outcome.holdsMore,
-      inTrash: imports,
+      inTrash: {...outcome.inTrash, ...imports},
     );
   }
 
@@ -1542,6 +1556,7 @@ class ApiClient {
       retryable: {...outcome.retryable, ...unseen},
       blocked: outcome.blocked,
       refused: outcome.refused,
+      uncompared: outcome.uncompared,
       alreadyStored: outcome.alreadyStored,
       holdsMore: outcome.holdsMore,
       inTrash: outcome.inTrash,
@@ -1550,9 +1565,17 @@ class ApiClient {
 
   /// What the account already holds of [imports]. One held under its own id is
   /// an ordinary update and is not compared, however near another run it is.
-  Future<_ImportCheck> _checkImports(List<Run> imports) async {
+  Future<_ImportCheck> _checkImports(List<Run> all) async {
+    var imports = all;
     final userId = _signedInUserId();
     const restoredAt = MetadataKeys.restoredAt;
+    final exported = await _checkExportedIds(userId, imports);
+    imports = [
+      for (final r in imports)
+        if (!exported.stored.containsKey(r.id) &&
+            !exported.inTrash.contains(r.id))
+          r,
+    ];
     final own = await readChunked<Map<String, dynamic>>(
       [for (final r in imports) r.id],
       (chunk) async => _client
@@ -1575,10 +1598,24 @@ class ApiClient {
     final stored = {
       for (final r in fresh) r.id: ?byExternalId[r.externalId],
       ...near,
+      ...exported.stored,
     };
     return _ImportCheck(
-      storedAs: {for (final e in stored.entries) e.key: e.value.id},
-      holdsMore: _holdingMore(imports, stored),
+      storedAs: {
+        for (final e in stored.entries) e.key: e.value.id,
+        for (final id in exported.inTrash) id: id,
+      },
+      holdsMore: _holdingMore(all, {
+        for (final e in stored.entries)
+          if (e.value.id != e.key) e.key: e.value,
+      }),
+      inTrash: exported.inTrash,
+      unseenEvents: await _unseenEvents([
+        for (final r in imports) if (!stored.containsKey(r.id)) r,
+      ]),
+      routes: await _routesForImports(userId, [
+        for (final r in imports) if (!stored.containsKey(r.id)) r,
+      ]),
       neverRestored: {
         for (final r in imports)
           if (held.containsKey(r.id) &&
@@ -1589,16 +1626,142 @@ class ApiClient {
     );
   }
 
-  static Run _withoutRestoredAt(Run run) => Run(
+  static final _uuid = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      caseSensitive: false);
+
+  /// What the account has of [runs] under the id their file gave them
+  /// ([MetadataKeys.exportedRunId]), or already under their own. Neither is
+  /// written over: a copy read from a file has no map and may be older. Its id
+  /// here is not the deleted run's, so only this can tell a deleted run is
+  /// coming back (decisions § 3378).
+  ///
+  /// One held under its own id and edited here is left to the ordinary update.
+  /// Parked instead, it would offer to delete this copy, and with it the
+  /// account's run, which has the same id.
+  Future<({Map<String, _StoredRun> stored, Set<String> inTrash})>
+      _checkExportedIds(String userId, List<Run> runs) async {
+    final exported = {
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.exportedRunId] case final String id
+            when _uuid.hasMatch(id))
+          r.id: id.toLowerCase(),
+    };
+    if (exported.isEmpty) {
+      return (stored: const <String, _StoredRun>{}, inTrash: const <String>{});
+    }
+    final trashed = await trashedRunIds();
+    final rows = {
+      for (final row in await readChunked<Map<String, dynamic>>(
+        {...exported.keys, ...exported.values}.toList(),
+        (chunk) async => _client
+            .from(RunRow.table)
+            .select(_storedRunColumns)
+            .eq(RunRow.colUserId, userId)
+            .inFilter(RunRow.colId, chunk),
+      ))
+        row[RunRow.colId] as String: _storedRunFrom(row),
+    };
+    final edited = {
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.editedHere] == true) r.id,
+    };
+    final asked = {
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.uploadAsked] == true) r.id,
+    };
+    final stored = <String, _StoredRun>{};
+    final inTrash = <String>{};
+    for (final MapEntry(key: id, value: original) in exported.entries) {
+      if (rows[id] case final own?) {
+        if (!edited.contains(id)) stored[id] = own;
+      } else if (trashed.contains(id) ||
+          (trashed.contains(original) && !asked.contains(id))) {
+        inTrash.add(id);
+      } else if (rows[original] case final first?) {
+        stored[id] = first;
+      }
+    }
+    return (stored: stored, inTrash: inTrash);
+  }
+
+  /// The events [runs] are linked to that this account cannot see. A file read
+  /// without the account could not ask.
+  Future<Set<String>> _unseenEvents(List<Run> runs) async {
+    final linked = {
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.eventId] case final String id
+            when _uuid.hasMatch(id))
+          id,
+    };
+    if (linked.isEmpty) return linked;
+    return linked.difference(await fetchExistingEventIds(linked.toList()));
+  }
+
+  /// The route each of [runs] read from a file is sent with, for those whose
+  /// file named one. The id in the file may be another account's route: it is
+  /// this account's own, the copy a restore made of it here, or none.
+  Future<Map<String, String?>> _routesForImports(
+      String userId, List<Run> runs) async {
+    final named = {
+      for (final r in runs)
+        if ((r.metadata?.containsKey(MetadataKeys.exportedRunId) ?? false) &&
+            _present(r.routeId))
+          r.id: r.routeId!,
+    };
+    if (named.isEmpty) return const {};
+    final ids = {
+      for (final id in named.values)
+        if (_uuid.hasMatch(id)) ...{id, restoredCopyId(userId, id)},
+    };
+    final rows = await readChunked<Map<String, dynamic>>(
+      ids.toList(),
+      (chunk) async => _client
+          .from(RouteRow.table)
+          .select(RouteRow.colId)
+          .eq(RouteRow.colUserId, userId)
+          .inFilter(RouteRow.colId, chunk),
+    );
+    final held = {for (final row in rows) row[RouteRow.colId] as String};
+    return {
+      for (final MapEntry(key: run, value: route) in named.entries)
+        run: [route, restoredCopyId(userId, route)]
+            .where(held.contains)
+            .firstOrNull,
+    };
+  }
+
+  /// Say which landed runs went up without the route they have here, as a dead
+  /// link does: one still waiting on this phone is linked once it is sent.
+  static void _noteDroppedRoutes(
+      List<Run> runs, Map<String, String?> routes, Set<String> failed) {
+    for (final r in runs) {
+      if (routes.containsKey(r.id) &&
+          routes[r.id] == null &&
+          !failed.contains(r.id)) {
+        _notifyRunRouteLinkDropped(r.id, r.routeId!);
+      }
+    }
+  }
+
+  static Run _forUpload(
+    Run run, {
+    required Map<String, String?> routes,
+    required Set<String> without,
+  }) =>
+      without.isEmpty && !routes.containsKey(run.id)
+      ? run
+      : Run(
         id: run.id,
         startedAt: run.startedAt,
         duration: run.duration,
         distanceMetres: run.distanceMetres,
         track: run.track,
-        routeId: run.routeId,
+        routeId: routes.containsKey(run.id) ? routes[run.id] : run.routeId,
         source: run.source,
         externalId: run.externalId,
-        metadata: {...?run.metadata}..remove(MetadataKeys.restoredAt),
+        metadata: {...?run.metadata}
+          ..removeWhere((k, _) => without.contains(k)),
         createdAt: run.createdAt,
       );
 
@@ -1686,27 +1849,52 @@ class ApiClient {
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
+    final exported = await _checkExportedIds(userId, runs);
     final storedAs = await _storedExternalIds(userId, runs);
-    final fresh = [for (final r in runs) if (storedAs[r.externalId] == null) r];
+    final fresh = [
+      for (final r in runs)
+        if (storedAs[r.externalId] == null &&
+            !exported.stored.containsKey(r.id) &&
+            !exported.inTrash.contains(r.id))
+          r,
+    ];
     final near = await _storedEffortsOf(userId, fresh);
     final stored = {
       for (final r in runs)
         if (storedAs[r.externalId] case final row? when row.id != r.id)
           r.id: row,
       ...near,
+      for (final e in exported.stored.entries)
+        if (e.value.id != e.key) e.key: e.value,
     };
+    final unseen = await _unseenEvents(fresh);
+    final routes = await _routesForImports(userId, fresh);
     // One with our own id is a push whose answer was lost: it has landed.
-    final send = [for (final r in fresh) if (near[r.id] == null) r];
+    final send = [
+      for (final r in fresh)
+        if (near[r.id] == null)
+          _forUpload(r, routes: routes, without: {
+            if (unseen.contains(r.metadata?[MetadataKeys.eventId]))
+              MetadataKeys.eventId,
+          }),
+    ];
     final outcome =
         await _saveRuns(send, insertOnly: true, onProgress: onProgress);
+    _noteDroppedRoutes([
+      for (final r in fresh) if (near[r.id] == null) r,
+    ], routes, outcome.failedIds);
     return _noteTrashed(
         send,
         RunPushOutcome(
           retryable: outcome.retryable,
           blocked: outcome.blocked,
           refused: outcome.refused,
-          alreadyStored: {for (final e in stored.entries) e.key: e.value.id},
+          alreadyStored: {
+            for (final e in stored.entries) e.key: e.value.id,
+            for (final id in exported.inTrash) id: id,
+          },
           holdsMore: _holdingMore(runs, stored),
+          inTrash: exported.inTrash,
         ));
   }
 
@@ -1775,6 +1963,89 @@ class ApiClient {
     ];
   }
 
+  /// The caller's runs on the server that have no map, by external id, among
+  /// those whose external id starts with [prefix] (`strava:`).
+  Future<Map<String, String>> fetchRunIdsWithoutTrack(String prefix) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final rows = await _walk(
+      _runRowsOrder,
+      () => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
+              '${RunRow.colExternalId}')
+          .eq(RunRow.colUserId, userId)
+          .isFilter(RunRow.colTrackUrl, null)
+          .matchRegex(
+              RunRow.colExternalId, '^${literalSubstringPattern(prefix)}'),
+    );
+    return {
+      for (final r in rows)
+        r[RunRow.colExternalId] as String: r[RunRow.colId] as String,
+    };
+  }
+
+  /// The caller's runs that are still owed photos from an archive, by external
+  /// id, among those whose external id starts with [prefix]: the run's id and
+  /// the archive paths `metadata.import_pending_photos` lists.
+  Future<Map<String, ({String id, List<String> photos})>>
+      fetchRunsOwedPhotos(String prefix) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    const key = MetadataKeys.importPendingPhotos;
+    final rows = await _walk(
+      _runRowsOrder,
+      () => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
+              '${RunRow.colExternalId}, $key:${RunRow.colMetadata}->$key')
+          .eq(RunRow.colUserId, userId)
+          .not('${RunRow.colMetadata}->$key', 'is', null)
+          .matchRegex(
+              RunRow.colExternalId, '^${literalSubstringPattern(prefix)}'),
+    );
+    return {
+      for (final r in rows)
+        if (r[key] case final List<dynamic> paths)
+          r[RunRow.colExternalId] as String: (
+            id: r[RunRow.colId] as String,
+            photos: paths.whereType<String>().toList(),
+          ),
+    };
+  }
+
+  /// Record which archive photos run [runId] is still owed, or clear the
+  /// record when [paths] is empty. A compare-and-swap on `updated_at`, so it
+  /// never writes over a title or note saved at the same moment.
+  Future<void> setImportPendingPhotos(String runId, List<String> paths) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final row = await _client
+          .from(RunRow.table)
+          .select('${RunRow.colMetadata}, ${RunRow.colUpdatedAt}')
+          .eq(RunRow.colId, runId)
+          .eq(RunRow.colUserId, userId)
+          .maybeSingle();
+      if (row == null) return;
+      final metadata = {...?(row[RunRow.colMetadata] as Map<String, dynamic>?)}
+        ..remove(MetadataKeys.importPendingPhotos);
+      if (paths.isNotEmpty) metadata[MetadataKeys.importPendingPhotos] = paths;
+      final update = _client
+          .from(RunRow.table)
+          .update({RunRow.colMetadata: metadata})
+          .eq(RunRow.colId, runId)
+          .eq(RunRow.colUserId, userId);
+      final base = row[RunRow.colUpdatedAt] as String?;
+      final saved = await (base == null
+              ? update.isFilter(RunRow.colUpdatedAt, null)
+              : update.eq(RunRow.colUpdatedAt, base))
+          .select(RunRow.colId);
+      if (saved.isNotEmpty) return;
+    }
+    throw StateError('run $runId kept changing');
+  }
+
   Future<RunPushOutcome> _saveRuns(
     List<Run> runs, {
     int uploadConcurrency = 8,
@@ -1785,6 +2056,27 @@ class ApiClient {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     if (runs.isEmpty) return const RunPushOutcome();
+    // Postgres refuses the whole statement when two of its rows share an
+    // external id, so the second waits: the account is compared with it once
+    // the first is there.
+    final externalIds = <String>{};
+    final again = {
+      for (final r in runs)
+        if (_present(r.externalId) && !externalIds.add(r.externalId!)) r.id,
+    };
+    if (again.isNotEmpty) {
+      final first = await _saveRuns(
+          [for (final r in runs) if (!again.contains(r.id)) r],
+          uploadConcurrency: uploadConcurrency,
+          rowChunkSize: rowChunkSize,
+          onProgress: onProgress,
+          insertOnly: insertOnly);
+      return RunPushOutcome(
+        retryable: {...first.retryable, ...again},
+        blocked: first.blocked,
+        refused: first.refused,
+      );
+    }
     runs = [for (final r in runs) await _runAsConsented(r)];
 
     // Upload tracks in parallel groups. A failure on ANY single
@@ -1963,14 +2255,14 @@ class ApiClient {
     }
   }
 
-  /// Upsert one `runs` row, landing it without `event_id` or `route_id` when
-  /// that link is the only thing Postgres refused.
+  /// Upsert one `runs` row, landing it without `event_id`, `race_listing_id`
+  /// or `route_id` when that link is the only thing Postgres refused.
   ///
-  /// Both are L4 links on an L1 write: a watch stamps the event at Arm, and
-  /// the phone stamps the route a run followed. An event or route deleted
-  /// before the run syncs (23503), or a route id that is not a uuid (22P02,
-  /// what file imports once minted), makes Postgres refuse the whole row,
-  /// which every caller would retry forever. Only a refusal naming that one
+  /// All are L4 links on an L1 write: a watch stamps the event at Arm, a file
+  /// import carries the race, and the phone stamps the route a run followed.
+  /// One deleted before the run syncs (23503), or a route id that is not a
+  /// uuid (22P02, what file imports once minted), makes Postgres refuse the
+  /// whole row, which every caller would retry forever. Only a refusal naming that one
   /// link drops it, and any other failure propagates unchanged.
   Future<void> _upsertRunRow(
     Map<String, dynamic> row,
@@ -1984,7 +2276,10 @@ class ApiClient {
           ? RunRow.colEventId
           : isDeadRunRouteLink(e, row[RunRow.colRouteId] as String?)
               ? RunRow.colRouteId
-              : null;
+              : deadRunLink(e) == RunRow.colRaceListingId &&
+                      row.containsKey(RunRow.colRaceListingId)
+                  ? RunRow.colRaceListingId
+                  : null;
       if (link == null) rethrow;
       debugPrint('run ${row[RunRow.colId]}: the server has no such $link, '
           'saving the run without the link');
@@ -2965,6 +3260,100 @@ class ApiClient {
     return linked.isEmpty ? HrSeriesAttach.noRun : HrSeriesAttach.noConsent;
   }
 
+  /// Give run [runId], already on the server without a map, the track of
+  /// [from] and the bests read from it. Nothing else on the row is written,
+  /// and a run that has a map, or is not the caller's, is left alone. Heart
+  /// rate goes up only with consent, as in [saveRun].
+  ///
+  /// Every client stores a run's track at the same path, so the file goes up
+  /// without replacing one: a map attached meanwhile keeps its own. A file no
+  /// row names is replaced only once it is too old to be an upload still
+  /// waiting to be linked. Web `core/run_track_attach.ts` has the same rule.
+  Future<TrackAttach> attachImportedTrack({
+    required String runId,
+    required Run from,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    void sameUser() {
+      if (_client.auth.currentUser?.id != userId) {
+        throw StateError('the account changed');
+      }
+    }
+
+    final source = await _runAsConsented(from);
+    sameUser();
+    Future<Map<String, dynamic>?> stored() => _client
+        .from(RunRow.table)
+        .select(RunRow.colTrackUrl)
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .maybeSingle();
+    final before = await stored();
+    sameUser();
+    if (before == null) return TrackAttach.noRun;
+    if (before[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
+    Future<String> upload({required bool replace}) => _uploadTrack(
+        userId: userId, runId: runId, track: source.track, replace: replace);
+    String path;
+    try {
+      path = await upload(replace: false);
+    } on StorageException catch (e) {
+      if (e.statusCode != '409') rethrow;
+      sameUser();
+      final now = await stored();
+      if (now == null) return TrackAttach.noRun;
+      if (now[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
+      if (!await _trackIsLeftOver(userId, runId)) {
+        throw StateError('another upload of the map of $runId is under way');
+      }
+      sameUser();
+      path = await upload(replace: true);
+    }
+    sameUser();
+    final row =
+        runRowFromRun(source, userId: userId, trackUrl: path).toJson();
+    final linked = await _client
+        .from(RunRow.table)
+        .update({
+          RunRow.colTrackUrl: path,
+          for (final best in const [
+            RunRow.colFastest5kS,
+            RunRow.colFastest10kS,
+            RunRow.colFastestHalfMarathonS,
+            RunRow.colFastestMarathonS,
+          ])
+            if (row[best] case final seconds?) best: seconds,
+        })
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .isFilter(RunRow.colTrackUrl, null)
+        .select(RunRow.colId);
+    _storedTracks.remove(path);
+    if (linked.isNotEmpty) return TrackAttach.stored;
+    sameUser();
+    if (await stored() != null) return TrackAttach.alreadyThere;
+    await _client.storage.from(StorageBuckets.runs).remove([path]);
+    return TrackAttach.noRun;
+  }
+
+  /// How old a stored track that no row names must be to count as left by an
+  /// upload that was cut off, rather than one about to be linked.
+  static const _leftOverTrackAge = Duration(minutes: 15);
+
+  Future<bool> _trackIsLeftOver(String userId, String runId) async {
+    final name = '$runId.json.gz';
+    final files = await _client.storage.from(StorageBuckets.runs).list(
+        path: userId, searchOptions: SearchOptions(search: name, limit: 1));
+    for (final f in files) {
+      if (f.name != name) continue;
+      final at = parseIsoStrictValue(f.updatedAt);
+      return at != null &&
+          DateTime.now().toUtc().difference(at) > _leftOverTrackAge;
+    }
+    return true;
+  }
+
   /// What refused a series in [attachImportedHrSeries], when [e] is the
   /// server's answer about that series: its size, its type, its path or its
   /// row. Null for anything a later try may pass: a lost connection, a
@@ -3163,6 +3552,30 @@ class ApiClient {
     }
   }
 
+  /// Set only [fill], some of [kRunFillColumns], on a run already held. A link
+  /// that is gone is left out. Returns what was set, or null when the run is
+  /// no longer there.
+  Future<Set<String>?> fillRunRow(String id, Map<String, String> fill) async {
+    final userId = _signedInUserId();
+    var next = fill;
+    while (next.isNotEmpty) {
+      try {
+        final saved = await _client
+            .from(RunRow.table)
+            .update(next)
+            .eq(RunRow.colId, id)
+            .eq(RunRow.colUserId, userId)
+            .select(RunRow.colId);
+        return saved.isEmpty ? null : next.keys.toSet();
+      } on PostgrestException catch (e) {
+        final link = deadRunLink(e);
+        if (link == null || !next.containsKey(link)) rethrow;
+        next = {...next}..remove(link);
+      }
+    }
+    return const {};
+  }
+
   /// The link column of `runs` a foreign-key refusal names, or null. Twin of
   /// web `deadRunLink` in `lib/backup/restore_orchestrator.ts`.
   static String? deadRunLink(PostgrestException e) => e.code == '23503'
@@ -3256,6 +3669,7 @@ class ApiClient {
           .from(RunRow.table)
           .select('${RunRow.colId}, ${RunRow.colExternalId}, '
               '${RunRow.colStartedAt}, ${RunRow.colDistanceM}, '
+              '${kRunFillColumns.join(', ')}, '
               '${MetadataKeys.restoredAt}:'
               '${RunRow.colMetadata}->>${MetadataKeys.restoredAt}')
           .eq(RunRow.colUserId, userId),
@@ -3288,6 +3702,13 @@ class ApiClient {
           if (r[MetadataKeys.restoredAt] case final String at)
             r[RunRow.colId] as String: at,
       },
+      filledByRunId: {
+        for (final r in runs)
+          r[RunRow.colId] as String: {
+            for (final key in kRunFillColumns)
+              if (_present(r[key])) key,
+          },
+      },
       routeIds: await idsOf(RouteRow.table),
       gymWorkoutIds: await idsOf(GymWorkoutRow.table),
       foodIds: await idsOf(FoodLogRow.table),
@@ -3311,6 +3732,7 @@ class ApiClient {
     required String userId,
     required String runId,
     required List<Waypoint> track,
+    bool replace = true,
   }) async {
     final usable = finiteWaypoints(track);
     if (usable.length != track.length) {
@@ -3340,14 +3762,14 @@ class ApiClient {
     await _client.storage.from(StorageBuckets.runs).uploadBinary(
           path,
           bytes,
-          fileOptions: const FileOptions(
+          fileOptions: FileOptions(
             // The byte payload IS gzipped (line above), so the MIME
             // must match. `application/gzip` is on the `runs` bucket
             // allowlist (migration 20260815_001); `application/json`
             // is not and would 415 the upload, silently breaking
             // every live-recording save on mobile.
             contentType: 'application/gzip',
-            upsert: true,
+            upsert: replace,
           ),
         );
     _storedTracks[path] = content;
@@ -5996,6 +6418,52 @@ class ApiClient {
     return RunPhotoRow.fromJson({...inserted, RunPhotoRow.colStoragePath: path});
   }
 
+  /// Add a photo an import read, under an id the caller derives from the run
+  /// and the archive path: one an interrupted import already added is
+  /// recognised rather than added twice. The file goes up before the row that
+  /// names it, so a cut in between leaves nothing for the runner to see.
+  Future<PhotoAdd> addImportedRunPhoto({
+    required String runId,
+    required String photoId,
+    required Uint8List bytes,
+    required String contentType,
+    required String extension,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final path = '$userId/$photoId.$extension';
+    final bucket = _client.storage.from(StorageBuckets.runPhotos);
+    try {
+      await bucket.uploadBinary(path, bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: false));
+    } on StorageException catch (e) {
+      if (const {'413', '415'}.contains(e.statusCode)) return PhotoAdd.unusable;
+      if (e.statusCode != '409') rethrow;
+    }
+    final last = await _client
+        .from(RunPhotoRow.table)
+        .select(RunPhotoRow.colPositionIdx)
+        .eq(RunPhotoRow.colRunId, runId)
+        .order(RunPhotoRow.colPositionIdx, ascending: false)
+        .limit(1)
+        .maybeSingle();
+    try {
+      await _client.from(RunPhotoRow.table).insert({
+        RunPhotoRow.colId: photoId,
+        RunPhotoRow.colRunId: runId,
+        RunPhotoRow.colOwnerId: userId,
+        RunPhotoRow.colStoragePath: path,
+        RunPhotoRow.colPositionIdx:
+            ((last?[RunPhotoRow.colPositionIdx] as num?)?.toInt() ?? -1) + 1,
+      });
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') return PhotoAdd.alreadyThere;
+      await bucket.remove([path]);
+      rethrow;
+    }
+    return PhotoAdd.added;
+  }
+
   /// Update an existing photo's caption. Caption is normalised
   /// (trim → empty becomes null) to match web's contract — a
   /// whitespace-only edit clears the caption rather than leaving an
@@ -7862,6 +8330,23 @@ class ApiClient {
     return data == true;
   }
 
+  /// When the server's matcher last wrote each effort of one of the caller's
+  /// own runs, by effort id: what run detail compares to learn that a queued
+  /// re-score has run (decisions § 3369). Throws on a failed read. Mirrors
+  /// web `fetchRunEffortStamps`.
+  Future<Map<String, String?>> fetchRunEffortStamps(String runId) async {
+    final rows = await _client
+        .from(GlobalSegmentEffortRow.table)
+        .select(
+            '${GlobalSegmentEffortRow.colId}, ${GlobalSegmentEffortRow.colServerMatchedAt}')
+        .eq(GlobalSegmentEffortRow.colRunId, runId);
+    return {
+      for (final r in rows)
+        r[GlobalSegmentEffortRow.colId] as String:
+            r[GlobalSegmentEffortRow.colServerMatchedAt] as String?,
+    };
+  }
+
   /// The signed-in runner's park course efforts started in `[start, end)`,
   /// each with its course and park, for the recap's park lines. Mirrors web
   /// `fetchRecapParkCourses`. Empty when signed out; throws on a failed read.
@@ -7907,9 +8392,9 @@ class ApiClient {
   }
 
   /// Photos attached to the year's runs, and personal records set in the year.
-  /// Year bounds are UTC. Mirrors web `fetchRecapExtras`, a month recap's
-  /// whole-year counts included, so either client publishes the same numbers.
-  /// Throws on a failed read: a 0 would be published as the answer.
+  /// Year bounds are UTC. Mirrors web `fetchRecapExtras`, so either client
+  /// publishes the same numbers. Throws on a failed read: a 0 would be
+  /// published as the answer.
   Future<({int photoCount, int personalRecordCount})> fetchRecapCounts(
       int year) async {
     final uid = _client.auth.currentUser?.id;
@@ -7932,6 +8417,46 @@ class ApiClient {
         .lt(PersonalRecordRow.colAchievedAt, end);
     return (photoCount: photos.count, personalRecordCount: records);
   }
+
+  /// What a month recap counts between [from] and [before], the runner's own
+  /// midnights: the photos on its runs, and the best times to judge its records
+  /// from, those standing now and every one logged up to the month's end.
+  /// Mirrors web `fetchMonthRecapExtras`. Throws on a failed read.
+  Future<
+      ({
+        int photoCount,
+        List<Map<String, dynamic>> standing,
+        List<Map<String, dynamic>> log,
+      })> fetchMonthRecapCounts(DateTime from, DateTime before) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('not signed in');
+    final end = before.toUtc().toIso8601String();
+    final photos = await _client
+        .from(RunPhotoRow.table)
+        .select('id, runs!inner(started_at)')
+        .eq(RunPhotoRow.colOwnerId, uid)
+        .gte('runs.started_at', from.toUtc().toIso8601String())
+        .lt('runs.started_at', end)
+        .limit(1)
+        .count(CountOption.exact);
+    final standing = await _client
+        .from(PersonalRecordRow.table)
+        .select('distance, best_time_s, achieved_at')
+        .eq(PersonalRecordRow.colUserId, uid);
+    final log = await _walk(
+      _recordLogOrder,
+      () => _client
+          .from(PersonalRecordImprovementRow.table)
+          .select('id, distance, best_time_s, achieved_at')
+          .eq(PersonalRecordImprovementRow.colUserId, uid)
+          .lt(PersonalRecordImprovementRow.colAchievedAt, end),
+    );
+    return (photoCount: photos.count, standing: standing, log: log);
+  }
+
+  static const List<KeysetKey> _recordLogOrder = [
+    KeysetKey(PersonalRecordImprovementRow.colId, ascending: true, nullsFirst: false),
+  ];
 
   static const List<KeysetKey> _effortIdOrder = [
     KeysetKey(GlobalSegmentEffortRow.colId, ascending: true, nullsFirst: false),
@@ -9179,6 +9704,9 @@ class ApiClient {
     // rest are: a `Run` carries no column, so without this a run read off the
     // server and re-saved would write the link back as null.
     if (r.eventId != null) metadata[MetadataKeys.eventId] = r.eventId;
+    if (r.raceListingId != null) {
+      metadata[MetadataKeys.raceListingId] = r.raceListingId;
+    }
     if (r.fastest5kS != null) metadata['fastest_5k_s'] = r.fastest5kS;
     if (r.fastest10kS != null) metadata['fastest_10k_s'] = r.fastest10kS;
     if (r.fastestHalfMarathonS != null) {
@@ -9294,27 +9822,68 @@ class ApiClient {
         .eq('${RunRow.colMetadata}->>strava_track', 'owed');
   }
 
+  /// Whether a Disconnect of the runner's Strava went unconfirmed at Strava and
+  /// they have not been told yet (decisions § 3380). Mirrors web
+  /// `fetchStravaRevokeUnconfirmed`.
+  Future<bool> fetchStravaRevokeUnconfirmed() async {
+    final viewerId = _client.auth.currentUser?.id;
+    if (viewerId == null) return false;
+    final rows = await _client
+        .from(IntegrationRow.table)
+        .select(IntegrationRow.colId)
+        .eq(IntegrationRow.colUserId, viewerId)
+        .eq(IntegrationRow.colProvider, 'strava')
+        .not(IntegrationRow.colDisconnectedAt, 'is', null)
+        .not(IntegrationRow.colRevokeUnconfirmedAt, 'is', null);
+    return rows.isNotEmpty;
+  }
+
+  /// The runner has seen the notice. Mirrors web
+  /// `clearStravaRevokeUnconfirmed`.
+  Future<void> clearStravaRevokeUnconfirmed() async {
+    final viewerId = _client.auth.currentUser?.id;
+    if (viewerId == null) return;
+    await _client
+        .from(IntegrationRow.table)
+        .update({IntegrationRow.colRevokeUnconfirmedAt: null})
+        .eq(IntegrationRow.colUserId, viewerId)
+        .eq(IntegrationRow.colProvider, 'strava');
+  }
+
   /// Disconnect the given provider. Mirrors the web `disconnectIntegration`.
   ///
   /// Strava goes through the `strava-import` Edge Function: only it can
   /// revoke the grant at Strava and drop the tokens from Vault, and it keeps
   /// the row, stamped disconnected. Deleting the row from here would leave
   /// both behind with nothing pointing at them. A refusal the screen words
-  /// throws [StravaConnectFailure], as [syncStrava] does.
+  /// throws [StravaConnectFailure], as [syncStrava] does; one that left the
+  /// link in place throws [StravaDisconnectUnfinished]. Resolves
+  /// [DisconnectOutcome.grantMayRemain] when the link is gone here but Strava
+  /// did not confirm it ended ours; the caller has to say so.
   ///
   /// Every other provider has no grant to revoke and its row is deleted.
-  Future<void> disconnectIntegration(String provider) async {
+  Future<DisconnectOutcome> disconnectIntegration(String provider) async {
     final viewerId = _client.auth.currentUser?.id;
     if (viewerId == null) throw StateError('not signed in');
     if (provider == 'strava') {
-      await _invokeStravaImport({'action': 'disconnect'});
-      return;
+      try {
+        final res = await _invokeStravaImport({'action': 'disconnect'});
+        return stravaDisconnectOutcome(res.data);
+      } on FunctionException catch (e) {
+        final details = e.details;
+        final code = details is Map ? details['error'] : null;
+        if (code is String && isStravaDisconnectUnfinished(code)) {
+          throw StravaDisconnectUnfinished(code, cause: e);
+        }
+        rethrow;
+      }
     }
     await _client
         .from(IntegrationRow.table)
         .delete()
         .eq(IntegrationRow.colUserId, viewerId)
         .eq(IntegrationRow.colProvider, provider);
+    return DisconnectOutcome.done;
   }
 
   /// Trigger a manual Strava backfill via the `strava-import` Edge
@@ -9382,14 +9951,34 @@ class ApiClient {
 
   /// The signed-in runner's own Strava clubs (decisions § 1959), fetched per
   /// call and never stored. Not being connected comes back as a status, so the
-  /// caller renders nothing rather than an error; a transport failure or a body
-  /// in none of the three shapes throws. Mirrors web `fetchMyStravaClubs`.
+  /// caller renders nothing rather than an error. A refusal the function names
+  /// throws [StravaClubLinkFailure], with the wait when Strava or our own
+  /// limiter throttled the read; any other failure, or a body in none of the three shapes, throws as
+  /// it came. Mirrors web `fetchMyStravaClubs`.
   Future<StravaClubsResult> fetchMyStravaClubs() async {
-    final res = await _client.functions.invoke(
-      'strava-clubs',
-      body: {'action': 'list'},
+    try {
+      final res = await _client.functions.invoke(
+        'strava-clubs',
+        body: {'action': 'list'},
+      );
+      return parseStravaClubsResult(res.data);
+    } on FunctionException catch (e) {
+      final failure = _stravaClubsRefusal(e);
+      if (failure.reason == StravaClubLinkError.generic) rethrow;
+      throw failure;
+    }
+  }
+
+  static StravaClubLinkFailure _stravaClubsRefusal(FunctionException e) {
+    final details = e.details;
+    final code = details is Map ? details['error'] : null;
+    return StravaClubLinkFailure(
+      stravaClubLinkError(code is String ? code : null),
+      // Strava's throttle sends the first; our own limiter sends the second.
+      retryAfterS: stravaRetryAfterS(details is Map
+          ? details['retry_after_s'] ?? details['retry_after_seconds']
+          : null),
     );
-    return parseStravaClubsResult(res.data);
   }
 
   /// Record that a Threkir club IS this Strava club. The function checks on
@@ -9407,10 +9996,7 @@ class ApiClient {
         },
       );
     } on FunctionException catch (e) {
-      final details = e.details;
-      final code = details is Map ? details['error'] : null;
-      throw StravaClubLinkFailure(
-          stravaClubLinkError(code is String ? code : null));
+      throw _stravaClubsRefusal(e);
     }
   }
 
@@ -9934,8 +10520,8 @@ class ApiClient {
   /// Every set the signed-in user logged in a workout started at or before
   /// [at], each with its workout's `started_at` under `gym_workouts`: the
   /// history behind the page [fetchGymWorkoutsWithSets] returns, which an
-  /// all-time record has to be judged against. Only the columns a record
-  /// reads. Walked, because it is the longer part of a long history; a failed
+  /// all-time record has to be judged against. Only the columns a record or a
+  /// suggested weight reads. Walked, because it is the longer part of a long history; a failed
   /// page throws rather than answering with a shorter one.
   Future<List<Map<String, dynamic>>> fetchGymSetsUpTo(DateTime at) async {
     final uid = _client.auth.currentUser?.id;
@@ -9945,7 +10531,7 @@ class ApiClient {
       () => _client
           .from(GymSetRow.table)
           .select('id, workout_id, set_index, exercise_name, reps, weight_kg, '
-              'gym_workouts!inner(started_at, user_id)')
+              'rpe, set_type, gym_workouts!inner(started_at, user_id)')
           .eq('gym_workouts.user_id', uid)
           .lte('gym_workouts.started_at', at.toUtc().toIso8601String()),
       pageTimeout: gymSetsPageTimeout,
@@ -13424,6 +14010,17 @@ class PlanAssignOverlapException implements Exception {
   String toString() => 'PlanAssignOverlapException: $message';
 }
 
+/// What a restore may add to a copy the account already has, and only where
+/// the copy has none. Nothing here is a value the runner types. Twin of web
+/// `RUN_FILL_COLUMNS`.
+const List<String> kRunFillColumns = [
+  RunRow.colTrackUrl,
+  RunRow.colHrSeriesUrl,
+  RunRow.colRouteId,
+  RunRow.colEventId,
+  RunRow.colRaceListingId,
+];
+
 /// The rows an account already has ([ApiClient.fetchOwnedRows]).
 class OwnedRows {
   const OwnedRows({
@@ -13431,6 +14028,7 @@ class OwnedRows {
     this.runIdByExternalId = const {},
     this.runEfforts = const [],
     this.restoredAtByRunId = const {},
+    this.filledByRunId = const {},
     this.routeIds = const {},
     this.gymWorkoutIds = const {},
     this.foodIds = const {},
@@ -13447,6 +14045,9 @@ class OwnedRows {
 
   /// When a backup brought each run back, for the runs one did.
   final Map<String, String> restoredAtByRunId;
+
+  /// Which of [kRunFillColumns] each run has a value in.
+  final Map<String, Set<String>> filledByRunId;
   final Set<String> routeIds;
   final Set<String> gymWorkoutIds;
   final Set<String> foodIds;
@@ -13634,9 +14235,9 @@ class ActivityRow {
 /// `RunRow.toJson()` emits all 24 columns unconditionally, nulls included, and
 /// an `ON CONFLICT DO UPDATE` writes those nulls over whatever the server
 /// holds. Several of those columns are not represented on the Dart `Run` model
-/// at all — `is_public`, `event_id`, `race_listing_id`, `concluded_at` — so the
-/// phone always sends null for them and a re-sync silently reverts server
-/// state. Concretely: a runner shares a run (`is_public = true`), later edits
+/// at all — `is_public`, `concluded_at` — or only as a stash a copy may lack
+/// (`event_id`, `race_listing_id`), so the phone would send null for them and
+/// a re-sync would silently revert server state. Concretely: a runner shares a run (`is_public = true`), later edits
 /// its title while offline, and the next `saveRunsBatch` sets `is_public` back
 /// to null — the run drops out of `public_runs`, its `/share/run/{id}` link
 /// 404s, and the phone shows nothing wrong because it never knew the column.
@@ -13678,6 +14279,9 @@ class _ImportCheck {
     this.storedAs = const {},
     this.holdsMore = const {},
     this.neverRestored = const {},
+    this.inTrash = const {},
+    this.unseenEvents = const {},
+    this.routes = const {},
   });
 
   /// Runs the account holds as another row: the id here to the id there.
@@ -13689,6 +14293,15 @@ class _ImportCheck {
   /// Runs restored on this phone that the account had all along, so the stamp
   /// that says a backup brought them back is not theirs to carry.
   final Set<String> neverRestored;
+
+  /// The members of [storedAs] the runner deleted and can still restore.
+  final Set<String> inTrash;
+
+  /// Events the runs name and the account cannot see.
+  final Set<String> unseenEvents;
+
+  /// The route to send each run with, for those whose file named one.
+  final Map<String, String?> routes;
 }
 
 class _RefusalProbe {

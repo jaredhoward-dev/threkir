@@ -142,6 +142,7 @@ test.describe('head-to-head card', () => {
 		await expect(dialog.getByTestId('head-to-head-empty')).toHaveCount(0);
 		await error.getByRole('button').click();
 		await expect(dialog.getByTestId('head-to-head-friend')).toHaveCount(1, { timeout: 15_000 });
+		await expect(dialog.getByTestId('head-to-head-friend')).toBeFocused();
 	});
 
 	test('run detail offers the card as the Versus share style when the run is on a route', async ({ page }) => {

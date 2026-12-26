@@ -81,6 +81,31 @@ class _TrashedImportApi extends _FakeApi {
       );
 }
 
+/// Answers "sync all" as an account that could not be read, so every import
+/// waits for the duplicate check, and failing the run `stuck`.
+class _UncomparedImportsApi extends _FakeApi {
+  @override
+  Future<RunPushOutcome> saveRunsBatch(
+    List<Run> runs, {
+    int uploadConcurrency = 8,
+    int rowChunkSize = 100,
+    void Function(int saved)? onProgress,
+  }) async {
+    final uncompared = {
+      for (final r in runs)
+        if (r.source == RunSource.strava) r.id,
+    };
+    return RunPushOutcome(
+      retryable: {
+        ...uncompared,
+        for (final r in runs)
+          if (r.id == 'stuck') r.id,
+      },
+      uncompared: uncompared,
+    );
+  }
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting());
 
@@ -335,6 +360,59 @@ void main() {
           () => tester.tap(find.byIcon(Icons.cloud_upload).hitTestable()));
       await pumpUntil(tester, () => tester.any(find.text(said)),
           describe: 'the sync summary "$said"');
+      hideTopBanner();
+      await tester.pump();
+    });
+  }
+
+  for (final stuck in [false, true]) {
+    testWidgets(
+        'sync all says imports wait for the duplicate check'
+        '${stuck ? ', apart from a run whose track failed' : ', not that a track failed'}',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final runStore = LocalRunStore();
+      await runStore.init(overrideDirectory: tmp('runs_uncompared_'));
+      await tester.runAsync(() async {
+        for (final (i, id)
+            in ['new', 'import-a', 'import-b', if (stuck) 'stuck'].indexed) {
+          await runStore.save(Run(
+            id: id,
+            startedAt: DateTime.now().toUtc().subtract(Duration(days: i + 1)),
+            duration: const Duration(minutes: 25),
+            distanceMetres: 5000,
+            source: id.startsWith('import') ? RunSource.strava : RunSource.app,
+          ));
+        }
+      });
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RunsScreen(
+          apiClient: _UncomparedImportsApi(),
+          runStore: runStore,
+          routeStore: LocalRouteStore(),
+          preferences: prefs,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final said = stuck
+          ? l10n.historySyncPartial(
+              1,
+              4,
+              '${l10n.historySyncTrackFailed(1)}\n'
+              '${l10n.historySyncImportsWaiting(2)}')
+          : l10n.historySyncPartial(1, 3, l10n.historySyncImportsWaiting(2));
+
+      await tester.runAsync(
+          () => tester.tap(find.byIcon(Icons.cloud_upload).hitTestable()));
+      await pumpUntil(tester, () => tester.any(find.text(said)),
+          describe: 'the sync summary "$said"');
+      expect(runStore.unsyncedRuns.map((r) => r.id).toSet(),
+          {'import-a', 'import-b', if (stuck) 'stuck'});
       hideTopBanner();
       await tester.pump();
     });

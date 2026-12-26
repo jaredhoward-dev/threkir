@@ -4,7 +4,7 @@
 -- grants, and the cascade on a run delete.
 
 begin;
-select plan(28);
+select plan(36);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -127,6 +127,47 @@ select throws_ok(
   $$ insert into park_course_attempts (run_id, user_id, park_course_id, outcome, progress_m, course_m, missed_checkpoint, checkpoint_count, matcher_version)
      values ('a7b00000-0000-0000-0000-000000000001', 'a7000000-0000-0000-0000-0000000000a1', 'a7a70000-0000-0000-0000-0000000000f1', 'off_course', 3595, 3595, null, 4, 4) $$,
   '23505', null, 'one attempt per run and course');
+
+-- ── two passes, the activity type changed between them (20280623100000) ───
+
+create function pg_temp.owner_sees() returns boolean language plpgsql as $$
+declare v boolean;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims',
+    '{"sub":"a7000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+  v := public.run_park_courses_scored('a7b00000-0000-0000-0000-000000000001');
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  return v;
+end;
+$$;
+
+update runs set activity_type = 'cycle' where id = 'a7b00000-0000-0000-0000-000000000001';
+select is(
+  record_segment_match('a7b00000-0000-0000-0000-000000000001', 'v1', 37.0, -77.0, 37.01, -76.99, '{}'::uuid[], '[]'::jsonb, 'cycle'),
+  'recorded', 'the first pass writes its efforts as a ride');
+update runs set activity_type = 'run' where id = 'a7b00000-0000-0000-0000-000000000001';
+select is(
+  record_segment_match('a7b00000-0000-0000-0000-000000000001', 'v1', 37.0, -77.0, 37.01, -76.99, '{}'::uuid[], '[]'::jsonb, 'run'),
+  'recorded', 'the re-score writes its efforts as a run');
+select is(
+  record_park_course_attempts('a7b00000-0000-0000-0000-000000000001', 'v1', 4,
+    '[{"park_course_id":"a7a70000-0000-0000-0000-0000000000f1","outcome":"off_course","progress_m":3445,"course_m":3595,"missed_checkpoint":null,"checkpoint_count":4}]'::jsonb, 'cycle'),
+  'stale', 'the first passs attempts are refused');
+select is(pg_temp.owner_sees(), false, 'so the run is not scored before the re-scores attempts exist');
+select is(
+  record_park_course_attempts('a7b00000-0000-0000-0000-000000000001', 'v1', 4,
+    '[{"park_course_id":"a7a70000-0000-0000-0000-0000000000f1","outcome":"stopped_short","progress_m":3445,"course_m":3595,"missed_checkpoint":null,"checkpoint_count":4}]'::jsonb, 'run'),
+  'recorded', 'the re-score writes its attempts');
+select is(pg_temp.owner_sees(), true, 'and then the run is scored');
+select is(
+  record_park_course_attempts('a7b00000-0000-0000-0000-000000000001', 'v1', 4,
+    '[{"park_course_id":"a7a70000-0000-0000-0000-0000000000f1","outcome":"off_course","progress_m":3445,"course_m":3595,"missed_checkpoint":null,"checkpoint_count":4}]'::jsonb, 'cycle'),
+  'stale', 'the first passs attempts landing last are refused too');
+select is(
+  (select array_agg(outcome) from park_course_attempts where run_id = 'a7b00000-0000-0000-0000-000000000001'),
+  array['stopped_short'], 'and the re-score''s attempts stay');
 
 -- ── the owner-only read ───────────────────────────────────────────────────
 

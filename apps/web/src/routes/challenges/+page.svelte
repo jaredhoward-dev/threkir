@@ -18,6 +18,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { goto } from '$app/navigation';
 	import { smartBack } from '#lib/util/smart_back.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	const back = smartBack();
 	const BROWSE_PAGE = 24;
@@ -79,11 +80,25 @@
 			// Same reasoning as `mine` above: a failed browse must not render
 			// as "no public challenges to join", which is a different fact.
 			browseError = errorCopy(e, m, 'challenges: browseError');
-			if (reset) browse = [];
+			if (reset) browse = null;
 			browseDone = true;
 		} finally {
 			if (gen === browseGen) browseLoading = false;
 		}
+	}
+
+	let browseList = $state<HTMLElement>();
+	let shownBefore = 0;
+
+	const afterMore = () =>
+		document.querySelector<HTMLElement>('[data-testid="challenges-browse-error"] button') ??
+		browseList?.children[shownBefore]?.querySelector<HTMLElement>('a') ??
+		document.querySelector<HTMLElement>('#challenges-browse-heading');
+
+	async function loadMore() {
+		if (browseLoading) return;
+		shownBefore = browse?.length ?? 0;
+		await loadBrowse(false, activeSearch);
 	}
 
 	$effect(() => {
@@ -155,15 +170,15 @@
 	</PageHeader>
 
 	<section>
-		<h2>{m('challenges.myChallenges')}</h2>
+		<h2 id="challenges-mine-heading">{m('challenges.myChallenges')}</h2>
 		{#if mineError !== null}
-			<div class="error-banner" role="alert">
+			<div class="error-banner" role="alert" data-testid="challenges-mine-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>
 					<strong>{m('challenges.loadFailed')}</strong>
 					{#if mineError}<span class="error-detail">{mineError}</span>{/if}
 				</div>
-				<button class="btn btn-outline btn-sm" onclick={loadMine}>{m('plansPage.retry')}</button>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(loadMine, ['[data-testid="challenges-mine-error"] button', '#challenges-mine-heading'])}>{m('plansPage.retry')}</button>
 			</div>
 		{:else if mine === null}
 			<p class="muted">…</p>
@@ -221,19 +236,19 @@
 
 	<section>
 		<div class="browse-head">
-			<h2>{m('challenges.browse')}</h2>
+			<h2 id="challenges-browse-heading">{m('challenges.browse')}</h2>
 			<div class="search">
 				<AppSearchField bind:value={search} label={m('challenges.searchPlaceholder')} />
 			</div>
 		</div>
 		{#if browseError !== null}
-			<div class="error-banner" role="alert">
+			<div class="error-banner" role="alert" data-testid="challenges-browse-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>
 					<strong>{m('challenges.loadFailed')}</strong>
 					{#if browseError}<span class="error-detail">{browseError}</span>{/if}
 				</div>
-				<button class="btn btn-outline btn-sm" onclick={() => loadBrowse(true, search.trim())}>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(() => loadBrowse(true, search.trim()), ['[data-testid="challenges-browse-error"] button', '#challenges-browse-heading'])}>
 					{m('plansPage.retry')}
 				</button>
 			</div>
@@ -242,7 +257,7 @@
 		{:else if browse.length === 0}
 			<EmptyState icon="search" headingLevel={3} title={m('challenges.browseEmpty')} />
 		{:else}
-			<ul class="list">
+			<ul class="list" bind:this={browseList}>
 				{#each browse as c (c.id)}
 					<li class="card-elevated">
 						<a href={`/challenges/${c.id}`}>
@@ -266,8 +281,9 @@
 					<button
 						type="button"
 						class="btn btn-secondary"
-						disabled={browseLoading}
-						onclick={() => loadBrowse(false, activeSearch)}
+						aria-disabled={browseLoading}
+						aria-busy={browseLoading}
+						onclick={handsFocus(loadMore, afterMore)}
 					>
 						{m('challenges.loadMore')}
 					</button>

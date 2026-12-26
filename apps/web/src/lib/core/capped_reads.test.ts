@@ -323,6 +323,33 @@ test('fetchRecapExtras: a count that could not be read is null, and the other on
 	assert.deepEqual(extras, { photoCount: null, personalRecordCount: 0 });
 });
 
+test("fetchMonthRecapExtras: the month's own photos and records, on either side of local midnight", async () => {
+	const at = (...d: [number, number, number, number]) => new Date(...d).toISOString();
+	const photo = (id: string, started_at: string) => ({ id, owner_id: 'user-1', runs: { started_at } });
+	const record = (id: string, best_time_s: number, achieved_at: string) => ({
+		id, user_id: 'user-1', distance: '5k', best_time_s, achieved_at,
+	});
+	tables.run_photos = [
+		photo('feb', at(2026, 1, 28, 23)),
+		photo('first', at(2026, 2, 1, 0)),
+		photo('last', at(2026, 2, 31, 23)),
+		photo('apr', at(2026, 3, 1, 0)),
+	];
+	tables.personal_records = [record('standing', 1300, at(2026, 5, 6, 8))];
+	tables.personal_record_improvements = [record('beaten', 1400, at(2026, 2, 7, 8)), record('standing', 1300, at(2026, 5, 6, 8))];
+	assert.deepEqual(await data.fetchMonthRecapExtras(2026, 3), { photoCount: 2, personalRecordCount: 1 });
+	assert.deepEqual(await data.fetchMonthRecapExtras(2026, 5), { photoCount: 0, personalRecordCount: 0 });
+
+	for (const table of ['personal_records', 'personal_record_improvements']) {
+		requests = [];
+		failAt = null;
+		await data.fetchMonthRecapExtras(2026, 3);
+		failAt = requests.findIndex((u) => u.pathname.endsWith(`/${table}`));
+		requests = [];
+		assert.deepEqual(await data.fetchMonthRecapExtras(2026, 3), { photoCount: 2, personalRecordCount: null }, table);
+	}
+});
+
 test('fetchFoodLogWithError: a window past the cap is read whole, oldest first', async () => {
 	const start = Date.UTC(2026, 5, 1);
 	tables.food_log = Array.from({ length: 1400 }, (_, i) => ({

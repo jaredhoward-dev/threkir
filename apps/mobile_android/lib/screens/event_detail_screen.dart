@@ -46,6 +46,7 @@ import '../widgets/event_meet_point.dart';
 import 'group_run_screen.dart';
 import 'park_courses_screen.dart'
     show ParkCourseScreen, loadEventParkCourseIntoRecorder;
+import '../widgets/option_dialog.dart';
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/event_park_course_block.dart';
 import '../widgets/event_photos.dart';
@@ -938,9 +939,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final current = _myCourseId;
     return showDialog<String>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.eventCoursePickTitle),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: l10n.eventCoursePickTitle,
+        options: [
           for (final c in _courses)
             SimpleDialogOption(
               key: Key('course-option-${c.id}'),
@@ -2090,6 +2091,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          scrollable: true,
           title: Text(title),
           content: SingleChildScrollView(
             child: Column(
@@ -2561,9 +2563,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final l10n = AppLocalizations.of(context);
     final minutes = await showDialog<int>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.eventRaceDelay),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: l10n.eventRaceDelay,
+        options: [
           for (final m in const [5, 10, 15, 30, 60])
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, m),
@@ -2599,9 +2601,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final l10n = AppLocalizations.of(context);
     final hours = await showDialog<int>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.eventRaceExtend),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: l10n.eventRaceExtend,
+        options: [
           for (final h in const [1, 6, 24])
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, h),
@@ -3273,6 +3275,7 @@ class _ResultEditDialogState extends State<ResultEditDialog> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.eventResultEditTitle(widget.name)),
       content: SingleChildScrollView(
         child: Column(

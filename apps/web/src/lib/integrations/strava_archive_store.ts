@@ -8,6 +8,7 @@ import {
 	setImportPendingPhotos,
 	setRunGear,
 } from '../core/data';
+import { AppError } from '../core/app_error';
 import { walkKeyset } from '../core/keyset_page';
 import { TABLES } from '../core/schema';
 import { supabase } from '../core/supabase';
@@ -49,8 +50,13 @@ export function stravaArchiveStore(): StravaArchiveStore {
 		addPhoto: async (runId, archivePath, file) => {
 			try {
 				await addRunPhoto({ run_id: runId, file, photo_id: await stravaPhotoId(runId, archivePath) });
+				return 'added';
 			} catch (err) {
-				if (!isDuplicateKeyError(err)) throw err;
+				if (isDuplicateKeyError(err)) return 'already_there';
+				if (err instanceof AppError && (err.key === 'errorCopy.imageType' || err.key === 'errorCopy.imageTooLarge')) {
+					return 'unusable';
+				}
+				throw err;
 			}
 		},
 		setPendingPhotos: setImportPendingPhotos,

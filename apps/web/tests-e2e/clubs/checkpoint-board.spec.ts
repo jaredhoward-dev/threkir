@@ -113,6 +113,82 @@ test.describe('race-director checkpoint board + public results', () => {
 			await page.getByTestId('mark-dnf').click();
 			await page.getByRole('button', { name: 'Mark DNF' }).last().click();
 			await expect(table.getByText('DNF')).toBeVisible();
+			// The button that asked is gone from the row; the row itself holds focus.
+			await expect(page.getByTestId('mark-dnf')).toHaveCount(0);
+			await expect(page.getByTestId('board-row')).toBeFocused();
+		} finally {
+			await deleteEvent(eventId);
+		}
+	});
+
+	test('Refresh keeps the board and its focus, and a failed one says so above what was shown', async ({
+		page,
+		mockRoute
+	}) => {
+		const startsAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+		const eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e board refresh ${Date.now()}`,
+			starts_at: startsAt,
+			distance_m: 30000
+		});
+		try {
+			const cp1 = await insertCheckpoint({
+				event_id: eventId,
+				created_by: USER_A.id,
+				name: 'Aid 1',
+				ordinal: 1,
+				position_m: 10000
+			});
+			await insertCrossing({
+				event_id: eventId,
+				checkpoint_id: cp1,
+				instance_start: startsAt,
+				bib: '303',
+				runner_name: 'Refresh Runner',
+				in_time: new Date(new Date(startsAt).getTime() + 40 * 60 * 1000).toISOString()
+			});
+			await page.goto(
+				`/clubs/richmond-run-club/events/${eventId}/board?instance=${encodeURIComponent(startsAt)}`
+			);
+			const row = page.getByTestId('board-row').filter({ hasText: 'Refresh Runner' });
+			await expect(row).toBeVisible();
+
+			let fail = true;
+			let release = () => {};
+			const held = new Promise<void>((resolve) => (release = resolve));
+			await mockRoute(page, '**/rest/v1/event_checkpoints*', async (route) => {
+				if (!fail) return route.continue();
+				await held;
+				await route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' });
+			});
+			const refresh = page.getByTestId('board-refresh');
+			await refresh.press('Enter');
+			await expect(refresh).toHaveAttribute('aria-busy', 'true');
+			await expect(row).toBeVisible();
+			await expect(refresh).toBeFocused();
+			release();
+			const failed = page.getByTestId('board-load-failed');
+			await expect(failed).toContainText("Couldn't refresh the board.");
+			await expect(row).toBeVisible();
+			await expect(refresh).toBeFocused();
+
+			fail = false;
+			await page.keyboard.press('Enter');
+			await expect(failed).toHaveCount(0);
+			await expect(row).toBeVisible();
+			await expect(refresh).toBeFocused();
+
+			// The race's start time sets every elapsed time, so a read that
+			// fails is not the same as a race with no session.
+			const before = await row.innerText();
+			await mockRoute(page, '**/rest/v1/race_sessions_redacted*', (route) =>
+				route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+			);
+			await page.keyboard.press('Enter');
+			await expect(failed).toBeVisible();
+			expect(await row.innerText()).toBe(before);
 		} finally {
 			await deleteEvent(eventId);
 		}

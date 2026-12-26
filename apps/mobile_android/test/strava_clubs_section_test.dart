@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/clubs_screen.dart';
+import '../lib/widgets/option_dialog.dart';
 import '../lib/social_service.dart';
+import '../lib/strava_wait_message.dart';
 import '../lib/training_service.dart';
+import '../lib/widgets/strava_clubs_section.dart';
 import '../lib/widgets/undo_bar.dart';
 import 'worst_case_layout.dart';
 
@@ -90,6 +93,7 @@ class _FakeApi extends ApiClient {
   final List<(String, int)> links = [];
   final List<String> unlinks = [];
   StravaClubLinkError? refuseLink;
+  int? retryAfterS;
   Exception? failLink;
   Exception? failUnlink;
 
@@ -107,7 +111,9 @@ class _FakeApi extends ApiClient {
     final failed = failLink;
     if (failed != null) throw failed;
     final refused = refuseLink;
-    if (refused != null) throw StravaClubLinkFailure(refused);
+    if (refused != null) {
+      throw StravaClubLinkFailure(refused, retryAfterS: retryAfterS);
+    }
   }
 
   @override
@@ -259,7 +265,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l.stravaClubsPickClubLabel), findsOneWidget);
     await tester.tap(find.descendant(
-        of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+        of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -284,7 +290,7 @@ void main() {
     await tester.tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-        of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+        of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -293,6 +299,63 @@ void main() {
     expect(_inRow(_stravaClubId, find.text(l.stravaClubsSetUp)),
         findsOneWidget);
     await tester.pump(const Duration(seconds: 9));
+  });
+
+  for (final (reason, sentence) in [
+    (
+      StravaClubLinkError.unavailable,
+      (AppLocalizations l) => l.integrationsStravaErrUnavailable
+    ),
+    (
+      StravaClubLinkError.rateLimited,
+      (AppLocalizations l) => l.stravaClubsErrRateLimited('about 8 minutes')
+    ),
+    (
+      StravaClubLinkError.notConfigured,
+      (AppLocalizations l) => l.integrationsStravaErrNotConfigured
+    ),
+  ]) {
+    testWidgets(
+        'a link Strava could not answer (${reason.name}) says Strava is the '
+        'part that failed', (tester) async {
+      final l = await _l10n();
+      final api = _FakeApi(_connected([_stravaClub()]))
+        ..refuseLink = reason
+        ..retryAfterS =
+            reason == StravaClubLinkError.rateLimited ? 450 : null;
+      await _pump(tester, api);
+
+      await tester
+          .tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(sentence(l)), findsOneWidget);
+      expect(find.text(l.stravaClubsErrGeneric), findsNothing);
+      expect(_inRow(_stravaClubId, find.text(l.stravaClubsSetUp)),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 9));
+    });
+  }
+
+  test('every locale words an outage and a throttle apart from a refused link',
+      () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = lookupAppLocalizations(locale);
+      final down =
+          stravaClubLinkErrorMessage(l, StravaClubLinkError.unavailable);
+      final busy =
+          stravaClubLinkErrorMessage(l, StravaClubLinkError.rateLimited);
+      for (final text in [down, busy]) {
+        expect(text, contains('Strava'), reason: '$locale');
+        expect(text, isNot(l.stravaClubsErrGeneric), reason: '$locale');
+        expect(text, isNot(l.stravaClubsErrReconnect), reason: '$locale');
+      }
+      expect(down, isNot(busy), reason: '$locale');
+    }
   });
 
   testWidgets('a link that fails without a reason says so, not "linked"',
@@ -305,7 +368,7 @@ void main() {
     await tester.tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-        of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+        of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -340,7 +403,7 @@ void main() {
     await tester.tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
     await tester.pumpAndSettle();
 
-    final picker = find.byType(SimpleDialog);
+    final picker = find.byType(OptionDialog);
     expect(find.descendant(of: picker, matching: find.text(_richmond.name)),
         findsOneWidget);
     expect(
@@ -370,7 +433,7 @@ void main() {
     await tester.tap(_inRow(_stravaClubId, find.text(l.stravaClubsLinkToMine)));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-        of: find.byType(SimpleDialog), matching: find.text(_richmond.name)));
+        of: find.byType(OptionDialog), matching: find.text(_richmond.name)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -416,7 +479,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.links, isEmpty);
-    expect(find.byType(SimpleDialog), findsNothing);
+    expect(find.byType(OptionDialog), findsNothing);
   });
 
   group('unlinking is undoable, and commits once the offer closes', () {
@@ -506,6 +569,59 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(api.listCalls, 2);
     expect(_row(_stravaClubId), findsOneWidget);
+  });
+
+  testWidgets('a list Strava throttled names the wait beside Retry',
+      (tester) async {
+    final l = await _l10n();
+    final api = _FakeApi(const StravaClubLinkFailure(
+        StravaClubLinkError.rateLimited,
+        retryAfterS: 450));
+    await _pump(tester, api);
+
+    expect(find.text(l.stravaClubsErrRateLimited('about 8 minutes')),
+        findsOneWidget);
+    expect(find.text(l.stravaClubsLoadError), findsNothing);
+    expect(find.text(l.errorStateRetry), findsOneWidget);
+
+    api.listed = Exception('network');
+    await tester.tap(find.text(l.errorStateRetry));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text(l.stravaClubsLoadError), findsOneWidget);
+    expect(find.text(l.stravaClubsErrRateLimited('about 8 minutes')),
+        findsNothing);
+  });
+
+  testWidgets('a list our own limiter refused names the wait, not Strava',
+      (tester) async {
+    final l = await _l10n();
+    final api = _FakeApi(const StravaClubLinkFailure(
+        StravaClubLinkError.tooManyRequests,
+        retryAfterS: 450));
+    await _pump(tester, api);
+
+    expect(
+        find.text(
+            'Too many tries in a short time. Try again in about 8 minutes.'),
+        findsOneWidget);
+    expect(find.text(l.stravaClubsLoadError), findsNothing);
+    expect(find.text(l.errorStateRetry), findsOneWidget);
+  });
+
+  test('our own limit names the wait and never Strava, in every locale', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = lookupAppLocalizations(locale);
+      for (final s in [450, null]) {
+        final line = stravaClubsLoadErrorMessage(
+            l,
+            StravaClubLinkFailure(StravaClubLinkError.tooManyRequests,
+                retryAfterS: s));
+        expect(line, contains(stravaWaitText(l, s)), reason: '$locale');
+        expect(line.toLowerCase(), isNot(contains('strava')),
+            reason: '$locale');
+      }
+    }
   });
 
   testWidgets('a dead grant asks the runner to reconnect', (tester) async {

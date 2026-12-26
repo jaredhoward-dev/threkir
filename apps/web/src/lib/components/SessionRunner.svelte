@@ -191,7 +191,7 @@
 	// Spoken once per phase change by the always-mounted status region; the
 	// countdown itself is a silent role="timer" (decisions § 736).
 	// A movement with repeats also says each hold and rest with its repeat.
-	const phaseStatus = $derived(sessionPhaseStatus(m, current, shownPhase));
+	const phaseStatus = $derived(sessionPhaseStatus(m, current, steps[currentIndex + 1] ?? null, shownPhase));
 	const progress = $derived(
 		sessionProgress(outline, steps, pacing.outcomes, summary === null ? currentIndex : null)
 	);

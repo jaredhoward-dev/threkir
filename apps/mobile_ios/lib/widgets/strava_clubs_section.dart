@@ -5,14 +5,17 @@ import 'package:ui_kit/ui_kit.dart' show IdentityAvatar, ListCard;
 
 import '../l10n/gen/app_localizations.dart';
 import '../settings_destination.dart';
+import '../strava_wait_message.dart';
 import '../undo_queue.dart';
+import 'option_dialog.dart';
 import 'top_banner.dart';
 import 'undo_bar.dart';
 
 /// The sentence for each link refusal, shared by the section and the
 /// new-club form's link-after-create.
 String stravaClubLinkErrorMessage(
-    AppLocalizations l10n, StravaClubLinkError reason) {
+    AppLocalizations l10n, StravaClubLinkError reason,
+    {int? retryAfterS}) {
   switch (reason) {
     case StravaClubLinkError.stravaAdminRequired:
       return l10n.stravaClubsErrAdminRequired;
@@ -20,11 +23,31 @@ String stravaClubLinkErrorMessage(
       return l10n.stravaClubsErrAlreadyLinked;
     case StravaClubLinkError.notClubAdmin:
       return l10n.stravaClubsErrNotClubAdmin;
+    case StravaClubLinkError.notConfigured:
+      return l10n.integrationsStravaErrNotConfigured;
     case StravaClubLinkError.reconnect:
       return l10n.stravaClubsErrReconnect;
+    case StravaClubLinkError.unavailable:
+      return l10n.integrationsStravaErrUnavailable;
+    case StravaClubLinkError.rateLimited:
+      return l10n.stravaClubsErrRateLimited(stravaWaitText(l10n, retryAfterS));
+    case StravaClubLinkError.tooManyRequests:
+      return l10n
+          .stravaClubsErrTooManyRequests(stravaWaitText(l10n, retryAfterS));
     case StravaClubLinkError.generic:
       return l10n.stravaClubsErrGeneric;
   }
+}
+
+/// The sentence for a list that did not load: the refusal's own words when the
+/// function named one, otherwise the plain load failure.
+String stravaClubsLoadErrorMessage(
+    AppLocalizations l10n, StravaClubLinkFailure? failure) {
+  if (failure == null || failure.reason == StravaClubLinkError.generic) {
+    return l10n.stravaClubsLoadError;
+  }
+  return stravaClubLinkErrorMessage(l10n, failure.reason,
+      retryAfterS: failure.retryAfterS);
 }
 
 enum StravaClubsPhase { loading, error, done }
@@ -39,6 +62,7 @@ class StravaClubsController extends ChangeNotifier {
   final ApiClient api;
   StravaClubsPhase phase = StravaClubsPhase.loading;
   StravaClubsResult? result;
+  StravaClubLinkFailure? loadFailure;
   bool busy = false;
   bool _disposed = false;
 
@@ -52,6 +76,7 @@ class StravaClubsController extends ChangeNotifier {
       phase = StravaClubsPhase.done;
     } catch (e) {
       debugPrint('strava clubs: load failed: ${safeErrorLabel(e)}');
+      loadFailure = e is StravaClubLinkFailure ? e : null;
       phase = StravaClubsPhase.error;
     }
     _notify();
@@ -150,9 +175,9 @@ class _StravaClubsSectionState extends State<StravaClubsSection> {
     final l10n = AppLocalizations.of(context);
     final target = await showDialog<ClubRow>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.stravaClubsPickClubLabel),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: l10n.stravaClubsPickClubLabel,
+        options: [
           for (final c in widget.adminClubs)
             SimpleDialogOption(
               onPressed: () => Navigator.of(ctx).pop(c),
@@ -180,7 +205,11 @@ class _StravaClubsSectionState extends State<StravaClubsSection> {
           ? e.reason
           : StravaClubLinkError.generic;
       if (mounted) {
-        showTopBanner(context, stravaClubLinkErrorMessage(l10n, reason));
+        showTopBanner(
+          context,
+          stravaClubLinkErrorMessage(l10n, reason,
+              retryAfterS: e is StravaClubLinkFailure ? e.retryAfterS : null),
+        );
       }
     } finally {
       _c.setBusy(false);
@@ -221,7 +250,8 @@ class _StravaClubsSectionState extends State<StravaClubsSection> {
     final List<Widget> body;
     if (phase == StravaClubsPhase.error) {
       body = [
-        Text(l10n.stravaClubsLoadError, style: _note(theme)),
+        Text(stravaClubsLoadErrorMessage(l10n, _c.loadFailure),
+            style: _note(theme)),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(

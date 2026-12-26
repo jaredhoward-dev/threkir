@@ -10,7 +10,7 @@ import { DbError } from '../core/supabase_error';
 import { buildBackupZip } from './backup_writer';
 import { isBackupFromAnotherAccount, parseBackupArchive } from './backup_reader';
 import { restoredCopyId } from './copy_id';
-import { restoreOrchestrate, type RestoreBackend } from './restore_orchestrator';
+import { restoreOrchestrate, RUN_FILL_COLUMNS, type RestoreBackend, type RunFill } from './restore_orchestrator';
 
 const ALICE = '00000000-0000-4000-8000-00000000000a';
 const BEN = '00000000-0000-4000-8000-00000000000b';
@@ -20,6 +20,7 @@ const WORKOUT = '44444444-4444-4444-8444-000000000001';
 const FOOD = '66666666-6666-4666-8666-000000000001';
 
 class Database {
+	trash = new Set<string>();
 	runs = new Map<string, JsonObject>();
 	routes = new Map<string, JsonObject>();
 	gym = new Map<string, JsonObject>();
@@ -37,6 +38,17 @@ class Database {
 		return [...table.values()].filter((r) => r.user_id === uid);
 	}
 
+	private refuseDeadLinks(row: JsonObject | RunFill) {
+		for (const link of ['route_id', 'race_listing_id']) {
+			if ((row as JsonObject)[link] && !(link === 'route_id' && this.routes.has((row as JsonObject)[link] as string))) {
+				throw new DbError(
+					`insert or update on table "runs" violates foreign key constraint "runs_${link}_fkey"`,
+					'23503'
+				);
+			}
+		}
+	}
+
 	as(uid: string, consented = true): RestoreBackend {
 		const ids = (t: Map<string, JsonObject>) => new Set(this.owned(t, uid).map((r) => r.id as string));
 		return {
@@ -49,11 +61,16 @@ class Database {
 			async removeRunFiles() {},
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
-				trashedRunIds: new Set<string>(),
+				trashedRunIds: this.trash,
 				runIdByExternalId: new Map(
 					this.owned(this.runs, uid)
 						.filter((r) => typeof r.external_id === 'string')
 						.map((r) => [r.external_id as string, r.id as string])
+				),
+				filledByRunId: new Map(
+					this.owned(this.runs, uid).map(
+						(r) => [r.id as string, new Set(RUN_FILL_COLUMNS.filter((key) => r[key]))] as const
+					)
 				),
 				restoredAtByRunId: new Map(
 					this.owned(this.runs, uid).flatMap((r) => {
@@ -71,19 +88,18 @@ class Database {
 			}),
 			upsertRoute: async (row) => this.put(this.routes, row, uid),
 			upsertRun: async (row) => {
-				for (const link of ['route_id', 'race_listing_id']) {
-					if (row[link] && !(link === 'route_id' && this.routes.has(row[link] as string))) {
-						throw new DbError(
-							`insert or update on table "runs" violates foreign key constraint "runs_${link}_fkey"`,
-							'23503'
-						);
-					}
-				}
+				this.refuseDeadLinks(row);
 				const clash = this.owned(this.runs, uid).find(
 					(r) => r.external_id && r.external_id === row.external_id && r.id !== row.id
 				);
 				if (clash) throw new DbError('duplicate key value', '23505');
 				this.put(this.runs, row, uid);
+				return true;
+			},
+			fillRun: async (id, fill) => {
+				if (this.runs.get(id)?.user_id !== uid) return false;
+				this.refuseDeadLinks(fill);
+				this.put(this.runs, { ...fill, id }, uid);
 				return true;
 			},
 			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),
@@ -188,6 +204,150 @@ test('into another account while the first still exists, the rows land as copies
 	assert.equal(db.sets.size, 4);
 	assert.equal(db.owned(db.food, BEN).length, 1);
 	assert.equal(db.runs.get(run(1))!.user_id, ALICE, 'the original is untouched');
+});
+
+test('a run a CSV brought back first takes its map from the backup', async () => {
+	for (const uid of [ALICE, BEN]) {
+		const db = new Database();
+		const copy = await restoredCopyId(uid, run(1));
+		db.runs.set(copy, {
+			id: copy,
+			user_id: uid,
+			external_id: 'csv:2026-06-01T06:00:00Z-1000-600',
+			started_at: '2026-06-01T06:00:00Z',
+			distance_m: 1000
+		});
+		const result = await restoreInto(db, uid, await backupOf());
+		assert.deepEqual(result.warnings, []);
+		assert.equal(result.runsImported, 3);
+		assert.equal(db.owned(db.runs, uid).length, 3);
+		assert.equal(db.runs.get(copy)!.track_url, `${uid}/${copy}.json.gz`);
+	}
+});
+
+test('a copy edited since keeps every edit and only gains what it lacks', async () => {
+	for (const uid of [ALICE, BEN]) {
+		const db = new Database();
+		const file = await backupOf();
+		const copy = await restoredCopyId(uid, run(1));
+		const edited = {
+			id: copy,
+			user_id: uid,
+			external_id: 'csv:2026-06-01T06:00:00Z-1000-600',
+			started_at: '2026-06-01T06:00:00Z',
+			distance_m: 1200,
+			duration_s: 700,
+			activity_type: 'walk',
+			is_dnf: true,
+			is_public: false,
+			metadata: { title: 'My own title', notes: 'Windy', imported_from: 'csv' }
+		};
+		db.runs.set(copy, edited);
+		const first = await restoreInto(db, uid, file);
+		const { track_url, route_id, ...rest } = db.runs.get(copy)!;
+		assert.deepEqual(rest, edited);
+		assert.equal(track_url, `${uid}/${copy}.json.gz`);
+		assert.ok(db.routes.has(route_id as string));
+		assert.equal(first.runsImported, 3);
+		assert.equal(first.runsAlreadyHere, 0);
+
+		const before = structuredClone(db.runs.get(copy));
+		const again = await restoreInto(db, uid, file);
+		assert.deepEqual(db.runs.get(copy), before);
+		assert.equal(again.runsAlreadyHere, uid === BEN ? 3 : 1);
+		assert.deepEqual(again.warnings, []);
+	}
+});
+
+test('a copy with a map, a heart-rate file and links keeps its own', async () => {
+	const db = new Database();
+	const mine = new Uint8Array([9]);
+	for (const n of [1, 2]) {
+		const copy = await restoredCopyId(ALICE, run(n));
+		db.runs.set(copy, {
+			id: copy,
+			user_id: ALICE,
+			started_at: `2026-06-0${n}T06:00:00Z`,
+			distance_m: 1000,
+			track_url: `${ALICE}/${copy}.json.gz`,
+			hr_series_url: `${ALICE}/${copy}.hr.json.gz`,
+			route_id: 'my-route'
+		});
+		db.files.set(`${ALICE}/${copy}.json.gz`, mine);
+		db.files.set(`${ALICE}/${copy}.hr.json.gz`, mine);
+	}
+	const before = structuredClone(db.runs);
+	const result = await restoreInto(db, ALICE, await backupOf());
+	for (const [id, row] of before) assert.deepEqual(db.runs.get(id), row);
+	assert.ok([...db.files.values()].every((bytes) => bytes === mine));
+	assert.equal(result.runsAlreadyHere, 2);
+	assert.equal(result.tracksUploaded, 0);
+});
+
+test('a copy gains a heart-rate file only with consent', async () => {
+	for (const consented of [true, false]) {
+		const db = new Database();
+		const copy = await restoredCopyId(ALICE, run(2));
+		db.runs.set(copy, { id: copy, user_id: ALICE, started_at: '2026-06-02T06:00:00Z', distance_m: 1000 });
+		const result = await restoreInto(db, ALICE, await backupOf(), consented);
+		assert.equal('hr_series_url' in db.runs.get(copy)!, consented);
+		assert.equal(result.runsAlreadyHere, consented ? 0 : 1);
+	}
+});
+
+test('a copy whose race is gone gains nothing and is not refused', async () => {
+	const db = new Database();
+	const copy = await restoredCopyId(ALICE, run(3));
+	db.runs.set(copy, { id: copy, user_id: ALICE, external_id: 'strava:3' });
+	const result = await restoreInto(db, ALICE, await backupOf());
+	assert.deepEqual(result.warnings, []);
+	assert.equal(result.runsAlreadyHere, 1);
+	assert.deepEqual(db.runs.get(copy), { id: copy, user_id: ALICE, external_id: 'strava:3' });
+});
+
+test('a route only another account holds is never linked', async () => {
+	const db = new Database();
+	const file = await backupOf();
+	await restoreInto(db, ALICE, file);
+	const archive = { ...(await parseBackupArchive(file)), routes: [] };
+	const restore = () => restoreOrchestrate(archive, BEN, db.as(BEN, true));
+	const copy = await restoredCopyId(BEN, run(1));
+	for (const held of [true, false]) {
+		db.runs.delete(copy);
+		if (held) {
+			db.runs.set(copy, { id: copy, user_id: BEN, started_at: '2026-06-01T06:00:00Z', distance_m: 1000 });
+		}
+		const result = await restore();
+		assert.deepEqual(result.warnings, []);
+		assert.ok(db.runs.get(copy)!.track_url);
+		assert.equal(db.runs.get(copy)!.route_id, undefined);
+	}
+	const mine = await restoredCopyId(BEN, ROUTE);
+	db.routes.set(mine, { id: mine, user_id: BEN });
+	await restore();
+	assert.equal(db.runs.get(copy)!.route_id, mine);
+});
+
+test('when Recently deleted cannot be read, nothing is restored', async () => {
+	const db = new Database();
+	const backend = db.as(ALICE, true);
+	backend.fetchOwned = async () => {
+		throw new Error('offline');
+	};
+	await assert.rejects(restoreOrchestrate(await parseBackupArchive(await backupOf()), ALICE, backend));
+	assert.equal(db.runs.size + db.routes.size + db.files.size, 0);
+});
+
+test('a copy in Recently deleted is left there, not added under the first id', async () => {
+	for (const uid of [ALICE, BEN]) {
+		const db = new Database();
+		db.trash.add(await restoredCopyId(uid, run(1)));
+		const result = await restoreInto(db, uid, await backupOf());
+		assert.equal(result.runsInTrash, 1);
+		assert.equal(result.runsImported, 2);
+		assert.equal(db.owned(db.runs, uid).length, 2);
+		assert.equal(db.files.size, 1, 'only the heart-rate file of the second run');
+	}
 });
 
 test('restoring the same file twice adds nothing the second time', async () => {

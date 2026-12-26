@@ -118,6 +118,23 @@ void main() {
     expect(stravaClubLinkError(null), StravaClubLinkError.generic);
   });
 
+  test('Strava being down or busy is told apart from a refused link', () {
+    expect(stravaClubLinkError('strava_unavailable'),
+        StravaClubLinkError.unavailable);
+    expect(stravaClubLinkError('strava_rate_limited'),
+        StravaClubLinkError.rateLimited);
+  });
+
+  test('our own hourly limit is told apart from a Strava throttle', () {
+    expect(stravaClubLinkError('rate_limit_exceeded'),
+        StravaClubLinkError.tooManyRequests);
+  });
+
+  test('unset server credentials are named, not read as a refused link', () {
+    expect(stravaClubLinkError('strava_not_configured'),
+        StravaClubLinkError.notConfigured);
+  });
+
   test('a whole-number double reads as the id web would read, a fraction does not',
       () {
     final r = parseStravaClubsResult({

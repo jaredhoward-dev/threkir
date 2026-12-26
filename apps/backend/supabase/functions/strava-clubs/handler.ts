@@ -30,6 +30,8 @@
 
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { UPSTREAM_TIMEOUT_MS } from '../_shared/upstream_deadline.ts';
+import type { StravaClient } from '../_shared/strava_client.ts';
+import { secondsUntil, stravaLimitResetsAt } from '../_shared/strava_rate_limit.ts';
 import type { StravaRefreshFailureReason } from '../_shared/strava.ts';
 import { accessTokenForSync } from '../strava-import/sync_token.ts';
 
@@ -92,6 +94,8 @@ export interface StravaClubsDeps {
 		refreshToken: string,
 		onPermanentFailure: (reason: StravaRefreshFailureReason) => Promise<void>,
 	): Promise<string | null>;
+	/// This deployment's Strava credentials, or null when they are unset.
+	stravaClient(): StravaClient | null;
 	/// The Threkir clubs linked to these Strava ids that the CALLER can see.
 	linkedClubs(stravaClubIds: number[]): Promise<Array<LinkedClub & { strava_club_id: number }>>;
 	setLink(userId: string, clubId: string, stravaClubId: number): Promise<LinkOutcome>;
@@ -153,7 +157,8 @@ type TokenResult =
 	| { kind: 'ok'; accessToken: string }
 	| { kind: 'not_connected' }
 	| { kind: 'reconnect_required' }
-	| { kind: 'unavailable' };
+	| { kind: 'unavailable' }
+	| { kind: 'not_configured' };
 
 async function accessTokenFor(deps: StravaClubsDeps, userId: string): Promise<TokenResult> {
 	const tokens = await deps.getTokens(userId);
@@ -161,6 +166,7 @@ async function accessTokenFor(deps: StravaClubsDeps, userId: string): Promise<To
 	const token = await accessTokenForSync(
 		tokens,
 		(refreshToken, onPermanentFailure) => deps.refreshToken(userId, refreshToken, onPermanentFailure),
+		deps.stravaClient(),
 		deps.now(),
 	);
 	return token.kind === 'reconnect' ? { kind: 'reconnect_required' } : token;
@@ -170,7 +176,7 @@ type StravaGet =
 	| { kind: 'ok'; body: unknown }
 	| { kind: 'unauthorized' }
 	| { kind: 'not_found' }
-	| { kind: 'rate_limited' }
+	| { kind: 'rate_limited'; retryAfterS: number | null }
 	| { kind: 'unavailable' };
 
 async function stravaGet(deps: StravaClubsDeps, url: string, accessToken: string, signal: AbortSignal): Promise<StravaGet> {
@@ -182,7 +188,10 @@ async function stravaGet(deps: StravaClubsDeps, url: string, accessToken: string
 	}
 	if (resp.status === 401) return { kind: 'unauthorized' };
 	if (resp.status === 403 || resp.status === 404) return { kind: 'not_found' };
-	if (resp.status === 429) return { kind: 'rate_limited' };
+	if (resp.status === 429) {
+		const now = deps.now();
+		return { kind: 'rate_limited', retryAfterS: secondsUntil(stravaLimitResetsAt(resp.headers, now), now) };
+	}
 	if (!resp.ok) return { kind: 'unavailable' };
 	try {
 		return { kind: 'ok', body: await resp.json() };
@@ -191,15 +200,25 @@ async function stravaGet(deps: StravaClubsDeps, url: string, accessToken: string
 	}
 }
 
-function upstreamFailure(kind: 'rate_limited' | 'unavailable'): Response {
-	return kind === 'rate_limited'
-		? json({ error: 'strava_rate_limited' }, 503)
-		: json({ error: 'strava_unavailable' }, 502);
+type UpstreamFailure =
+	| { kind: 'rate_limited'; retryAfterS: number | null }
+	| { kind: 'unavailable' }
+	| { kind: 'not_configured' };
+
+function upstreamFailure(failure: UpstreamFailure): Response {
+	switch (failure.kind) {
+		case 'rate_limited':
+			return json({ error: 'strava_rate_limited', retry_after_s: failure.retryAfterS }, 503);
+		case 'unavailable':
+			return json({ error: 'strava_unavailable' }, 503);
+		case 'not_configured':
+			return json({ error: 'strava_not_configured' }, 503);
+	}
 }
 
 async function handleList(deps: StravaClubsDeps, userId: string): Promise<Response> {
 	const token = await accessTokenFor(deps, userId);
-	if (token.kind === 'unavailable') return upstreamFailure('unavailable');
+	if (token.kind === 'unavailable' || token.kind === 'not_configured') return upstreamFailure(token);
 	if (token.kind !== 'ok') return json({ status: token.kind });
 
 	const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
@@ -213,9 +232,9 @@ async function handleList(deps: StravaClubsDeps, userId: string): Promise<Respon
 			signal,
 		);
 		if (got.kind === 'unauthorized') return json({ status: 'reconnect_required' });
-		if (got.kind === 'not_found') return upstreamFailure('unavailable');
-		if (got.kind !== 'ok') return upstreamFailure(got.kind);
-		if (!Array.isArray(got.body)) return upstreamFailure('unavailable');
+		if (got.kind === 'not_found') return upstreamFailure({ kind: 'unavailable' });
+		if (got.kind !== 'ok') return upstreamFailure(got);
+		if (!Array.isArray(got.body)) return upstreamFailure({ kind: 'unavailable' });
 		for (const raw of got.body) {
 			const club = projectStravaClub(raw);
 			if (club && !seen.has(club.strava_club_id)) {
@@ -243,7 +262,7 @@ async function handleLink(deps: StravaClubsDeps, userId: string, clubId: string,
 	if (token.kind === 'reconnect_required') {
 		return json({ error: 'refresh_failed', reconnect_required: true }, 401);
 	}
-	if (token.kind === 'unavailable') return upstreamFailure('unavailable');
+	if (token.kind === 'unavailable' || token.kind === 'not_configured') return upstreamFailure(token);
 
 	const got = await stravaGet(
 		deps,
@@ -252,7 +271,7 @@ async function handleLink(deps: StravaClubsDeps, userId: string, clubId: string,
 		AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
 	);
 	if (got.kind === 'unauthorized') return json({ error: 'refresh_failed', reconnect_required: true }, 401);
-	if (got.kind === 'rate_limited' || got.kind === 'unavailable') return upstreamFailure(got.kind);
+	if (got.kind === 'rate_limited' || got.kind === 'unavailable') return upstreamFailure(got);
 	if (got.kind === 'not_found' || !stravaSaysAdmin(got.body)) {
 		return json({ error: 'strava_admin_required' }, 403);
 	}

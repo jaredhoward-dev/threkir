@@ -5,6 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { formatDistance, formatElevation } from '#lib/format/units.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
@@ -44,6 +45,8 @@
 	} from '#lib/parks/park_course_distance.ts';
 	import { fmtCourseDistance } from '#lib/parks/course_distance_format.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
+	import { readClosureNote } from '#lib/parks/closure_note.ts';
 	import ParkCoursesMap from '#lib/components/parks/ParkCoursesMap.svelte';
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
@@ -142,6 +145,7 @@
 	const shownUrl = () => page.shallow?.url ?? page.url;
 	const selectedSlug = $derived(selectedCourseSlug(shownUrl().search, courses.map((c) => c.slug)));
 	const selected = $derived(sorted.find((c) => c.slug === selectedSlug) ?? null);
+	const selectedClosure = $derived(readClosureNote(selected?.status_note));
 	const selectedEnds = $derived.by(() => {
 		if (!selected) return null;
 		// This map draws pins at the ends of the line, never the boxes, so the
@@ -363,7 +367,11 @@
 	{:else if loadFailed}
 		<EmptyState icon="error" tone="danger" title={m('parks.loadFailed')} role="alert" data-testid="park-load-error">
 			{#snippet actions()}
-				<button type="button" class="btn btn-outline" onclick={load}>{m('parks.retry')}</button>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(load, ['[data-testid="park-load-error"] button', '#main-content h1', '#main-content .empty-state-title'])}
+				>{m('parks.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	{:else if !park}
@@ -470,7 +478,8 @@
 							</div>
 							{#if closed}
 								<p class="preview-closed" data-testid="park-course-preview-closed">
-									{selected.status_note?.trim() || m('parks.closedBanner')}
+									{selectedClosure.text || m('parks.closedBanner')}
+									{#if selectedClosure.source}<ClosureSourceLink source={selectedClosure.source} />{/if}
 								</p>
 							{/if}
 							<dl class="preview-facts">
@@ -614,7 +623,7 @@
 					{#if recordsFailed}
 						<p class="records-failed" role="status" data-testid="park-records-failed">
 							{m('races.anyTimeFastestFailed')}
-							<button type="button" class="btn btn-outline btn-sm" onclick={() => void loadRecords()} data-testid="park-records-retry">
+							<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadRecords, ['[data-testid="park-records-retry"]', '#park-courses-title'])} data-testid="park-records-retry">
 								{m('parks.retry')}
 							</button>
 						</p>
@@ -622,7 +631,11 @@
 					{#if monthRunnersFailed}
 						<p class="records-failed" role="status" data-testid="park-month-runners-failed">
 							{m('parks.monthRunnersFailed')}
-							<button type="button" class="btn btn-outline btn-sm" onclick={() => park && void loadMonthRunners(park.id)}>
+							<button
+								type="button"
+								class="btn btn-outline btn-sm"
+								onclick={handsFocus(() => park && loadMonthRunners(park.id), ['[data-testid="park-month-runners-failed"] button', '#park-courses-title'])}
+							>
 								{m('parks.retry')}
 							</button>
 						</p>

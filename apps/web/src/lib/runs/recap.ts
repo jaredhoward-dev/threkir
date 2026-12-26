@@ -89,9 +89,10 @@ export interface RecapBadge {
 export interface RecapExtras {
 	/** run_photos attached to the year's runs. */
 	photoCount?: number;
-	/** personal_records rows achieved during the year (the app's
+	/** On a year, personal_records rows achieved during it (the app's
 	 * achievement primitive — segment KOM "crowns" need a global
-	 * leaderboard aggregation and are intentionally not counted here). */
+	 * leaderboard aggregation and are intentionally not counted here). On a
+	 * month, `recordsSetBetween`: beaten since or not. */
 	personalRecordCount?: number;
 	/** Distinct park courses completed in the period (`recapParkSummary`). */
 	parkCourseCount?: number;
@@ -103,6 +104,11 @@ export interface YearInRunningRecap {
 	year: number;
 	/** Present only on a monthly recap (1-based). Absent on the annual card. */
 	month?: number;
+	/** Set on every monthly recap built since its photo and record counts
+	 * became the month's own. A month snapshot without it was published by an
+	 * older client, whose counts are the whole year's or a zero nobody read
+	 * (decisions § 3372), so `recapCountsShown` keeps them off the page. */
+	countsPeriod?: 'month';
 	runCount: number;
 	totalDistanceM: number;
 	totalDurationS: number;
@@ -122,6 +128,47 @@ export interface YearInRunningRecap {
 	parkCourseCount: number;
 	parkCount: number;
 	badges: RecapBadge[];
+}
+
+/** A best time at one distance: a `personal_records` row, or one from the
+ * `personal_record_improvements` log. */
+export interface RecapRecord {
+	distance: string;
+	best_time_s: number;
+	achieved_at: string;
+}
+
+/**
+ * How many distances the runner set a record at in `[from, before)`, whether or
+ * not they have beaten it since: `standing` alone forgets a record the day it
+ * falls. `log` is read back to its start, because an imported history is logged
+ * in the order it arrives, so a logged time counts only when no earlier run is
+ * known to have matched it. A logged time faster than the standing best belongs
+ * to a run corrected or discounted since, and is dropped.
+ */
+export function recordsSetBetween(
+	standing: readonly RecapRecord[],
+	log: readonly RecapRecord[],
+	from: Date,
+	before: Date,
+): number {
+	const best = new Map(standing.map((r) => [r.distance, r.best_time_s]));
+	const known = [
+		...standing,
+		...log.filter((r) => r.best_time_s >= (best.get(r.distance) ?? Infinity)),
+	].map((r) => ({ distance: r.distance, seconds: r.best_time_s, at: Date.parse(r.achieved_at) }));
+	const set = new Set<string>();
+	for (const r of known) {
+		if (r.at < from.getTime() || r.at >= before.getTime()) continue;
+		const matched = known.some((o) => o.distance === r.distance && o.at < r.at && o.seconds <= r.seconds);
+		if (!matched) set.add(r.distance);
+	}
+	return set.size;
+}
+
+/** Whether a recap's photo and record counts are its own period's. */
+export function recapCountsShown(recap: { month?: number; countsPeriod?: unknown }): boolean {
+	return recap.month == null || recap.countsPeriod === 'month';
 }
 
 /** Inputs the badge tiers read, gathered once during the build. */
@@ -576,6 +623,7 @@ export function buildMonthInRunningRecap(
 	return {
 		year,
 		month,
+		countsPeriod: 'month',
 		runCount: bucket.runCount,
 		totalDistanceM: bucket.distanceM,
 		totalDurationS: bucket.durationS,

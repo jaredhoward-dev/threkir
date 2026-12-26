@@ -15,6 +15,7 @@
 		deleteEvent,
 		fetchClubNames,
 		fetchEventById,
+		fetchEventClubRef,
 		fetchEventMeetPoint,
 		isOccurrenceCalledOff,
 		rsvpEvent,
@@ -29,6 +30,7 @@
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import type { EventWithMeta } from '#lib/types.ts';
 
 	// A runner's posted group run (issue #1623, decisions § 2982,
@@ -121,8 +123,12 @@
 					showToast(m(event.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'), 'error');
 				}
 			}
-			const fresh = await fetchEventById(event.id);
+			const fresh = await fetchEventById(eventId);
 			if (fresh) event = fresh;
+			// A blocked runner's RSVP is what kept the run readable (decisions
+			// § 3367). fetchEventById answers a failed read with null too, so the
+			// page goes only when a read that throws on failure finds no run.
+			else if ((await fetchEventClubRef(eventId).catch(() => undefined)) === null) event = null;
 		} catch (e) {
 			rsvpError = errorCopy(e, m, 'events/[id]: group run rsvp', 'clubEvent.rsvpFailed');
 		} finally {
@@ -166,7 +172,7 @@
 				<strong>{m('clubEvent.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('clubEvent.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="group-run-load-error"] button', '[data-testid="group-run-heading"]', '[data-testid="group-run-page"] .empty-state-title'])}>{m('clubEvent.retry')}</button>
 		</div>
 	{:else if !event}
 		<EmptyState icon="event_busy" title={m('clubEvent.notFoundTitle')} text={m('clubEvent.notFoundBody')}>
@@ -243,8 +249,8 @@
 						class:btn-primary={!going}
 						class:btn-secondary={going}
 						aria-pressed={going}
-						disabled={rsvpBusy}
-						onclick={toggleGoing}
+						aria-disabled={rsvpBusy}
+						onclick={handsFocus(toggleGoing, '[data-testid="group-run-page"] .empty-state-title')}
 						data-testid="group-run-going"
 					>
 						<span class="material-symbols" aria-hidden="true">{going ? 'check_circle' : 'directions_run'}</span>

@@ -10,6 +10,7 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import SessionPlanEditor from '#lib/components/SessionPlanEditor.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 
 	let plans = $state<SessionPlan[]>([]);
@@ -67,7 +68,7 @@
 				<strong>{t('session.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{t('session.run.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="sessions-load-error"] button', '#main-content h1'])}>{t('session.run.retry')}</button>
 		</div>
 	{:else if plans.length === 0}
 		<EmptyState

@@ -2,11 +2,18 @@
 	// Open modals, oldest first. Each listens on the window, so without this a
 	// key pressed in a confirm would also close the form it was asked from.
 	const openModals: symbol[] = [];
+
+	/// Whether a dialog is up, for a page-wide shortcut that must leave its keys
+	/// alone: a listener on the document runs before the dialog's own.
+	export function modalOpen(): boolean {
+		return openModals.length > 0;
+	}
 </script>
 
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocusBack, type FocusTarget } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		open: boolean;
@@ -24,6 +31,10 @@
 		/// range picker on /runs) where the page-dim feels heavier
 		/// than the action warrants.
 		dimBackdrop?: boolean;
+		/// Where focus goes on close when the control that opened the dialog
+		/// is gone or disabled (the dialog's own action removed it). Without
+		/// it, the heading nearest to where that control was (WCAG 2.4.3).
+		returnFocus?: FocusTarget;
 		children: Snippet;
 		/// Forwarded to the rendered dialog element so e2e specs
 		/// can target a specific modal on a page that hosts more
@@ -41,6 +52,7 @@
 		fullscreen = false,
 		bodyClass = '',
 		dimBackdrop = true,
+		returnFocus,
 		children,
 		'data-testid': testId,
 	}: Props = $props();
@@ -73,6 +85,7 @@
 		const self = Symbol();
 		openModals.push(self);
 		prevFocus = document.activeElement as HTMLElement | null;
+		const handBack = handsFocusBack();
 		const prevOverflow = document.body.style.overflow;
 		document.body.style.overflow = 'hidden';
 
@@ -142,7 +155,12 @@
 			openModals.splice(openModals.indexOf(self), 1);
 			window.removeEventListener('keydown', onKey);
 			document.body.style.overflow = prevOverflow;
-			if (prevFocus && document.body.contains(prevFocus)) prevFocus.focus();
+			const opener = prevFocus;
+			if (opener && document.body.contains(opener)) opener.focus();
+			// The action that closed the dialog may take the opener away in
+			// the same update, so where to go is read once the page settles.
+			const target = returnFocus;
+			void tick().then(() => handBack(target));
 		};
 	});
 </script>

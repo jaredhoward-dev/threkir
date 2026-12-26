@@ -32,14 +32,14 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Na solicitação, deixe **Precisa** selecionada e toque em **Durante o uso do app**.',
+						'Na solicitação, deixe **Exata** selecionada e toque em **Durante o uso do app**.',
 						'Na tela de corrida, toque na linha de aviso, que diz algo como **1 coisa limita esta corrida**. Abaixo de **Permitir localização o tempo todo**, toque em **Abrir configurações**.',
 						'Em **Permissões**, toque em **Localização**, escolha **Permitir o tempo todo** e depois volte ao app.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Se você pular esta etapa, a corrida é gravada normalmente enquanto o app estiver na tela. Com a tela desligada ou em outro app, o Android pode parar de enviar sua localização: o tempo continua correndo e nada do que já foi gravado se perde, mas a distância percorrida nesse período não é contada. Quando isso acontece, ao voltar aparece uma mensagem que começa com **O rastreamento pausou enquanto você esteve fora**, com um botão **Configurações**.',
+					text: 'Se você pular esta etapa, a corrida é gravada normalmente enquanto o app estiver na tela. Com a tela desligada ou em outro app, o Android pode parar de enviar sua localização: o tempo continua correndo e nada do que já foi gravado se perde, mas a distância percorrida nesse período não é contada. Quando isso acontece, ao voltar aparece uma mensagem que começa com **A distância fora da tela não contou, mas o tempo sim**, com um botão **Configurações**.',
 				},
 				{
 					type: 'note',
@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Se a localização estiver desativada ou bloqueada quando você iniciar uma corrida, a tela de corrida avisa, e o botão **Configurações** dela leva você ao lugar certo.',
+					text: 'Se a localização estiver desativada ou bloqueada, a tela de corrida avisa antes de você começar, e o botão **Ativar localização** ou **Abrir configurações** dela leva você ao lugar certo.',
 				},
 			],
 		},
@@ -146,7 +146,7 @@ export const translation: GuideTranslation = {
 		's1.b1.i0': '74eca884f8eb053b',
 		's1.b1.i1': '7610ed0394f050aa',
 		's1.b1.i2': 'cd926bc8428f270d',
-		's1.b2': 'f2cf69b07c8c645a',
+		's1.b2': 'd1b145047037e00b',
 		's1.b3': 'f535b840cbcf1b61',
 		's1.b4.i0': '4817bd426d21e0e7',
 		's1.b4.i1': 'd35c46ecb6f1579e',
@@ -167,7 +167,7 @@ export const translation: GuideTranslation = {
 		's4.b3.i0': '29ad09bb32235340',
 		's4.b3.i1': '54f8b50ec24d5250',
 		's4.b3.i2': '4bbab96422f563b9',
-		's4.b4': '20e869463ad7c51c',
+		's4.b4': '75acf02e75eefb79',
 		's5.heading': '11a805eb39c14582',
 		's5.b0.i0': 'e4acbdfc462c84a6',
 		's5.b0.i1': '1a49253f9adf5652',

@@ -1,7 +1,6 @@
 import 'dart:async' show unawaited;
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show MetadataKeys;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -172,12 +171,6 @@ Future<void> refreshGymCatalogue(
     debugPrint('gym catalogue fetch failed: $e');
   }
 }
-
-typedef _DraftOffer = ({
-  StoredGymWorkout draft,
-  StoredRoutine routine,
-  bool outdated,
-});
 
 /// Phase 4 multi-modal Gym (decisions §63). Workout list + PR badges + a
 /// log-workout composer, mirroring web `/gym`. Reads + writes route through
@@ -411,50 +404,21 @@ class _GymScreenState extends State<GymScreen>
     // already refreshed the list, so nothing more to do here.
   }
 
-  // The newest in-flight guided-session draft the resume card offers. One that
-  // carries its own steps resumes whatever happened to the routine. One saved
-  // by an older app needs the routine, and is `outdated` when the routine no
-  // longer lines up with the sets already logged. L4 auxiliary read: a
-  // malformed row or a broken routine store must degrade to "no card", never
-  // break the gym list.
-  _DraftOffer? _resumableDraft() {
+  // L4 auxiliary read: a malformed row or a broken routine store must degrade
+  // to "no card", never break the gym list.
+  GymDraftOffer? _resumableDraft() {
     try {
-      for (final w in widget.store.workouts) {
-        final meta = w.row['metadata'];
-        if (!hasGymSessionDraft(meta)) continue;
-        final rid = (meta as Map)[MetadataKeys.routineId];
-        if (rid is! String) continue;
-        final routine = _routineStoreReady ? _routineStore.byId(rid) : null;
-        if (gymDraftSteps(meta) != null) {
-          return (
-            draft: w,
-            routine: StoredRoutine(
-              row: {'id': rid, 'title': w.workout.title ?? routine?.title},
-              exercises: routine?.exercises ?? const [],
-              syncState: RoutineSyncState.synced,
-            ),
-            outdated: false,
-          );
-        }
-        if (routine == null) continue;
-        final fits = gymDraftFitsSteps(
-          meta,
-          loggedSets: w.sets,
-          stepKeys: [
-            for (final s in storedRoutineSteps(routine)) s.exerciseKey,
-          ],
-          changedSinceStart: gymRoutineChangedSince(
-              routine.row['last_modified_at'], w.row['started_at']),
-        );
-        return (draft: w, routine: routine, outdated: !fits);
-      }
+      return gymDraftOffer(
+        widget.store.workouts,
+        routineById: (id) => _routineStoreReady ? _routineStore.byId(id) : null,
+      );
     } catch (e) {
       debugPrint('gym_screen: draft scan failed: $e');
     }
     return null;
   }
 
-  Future<void> _resumeDraft(_DraftOffer d) async {
+  Future<void> _resumeDraft(GymDraftOffer d) async {
     final saved = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         settings: ScreenName.gymSession.settings,
@@ -676,7 +640,7 @@ class _GymScreenState extends State<GymScreen>
     );
   }
 
-  Widget _draftCard(_DraftOffer d, ThemeData theme, AppLocalizations l10n) {
+  Widget _draftCard(GymDraftOffer d, ThemeData theme, AppLocalizations l10n) {
     final title = d.routine.title.trim();
     final summary =
         '${title.isEmpty ? l10n.gymUntitled : title} · ${l10n.gymDraftSetCount(d.draft.sets.length)}';

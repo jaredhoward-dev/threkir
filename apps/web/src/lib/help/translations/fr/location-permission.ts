@@ -32,14 +32,14 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Dans la demande, laissez **Précise** sélectionné et touchez **Lorsque vous utilisez l\'appli**.',
+						'Dans la demande, laissez **Exacte** sélectionné et touchez **Lorsque vous utilisez l\'appli**.',
 						'Sur l\'écran de course, touchez la ligne d\'avertissement, qui indique par exemple **1 élément limite cette course**. Sous **Autoriser la localisation en permanence**, touchez **Ouvrir les réglages**.',
 						'Sous **Autorisations**, touchez **Position**, choisissez **Toujours autoriser**, puis revenez dans l\'app.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Si vous passez cette étape, la course s\'enregistre normalement tant que l\'app est à l\'écran. Écran éteint ou dans une autre app, Android peut cesser d\'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n\'est perdu, mais la distance parcourue pendant ce temps n\'est pas comptée. Dans ce cas, un message commençant par **Le suivi a été mis en pause pendant votre absence** s\'affiche à votre retour, avec un bouton **Réglages**.',
+					text: 'Si vous passez cette étape, la course s\'enregistre normalement tant que l\'app est à l\'écran. Écran éteint ou dans une autre app, Android peut cesser d\'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n\'est perdu, mais la distance parcourue pendant ce temps n\'est pas comptée. Dans ce cas, un message commençant par **La distance hors écran n\'a pas été comptée, mais le temps, si** s\'affiche à votre retour, avec un bouton **Réglages**.',
 				},
 				{
 					type: 'note',
@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si la localisation est désactivée ou bloquée quand vous lancez une course, l\'écran de course vous le signale et son bouton **Réglages** vous mène au bon endroit.',
+					text: 'Si la localisation est désactivée ou bloquée, l\'écran de course vous le signale avant le départ, et son bouton **Activer la localisation** ou **Ouvrir les réglages** vous mène au bon endroit.',
 				},
 			],
 		},
@@ -146,7 +146,7 @@ export const translation: GuideTranslation = {
 		's1.b1.i0': '74eca884f8eb053b',
 		's1.b1.i1': '7610ed0394f050aa',
 		's1.b1.i2': 'cd926bc8428f270d',
-		's1.b2': 'f2cf69b07c8c645a',
+		's1.b2': 'd1b145047037e00b',
 		's1.b3': 'f535b840cbcf1b61',
 		's1.b4.i0': '4817bd426d21e0e7',
 		's1.b4.i1': 'd35c46ecb6f1579e',
@@ -167,7 +167,7 @@ export const translation: GuideTranslation = {
 		's4.b3.i0': '29ad09bb32235340',
 		's4.b3.i1': '54f8b50ec24d5250',
 		's4.b3.i2': '4bbab96422f563b9',
-		's4.b4': '20e869463ad7c51c',
+		's4.b4': '75acf02e75eefb79',
 		's5.heading': '11a805eb39c14582',
 		's5.b0.i0': 'e4acbdfc462c84a6',
 		's5.b0.i1': '1a49253f9adf5652',

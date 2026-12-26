@@ -597,6 +597,24 @@ Issue #1455, decisions § 2635. Each note offers the fix that applies to it
   re-scores the run. Until it has, the note reads "being checked again"
   instead of offering the change, because a run on foot whose `ok` time does
   not count can only be a read from before the change.
+  While that note shows, both clients look for the re-score every 30 s, at
+  most 20 times (the pending line's cadence), and only in a visible tab or a
+  foreground app. `counts_on_boards` cannot say when it has run, because it
+  reads the live activity type and turns true with the save. What moves is
+  `global_segment_efforts.server_matched_at`, which every pass rewrites on the
+  efforts it times again (one it refuses is deleted). Run detail reads those
+  stamps when the dialog opens (`fetchRunEffortStamps`) and compares each later
+  read with them (`courseStampsChanged`); once they differ and
+  `run_park_courses_scored` answers true, it reads the times and the attempts
+  again and the note goes. A times read that fails is made again at the next
+  check (decisions § 3381). At the cap it reads them once anyway, which shows
+  what a reload would (decisions § 3369). A failed check says nothing either
+  way. A pass that read the old type cannot pass for the re-score:
+  `segment-match` hands `record_segment_match` the type its physics check
+  read, and names it again to the attempts and signal-quality writes that
+  follow. A pass whose type the run no longer has is refused and retried, and
+  `run_park_courses_scored` is false while the last pass's type is not the
+  run's (`20280623100000`, decisions § 3381).
 
 The manual, trainer, flagged and unclassified import notes offer no fix: the
 provenance is not the runner's to change.
@@ -608,7 +626,8 @@ against at least one catalogue segment, it also computes what the stored track
 says about its own signal (`segment-match/signal_quality.ts`, pure functions
 of the track and `runs.metadata`) and stores it through the service-role-only
 `record_run_signal_quality` in `private.run_signal_quality`, one row per run,
-replaced each pass, refused as `stale` when the bytes changed under the pass,
+replaced each pass, refused as `stale` when the bytes or the run's activity
+type changed under the pass (decisions § 3381),
 gone with the run (migration `20280111110000`). The findings, with detector
 version 1's thresholds:
 
@@ -771,7 +790,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   view. A no, a failed read and an answer not yet back all leave the run
   waiting: a failed read is unknown, logged, and never "scored" or "not
   scored" (L4). While the line is still pending the page asks again every
-  30 s, at most 20 times, the phone's cadence
+  30 s, at most 20 times and only in a visible tab (a return asks at once,
+  decisions § 3381), the phone's cadence
   (`COURSE_TIME_RECHECK_INTERVAL_MS`, `COURSE_TIME_RECHECK_CAP`; a unit test
   reads the Dart constants and fails when the two drift).
 - **Both reads, on both clients.** No line shows until the times read and the
@@ -783,8 +803,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `RunParkCourseAttempts` reads the server's answer, the times and the
   attempts again every 30 s
   (`kCourseTimeRecheckInterval`), at most 20 times (ten minutes), stopping
-  when the line is no longer pending and on dispose. An unclaimed time on
-  another course does not stop it (decisions § 3172). When a later read finds
+  when the line is no longer pending and on dispose. In the background it
+  reads nothing, and the return reads at once (decisions § 3381). An
+  unclaimed time on another course does not stop it (decisions § 3172). When a later read finds
   a changed list of times, an unclaimed one included, or an attempt, it tells
   run detail, which has the chips read again,
   so the time appears without reopening the screen. A failed re-read is
@@ -854,7 +875,12 @@ state the server answered, and reads the times again, so the time becomes a
 chip with its month and season places. A time the checks held on the way in
 (`under_review` or `excluded`) becomes a chip with no place, and the "off the
 board" card under it says so in the wording those states already have, with
-its Ask for a review. A refusal stays under the time (`role="alert"`): a
+its Ask for a review. A claim that went through is said in a toast (the
+polite live region), worded by `courseClaimAnnouncementKey` from the time as
+the reload left it: "on the board" only for a time that is `ok` and counts,
+"under review" for a held one, and otherwise "added, but not counted on the
+board"; focus moves from the button, which is gone, to the time's chip
+(decisions § 3342). A refusal stays under the time (`role="alert"`): a
 closed course says its board is taking no new times and keeps the button; a
 time that is no longer waiting (`P0002`, claimed in another tab) says to
 reload and drops the button; anything else says to try again. One claim runs
@@ -972,9 +998,10 @@ narrow column at 2x text. No new strings. It has two sources, in this order:
    A course the server did not time goes away.
 
 **Add to board** is live from the first moment. Pressed after the effort is
-known, it is run detail's claim, with the same answers: the line leaves and
-the banner says the time is on the board (or the under-review / excluded
-sentence); 55000 and any other failure show in the line in the error colour,
+known, it is run detail's claim, with the same answers: the times are read
+again, the line leaves and the banner says where the time stands (on the
+board, not counted because of the run, or the under-review / excluded
+sentence; `claimedCourseBanner`, decisions § 3381); 55000 and any other failure show in the line in the error colour,
 announced, and the button works again. After P0002 (the time is no longer
 the runner's to add, most often because it was added from run detail) the
 times are read again, as run detail does, and the line becomes that time's
@@ -1501,7 +1528,7 @@ course from the run* below).
   event rows and next-event card and the Run tab's upcoming-event card say
   "Runs <course>" as text (the upcoming card's read embeds the course in
   the RSVP join). The park and course screens list the next five group
-  runs on the phone too (`ParkCourseGroupRuns` over
+  runs, then Show N more, on the phone too (`ParkCourseGroupRuns` over
   `SocialService.fetchCourseGroupRuns`, the same read and filters as web;
   the pure part is the `course_group_runs` parity pair). The event screen
   lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
@@ -1590,34 +1617,49 @@ course from the run* below).
   locale, and "Hosted by <club>" or, for a posted run, "Posted by <host>"
   with the Unverified tag; the whole row is a link to the event's page
   (`/clubs/<slug>/events/<id>`, or `/events/<id>` for a posted run), so the
-  section adds no button. Soonest first, at most five
-  (`COURSE_GROUP_RUNS_SHOWN`), with no "see all" yet. No runs, or a failed
+  rows add no buttons. Soonest first, five at first
+  (`COURSE_GROUP_RUNS_SHOWN`); "Show N more" under the list reveals up to ten
+  at a time in place (`COURSE_GROUP_RUNS_PAGE`) from the read already made,
+  names the number it adds, and goes away with the last run, on web handing
+  focus to the first run it revealed (decisions § 3352). A read that met the
+  server's bound of 100 candidates or 100 courses ends the list with "There
+  may be more group runs than this list can show." No runs, or a failed
   read, shows no section at all.
   - *The read* (`apps/web/src/lib/parks/course_group_runs.ts`, shown by
-    `ParkCourseGroupRuns.svelte`) is a plain select on `events` under the
-    reader's own row security, filtered on `park_course_id`: a signed-out
-    reader gets public events of public clubs that are not hidden, a member
-    also their club's members-only events. No RPC or migration was added.
-    The candidates are a one-off not yet started or a series not past its
-    until-date, and a series is one row at its next occurrence not called
-    off (`nextLiveInstance` over `event_exceptions`), as the club Events tab
-    picks it. A one-off that has started is dropped.
-  - *Posted runs* follow the discovery rules in the client: they leave the
-    list while `clubless_group_runs_enabled()` is false, and a run whose
-    host the reader has blocked is left out. A failed flag or block read
-    hides posted runs. A host who has blocked the reader is not filtered
-    (the reader cannot read that row); that needs a server read and is open.
+    `ParkCourseGroupRuns.svelte`; on the phone
+    `SocialService.fetchCourseGroupRuns`) is the `park_course_group_runs`
+    RPC (migration `20280614100000`, decisions § 3339, replacing the plain
+    select of § 3028). It is SECURITY INVOKER, so which events a reader gets
+    is still the `events` and `clubs` policies' answer: a signed-out reader
+    gets public events of public clubs that are not hidden, a member also
+    their club's members-only events. It returns, for up to 100 courses, the
+    runs with an occurrence left that is not called off, soonest next
+    occurrence first, at most 100, so a series that has ended takes no place
+    and a new one-off is not behind old series (migration `20280616100000`,
+    decisions § 3365). A series with no timezone is placed by its UTC
+    expansion, and comes last if that has ended. A series is one row at its
+    next occurrence not called off (`nextLiveInstance` over
+    `event_exceptions`, read by the client), as the club Events tab picks
+    it. A one-off that has started is dropped.
+  - *Posted runs* follow the discovery rules on the server, in the
+    predicates `happening_near` and the other discovery reads use: a posted
+    run is left out while `private.clubless_group_runs_enabled()` is false,
+    and when the reader and its host are blocked either way
+    (`private.viewer_blocks`, so a host who blocked the reader hides the run
+    as well as the other way round; the reader could never read that row,
+    which is why the client's own filter was dropped rather than extended).
+    A club event is the club's listing and is not filtered by its author's
+    blocks. A signed-out reader holds no blocks and sees every posted run
+    while the flag is on. The run's own page follows the same rule, in the
+    `events` policy, except for a runner with an RSVP still ahead (decisions
+    § 3367, [clubless_group_runs.md](clubless_group_runs.md)).
   - The course's own status is not checked here: a course that closed after
     a run named it still lists the run, under the page's own closed notice.
   - Tests: `course_group_runs.test.ts`;
+    `apps/backend/supabase/tests/park_course_group_runs_test.sql`; on the
+    phone `course_group_runs_test.dart` and
+    `social_service_course_group_runs_test.dart`;
     `tests-e2e/parks/park-course-group-runs.spec.ts`.
-
-Still to build: the course picker in the phone event editor and in the
-posting form, the course on the Near you row, the Discover event search and
-the Explore Events layer (each needs its server read to carry the course),
-the event surfaces and the list on the phone's park and course screens, and
-the phone pre-selecting the course when a runner starts recording from the
-event.
 
 ## Where courses are surfaced
 
@@ -1991,8 +2033,10 @@ platforms:
 - **A park = map first.** The park's name once (the bar repeats it only after
   the heading scrolls away), region and agency, then a map with every course
   in its own colour (the categorical `--kind-*` / `ChartPalette.kinds` marks
-  keyed on the basemap, `parkCourseLineColour` on both platforms) and each
-  distinct start marked. On web the map is about two fifths of the screen and
+  keyed on the basemap, `parkCourseLineColour` on both platforms; all six
+  clear 3:1 on land, water and the no-key ground of their basemap, pinned in
+  `basemap_contrast.test.ts` and `live_run_map_tile_url_test.dart`,
+  decisions § 3343) and each distinct start marked. On web the map is about two fifths of the screen and
   the rest follows under it: "N courses", the hint, and roomy cards: a strip
   in the course's line colour, the **whole** name (wraps, never clamped),
   distance · climb · surface (unit-aware), laps / shape / difficulty / status
@@ -2942,11 +2986,21 @@ page check below.
   each flag again before its course, the order an admin's review takes them
   in, so a flag filed while the sweep runs is left as filed. The note is ours and never carries the alert's
   title or text ([park_closure_feeds.md](park_closure_feeds.md) § Needs
-  counsel or an agreement); it is English, as every closure note is, and the
-  address is shown as text, not yet as a link. An admin who reopens such a
-  course is not overruled: the same alert never closes it again.
-  `/admin/park-alerts/activity` lists these closures under the changes no
-  person made, with the alert as their source.
+  counsel or an agreement); it is English, as every closure note is. On the
+  web the course page and the park page's preview read the source back out of
+  the note (`parks/closure_note.ts`: a note ending "Source: <name>,
+  <address>" whose address is a plain http(s) one) and show it as a link,
+  "Source: National Park Service" with the label translated, opening in a new
+  tab with `rel="noopener noreferrer nofollow"`; any other note is shown
+  whole, as text (decisions § 3344). The course panel at `/admin/reports` does
+  the same for the course's note and for each note in its history (decisions
+  § 3350). The phone's course page does the same (`closure_note.dart`, the
+  Dart half of the pair, drawn by `ClosureNoteView`), opening the browser
+  (decisions § 3383). An admin who reopens such a course is not overruled: the same alert
+  never closes it again. `/admin/park-alerts/activity` lists these closures
+  under the changes no person made, with the alert as their source, and with
+  the flag off lists each flag stamped `close_ready_at` under *Would have
+  closed*.
 - **Review** at `/admin/park-alerts` (web, admins; linked from `/admin/reports`
   with the pending count): *Close course* closes it with the note the course
   page shows, through `admin_set_park_course_status` (logged in
@@ -3004,7 +3058,11 @@ page check below.
 - **What the jobs did** at `/admin/park-alerts/activity` (web, admins; linked
   from `/admin/park-alerts`), over 7, 30, 90 or 365 days: every status change
   with no actor, with its source (an alert, failing runs, a season), note and
-  alert link; the reopenings held back by the flag; and the alerts first seen
+  alert link (the address in a sweep closure's note is never printed, and is
+  the link only when the change is tied to no alert, decisions § 3361); the closures and the reopenings held back by their flags (each
+  would-be closure with its alert, its course and the trail the alert closes,
+  decisions § 3344), with a line saying whether each flag is on; and the
+  alerts first seen
   in the period by where they stand. *Unclear* is a waiting alert that names
   neither the course nor a trail it walks for certain (any `match` but `named`
   and `trail`). An alert counts once per course it may affect. Read whole

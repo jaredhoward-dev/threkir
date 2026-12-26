@@ -123,7 +123,7 @@ Deno.test('an athlete deauthorization is acted on before the activity-only filte
 Deno.test('the user-initiated Disconnect goes through the shared teardown', async () => {
 	const importSrc = await Deno.readTextFile(new URL('../strava-import/index.ts', import.meta.url));
 	assert(
-		importSrc.includes("disconnectStravaLocally(supabase, userId, 'user_initiated')"),
+		importSrc.includes("disconnectStravaLocally(supabase, userId, 'user_initiated', stravaDeauthOutcome)"),
 		'strava-import Disconnect must go through disconnectStravaLocally',
 	);
 	assert(

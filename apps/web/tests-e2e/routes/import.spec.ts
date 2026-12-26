@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { deleteRoute } from '../fixtures/simulate';
+import { stravaTcx } from '../fixtures/strava-archive';
 import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readCount, readRow } from '../fixtures/db-read';
@@ -446,6 +447,32 @@ test.describe('/routes — Import route modal', () => {
 		const afterCount = await routesCountForUser(USER_A.id);
 		expect(afterCount).toBe(beforeCount);
 	});
+
+	for (const [name, whole, tag] of [
+		['cut.gpx', MINIMAL_GPX, '<trkpt'],
+		['cut.tcx', stravaTcx(new Date('2030-01-01T00:00:00Z'), { gps: true }), '<Trackpoint>']
+	] as const) {
+		test(`${name}: a file cut off part-way is refused in words, not imported short`, async ({
+			page
+		}) => {
+			await page.goto('/routes');
+			await page.getByRole('button', { name: /Import/ }).first().click();
+			await expect(
+				page.locator('[aria-label="Route file drop zone"]')
+			).toBeVisible({ timeout: 5_000 });
+
+			await page.locator('input[type="file"]').setInputFiles({
+				name,
+				mimeType: 'application/xml',
+				buffer: Buffer.from(whole.slice(0, whole.lastIndexOf(tag)), 'utf-8')
+			});
+			await expect(page.locator('.error')).toContainText('This file is damaged or was cut off', {
+				timeout: 10_000
+			});
+			await expect(page.locator('.preview')).toHaveCount(0);
+			await expect(page.getByRole('button', { name: /^Save Route$/ })).toHaveCount(0);
+		});
+	}
 
 	test('hitting the 30/hour create_route cap on import surfaces the friendly "slow down" toast', async ({
 		page

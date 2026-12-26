@@ -16,6 +16,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_preferences_screen.dart';
+import '../lib/widgets/option_dialog.dart';
 import '../lib/settings_sync.dart';
 
 class _FakeSettingsService extends SettingsService {
@@ -100,9 +101,9 @@ Finder _hintNaming(String level) => find.descendant(
 Future<void> _pick(WidgetTester tester, String label) async {
   await tester.tap(find.byKey(_tileKey));
   await tester.pumpAndSettle();
-  expect(find.byType(SimpleDialog), findsOneWidget);
+  expect(find.byType(OptionDialog), findsOneWidget);
   await tester.tap(find.descendant(
-    of: find.byType(SimpleDialog),
+    of: find.byType(OptionDialog),
     matching: find.text(label),
   ));
   await tester.pumpAndSettle();
@@ -191,7 +192,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    expect(find.byType(SimpleDialog), findsNothing);
+    expect(find.byType(OptionDialog), findsNothing);
     expect(sync.levelWrites, isEmpty);
   });
 }

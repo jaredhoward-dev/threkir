@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/preferences.dart' show kMapStyles;
 import '../lib/widgets/live_run_map.dart';
+import '../lib/widgets/park_course_map.dart' show parkCourseLineColour;
 
 /// Unit tests for [resolveTileUrl] / [resolveBasemapIsDark] — the pure
 /// raster-tile resolvers behind every mobile map surface. Pins:
@@ -711,6 +712,34 @@ void main() {
               greaterThanOrEqualTo(_overlayFloor));
         }
       }
+    });
+  });
+
+  group('park course lines (decisions § 3343)', () {
+    const grounds = [
+      (true, _darkBasemapSample),
+      (false, _lightBasemapSample),
+      (false, Color(0xFFAAD3DF)),
+      (false, Color(0xFFDCDCDC)),
+    ];
+
+    test('every course line clears the floor on every ground it is drawn on',
+        () {
+      var graded = 0;
+      for (final (dark, ground) in grounds) {
+        for (var i = 0; i < 6; i++) {
+          graded++;
+          final line = parkCourseLineColour(i, darkBasemap: dark);
+          expect(_contrast(line, ground), greaterThanOrEqualTo(_overlayFloor),
+              reason: 'course line $i ($line) on $ground');
+        }
+      }
+      expect(graded, 24, reason: 'six lines on three light grounds and one dark');
+    });
+
+    test('the sixth line it replaced did not clear water', () {
+      expect(_contrast(const Color(0xFF7E7B8B), const Color(0xFFAAD3DF)),
+          lessThan(_overlayFloor));
     });
   });
 }

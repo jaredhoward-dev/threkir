@@ -227,7 +227,7 @@
 							type="button"
 							class="follow-btn"
 							class:following={person.viewer_follows}
-							disabled={rowBusy.has(person.id)}
+							aria-disabled={rowBusy.has(person.id)}
 							onclick={(e) => toggleFollow(person, e)}
 							aria-label={person.viewer_follows
 								? m('socialPeople.unfollowName', { name: person.display_name ?? m('socialPeople.runnerFallbackLower') })
@@ -287,7 +287,7 @@
 									type="button"
 									class="follow-btn"
 									class:following={person.viewer_follows}
-									disabled={rowBusy.has(person.id)}
+									aria-disabled={rowBusy.has(person.id)}
 									onclick={(e) => toggleFollow(person, e)}
 									aria-label={person.viewer_follows
 										? m('socialPeople.unfollowName', { name: person.display_name ?? m('socialPeople.runnerFallbackLower') })
@@ -404,7 +404,8 @@
 		background: transparent;
 		color: var(--color-primary);
 	}
-	.follow-btn:disabled {
+	.follow-btn:disabled,
+	.follow-btn[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: progress;
 	}

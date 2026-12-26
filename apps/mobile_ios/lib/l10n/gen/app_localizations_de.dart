@@ -581,6 +581,54 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importResultFilledMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fehlende Karten bei $count Läufen ergänzt',
+      one: 'Fehlende Karte bei 1 Lauf ergänzt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe sind ohne Karte da. Wähle dieselbe Datei noch einmal aus, um die Karten hinzuzufügen.',
+      one:
+          '1 Lauf ist ohne Karte da. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultFilledPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fehlende Fotos ergänzt',
+      one: '1 fehlendes Foto ergänzt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Bei $count Läufen fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.',
+      one:
+          'Bei 1 Lauf fehlen Fotos. Wähle dieselbe Datei noch einmal aus, um sie hinzuzufügen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3127,7 +3175,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'Die Aufzeichnung pausierte, während du weg warst — die Zeit lief weiter und nichts ging verloren, aber die Distanz außerhalb des Bildschirms wurde nicht gezählt. Stelle den Standort auf „Immer zulassen“, um im Hintergrund aufzuzeichnen.';
+      'Die Distanz im Hintergrund wurde nicht gezählt, die Zeit schon. Stelle den Standort auf „Immer zulassen“.';
 
   @override
   String get runPreciseLocationOff =>
@@ -3535,9 +3583,22 @@ class AppLocalizationsDe extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Bei $count Läufen konnte die GPS-Aufzeichnung nicht hochgeladen werden — der Rest wurde synchronisiert. Die fehlgeschlagenen Läufe werden im nächsten Zyklus erneut versucht.',
+          'Bei $count Läufen konnte die GPS-Aufzeichnung nicht hochgeladen werden. Es wird bei der nächsten Synchronisierung erneut versucht.',
       one:
-          'Bei $count Lauf konnte die GPS-Aufzeichnung nicht hochgeladen werden — der Rest wurde synchronisiert. Es wird im nächsten Zyklus erneut versucht.',
+          'Bei $count Lauf konnte die GPS-Aufzeichnung nicht hochgeladen werden. Es wird bei der nächsten Synchronisierung erneut versucht.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count importierte Läufe wurden nicht hochgeladen, weil die App nicht prüfen konnte, ob sie schon in deinem Konto sind. Es wird bei der nächsten Synchronisierung erneut versucht.',
+      one:
+          '$count importierter Lauf wurde nicht hochgeladen, weil die App nicht prüfen konnte, ob er schon in deinem Konto ist. Es wird bei der nächsten Synchronisierung erneut versucht.',
     );
     return '$_temp0';
   }
@@ -4631,7 +4692,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderSearchHint => 'Orte suchen…';
 
   @override
-  String get routeBuilderGenerateLoop => 'Schleife erzeugen';
+  String get routeBuilderGenerateLoop => 'Runde erzeugen';
 
   @override
   String get routeBuilderUndo => 'Rückgängig';
@@ -4732,7 +4793,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeBuilderLoopDialogBody =>
-      'Zieldistanz — wir bauen eine radiale Schleife um die aktuelle Kartenmitte.';
+      'Zieldistanz. Die Runde beginnt und endet in der Kartenmitte.';
 
   @override
   String get routeBuilderCancel => 'Abbrechen';
@@ -4747,7 +4808,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderNameLabel => 'Name';
 
   @override
-  String get routeBuilderNameHint => 'z. B. Flussschleife';
+  String get routeBuilderNameHint => 'z. B. Flussrunde';
 
   @override
   String get routeBuilderDescriptionLabel => 'Beschreibung (optional)';
@@ -6499,7 +6560,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get discoverNearLabel => 'In der Nähe';
 
   @override
-  String get discoverNearPlaceholder => 'In der Nähe eines Ortes…';
+  String get discoverNearPlaceholder => 'In der Nähe eines Ortes';
 
   @override
   String get discoverNearMe => 'In meiner Nähe';
@@ -9945,6 +10006,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingFieldOrder => 'Reihenfolge der Übungen';
 
   @override
+  String get waitingFieldTempo => 'Tempo';
+
+  @override
   String get waitingFieldFoodOrder => 'Reihenfolge der Lebensmittel';
 
   @override
@@ -10160,7 +10224,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit.';
+      'Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit. Beim Importieren kommen Datum, Distanz, Zeit, Titel, Art und Anstieg jedes Laufs zurück, aber keine Karten.';
 
   @override
   String get dataDownloadDownload => 'Herunterladen';
@@ -10446,7 +10510,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get integrationsStravaCsrfMismatch =>
-      'Strava-Anmeldung abgelehnt: CSRF-State stimmt nicht überein. Bitte erneut versuchen.';
+      'Die Strava-Anmeldung konnte nicht überprüft werden. Versuche, Strava erneut zu verbinden.';
 
   @override
   String integrationsStravaConnectFailed(String error) {
@@ -10474,6 +10538,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Strava akzeptiert diese Verbindung nicht mehr. Trenne Strava und verbinde es dann erneut.';
 
   @override
+  String get integrationsStravaErrUnavailable =>
+      'Strava war gerade nicht erreichbar. Deine Strava-Verbindung ist in Ordnung, du musst nichts neu verbinden. Versuche es in Kürze noch einmal.';
+
+  @override
   String get integrationsStravaConnected => 'Strava verbunden.';
 
   @override
@@ -10487,9 +10555,38 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String integrationsSyncPartialRateLimited(int imported, int skipped) {
-    return 'Strava begrenzt die Anfragen, daher wurde die Synchronisierung vorzeitig beendet. $imported neu, $skipped bereits vorhanden. Bitte in etwa 15 Minuten erneut versuchen.';
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  ) {
+    return 'Strava begrenzt die Anfragen, daher wurde die Synchronisierung vorzeitig beendet. $imported neu, $skipped bereits vorhanden. Bitte in $wait erneut versuchen.';
   }
+
+  @override
+  String integrationsStravaWaitMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Minuten',
+      one: '$n Minute',
+    );
+    return 'etwa $_temp0';
+  }
+
+  @override
+  String integrationsStravaWaitHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Stunden',
+      one: '$n Stunde',
+    );
+    return 'etwa $_temp0';
+  }
+
+  @override
+  String get integrationsStravaWaitUnknown => 'einer Weile';
 
   @override
   String integrationsSyncResultWithFailed(
@@ -10509,8 +10606,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
+    String wait,
   ) {
-    return 'Strava verbunden, aber Strava begrenzt die Anfragen, daher wurde der erste Import vorzeitig beendet. $imported importiert, $skipped bereits vorhanden. In etwa 15 Minuten erneut synchronisieren.';
+    return 'Strava verbunden, aber Strava begrenzt die Anfragen, daher wurde der erste Import vorzeitig beendet. $imported importiert, $skipped bereits vorhanden. In $wait erneut synchronisieren.';
   }
 
   @override
@@ -10538,6 +10636,20 @@ class AppLocalizationsDe extends AppLocalizations {
   String integrationsDisconnectFailed(Object error) {
     return 'Trennen fehlgeschlagen: $error';
   }
+
+  @override
+  String get integrationsStravaErrDisconnectUnfinished =>
+      'Strava ist hier noch verbunden. Versuche erneut, die Verbindung zu trennen.';
+
+  @override
+  String get integrationsStravaGrantTitle => 'Prüfe dein Strava-Konto';
+
+  @override
+  String get integrationsStravaGrantBody =>
+      'Strava ist hier getrennt und wird nicht mehr synchronisiert, aber Strava hat nicht bestätigt, dass unser Zugriff entfernt wurde. Threkir ist in deinem Strava-Konto möglicherweise noch aufgeführt. Um das zu ändern, öffne strava.com/settings/apps und widerrufe dort den Zugriff für Threkir.';
+
+  @override
+  String get integrationsStravaGrantOpen => 'Strava öffnen';
 
   @override
   String get integrationsParkrunFieldLabel => 'Athletennummer';
@@ -12547,11 +12659,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runPhotosAdd => 'Foto hinzufügen';
 
   @override
-  String get runPhotosCaptionPendingHint =>
-      'Bildunterschrift (optional, 280 Zeichen)';
-
-  @override
-  String get runPhotosCaptionHint => 'Bildunterschrift…';
+  String get photoCaptionLabel => 'Bildunterschrift (optional)';
 
   @override
   String get runPhotosCancel => 'Abbrechen';
@@ -12617,13 +12725,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routePhotosAdd => 'Foto hinzufügen';
 
   @override
-  String get routePhotosCaptionPendingHint =>
-      'Bildunterschrift (optional, 280 Zeichen)';
-
-  @override
-  String get routePhotosCaptionHint => 'Bildunterschrift…';
-
-  @override
   String get routePhotosCancel => 'Abbrechen';
 
   @override
@@ -12682,13 +12783,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get clubPhotosEmpty => 'Noch keine Fotos in diesem Club.';
-
-  @override
-  String get clubPhotosCaptionPendingHint =>
-      'Bildunterschrift (optional, 280 Zeichen)';
-
-  @override
-  String get clubPhotosCaptionHint => 'Bildunterschrift…';
 
   @override
   String get clubPhotosCancel => 'Abbrechen';
@@ -14738,7 +14832,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gymEditorTitlePlaceholder => 'z. B. Push-Tag';
 
   @override
-  String get gymEditorExercisePlaceholder => 'Übungsname';
+  String get gymEditorExerciseLabel => 'Übungsname';
+
+  @override
+  String get gymEditorExercisePlaceholder => 'z. B. Kniebeuge';
 
   @override
   String get gymEditorRemoveExercise => 'Übung entfernen';
@@ -15930,10 +16027,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionCancel => 'Abbrechen';
 
   @override
-  String get nutritionSaveAsMealTitle => 'Als Mahlzeitvorlage speichern';
+  String get nutritionSaveAsMealTitle => 'Als Mahlzeit speichern';
 
   @override
-  String get nutritionTemplateName => 'Vorlagenname';
+  String get nutritionTemplateName => 'Name der Mahlzeit';
 
   @override
   String get nutritionTemplateNamePlaceholder => 'z. B. Frühstück vor dem Lauf';
@@ -15942,16 +16039,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionSaveTemplate => 'Mahlzeit speichern';
 
   @override
-  String get nutritionTemplateSaved => 'Mahlzeitvorlage gespeichert.';
+  String get nutritionTemplateSaved => 'Mahlzeit gespeichert.';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'Vorlage konnte nicht gespeichert werden: $error';
+    return 'Mahlzeit konnte nicht gespeichert werden: $error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'Vorlage konnte nicht gelöscht werden: $error';
+    return 'Gespeicherte Mahlzeit konnte nicht gelöscht werden: $error';
   }
 
   @override
@@ -15969,7 +16066,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionDeleteTemplate => 'Löschen';
 
   @override
-  String get nutritionDeleteTemplateTitle => 'Diese Mahlzeitvorlage löschen?';
+  String get nutritionDeleteTemplateTitle =>
+      'Diese gespeicherte Mahlzeit löschen?';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {
@@ -17619,7 +17717,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get racesDistanceGroup => 'Distanz';
 
   @override
-  String get racesNearPlace => 'In der Nähe eines Ortes…';
+  String get racesNearPlace => 'In der Nähe eines Ortes';
 
   @override
   String racesDistanceAway(String distance) {
@@ -21667,6 +21765,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Verbinde Strava in den Einstellungen neu und versuche es dann erneut.';
 
   @override
+  String stravaClubsErrRateLimited(String wait) {
+    return 'Strava begrenzt gerade die Anfragen. Versuche es in $wait noch einmal.';
+  }
+
+  @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return 'Zu viele Versuche in kurzer Zeit. Versuche es in $wait noch einmal.';
+  }
+
+  @override
   String get stravaClubsErrGeneric =>
       'Der Club konnte nicht verknüpft werden. Versuche es erneut.';
 
@@ -24297,6 +24405,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get parksClosedBanner =>
       'Diese Strecke ist gesperrt. Zeiten und Bestenlisten bleiben erhalten, aber bitte lauf sie erst wieder, wenn sie geöffnet ist.';
+
+  @override
+  String parksClosureSource(String name) {
+    return 'Quelle: $name';
+  }
 
   @override
   String parksSeasonReopens(String date) {
@@ -27561,6 +27674,15 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String parksGroupRunsShowMore(int count) {
+    return '$count weitere anzeigen';
+  }
+
+  @override
+  String get parksGroupRunsCapped =>
+      'Es kann mehr Gruppenläufe geben, als diese Liste anzeigen kann.';
+
+  @override
   String get eventCourseTimesTitle => 'Streckenzeiten von diesem Lauf';
 
   @override
@@ -27675,6 +27797,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String courseClaimAdded(String course) {
     return '$course: Deine Zeit steht in der Bestenliste.';
+  }
+
+  @override
+  String courseClaimAddedOffBoard(String course) {
+    return 'Hinzugefügt, aber deine Zeit auf $course zählt nicht für die Bestenliste.';
   }
 
   @override
@@ -28176,7 +28303,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Erst wenn Threkir es freischaltet: dein Training, in dem sie einen Lauf eintragen kann, von dem du ihr erzählst (ohne GPS und Herzfrequenz), und deine geplanten Workouts ändern kann: verschieben, bearbeiten, hinzufügen oder auslassen. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest. Eine Änderung lässt sich rückgängig machen, bis das Workout absolviert oder erneut geändert wurde, und bei einem Plan von deinem Coach geht sie zuerst an deinen Coach, außer du entscheidest anders. Ein so eingetragener Lauf bekommt deine Standardsichtbarkeit für neue Läufe: Ist sie öffentlich, kann ihn jeder sehen und deine Follower werden benachrichtigt.';
+      'Erst wenn Threkir es freischaltet: dein Training, in dem sie einen Lauf eintragen kann, von dem du ihr erzählst (ohne GPS und Herzfrequenz), und deine geplanten Workouts ändern kann: verschieben, bearbeiten, hinzufügen oder auslassen. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest. Eine Änderung lässt sich rückgängig machen, bis das Workout absolviert oder erneut geändert wurde, und bei einem Plan von deinem Coach geht sie zuerst an deinen Coach, außer du entscheidest anders. Einen Lauf, den sie selbst eingetragen hat, kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Ein so eingetragener Lauf bekommt deine Standardsichtbarkeit für neue Läufe: Ist sie öffentlich, kann ihn jeder sehen und deine Follower werden benachrichtigt.';
 
   @override
   String get connectedAppsChangeGoals =>
@@ -28637,6 +28764,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
       'Hier folgt keine Runde deiner Straßenpräferenz, auch diese nicht.';
+
+  @override
+  String get routeBuilderLoopProUpsell =>
+      'Runden auf dem echten Straßennetz sind ein Pro-Vorteil — diese wurde mit dem eingebauten Generator erstellt.';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>

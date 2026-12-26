@@ -460,14 +460,43 @@ test('a routine set says its rep range, percent of one-rep max, rest, time and d
 		{ label: 'Push-up', before: [], after: ['Target reps 6–10'] },
 		{ label: 'Bench press, Notes', before: ['Pause on the chest'], after: ['Touch and go'] },
 	]);
-	const tempo = request({
+	const unknown = request({
 		item_kind: 'gym_routine',
-		before: { exercises: [exercise('Row', [routineSet(8, 40, { tempo: '3110' })])] },
+		before: { exercises: [exercise('Row', [routineSet(8, 40, { grip: 'wide' })])] },
 		after: { exercises: [exercise('Row', [routineSet(8, 45)])] },
 	});
-	assert.equal(changeText(tempo, wording()).partial, true, 'a set detail with no words is said to be missing');
+	assert.equal(changeText(unknown, wording()).partial, true, 'a set detail with no words is said to be missing');
 	const broken = request({ item_kind: 'gym_routine', before: { exercises: 'x' }, after: { exercises: [] } });
 	assert.deepEqual(changeText(broken, wording()), { lines: [], partial: true });
+});
+
+test('a routine request says a tempo that changed, and what an exercise is now measured by', () => {
+	const routine = (before: unknown[], after: unknown[]) =>
+		changeText(request({ item_kind: 'gym_routine', before: { exercises: before }, after: { exercises: after } }), wording());
+	assert.deepEqual(
+		routine([exercise('Row', [routineSet(8, 40, { tempo: '3110' })])], [exercise('Row', [routineSet(8, 40)])]),
+		{ lines: [{ label: 'Row, set 1', before: ['8 × 40 kg, Tempo 3110'], after: ['8 × 40 kg'] }], partial: false },
+	);
+	const bodyweight = { modality: 'bodyweight_reps' };
+	assert.deepEqual(
+		routine([exercise('Dip', [routineSet(8, null)])], [exercise('dip', [routineSet(8, null)], bodyweight)]).lines.at(-1),
+		{ label: 'Dip, Measured by', before: ['Weight × reps'], after: ['Bodyweight reps'] },
+		'the same lift spelled in another case is still that lift',
+	);
+	assert.deepEqual(routine([exercise('Dip', [routineSet(8, null)])], [exercise('Dip', [routineSet(8, null)], bodyweight)]), {
+		lines: [{ label: 'Dip, Measured by', before: ['Weight × reps'], after: ['Bodyweight reps'] }],
+		partial: false,
+	});
+	assert.deepEqual(
+		routine([exercise('Dip', [routineSet(8, 10)])], [exercise('Dip', [routineSet(8, null)], bodyweight)]).lines.map((l) => l.label),
+		['Dip, set 1', 'Dip, Measured by'],
+	);
+	const emptied = routine([exercise('Dip', [routineSet(8, null)]), exercise('Row', [])], [exercise('Dip', [routineSet(8, null)], bodyweight)]);
+	assert.equal(emptied.partial, true, 'an exercise with no sets that goes away is not on any line');
+	const dropped = routine([exercise('Dip', [routineSet(8, null)]), exercise('Row', [])], [exercise('Dip', [routineSet(10, null)])]);
+	assert.equal(dropped.partial, true, 'nor when another exercise has a line of its own');
+	const added = routine([exercise('Dip', [routineSet(8, null)])], [exercise('Dip', [routineSet(10, null)]), exercise('Row', [])]);
+	assert.equal(added.partial, true, 'nor one that is added');
 });
 
 test('a routine delete says how many logged workouts are kept', () => {

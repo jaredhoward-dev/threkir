@@ -58,8 +58,9 @@ void main() {
 
   test('Strava posts the disconnect action and leaves the row to the function',
       () async {
-    await api.disconnectIntegration('strava');
+    final outcome = await api.disconnectIntegration('strava');
 
+    expect(outcome, DisconnectOutcome.done);
     final call = fake.requests.single;
     expect(call.method, 'POST');
     expect(call.url.path, endsWith('/functions/v1/strava-import'));
@@ -78,22 +79,41 @@ void main() {
     expect(fake.requests, hasLength(1));
   });
 
-  test('a failed teardown throws and is not papered over with a delete',
-      () async {
-    fake.answer = (500, jsonEncode({'error': 'vault_cleanup_failed'}));
+  test('a revoke Strava did not confirm is reported, not swallowed', () async {
+    fake.answer = (200, '{"ok":true,"strava_deauth":"failed"}');
+
+    expect(await api.disconnectIntegration('strava'),
+        DisconnectOutcome.grantMayRemain);
+  });
+
+  test('an unfinished teardown throws its own type, not a delete', () async {
+    for (final code in ['vault_cleanup_failed', 'stamp_failed']) {
+      fake.requests.clear();
+      fake.answer = (500, jsonEncode({'error': code}));
+
+      await expectLater(
+        api.disconnectIntegration('strava'),
+        throwsA(isA<StravaDisconnectUnfinished>()
+            .having((f) => f.code, 'code', code)),
+      );
+      expect(fake.requests, hasLength(1));
+    }
+  });
+
+  test('any other failure throws as it came', () async {
+    fake.answer = (500, jsonEncode({'error': 'internal'}));
 
     await expectLater(
       api.disconnectIntegration('strava'),
       throwsA(isA<FunctionException>()),
     );
-    expect(fake.requests, hasLength(1));
   });
 
   test('a provider with no grant to revoke still has its row deleted',
       () async {
     fake.answer = (200, '[]');
 
-    await api.disconnectIntegration('garmin');
+    expect(await api.disconnectIntegration('garmin'), DisconnectOutcome.done);
 
     final call = fake.requests.single;
     expect(call.method, 'DELETE');

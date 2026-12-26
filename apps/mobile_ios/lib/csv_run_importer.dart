@@ -23,17 +23,19 @@ import 'runs_csv.dart' show runsCsvText;
 /// straight into `LocalRunStore.save` — same shape `add_run_screen`
 /// produces for a manual entry. Re-importing the same CSV is
 /// idempotent: each row gets a stable `external_id` of
-/// `csv:<iso>-<distance>-<duration>` (or the original `external_id`
-/// column when present in the 17-column form), so a re-import collides
-/// on the `runs.external_id` unique index server-side and on
-/// `LocalRunStore.save`'s id-replace semantics locally.
+/// `csv:<iso>-<distance>-<duration>` (or the file's own `external_id`), so a
+/// re-import collides on the `runs.external_id` unique index server-side and
+/// on `LocalRunStore.save`'s id-replace semantics locally.
+///
+/// No run is saved under the id the file names ([_runId]).
 ///
 /// **Lossy by design** — CSV is a summary format, the GPS track is
 /// not recoverable. To round-trip runs with their tracks intact, use
 /// the Full backup ZIP path (`BackupService`). See
 /// [decisions.md § 65](../../docs/architecture/decisions.md#65-csv-import-is-a-summary-path-not-a-replacement-for-the-backup-zip).
 class CsvRunImporter {
-  static CsvImportResult parse(String content) {
+  /// [userId] is the account the runs are for, null when signed out.
+  static CsvImportResult parse(String content, {String? userId}) {
     final records = _splitRecords(content);
     if (records.isEmpty) {
       return CsvImportResult.empty();
@@ -71,16 +73,19 @@ class CsvRunImporter {
     final activityIdx = col(const ['activity_type']);
     final titleIdx = col(const ['title']);
     final externalIdx = col(const ['external_id']);
-    final idIdx = col(const ['id']);
     final sourceRunIdIdx = col(const ['run_id', 'id']);
     final elevationIdx = col(const ['elevation_gain_m', 'elevation_m']);
     final avgBpmIdx = col(const ['avg_bpm']);
     final dnfIdx = col(const ['is_dnf']);
     final routeIdx = col(const ['route_id']);
     final metadataIdx = col(const ['metadata']);
+    final linkIdx = {
+      for (final key in _raceLinkKeys) key: col([key]),
+    };
 
     final runs = <Run>[];
     final exportedIds = <String, String>{};
+    final idByExternalId = <String, String>{};
     final failures = newImportFailureLog();
     for (final record in records.skip(1)) {
       final i = record.line - 1;
@@ -217,6 +222,18 @@ class CsvRunImporter {
             metadata[MetadataKeys.isDnf] = v == 'true';
           }
         }
+        // The columns are what links a run to its race; the bag never is. A
+        // value that is not a uuid would have Postgres refuse the whole row.
+        for (final MapEntry(key: key, value: idx) in linkIdx.entries) {
+          metadata.remove(key);
+          if (idx == null || idx >= cells.length) continue;
+          final v = cells[idx].trim();
+          if (_uuid.hasMatch(v)) metadata[key] = v.toLowerCase();
+        }
+        // The storage paths of whichever account the file came from.
+        metadata
+          ..remove(MetadataKeys.trackUrl)
+          ..remove(MetadataKeys.hrSeriesUrl);
         // CHECK constraint on the runs table requires activity_type —
         // see runs_metadata_activity_type_check. Default to 'run' so
         // a 5-column CSV (no activity_type) inserts cleanly.
@@ -241,23 +258,17 @@ class CsvRunImporter {
           );
         }
 
-        // Stable id from the 17-column form is welcome (round-trip
-        // preserves run-detail links); otherwise derive a deterministic id
-        // from the stable external_id so a re-import maps to the same local
-        // run and the server upsert never rewrites the primary key (#361).
-        String runId;
-        if (idIdx != null &&
-            idIdx < cells.length &&
-            cells[idIdx].trim().isNotEmpty) {
-          runId = cells[idIdx].trim();
-        } else {
-          runId = stableRunIdFromExternalId(externalId);
-        }
-
-        if (sourceRunIdIdx != null && sourceRunIdIdx < cells.length) {
-          final v = cells[sourceRunIdIdx].trim();
-          if (v.isNotEmpty) exportedIds[runId] = v;
-        }
+        // Kept until the run is uploaded: the account is asked about this id
+        // too, and a run read signed out gets the account's own id from it.
+        final exportedId =
+            sourceRunIdIdx != null && sourceRunIdIdx < cells.length
+                ? cells[sourceRunIdIdx].trim()
+                : '';
+        final runId = idByExternalId.putIfAbsent(
+            externalId, () => _runId(userId, exportedId, externalId));
+        if (exportedId.isNotEmpty) exportedIds[runId] = exportedId;
+        metadata[MetadataKeys.exportedRunId] =
+            exportedId.isEmpty ? externalId : exportedId;
 
         String? routeId;
         if (routeIdx != null && routeIdx < cells.length) {
@@ -283,6 +294,28 @@ class CsvRunImporter {
     return CsvImportResult(
         runs: runs, failures: failures, exportedIds: exportedIds);
   }
+
+  static const _raceLinkKeys = [
+    MetadataKeys.eventId,
+    MetadataKeys.raceListingId,
+  ];
+
+  static final _uuid = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      caseSensitive: false);
+
+  /// The id a row is saved under: never the file's own. That one may belong to
+  /// another account, which makes the database refuse the row for good, or to a
+  /// run of this account the phone could not see, which this copy without a map
+  /// must not stand in for. Signed in, it is the id a backup of the same
+  /// account would give the run here, so a CSV and then a backup land on one
+  /// run and the backup brings the map. A run read signed out gets that id when
+  /// an account takes it up (`LocalRunStore.adoptImports`, decisions § 3378).
+  static String _runId(String? userId, String exportedId, String externalId) =>
+      userId == null
+          ? stableRunIdFromExternalId(externalId)
+          : restoredCopyId(
+              userId, exportedId.isEmpty ? externalId : exportedId);
 
   static RunSource _parseSource(String raw) {
     final v = raw.trim().toLowerCase();
@@ -395,6 +428,34 @@ class CsvRunImporter {
   }
 }
 
+/// The events [runs] are linked to.
+Set<String> linkedEventIds(Iterable<Run> runs) => {
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.eventId] case final String id) id,
+    };
+
+/// [runs], each without the link to an event that is not in [visible]. The
+/// backup restore drops the same links (`backup.dart`).
+List<Run> withoutUnseenEvents(List<Run> runs, Set<String> visible) => [
+      for (final r in runs)
+        if (r.metadata?[MetadataKeys.eventId] case final String id
+            when !visible.contains(id))
+          Run(
+            id: r.id,
+            startedAt: r.startedAt,
+            duration: r.duration,
+            distanceMetres: r.distanceMetres,
+            track: r.track,
+            routeId: r.routeId,
+            source: r.source,
+            externalId: r.externalId,
+            metadata: {...?r.metadata}..remove(MetadataKeys.eventId),
+            createdAt: r.createdAt,
+          )
+        else
+          r,
+    ];
+
 class CsvImportResult {
   final List<Run> runs;
 
@@ -445,6 +506,14 @@ class CsvImportResult {
           run,
     ];
   }
+
+  /// Those of [candidates] the runner deleted and can still restore, by the id
+  /// each had in the file or has here.
+  Set<String> idsInTrash(Iterable<Run> candidates, Set<String> trashed) => {
+        for (final r in candidates)
+          if (trashed.contains(r.id) || trashed.contains(exportedIds[r.id]))
+            r.id,
+      };
 
   static int _second(Run r) => r.startedAt.millisecondsSinceEpoch ~/ 1000;
 }

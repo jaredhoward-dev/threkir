@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'deleted_items.dart' show DeletePromise;
+import 'imported_run_id.dart';
 import 'legacy_route_id.dart';
 import 'run_delete_log.dart';
 import 'run_upload_signal.dart';
@@ -615,6 +616,107 @@ class LocalRunStore extends ChangeNotifier {
     return stamped;
   }
 
+  /// Give the runs a file brought in while signed out the ids [userId]'s
+  /// account has for them, before any goes up. The id one was saved under is
+  /// the same for every account, and the database takes it only once
+  /// (decisions § 3378).
+  ///
+  /// The new files are written before the old ones go. A stop in between
+  /// leaves both, and the next call finishes: the id is derived from the
+  /// account and the file, so a run that has it already is the same import.
+  Future<void> adoptImports(String userId) => _serialised(() async {
+        final deleting = pendingRemoteDeletesForUser(userId);
+        final known = knownIds;
+        final now = DateTime.now();
+        final taken = <String, Run>{};
+        final gone = <String>{};
+        for (final run in unsyncedRuns) {
+          final exported = run.metadata?[MetadataKeys.exportedRunId];
+          final owner = run.metadata?[MetadataKeys.createdByUserId];
+          if (exported is! String ||
+              (owner is String && owner.isNotEmpty) ||
+              deleting.contains(run.id)) {
+            continue;
+          }
+          final id = restoredCopyId(userId, exported);
+          if (id == run.id || taken.containsKey(id)) continue;
+          final beside = known.contains(id)
+              ? await _oldCopyBeside(run, id)
+              : _OldCopy.replace;
+          if (beside == _OldCopy.keep) continue;
+          gone.add(run.id);
+          if (beside == _OldCopy.drop) continue;
+          taken[id] = _withLastModified(
+              _withCreatedByUserId(_withId(run, id), userId), now);
+        }
+        if (gone.isEmpty) return;
+        final adopted = taken.values.toList();
+        try {
+          _unbury(taken.keys);
+          await _writeRunFiles(adopted);
+        } catch (e) {
+          debugPrint('Failed to take up ${adopted.length} imports: $e');
+          return;
+        }
+        _runs = [
+          ...adopted,
+          for (final r in _runs)
+            if (!taken.containsKey(r.id)) r,
+        ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+        for (final run in adopted) {
+          _upsertSummary(run, synced: false);
+        }
+        // Writes the index once, for the new runs and the old.
+        await _deleteMany(gone);
+      });
+
+  /// Writes in groups of [kRemoteWriteBatch]: a phone lets an app hold only so
+  /// many files open, and an import can bring a thousand runs.
+  Future<void> _writeRunFiles(List<Run> runs) async {
+    final encoded = await compute(_encodeRunFiles, runs);
+    for (var i = 0; i < runs.length; i += kRemoteWriteBatch) {
+      await Future.wait([
+        for (var j = i; j < i + kRemoteWriteBatch && j < runs.length; j++)
+          writeStringAtomic(File('${_dir.path}/${runs[j].id}.json'), encoded[j]),
+      ]);
+    }
+  }
+
+  static bool _isEdited(Run run) =>
+      run.metadata?[MetadataKeys.editedHere] == true;
+
+  /// What becomes of [old] when the same import is here already as [id]. It is
+  /// kept when both were edited apart, or when the other has gone up without
+  /// this one's edit: the upload then compares them and asks the runner.
+  Future<_OldCopy> _oldCopyBeside(Run old, String id) async {
+    final other = await _runByIdRaw(id);
+    if (other == null) return _OldCopy.keep;
+    if (!_isEdited(old) ||
+        changedRunFields(other, old)
+            .difference({RunEditField.metadata(MetadataKeys.createdByUserId)})
+            .isEmpty) {
+      return _OldCopy.drop;
+    }
+    return _isEdited(other) ||
+            _syncedIds.contains(id) ||
+            _blocked.containsKey(id)
+        ? _OldCopy.keep
+        : _OldCopy.replace;
+  }
+
+  static Run _withId(Run run, String id) => Run(
+        id: id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: run.track,
+        routeId: run.routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: run.metadata,
+        createdAt: run.createdAt,
+      );
+
   /// Whether a run with this id exists anywhere in the local history — the
   /// full-index test, unlike [contains], which only sees the resident window.
   /// Unfiltered by owner on purpose: the backup restore uses it to refuse to
@@ -961,7 +1063,10 @@ class LocalRunStore extends ChangeNotifier {
   /// merge with the server and is never sent ([kRunClientOnlyMetadataKeys]).
   /// Marks an import the runner changed before it reached the account, so its
   /// copy never gives way unasked ([yieldToStored]). Never sent.
-  static Run _withEditedHere(Run run) => Run(
+  static Run _withEditedHere(Run run) =>
+      _withMetadata(run, {MetadataKeys.editedHere: true});
+
+  static Run _withMetadata(Run run, Map<String, dynamic> more) => Run(
         id: run.id,
         startedAt: run.startedAt,
         duration: run.duration,
@@ -970,7 +1075,7 @@ class LocalRunStore extends ChangeNotifier {
         routeId: run.routeId,
         source: run.source,
         externalId: run.externalId,
-        metadata: {...?run.metadata, MetadataKeys.editedHere: true},
+        metadata: {...?run.metadata, ...more},
         createdAt: run.createdAt,
       );
 
@@ -1767,12 +1872,7 @@ class LocalRunStore extends ChangeNotifier {
         await _writeImportedHeartRate(id, series);
       }
     }
-    final encoded = await compute(_encodeRunFiles, stamped);
-    await Future.wait([
-      for (var i = 0; i < stamped.length; i++)
-        writeStringAtomic(
-            File('${_dir.path}/${stamped[i].id}.json'), encoded[i]),
-    ]);
+    await _writeRunFiles(stamped);
     for (final run in stamped) {
       _upsertSummary(run, synced: false);
     }
@@ -2053,11 +2153,13 @@ class LocalRunStore extends ChangeNotifier {
 
   /// Have a run parked as [RunPushBlockReason.alreadyInAccount] compared with
   /// the account again: the runner has deleted the other one. It is parked
-  /// again if the account still has it.
+  /// again if the account still has it. The other one being in Recently
+  /// deleted does not hold this one back: the runner put it there.
   Future<void> retryAlreadyInAccount(String runId) => _serialised(() async {
         if (_blocked[runId] != RunPushBlockReason.alreadyInAccount) return;
         final run = await _runByIdRaw(runId);
-        if (run != null) await _update(run);
+        if (run == null) return;
+        await _update(_withMetadata(run, {MetadataKeys.uploadAsked: true}));
       });
 
   /// Keep the heart-rate series of a run a backup is bringing back, to go up
@@ -3236,6 +3338,8 @@ class _LoadedRun {
 
 /// The run files of [runs], encoded in a `compute()` isolate like
 /// [_encodeJson]. `Run.toJson` runs there too.
+enum _OldCopy { keep, drop, replace }
+
 List<String> _encodeRunFiles(List<Run> runs) => [
       for (final r in runs)
         jsonEncode({

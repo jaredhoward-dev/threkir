@@ -17,6 +17,7 @@
 		fetchParkCourseOption,
 		searchParkCoursesForEvent
 	} from '#lib/social/event_park_course_read.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let {
 		courseId = $bindable(''),
@@ -117,7 +118,7 @@
 					<span class="chosen-park">{m('eventCourse.picker.loading')}</span>
 				{/if}
 			</span>
-			<button class="btn-secondary btn-sm" type="button" onclick={clear} data-testid="event-park-course-clear">
+			<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(clear, '[data-testid="event-park-course-search"]')} data-testid="event-park-course-clear">
 				{m('eventCourse.picker.clear')}
 			</button>
 		</div>

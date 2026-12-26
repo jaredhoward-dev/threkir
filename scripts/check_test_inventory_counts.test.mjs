@@ -267,7 +267,7 @@ function population(extra = {}) {
 	const files = {};
 	for (let i = 0; i < MIN_TEST_FILES; i++) files[`apps/pad/test/pad_${i}_test.dart`] = "test('x', () {});\n";
 	for (const wrapper of DART_TEST_WRAPPERS) {
-		files[wrapper.definedIn] = `void ${wrapper.call}(String d) { ${wrapper.wraps}(d, (t) async {}); }\n`;
+		files[wrapper.definedIn] = `${files[wrapper.definedIn] ?? ''}void ${wrapper.call}(String d) { ${wrapper.wraps}(d, (t) async {}); }\n`;
 	}
 	for (const e of ZERO_DECLARATIONS_OK) files[e.path] = 'func helper() {}\n';
 	Object.assign(files, extra);

@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -35,6 +36,7 @@ import '../race_service.dart';
 import '../settings_sync.dart';
 import '../share_sheet.dart';
 import '../strava.dart';
+import '../strava_wait_message.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/help_button.dart';
 import '../widgets/info_tip.dart';
@@ -42,6 +44,7 @@ import '../widgets/top_banner.dart';
 import 'parkrun_barcode_screen.dart';
 import 'plan_calendar_feed_screen.dart';
 import 'races_screen.dart';
+import 'run_screen.dart' show runSessionBusy;
 import 'watch_live_screen.dart';
 import '../screen_names.dart';
 
@@ -63,6 +66,8 @@ String stravaConnectErrorMessage(
       return l10n.authErrorNotSignedIn;
     case StravaConnectError.reconnect:
       return l10n.integrationsStravaErrReconnect;
+    case StravaConnectError.unavailable:
+      return l10n.integrationsStravaErrUnavailable;
     case StravaConnectError.generic:
       return l10n.authErrorGeneric;
   }
@@ -136,6 +141,7 @@ class _SettingsIntegrationsScreenState
   void initState() {
     super.initState();
     _refreshIntegrations();
+    _tellStoredStravaRevoke();
     // Synchronous, so the Strava tile never renders and then vanishes.
     _verdicts['strava'] = isStravaConfigured();
     for (final spec in raceImportProviders) {
@@ -195,23 +201,26 @@ class _SettingsIntegrationsScreenState
     return l10n.integrationsWeeksAgo((diff.inDays / 7).floor());
   }
 
-  Future<void> _openExternal(String url) async {
+  /// [from] is the context to share or report from; pass one that outlives the
+  /// screen when the call can come after the runner left it.
+  Future<void> _openExternal(String url, {BuildContext? from}) async {
+    final at = from ?? context;
     final uri = Uri.parse(url);
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && mounted) {
-        await shareTextFrom(context, text: url);
+      if (!ok && at.mounted) {
+        await shareTextFrom(at, text: url);
       }
     } catch (_) {
-      if (!mounted) return;
+      if (!at.mounted) return;
       try {
-        await shareTextFrom(context, text: url);
+        await shareTextFrom(at, text: url);
       } catch (e) {
         debugPrint('[SettingsIntegrationsScreen] share fallback failed: $e');
-        if (!mounted) return;
-        final l10n = AppLocalizations.of(context);
+        if (!at.mounted) return;
+        final l10n = AppLocalizations.of(at);
         showTopBanner(
-            context, l10n.integrationsCouldNotOpen(friendlyError(l10n, e)));
+            at, l10n.integrationsCouldNotOpen(friendlyError(l10n, e)));
       }
     }
   }
@@ -284,6 +293,7 @@ class _SettingsIntegrationsScreenState
                 ? l10n.integrationsStravaConnectedPartialRateLimited(
                     res.imported,
                     res.skipped,
+                    stravaWaitText(l10n, res.retryAfterS),
                   )
                 : l10n.integrationsStravaConnectedPartial(
                     res.imported,
@@ -294,6 +304,11 @@ class _SettingsIntegrationsScreenState
     } catch (e) {
       debugPrint('[SettingsIntegrationsScreen] Strava sign-in failed: $e');
       if (!mounted) return;
+      // Closing the browser sheet comes back as an exception, not a callback.
+      if (e is PlatformException && e.code == 'CANCELED') {
+        showTopBanner(context, l10n.integrationsStravaCancelled);
+        return;
+      }
       showTopBanner(
         context,
         e is StravaConnectFailure
@@ -331,6 +346,7 @@ class _SettingsIntegrationsScreenState
                 ? l10n.integrationsSyncPartialRateLimited(
                     res.imported,
                     res.skipped,
+                    stravaWaitText(l10n, res.retryAfterS),
                   )
                 : l10n.integrationsSyncPartial(res.imported, res.skipped)
             : res.failed > 0
@@ -368,24 +384,144 @@ class _SettingsIntegrationsScreenState
     );
     if (!ok) return;
     if (!mounted) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final userId = api.userId;
     setState(() => _stravaBusy = true);
     try {
-      await api.disconnectIntegration('strava');
-      await _refreshIntegrations();
+      final outcome = await api.disconnectIntegration('strava');
+      if (outcome == DisconnectOutcome.grantMayRemain) {
+        unawaited(_tellStravaGrantMayRemain(navigator, api, userId, l10n));
+      }
       if (!mounted) return;
-      showTopBanner(context, l10n.integrationsStravaDisconnected);
+      // Dropped here, not left to the re-read: that one swallows its failure,
+      // and the tile would go on saying connected.
+      setState(() => _integrations = [
+            for (final i in _integrations)
+              if (i.provider != 'strava') i,
+          ]);
+      if (outcome == DisconnectOutcome.done) {
+        showTopBanner(context, l10n.integrationsStravaDisconnected);
+      }
+      await _refreshIntegrations();
     } catch (e) {
       debugPrint('[SettingsIntegrationsScreen] Strava disconnect failed: $e');
-      if (!mounted) return;
-      showTopBanner(
-        context,
-        l10n.integrationsDisconnectFailed(e is StravaConnectFailure
-            ? stravaConnectErrorMessage(l10n, e.reason)
-            : friendlyError(l10n, e)),
-      );
+      final message = l10n.integrationsDisconnectFailed(switch (e) {
+        StravaDisconnectUnfinished() =>
+          l10n.integrationsStravaErrDisconnectUnfinished,
+        StravaConnectFailure(:final reason) =>
+          stravaConnectErrorMessage(l10n, reason),
+        _ => friendlyError(l10n, e),
+      });
+      if (mounted) {
+        showTopBanner(context, message);
+      } else {
+        unawaited(_tellStravaStillConnected(navigator, api, userId, message));
+      }
     } finally {
       if (mounted) setState(() => _stravaBusy = false);
     }
+  }
+
+  /// The notices waiting or open, so reopening this screen while one waits out
+  /// a run does not stack a second.
+  static final Set<(ApiClient, String?)> _grantNotices = {};
+
+  /// Waits out a run before saying it, so the dialog never covers a recording
+  /// the runner started while Strava was still answering (decisions § 3371).
+  /// Closing it clears the stored notice; one the app was killed over stays
+  /// stored for [_tellStoredStravaRevoke].
+  Future<void> _tellStravaGrantMayRemain(NavigatorState navigator,
+      ApiClient api, String? userId, AppLocalizations l10n) async {
+    if (!_grantNotices.add((api, userId))) return;
+    try {
+      await _runSessionOver();
+      if (!navigator.mounted || api.userId != userId) return;
+      final open = await _showStravaGrantMayRemain(navigator.context, l10n);
+      if (api.userId == userId) unawaited(_clearStoredStravaRevoke(api));
+      if (open && navigator.mounted) {
+        await _openExternal(kStravaAppsUrl, from: navigator.context);
+      }
+    } finally {
+      _grantNotices.remove((api, userId));
+    }
+  }
+
+  Future<void> _clearStoredStravaRevoke(ApiClient api) async {
+    try {
+      await api.clearStravaRevokeUnconfirmed();
+    } catch (e) {
+      debugPrint('settings: unconfirmed Strava revoke not cleared: $e');
+    }
+  }
+
+  /// A Disconnect the app was closed on before Strava answered is told here,
+  /// on the next visit from any device (decisions § 3380).
+  Future<void> _tellStoredStravaRevoke() async {
+    final api = widget.apiClient;
+    final userId = api?.userId;
+    if (api == null || userId == null) return;
+    try {
+      if (!await api.fetchStravaRevokeUnconfirmed()) return;
+    } catch (e) {
+      debugPrint('settings: unconfirmed Strava revoke not read: $e');
+      return;
+    }
+    if (!mounted) return;
+    await _tellStravaGrantMayRemain(Navigator.of(context, rootNavigator: true),
+        api, userId, AppLocalizations.of(context));
+  }
+
+  /// The link is still in place and the tile that says so is off screen, so
+  /// the failure is said wherever the runner is, after any run.
+  Future<void> _tellStravaStillConnected(NavigatorState navigator,
+      ApiClient api, String? userId, String message) async {
+    await _runSessionOver();
+    if (!navigator.mounted || api.userId != userId) return;
+    showTopBanner(navigator.context, message);
+  }
+
+  /// Completes once no part of a run is on screen or owed. The completer puts
+  /// whatever follows outside the recorder's own notification, which can fire
+  /// inside its `setState`.
+  Future<void> _runSessionOver() async {
+    while (runSessionBusy.value) {
+      final over = Completer<void>();
+      void onChange() {
+        if (!runSessionBusy.value && !over.isCompleted) over.complete();
+      }
+
+      runSessionBusy.addListener(onChange);
+      await over.future;
+      runSessionBusy.removeListener(onChange);
+    }
+  }
+
+  /// A dialog, not a banner or a line on the tile: there is something left for
+  /// the runner to do, and the tile itself leaves on a build with no Strava
+  /// keys. [root] is the root navigator's context, so it is still said when the
+  /// runner left this screen before Strava answered (decisions § 3356).
+  /// Resolves whether the runner chose to open Strava.
+  Future<bool> _showStravaGrantMayRemain(
+      BuildContext root, AppLocalizations l10n) async {
+    final open = await showDialog<bool>(
+      context: root,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(l10n.integrationsStravaGrantTitle),
+        content: Text(l10n.integrationsStravaGrantBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.importResultClose),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.integrationsStravaGrantOpen),
+          ),
+        ],
+      ),
+    );
+    return open == true;
   }
 
   Widget _integrationSubtitle(String status, String action) {
@@ -450,6 +586,7 @@ class _SettingsIntegrationsScreenState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
+          scrollable: true,
           title: Text(l10n.integrationsStravaLookbackTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,

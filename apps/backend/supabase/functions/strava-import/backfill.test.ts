@@ -137,6 +137,29 @@ Deno.test('a 429 truncates and says so', async () => {
 	});
 });
 
+Deno.test('a throttled sync answers how long is left when it answers, not when it was throttled', async () => {
+	const start = Date.parse('2026-12-26T17:22:00Z');
+	for (const [usage, wait] of [['200,900', 420], ['3,2000', 23_820], ['3,900', null]] as const) {
+		let clock = start;
+		await withFetch(() => {
+			clock = start + 60_000;
+			return new Response('{}', {
+				status: 429,
+				headers: { 'X-RateLimit-Limit': '200,2000', 'X-RateLimit-Usage': usage },
+			});
+		}, async () => {
+			const r = await backfill(dbStub(), 'u1', 'tok', 90, undefined, () => clock);
+			assertEquals([r.rate_limited, r.retry_after_s], [true, wait]);
+		});
+	}
+});
+
+Deno.test('a sync Strava did not throttle carries no wait', async () => {
+	await withFetch(() => json([]), async () => {
+		assertEquals((await backfill(dbStub(), 'u1', 'tok', 90)).retry_after_s, null);
+	});
+});
+
 Deno.test('an upstream 500 truncates without claiming a throttle', async () => {
 	await withFetch(() => json({}, 500), async () => {
 		const r = await backfill(dbStub(), 'u1', 'tok', 90);

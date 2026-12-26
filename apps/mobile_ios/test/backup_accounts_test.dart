@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/backup.dart';
+import '../lib/csv_run_importer.dart';
 import '../lib/imported_run_id.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/restore_warning.dart';
@@ -86,6 +87,13 @@ class _Account extends ApiClient {
                 distanceMetres: (r['distance_m'] as num).toDouble(),
               ),
         ],
+        filledByRunId: {
+          for (final r in db.owned(db.runs, uid))
+            r['id'] as String: {
+              for (final key in kRunFillColumns)
+                if (r[key] != null) key,
+            },
+        },
         restoredAtByRunId: {
           for (final r in db.owned(db.runs, uid))
             if (r['metadata'] case {'restored_at': final String at})
@@ -125,6 +133,13 @@ class _Account extends ApiClient {
     }
     db.put(db.runs, row, uid);
     return true;
+  }
+
+  @override
+  Future<Set<String>?> fillRunRow(String id, Map<String, String> fill) async {
+    if (db.runs[id]?['user_id'] != uid) return null;
+    db.runs[id]!.addAll(fill);
+    return fill.keys.toSet();
   }
 
   @override
@@ -253,6 +268,117 @@ void main() {
     expect(db.runs[_run(1)]!['user_id'], _alice);
   });
 
+  test('a run a CSV brought back first takes its map from the backup', () async {
+    for (final uid in [_alice, _ben]) {
+      final db = _Database();
+      final copy = CsvRunImporter.parse(
+              'id,started_at,distance_m,duration_s\n'
+              '${_run(1)},2026-06-01T06:00:00Z,1000,600\n',
+              userId: uid)
+          .runs
+          .single;
+      db.runs[copy.id] =
+          cm.runRowFromRun(copy, userId: uid).toJson()..remove('route_id');
+      final res = await into(db, uid);
+      expect(res.warnings, isEmpty);
+      expect(res.runsImported, 3);
+      expect(db.owned(db.runs, uid), hasLength(3));
+      expect(db.runs[copy.id]!['track_url'], '$uid/${copy.id}.json.gz');
+    }
+  });
+
+  test('a copy edited since keeps every edit and only gains what it lacks',
+      () async {
+    for (final uid in [_alice, _ben]) {
+      final db = _Database();
+      final copy = restoredCopyId(uid, _run(1));
+      final edited = <String, dynamic>{
+        'id': copy,
+        'user_id': uid,
+        'external_id': 'csv:2026-06-01T06:00:00Z-1000-600',
+        'started_at': '2026-06-01T06:00:00Z',
+        'distance_m': 1200,
+        'duration_s': 700,
+        'activity_type': 'walk',
+        'is_dnf': true,
+        'is_public': false,
+        'metadata': {'title': 'My own title', 'notes': 'Windy'},
+      };
+      db.runs[copy] = {...edited};
+      final first = await into(db, uid);
+      expect(first.runsImported, 3);
+      expect(first.runsAlreadyHere, 0);
+      final after = {...db.runs[copy]!};
+      expect(after.remove('track_url'), '$uid/$copy.json.gz');
+      expect(db.routes, contains(after.remove('route_id')));
+      expect(after, edited);
+
+      final before = {...db.runs[copy]!};
+      final again = await into(db, uid);
+      expect(db.runs[copy], before);
+      expect(again.runsAlreadyHere, uid == _ben ? 3 : 1);
+      expect(again.warnings, isEmpty);
+    }
+  });
+
+  test('a copy with a map and a heart-rate file keeps its own', () async {
+    final db = _Database();
+    for (final n in [1, 2]) {
+      final copy = restoredCopyId(_alice, _run(n));
+      db.runs[copy] = {
+        'id': copy,
+        'user_id': _alice,
+        'started_at': '2026-06-0${n}T06:00:00Z',
+        'distance_m': 1000,
+        'track_url': '$_alice/$copy.json.gz',
+        'hr_series_url': '$_alice/$copy.hr.json.gz',
+        'route_id': 'my-route',
+      };
+    }
+    final before = {for (final e in db.runs.entries) e.key: {...e.value}};
+    final res = await into(db, _alice);
+    for (final e in before.entries) {
+      expect(db.runs[e.key], e.value);
+    }
+    expect(db.files, isEmpty);
+    expect(res.runsAlreadyHere, 2);
+    expect(res.tracksUploaded, 0);
+  });
+
+  test('a copy in Recently deleted is left there, not added under the first id',
+      () async {
+    for (final uid in [_alice, _ben]) {
+      final db = _Database()..trash.add(restoredCopyId(uid, _run(1)));
+      final res = await into(db, uid);
+      expect(res.runsInTrash, 1);
+      expect(res.runsImported, 2);
+      expect(db.owned(db.runs, uid), hasLength(2));
+      expect(db.files.where((f) => f.endsWith('.json.gz') && !f.contains('.hr.')),
+          isEmpty);
+    }
+  });
+
+  test('a CSV read signed out, taken up by the account, then its backup is one '
+      'run with its map', () async {
+    final db = _Database();
+    final store = LocalRunStore();
+    await store.init(
+        overrideDirectory: Directory('${dir.path}/runs')..createSync());
+    await store.save(CsvRunImporter.parse('id,started_at,distance_m,duration_s\n'
+            '${_run(1)},2026-06-01T06:00:00Z,1000,600\n')
+        .runs
+        .single);
+    await store.adoptImports(_alice);
+    final run = store.unsyncedRuns.single;
+    db.runs[run.id] = cm.runRowFromRun(run, userId: _alice).toJson()
+      ..remove('route_id')
+      ..remove('track_url');
+    final res = await into(db, _alice);
+    expect(res.warnings, isEmpty);
+    expect(db.owned(db.runs, _alice), hasLength(3));
+    expect(db.runs[run.id]!['track_url'], '$_alice/${run.id}.json.gz');
+  });
+
   test('restoring the same file twice adds nothing the second time', () async {
     final db = _Database();
     for (final uid in [_alice, _alice, _ben, _ben]) {
@@ -292,14 +418,55 @@ void main() {
 
   test('one the account skips is never called restored', () async {
     final db = _Database()
-      ..trashUnread = true
-      ..trash.add(_run(1))
       ..trashedExternalIds.add('strava:3');
     final res = await into(db, _alice);
-    expect(res.runsInTrash, 2);
-    expect(res.runsImported, 1);
+    expect(res.runsInTrash, 1);
+    expect(res.runsImported, 2);
     expect(db.files.where((f) => f.contains(_run(3))), isEmpty,
         reason: 'nothing names a file sent for a run that was not saved');
+  });
+
+  test('when Recently deleted cannot be read, nothing is restored', () async {
+    final db = _Database()
+      ..trashUnread = true
+      ..trash.add(restoredCopyId(_alice, _run(1)));
+    await expectLater(into(db, _alice), throwsA(isA<SocketException>()));
+    expect(db.runs, isEmpty);
+    expect(db.routes, isEmpty);
+    expect(db.files, isEmpty);
+  });
+
+  test('a route only another account holds is never linked', () async {
+    final db = _Database();
+    await into(db, _alice);
+    final archive = ZipDecoder().decodeBytes(zip.readAsBytesSync());
+    final without = Archive();
+    for (final f in archive.files.where((f) => f.name != 'routes.json')) {
+      without.addFile(ArchiveFile(f.name, f.size, f.content));
+    }
+    zip.writeAsBytesSync(ZipEncoder().encode(without));
+
+    final copy = restoredCopyId(_ben, _run(1));
+    for (final held in [true, false]) {
+      db.runs.remove(copy);
+      if (held) {
+        db.runs[copy] = {
+          'id': copy,
+          'user_id': _ben,
+          'started_at': '2026-06-01T06:00:00Z',
+          'distance_m': 1000,
+        };
+      }
+      final res = await into(db, _ben);
+      expect(res.warnings, isEmpty);
+      expect(db.runs[copy]!['track_url'], isNotNull);
+      expect(db.runs[copy]!['route_id'], isNull);
+    }
+
+    final mine = restoredCopyId(_ben, _route);
+    db.routes[mine] = {'id': mine, 'user_id': _ben};
+    await into(db, _ben);
+    expect(db.runs[copy]!['route_id'], mine);
   });
 
   test('a run the account did not hold is marked as brought back, one it holds '

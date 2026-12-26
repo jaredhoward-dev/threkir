@@ -42,6 +42,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../local_route_store.dart';
 import '../map_zoom_step.dart';
 import '../preferences.dart';
+import '../pro_sellable.dart';
 import '../quiet_location.dart';
 import '../rate_limit_errors.dart';
 import '../rate_limit_message.dart';
@@ -70,6 +71,7 @@ import '../widgets/park_course_map.dart' show animateCameraFit;
 import '../widgets/snap_to_start.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/place_search_panel.dart';
+import '../widgets/pro_upsell_link.dart';
 
 /// Full-screen in-app route builder. Phase 3 "In-app route builder
 /// (free)" — the mobile counterpart of `apps/web/src/lib/components/
@@ -119,6 +121,7 @@ class RouteBuilderScreen extends StatefulWidget {
   /// dart:io fetcher / OS geolocator default.
   final OsrmFetcher? osrmFetcher;
   final RouteGenerateFn? routeGenerateFn;
+  final Future<bool> Function()? routeGenAvailableFn;
   final ElevationFetcher? elevationFetcher;
   final GeocodingFetcher? geocodingFetcher;
   final Future<void> Function(cm.Route route)? saveRouteFn;
@@ -149,6 +152,7 @@ class RouteBuilderScreen extends StatefulWidget {
     this.initialClubId,
     this.osrmFetcher,
     this.routeGenerateFn,
+    this.routeGenAvailableFn,
     this.elevationFetcher,
     this.geocodingFetcher,
     this.saveRouteFn,
@@ -734,9 +738,31 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
         reason: reply.strictFallbackReason,
         shorterLoop: reply.shorterQuietLoop,
       ));
+      return;
+    }
+    final landedGen = _routeGeneration;
+    final upsell = answer.proRequired && await _routeGenAdvertised();
+    if (!mounted || landedGen != _routeGeneration) return;
+    if (upsell) {
+      _showLoopNotice(_LoopNotice(
+        proUpsell: true,
+        preferenceUnused: preference != null,
+      ));
     } else if (preference != null) {
       showTopBanner(context,
           AppLocalizations.of(context).routeBuilderLoopPreferenceNotApplied);
+    }
+  }
+
+  /// Whether this deploy sells server-drawn loops, as web's
+  /// `routeGenEnabled()` gate on the same upsell: a backend that answers
+  /// `pro_required` for a perk the deploy does not advertise sells nothing.
+  Future<bool> _routeGenAdvertised() async {
+    try {
+      return await (widget.routeGenAvailableFn ?? fetchRouteGenAvailable)();
+    } catch (e) {
+      debugPrint('route builder: route_gen capability read failed: $e');
+      return false;
     }
   }
 
@@ -745,7 +771,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// builds the loop on the phone. Map taps stay live during the call, so an
   /// edit made while it is pending wins: the answer comes back `stale`, and
   /// the caller neither draws it nor falls back over the runner's pins.
-  Future<({RouteGenerateReply? reply, bool stale})> _generateOnServer(
+  Future<({RouteGenerateReply? reply, bool stale, bool proRequired})>
+      _generateOnServer(
     LatLng centre,
     double targetDistanceM,
     LoopPreference? preference,
@@ -756,22 +783,29 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       _serverGenerating = true;
     });
     RouteGenerateReply? reply;
+    var proRequired = false;
     try {
       reply = await (widget.routeGenerateFn ?? requestGeneratedLoop)(
         start: centre,
         targetDistanceM: targetDistanceM,
         preference: preference,
       );
+    } on RouteGenerateProRequired {
+      proRequired = true;
     } catch (e) {
       debugPrint('route builder: server loop generation failed: $e');
     }
-    if (!mounted) return (reply: null, stale: true);
+    if (!mounted) return (reply: null, stale: true, proRequired: false);
     final stale = myGen != _routeGeneration;
     setState(() {
       _serverGenerating = false;
       if (!stale) _routing = false;
     });
-    return (reply: stale ? null : reply, stale: stale);
+    return (
+      reply: stale ? null : reply,
+      stale: stale,
+      proRequired: !stale && proRequired,
+    );
   }
 
   void _applyServedLoop(ServedLoop loop) {
@@ -2415,6 +2449,8 @@ class _LoopNotice {
     this.preferenceMissed = false,
     this.reason,
     this.shorterLoop,
+    this.proUpsell = false,
+    this.preferenceUnused = false,
   });
 
   final List<LoopCrossing>? crossings;
@@ -2424,7 +2460,15 @@ class _LoopNotice {
   final StrictFallbackReason? reason;
   final ServedLoop? shorterLoop;
 
-  bool get hasContent => strictServed || preferenceMissed || reason != null;
+  /// The server refused because the runner is not Pro, and the loop on the
+  /// map is the phone's own.
+  final bool proUpsell;
+
+  /// A street preference was chosen and the phone's own loop ignores it.
+  final bool preferenceUnused;
+
+  bool get hasContent =>
+      strictServed || preferenceMissed || reason != null || proUpsell;
 }
 
 /// What the server said about the loop on the map: a quiet-streets loop's
@@ -2443,6 +2487,7 @@ class _LoopNoticeCard extends StatelessWidget {
     final crossings = notice.crossings;
     final shorter = notice.shorterLoop;
     final lines = <String>[
+      if (notice.preferenceUnused) l10n.routeBuilderLoopPreferenceNotApplied,
       if (notice.preferenceMissed) l10n.routeBuilderLoopPreferenceNotFollowed,
       if (notice.reason case final reason?)
         switch (reason) {
@@ -2493,6 +2538,11 @@ class _LoopNoticeCard extends StatelessWidget {
                 children: [
                   for (final line in lines)
                     Text(line, style: theme.textTheme.bodyMedium),
+                  if (notice.proUpsell)
+                    ProUpsellLink(
+                      message: l10n.routeBuilderLoopProUpsell,
+                      style: theme.textTheme.bodyMedium,
+                    ),
                 ],
               ),
             ),
@@ -2820,6 +2870,7 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
     final l10n = AppLocalizations.of(context);
     final hasClubs = widget.clubChoices.isNotEmpty;
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.routeBuilderSaveDialogTitle),
       // SingleChildScrollView so the Make public toggle isn't clipped
       // behind the Save / Cancel actions on short screens (or when

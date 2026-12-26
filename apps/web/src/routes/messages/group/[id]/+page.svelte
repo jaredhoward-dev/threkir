@@ -6,6 +6,7 @@
 	// own block leaves a placeholder where the blocked person's message was.
 	// A group the viewer is not in, one that does not exist and one they left
 	// without writing anything all read the same: not available.
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -312,11 +313,17 @@
 		return startVisiblePoll(() => void poll(id), DM_THREAD_POLL_MS);
 	});
 
+	let oldestBefore = '';
+
+	/// The message that was the oldest shown, so the place being read is kept.
+	const lastOldest = () => scroller?.querySelector<HTMLElement>(`[data-message-id="${oldestBefore}"]`);
+
 	async function loadEarlier() {
 		const id = groupId;
 		const oldest = messages[0];
 		if (!oldest || loadingEarlier) return;
 		loadingEarlier = true;
+		oldestBefore = oldest.id;
 		earlierError = false;
 		try {
 			const result = await fetchGroupThread(id, { before: oldest });
@@ -368,7 +375,7 @@
 		const id = groupId;
 		const photo = groupPhoto;
 		const body = drafts[id] ?? '';
-		if (!active || sending || (!body.trim() && !photo)) return;
+		if (!active || sending || preparingPhoto || (!body.trim() && !photo)) return;
 		sending = true;
 		sendError = null;
 		try {
@@ -429,6 +436,7 @@
 	}
 
 	function cancelEdit() {
+		void handsFocusOnLeave([document.activeElement], [`[data-message-id="${editingId}"] [data-testid="dm-edit"]`, '.composer textarea']);
 		editingId = null;
 		editDraft = '';
 		editError = null;
@@ -549,7 +557,7 @@
 					class="icon-action"
 					data-testid="group-mute-toggle"
 					aria-pressed={muted}
-					disabled={muteBusy}
+					aria-disabled={muteBusy}
 					title={muted ? tr('messages.unmute') : tr('messages.mute')}
 					aria-label={muted ? tr('messages.unmute') : tr('messages.mute')}
 					onclick={() => void toggleMuted()}
@@ -584,14 +592,14 @@
 		{:else if loadError}
 			<p class="muted center" role="alert">
 				{tr('messages.threadLoadFailed')}
-				<button type="button" class="btn btn-secondary btn-sm" onclick={() => void open(groupId)}>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => open(groupId), ['.messages [role="alert"] button', '.composer textarea'])}>
 					{tr('messages.retry')}
 				</button>
 			</p>
 		{:else}
 			{#if hasMore}
 				<div class="earlier">
-					<button type="button" class="btn btn-secondary btn-sm" onclick={() => void loadEarlier()} disabled={loadingEarlier}>
+					<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(loadEarlier, lastOldest)} aria-disabled={loadingEarlier}>
 						{loadingEarlier ? tr('shell.loading') : tr('messages.loadEarlier')}
 					</button>
 					{#if earlierError}<p class="send-error" role="alert">{tr('messages.loadEarlierFailed')}</p>{/if}
@@ -628,7 +636,7 @@
 									seedHue={hashHue(x.sender_id)}
 								/>
 							{/if}
-							<div class="bubble" class:mine class:unsent={x.unsent_at !== null} data-testid="dm-bubble">
+							<div class="bubble" class:mine class:unsent={x.unsent_at !== null} data-testid="dm-bubble" data-message-id={x.id}>
 								{#if !mine}<span class="sender" data-testid="group-sender">{senderName(x.sender_id)}</span>{/if}
 								{#if x.unsent_at !== null || (x.body === null && x.image_id === null)}
 									<span class="text placeholder">{tr('messages.unsentPlaceholder')}</span>
@@ -645,7 +653,7 @@
 										{#if editError}<p class="edit-error" role="alert">{editError}</p>{/if}
 										<div class="edit-actions">
 											<button type="button" class="msg-action" onclick={cancelEdit}>{tr('messages.editCancel')}</button>
-											<button type="button" class="msg-action" disabled={editBusy || !editDraft.trim()} onclick={() => void saveEdit()} data-testid="dm-edit-save">
+											<button type="button" class="msg-action" disabled={!editDraft.trim()} aria-disabled={editBusy} onclick={() => void saveEdit()} data-testid="dm-edit-save">
 												{tr('messages.editSave')}
 											</button>
 										</div>
@@ -690,7 +698,7 @@
 		{#if groupPhoto}
 			<div class="photo-draft">
 				<img src={groupPhoto.preview} alt={tr('messages.photoDraftAlt')} />
-				<button type="button" class="btn btn-secondary btn-sm" onclick={clearPhotoDraft} aria-label={tr('messages.photoRemove')}>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(clearPhotoDraft, '.composer textarea')} aria-label={tr('messages.photoRemove')}>
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>
 			</div>
@@ -726,7 +734,7 @@
 				rows="1"
 				maxlength="4000"
 			></textarea>
-			<button class="btn btn-primary" onclick={send} disabled={sending || preparingPhoto || (!draft.trim() && !groupPhoto)}>
+			<button class="btn btn-primary" onclick={send} aria-disabled={sending || preparingPhoto || (!draft.trim() && !groupPhoto)}>
 				{sending ? '…' : tr('messages.send')}
 			</button>
 		</div>

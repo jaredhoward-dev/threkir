@@ -430,6 +430,13 @@ test.describe('/runs — filters', () => {
 			await expect(picker.getByText('Tap a date').first()).toBeVisible();
 			await expect(picker.getByText('Tap a date').nth(1)).toBeVisible();
 
+			// Clear switches itself off, so it hands focus to the start date
+			// (decisions § 3355).
+			await picker.locator('button[data-day="1"]').click();
+			await picker.getByRole('button', { name: 'Clear', exact: true }).click();
+			await expect(picker.getByText('Tap a date')).toHaveCount(2);
+			await expect(picker.getByTestId('range-start')).toBeFocused();
+
 			await page.keyboard.press('Escape');
 		});
 

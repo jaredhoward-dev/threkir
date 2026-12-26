@@ -25,7 +25,7 @@ Map<String, dynamic> _row({String state = 'unclaimed', int seconds = 2890}) => {
   'month': 12,
   'month_rank': null,
   'state': state,
-  'counts_on_boards': false,
+  'counts_on_boards': state == 'ok',
 };
 
 class _Api extends ApiClient {
@@ -44,6 +44,10 @@ class _Api extends ApiClient {
   final List<Map<String, dynamic>>? rows;
   Object outcome;
   int readFailures;
+
+  /// The run's times once a claim has been made; [rows] when null.
+  List<Map<String, dynamic>>? rowsAfterClaim;
+  bool failAfterClaim = false;
   int scoredReads = 0;
   final claims = <String>[];
 
@@ -63,7 +67,14 @@ class _Api extends ApiClient {
   @override
   Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(
     String runId,
-  ) async => rows ?? [_row()];
+  ) async {
+    if (claims.isNotEmpty) {
+      if (failAfterClaim) throw Exception('offline');
+      final after = rowsAfterClaim;
+      if (after != null) return after;
+    }
+    return rows ?? [_row()];
+  }
 
   @override
   Future<String> claimParkCourseEffort(String effortId) async {
@@ -199,6 +210,52 @@ void main() {
       find.text('Deep Run Park, 10 km: your time is on the board.'),
       findsOneWidget,
     );
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a claimed time the run keeps from counting is not said to be on the board', (
+    tester,
+  ) async {
+    final api = _Api()
+      ..rowsAfterClaim = [
+        {..._row(state: 'ok'), 'counts_on_boards': false},
+      ];
+    await tester.pumpWidget(_host(api));
+    await _settle(tester);
+    await tester.tap(_add);
+    await _settle(tester);
+    expect(api.claims, ['effort-1']);
+    expect(find.textContaining("isn't counted on the board"), findsOneWidget);
+    expect(find.textContaining('is on the board'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a claimed time held by the time it is read again says so', (
+    tester,
+  ) async {
+    final api = _Api()..rowsAfterClaim = [_row(state: 'under_review')];
+    await tester.pumpWidget(_host(api));
+    await _settle(tester);
+    await tester.tap(_add);
+    await _settle(tester);
+    expect(find.textContaining('is on the board'), findsNothing);
+    expect(find.textContaining('48:10'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets("when the read after a claim fails, the claim's answer stands", (
+    tester,
+  ) async {
+    final api = _Api()..failAfterClaim = true;
+    await tester.pumpWidget(_host(api));
+    await _settle(tester);
+    await tester.tap(_add);
+    await _settle(tester);
+    expect(
+      find.text('Deep Run Park, 10 km: your time is on the board.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('You also ran'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -371,6 +428,18 @@ void main() {
       expect(api.claims, isEmpty);
     },
   );
+
+  testWidgets('a standing time the run keeps from counting is not said to be on the board', (
+    tester,
+  ) async {
+    final api = _Api(rows: [
+      {..._row(state: 'ok'), 'counts_on_boards': false},
+    ]);
+    await tester.pumpWidget(_host(api));
+    await _settle(tester);
+    expect(find.textContaining("isn't counted on the board"), findsOneWidget);
+    expect(find.textContaining('is on the board'), findsNothing);
+  });
 
   testWidgets(
     'a claim refused because the time was added elsewhere reads the times '

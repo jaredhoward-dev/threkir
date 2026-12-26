@@ -181,7 +181,7 @@ test.describe('/nutrition — meals first', () => {
 			await page.goto('/nutrition');
 			await page.getByRole('button', { name: 'More for Lunch' }).click();
 			await page.getByRole('menuitem', { name: 'Save as a meal' }).click();
-			const modal = page.getByRole('dialog', { name: 'Save as a meal template' });
+			const modal = page.getByRole('dialog', { name: 'Save as a meal' });
 			await modal.getByTestId('meal-name').fill(name);
 			await modal.getByTestId('confirm-save-meal').click();
 			await expect(modal).toBeHidden({ timeout: 10_000 });

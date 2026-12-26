@@ -20,27 +20,32 @@ class _FakeHttp extends http.BaseClient {
   }
 }
 
+Future<(ApiClient, _FakeHttp)> _signedIn() async {
+  final fake = _FakeHttp();
+  final client = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
+      httpClient: fake);
+  addTearDown(client.dispose);
+  await client.auth.setInitialSession(jsonEncode({
+    'access_token': 'fake-token',
+    'token_type': 'bearer',
+    'user': {
+      'id': 'user-1',
+      'aud': 'authenticated',
+      'app_metadata': <String, dynamic>{},
+      'user_metadata': <String, dynamic>{},
+      'created_at': '2026-01-01T00:00:00Z',
+    },
+  }));
+  return (ApiClient.withClient(client), fake);
+}
+
 void main() {
   // A connect creates its row before it has tokens, and a disconnect keeps it,
   // so a row alone does not mean connected (decisions § 3179).
   test('a link that is not live is not read as connected', () async {
-    final fake = _FakeHttp();
-    final client = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
-        httpClient: fake);
-    addTearDown(client.dispose);
-    await client.auth.setInitialSession(jsonEncode({
-      'access_token': 'fake-token',
-      'token_type': 'bearer',
-      'user': {
-        'id': 'user-1',
-        'aud': 'authenticated',
-        'app_metadata': <String, dynamic>{},
-        'user_metadata': <String, dynamic>{},
-        'created_at': '2026-01-01T00:00:00Z',
-      },
-    }));
+    final (api, fake) = await _signedIn();
 
-    await ApiClient.withClient(client).fetchIntegrations();
+    await api.fetchIntegrations();
 
     final query = fake.requests
         .singleWhere((r) => r.url.path.endsWith('/rest/v1/integrations'))
@@ -48,5 +53,34 @@ void main() {
         .queryParameters;
     expect(query['disconnected_at'], 'is.null');
     expect(query['user_id'], 'eq.user-1');
+  });
+
+  // Decisions § 3380.
+  test('an unconfirmed revoke is read from the disconnected link only',
+      () async {
+    final (api, fake) = await _signedIn();
+
+    expect(await api.fetchStravaRevokeUnconfirmed(), isFalse);
+
+    final query = fake.requests.single.url.queryParameters;
+    expect(query['user_id'], 'eq.user-1');
+    expect(query['provider'], 'eq.strava');
+    expect(query['disconnected_at'], 'not.is.null');
+    expect(query['revoke_unconfirmed_at'], 'not.is.null');
+  });
+
+  test('clearing it writes that column alone, on the runner\'s own link',
+      () async {
+    final (api, fake) = await _signedIn();
+
+    await api.clearStravaRevokeUnconfirmed();
+
+    final request = fake.requests.single as http.Request;
+    expect(request.method, 'PATCH');
+    expect(jsonDecode(request.body), {'revoke_unconfirmed_at': null});
+    expect(request.url.queryParameters, {
+      'user_id': 'eq.user-1',
+      'provider': 'eq.strava',
+    });
   });
 }

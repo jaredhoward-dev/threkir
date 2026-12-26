@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
@@ -305,7 +306,8 @@
 				type="button"
 				class="btn btn-secondary"
 				onclick={findRaces}
-				disabled={requestBusy || !request.trim()}
+				disabled={!request.trim()}
+				aria-disabled={requestBusy}
 				aria-busy={requestBusy}
 			>
 				{requestBusy ? m('seasonPlanner.describeWorking') : m('seasonPlanner.describeButton')}
@@ -401,14 +403,14 @@
 								</div>
 							</div>
 						</div>
-						<button type="button" class="btn btn-outline remove" onclick={() => removeRace(row.key)}>
+						<button type="button" class="btn btn-outline remove" data-testid="season-remove-race" onclick={handsFocusToNext(() => removeRace(row.key), '[data-testid="season-remove-race"]', '[data-testid="season-add-race"]')}>
 							{m('seasonPlanner.removeRace', { n: i + 1 })}
 						</button>
 					</fieldset>
 				</li>
 			{/each}
 		</ol>
-		<button type="button" class="btn btn-secondary" onclick={addRace}>{m('seasonPlanner.addRace')}</button>
+		<button type="button" class="btn btn-secondary" onclick={addRace} data-testid="season-add-race">{m('seasonPlanner.addRace')}</button>
 
 		<div class="field days">
 			<label for="season-days">{m('seasonPlanner.daysPerWeek')}</label>
@@ -496,7 +498,7 @@
 					type="button"
 					class="btn btn-primary"
 					onclick={() => runCreate('refuse')}
-					disabled={creating}
+					aria-disabled={creating}
 					aria-busy={creating}
 				>
 					{#if creating}

@@ -9,6 +9,7 @@
 	import ChallengeProgressBar from './ChallengeProgressBar.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	const METRIC_ICON: Record<ChallengeMetric, string> = {
 		distance: 'straighten',
@@ -76,7 +77,11 @@
 				<strong>{m('challenges.loadFailed')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline btn-sm" onclick={load}>{m('plansPage.retry')}</button>
+			<button
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(load, ['[data-testid="my-challenges-retry"]', '[data-testid="my-challenges-heading"]', '#main-content h1'])}
+				data-testid="my-challenges-retry"
+			>{m('plansPage.retry')}</button>
 		</div>
 	</section>
 {:else if challenges && challenges.length > 0}
@@ -84,7 +89,7 @@
 		<header>
 			<span class="head-ident">
 				<span class="material-symbols head-icon" aria-hidden="true">trophy</span>
-				<h2>{m('challenges.myChallenges')}</h2>
+				<h2 data-testid="my-challenges-heading">{m('challenges.myChallenges')}</h2>
 			</span>
 			<a href="/challenges" class="see-all">
 				{m('challenges.browse')}

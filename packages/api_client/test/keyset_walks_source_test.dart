@@ -67,6 +67,7 @@ void main() {
     ('Future<Set<String>> fetchOwnedRunIds()', '_runRowsOrder'),
     ('Future<Set<String>> fetchOwnedRouteIds()', '_routeRowsOrder'),
     ('Future<List<Map<String, dynamic>>> fetchGymSetsUpTo(', '_gymSetOrder'),
+    ('fetchMonthRecapCounts(', '_recordLogOrder'),
     ('Future<List<FoodLogRow>> fetchFoodLog(', '_newestLoggedOrder'),
     ('Future<List<ActivityRow>> fetchActivitiesBetween(', '_newestLoggedOrder'),
     (

@@ -29,23 +29,22 @@ class _ActivityWaiverDialogState extends State<_ActivityWaiverDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.clubWaiverTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.clubWaiverBody),
-            const SizedBox(height: 12),
-            CheckboxListTile(
-              value: _ack,
-              onChanged: (v) => setState(() => _ack = v ?? false),
-              title: Text(l10n.clubWaiverAck),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-            ),
-          ],
-        ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.clubWaiverBody),
+          const SizedBox(height: 12),
+          CheckboxListTile(
+            value: _ack,
+            onChanged: (v) => setState(() => _ack = v ?? false),
+            title: Text(l10n.clubWaiverAck),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ],
       ),
       actions: [
         TextButton(

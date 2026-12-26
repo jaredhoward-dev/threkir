@@ -34,6 +34,10 @@ void main() {
     WidgetTester tester, {
     List<Map<String, Object?>> unreadable = const [],
     int truncated = 0,
+    int filled = 0,
+    int filledPhotos = 0,
+    int missingPhotos = 0,
+    List<Map<String, Object?>> missing = const [],
   }) async {
     final service = (await tester.runAsync(() async {
       final state = File('${dir.path}/strava_import.json')
@@ -56,6 +60,10 @@ void main() {
           'failures_truncated': 0,
           'unreadable_maps': unreadable,
           'unreadable_maps_truncated': truncated,
+          'filled_maps': filled,
+          'filled_photos': filledPhotos,
+          'missing_photos': missingPhotos,
+          'missing_maps': missing,
           'extras': <Object>[],
         }));
       final store = LocalRunStore();
@@ -131,6 +139,23 @@ void main() {
     await tester.tap(find.text(l10n.importResultUnreadableMapsShow));
     await tester.pumpAndSettle();
     expect(find.text(l10n.importResultUnreadableMapsMore(3)), findsOneWidget);
+  });
+
+  testWidgets('maps given to runs that had none, and ones to try again, are said',
+      (tester) async {
+    await pumpResult(tester,
+        filled: 2, missing: [_unreadable('Canal run', '2024-03-17T06:30:00Z')]);
+    expect(find.text(l10n.importResultFilledMaps(2)), findsOneWidget);
+    expect(find.byKey(const Key('strava-import-missing-maps')), findsOneWidget);
+    expect(find.text(l10n.importResultMissingMaps(1)), findsOneWidget);
+    expect(find.byKey(line), findsNothing);
+  });
+
+  testWidgets('photos given to runs owed them, and ones to try again, are said',
+      (tester) async {
+    await pumpResult(tester, filledPhotos: 3, missingPhotos: 1);
+    expect(find.text(l10n.importResultFilledPhotos(3)), findsOneWidget);
+    expect(find.text(l10n.importResultMissingPhotos(1)), findsOneWidget);
   });
 
   testWidgets('a result with every map read says nothing about maps',

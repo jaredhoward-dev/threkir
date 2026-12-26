@@ -623,5 +623,6 @@ test.describe('Explore — a failed routes read', () => {
 		await retried;
 		await expect(error).toHaveCount(0, { timeout: 10_000 });
 		await expect(list.getByText('Stale-list loop')).toBeVisible();
+		await expect(page.getByTestId('explore-peek')).toBeFocused();
 	});
 });

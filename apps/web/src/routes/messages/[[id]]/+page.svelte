@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
@@ -601,12 +602,18 @@
 
 	// Prepending a page must not move what the reader is looking at: keep the
 	// distance from the bottom, which the new rows above leave unchanged.
+	let oldestBefore = '';
+
+	/// The message that was the oldest shown, so the place being read is kept.
+	const lastOldest = () => scroller?.querySelector<HTMLElement>(`[data-message-id="${oldestBefore}"]`);
+
 	async function loadEarlier() {
 		const id = activeId;
 		const oldest = messages[0];
 		if (!id || !oldest || loadingEarlier) return;
 		const windowAtStart = messageWindow;
 		loadingEarlier = true;
+		oldestBefore = oldest.id;
 		earlierError = false;
 		try {
 			const result = await fetchDmThread(parseDmThreadRouteId(id), { before: oldest });
@@ -628,7 +635,7 @@
 		const id = activeId;
 		const partnerId = activePartnerId;
 		const photo = photoDraft?.thread === id ? photoDraft : null;
-		if (!id || !partnerId || blockedByMe || (!draft.trim() && !photo) || sending) return;
+		if (!id || !partnerId || blockedByMe || (!draft.trim() && !photo) || sending || preparingPhoto) return;
 		sending = true;
 		sendError = null;
 		try {
@@ -683,6 +690,7 @@
 	}
 
 	function cancelEdit() {
+		void handsFocusOnLeave([document.activeElement], [`[data-message-id="${editingId}"] [data-testid="dm-edit"]`, '.composer textarea']);
 		editingId = null;
 		editDraft = '';
 		editError = null;
@@ -756,7 +764,7 @@
 						class="icon-action"
 						data-testid="dm-mute-toggle"
 						aria-pressed={muted}
-						disabled={conversationBusy}
+						aria-disabled={conversationBusy}
 						title={muted ? tr('messages.unmute') : tr('messages.mute')}
 						aria-label={muted ? tr('messages.unmute') : tr('messages.mute')}
 						onclick={() => void toggleMuted()}
@@ -769,7 +777,7 @@
 					class="icon-action"
 					data-testid="dm-archive-toggle"
 					aria-pressed={archived}
-					disabled={conversationBusy}
+					aria-disabled={conversationBusy}
 					title={archived ? tr('messages.unarchive') : tr('messages.archive')}
 					aria-label={archived ? tr('messages.unarchive') : tr('messages.archive')}
 					onclick={() => void toggleArchived()}
@@ -780,7 +788,7 @@
 					type="button"
 					class="icon-action"
 					data-testid="dm-mark-unread"
-					disabled={conversationBusy}
+					aria-disabled={conversationBusy}
 					title={tr('messages.markUnread')}
 					aria-label={tr('messages.markUnread')}
 					onclick={() => void markUnread()}
@@ -806,8 +814,12 @@
 				class="btn btn-secondary btn-sm head-action"
 				data-testid="dm-block-toggle"
 				aria-pressed={blockedByMe}
-				disabled={blockBusy}
-				onclick={() => (blockedByMe ? void unblock() : (showBlockConfirm = true))}
+				aria-disabled={blockBusy}
+				onclick={() => {
+					if (blockBusy) return;
+					if (blockedByMe) void unblock();
+					else showBlockConfirm = true;
+				}}
 			>
 				{blockedByMe ? tr('messages.unblock') : tr('messages.block')}
 			</button>
@@ -831,7 +843,7 @@
 				<button
 					type="button"
 					class="btn btn-secondary btn-sm"
-					onclick={() => activeId && void openThread(activeId)}
+					onclick={handsFocus(() => activeId && openThread(activeId), ['.messages [role="alert"] button', '.composer textarea'])}
 				>
 					{tr('messages.retry')}
 				</button>
@@ -844,8 +856,8 @@
 					<button
 						type="button"
 						class="btn btn-secondary btn-sm"
-						onclick={() => void loadEarlier()}
-						disabled={loadingEarlier}
+						onclick={handsFocus(loadEarlier, lastOldest)}
+						aria-disabled={loadingEarlier}
 					>
 						{loadingEarlier ? tr('shell.loading') : tr('messages.loadEarlier')}
 					</button>
@@ -857,7 +869,7 @@
 			{#each messages as m (m.id)}
 				{@const attached = m.route_id}
 				{@const mine = m.sender_id === me}
-				<div class="bubble" class:mine class:unsent={m.unsent_at !== null} data-testid="dm-bubble">
+				<div class="bubble" class:mine class:unsent={m.unsent_at !== null} data-testid="dm-bubble" data-message-id={m.id}>
 					{#if m.unsent_at !== null || (m.body === null && m.image_id === null)}
 						<span class="text placeholder">{tr('messages.unsentPlaceholder')}</span>
 					{:else if editingId === m.id}
@@ -876,7 +888,8 @@
 								<button
 									type="button"
 									class="msg-action"
-									disabled={editBusy || !editDraft.trim()}
+									disabled={!editDraft.trim()}
+									aria-disabled={editBusy}
 									onclick={() => void saveEdit()}
 									data-testid="dm-edit-save"
 								>{tr('messages.editSave')}</button>
@@ -961,8 +974,8 @@
 			<button
 				type="button"
 				class="btn btn-secondary btn-sm"
-				disabled={blockBusy}
-				onclick={() => void unblock()}
+				aria-disabled={blockBusy}
+				onclick={handsFocus(unblock, '.composer textarea')}
 			>
 				{tr('messages.unblock')}
 			</button>
@@ -975,8 +988,8 @@
 					type="button"
 					class="btn btn-primary btn-sm"
 					data-testid="dm-request-accept"
-					disabled={requestBusy}
-					onclick={() => void acceptRequest()}
+					aria-disabled={requestBusy}
+					onclick={handsFocus(acceptRequest, '.composer textarea')}
 				>
 					{tr('messages.requestAccept')}
 				</button>
@@ -1013,7 +1026,7 @@
 				<button
 					type="button"
 					class="btn btn-secondary btn-sm"
-					onclick={clearPhotoDraft}
+					onclick={handsFocus(clearPhotoDraft, '.composer .attach')}
 					aria-label={tr('messages.photoRemove')}
 					data-testid="dm-photo-remove"
 				>
@@ -1059,7 +1072,7 @@
 			<button
 				class="btn btn-primary"
 				onclick={send}
-				disabled={sending || preparingPhoto || (!draft.trim() && photoDraft?.thread !== activeId)}
+				aria-disabled={sending || preparingPhoto || (!draft.trim() && photoDraft?.thread !== activeId)}
 			>
 				{sending ? '…' : tr('messages.send')}
 			</button>
@@ -1172,7 +1185,8 @@
 		border-color: var(--color-border);
 		color: var(--color-primary);
 	}
-	.icon-action:disabled {
+	.icon-action:disabled,
+	.icon-action[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: default;
 	}

@@ -2032,6 +2032,78 @@ $neutralised$;`,
     },
   ],
   [
+    'park_course_group_runs',
+    {
+      why: "drops the two predicates that keep a posted run off a park or course page: the host-club gate (`kind = 'club'` or the posted-runs flag) and the block check on a posted run's host (decisions § 3339). Keeps the course ids, the still-ahead window, the next-occurrence order and the cap, which are what the caller asked for. The function is SECURITY INVOKER and the events and clubs policies still decide the rest, but both dropped checks are SECURITY DEFINER helpers in its own join, so widening row-level security cannot reach them",
+      sql: `create or replace function public.park_course_group_runs(p_course_ids uuid[])
+ returns table(
+   id uuid, title text, starts_at timestamptz, timezone text, recurrence_freq text,
+   recurrence_byday text[], recurrence_until timestamptz, recurrence_count integer,
+   park_course_id uuid, clubs jsonb
+ )
+ language sql stable security invoker set search_path to 'public', 'extensions'
+as $neutralised$
+  with candidates as materialized (
+    select
+      e.id, e.title, e.starts_at, e.timezone, e.recurrence_freq, e.recurrence_byday,
+      e.recurrence_until, e.recurrence_count, e.park_course_id,
+      jsonb_build_object('name', c.name, 'slug', c.slug, 'kind', c.kind) as clubs,
+      private.public_event_next_occurrence(
+        e.starts_at, e.recurrence_freq, e.recurrence_byday, e.recurrence_until,
+        e.recurrence_count, coalesce(e.timezone, 'UTC'), now(),
+        now() + interval '87600 hours',
+        (select array_agg(x.instance_start)
+           from event_exceptions x
+          where x.event_id = e.id
+            and x.instance_start >= now())
+      ) as next_at
+    from events e
+    join clubs c on c.id = e.club_id
+    where ${mine('e')}
+      and e.park_course_id = any (p_course_ids[1:100])
+      and (
+        e.starts_at >= now()
+        or (
+          e.recurrence_freq is not null
+          and (e.recurrence_until is null or e.recurrence_until >= now())
+        )
+      )
+  )
+  select
+    k.id, k.title, k.starts_at, k.timezone, k.recurrence_freq, k.recurrence_byday,
+    k.recurrence_until, k.recurrence_count, k.park_course_id, k.clubs
+  from candidates k
+  where k.next_at is not null
+     or (k.recurrence_freq is not null and k.timezone is null)
+  order by k.next_at asc nulls last, k.id asc
+  limit 100;
+$neutralised$;`,
+      subject: 'events e',
+      witness: {
+        setup: `select set_config('pgtap_guard.witness',
+                  (select e.id::text from events e
+                     join clubs c on c.id = e.club_id and c.is_public = true
+                    where e.is_public = true
+                      and (e.recurrence_freq is not null or e.starts_at >= now())
+                      and (e.recurrence_until is null or e.recurrence_until >= now())
+                      and private.public_event_next_occurrence(
+                            e.starts_at, e.recurrence_freq, e.recurrence_byday, e.recurrence_until,
+                            e.recurrence_count, coalesce(e.timezone, 'UTC'), now(),
+                            now() + interval '87600 hours', null) is not null
+                    order by e.id limit 1), true);
+                update events set park_course_id = (select id from park_courses order by id limit 1)
+                 where id = current_setting('pgtap_guard.witness')::uuid;
+                update clubs set kind = 'host'
+                 where id = (select club_id from events where id = current_setting('pgtap_guard.witness')::uuid);
+                insert into private.feature_flags (name, enabled) values ('clubless_group_runs', false)
+                on conflict (name) do update set enabled = false;`,
+        probe: `select count(*) from park_course_group_runs(
+                  array(select park_course_id from events where id = current_setting('pgtap_guard.witness')::uuid))
+                 where id = current_setting('pgtap_guard.witness')::uuid;`,
+      },
+    },
+  ],
+  [
     'public_run_counts',
     {
       why: "drops `r.is_public = true` and the private-profile clause; keeps the caller's own `user_id = any(p_user_ids)`",

@@ -707,6 +707,30 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 run is on this phone and still has to upload. It goes up by itself when you are signed in and online.} other{{count} runs are on this phone and still have to upload. They go up by themselves when you are signed in and online.}}'**
   String importResultToUpload(int count);
 
+  /// Runs a Strava archive import found already here without a map, and gave the one in the archive
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Map added to 1 run that was missing it} other{Maps added to {count} runs that were missing them}}'**
+  String importResultFilledMaps(int count);
+
+  /// Runs already here without a map whose map is in the Strava archive but could not be saved this time; importing the same file again retries them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is here without its map. Choose the same file again to add it.} other{{count} runs are here without their maps. Choose the same file again to add them.}}'**
+  String importResultMissingMaps(int count);
+
+  /// Photos a Strava archive import added to runs that were already here and still owed them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 missing photo added} other{{count} missing photos added}}'**
+  String importResultFilledPhotos(int count);
+
+  /// Runs with photos in the Strava archive that could not be saved this time; importing the same file again retries them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is missing photos. Choose the same file again to add them.} other{{count} runs are missing photos. Choose the same file again to add them.}}'**
+  String importResultMissingPhotos(int count);
+
   /// Runs a Strava archive import added without a map because their own file in the archive would not unpack
   ///
   /// In en, this message translates to:
@@ -4874,7 +4898,7 @@ abstract class AppLocalizations {
   /// Banner shown on returning to a recording run after the app was backgrounded under a foreground-only location grant and no fix arrived while away
   ///
   /// In en, this message translates to:
-  /// **'Tracking paused while you were away — your run kept timing and nothing was lost, but distance covered off screen wasn’t counted. Set Location to \"Allow all the time\" to track in the background.'**
+  /// **'Distance covered off screen wasn\'t counted, but your time was. Set Location to \"Allow all the time\".'**
   String get runBackgroundLocationPaused;
 
   /// Banner shown at run start when location is granted without precision (iOS Precise Location off, or Android approximate only), so GPS fixes are too coarse to track the run
@@ -5486,8 +5510,14 @@ abstract class AppLocalizations {
   /// Detail message (used as the error in historySyncPartial) when some runs' track uploads fail during a manual sync
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} run failed to upload its GPS track — the rest were synced. It will retry on the next cycle.} other{{count} runs failed to upload their GPS track — the rest were synced. The failed runs will retry on the next cycle.}}'**
+  /// **'{count, plural, one{{count} run failed to upload its GPS track. It will retry on the next sync.} other{{count} runs failed to upload their GPS track. They will retry on the next sync.}}'**
   String historySyncTrackFailed(int count);
+
+  /// Detail message (used as the error in historySyncPartial, on its own line after historySyncTrackFailed when both apply) when a manual sync kept imported runs back because the account could not be read to look for duplicates
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} imported run was not uploaded, because the app could not check whether your account already has it. It will retry on the next sync.} other{{count} imported runs were not uploaded, because the app could not check whether your account already has them. They will retry on the next sync.}}'**
+  String historySyncImportsWaiting(int count);
 
   /// Banner shown after every unsynced run uploads successfully
   ///
@@ -7326,7 +7356,7 @@ abstract class AppLocalizations {
   /// Body text of the generate-loop dialog
   ///
   /// In en, this message translates to:
-  /// **'Target distance — we\'ll build a radial loop around the current map centre.'**
+  /// **'Target distance. The loop starts and ends at the centre of the map.'**
   String get routeBuilderLoopDialogBody;
 
   /// Cancel action in route builder dialogs
@@ -9841,10 +9871,10 @@ abstract class AppLocalizations {
   /// **'Near'**
   String get discoverNearLabel;
 
-  /// Events tab Filters sheet — hint of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder
+  /// Events tab Filters sheet — label of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder
   ///
   /// In en, this message translates to:
-  /// **'Near a place…'**
+  /// **'Near a place'**
   String get discoverNearPlaceholder;
 
   /// Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe
@@ -15036,6 +15066,12 @@ abstract class AppLocalizations {
   /// **'Order of exercises'**
   String get waitingFieldOrder;
 
+  /// Waiting for you: how fast each rep of a gym set is done; a code such as 3110 follows it
+  ///
+  /// In en, this message translates to:
+  /// **'Tempo'**
+  String get waitingFieldTempo;
+
   /// Waiting for you: field: the order the foods of a saved meal are listed in
   ///
   /// In en, this message translates to:
@@ -15303,7 +15339,7 @@ abstract class AppLocalizations {
   /// What A list of my runs is
   ///
   /// In en, this message translates to:
-  /// **'A spreadsheet file, in your units and your local time.'**
+  /// **'A spreadsheet file, in your units and your local time. Importing it brings back each run\'s date, distance, time, title, type and climb, but no maps.'**
   String get dataDownloadListHint;
 
   /// The one button that starts a download
@@ -15699,7 +15735,7 @@ abstract class AppLocalizations {
   /// Banner shown when the Strava OAuth state doesn't match
   ///
   /// In en, this message translates to:
-  /// **'Strava sign-in rejected: CSRF state mismatch. Please retry.'**
+  /// **'Strava sign-in couldn\'t be verified. Try connecting again.'**
   String get integrationsStravaCsrfMismatch;
 
   /// Banner shown when the Strava token exchange fails
@@ -15738,6 +15774,12 @@ abstract class AppLocalizations {
   /// **'Strava no longer accepts this connection. Disconnect Strava, then connect it again.'**
   String get integrationsStravaErrReconnect;
 
+  /// Reason after 'Strava sync failed:', and the banner when linking a Strava club fails, when Strava could not be reached for now; the connection is fine and waiting repairs it
+  ///
+  /// In en, this message translates to:
+  /// **'Strava couldn\'t be reached just now. Your Strava connection is fine, so there is nothing to reconnect. Try again in a little while.'**
+  String get integrationsStravaErrUnavailable;
+
   /// Banner shown after Strava connects successfully
   ///
   /// In en, this message translates to:
@@ -15759,8 +15801,30 @@ abstract class AppLocalizations {
   /// Banner shown when Strava throttled us mid-sync
   ///
   /// In en, this message translates to:
-  /// **'Strava is limiting requests, so the sync stopped early. {imported} new, {skipped} already present. Try again in about 15 minutes.'**
-  String integrationsSyncPartialRateLimited(int imported, int skipped);
+  /// **'Strava is limiting requests, so the sync stopped early. {imported} new, {skipped} already present. Try again in {wait}.'**
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  );
+
+  /// The wait the Strava throttle sentences slot in after 'in', in whole minutes
+  ///
+  /// In en, this message translates to:
+  /// **'about {n, plural, one{{n} minute} other{{n} minutes}}'**
+  String integrationsStravaWaitMinutes(int n);
+
+  /// The wait the Strava throttle sentences slot in after 'in', in whole hours
+  ///
+  /// In en, this message translates to:
+  /// **'about {n, plural, one{{n} hour} other{{n} hours}}'**
+  String integrationsStravaWaitHours(int n);
+
+  /// The wait the Strava throttle sentences slot in after 'in' when Strava did not say how long
+  ///
+  /// In en, this message translates to:
+  /// **'a while'**
+  String get integrationsStravaWaitUnknown;
 
   /// Banner summarising a Strava sync in which some activities failed to ingest
   ///
@@ -15781,10 +15845,11 @@ abstract class AppLocalizations {
   /// Banner shown when Strava throttled the first import after connecting
   ///
   /// In en, this message translates to:
-  /// **'Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in about 15 minutes.'**
+  /// **'Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in {wait}.'**
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
+    String wait,
   );
 
   /// Banner shown when a Strava sync fails
@@ -15828,6 +15893,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disconnect failed: {error}'**
   String integrationsDisconnectFailed(Object error);
+
+  /// Reason after 'Disconnect failed:' when the server could not finish and the connection is still in place
+  ///
+  /// In en, this message translates to:
+  /// **'Strava is still connected here. Try disconnecting again.'**
+  String get integrationsStravaErrDisconnectUnfinished;
+
+  /// Title of the dialog shown when Strava was disconnected here but did not confirm it removed the app's access
+  ///
+  /// In en, this message translates to:
+  /// **'Check your Strava account'**
+  String get integrationsStravaGrantTitle;
+
+  /// Body of that dialog. Keep the web address as it is
+  ///
+  /// In en, this message translates to:
+  /// **'Strava is disconnected here and syncing has stopped, but Strava didn\'t confirm that it removed our access. Threkir may still be listed in your Strava account. To remove it, open strava.com/settings/apps and revoke access for Threkir.'**
+  String get integrationsStravaGrantBody;
+
+  /// Button in that dialog that opens the athlete's app list on Strava's website
+  ///
+  /// In en, this message translates to:
+  /// **'Open Strava'**
+  String get integrationsStravaGrantOpen;
 
   /// Label for the parkrun athlete-number field
   ///
@@ -18987,17 +19076,11 @@ abstract class AppLocalizations {
   /// **'Add photo'**
   String get runPhotosAdd;
 
-  /// Hint in the caption field for a photo about to be uploaded
+  /// Visible label of the caption field on a run, route or club photo, before and after upload
   ///
   /// In en, this message translates to:
-  /// **'Caption (optional, 280 chars)'**
-  String get runPhotosCaptionPendingHint;
-
-  /// Hint in the inline caption-edit field
-  ///
-  /// In en, this message translates to:
-  /// **'Caption…'**
-  String get runPhotosCaptionHint;
+  /// **'Caption (optional)'**
+  String get photoCaptionLabel;
 
   /// Cancel button in the photo gallery
   ///
@@ -19107,18 +19190,6 @@ abstract class AppLocalizations {
   /// **'Add photo'**
   String get routePhotosAdd;
 
-  /// Hint in the caption field for a route photo about to be uploaded
-  ///
-  /// In en, this message translates to:
-  /// **'Caption (optional, 280 chars)'**
-  String get routePhotosCaptionPendingHint;
-
-  /// Hint in the inline caption-edit field for a route photo
-  ///
-  /// In en, this message translates to:
-  /// **'Caption…'**
-  String get routePhotosCaptionHint;
-
   /// Cancel button in the route photo gallery
   ///
   /// In en, this message translates to:
@@ -19220,18 +19291,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No photos in this club yet.'**
   String get clubPhotosEmpty;
-
-  /// Hint in the caption field for a club photo about to be uploaded
-  ///
-  /// In en, this message translates to:
-  /// **'Caption (optional, 280 chars)'**
-  String get clubPhotosCaptionPendingHint;
-
-  /// Hint in the inline caption-edit field for a club photo
-  ///
-  /// In en, this message translates to:
-  /// **'Caption…'**
-  String get clubPhotosCaptionHint;
 
   /// Cancel button in the club photo gallery
   ///
@@ -22431,10 +22490,16 @@ abstract class AppLocalizations {
   /// **'e.g. Push day'**
   String get gymEditorTitlePlaceholder;
 
-  /// No description provided for @gymEditorExercisePlaceholder.
+  /// No description provided for @gymEditorExerciseLabel.
   ///
   /// In en, this message translates to:
   /// **'Exercise name'**
+  String get gymEditorExerciseLabel;
+
+  /// No description provided for @gymEditorExercisePlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Back squat'**
   String get gymEditorExercisePlaceholder;
 
   /// No description provided for @gymEditorRemoveExercise.
@@ -23724,7 +23789,7 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionWaterSaveFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t save your water. Try again.'**
+  /// **'Couldn\'t save your water. Try again.'**
   String get nutritionWaterSaveFailed;
 
   /// No description provided for @nutritionWaterLoadFailed.
@@ -24396,13 +24461,13 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionSaveAsMealTitle.
   ///
   /// In en, this message translates to:
-  /// **'Save as a meal template'**
+  /// **'Save as a meal'**
   String get nutritionSaveAsMealTitle;
 
   /// No description provided for @nutritionTemplateName.
   ///
   /// In en, this message translates to:
-  /// **'Template name'**
+  /// **'Meal name'**
   String get nutritionTemplateName;
 
   /// No description provided for @nutritionTemplateNamePlaceholder.
@@ -24420,19 +24485,19 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionTemplateSaved.
   ///
   /// In en, this message translates to:
-  /// **'Meal template saved.'**
+  /// **'Meal saved.'**
   String get nutritionTemplateSaved;
 
-  /// Banner when saving a meal template fails
+  /// Banner when saving a meal fails
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t save the template: {error}'**
+  /// **'Couldn\'t save the meal: {error}'**
   String nutritionTemplateSaveFailed(String error);
 
-  /// Banner when deleting a meal template fails
+  /// Banner when deleting a saved meal fails
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t delete the template: {error}'**
+  /// **'Couldn\'t delete the saved meal: {error}'**
   String nutritionTemplateDeleteFailed(String error);
 
   /// Subtitle on a meal-template row: number of items
@@ -24450,10 +24515,10 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionDeleteTemplateTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete this meal template?'**
+  /// **'Delete this saved meal?'**
   String get nutritionDeleteTemplateTitle;
 
-  /// Confirm dialog body before deleting a meal template
+  /// Confirm dialog body before deleting a saved meal
   ///
   /// In en, this message translates to:
   /// **'{name} will be removed. Meals already logged from it stay in your diary.'**
@@ -27079,10 +27144,10 @@ abstract class AppLocalizations {
   /// **'Distance'**
   String get racesDistanceGroup;
 
-  /// Placeholder for the near-a-place geocode field
+  /// Label of the near-a-place geocode field
   ///
   /// In en, this message translates to:
-  /// **'Near a place…'**
+  /// **'Near a place'**
   String get racesNearPlace;
 
   /// Distance-from-you label on a race card. {distance} is already formatted in the user's unit (km or mi).
@@ -33557,6 +33622,18 @@ abstract class AppLocalizations {
   /// **'Reconnect Strava in Settings, then try again.'**
   String get stravaClubsErrReconnect;
 
+  /// Link not made: Strava is limiting the app's requests for now; waiting repairs it
+  ///
+  /// In en, this message translates to:
+  /// **'Strava is limiting requests right now. Try again in {wait}.'**
+  String stravaClubsErrRateLimited(String wait);
+
+  /// Clubs list not shown, or link not made: this runner asked Threkir too often in the last hour. Strava is not the cause, so it is not named
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries in a short time. Try again in {wait}.'**
+  String stravaClubsErrTooManyRequests(String wait);
+
   /// Link failed for another reason
   ///
   /// In en, this message translates to:
@@ -37452,6 +37529,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This course is closed. Its times and boards stay, but please don\'t run it until it reopens.'**
   String get parksClosedBanner;
+
+  /// Park course page (decisions § 3383): the link to where a closure was announced, after the course's status note. Web key parks.closureSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {name}'**
+  String parksClosureSource(String name);
 
   /// Park courses (decisions § 2660): a seasonal course's line with its park-local reopening day. Web key parks.seasonReopens.
   ///
@@ -42347,6 +42430,18 @@ abstract class AppLocalizations {
   /// **'On {course}'**
   String parksGroupRunsOnCourse(String course);
 
+  /// Park and course screens: button under the listed group runs that reveals the next ones in place; count is how many it adds (at most 10). Web key runs.showMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more'**
+  String parksGroupRunsShowMore(int count);
+
+  /// Park and course screens: line after the last listed group run when the server returned as many as it can, so some may be missing. Web key parks.groupRuns.capped.
+  ///
+  /// In en, this message translates to:
+  /// **'There may be more group runs than this list can show.'**
+  String get parksGroupRunsCapped;
+
   /// Club event detail (issue #1627): the heading over the going attendees' course times for the occurrence on screen. Web key eventCourse.page.timesTitle.
   ///
   /// In en, this message translates to:
@@ -42538,6 +42633,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{course}: your time is on the board.'**
   String courseClaimAdded(String course);
+
+  /// Run detail: banner after Add to board when the run itself keeps the time from counting (its activity type or how it was recorded). Web key courseClaim.addedOffBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Added, but your {course} time isn\'t counted on the board.'**
+  String courseClaimAddedOffBoard(String course);
 
   /// Run detail: the standing of a park course time the runner has not added to the board, shown in place of a place
   ///
@@ -43262,7 +43363,7 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.'**
+  /// **'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. It can remove a run it logged if you haven\'t changed it since. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.'**
   String get connectedAppsChangeTraining;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGoals
@@ -43857,6 +43958,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No loop here follows your street preference, so this one does not.'**
   String get routeBuilderLoopPreferenceNotFollowed;
+
+  /// Route builder notice beside a See Pro link, when the server refused to draw the loop because the runner is not Pro and the phone built it instead. Same sentence as web's routeNew.generateProUpsell
+  ///
+  /// In en, this message translates to:
+  /// **'Loops traced on the real street network are a Pro perk — this one used the built-in generator.'**
+  String get routeBuilderLoopProUpsell;
 
   /// Route builder notice: quiet streets only could not be kept because the start is not on a quiet street
   ///

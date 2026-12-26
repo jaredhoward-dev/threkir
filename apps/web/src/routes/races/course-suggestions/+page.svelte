@@ -15,6 +15,7 @@
 	} from '#lib/core/data.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { organiserClubsOf, type OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
 
 	let loading = $state(true);
@@ -75,7 +76,7 @@
 	{:else if failed}
 		<div class="queue-error" role="alert" data-testid="race-course-queue-error">
 			<span>{m('raceCourse.queueLoadFailed')}</span>
-			<button type="button" class="btn btn-outline" onclick={() => void load(true)}>
+			<button type="button" class="btn btn-outline" onclick={handsFocus(() => load(true), ['[data-testid="race-course-queue-error"] button', '#main-content h1'])}>
 				{m('races.retry')}
 			</button>
 		</div>

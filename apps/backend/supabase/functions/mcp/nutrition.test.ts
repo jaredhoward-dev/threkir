@@ -8,12 +8,14 @@ import {
   daySummaryText,
   FOOD_LOG_MAX_DAYS,
   FOOD_LOG_MAX_ROWS,
+  FOOD_NAME_WITHHELD_NOTE,
   foodLogDays,
   foodLogResult,
   type FoodLogRow,
   foodLogWindow,
   mealOf,
   NUTRITION_CONSENT_ERROR,
+  type ShownFoodRow,
   sumMacros,
 } from './nutrition.ts';
 
@@ -58,7 +60,7 @@ interface Opts {
   enabled?: boolean | 'throws' | (() => boolean);
   consent?: boolean;
   prefs?: { week_start_day: unknown; time_zone: unknown } | null;
-  rows?: FoodLogRow[];
+  rows?: ShownFoodRow[];
   nutrition?: 'absent';
 }
 
@@ -321,7 +323,31 @@ Deno.test('the window takes exactly the cap, and the default is a week ending to
 Deno.test('the food log is read newest first, so a cap drops the oldest days, not the newest', async () => {
   const src = await Deno.readTextFile(new URL('index.ts', import.meta.url));
   const read = src.slice(src.indexOf('listFoodLog: async'));
-  assertStringIncludes(read.slice(0, read.indexOf('\n    },')), ".order('started_at', { ascending: false })");
+  assertStringIncludes(read.slice(0, read.indexOf('\n    },')), ".rpc('mcp_list_food_log', { p_from: fromIso, p_to: toExclusiveIso, p_limit: limit })");
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280613100000_mcp_food_retry_undo_names.sql', import.meta.url));
+  const fn = sql.slice(sql.indexOf('create function public.mcp_list_food_log('));
+  assertStringIncludes(fn, 'order by f.started_at desc, f.id desc');
+});
+
+Deno.test('the food log is read through the function that holds back a name, never from the table', async () => {
+  const src = await Deno.readTextFile(new URL('index.ts', import.meta.url));
+  assert(!/from\('food_log'\)/.test(src), 'food_log read directly: a name that mentions heart rate would reach the app');
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280613100000_mcp_food_retry_undo_names.sql', import.meta.url));
+  const fn = sql.slice(sql.indexOf('create function public.mcp_list_food_log('));
+  assertStringIncludes(fn, "'item_name', case when not private.mcp_mentions_heart_rate(f.item_name) then f.item_name end");
+  assert(!fn.slice(0, fn.indexOf('$$;')).includes('security definer'), 'it must run as the caller, behind the food_log policies');
+});
+
+Deno.test('list_food_log shows a held-back food name as null, says why, and still counts the entry', async () => {
+  const rows = [row({ id: 'f1' }), { ...row({ id: 'f2', started_at: '2026-12-17T19:00:00Z', meal_slot: 'dinner', calories: 100 }), item_name: null }];
+  const result = await call(setup({ rows }).handler, { from: '2026-12-17', to: '2026-12-17' });
+  assertEquals(result.isError, undefined);
+  const body = result.structuredContent;
+  assertEquals(body.days[0].entries.map((e: { item_name: string | null }) => e.item_name), ['Oats', null]);
+  assertEquals(body.days[0].entry_count, 2);
+  assertEquals(body.days[0].totals.calories.total, 400);
+  assertEquals(body.names_note, FOOD_NAME_WITHHELD_NOTE);
+  assertEquals((await call(setup().handler, { from: '2026-12-17', to: '2026-12-17' })).structuredContent.names_note, undefined);
 });
 
 Deno.test('a full page drops its oldest, possibly partial day and names the first whole day', async () => {

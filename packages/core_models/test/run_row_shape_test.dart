@@ -381,8 +381,9 @@ void main() {
                 ? 'walk'
                 : k == MetadataKeys.isDnf
                     ? true
-                    : k == MetadataKeys.eventId
-                        ? 'event-1'
+                    : k == MetadataKeys.eventId ||
+                            k == MetadataKeys.raceListingId
+                        ? 'link-1'
                         : k.endsWith('_url')
                             ? 'owner/run-1.gz'
                             : 900,

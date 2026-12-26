@@ -177,6 +177,26 @@ StrictFallbackReason? _reason(Object? raw) => switch (raw) {
       _ => StrictFallbackReason.unavailable,
     };
 
+/// The endpoint's 403 `pro_required`: the engines are live and the caller is
+/// not Pro. The builder still falls back to its own loop; this only lets it
+/// say why (decisions § 3341).
+class RouteGenerateProRequired implements Exception {
+  const RouteGenerateProRequired();
+
+  @override
+  String toString() => 'route_generate_pro_required';
+}
+
+bool isProRequiredRefusal(int status, String body) {
+  if (status != 403) return false;
+  try {
+    final json = jsonDecode(body);
+    return json is Map && json['error'] == 'pro_required';
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Read the endpoint's answer. Null means "nothing here the builder can use":
 /// any status but 200 and 422, a body that is not the documented shape, or a
 /// 422 that says nothing about a strict ask.
@@ -219,38 +239,65 @@ RouteGenerateReply? parseRouteGenerateReply(
   );
 }
 
-/// Ask the server for a loop. Throws on every failure, so the caller has one
-/// place to fall back from: signed out, a request error, the timeout, or a
-/// reply [parseRouteGenerateReply] cannot use (which covers not-Pro, rate
-/// limits and an unconfigured or unreachable engine).
-Future<RouteGenerateReply> requestGeneratedLoop({
-  required LatLng start,
-  required double targetDistanceM,
-  LoopPreference? preference,
-}) async {
-  final token = Supabase.instance.client.auth.currentSession?.accessToken;
-  if (token == null) throw StateError('not_authenticated');
-  final body = jsonEncode(routeGenerateBody(start, targetDistanceM, preference));
-  final uri = Uri.parse('${resolveWebBaseUrl()}/api/routes/generate');
+typedef RouteGeneratePoster = Future<(int, String)> Function(
+  Uri url,
+  Map<String, String> headers,
+  String body,
+);
 
+Future<(int, String)> _defaultPost(
+  Uri url,
+  Map<String, String> headers,
+  String body,
+) async {
   final client = HttpClient()..connectionTimeout = kRouteGenerateTimeout;
   try {
-    final (status, raw) = await () async {
-      final r = await client.postUrl(uri);
-      r.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      // The production Lambda reads `x-supabase-authorization` only, and
-      // CloudFront's OAC needs the client's own payload hash (#590).
-      r.headers.set('x-supabase-authorization', 'Bearer $token');
-      r.headers.set('x-amz-content-sha256', payloadSha256Hex(body));
+    return await () async {
+      final r = await client.postUrl(url);
+      headers.forEach(r.headers.set);
       r.add(utf8.encode(body));
       final res = await r.close();
       return (res.statusCode, await res.transform(utf8.decoder).join());
     }()
         .timeout(kRouteGenerateTimeout);
-    final reply = parseRouteGenerateReply(status, raw, asked: preference);
-    if (reply == null) throw StateError('route_generate_failed_$status');
-    return reply;
   } finally {
     client.close(force: true);
   }
+}
+
+String? _currentToken() =>
+    Supabase.instance.client.auth.currentSession?.accessToken;
+
+/// Ask the server for a loop. Throws on every failure, so the caller has one
+/// place to fall back from: signed out, a request error, the timeout,
+/// [RouteGenerateProRequired] for a caller who is not Pro, or a reply
+/// [parseRouteGenerateReply] cannot use (which covers rate limits and an
+/// unconfigured or unreachable engine).
+Future<RouteGenerateReply> requestGeneratedLoop({
+  required LatLng start,
+  required double targetDistanceM,
+  LoopPreference? preference,
+  RouteGeneratePoster? post,
+  String? Function()? currentToken,
+  String? baseUrl,
+}) async {
+  final token = (currentToken ?? _currentToken)();
+  if (token == null) throw StateError('not_authenticated');
+  final body = jsonEncode(routeGenerateBody(start, targetDistanceM, preference));
+  final uri = Uri.parse(
+    '${resolveWebBaseUrl(override: baseUrl)}/api/routes/generate',
+  );
+  // The production Lambda reads `x-supabase-authorization` only, and
+  // CloudFront's OAC needs the client's own payload hash (#590).
+  final (status, raw) = await (post ?? _defaultPost)(uri, {
+    HttpHeaders.contentTypeHeader: 'application/json',
+    'x-supabase-authorization': 'Bearer $token',
+    'x-amz-content-sha256': payloadSha256Hex(body),
+  }, body);
+  if (isProRequiredRefusal(status, raw)) {
+    throw const RouteGenerateProRequired();
+  }
+  final reply = parseRouteGenerateReply(status, raw, asked: preference);
+  if (reply == null) throw StateError('route_generate_failed_$status');
+  return reply;
 }

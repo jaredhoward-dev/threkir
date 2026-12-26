@@ -181,7 +181,8 @@ Function moves per
   (measured both ways for `export_blob_reap`, decisions § 1144).
   The pgtap file is still on you.
   `token_refresh` (sweeps expiring Strava integrations + rotates via
-  `/oauth/token`) is in `handler_token_refresh.go` and is the worked
+  `/oauth/token`; only a refusal that names the refresh token ends a link,
+  `strava_refresh_refusal.go`) is in `handler_token_refresh.go` and is the worked
   example for "port a scheduled Edge Function into the queue".
 - **`export_blob_reap` is written and not yet routable.**
   `handler_export_blob_reap.go` + its tests are on `main`; the

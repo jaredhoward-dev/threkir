@@ -722,6 +722,32 @@ void main() {
       await tester.pump(const Duration(seconds: 9));
     });
 
+    testWidgets('a throttled link keeps the club and names the wait',
+        (tester) async {
+      await open(
+        tester,
+        _Launcher(
+          social: _CapturingSocialService(),
+          initialName: 'Strava Only Striders',
+          stravaClubId: 918273645,
+          linkStravaClub: (_, __) async => throw const StravaClubLinkFailure(
+              StravaClubLinkError.rateLimited,
+              retryAfterS: 450),
+        ),
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+      await tester.pumpAndSettle();
+
+      expect(
+          find.text('Your club was created, but it isn’t linked to Strava: '
+              'Strava is limiting requests right now. '
+              'Try again in about 8 minutes.'),
+          findsOneWidget);
+      expect(find.text('result=strava-only-striders'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 9));
+    });
+
     testWidgets('without a Strava club there is no note and no link',
         (tester) async {
       await open(tester, _Launcher(social: _CapturingSocialService()));

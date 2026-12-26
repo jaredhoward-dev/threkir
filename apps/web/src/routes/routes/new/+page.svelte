@@ -5,6 +5,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { tick } from 'svelte';
 	import { smartBack } from '#lib/util/smart_back.ts';
+	import { lostItsFocus, handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { nudgeLatLng, waypointKeyAction } from '#lib/routes/waypoint_keyboard.ts';
 	import type { TrackPoint } from '#lib/types.ts';
 	import { page } from '$app/state';
@@ -216,9 +217,22 @@
 		};
 	});
 
+	let addPointButton = $state<HTMLButtonElement>();
+
+	// Taking the last point away disables Undo and Clear and removes the
+	// point's own row. [control] is what had focus then: the map keeps its own.
+	async function focusAddPointAfter(control: Element | null) {
+		await tick();
+		if (!lostItsFocus(control, document.body)) return;
+		addPointButton?.focus();
+	}
+
 	function handleUndo() {
+		if (builderBusy) return;
+		const pressed = document.activeElement;
 		builder?.undoWaypoint();
 		routed = false;
+		if (waypointCount === 0) void focusAddPointAfter(pressed);
 	}
 
 	// --- Keyboard waypoint list (WCAG 2.1.1) ---
@@ -251,6 +265,7 @@
 	}
 
 	function handleAddAtCentre() {
+		if (builderBusy) return;
 		const centre = builder?.getMapCenter();
 		if (!centre) return;
 		builder.addWaypoint({ lng: centre.lng, lat: centre.lat });
@@ -259,6 +274,7 @@
 
 	async function handleWaypointRemove(i: number) {
 		if (builderBusy) return;
+		const pressed = document.activeElement;
 		builder?.removeWaypoint(i);
 		announce(m('routeNew.pointRemoved', { n: String(i + 1) }));
 		const next = Math.min(i, waypointList.length - 1);
@@ -266,6 +282,8 @@
 			activeWaypointIdx = next;
 			await tick();
 			waypointEls[next]?.focus();
+		} else {
+			await focusAddPointAfter(pressed);
 		}
 	}
 
@@ -302,6 +320,7 @@
 	}
 
 	let showClearConfirm = $state(false);
+	let clearAskedFrom: Element | null = null;
 
 	function handleClear(): boolean {
 		// Confirm before discarding a route the user has actually started —
@@ -309,6 +328,7 @@
 		// Returns true so the RouteBuilder's Esc shortcut treats this as the
 		// owner of the clear (and routes Esc through the same confirm gate as
 		// the Clear button) instead of clearing the canvas directly.
+		if (!showClearConfirm) clearAskedFrom = document.activeElement;
 		if (waypointCount >= 2) {
 			showClearConfirm = true;
 			return true;
@@ -325,6 +345,8 @@
 		// generator over something no longer on the map.
 		preferenceOutcome = null;
 		strictOutcome = null;
+		void focusAddPointAfter(clearAskedFrom);
+		clearAskedFrom = null;
 	}
 
 	// Strip a route name down to a filesystem-safe ASCII basename for the
@@ -574,6 +596,7 @@
 	let canSave = $derived(routed && routeName.trim().length > 0);
 
 	function handleOutAndBack() {
+		if (builderBusy) return;
 		builder?.outAndBack();
 		routed = false;
 	}
@@ -837,7 +860,7 @@
 				<button
 					class="routing-error-dismiss"
 					aria-label={m('routeNew.dismiss')}
-					onclick={() => { routingError = null; generateShortfall = null; }}
+					onclick={handsFocus(() => { routingError = null; generateShortfall = null; })}
 				>
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>
@@ -1023,16 +1046,16 @@
 				{/if}
 			</div>
 
-			<div class="toolbar-group" role="toolbar" aria-label={m('routeNew.waypointActions')}>
-				<button class="btn btn-ghost btn-sm" disabled={builderBusy} onclick={handleAddAtCentre} title={m('routeNew.addPointAtCentreTitle')}>
+			<div class="toolbar-group" role="toolbar" tabindex="-1" aria-label={m('routeNew.waypointActions')}>
+				<button bind:this={addPointButton} class="btn btn-ghost btn-sm" aria-disabled={builderBusy} onclick={handleAddAtCentre} title={m('routeNew.addPointAtCentreTitle')}>
 					<span class="material-symbols" aria-hidden="true">add_location_alt</span>
 					{m('routeNew.addPointAtCentre')}
 				</button>
-				<button class="btn btn-ghost btn-sm" disabled={waypointCount === 0 || builderBusy} onclick={handleUndo} title={m('routeNew.undoTitle')}>
+				<button class="btn btn-ghost btn-sm" disabled={waypointCount === 0} aria-disabled={builderBusy} onclick={handleUndo} title={m('routeNew.undoTitle')}>
 					<span class="material-symbols">undo</span>
 					{m('routeNew.undo')}
 				</button>
-				<button class="btn btn-ghost btn-sm" disabled={waypointCount < 2 || builderBusy} onclick={handleOutAndBack} title={m('routeNew.outAndBackTitle')}>
+				<button class="btn btn-ghost btn-sm" disabled={waypointCount < 2} aria-disabled={builderBusy} onclick={handleOutAndBack} title={m('routeNew.outAndBackTitle')}>
 					<span class="material-symbols">swap_horiz</span>
 					{m('routeNew.outAndBack')}
 				</button>
@@ -1107,13 +1130,14 @@
 								bind:value={nlRequest}
 								placeholder={m('routeNew.aiRequestPlaceholder')}
 								aria-label={m('routeNew.aiRequestLabel')}
-								disabled={nlBusy}
+								readonly={nlBusy}
 								aria-describedby="route-ai-request-hint"
 							/>
 							<button
 								type="submit"
 								class="btn btn-secondary btn-sm"
-								disabled={nlBusy || nlRequest.trim().length === 0}
+								disabled={nlRequest.trim().length === 0}
+								aria-disabled={nlBusy}
 							>
 								{#if nlBusy}
 									<span class="btn-spinner" aria-hidden="true"></span>
@@ -1373,7 +1397,11 @@
 											<span>{street}</span>
 											<button
 												class="point-btn"
-												onclick={() => (allowedStreets = allowedStreets.filter((s) => s !== street))}
+												onclick={handsFocusToNext(
+													() => (allowedStreets = allowedStreets.filter((s) => s !== street)),
+													'[data-testid="route-allowed-streets"] button',
+													'[data-testid="route-allow-street-input"]',
+												)}
 												aria-label={m('routeNew.allowStreetRemove', { street })}
 											>
 												<span class="material-symbols" aria-hidden="true">close</span>
@@ -2423,7 +2451,7 @@
 		border: none;
 		color: var(--color-text-secondary);
 	}
-	.btn-ghost:hover:not(:disabled) {
+	.btn-ghost:hover:not(:disabled):not([aria-disabled='true']) {
 		background: var(--color-surface);
 		color: var(--color-text);
 	}

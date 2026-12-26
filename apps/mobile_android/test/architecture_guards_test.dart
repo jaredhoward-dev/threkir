@@ -5782,6 +5782,9 @@ void main() {
       'screens/races_screen.dart::l.racesEditorTitle': 1,
       'screens/races_screen.dart::widget.race.name': 1,
       'screens/roadbook_screen.dart::l10n.roadbookPlanTitle': 1,
+      // Keeps an unfinished session's logged sets as a workout before the
+      // changed routine is started again; Cancel leaves the session as it was.
+      'screens/routine_detail_screen.dart::l10n.gymDraftRoutineChangedTitle': 1,
       'screens/route_builder_screen.dart::l10n.routeBuilderGenerateLoop': 1,
       'screens/route_builder_screen.dart::l10n.routeBuilderSaveDialogTitle': 1,
       'screens/run_detail_screen.dart::l10n.runDetailEditTitle': 1,
@@ -5848,9 +5851,16 @@ void main() {
       // deduped against what is already there, so a wider window can only add
       // runs — there is nothing here to lose.
       'screens/settings_integrations_screen.dart::l10n.integrationsStravaLookbackTitle': 1,
+      // Shown after a disconnect Strava did not confirm (decisions § 3348). The
+      // disconnect is already done; one button closes it, the other opens
+      // Strava's own page. Nothing is discarded either way.
+      'screens/settings_integrations_screen.dart::l10n.integrationsStravaGrantTitle': 1,
       // Explains what a feature is. Its only action is dismissal; nothing is
       // decided here and nothing can be lost by tapping it.
       'widgets/info_tip.dart::title': 1,
+      // Picks one of a list. It has no buttons: an option is the answer, and
+      // tapping outside changes nothing.
+      'widgets/option_dialog.dart::title': 1,
       // Explains what a derived metric IS. Its only action is dismissal;
       // nothing is decided here and nothing can be lost by tapping it.
       'widgets/metric_label.dart::metricText(l10n, metric)': 1,

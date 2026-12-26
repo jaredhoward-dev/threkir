@@ -196,7 +196,7 @@ test.describe('/nutrition — accessibility', () => {
 		await saveRecipes(eater, ['E2E Third', 'E2E Fourth']);
 		await page.goto('/nutrition');
 		for (const [card, title] of [
-			['meal-templates', 'Delete this meal template?'],
+			['meal-templates', 'Delete this saved meal?'],
 			['recipes', 'Delete this recipe?'],
 		]) {
 			const buttons = page.getByTestId(card).getByRole('button', { name: /^Delete / });

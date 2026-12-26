@@ -310,6 +310,12 @@ Rules:
   error branch ordered *before* the empty and not-found branches. A page that
   clears `loading` only on the success path skeletons forever when the read
   rejects; put it in a `finally`.
+- **A Retry shows loading, a background re-read keeps the failure, and neither
+  shows zero or empty.** A failed read leaves its value unread (`undefined`,
+  `null` or `loaded = false`), never `0` or `[]`, with a loading branch ahead of
+  the empty one. Only a press clears the error before the answer arrives; a poll
+  leaves the error and its Retry up until a read succeeds.
+  `read_failure_guards.test.ts` holds this ([decisions § 3362](decisions.md)).
 
 The exception is an **auxiliary** read (see below): something genuinely
 additive, like a suggestion chip or an attached-plan panel, degrades to absent
@@ -985,7 +991,7 @@ On the Flutter apps (`apps/mobile_android`, `apps/mobile_ios`), the canonical tr
 
 **Don't call `ScaffoldMessenger.of(context).showSnackBar(...)` inside `lib/screens/` or `lib/widgets/`.** Material's floating SnackBar docks at the bottom of the screen, where it overlapped the Pause / Stop / Lap controls on the recording surface — a runner couldn't reach Stop without dismissing a snack first. Top-anchored eliminates that overlap on every screen and gives notifications a consistent shape app-wide. Two architecture-guard tests in `apps/mobile_android/test/architecture_guards_test.dart` (mirrored on iOS) fail any new `showSnackBar` or `ScaffoldMessenger.of(context)` use under those folders.
 
-If the notification has an action (e.g. "Settings" on the GPS-unavailable banner), pass `actionLabel:` + `onAction:`. Tapping the action runs the callback and dismisses the banner.
+If the notification has an action (e.g. "Settings" on the GPS-unavailable banner), pass `actionLabel:` + `onAction:`. Tapping the action runs the callback and dismisses the banner. The button sits beside the message, and moves under it when that makes the pill shorter: at large text a long label beside a long message left it a few words to a line (decisions § 3379).
 
 ## Mobile OS share sheet — `shareFilesFrom` / `shareTextFrom`, never `share_plus` directly
 
@@ -1818,6 +1824,14 @@ are mobile-specific:
   A dialog with more than a yes and a no (a field, a third way out) builds its
   own with `scrollable: true`. `delete_dialog_guard_test.dart` fails anything
   else.
+- **Every `AlertDialog` sets `scrollable: true`, whatever it asks.** The title,
+  the body and any list (a `Column`, not a `ListView`) then share one scroll
+  view above the buttons. A `SingleChildScrollView` in `content:` is not enough:
+  it gets what the title and buttons leave, which at 320 dp and 2x text can be
+  nothing. The same test fails one without it (decisions § 3371).
+- **A dialog that picks one of a list is an `OptionDialog`**
+  (`lib/widgets/option_dialog.dart`), never a `SimpleDialog`, which scrolls its
+  options and not its title. The same test fails a `SimpleDialog`.
 - **An item Recently deleted can keep** (a gym workout, an unfinished session, a
   routine) asks through `confirmDeleteItem` (`lib/widgets/delete_item_dialog.dart`):
   a choice between two deletes, one of which cannot be reversed, so a dialog
@@ -1860,6 +1874,26 @@ When you need an elevated panel: `class="card-elevated"` (+ a layout modifier). 
 ## Web empty states — `EmptyState.svelte`
 
 A whole-surface "nothing here yet" or "nothing matches these filters" state renders `apps/web/src/lib/components/EmptyState.svelte` (icon, heading, explainer as `text` or a `body` snippet, an `actions` snippet, and optional `children` inside the card), never a bare grey `<p>` or a page-local `.empty-card` rule. It spans the content width and caps only its prose; `tone="danger"` gives a failed read the same shape. The web's analogue of mobile's ui_kit `EmptyState` (§ Mobile empty states). Every whole-surface empty, not-found and failed-read card on the web renders it. An empty row inside a card that holds other content (a leaderboard, a contacts list, a chart) stays an inline hint instead, since a card inside a card doubles the border. `apps/web/src/lib/empty_state_guard.test.ts` fails a `.svelte` file other than `EmptyState.svelte` that defines or uses an `*empty-card` class.
+
+## Web controls that remove themselves — `handsFocus`
+
+A button whose own press takes it off the page (a Retry beside a failed read, a "Clear search" or "Clear filters" inside the empty state it ends, a filter chip that undoes itself, Add to board) leaves focus on the page body unless something moves it: the next Tab starts from the top of the page and a screen reader hears nothing (WCAG 2.4.3, [decisions § 3342](decisions.md)). Wrap the handler in `handsFocus(action, target)` from `apps/web/src/lib/util/focus_handoff.ts` rather than calling `focus()` in the page:
+
+- **`target` is what the press revealed or emptied**: the section heading or the list for a Retry, the search field for a clear-search, the next chip or the Filters button for a removed filter. It is a selector, a list of selectors in order of preference, or a function. A Retry names the failure's own button first (`['[data-testid="x-error"] button', '#x-heading']`), so a second failure lands on the new Retry rather than nowhere.
+- **It waits for the action** (an async load included, and a `goto`, so the handler has to return that promise) and one render, then moves focus only when the pressed control is gone and nothing else holds focus. A control still on the page keeps it, and someone who tabbed away while a load ran is left where they went. A heading or list target is given `tabindex="-1"`.
+- **A component that disappears when its Retry finds nothing names its own parts, then `#main-content h1`** ([decisions § 3355](decisions.md), [§ 3360](decisions.md)). That heading takes focus only while it is on screen; when it is not, or is behind a dialog's backdrop, or no target exists, focus goes to the heading nearest to where the control was (inside the dialog, when the control was in one), so the page does not jump to its top. Don't pass `preventScroll`: it would leave a keyboard user's focus out of view.
+- **A section that goes away with no press to wrap** (a prompt its dialog's answer ends after a save, a note a later reload ends) calls `handsFocusOnLeave(sections, target)` from an `$effect.pre` that reads what the section is drawn from (`RunParkCourseAttempts`). An inline form that closes when it saves, or on Enter or Escape, calls it with `[document.activeElement]` in the function that closes it, just before it does (a message's edit, a reply, the email change; [decisions § 3385](decisions.md)).
+- **A row's or chip's own remove button uses `handsFocusToNext(action, buttons, emptied)`**, where `buttons` matches every such button in the list: focus goes to the one that took its place, the last when it was last, and `emptied` when none is left ([decisions § 3385](decisions.md)).
+- **A button that disables itself while it works also loses focus**, and `handsFocus` does not see it, because the button is still on the page ([decisions § 3370](decisions.md), [§ 3385](decisions.md)). Which attribute depends on what the press does:
+  - It keeps its place and is pressed again or can fail there (follow, kudos, a reaction, RSVP, mute, a settings save, Load more): `aria-disabled={busy}`, and the handler returns early on `busy`. That return is the double-submit protection now: `aria-disabled` stops neither a click nor a form's Enter, so an `onsubmit` handler needs it too. Every condition moved to `aria-disabled` moves into the return.
+  - It says what the viewer may not do yet (signed out, an empty field): `disabled` is right, and the two sit side by side (`disabled={!title.trim()} aria-disabled={saving}`). A composer whose field empties on send is the exception: its emptiness goes in `aria-disabled` and the return as well, or a successful Send disables itself.
+  - It closes its dialog or leaves the page: `disabled` is fine.
+  - It is replaced by another button when it works (Block by Unblock): both, `aria-disabled` and `handsFocus(action, target)`.
+  - The field Enter is pressed in takes `readonly`, not `disabled`, while the request runs.
+  - A scoped class that dims `:disabled` needs `[aria-disabled='true']` beside it; `.btn` has it.
+- **A dialog whose action removes its own opener** hands focus to the heading nearest where the opener was, and `returnFocus` on `Modal` or `ConfirmDialog` names somewhere better (the checkpoint board's row after a DNF). It is used only when the opener is gone or disabled at close. `ConfirmDialog` waits for the action, so **`onconfirm` returns its promise**: `() => void save()` hides the save from it, and focus is placed before the opener goes.
+- `focus_handoff_guard.test.ts` fails a `<button>` labelled with a retry or clear message (a key whose last word is one, `parks.retry` or `nutrition.searchRetry`) whose `onclick` is not `handsFocus(...)`. Its `UNMIGRATED` map counts, per file, the buttons that predate the rule; a count may only go down. It reads the label through `m` or any name the file imports it under (`t`, `tr`). A button that keeps focus without the wrapper, because it stays on the page (`AppSearchField`'s own clear button refocuses its field) or its own handler moves focus (the admin queues), goes in `KEEPS_FOCUS` with the reason and a count, so a second button in that file is still caught ([decisions § 3359](decisions.md)). It reads dismiss, remove, unhide, show-more and load-more labels the same way, except on a button that only opens something (`removing = row`). It reads labels, so a self-removing control with another one (Add to board, a chip named by its value) is on the author to wrap. A second rule fails a retry, load-more, refresh, check-now, follow, kudos, reaction, RSVP, mute, archive or push button that sets `disabled` for its own request, counted per file in `SELF_DISABLING`, and a save, send, post, sync or sign-in button that does, counted in `SAVES_DISABLING`, or in `SAVE_LEAVES` with a reason when its press closes the dialog or leaves the page. A last rule fails an `aria-disabled` button whose handler does not return early on the flag before its first `await`, or whose condition it cannot read, with no exemptions; a negated check does not count.
+- **A page-wide shortcut leaves its keys to an open dialog**: a `document` listener runs before `Modal`'s own, so it returns early on `modalOpen()` from `Modal.svelte` (`RouteBuilder`).
 
 ## Web lists — `FilterBar`, `AppSearchField` and `PageHeader`
 
@@ -2050,6 +2084,8 @@ Every create / edit editor (`ClubEditor`, `EventEditor`, `RunEditor`, `GymEditor
 - Exempt: a search field (`AppSearchField`), and a one-box composer (a comment, a chat message) whose send button says what it is.
 
 `apps/web/src/lib/form_visible_label_guard.test.ts` checks the forms in its `FORMS` list (the gym workout and routine editors, the manual run form and `/runs/[id]`'s edit form): a field there with no `<label>` around it, no `<label for>` and no caption row over its grid fails (decisions § 3250). It reads markup, so it proves a caption exists, not that the layout shows it; a form not in the list has not been swept, and adding it is how the sweep grows.
+
+**On the phone** the label is the field's `labelText`, with an example of an answer in `hintText`, or a `Text` or `SectionHeader` directly above it. `form_visible_label_guard_test.dart` reads every field in `apps/mobile_android/lib` and fails one with neither; a search box, a composer or a field its row or dialog already names is in the test's `_judged` list with the reason (decisions § 3379).
 
 ### How much help text a form shows
 

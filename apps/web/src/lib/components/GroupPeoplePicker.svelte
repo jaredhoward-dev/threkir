@@ -5,6 +5,7 @@
 	// and the server decides every one with a single refusal (dm_recipients.ts
 	// explains why a block is never drawn here).
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import { hashHue } from '#lib/format/avatar.ts';
@@ -68,7 +69,7 @@
 	{:else if loadFailed}
 		<p class="muted" role="alert">
 			{tr('groups.peopleLoadFailed')}
-			<button type="button" class="btn btn-secondary btn-sm" onclick={() => void load()}>
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(load, ['[data-testid="group-people-picker"] [role="alert"] button', '[data-testid="group-people-search"]', '[data-testid="group-people-picker"]'])}>
 				{tr('messages.retry')}
 			</button>
 		</p>

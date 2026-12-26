@@ -4,6 +4,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/csv_run_importer.dart';
+import '../lib/imported_run_id.dart';
 import '../lib/import_failures.dart';
 import 'package:core_models/core_models.dart' show ActivityType;
 
@@ -171,7 +172,7 @@ void main() {
       return buf.toString();
     }
 
-    test('preserves original id + external_id + metadata', () {
+    test('keeps the external_id and metadata, and never the file\'s id', () {
       final metaJson = jsonEncode({
         'activity_type': 'hike',
         'title': 'My hike',
@@ -193,7 +194,9 @@ void main() {
       final result = CsvRunImporter.parse(csv);
       expect(result.failures.items, isEmpty);
       final run = result.runs.single;
-      expect(run.id, 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee');
+      expect(run.id, stableRunIdFromExternalId('strava:1234567890'));
+      expect(result.exportedIds,
+          {run.id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'});
       expect(run.externalId, 'strava:1234567890');
       expect(run.source, RunSource.strava);
       expect(run.metadata!['activity_type'], 'hike');
@@ -201,6 +204,57 @@ void main() {
       expect(run.metadata!['avg_bpm'], 132);
       // Always stamps the audit keys, even on a 17-column form.
       expect(run.metadata!['imported_from'], 'csv');
+    });
+
+    group('race links', () {
+      const event = '11111111-1111-4111-8111-00000000000a';
+      const listing = '11111111-1111-4111-8111-00000000000b';
+      Run parseLinks(String eventCell, String listingCell,
+              {String bag = '{}'}) =>
+          CsvRunImporter.parse(
+                  'id,started_at,distance_m,duration_s,event_id,'
+                  'race_listing_id,metadata\n'
+                  'r-1,2026-05-20T08:00:00Z,5000,1500,$eventCell,$listingCell,'
+                  '"${bag.replaceAll('"', '""')}"\n')
+              .runs
+              .single;
+
+      test('both links reach their columns', () {
+        final row = runRowFromRun(parseLinks(event, listing), userId: 'ben');
+        expect(row.eventId, event);
+        expect(row.raceListingId, listing);
+        expect(row.metadata, isNot(contains('race_listing_id')));
+      });
+
+      test('an empty or unusable cell is no link, and the run comes in', () {
+        for (final cell in ['', 'not-an-id', '42']) {
+          final run = parseLinks(cell, cell);
+          expect(run.metadata, isNot(contains(MetadataKeys.eventId)));
+          expect(run.metadata, isNot(contains(MetadataKeys.raceListingId)));
+        }
+      });
+
+      test('the bag cannot name a link or a stored file', () {
+        final run = parseLinks('', '',
+            bag: '{"event_id":"$event","track_url":"ann/r-1.json.gz",'
+                '"hr_series_url":"ann/r-1.hr.json.gz","title":"Loop"}');
+        expect(run.metadata, isNot(contains(MetadataKeys.eventId)));
+        expect(run.metadata, isNot(contains(MetadataKeys.trackUrl)));
+        expect(run.metadata, isNot(contains(MetadataKeys.hrSeriesUrl)));
+        expect(run.metadata![MetadataKeys.title], 'Loop');
+      });
+
+      test('an event the account cannot see costs only that link', () {
+        final run = parseLinks(event, listing);
+        expect(linkedEventIds([run]), {event});
+        final kept = withoutUnseenEvents([run], {event}).single;
+        expect(kept.metadata![MetadataKeys.eventId], event);
+        final dropped = withoutUnseenEvents([run], const {}).single;
+        expect(dropped.id, run.id);
+        expect(dropped.externalId, run.externalId);
+        expect(dropped.metadata, isNot(contains(MetadataKeys.eventId)));
+        expect(dropped.metadata![MetadataKeys.raceListingId], listing);
+      });
     });
 
     test('tolerates quoted commas + escaped quotes inside metadata', () {

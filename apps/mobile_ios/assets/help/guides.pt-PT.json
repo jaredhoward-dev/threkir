@@ -70,7 +70,7 @@
             "items": [
               "Os seus próprios planos de sessão: criá-los, editá-los e eliminá-los.",
               "O seu registo alimentar, se tiver dado o consentimento de dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ela adicionou nos últimos 30 dias.",
-              "O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou ignorar treinos planeados. Uma alteração pode ser desfeita até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa. Também pode preparar um plano novo completo, que só começa quando o iniciar na app.",
+              "O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou ignorar treinos planeados. Uma alteração pode ser desfeita até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa. A app pode remover uma corrida que ela própria registou se não a tiver alterado desde então. Também pode preparar um plano novo completo, que só começa quando o iniciar na app.",
               "A sua meta de distância semanal e as suas outras metas de corrida, só depois de dizer que sim: defini-las, alterá-las ou removê-las. Cada alteração pode ser desfeita.",
               "As suas rotinas de ginásio: criar novas e eliminar as que ela criou.",
               "Só quando o Threkir o ativar: registar um treino de ginásio ou uma sessão guiada de que lhe fale, e remover o que ela registou se não o tiver alterado desde então.",
@@ -3805,7 +3805,7 @@
           },
           {
             "type": "p",
-            "text": "O pedido surge durante a configuração: na página **Acesso à localização**, tocar em **Avançar** abre o pedido do seu telemóvel. Se recusar, a app avisa-o e propõe **Abrir definições**. Se ainda não tiver respondido quando tocar em **INICIAR**, o telemóvel volta a perguntar."
+            "text": "O pedido surge durante a configuração: na página **Acesso à localização**, tocar em **Avançar** abre o pedido do seu telemóvel. Se recusar, a app avisa e propõe **Abrir definições**. Se ainda não tiver respondido quando tocar em **INICIAR**, o telemóvel volta a perguntar."
           },
           {
             "type": "p",
@@ -3823,14 +3823,14 @@
           {
             "type": "steps",
             "items": [
-              "No pedido, deixe **Precisa** selecionada e toque em **Enquanto estiver a utilizar a app**.",
+              "No pedido, deixe **Exata** selecionada e toque em **Enquanto uso a app**.",
               "No ecrã de corrida, toque na linha de aviso, que diz algo como **1 coisa limita esta corrida**. Por baixo de **Permitir sempre a localização**, toque em **Abrir definições**.",
               "Em **Autorizações**, toque em **Localização**, escolha **Permitir sempre** e depois volte à app."
             ]
           },
           {
             "type": "p",
-            "text": "Se saltar este passo, a corrida é gravada normalmente enquanto a app estiver no ecrã. Com o ecrã desligado ou noutra app, o Android pode deixar de enviar a sua localização: o tempo continua a contar e nada do que já foi gravado se perde, mas a distância percorrida entretanto não é contabilizada. Quando isso acontece, ao voltar surge uma mensagem que começa por **A gravação da localização foi pausada enquanto esteve fora**, com um botão **Definições**."
+            "text": "Se saltar este passo, a corrida é gravada normalmente enquanto a app estiver no ecrã. Com o ecrã desligado ou noutra app, o Android pode deixar de enviar a sua localização: o tempo continua a contar e nada do que já foi gravado se perde, mas a distância percorrida entretanto não é contabilizada. Quando isso acontece, ao voltar surge uma mensagem que começa por **A distância fora do ecrã não foi contada, mas o tempo sim**, com um botão **Definições**."
           },
           {
             "type": "note",
@@ -3857,7 +3857,7 @@
           {
             "type": "steps",
             "items": [
-              "No pedido, toque em **Permitir durante a utilização da app**.",
+              "No pedido, toque em **Permitir durante utilização**.",
               "Deixe a localização exata ativada no pedido. Sem ela, a sua posição fica demasiado imprecisa para medir a distância, e a corrida mostra **Localização aproximada — distância pausada**."
             ]
           },
@@ -3899,14 +3899,14 @@
           {
             "type": "steps",
             "items": [
-              "Abra **Definições** › **Privacidade e Segurança** › **Serviços de Localização** e confirme que os **Serviços de Localização** estão ativados.",
-              "Toque em **Threkir** e escolha **Durante a utilização da app**.",
+              "Abra **Definições** › **Privacidade e segurança** › **Serviços de localização** e confirme que os **Serviços de localização** estão ativados.",
+              "Toque em **Threkir** e escolha **Ao usar a aplicação**.",
               "Ative **Localização exata**."
             ]
           },
           {
             "type": "p",
-            "text": "Se a localização estiver desativada ou bloqueada quando iniciar uma corrida, o ecrã de corrida avisa-o, e o botão **Definições** desse ecrã leva-o ao sítio certo."
+            "text": "Se a localização estiver desativada ou bloqueada, o ecrã de corrida avisa antes de começar, e o botão **Ativar localização** ou **Abrir definições** desse ecrã abre o sítio certo."
           }
         ]
       },
@@ -3916,9 +3916,9 @@
           {
             "type": "list",
             "items": [
-              "A app lê a sua localização enquanto grava uma corrida e quando um mapa se centra em si, por exemplo ao criar uma rota ou ao colocar uma zona de privacidade. Não o segue entre corridas.",
+              "A app lê a sua localização enquanto grava uma corrida e quando um mapa se centra em si, por exemplo ao criar uma rota ou ao colocar uma zona de privacidade. Não segue a sua posição entre corridas.",
               "No Android, surge uma notificação enquanto uma corrida está a ser gravada, se permitir notificações.",
-              "O traçado de uma corrida fica no seu telemóvel até ser sincronizado com a sua conta ou até o partilhar, e quem o pode ver segue as suas definições de privacidade: veja [[guide:your-data-and-privacy|os seus dados e a sua privacidade]].",
+              "O trajeto de uma corrida fica no seu telemóvel até ser sincronizado com a sua conta ou até o partilhar, e quem o pode ver segue as suas definições de privacidade: veja [[guide:your-data-and-privacy|os seus dados e a sua privacidade]].",
               "Para esconder onde mora, configure [[guide:privacy-zones|zonas de privacidade]]. A sua posição em direto só é partilhada se ativar o [[guide:live-tracking-and-safety|seguimento em direto]]."
             ]
           }
@@ -4275,7 +4275,7 @@
               "Só pode escolher um percurso aberto. Se fechar mais tarde, o evento mantém a ligação e indica que o percurso está fechado, ou quando termina um encerramento sazonal.",
               "A página do evento indica o percurso e abre a página dele. **Tempos no percurso nesta corrida** lista os tempos que as pessoas que vão à corrida fizeram no percurso, desde 30 minutos antes da partida até 2 horas depois. São tempos, não classificações de prova, e só vê os tempos das corridas que tem permissão para ver.",
               "Numa corrida semanal, a lista mantém os tempos da última corrida durante um dia e depois passa para a semana seguinte.",
-              "A página de um percurso lista as próximas cinco corridas de grupo nele em **Corridas de grupo neste percurso**, e a página de um parque lista as do parque em **Corridas de grupo neste parque**.",
+              "A página de um percurso lista as próximas cinco corridas de grupo nele em **Corridas de grupo neste percurso**, e a página de um parque lista as do parque em **Corridas de grupo neste parque**. Quando há mais de cinco, um botão por baixo da lista mostra as seguintes.",
               "Para mudar o percurso mais tarde, edite o evento, ou selecione **Remover percurso** para o retirar. No telemóvel, quem organiza encontra **Editar evento** no ecrã do evento."
             ]
           }
@@ -4417,7 +4417,7 @@
             "type": "steps",
             "items": [
               "Toque no botão grande no meio da barra inferior. Tem o nome da sua atividade predefinida, por exemplo **Corrida**, e abre a página de corrida.",
-              "Toque em **INICIAR**. Da primeira vez, o telemóvel pede acesso à localização: permita-o, caso contrário a corrida grava apenas o tempo, sem distância nem mapa.",
+              "Toque em **INICIAR**. Da primeira vez, o telemóvel pede acesso à localização: permita-o. Se recusar, nenhuma corrida começa. Toque de novo em **INICIAR** e a app pergunta **Começar sem GPS?**, em que **Gravar só o tempo** inicia uma corrida sem mapa, distância nem ritmo.",
               "Uma contagem decrescente de três segundos decorre enquanto o GPS aquece e, depois, o relógio começa a contar."
             ]
           },
@@ -4442,7 +4442,7 @@
           },
           {
             "type": "p",
-            "text": "Ficar parado num cruzamento sem pausar não faz mal. Depois da corrida, o tempo **Em movimento** deixa de fora os troços em que esteve parado, e o seu ritmo é calculado a partir do tempo em movimento."
+            "text": "Parar num cruzamento sem pausar não faz mal. Depois da corrida, o tempo **Em movimento** deixa de fora os troços em que não se moveu, e o seu ritmo é calculado a partir do tempo em movimento."
           },
           {
             "type": "steps",
@@ -4478,7 +4478,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Quando para, a corrida é guardada primeiro no telemóvel e depois carregada para a sua conta. O resumo mostra **Sincronizada** quando já está em segurança na nuvem, ou **Guardada offline.** se não tiver sessão iniciada. Uma corrida que não foi possível carregar fica no telemóvel e volta a ser tentada mais tarde."
+            "text": "Quando termina a gravação, a corrida é guardada primeiro no telemóvel e depois carregada para a sua conta. O resumo mostra **Sincronizada** quando já está em segurança na nuvem, ou **Guardada offline.** se não tiver sessão iniciada. Uma corrida que não foi possível carregar fica no telemóvel e volta a ser tentada mais tarde."
           },
           {
             "type": "list",

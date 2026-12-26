@@ -513,7 +513,7 @@ class _RacesScreenState extends State<RacesScreen> {
           controller: _placeCtl,
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.place),
-            hintText: l.racesNearPlace,
+            labelText: l.racesNearPlace,
             isDense: true,
           ),
           onChanged: (v) => apply(() {
@@ -847,6 +847,7 @@ class _RaceListingFormState extends State<_RaceListingForm> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(l.racesEditorTitle),
       content: SingleChildScrollView(
         child: Column(
@@ -1072,6 +1073,7 @@ class _RaceImportFormState extends State<_RaceImportForm> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.race.name),
       content: SingleChildScrollView(
         child: Column(

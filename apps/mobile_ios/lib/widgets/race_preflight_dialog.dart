@@ -40,41 +40,40 @@ Future<bool> confirmRacePreflight(
     context: context,
     builder: (ctx) => AlertDialog(
       key: const Key('race-preflight-dialog'),
+      scrollable: true,
       title: Text(blocked
           ? l10n.eventRacePreflightBlockedTitle
           : l10n.eventRacePreflightTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final i in shown)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      blocked ? Icons.error_outline : Icons.warning_amber_rounded,
-                      size: 18,
-                      color: blocked
-                          ? Theme.of(ctx).colorScheme.error
-                          : Theme.of(ctx).colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(preflightIssueText(
-                          l10n, i, courseName(i.courseId))),
-                    ),
-                  ],
-                ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final i in shown)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    blocked ? Icons.error_outline : Icons.warning_amber_rounded,
+                    size: 18,
+                    color: blocked
+                        ? Theme.of(ctx).colorScheme.error
+                        : Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(preflightIssueText(
+                        l10n, i, courseName(i.courseId))),
+                  ),
+                ],
               ),
-            Text(
-              l10n.eventRacePreflightFixOnWeb,
-              style: Theme.of(ctx).textTheme.bodySmall,
             ),
-          ],
-        ),
+          Text(
+            l10n.eventRacePreflightFixOnWeb,
+            style: Theme.of(ctx).textTheme.bodySmall,
+          ),
+        ],
       ),
       actions: blocked
           ? [

@@ -625,7 +625,14 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // chunk still reads 301 KB. A Linux build of the branch reads 3037 KB across
 // 724 files against CI's 3034 before it; the 3 KB is the lazily loaded
 // drawings and how-to text. 3037 + the same 6 KB of cover.
-export const MAX_CODE_KB = 3043;
+// Raised for the focus hand-off on about 100 self-removing buttons, the Strava
+// disconnect and wait wording, the mileage gaps and the closure source link
+// (PR #1725). No dependency change; the largest chunk reads 299 KB on both
+// sides. Local builds of each on a Mac: 3032 KB on main (3374c48b66) and 3043
+// on the branch, three small helper chunks more. No chunk grew by more than
+// 0.6 KB. CI has not built the branch yet: with the 7 KB between a Mac and CI
+// noted above, 3050 + the same 6 KB of cover.
+export const MAX_CODE_KB = 3056;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each

@@ -70,7 +70,7 @@
             "items": [
               "Deine eigenen Session-Pläne: sie erstellen, bearbeiten und löschen.",
               "Dein Ernährungstagebuch, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die sie in den letzten 30 Tagen hinzugefügt hat.",
-              "Dein Training: einen Lauf eintragen, von dem du ihr erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coachs geht zuerst an deinen Coach, außer du entscheidest anders. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.",
+              "Dein Training: einen Lauf eintragen, von dem du ihr erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coachs geht zuerst an deinen Coach, außer du entscheidest anders. Einen Lauf, den sie selbst eingetragen hat, kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.",
               "Dein wöchentliches Distanzziel und deine anderen Laufziele, erst nachdem du Ja gesagt hast: sie festlegen, ändern oder entfernen. Jede Änderung lässt sich rückgängig machen.",
               "Deine Gym-Routinen: neue anlegen und die wieder löschen, die sie selbst angelegt hat.",
               "Erst wenn Threkir es freischaltet: ein Krafttraining oder eine Mitmach-Einheit eintragen, von der du ihr erzählst, und einen Eintrag entfernen, den sie selbst angelegt hat, wenn du ihn seitdem nicht geändert hast.",
@@ -3801,7 +3801,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Dein Standort zeichnet die Karte eines Laufs und misst Distanz und Pace. Ohne ihn zeichnet ein Lauf weiterhin Zeit und Schritte auf, aber keine Karte, Distanz oder Pace."
+            "text": "Dein Standort zeichnet die Karte eines Laufs und misst Distanz und Tempo. Ohne ihn zeichnet ein Lauf weiterhin Zeit und Schritte auf, aber keine Karte, keine Distanz und kein Tempo."
           },
           {
             "type": "p",
@@ -3809,7 +3809,7 @@
           },
           {
             "type": "p",
-            "text": "Ist der Standort ausgeschaltet oder blockiert, wenn du auf **START** tippst, zeigt die App **Ohne GPS starten?** mit drei Möglichkeiten: **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Pace, mit **Einstellungen öffnen** behebst du das vorher, und **Abbrechen** führt zurück. Solange das GPS noch sucht, kannst du sofort starten oder auf dem Laufbildschirm auf **Läufst du drinnen?** tippen, um einen Indoor-Lauf ohne Karte aufzuzeichnen, bei dem der Standort nicht für die Distanz verwendet wird."
+            "text": "Ist der Standort ausgeschaltet oder blockiert, wenn du auf **START** tippst, zeigt die App **Ohne GPS starten?** mit drei Möglichkeiten: **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Tempo, mit **Einstellungen öffnen** behebst du das vorher, und **Abbrechen** führt zurück. Solange das GPS noch sucht, kannst du sofort starten oder auf dem Laufbildschirm auf **Läufst du drinnen?** tippen, um einen Indoor-Lauf ohne Karte aufzuzeichnen, bei dem der Standort nicht für die Distanz verwendet wird."
           }
         ]
       },
@@ -3823,14 +3823,14 @@
           {
             "type": "steps",
             "items": [
-              "Lass in der Abfrage **Genau** ausgewählt und tippe auf **Während der Nutzung der App**.",
+              "Lass in der Abfrage **Genau** ausgewählt und tippe auf **Bei Nutzung der App**.",
               "Tippe auf dem Laufbildschirm auf die Warnzeile, die zum Beispiel **1 Einschränkung für diesen Lauf** lautet. Tippe unter **Standort immer zulassen** auf **Einstellungen öffnen**.",
               "Tippe unter **Berechtigungen** auf **Standort**, wähle **Immer zulassen** und kehre dann zur App zurück."
             ]
           },
           {
             "type": "p",
-            "text": "Überspringst du das, zeichnet der Lauf ganz normal auf, solange die App im Vordergrund ist. Bei ausgeschaltetem Bildschirm oder in einer anderen App sendet Android deinen Standort möglicherweise nicht mehr: Die Uhr läuft weiter und nichts bereits Aufgezeichnetes geht verloren, aber die Distanz, die du in der Zeit zurücklegst, wird nicht gezählt. In dem Fall erscheint bei deiner Rückkehr eine Meldung, die mit **Die Aufzeichnung pausierte, während du weg warst** beginnt, mit einer Schaltfläche **Einstellungen**."
+            "text": "Überspringst du das, zeichnet der Lauf ganz normal auf, solange die App im Vordergrund ist. Bei ausgeschaltetem Bildschirm oder in einer anderen App sendet Android deinen Standort möglicherweise nicht mehr: Die Uhr läuft weiter und nichts bereits Aufgezeichnetes geht verloren, aber die Distanz, die du in der Zeit zurücklegst, wird nicht gezählt. In dem Fall erscheint bei deiner Rückkehr eine Meldung, die mit **Die Distanz im Hintergrund wurde nicht gezählt, die Zeit schon** beginnt, mit einer Schaltfläche **Einstellungen**."
           },
           {
             "type": "note",
@@ -3873,7 +3873,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Manche Android-Handys (Samsung, Xiaomi, OnePlus und andere) versetzen Apps in den Ruhezustand, um Akku zu sparen. Das kann die Aufzeichnung eines langen Laufs bei ausgeschaltetem Bildschirm stoppen, selbst mit **Immer zulassen**. Dieselbe Liste auf dem Laufbildschirm zeigt **Aufzeichnung im Hintergrund aktiv halten**: Tippe auf **Einstellungen öffnen** und nimm Threkir von der Akkuoptimierung aus. Hast du auf **Nicht mehr erinnern** getippt, öffne die Seite der App in den Einstellungen deines Handys, tippe auf **Akku** und wähle **Nicht eingeschränkt**. Die Bezeichnungen unterscheiden sich je nach Hersteller etwas."
+            "text": "Manche Android-Handys (Samsung, Xiaomi, OnePlus und andere) versetzen Apps in den Ruhezustand, um Akku zu sparen. Das kann die Aufzeichnung eines langen Laufs bei ausgeschaltetem Bildschirm stoppen, selbst mit **Immer zulassen**. Dieselbe Liste auf dem Laufbildschirm zeigt **Aufzeichnung im Hintergrund aktiv halten**: Tippe auf **Einstellungen öffnen** und nimm Threkir von der Akkuoptimierung aus. Hast du auf **Nicht mehr erinnern** getippt, öffne die Seite der App in den Einstellungen deines Handys, tippe auf **Akku** und wähle **Uneingeschränkt**. Die Bezeichnungen unterscheiden sich je nach Hersteller etwas."
           }
         ]
       },
@@ -3906,7 +3906,7 @@
           },
           {
             "type": "p",
-            "text": "Ist der Standort beim Start eines Laufs aus oder blockiert, weist der Laufbildschirm darauf hin, und seine Schaltfläche **Einstellungen** bringt dich an die richtige Stelle."
+            "text": "Ist der Standort aus oder blockiert, weist der Laufbildschirm schon vor dem Start darauf hin, und seine Schaltfläche **Standort einschalten** oder **Einstellungen öffnen** bringt dich an die richtige Stelle."
           }
         ]
       },
@@ -4275,7 +4275,7 @@
               "Nur eine geöffnete Strecke lässt sich auswählen. Wird sie später gesperrt, bleibt das Event mit ihr verknüpft und sagt, dass die Strecke gesperrt ist, oder wann eine saisonale Sperrung endet.",
               "Die Eventseite nennt die Strecke und öffnet ihre Seite. **Streckenzeiten von diesem Lauf** listet die Zeiten, die Teilnehmende des Laufs auf der Strecke gelaufen sind, von 30 Minuten vor dem Start bis 2 Stunden danach. Es sind Zeiten, keine Platzierungen, und du siehst nur Zeiten aus Läufen, die du sehen darfst.",
               "Bei einem wöchentlichen Lauf behält die Liste die Zeiten des letzten Laufs noch einen Tag lang und geht dann zur nächsten Woche über.",
-              "Eine Streckenseite listet die nächsten fünf Gruppenläufe auf ihr unter **Gruppenläufe auf dieser Strecke**, und eine Parkseite listet die im Park unter **Gruppenläufe in diesem Park**.",
+              "Eine Streckenseite listet die nächsten fünf Gruppenläufe auf ihr unter **Gruppenläufe auf dieser Strecke**, und eine Parkseite listet die im Park unter **Gruppenläufe in diesem Park**. Gibt es mehr als fünf, zeigt eine Schaltfläche unter der Liste die nächsten an.",
               "Um die Strecke später zu ändern, bearbeite das Event, oder wähle **Strecke entfernen**, um sie zu entfernen. In der App findet ein Organisator **Event bearbeiten** auf dem Bildschirm des Events."
             ]
           }
@@ -4417,7 +4417,7 @@
             "type": "steps",
             "items": [
               "Tippe auf die große Schaltfläche in der Mitte der unteren Leiste. Sie ist nach deiner Standardaktivität benannt, zum Beispiel **Laufen**, und öffnet die Laufseite.",
-              "Tippe auf **START**. Beim ersten Mal fragt dein Handy nach Zugriff auf deinen Standort: Erlaube ihn, sonst zeichnet der Lauf nur die Zeit auf, ohne Distanz und Karte.",
+              "Tippe auf **START**. Beim ersten Mal fragt dein Handy nach Zugriff auf deinen Standort: Erlaube ihn. Lehnst du ab, startet kein Lauf. Tippe erneut auf **START**, dann fragt die App **Ohne GPS starten?**, und **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Tempo.",
               "Ein Countdown von drei Sekunden läuft, während sich das GPS einpendelt, dann startet die Uhr."
             ]
           },
@@ -4478,7 +4478,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Wenn du stoppst, wird der Lauf zuerst auf deinem Handy gespeichert und dann in dein Konto hochgeladen. Die Zusammenfassung zeigt **Synchronisiert**, sobald er sicher in der Cloud ist, oder **Offline gespeichert.**, wenn du abgemeldet bist. Ein Lauf, der nicht hochgeladen werden konnte, bleibt auf dem Handy und wird später erneut hochgeladen."
+            "text": "Wenn du die Aufzeichnung stoppst, wird der Lauf zuerst auf deinem Handy gespeichert und dann in dein Konto hochgeladen. Die Zusammenfassung zeigt **Synchronisiert**, sobald er sicher in der Cloud ist, oder **Offline gespeichert.**, wenn du abgemeldet bist. Ein Lauf, der nicht hochgeladen werden konnte, bleibt auf dem Handy und wird später erneut hochgeladen."
           },
           {
             "type": "list",

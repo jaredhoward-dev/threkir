@@ -45,6 +45,37 @@ test.describe('/runs — load failure', () => {
 		await expect(page.getByTestId('runs-load-error')).toHaveCount(0, { timeout: 15_000 });
 	});
 
+	test('Retry keeps focus while the load keeps failing, then hands it to the page heading', async ({
+		page
+	}) => {
+		let fail = true;
+		await page.route('**/rest/v1/runs**', async (route) => {
+			if (route.request().method() === 'GET' && fail) {
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated failure' })
+				});
+				return;
+			}
+			await route.fallback();
+		});
+
+		await page.goto('/runs');
+		const retry = page.getByTestId('runs-load-error-retry');
+		await expect(retry).toBeVisible({ timeout: 15_000 });
+
+		await retry.press('Enter');
+		await expect(retry, 'a second failure mounts a new Retry, which takes focus').toBeFocused({
+			timeout: 15_000
+		});
+
+		fail = false;
+		await retry.press('Enter');
+		await expect(page.getByTestId('runs-load-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	});
+
 	test('a failed Load more keeps the button and says so, instead of ending the list', async ({
 		page
 	}) => {
@@ -88,7 +119,68 @@ test.describe('/runs — load failure', () => {
 		// The affordance survives as the retry, and recovers.
 		const retry = page.getByRole('button', { name: 'Retry' });
 		await expect(retry).toBeVisible();
+		await expect(retry).toBeFocused();
 		await retry.click();
 		await expect(page.getByTestId('runs-load-more-error')).toHaveCount(0, { timeout: 15_000 });
+	});
+
+	test('the last Load more takes the button away and focuses the first run it added', async ({ page }) => {
+		const LAST_PAGE = 3;
+		await page.goto('/runs');
+		await switchRunsToAllTime(page);
+		const loadMore = page.getByRole('button', { name: /Load \d+ more/ });
+		await expect(loadMore).toBeVisible({ timeout: 15_000 });
+
+		// A page shorter than the limit is the last one.
+		await page.route('**/rest/v1/runs**', async (route) => {
+			const url = new URL(route.request().url());
+			const isPageTwo = (url.searchParams.get('or') ?? '').startsWith('(started_at.lt.');
+			if (route.request().method() !== 'GET' || !isPageTwo) {
+				await route.fallback();
+				return;
+			}
+			const response = await route.fetch();
+			const rows = (await response.json()) as unknown[];
+			await route.fulfill({ response, json: rows.slice(0, LAST_PAGE) });
+		});
+
+		const cards = page.getByTestId('runs-grid-view').locator('.run-card');
+		const before = await cards.count();
+		await loadMore.press('Enter');
+		await expect(cards).toHaveCount(before + LAST_PAGE, { timeout: 15_000 });
+		await expect(loadMore).toHaveCount(0);
+		await expect(cards.nth(before)).toBeFocused();
+	});
+
+	test('a second press while Load more is loading asks for nothing', async ({ page, mockRoute }) => {
+		await page.goto('/runs');
+		await switchRunsToAllTime(page);
+		const loadMore = page.getByTestId('runs-load-more');
+		await expect(loadMore).toBeVisible({ timeout: 15_000 });
+
+		let asked = 0;
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await mockRoute(page, '**/rest/v1/runs**', async (route) => {
+			const url = new URL(route.request().url());
+			const isPageTwo = (url.searchParams.get('or') ?? '').startsWith('(started_at.lt.');
+			if (route.request().method() === 'GET' && isPageTwo) {
+				asked += 1;
+				await held;
+			}
+			await route.fallback();
+		});
+
+		const cards = page.getByTestId('runs-grid-view').locator('.run-card');
+		const before = await cards.count();
+		await loadMore.press('Enter');
+		await expect(loadMore).toHaveAttribute('aria-disabled', 'true');
+		await expect.poll(() => asked).toBe(1);
+		await loadMore.press('Enter');
+		await expect(loadMore).toHaveAttribute('aria-busy', 'true');
+		release();
+
+		await expect.poll(() => cards.count(), { timeout: 15_000 }).toBeGreaterThan(before);
+		expect(asked).toBe(1);
 	});
 });

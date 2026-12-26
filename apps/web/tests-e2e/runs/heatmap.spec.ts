@@ -147,6 +147,7 @@ test.describe("Where you've run — load failure", () => {
 		await page.getByTestId('explore-note-action').click();
 		await expect(note).not.toContainText("Couldn't load your heatmap", { timeout: 20_000 });
 		await expect(note).toContainText(/mapped runs?|No mapped runs yet/);
+		await expect(page.getByTestId('explore-peek')).toBeFocused();
 	});
 });
 

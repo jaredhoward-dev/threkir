@@ -89,6 +89,7 @@
 		fetchRunParkCourseTimes,
 		fetchParkCourseAttempts,
 		fetchRunParkCoursesScored,
+		fetchRunEffortStamps,
 		type RunMatchInfo,
 		type RouteLinkOption,
 	} from '#lib/core/data.ts';
@@ -101,9 +102,11 @@
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
 	import { pickShareCourse, shareCoursePlaces } from '#lib/parks/park_courses.ts';
-	import { courseTimeStatus, readCourseTiming } from '#lib/parks/course_time_status.ts';
+	import { courseStampsChanged, courseTimeStatus, readCourseTiming, type CourseEffortStamps } from '#lib/parks/course_time_status.ts';
+	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
 	import {
 		parkCourseStandingNotes,
+		parkCourseTimesRechecking,
 		parkCourseTimesFor,
 		type RunParkCourseTimesRead,
 	} from '#lib/parks/park_course_standing.ts';
@@ -1141,6 +1144,9 @@
 	let appealTarget = $state<{ effortId: string; label: string } | null>(null);
 	let appealedEfforts = $state<ReadonlySet<string>>(new Set());
 	let activityDialogOpen = $state(false);
+	// Both dialogs can take away the button that opened them (a sent appeal,
+	// an activity type the boards count), so each names where focus goes then.
+	const COURSE_FIX_RETURN_FOCUS = ['#park-course-standing-heading', '#park-course-attempts-heading', '#main-content h1'];
 
 	async function changeActivityType(to: ActivityType) {
 		if (!run) return;
@@ -1213,16 +1219,71 @@
 		const runId = courseScoredReadRunId;
 		if (runId) void readCourseServerScored(runId);
 	});
+	/// The run note says the times are being checked again: look for the
+	/// re-score on the same cadence, and read the times again once it has
+	/// written them, or at the cap, when they show what a reload would. The
+	/// chips make that read: until it lands, the next check asks for it again.
+	const courseRescoreRunId = $derived(
+		run && parkCourseAttemptsRunId && parkCourseTimesRechecking(parkCourseTimes, run.metadata, run.activity_type)
+			? run.id
+			: null,
+	);
+	let courseStampsBefore: { runId: string; stamps: Promise<CourseEffortStamps | null> } | null = null;
+	function readCourseStampsBefore(runId: string) {
+		const stamps = fetchRunEffortStamps(runId).catch((e: unknown) => {
+			console.warn('run effort stamps read failed', e);
+			return null;
+		});
+		courseStampsBefore = { runId, stamps };
+	}
+	$effect(() => {
+		const runId = courseRescoreRunId;
+		if (!runId) return;
+		const opened = courseStampsBefore?.runId === runId ? courseStampsBefore.stamps : null;
+		let before: CourseEffortStamps | null = null;
+		let checks = 0;
+		let reading = false;
+		let stopped = false;
+		let askedFrom: typeof parkCourseTimesRead | undefined;
+		const check = async () => {
+			if (reading || stopped) return;
+			if (askedFrom !== undefined && parkCourseTimesRead !== askedFrom) {
+				stop();
+				return;
+			}
+			reading = true;
+			let done = ++checks >= COURSE_TIME_RECHECK_CAP;
+			try {
+				before ??= await opened;
+				const now = await fetchRunEffortStamps(runId);
+				if (!before) before = now;
+				else if (courseStampsChanged(before, now) && (await fetchRunParkCoursesScored(runId))) done = true;
+			} catch (e) {
+				console.warn('run course re-score check failed', e);
+			}
+			reading = false;
+			if (!done || stopped) return;
+			if (checks >= COURSE_TIME_RECHECK_CAP) stop();
+			askedFrom = parkCourseTimesRead;
+			parkCourseRefresh++;
+		};
+		const stopPoll = startVisiblePoll(() => void check(), COURSE_TIME_RECHECK_INTERVAL_MS);
+		const stop = () => {
+			stopped = true;
+			stopPoll();
+		};
+		return stop;
+	});
 	const courseRecheckRunId = $derived(courseTime === 'pending' ? courseScoredReadRunId : null);
 	$effect(() => {
 		const runId = courseRecheckRunId;
 		if (!runId) return;
 		let checks = 0;
-		const timer = setInterval(() => {
-			if (++checks >= COURSE_TIME_RECHECK_CAP) clearInterval(timer);
+		const stop = startVisiblePoll(() => {
+			if (++checks >= COURSE_TIME_RECHECK_CAP) stop();
 			void readCourseServerScored(runId);
 		}, COURSE_TIME_RECHECK_INTERVAL_MS);
-		return () => clearInterval(timer);
+		return stop;
 	});
 	let shareCourse = $state<{
 		name: string;
@@ -2692,7 +2753,10 @@
 			notes={parkCourseStanding}
 			appealed={appealedEfforts}
 			onappeal={(effortId, label) => (appealTarget = { effortId, label })}
-			onactivity={() => (activityDialogOpen = true)}
+			onactivity={() => {
+				if (run) readCourseStampsBefore(run.id);
+				activityDialogOpen = true;
+			}}
 			{boardPrompt}
 			onmakepublic={() => void requestMakePublic(false)}
 			ondismissprompt={() => {
@@ -2706,12 +2770,14 @@
 				label={appealTarget.label}
 				onclose={() => (appealTarget = null)}
 				onsent={(id) => (appealedEfforts = new Set([...appealedEfforts, id]))}
+				returnFocus={COURSE_FIX_RETURN_FOCUS}
 			/>
 		{/if}
 		<ParkCourseActivityDialog
 			open={activityDialogOpen}
 			onclose={() => (activityDialogOpen = false)}
 			onconfirm={changeActivityType}
+			returnFocus={COURSE_FIX_RETURN_FOCUS}
 		/>
 
 		<RunRaceRetime

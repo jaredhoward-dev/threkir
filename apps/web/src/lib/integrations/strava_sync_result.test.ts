@@ -7,7 +7,9 @@ import {
 	STRAVA_LOOKBACK_OPTIONS,
 	isStravaLookbackReachable,
 	parseStravaSyncResult,
-	stravaConnectError
+	stravaConnectError,
+	stravaRetryAfterS,
+	stravaRetryWait
 } from './strava_sync_result';
 
 test('a finished walk is the only shape that reports complete', () => {
@@ -223,6 +225,11 @@ test('a grant Strava refuses asks the runner to connect again', () => {
 	assert.equal(stravaConnectError('strava_not_connected'), 'generic');
 });
 
+test('Strava not answering during a sync is a reason of its own, and not a reconnect', () => {
+	assert.equal(stravaConnectError('strava_unavailable'), 'unavailable');
+	assert.equal(stravaConnectError('strava_rate_limited'), 'generic');
+});
+
 test('every code the connect action answers is either worded or deliberately generic', () => {
 	// The function's list is the contract (`connect_errors.ts`). A code added
 	// there falls to `generic` here until someone decides it deserves words,
@@ -236,4 +243,25 @@ test('every code the connect action answers is either worded or deliberately gen
 	const codes = [...list.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
 	const generic = codes.filter((c) => stravaConnectError(c) === 'generic').sort();
 	assert.deepEqual(generic, ['invalid_scope', 'store_integration_failed', 'store_tokens_failed']);
+});
+
+test('the wait is read only from a throttled answer, and only when it can be one', () => {
+	const wait = (body: Record<string, unknown>) => parseStravaSyncResult(body).retryAfterS;
+	assert.equal(wait({ rate_limited: true, retry_after_s: 450 }), 450);
+	assert.equal(wait({ rate_limited: false, retry_after_s: 450 }), null);
+	assert.equal(wait({ rate_limited: true }), null);
+	assert.equal(parseStravaSyncResult(null).retryAfterS, null);
+	assert.equal(stravaRetryAfterS(86_400), 86_400);
+	for (const bad of [null, undefined, 0, -5, 1.5, '450', 86_401, Number.NaN, {}]) {
+		assert.equal(stravaRetryAfterS(bad), null, String(bad));
+	}
+});
+
+test('a wait is whole minutes up to an hour, then whole hours, always rounded up', () => {
+	assert.deepEqual(stravaRetryWait(1), { unit: 'minutes', n: 1 });
+	assert.deepEqual(stravaRetryWait(61), { unit: 'minutes', n: 2 });
+	assert.deepEqual(stravaRetryWait(3600), { unit: 'minutes', n: 60 });
+	assert.deepEqual(stravaRetryWait(3601), { unit: 'hours', n: 2 });
+	assert.deepEqual(stravaRetryWait(86_400), { unit: 'hours', n: 24 });
+	assert.deepEqual(stravaRetryWait(null), { unit: 'unknown' });
 });

@@ -474,6 +474,33 @@ func TestStravaEvent_ProactiveRefreshOnExpiringToken(t *testing.T) {
 	}
 }
 
+func TestStravaEvent_ASlowRefreshNeverReplacesANewerPair(t *testing.T) {
+	be := newFakeBackend()
+	be.integrationByAthlete[200] = "user-A"
+	soon := time.Now().Add(2 * time.Minute)
+	be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-old", RefreshToken: "rt-A", TokenExpiry: &soon}
+	st := &fakeStrava{
+		byToken: map[string]StravaTokenResponse{
+			"rt-A": {AccessToken: "at-slow", RefreshToken: "rt-slow", ExpiresAt: time.Now().Add(6 * time.Hour).Unix()},
+		},
+		byActivity: map[int64]StravaActivityResult{100: {Status: StravaFetchNotFound}},
+	}
+	st.refreshHook = func() {
+		be.mu.Lock()
+		defer be.mu.Unlock()
+		be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-newer", RefreshToken: "rt-newer"}
+	}
+	w := newStravaWorker(be, st)
+	if err := w.processStravaEvent(context.Background(), &StravaEventPayload{
+		ObjectType: "activity", AspectType: "create", ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
+	}, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.calls) != 1 || be.tokensByUser["user-A"].RefreshToken != "rt-newer" {
+		t.Errorf("after %d refreshes the stored pair is %+v, want the newer one", len(st.calls), be.tokensByUser["user-A"])
+	}
+}
+
 func TestBuildTrackFromStreams_HappyPathWithHr(t *testing.T) {
 	streams := map[string]StravaStream{
 		"latlng":    {Data: []json.RawMessage{json.RawMessage(`[51.5,-0.1]`), json.RawMessage(`[51.6,-0.2]`)}},
@@ -537,8 +564,8 @@ func TestStravaEvent_DeauthorizationDisconnectsTheIntegration(t *testing.T) {
 	if !reflect.DeepEqual(be.deauthorizedUsers, []string{"user-A"}) {
 		t.Errorf("cut=%v, want [user-A]", be.deauthorizedUsers)
 	}
-	if len(be.markDisconnectedCalls) != 0 {
-		t.Errorf("a separate stamp can hit a newer link; got %v", be.markDisconnectedCalls)
+	if len(be.refusalCalls) != 0 {
+		t.Errorf("a separate stamp can hit a newer link; got %v", be.refusalCalls)
 	}
 	if len(st.activityCalls) != 0 {
 		t.Errorf("a deauthorization must not call Strava; got %d", len(st.activityCalls))
@@ -1153,9 +1180,9 @@ func TestStravaEvent_AReadRefusedWithADeadGrantOrAValidTokenIsAcknowledged(t *te
 		refresh error
 	}{
 		{"update, revoked grant", "update", &HTTPError{StatusCode: 400, Body: `{"error":"invalid_grant"}`}},
-		{"update, unauthorized refresh", "update", &HTTPError{StatusCode: 401}},
+		{"update, refresh token refused with a 401", "update", &HTTPError{StatusCode: 401, Body: refreshTokenRefused}},
 		{"update, fresh token", "update", nil},
-		{"create, revoked grant", "create", &HTTPError{StatusCode: 400}},
+		{"create, revoked grant", "create", &HTTPError{StatusCode: 400, Body: refreshTokenRefused}},
 		{"create, fresh token", "create", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -1164,7 +1191,7 @@ func TestStravaEvent_AReadRefusedWithADeadGrantOrAValidTokenIsAcknowledged(t *te
 			if c.aspect == "update" {
 				be.stravaRuns[importedKey{"user-A", 100}] = held
 			}
-			job := &Job{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+			job := &Job{ID: 1, Kind: "strava_event", Attempts: 2, Payload: stravaEventPayload(t, StravaEventPayload{
 				ObjectType: "activity", AspectType: c.aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
 			})}
 			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job); err != nil {
@@ -1178,6 +1205,107 @@ func TestStravaEvent_AReadRefusedWithADeadGrantOrAValidTokenIsAcknowledged(t *te
 			}
 			if c.aspect == "update" && held.StravaAudience() != "" {
 				t.Errorf("an update that went unread must drop the recorded audience; metadata=%v", held.Metadata)
+			}
+		})
+	}
+}
+
+// Strava may refuse a refresh token by name because another refresh has just
+// replaced it. The grant is alive: the read uses the newer pair, and a pair
+// that cannot be read leaves the job to be retried, not acknowledged.
+func TestStravaEvent_ARefusedRefreshThatLostARaceUsesTheNewerPair(t *testing.T) {
+	yes := true
+	narrowed := StravaActivityResult{
+		Status: StravaFetchOK, Activity: &StravaActivity{ID: 100, SportType: "Run", Private: &yes, Visibility: "only_me"},
+	}
+	refused := &HTTPError{StatusCode: 400, Body: refreshTokenRefused}
+
+	be, st := connectedStravaExpired(refused, narrowed)
+	st.refreshHook = func() {
+		be.mu.Lock()
+		defer be.mu.Unlock()
+		be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-winner", RefreshToken: "rt-winner"}
+	}
+	held := runSeenOnStrava(true, false, "everyone")
+	be.stravaRuns[importedKey{"user-A", 100}] = held
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.activityTokens) != 1 || st.activityTokens[0] != "at-winner" {
+		t.Errorf("read with %v, want the newer pair's access token", st.activityTokens)
+	}
+	if held.IsPublic {
+		t.Error("the run was left public")
+	}
+	if len(be.setTokenCalls) != 0 {
+		t.Errorf("tokens were written: %v", be.setTokenCalls)
+	}
+
+	be, st = connectedStravaExpired(refused, StravaActivityResult{Status: StravaFetchNotFound})
+	st.refreshHook = func() {
+		be.mu.Lock()
+		defer be.mu.Unlock()
+		be.getTokenErrs["user-A"] = errors.New("connection reset")
+	}
+	held = runSeenOnStrava(true, false, "everyone")
+	be.stravaRuns[importedKey{"user-A", 100}] = held
+	err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil))
+	var hErr *HTTPError
+	if !errors.As(err, &hErr) || hErr.StatusCode != 503 {
+		t.Fatalf("err = %v, want a 503 to retry", err)
+	}
+	if !held.IsPublic || held.StravaAudience() != "everyone" {
+		t.Error("a retried update must write nothing")
+	}
+}
+
+// The refusal can arrive before the refresh that won has stored its pair, so a
+// first attempt that still finds the refused token is retried, whatever the
+// event was for. The retry reads with the pair stored meanwhile.
+func TestStravaEvent_ARefusalAheadOfTheWinningStoreIsRetriedOnce(t *testing.T) {
+	yes := true
+	refused := &HTTPError{StatusCode: 400, Body: refreshTokenRefused}
+	for _, aspect := range []string{"create", "update", "owed track"} {
+		t.Run(aspect, func(t *testing.T) {
+			be, st := connectedStravaExpired(refused, StravaActivityResult{Status: StravaFetchNotFound})
+			held := runSeenOnStrava(true, false, "everyone")
+			payload := StravaEventPayload{ObjectType: "activity", AspectType: aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000}
+			switch aspect {
+			case "update":
+				be.stravaRuns[importedKey{"user-A", 100}] = held
+			case "owed track":
+				payload.AspectType = "create"
+				owed := "owed"
+				held.TrackState = &owed
+				be.stravaRuns[importedKey{"user-A", 100}] = held
+			}
+			if aspect == "owed track" && !held.OwedTrack() {
+				t.Fatal("fixture: the run is owed its track")
+			}
+			job := &Job{ID: 1, Kind: "strava_event", Attempts: 1, Payload: stravaEventPayload(t, payload)}
+			err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job)
+			var hErr *HTTPError
+			if !errors.As(err, &hErr) || hErr.StatusCode != 503 {
+				t.Fatalf("err = %v, want a 503 to retry", err)
+			}
+			if !held.IsPublic || held.StravaAudience() != "everyone" || len(st.streamsCalls) != 0 {
+				t.Error("a retried event must write nothing and ask for no track")
+			}
+
+			if aspect != "update" {
+				return
+			}
+			later := time.Now().Add(6 * time.Hour)
+			be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-winner", RefreshToken: "rt-winner", TokenExpiry: &later}
+			st.byActivity[100] = StravaActivityResult{
+				Status: StravaFetchOK, Activity: &StravaActivity{ID: 100, SportType: "Run", Private: &yes, Visibility: "only_me"},
+			}
+			job.Attempts = 2
+			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job); err != nil {
+				t.Fatal(err)
+			}
+			if held.IsPublic {
+				t.Error("the retry left the run public")
 			}
 		})
 	}
@@ -1227,7 +1355,7 @@ func TestAudienceWithinStrava(t *testing.T) {
 // again meanwhile: only a grant older than the event may be cut.
 func TestStravaEvent_ADeauthorizationNeverCutsANewerGrant(t *testing.T) {
 	event := time.Now().Add(-5 * time.Hour).Truncate(time.Second)
-	refused := &HTTPError{StatusCode: 400}
+	refused := &HTTPError{StatusCode: 400, Body: refreshTokenRefused}
 	for _, c := range []struct {
 		name     string
 		storedAt time.Duration
@@ -1243,6 +1371,7 @@ func TestStravaEvent_ADeauthorizationNeverCutsANewerGrant(t *testing.T) {
 		{"refreshed just before the event", -time.Minute, false, refused, "cut", 1},
 		{"connected again at once", 30 * time.Second, false, nil, "kept", 1},
 		{"too close to call and Strava is down", 30 * time.Second, false, &HTTPError{StatusCode: 503}, "deferred", 1},
+		{"too close to call and Strava refuses our credentials", 30 * time.Second, false, &HTTPError{StatusCode: 401, Body: applicationRefused}, "deferred", 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			be, st := connectedStrava(nil)
@@ -1283,7 +1412,7 @@ func TestStravaEvent_AConnectWhileStravaIsAskedIsNotCut(t *testing.T) {
 	}{{time.Minute, 1}, {time.Hour, 0}} {
 		be, st := connectedStrava(nil)
 		be.linkUpdatedAt = map[int64]time.Time{200: event}
-		st.errsByToken = map[string]error{"rt-A": &HTTPError{StatusCode: 400}}
+		st.errsByToken = map[string]error{"rt-A": &HTTPError{StatusCode: 400, Body: refreshTokenRefused}}
 		be.beforeDeauthorize = func(refused *DeauthorizedLink) {
 			if refused != nil {
 				be.linkUpdatedAt[200] = event.Add(c.storedAt)

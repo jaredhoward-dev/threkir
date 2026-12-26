@@ -662,6 +662,42 @@
       }
     }
   },
+  "importResultFilledMaps": "{count, plural, one{Map added to 1 run that was missing it} other{Maps added to {count} runs that were missing them}}",
+  "@importResultFilledMaps": {
+    "description": "Runs a Strava archive import found already here without a map, and gave the one in the archive",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importResultMissingMaps": "{count, plural, one{1 run is here without its map. Choose the same file again to add it.} other{{count} runs are here without their maps. Choose the same file again to add them.}}",
+  "@importResultMissingMaps": {
+    "description": "Runs already here without a map whose map is in the Strava archive but could not be saved this time; importing the same file again retries them",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importResultFilledPhotos": "{count, plural, one{1 missing photo added} other{{count} missing photos added}}",
+  "@importResultFilledPhotos": {
+    "description": "Photos a Strava archive import added to runs that were already here and still owed them",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importResultMissingPhotos": "{count, plural, one{1 run is missing photos. Choose the same file again to add them.} other{{count} runs are missing photos. Choose the same file again to add them.}}",
+  "@importResultMissingPhotos": {
+    "description": "Runs with photos in the Strava archive that could not be saved this time; importing the same file again retries them",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importResultUnreadableMaps": "{count, plural, one{1 run is here without its map, because its file in the archive could not be read.} other{{count} runs are here without their maps, because their files in the archive could not be read.}}",
   "@importResultUnreadableMaps": {
     "description": "Runs a Strava archive import added without a map because their own file in the archive would not unpack",
@@ -3914,7 +3950,7 @@
   "@runNoDistanceSaveTimeOnly": {
     "description": "Button on the no-distance stop dialog that saves the run as a time-only activity"
   },
-  "runBackgroundLocationPaused": "Tracking paused while you were away — your run kept timing and nothing was lost, but distance covered off screen wasn’t counted. Set Location to \"Allow all the time\" to track in the background.",
+  "runBackgroundLocationPaused": "Distance covered off screen wasn't counted, but your time was. Set Location to \"Allow all the time\".",
   "@runBackgroundLocationPaused": {
     "description": "Banner shown on returning to a recording run after the app was backgrounded under a foreground-only location grant and no fix arrived while away"
   },
@@ -4441,9 +4477,18 @@
       }
     }
   },
-  "historySyncTrackFailed": "{count, plural, one{{count} run failed to upload its GPS track — the rest were synced. It will retry on the next cycle.} other{{count} runs failed to upload their GPS track — the rest were synced. The failed runs will retry on the next cycle.}}",
+  "historySyncTrackFailed": "{count, plural, one{{count} run failed to upload its GPS track. It will retry on the next sync.} other{{count} runs failed to upload their GPS track. They will retry on the next sync.}}",
   "@historySyncTrackFailed": {
     "description": "Detail message (used as the error in historySyncPartial) when some runs' track uploads fail during a manual sync",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historySyncImportsWaiting": "{count, plural, one{{count} imported run was not uploaded, because the app could not check whether your account already has it. It will retry on the next sync.} other{{count} imported runs were not uploaded, because the app could not check whether your account already has them. They will retry on the next sync.}}",
+  "@historySyncImportsWaiting": {
+    "description": "Detail message (used as the error in historySyncPartial, on its own line after historySyncTrackFailed when both apply) when a manual sync kept imported runs back because the account could not be read to look for duplicates",
     "placeholders": {
       "count": {
         "type": "int"
@@ -6072,7 +6117,7 @@
   "@routeBuilderModeStraight": {
     "description": "Mode-toggle label for the straight-line (no routing) profile"
   },
-  "routeBuilderLoopDialogBody": "Target distance — we'll build a radial loop around the current map centre.",
+  "routeBuilderLoopDialogBody": "Target distance. The loop starts and ends at the centre of the map.",
   "@routeBuilderLoopDialogBody": {
     "description": "Body text of the generate-loop dialog"
   },
@@ -8332,9 +8377,9 @@
   "@discoverNearLabel": {
     "description": "Events tab Filters sheet — heading of the near-me / near-a-place group, and the label of its active chip (Near: Richmond). Web twin discover.nearLabel"
   },
-  "discoverNearPlaceholder": "Near a place…",
+  "discoverNearPlaceholder": "Near a place",
   "@discoverNearPlaceholder": {
-    "description": "Events tab Filters sheet — hint of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder"
+    "description": "Events tab Filters sheet — label of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder"
   },
   "discoverNearMe": "Near me",
   "@discoverNearMe": {
@@ -12869,6 +12914,10 @@
   "@waitingFieldOrder": {
     "description": "Waiting for you: field: the order the exercises are done in"
   },
+  "waitingFieldTempo": "Tempo",
+  "@waitingFieldTempo": {
+    "description": "Waiting for you: how fast each rep of a gym set is done; a code such as 3110 follows it"
+  },
   "waitingFieldFoodOrder": "Order of foods",
   "@waitingFieldFoodOrder": {
     "description": "Waiting for you: field: the order the foods of a saved meal are listed in"
@@ -13135,7 +13184,7 @@
   "@dataDownloadList": {
     "description": "Choice: a spreadsheet of runs"
   },
-  "dataDownloadListHint": "A spreadsheet file, in your units and your local time.",
+  "dataDownloadListHint": "A spreadsheet file, in your units and your local time. Importing it brings back each run's date, distance, time, title, type and climb, but no maps.",
   "@dataDownloadListHint": {
     "description": "What A list of my runs is"
   },
@@ -13479,7 +13528,7 @@
       }
     }
   },
-  "integrationsStravaCsrfMismatch": "Strava sign-in rejected: CSRF state mismatch. Please retry.",
+  "integrationsStravaCsrfMismatch": "Strava sign-in couldn't be verified. Try connecting again.",
   "@integrationsStravaCsrfMismatch": {
     "description": "Banner shown when the Strava OAuth state doesn't match"
   },
@@ -13512,6 +13561,10 @@
   "@integrationsStravaErrReconnect": {
     "description": "Reason after 'Strava sync failed:' when Strava no longer accepts the stored connection (revoked grant); only disconnecting and connecting again repairs it"
   },
+  "integrationsStravaErrUnavailable": "Strava couldn't be reached just now. Your Strava connection is fine, so there is nothing to reconnect. Try again in a little while.",
+  "@integrationsStravaErrUnavailable": {
+    "description": "Reason after 'Strava sync failed:', and the banner when linking a Strava club fails, when Strava could not be reached for now; the connection is fine and waiting repairs it"
+  },
   "integrationsStravaConnected": "Strava connected.",
   "@integrationsStravaConnected": {
     "description": "Banner shown after Strava connects successfully"
@@ -13540,7 +13593,7 @@
       }
     }
   },
-  "integrationsSyncPartialRateLimited": "Strava is limiting requests, so the sync stopped early. {imported} new, {skipped} already present. Try again in about 15 minutes.",
+  "integrationsSyncPartialRateLimited": "Strava is limiting requests, so the sync stopped early. {imported} new, {skipped} already present. Try again in {wait}.",
   "@integrationsSyncPartialRateLimited": {
     "description": "Banner shown when Strava throttled us mid-sync",
     "placeholders": {
@@ -13549,8 +13602,33 @@
       },
       "skipped": {
         "type": "int"
+      },
+      "wait": {
+        "type": "String"
       }
     }
+  },
+  "integrationsStravaWaitMinutes": "about {n, plural, one{{n} minute} other{{n} minutes}}",
+  "@integrationsStravaWaitMinutes": {
+    "description": "The wait the Strava throttle sentences slot in after 'in', in whole minutes",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "integrationsStravaWaitHours": "about {n, plural, one{{n} hour} other{{n} hours}}",
+  "@integrationsStravaWaitHours": {
+    "description": "The wait the Strava throttle sentences slot in after 'in', in whole hours",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "integrationsStravaWaitUnknown": "a while",
+  "@integrationsStravaWaitUnknown": {
+    "description": "The wait the Strava throttle sentences slot in after 'in' when Strava did not say how long"
   },
   "integrationsSyncResultWithFailed": "Synced. {imported} new, {skipped} already present, {failed} failed.",
   "@integrationsSyncResultWithFailed": {
@@ -13579,7 +13657,7 @@
       }
     }
   },
-  "integrationsStravaConnectedPartialRateLimited": "Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in about 15 minutes.",
+  "integrationsStravaConnectedPartialRateLimited": "Strava connected, but Strava is limiting requests so the first import stopped early. {imported} imported, {skipped} already present. Sync again in {wait}.",
   "@integrationsStravaConnectedPartialRateLimited": {
     "description": "Banner shown when Strava throttled the first import after connecting",
     "placeholders": {
@@ -13588,6 +13666,9 @@
       },
       "skipped": {
         "type": "int"
+      },
+      "wait": {
+        "type": "String"
       }
     }
   },
@@ -13628,6 +13709,22 @@
         "type": "Object"
       }
     }
+  },
+  "integrationsStravaErrDisconnectUnfinished": "Strava is still connected here. Try disconnecting again.",
+  "@integrationsStravaErrDisconnectUnfinished": {
+    "description": "Reason after 'Disconnect failed:' when the server could not finish and the connection is still in place"
+  },
+  "integrationsStravaGrantTitle": "Check your Strava account",
+  "@integrationsStravaGrantTitle": {
+    "description": "Title of the dialog shown when Strava was disconnected here but did not confirm it removed the app's access"
+  },
+  "integrationsStravaGrantBody": "Strava is disconnected here and syncing has stopped, but Strava didn't confirm that it removed our access. Threkir may still be listed in your Strava account. To remove it, open strava.com/settings/apps and revoke access for Threkir.",
+  "@integrationsStravaGrantBody": {
+    "description": "Body of that dialog. Keep the web address as it is"
+  },
+  "integrationsStravaGrantOpen": "Open Strava",
+  "@integrationsStravaGrantOpen": {
+    "description": "Button in that dialog that opens the athlete's app list on Strava's website"
   },
   "integrationsParkrunFieldLabel": "Athlete number",
   "@integrationsParkrunFieldLabel": {
@@ -16229,13 +16326,9 @@
   "@runPhotosAdd": {
     "description": "Button to add a photo to a run"
   },
-  "runPhotosCaptionPendingHint": "Caption (optional, 280 chars)",
-  "@runPhotosCaptionPendingHint": {
-    "description": "Hint in the caption field for a photo about to be uploaded"
-  },
-  "runPhotosCaptionHint": "Caption…",
-  "@runPhotosCaptionHint": {
-    "description": "Hint in the inline caption-edit field"
+  "photoCaptionLabel": "Caption (optional)",
+  "@photoCaptionLabel": {
+    "description": "Visible label of the caption field on a run, route or club photo, before and after upload"
   },
   "runPhotosCancel": "Cancel",
   "@runPhotosCancel": {
@@ -16324,14 +16417,6 @@
   "@routePhotosAdd": {
     "description": "Button to add a photo to a route"
   },
-  "routePhotosCaptionPendingHint": "Caption (optional, 280 chars)",
-  "@routePhotosCaptionPendingHint": {
-    "description": "Hint in the caption field for a route photo about to be uploaded"
-  },
-  "routePhotosCaptionHint": "Caption…",
-  "@routePhotosCaptionHint": {
-    "description": "Hint in the inline caption-edit field for a route photo"
-  },
   "routePhotosCancel": "Cancel",
   "@routePhotosCancel": {
     "description": "Cancel button in the route photo gallery"
@@ -16419,14 +16504,6 @@
   "clubPhotosEmpty": "No photos in this club yet.",
   "@clubPhotosEmpty": {
     "description": "Empty state for the club photo gallery"
-  },
-  "clubPhotosCaptionPendingHint": "Caption (optional, 280 chars)",
-  "@clubPhotosCaptionPendingHint": {
-    "description": "Hint in the caption field for a club photo about to be uploaded"
-  },
-  "clubPhotosCaptionHint": "Caption…",
-  "@clubPhotosCaptionHint": {
-    "description": "Hint in the inline caption-edit field for a club photo"
   },
   "clubPhotosCancel": "Cancel",
   "@clubPhotosCancel": {
@@ -19002,7 +19079,8 @@
   "gymEditorEditTitle": "Edit workout",
   "gymEditorTitleLabel": "Title (optional)",
   "gymEditorTitlePlaceholder": "e.g. Push day",
-  "gymEditorExercisePlaceholder": "Exercise name",
+  "gymEditorExerciseLabel": "Exercise name",
+  "gymEditorExercisePlaceholder": "e.g. Back squat",
   "gymEditorRemoveExercise": "Remove exercise",
   "gymEditorRemoveSet": "Remove set",
   "gymEditorAddSet": "Add set",
@@ -19712,7 +19790,7 @@
   "nutritionWater": "Water",
   "nutritionWaterAdd": "Add water",
   "nutritionWaterRemove": "Remove water",
-  "nutritionWaterSaveFailed": "Couldn’t save your water. Try again.",
+  "nutritionWaterSaveFailed": "Couldn't save your water. Try again.",
   "nutritionWaterLoadFailed": "Couldn't load your water for this day.",
   "nutritionNoTargets": "Add your height, weight, age and gender to see calorie + macro targets.",
   "nutritionAddBodyMetrics": "Add body metrics",
@@ -20189,23 +20267,23 @@
   "nutritionPortionGrams": "Portion (g)",
   "nutritionAdd": "Add",
   "nutritionCancel": "Cancel",
-  "nutritionSaveAsMealTitle": "Save as a meal template",
-  "nutritionTemplateName": "Template name",
+  "nutritionSaveAsMealTitle": "Save as a meal",
+  "nutritionTemplateName": "Meal name",
   "nutritionTemplateNamePlaceholder": "e.g. Pre-run breakfast",
   "nutritionSaveTemplate": "Save meal",
-  "nutritionTemplateSaved": "Meal template saved.",
-  "nutritionTemplateSaveFailed": "Couldn’t save the template: {error}",
+  "nutritionTemplateSaved": "Meal saved.",
+  "nutritionTemplateSaveFailed": "Couldn't save the meal: {error}",
   "@nutritionTemplateSaveFailed": {
-    "description": "Banner when saving a meal template fails",
+    "description": "Banner when saving a meal fails",
     "placeholders": {
       "error": {
         "type": "String"
       }
     }
   },
-  "nutritionTemplateDeleteFailed": "Couldn’t delete the template: {error}",
+  "nutritionTemplateDeleteFailed": "Couldn't delete the saved meal: {error}",
   "@nutritionTemplateDeleteFailed": {
-    "description": "Banner when deleting a meal template fails",
+    "description": "Banner when deleting a saved meal fails",
     "placeholders": {
       "error": {
         "type": "String"
@@ -20222,10 +20300,10 @@
     }
   },
   "nutritionDeleteTemplate": "Delete",
-  "nutritionDeleteTemplateTitle": "Delete this meal template?",
+  "nutritionDeleteTemplateTitle": "Delete this saved meal?",
   "nutritionDeleteTemplateMessage": "{name} will be removed. Meals already logged from it stay in your diary.",
   "@nutritionDeleteTemplateMessage": {
-    "description": "Confirm dialog body before deleting a meal template",
+    "description": "Confirm dialog body before deleting a saved meal",
     "placeholders": {
       "name": {
         "type": "String"
@@ -22506,9 +22584,9 @@
   "@racesDistanceGroup": {
     "description": "Heading over the distance-band chips in the race calendar filter sheet"
   },
-  "racesNearPlace": "Near a place…",
+  "racesNearPlace": "Near a place",
   "@racesNearPlace": {
-    "description": "Placeholder for the near-a-place geocode field"
+    "description": "Label of the near-a-place geocode field"
   },
   "racesDistanceAway": "{distance} away",
   "@racesDistanceAway": {
@@ -27455,6 +27533,24 @@
   "@stravaClubsErrReconnect": {
     "description": "Link refused: the Strava connection needs reconnecting"
   },
+  "stravaClubsErrRateLimited": "Strava is limiting requests right now. Try again in {wait}.",
+  "@stravaClubsErrRateLimited": {
+    "description": "Link not made: Strava is limiting the app's requests for now; waiting repairs it",
+    "placeholders": {
+      "wait": {
+        "type": "String"
+      }
+    }
+  },
+  "stravaClubsErrTooManyRequests": "Too many tries in a short time. Try again in {wait}.",
+  "@stravaClubsErrTooManyRequests": {
+    "description": "Clubs list not shown, or link not made: this runner asked Threkir too often in the last hour. Strava is not the cause, so it is not named",
+    "placeholders": {
+      "wait": {
+        "type": "String"
+      }
+    }
+  },
   "stravaClubsErrGeneric": "Couldn't link the club. Try again.",
   "@stravaClubsErrGeneric": {
     "description": "Link failed for another reason"
@@ -30999,6 +31095,15 @@
   "parksClosedBanner": "This course is closed. Its times and boards stay, but please don't run it until it reopens.",
   "@parksClosedBanner": {
     "description": "Park courses (#1313): web key parks.closedBanner."
+  },
+  "parksClosureSource": "Source: {name}",
+  "@parksClosureSource": {
+    "description": "Park course page (decisions § 3383): the link to where a closure was announced, after the course's status note. Web key parks.closureSource.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "parksSeasonReopens": "Seasonal closure. Reopens {date}.",
   "@parksSeasonReopens": {
@@ -35399,6 +35504,19 @@
       }
     }
   },
+  "parksGroupRunsShowMore": "Show {count} more",
+  "@parksGroupRunsShowMore": {
+    "description": "Park and course screens: button under the listed group runs that reveals the next ones in place; count is how many it adds (at most 10). Web key runs.showMore.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "parksGroupRunsCapped": "There may be more group runs than this list can show.",
+  "@parksGroupRunsCapped": {
+    "description": "Park and course screens: line after the last listed group run when the server returned as many as it can, so some may be missing. Web key parks.groupRuns.capped."
+  },
   "eventCourseTimesTitle": "Course times from this run",
   "@eventCourseTimesTitle": {
     "description": "Club event detail (issue #1627): the heading over the going attendees' course times for the occurrence on screen. Web key eventCourse.page.timesTitle."
@@ -35549,6 +35667,15 @@
   "courseClaimAdded": "{course}: your time is on the board.",
   "@courseClaimAdded": {
     "description": "Run detail: banner after Add to board put the time on the course's board",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      }
+    }
+  },
+  "courseClaimAddedOffBoard": "Added, but your {course} time isn't counted on the board.",
+  "@courseClaimAddedOffBoard": {
+    "description": "Run detail: banner after Add to board when the run itself keeps the time from counting (its activity type or how it was recorded). Web key courseClaim.addedOffBoard.",
     "placeholders": {
       "course": {
         "type": "String"
@@ -36257,7 +36384,7 @@
   "@connectedAppsChangeFoodLog": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog"
   },
-  "connectedAppsChangeTraining": "Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.",
+  "connectedAppsChangeTraining": "Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. It can remove a run it logged if you haven't changed it since. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.",
   "@connectedAppsChangeTraining": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining"
   },
@@ -36839,6 +36966,10 @@
   "routeBuilderLoopPreferenceNotFollowed": "No loop here follows your street preference, so this one does not.",
   "@routeBuilderLoopPreferenceNotFollowed": {
     "description": "Route builder notice when the server drew a loop but could not follow the chosen street preference"
+  },
+  "routeBuilderLoopProUpsell": "Loops traced on the real street network are a Pro perk — this one used the built-in generator.",
+  "@routeBuilderLoopProUpsell": {
+    "description": "Route builder notice beside a See Pro link, when the server refused to draw the loop because the runner is not Pro and the phone built it instead. Same sentence as web's routeNew.generateProUpsell"
   },
   "routeBuilderLoopStrictStartNotQuiet": "There is no quiet street at this start, so this loop may run along busy roads.",
   "@routeBuilderLoopStrictStartNotQuiet": {

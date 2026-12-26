@@ -57,7 +57,11 @@ const NAMES_AN_EXERCISE = /exercise/i;
 /// the whole file instead, which spared a scan that never had a file-level rule
 /// to waive: a raw `patch.exercise_name !== other.exercise_name` inside
 /// `data.ts` was judged by nothing at all (§ 1509).
-const BROAD_MODULES = ['lib/core/data.ts'];
+///
+/// `heart_rate_text.ts` screens any text a connected app may read; its only
+/// "exercise" is the English word in "exercise pulses", and its fold is over
+/// the whole note, never an exercise key.
+const BROAD_MODULES = ['lib/core/data.ts', 'lib/coach/heart_rate_text.ts'];
 
 /// Files that still fold an exercise name, with why the fix is not in this
 /// change. Each entry is a real instance of the same defect, in a tree the

@@ -85,28 +85,41 @@ Deno.test('isAthleteDeauthorization matches only the athlete authorized=false up
 
 Deno.test('disconnectStravaLocally drops the vault tokens, then stamps the row with the reason', async () => {
 	const { supabase, rpcCalls, fromCalls } = makeMock();
-	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated'), 'ok');
+	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated', 'ok'), 'ok');
 	assertEquals(rpcCalls, [
 		{ name: 'delete_user_provider_secrets', args: { p_user_id: 'u1', p_provider: 'strava' } },
 	]);
 	assertEquals(fromCalls.length, 1);
 	const update = fromCalls[0];
 	assertEquals(update.kind, 'update');
-	assertEquals(update.payload?.disconnected_reason, 'user_initiated');
+	assertEquals(update.payload?.disconnected_reason, 'user_initiated', 'ok');
 	assertEquals(update.payload?.sync_cursor, null);
 	assertEquals(typeof update.payload?.disconnected_at, 'string');
 	assertEquals(update.filters, [['eq', 'user_id', 'u1'], ['eq', 'provider', 'strava']]);
 });
 
+Deno.test('a revoke Strava did not confirm is stamped with the disconnect, and a confirmed one clears it', async () => {
+	for (const deauth of ['failed', 'ok', 'skipped'] as const) {
+		const { supabase, fromCalls } = makeMock();
+		assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated', deauth), 'ok');
+		const payload = fromCalls[0].payload!;
+		if (deauth === 'skipped') {
+			assertEquals('revoke_unconfirmed_at' in payload, false, 'an earlier stamp is left alone');
+		} else {
+			assertEquals(payload.revoke_unconfirmed_at, deauth === 'failed' ? payload.disconnected_at : null);
+		}
+	}
+});
+
 Deno.test('disconnectStravaLocally does not stamp the row when the vault cleanup fails', async () => {
 	const { supabase, fromCalls } = makeMock({ rpcError: true });
-	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated'), 'vault_cleanup_failed');
+	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated', 'ok'), 'vault_cleanup_failed');
 	assertEquals(fromCalls.length, 0);
 });
 
 Deno.test('disconnectStravaLocally reports a failed stamp', async () => {
 	const { supabase } = makeMock({ updateError: true });
-	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated'), 'stamp_failed');
+	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated', 'ok'), 'stamp_failed');
 });
 
 Deno.test('disconnectDeauthorizedAthlete leaves the judging and both writes to one call', async () => {

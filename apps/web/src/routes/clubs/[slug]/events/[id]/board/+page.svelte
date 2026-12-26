@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
@@ -18,7 +19,7 @@
 		fetchEventById,
 		fetchEventCheckpoints,
 		fetchOrganiserCrossings,
-		fetchRaceSession,
+		readRaceSession,
 		upsertCheckpointCrossing,
 		markCheckpointDnf,
 		type EventCheckpoint,
@@ -35,7 +36,11 @@
 	let checkpoints = $state<EventCheckpoint[]>([]);
 	let crossings = $state<OrganiserCrossing[]>([]);
 	let raceStartIso = $state<string | null>(null);
-	let loading = $state(true);
+	let starting = $state(true);
+	let refreshing = $state(false);
+	let loaded = $state(false);
+	let loadFailed = $state(false);
+	let loadSeq = 0;
 	let denied = $state(false);
 	let busy = $state<string | null>(null);
 
@@ -84,28 +89,41 @@
 	);
 
 	async function load() {
-		loading = true;
-		denied = false;
+		const seq = ++loadSeq;
+		refreshing = true;
 		try {
 			const [ev, cps, session] = await Promise.all([
 				fetchEventById(eventId),
 				fetchEventCheckpoints(eventId),
-				instanceStart ? fetchRaceSession(eventId, instanceStart) : Promise.resolve(null)
+				instanceStart ? readRaceSession(eventId, instanceStart) : Promise.resolve(null)
 			]);
-			event = ev;
+			// The organiser RPC throws 42501 for non-organisers.
+			const crossed = await fetchOrganiserCrossings(eventId, instanceStart);
+			if (seq !== loadSeq) return;
+			event = ev ?? event;
 			checkpoints = cps;
 			raceStartIso = session?.started_at ?? (instanceStart || null);
-			// The organiser RPC throws 42501 for non-organisers.
-			crossings = await fetchOrganiserCrossings(eventId, instanceStart);
+			crossings = crossed;
+			loaded = true;
+			loadFailed = false;
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			if (/42501|organiser|permission/i.test(thrownMessage(e))) {
 				denied = true;
 			} else {
-				showToast(m('checkpoint.loadFailed'), 'error');
+				loadFailed = true;
 			}
 		} finally {
-			loading = false;
+			if (seq === loadSeq) {
+				starting = false;
+				refreshing = false;
+			}
 		}
+	}
+
+	async function refresh() {
+		if (busy !== null || refreshing) return;
+		await load();
 	}
 
 	onMount(async () => {
@@ -147,10 +165,16 @@
 
 	// DNF marking
 	let dnfTarget = $state<BoardRunner | null>(null);
+	let dnfRow: HTMLElement | null = null;
+	function askDnf(r: BoardRunner, button: HTMLElement) {
+		dnfRow = button.closest('tr');
+		dnfTarget = r;
+	}
+	// The dialog stays up until the board has reloaded, so the row it hands
+	// focus to already says DNF.
 	async function confirmDnf() {
 		const r = dnfTarget;
-		dnfTarget = null;
-		if (!r) return;
+		if (!r || busy) return;
 		busy = r.key;
 		try {
 			await markCheckpointDnf({
@@ -166,6 +190,7 @@
 			showToast(errorCopy(e, m, 'checkpoint.markDnfFailed', 'checkpoint.markDnfFailed'), 'error');
 		} finally {
 			busy = null;
+			dnfTarget = null;
 		}
 	}
 
@@ -238,25 +263,38 @@
 		{m('checkpoint.backToEvent')}
 	</a>
 
-	{#if loading}
+	{#if starting}
 		<p class="muted">{m('shell.loading')}</p>
 	{:else if denied}
 		<EmptyState icon="lock" title={m('checkpoint.boardTitle')} text={m('checkpoint.notOrganiser')} />
 	{:else}
 		<PageHeader title={m('checkpoint.boardTitle')} subtitle={event?.title}>
 			{#snippet actions()}
-				<button type="button" class="btn btn-secondary" onclick={load} disabled={busy !== null}>
+				<button
+					type="button"
+					class="btn btn-secondary"
+					onclick={handsFocus(refresh, '#main-content .empty-state-title')}
+					aria-disabled={busy !== null || refreshing}
+					aria-busy={refreshing}
+					data-testid="board-refresh"
+				>
 					<span class="material-symbols" aria-hidden="true">refresh</span>
 					{m('checkpoint.refresh')}
 				</button>
 			{/snippet}
 		</PageHeader>
 
-		{#if checkpoints.length === 0}
+		{#if loadFailed}
+			<p class="load-failed" role="alert" data-testid="board-load-failed">
+				{loaded ? m('checkpoint.refreshFailed') : m('checkpoint.loadFailed')}
+			</p>
+		{/if}
+
+		{#if loaded && checkpoints.length === 0}
 			<EmptyState icon="flag" title={m('checkpoint.boardNoCheckpoints')} />
-		{:else if board.length === 0}
+		{:else if loaded && board.length === 0}
 			<EmptyState icon="schedule" title={m('checkpoint.boardEmpty')} />
-		{:else}
+		{:else if loaded}
 			<div class="board-scroll">
 				<table class="board" data-testid="board-table">
 					<thead>
@@ -311,7 +349,7 @@
 								{/if}
 								<td>
 									{#if r.projection.status !== 'dnf'}
-										<button type="button" class="btn-link danger" onclick={() => (dnfTarget = r)} disabled={busy !== null} data-testid="mark-dnf">
+										<button type="button" class="btn-link danger" onclick={(e) => askDnf(r, e.currentTarget)} disabled={busy !== null} data-testid="mark-dnf">
 											{m('checkpoint.markDnf')}
 										</button>
 									{/if}
@@ -333,6 +371,7 @@
 	cancelLabel={m('checkpoint.cancel')}
 	danger
 	onconfirm={confirmDnf}
+	returnFocus={() => (dnfRow?.isConnected ? dnfRow : document.querySelector<HTMLElement>('#main-content h1'))}
 	oncancel={() => (dnfTarget = null)}
 />
 
@@ -379,6 +418,10 @@
 <style>
 	.board-page {
 		max-width: none;
+	}
+	.load-failed {
+		margin: 0 0 var(--space-md);
+		color: var(--color-danger-text);
 	}
 	.back {
 		display: inline-flex;

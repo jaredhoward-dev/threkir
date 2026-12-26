@@ -85,7 +85,10 @@ class ChartPalette {
   /// series: 14.849 / 3.468 / 7.369;
   /// zones z1->z5: 16.743 / 11.214 / 7.665 / 5.236 / 3.590;
   /// ramp: 4.326 / 8.002 / 14.849;
-  /// kinds 0->5: 16.874 / 12.575 / 9.555 / 7.229 / 5.446 / 4.123.
+  /// kinds 0->5: 16.874 / 12.575 / 9.555 / 7.229 / 6.013 / 5.033. The kinds
+  /// also draw a park's course lines over map tiles, and 3:1 on
+  /// light-basemap water takes 4.812:1 on white, so the palest rung is at
+  /// least that dark and the fifth sits one ladder step darker (decisions § 3343).
   static const light = ChartPalette(
     series: [
       Color(0xFF340F68),
@@ -109,8 +112,8 @@ class ChartPalette {
       Color(0xFF13345B),
       Color(0xFF6C2C68),
       Color(0xFF774F05),
-      Color(0xFFC72F20),
-      Color(0xFF7E7B8B),
+      Color(0xFFBF2517),
+      Color(0xFF706D7D),
     ],
   );
 

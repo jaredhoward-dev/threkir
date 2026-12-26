@@ -58,7 +58,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Os seus próprios planos de sessão: criá-los, editá-los e eliminá-los.',
 						'O seu registo alimentar, se tiver dado o consentimento de dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ela adicionou nos últimos 30 dias.',
-						'O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou ignorar treinos planeados. Uma alteração pode ser desfeita até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa. Também pode preparar um plano novo completo, que só começa quando o iniciar na app.',
+						'O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou ignorar treinos planeados. Uma alteração pode ser desfeita até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa. A app pode remover uma corrida que ela própria registou se não a tiver alterado desde então. Também pode preparar um plano novo completo, que só começa quando o iniciar na app.',
 						'A sua meta de distância semanal e as suas outras metas de corrida, só depois de dizer que sim: defini-las, alterá-las ou removê-las. Cada alteração pode ser desfeita.',
 						'As suas rotinas de ginásio: criar novas e eliminar as que ela criou.',
 						'Só quando o Threkir o ativar: registar um treino de ginásio ou uma sessão guiada de que lhe fale, e remover o que ela registou se não o tiver alterado desde então.',
@@ -147,7 +147,7 @@ export const translation: GuideTranslation = {
 		's2.b0': '93ec7ebd022f6e0e',
 		's2.b1.i0': '516994425ad515d4',
 		's2.b1.i1': 'fad78ac9ccfa371b',
-		's2.b1.i2': 'f6086a82db2c864f',
+		's2.b1.i2': '0f351b994abbfcb6',
 		's2.b1.i3': '44fab601485f352c',
 		's2.b1.i4': '1655523eb54383bb',
 		's2.b1.i5': '7780e86679692e75',

@@ -102,7 +102,7 @@ select pg_temp.act_as('a1');
 set local role authenticated;
 select results_eq(
   $$ select client_id, level, page_version, page_is_current from list_connector_levels() $$,
-  $$ values ('5e000000-0000-4000-8000-0000000000c1'::uuid, 'add', 3, true),
+  $$ values ('5e000000-0000-4000-8000-0000000000c1'::uuid, 'add', 4, true),
             ('5e000000-0000-4000-8000-0000000000c2'::uuid, 'add', 1, false) $$,
   'every app the runner has connected is listed at add, with the page it was approved on, and nobody else''s');
 select throws_ok($$ select set_connector_level('5e000000-0000-4000-8000-0000000000c2', 'edit') $$, '55000', null,

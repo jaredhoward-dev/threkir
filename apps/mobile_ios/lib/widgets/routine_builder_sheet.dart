@@ -711,6 +711,7 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
           isDense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          labelText: l10n.gymEditorExerciseLabel,
           hintText: l10n.gymEditorExercisePlaceholder,
           errorText: namesAnExercise(ex.name.text)
               ? null

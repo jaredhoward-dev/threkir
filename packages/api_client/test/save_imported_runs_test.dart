@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show gzip;
 import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
@@ -33,16 +34,89 @@ class _FakeServer extends http.BaseClient {
   /// The run row a heart-rate series is attached to; null when there is none.
   Map<String, dynamic>? seriesRow = {'hr_series_url': null};
 
+  /// The run row whose owed photos are recorded, and the runs owed some.
+  Map<String, dynamic>? metadataRow;
+  List<Map<String, dynamic>> owedRows = [];
+  http.BaseRequest? owedRead;
+  final List<Map<String, dynamic>> photoRows = [];
+  bool photoStored = false;
+
+  /// When the track already at the run's path was last written, if one is.
+  String? trackStoredAt;
+  final List<Uint8List> uploadBodies = [];
+
+  /// The status Storage refuses a photo with, if it does.
+  String? photoRefusal;
+
+  /// The run row a track is attached to, and the runs that have none.
+  Map<String, dynamic>? trackRow = {'track_url': null};
+  List<Map<String, dynamic>> trackless = [];
+  http.BaseRequest? tracklessRead;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path;
     await during?.call(request);
+    final select = request.url.queryParameters['select'];
+    if (path.endsWith('/rest/v1/runs') &&
+        request.method == 'GET' &&
+        select == 'metadata,updated_at') {
+      return _json([?metadataRow], 200, request);
+    }
+    if (path.endsWith('/rest/v1/runs') &&
+        request.method == 'GET' &&
+        select!.contains('metadata->import_pending_photos')) {
+      owedRead ??= request;
+      return _json(
+          request.url.queryParameters.containsKey('or')
+              ? const <Object>[]
+              : owedRows,
+          200,
+          request);
+    }
+    if (path.endsWith('/rest/v1/run_photos') && request.method == 'GET') {
+      return _json([
+        {'position_idx': 4},
+      ], 200, request);
+    }
+    if (path.endsWith('/rest/v1/run_photos')) {
+      if (photoStored) {
+        return _json({'code': '23505', 'message': 'duplicate'}, 409, request);
+      }
+      photoRows.add(jsonDecode((request as http.Request).body)
+          as Map<String, dynamic>);
+      return _json(const <Object>[], 201, request);
+    }
+    if (path.contains('/storage/') &&
+        path.contains(StorageBuckets.runPhotos) &&
+        request.method != 'DELETE') {
+      uploads.add(path);
+      if (photoRefusal case final status?) {
+        return _json({'statusCode': status, 'error': 'x', 'message': 'x'}, 400,
+            request);
+      }
+      if (photoStored) {
+        return _json({'statusCode': '409', 'error': 'Duplicate', 'message': 'exists'},
+            400, request);
+      }
+      return _json({'Key': path, 'Id': 'x'}, 200, request);
+    }
     if (path.contains('/storage/') && request.method == 'DELETE') {
       removals.add((request as http.Request).body);
       return _json(const <Object>[], 200, request);
     }
+    if (path.contains('/object/list/')) {
+      return _json([
+        {'name': 'web-2.json.gz', 'updated_at': trackStoredAt},
+      ], 200, request);
+    }
     if (path.contains('/storage/')) {
       uploads.add(path);
+      if (trackStoredAt != null && request.headers['x-upsert'] != 'true') {
+        return _json({'statusCode': '409', 'error': 'Duplicate', 'message': 'exists'},
+            400, request);
+      }
+      uploadBodies.add(await request.finalize().toBytes());
       return _json({'Key': path, 'Id': 'x'}, 200, request);
     }
     if (path.endsWith('/rpc/get_my_profile')) {
@@ -60,6 +134,22 @@ class _FakeServer extends http.BaseClient {
         request.method == 'GET' &&
         request.url.queryParameters['select'] == 'hr_series_url') {
       return _json([?seriesRow], 200, request);
+    }
+    if (path.endsWith('/rest/v1/runs') &&
+        request.method == 'GET' &&
+        request.url.queryParameters['select'] == 'track_url') {
+      return _json([?trackRow], 200, request);
+    }
+    if (path.endsWith('/rest/v1/runs') &&
+        request.method == 'GET' &&
+        request.url.queryParameters['track_url'] == 'is.null') {
+      tracklessRead ??= request;
+      return _json(
+          request.url.queryParameters.containsKey('or')
+              ? const <Object>[]
+              : trackless,
+          200,
+          request);
     }
     if (path.endsWith('/rest/v1/runs') && request.method == 'GET') {
       if (request.url.queryParameters['select']!.contains('distance_m')) {
@@ -89,6 +179,14 @@ class _FakeServer extends http.BaseClient {
       http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(payload))),
           status,
           headers: {'content-type': 'application/json'}, request: request);
+}
+
+/// The gzipped file inside a multipart upload, as text.
+String _gunzipPart(Uint8List body) {
+  final text = latin1.decode(body);
+  final start = text.indexOf('\x1f\x8b\x08');
+  final end = text.lastIndexOf('\r\n--', text.length - 5);
+  return utf8.decode(gzip.decode(body.sublist(start, end)));
 }
 
 Run _run(String id, String externalId) => Run(
@@ -180,6 +278,217 @@ void main() {
     await api.saveRunsBatch([_run('phone-2', 'strava:2')]);
     expect(fake.runWrites.single.headers['Prefer'],
         contains('resolution=merge-duplicates'));
+  });
+
+  group('attachImportedTrack', () {
+    final from = Run(
+      id: 'archive-id',
+      startedAt: DateTime.utc(2026, 4, 9, 7),
+      duration: const Duration(minutes: 30),
+      distanceMetres: 5000,
+      track: _run('archive-id', 'strava:2').track,
+      source: RunSource.strava,
+      externalId: 'strava:2',
+      metadata: const {'title': 'From the archive', 'fastest_5k_s': 1500},
+    );
+    Future<TrackAttach> attach() =>
+        api.attachImportedTrack(runId: 'web-2', from: from);
+
+    test('writes the track and its bests and nothing else on the row',
+        () async {
+      fake.linked = [
+        {'id': 'web-2'},
+      ];
+      expect(await attach(), TrackAttach.stored);
+      expect(fake.uploads.single, endsWith('/runs/user-1/web-2.json.gz'));
+      final write = fake.runWrites.single;
+      expect(write.method, 'PATCH');
+      expect(write.url.queryParameters['id'], 'eq.web-2');
+      expect(write.url.queryParameters['user_id'], 'eq.user-1');
+      expect(write.url.queryParameters['track_url'], 'is.null');
+      expect(jsonDecode(write.body),
+          {'track_url': 'user-1/web-2.json.gz', 'fastest_5k_s': 1500});
+    });
+
+    test('leaves a run that has a map, or that is not there, alone', () async {
+      fake.trackRow = {'track_url': 'user-1/web-2.json.gz'};
+      expect(await attach(), TrackAttach.alreadyThere);
+      fake.trackRow = null;
+      expect(await attach(), TrackAttach.noRun);
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
+    test('a run deleted while the track went up leaves no file behind',
+        () async {
+      fake.linked = [];
+      fake.during = (request) async {
+        if (request.method == 'PATCH') fake.trackRow = null;
+      };
+      expect(await attach(), TrackAttach.noRun);
+      expect(fake.removals.single, contains('user-1/web-2.json.gz'));
+    });
+
+    String ago(Duration age) =>
+        DateTime.now().toUtc().subtract(age).toIso8601String();
+
+    test('a map attached while this one went up keeps its file', () async {
+      fake.trackStoredAt = ago(Duration.zero);
+      fake.during = (request) async {
+        if (request.url.path.contains('/object/')) {
+          fake.trackRow = {'track_url': 'user-1/web-2.json.gz'};
+        }
+      };
+      expect(await attach(), TrackAttach.alreadyThere);
+      expect(fake.uploadBodies, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
+    test('a file no row names is left while it may still be linked, and '
+        'replaced once it is old', () async {
+      fake.trackStoredAt = ago(const Duration(minutes: 1));
+      await expectLater(attach(), throwsStateError);
+      expect(fake.uploadBodies, isEmpty);
+
+      fake.trackStoredAt = ago(const Duration(hours: 1));
+      expect(await attach(), TrackAttach.stored);
+      expect(fake.uploadBodies, hasLength(1));
+      expect(fake.runWrites, hasLength(1));
+    });
+
+    test('the file holds heart rate only with consent', () async {
+      final withHeartRate = Run(
+        id: 'archive-id',
+        startedAt: from.startedAt,
+        duration: from.duration,
+        distanceMetres: from.distanceMetres,
+        track: [
+          for (final w in from.track)
+            Waypoint(lat: w.lat, lng: w.lng, timestamp: w.timestamp, bpm: 151),
+        ],
+        source: RunSource.strava,
+        externalId: 'strava:2',
+      );
+      for (final (consentAt, matcher) in [
+        ('2026-01-01T00:00:00Z', contains('"bpm":151')),
+        (null, isNot(anyOf(contains('bpm'), contains('151')))),
+      ]) {
+        fake
+          ..consentAt = consentAt
+          ..uploadBodies.clear();
+        await ApiClient.withClient(client)
+            .attachImportedTrack(runId: 'web-2', from: withHeartRate);
+        final text = _gunzipPart(fake.uploadBodies.single);
+        expect(text, contains('"lat"'));
+        expect(text, matcher);
+      }
+    });
+
+    test('lists the runs of a source that have no map', () async {
+      fake.trackless = [
+        {
+          'id': 'web-2',
+          'started_at': '2026-04-09T07:00:00Z',
+          'external_id': 'strava:2',
+        },
+      ];
+      expect(await api.fetchRunIdsWithoutTrack('strava:'),
+          {'strava:2': 'web-2'});
+      final query = fake.tracklessRead!.url.queryParameters;
+      expect(query['external_id'], 'match.^strava:');
+      expect(query['user_id'], 'eq.user-1');
+    });
+  });
+
+  group('photos a run is owed', () {
+    test('lists the runs of a source and what each is owed', () async {
+      fake.owedRows = [
+        {
+          'id': 'web-2',
+          'started_at': '2026-04-09T07:00:00Z',
+          'external_id': 'strava:2',
+          'import_pending_photos': ['media/a.jpg', 7],
+        },
+      ];
+      final owed = await api.fetchRunsOwedPhotos('strava:');
+      expect(owed.keys, ['strava:2']);
+      expect(owed['strava:2']!.id, 'web-2');
+      expect(owed['strava:2']!.photos, ['media/a.jpg']);
+      final query = fake.owedRead!.url.queryParameters;
+      expect(query['metadata->import_pending_photos'], 'not.is.null');
+      expect(query['external_id'], 'match.^strava:');
+      expect(query['user_id'], 'eq.user-1');
+    });
+
+    test('what is left is recorded beside the rest of the metadata, only on '
+        'the row that was read', () async {
+      fake.metadataRow = {
+        'metadata': {
+          'title': 'My title',
+          'import_pending_photos': ['media/a.jpg', 'media/b.jpg'],
+        },
+        'updated_at': '2026-04-10T07:00:00+00:00',
+      };
+      await api.setImportPendingPhotos('web-2', ['media/b.jpg']);
+      await api.setImportPendingPhotos('web-2', []);
+      expect(fake.runWrites.map((w) => jsonDecode(w.body)), [
+        {
+          'metadata': {
+            'title': 'My title',
+            'import_pending_photos': ['media/b.jpg'],
+          },
+        },
+        {
+          'metadata': {'title': 'My title'},
+        },
+      ]);
+      expect(fake.runWrites.first.url.queryParameters['updated_at'],
+          'eq.2026-04-10T07:00:00+00:00');
+    });
+
+    test('a row that keeps changing is not written over', () async {
+      fake
+        ..metadataRow = {'metadata': null, 'updated_at': null}
+        ..linked = [];
+      await expectLater(
+          api.setImportPendingPhotos('web-2', ['a']), throwsStateError);
+      expect(fake.runWrites, hasLength(3));
+    });
+
+    Future<PhotoAdd> add() => api.addImportedRunPhoto(
+          runId: 'web-2',
+          photoId: 'photo-1',
+          bytes: Uint8List.fromList([1]),
+          contentType: 'image/jpeg',
+          extension: 'jpg',
+        );
+
+    test('a photo goes in after the ones the run has', () async {
+      expect(await add(), PhotoAdd.added);
+      expect(fake.photoRows.single, {
+        'id': 'photo-1',
+        'run_id': 'web-2',
+        'owner_id': 'user-1',
+        'storage_path': 'user-1/photo-1.jpg',
+        'position_idx': 5,
+      });
+    });
+
+    test('one already added is left as it is, its file too', () async {
+      fake.photoStored = true;
+      expect(await add(), PhotoAdd.alreadyThere);
+      expect(fake.photoRows, isEmpty);
+      expect(fake.removals, isEmpty);
+    });
+
+    test('one Storage will never take is told apart from a failed upload',
+        () async {
+      fake.photoRefusal = '413';
+      expect(await add(), PhotoAdd.unusable);
+      fake.photoRefusal = '500';
+      await expectLater(add(), throwsA(isA<StorageException>()));
+      expect(fake.photoRows, isEmpty);
+    });
   });
 
   group('attachImportedHrSeries', () {

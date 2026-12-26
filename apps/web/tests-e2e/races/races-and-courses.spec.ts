@@ -319,6 +319,27 @@ test.describe('races & courses', () => {
 		).toBeVisible();
 	});
 
+	test('a removed filter chip hands focus to the next chip, and the last one to Filters', async ({ page }) => {
+		await page.goto('/races?show=courses');
+		for (const option of ['races-course-dist-upTo5k', 'races-course-surface-road']) {
+			await page.getByTestId('races-filters-toggle').click();
+			await page.getByTestId(option).click();
+			await page.getByTestId('races-filters-done').click();
+		}
+		const distance = page.getByTestId('races-chip-course-distance');
+		const surface = page.getByTestId('races-chip-course-surface');
+		await expect(distance).toBeVisible();
+		await expect(surface).toBeVisible();
+
+		await distance.click();
+		await expect(distance).toHaveCount(0);
+		await expect(surface).toBeFocused();
+
+		await surface.click();
+		await expect(surface).toHaveCount(0);
+		await expect(page.getByTestId('races-filters-toggle')).toBeFocused();
+	});
+
 	test('no park courses shows the shared empty state', async ({ page }) => {
 		await page.route('**/rest/v1/park_courses*', (route) =>
 			route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -763,6 +784,7 @@ test.describe('races & courses, with a location', () => {
 
 			await anyTime.getByTestId('races-near-clear').click();
 			await expect(anyTime.getByTestId('races-near-clear')).toHaveCount(0);
+			await expect(anyTime.getByTestId('races-use-location')).toBeFocused();
 			await expect(first).not.toContainText(/ away/);
 		} finally {
 			await teardown(planted);

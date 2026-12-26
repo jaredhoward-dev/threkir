@@ -37,6 +37,16 @@ const PAIRS: [web: string, arb: string][] = [
 	['nutrition.saveAsMealTitle', 'nutritionSaveAsMealTitle'],
 	['nutrition.saveTemplate', 'nutritionSaveTemplate'],
 	['nutrition.templateSaved', 'nutritionTemplateSaved'],
+	// A meal kept to log again is a saved meal on both, never a template, and
+	// the add-food button and failed-water toast match (decisions § 3374).
+	['nutrition.templateName', 'nutritionTemplateName'],
+	['nutrition.templateSaveFailed', 'nutritionTemplateSaveFailed'],
+	['nutrition.deleteTemplateTitle', 'nutritionDeleteTemplateTitle'],
+	['nutrition.deleteTemplateMessage', 'nutritionDeleteTemplateMessage'],
+	['nutrition.deleteTemplateFailed', 'nutritionTemplateDeleteFailed'],
+	['waiting.kindSavedMeal', 'waitingKindSavedMeal'],
+	['nutrition.waterSaveFailed', 'nutritionWaterSaveFailed'],
+	['nutrition.logFood', 'nutritionLogFood'],
 	['nutrition.saveAsRecipe', 'nutritionMealSaveAsRecipe'],
 	['nutrition.saveAsRecipeTitle', 'nutritionSaveAsRecipeTitle'],
 	['nutrition.saveRecipe', 'nutritionSaveRecipe'],
@@ -64,6 +74,54 @@ const PAIRS: [web: string, arb: string][] = [
 	['compare.cellYes', 'waitingYes'],
 	['compare.cellNo', 'waitingNo'],
 	['waiting.noChange', 'waitingNoChange'],
+	// One word per language for a board, a closed course and unlinking Strava
+	// (decisions § 3363).
+	['courseClaim.add', 'courseClaimAdd'],
+	['runDetail.parkCourseStanding', 'runDetailParkCourseStanding'],
+	['eventCourse.picker.closedNow', 'eventCoursePickerClosedNow'],
+	['settingsIntegrations.disconnect', 'integrationsDisconnect'],
+	['settingsIntegrations.stravaErrReconnect', 'integrationsStravaErrReconnect'],
+	['stravaClubs.reconnect', 'stravaClubsReconnect'],
+	['stravaClubs.reconnectText', 'stravaClubsReconnectText'],
+	// A time its runner has not added yet, an age-group place, and an app whose
+	// access was removed (decisions § 3374).
+	['courseClaim.notOnBoard', 'courseClaimNotOnBoard'],
+	['races.ageGroup', 'racesAgeGroup'],
+	['races.ageGroupPlace', 'racesAgeGroupPlace'],
+	['waiting.asksEditRemoved', 'waitingAsksEditRemoved'],
+	['waiting.asksDeleteRemoved', 'waitingAsksDeleteRemoved'],
+	['waiting.changedByRemoved', 'waitingChangedByRemoved'],
+	['waiting.deletedByRemoved', 'waitingDeletedByRemoved'],
+	['challenges.leaderboard', 'challengesLeaderboard'],
+];
+
+// Words a language guide (.claude/agents/i18n/languages/) settled against, in
+// the keys they were settled for.
+const SETTLED_AGAINST: { locale: Locale; keys: RegExp; words: RegExp; use: string }[] = [
+	{ locale: 'pt-BR', keys: /./, words: /\brankings?\b/i, use: 'classificação' },
+	{ locale: 'pt-PT', keys: /./, words: /\brankings?\b/i, use: 'classificação' },
+	{ locale: 'pt-PT', keys: /./, words: /percursos? (está|estão|foi|foram)( \S+)? encerrad/i, use: 'fechado' },
+	{
+		locale: 'ja',
+		keys: /^(settingsIntegrations\.|integrations|stravaClubs)/,
+		words: /接続を?解除|Strava ?(を|の|との)(再)?接続|接続済み/,
+		use: '連携',
+	},
+	{
+		locale: 'ja',
+		keys: /^(waiting|planAppChange|planDraft|connectedApps)/,
+		words: /連携を?解除/,
+		use: '接続を解除',
+	},
+	{ locale: 'ja', keys: /./, words: /連携(した|している|済みの|中の)?アプリ/, use: '接続済みのアプリ' },
+	{ locale: 'ja', keys: /^(waiting|planAppChange|planDraft|connectedApps)/, words: /連携/, use: '接続' },
+	{ locale: 'en', keys: /^nutrition/, words: /\btemplates?\b/i, use: 'saved meal' },
+	{ locale: 'de', keys: /^nutrition/, words: /vorlage/i, use: 'gespeicherte Mahlzeit' },
+	{ locale: 'fr', keys: /^nutrition/, words: /mod[èe]les?(?!\p{L})/iu, use: 'repas enregistré' },
+	{ locale: 'es', keys: /^nutrition/, words: /plantillas?/i, use: 'comida guardada' },
+	{ locale: 'pt-PT', keys: /^nutrition/, words: /\bmodelos?\b/i, use: 'refeição guardada' },
+	{ locale: 'pt-BR', keys: /^nutrition/, words: /\bmodelos?\b/i, use: 'refeição salva' },
+	{ locale: 'ja', keys: /^nutrition/, words: /テンプレート/, use: '保存した食事' },
 ];
 
 const ARB_FILE: Record<Locale, string> = {
@@ -83,6 +141,23 @@ for (const loc of SUPPORTED_LOCALES) {
 		for (const [w, a] of PAIRS) {
 			assert.ok(web[w] && arb[a], `${loc}: ${w} or ${a} is missing`);
 			assert.equal(arb[a], web[w], `${loc}: mobile ${a} differs from web ${w}`);
+		}
+	});
+}
+
+for (const { locale, keys, words, use } of SETTLED_AGAINST) {
+	test(`${locale}: both platforms say ${use}, the word its language guide settled on`, async () => {
+		const web = (await CATALOGUE_LOADERS[locale]()) as Record<string, string>;
+		const arb = JSON.parse(readFileSync(resolve(L10N, ARB_FILE[locale]), 'utf8')) as Record<string, unknown>;
+		for (const catalogue of [web, arb]) {
+			const read = Object.entries(catalogue).filter(
+				(e): e is [string, string] => typeof e[1] === 'string' && !e[0].startsWith('@') && keys.test(e[0]),
+			);
+			assert.ok(read.length > 0, `${locale}: no key matches ${keys}`);
+			assert.deepEqual(
+				read.filter(([, text]) => words.test(text)),
+				[],
+			);
 		}
 	});
 }

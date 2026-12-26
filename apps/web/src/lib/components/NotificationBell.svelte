@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { goto } from '$app/navigation';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -319,7 +320,7 @@
 			<header class="popover-head">
 				<h3 id="notif-popover-heading">{m('notificationBell.title')}</h3>
 				{#if notificationStore.unreadCount > 0}
-					<button class="link-btn" type="button" onclick={handleMarkAll} disabled={markingAll}>
+					<button class="link-btn" type="button" onclick={handsFocus(handleMarkAll, '#notif-popover-heading')} aria-disabled={markingAll}>
 						{m('notificationBell.markAllRead')}
 					</button>
 				{/if}

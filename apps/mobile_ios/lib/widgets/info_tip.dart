@@ -46,8 +46,9 @@ class InfoTipButton extends StatelessWidget {
       onPressed: () => showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
           title: Text(title),
-          content: SingleChildScrollView(child: Text(body)),
+          content: Text(body),
           actions: [
             if (guideId case final id?)
               TextButton(

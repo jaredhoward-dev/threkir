@@ -14,7 +14,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no has respondido cuando tocas **INICIAR**, tu teléfono vuelve a preguntar.',
+					text: 'Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu móvil. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no has respondido cuando tocas **INICIAR**, tu móvil vuelve a preguntar.',
 				},
 				{
 					type: 'p',
@@ -27,19 +27,19 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'La primera solicitud de Android solo puede dar acceso mientras usas la app. Para que la carrera se siga registrando con la pantalla apagada hace falta **Permitir todo el tiempo**, y Android solo deja elegirlo en los ajustes.',
+					text: 'La primera solicitud de Android solo puede dar acceso mientras usas la app. Para que la carrera se siga registrando con la pantalla apagada hace falta **Permitir siempre** (en algunos móviles, «Permitir todo el tiempo»), y Android solo deja elegirlo en los ajustes.',
 				},
 				{
 					type: 'steps',
 					items: [
-						'En la solicitud, deja seleccionada **Precisa** y toca **Mientras la aplicación está en uso**.',
+						'En la solicitud, deja seleccionada **Precisa** y toca **Mientras se usa la aplicación**.',
 						'En la pantalla de carrera, toca la línea de aviso, que dice algo como **1 cosa limita esta carrera**. Debajo de **Permitir la ubicación todo el tiempo**, toca **Abrir ajustes**.',
-						'En **Permisos**, toca **Ubicación**, elige **Permitir todo el tiempo** y vuelve a la app.',
+						'En **Permisos**, toca **Ubicación**, elige **Permitir siempre** y vuelve a la app.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Si te saltas este paso, la carrera se registra con normalidad mientras la app está en pantalla. Con la pantalla apagada o en otra app, Android puede dejar de enviar tu ubicación: el reloj sigue corriendo y no se pierde nada de lo ya registrado, pero la distancia que recorres mientras tanto no se cuenta. Cuando ocurre, al volver aparece un mensaje que empieza por **El seguimiento se pausó mientras no estabas**, con un botón **Ajustes**.',
+					text: 'Si te saltas este paso, la carrera se registra con normalidad mientras la app está en pantalla. Con la pantalla apagada o en otra app, Android puede dejar de enviar tu ubicación: el reloj sigue corriendo y no se pierde nada de lo ya registrado, pero la distancia que recorres mientras tanto no se cuenta. Cuando ocurre, al volver aparece un mensaje que empieza por **La distancia fuera de pantalla no se contó, pero el tiempo sí**, con un botón **Ajustes**.',
 				},
 				{
 					type: 'note',
@@ -66,7 +66,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'En la solicitud, toca **Permitir al usar la app**.',
+						'En la solicitud, toca **Permitir al usarse la app**.',
 						'Deja activada la ubicación exacta en la solicitud. Sin ella, tu posición es demasiado imprecisa para medir la distancia, y la carrera muestra **Ubicación aproximada — distancia en pausa**.',
 					],
 				},
@@ -82,7 +82,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Algunos teléfonos Android (Samsung, Xiaomi, OnePlus y otros) suspenden las apps para ahorrar batería, lo que puede detener el registro de una carrera larga con la pantalla apagada, incluso con **Permitir todo el tiempo**. La misma lista de la pantalla de carrera muestra **Mantener la grabación activa en segundo plano**: toca **Abrir ajustes** y excluye Threkir de la optimización de batería. Si tocaste **No recordármelo**, abre la página de la app en los ajustes de tu teléfono, toca **Batería** y elige **Sin restricciones**. Los nombres cambian un poco según el fabricante.',
+					text: 'Algunos móviles Android (Samsung, Xiaomi, OnePlus y otros) suspenden las apps para ahorrar batería, lo que puede detener el registro de una carrera larga con la pantalla apagada, incluso con **Permitir siempre**. La misma lista de la pantalla de carrera muestra **Mantener la grabación activa en segundo plano**: toca **Abrir ajustes** y excluye Threkir de la optimización de batería. Si tocaste **No recordármelo**, abre la página de la app en los ajustes de tu móvil, toca **Batería** y elige **Sin restricciones**. Los nombres cambian un poco según el fabricante.',
 				},
 			],
 		},
@@ -96,9 +96,9 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Abre los **Ajustes** de tu teléfono y toca **Aplicaciones** y luego **Threkir**.',
+						'Abre los **Ajustes** de tu móvil y toca **Aplicaciones** y luego **Threkir**.',
 						'Toca **Permisos** y luego **Ubicación**.',
-						'Elige **Permitir todo el tiempo** y activa **Usar ubicación precisa**.',
+						'Elige **Permitir siempre** y activa **Usar ubicación precisa**.',
 					],
 				},
 				{
@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si la ubicación está desactivada o bloqueada cuando empiezas una carrera, la pantalla de carrera te lo indica y su botón **Ajustes** te lleva al sitio adecuado.',
+					text: 'Si la ubicación está desactivada o bloqueada, la pantalla de carrera te lo indica antes de empezar, y su botón **Activar ubicación** o **Abrir ajustes** te lleva al sitio adecuado.',
 				},
 			],
 		},
@@ -127,7 +127,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'La lee mientras registras una carrera y cuando un mapa se centra en ti, por ejemplo al crear una ruta o colocar una zona de privacidad. No te sigue entre carreras.',
 						'En Android, una notificación se muestra mientras se registra una carrera, si permites las notificaciones.',
-						'El recorrido de una carrera se queda en tu teléfono hasta que se sincroniza con tu cuenta o lo compartes, y quién puede verlo depende de tus ajustes de privacidad: consulta [[guide:your-data-and-privacy|tus datos y tu privacidad]].',
+						'La traza de una carrera se queda en tu móvil hasta que se sincroniza con tu cuenta o la compartes, y quién puede verla depende de tus ajustes de privacidad: consulta [[guide:your-data-and-privacy|tus datos y tu privacidad]].',
 						'Para ocultar dónde vives, configura [[guide:privacy-zones|zonas de privacidad]]. Tu posición en directo solo se comparte si activas el [[guide:live-tracking-and-safety|seguimiento en directo]].',
 					],
 				},
@@ -146,7 +146,7 @@ export const translation: GuideTranslation = {
 		's1.b1.i0': '74eca884f8eb053b',
 		's1.b1.i1': '7610ed0394f050aa',
 		's1.b1.i2': 'cd926bc8428f270d',
-		's1.b2': 'f2cf69b07c8c645a',
+		's1.b2': 'd1b145047037e00b',
 		's1.b3': 'f535b840cbcf1b61',
 		's1.b4.i0': '4817bd426d21e0e7',
 		's1.b4.i1': 'd35c46ecb6f1579e',
@@ -167,7 +167,7 @@ export const translation: GuideTranslation = {
 		's4.b3.i0': '29ad09bb32235340',
 		's4.b3.i1': '54f8b50ec24d5250',
 		's4.b3.i2': '4bbab96422f563b9',
-		's4.b4': '20e869463ad7c51c',
+		's4.b4': '75acf02e75eefb79',
 		's5.heading': '11a805eb39c14582',
 		's5.b0.i0': 'e4acbdfc462c84a6',
 		's5.b0.i1': '1a49253f9adf5652',

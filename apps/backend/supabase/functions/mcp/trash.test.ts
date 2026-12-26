@@ -1,6 +1,7 @@
-/// What the four delete tools tell the runner about getting an item back
+/// What the delete tools tell the runner about getting an item back
 /// (decisions § 3215). What the database does is
-/// tests/mcp_deletes_to_trash_test.sql's subject.
+/// tests/mcp_deletes_to_trash_test.sql's and, for a run,
+/// tests/mcp_undo_manual_run_test.sql's subject.
 
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps } from './handler.ts';
@@ -34,6 +35,7 @@ const CALLS: ReadonlyArray<[string, Record<string, unknown>]> = [
   ['delete_gym_routine', { routine_id: ID }],
   ['delete_session_plan', { plan_id: ID }],
   ['undo_gym_workout', { workout_id: ID }],
+  ['undo_manual_run', { run_id: ID }],
 ];
 
 const enc = (v: unknown) => btoa(JSON.stringify(v)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -49,6 +51,7 @@ async function rpc(until: string | null, method: string, params?: unknown): Prom
     gymWrites: { deleteRoutine: () => Promise.resolve({ routine_id: ID, title: 'Legs', workouts_kept: 0, ...kept }) } as unknown as McpDeps['gymWrites'],
     planWrites: { deletePlan: () => Promise.resolve({ plan_id: ID, title: 'Hips', sessions_kept: 0, ...kept }) } as unknown as McpDeps['planWrites'],
     gymLog: { undoWorkout: () => Promise.resolve({ workout_id: ID, started_at: '2026-12-18T23:00:00+00:00', ...kept }) } as unknown as McpDeps['gymLog'],
+    trainingWrites: { undoManualRun: () => Promise.resolve({ run_id: ID, started_at: '2026-12-18T12:00:00+00:00', repeated: false, ...kept }) } as unknown as McpDeps['trainingWrites'],
   }));
   const res = await handler(
     new Request(TEST_RESOURCE, {

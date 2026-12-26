@@ -8,6 +8,7 @@
 	import { fetchEventClubRef } from '#lib/core/data.ts';
 	import { siteOrigin } from '#lib/core/site_url.ts';
 	import { buildEventShareCanonical } from '#lib/share/share_event_meta.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import GroupRunView from './GroupRunView.svelte';
 
 	let { data } = $props();
@@ -38,6 +39,14 @@
 	}
 
 	onMount(resolve);
+
+	// A group run is still loading when resolve() returns, and its heading does
+	// not exist yet; <main> outlives the skeleton, so focus is not dropped again.
+	const RESOLVED_FOCUS = [
+		'[data-testid="event-resolve-error"] button',
+		'[data-testid="event-not-found"] .empty-state-title',
+		'#main-content',
+	];
 </script>
 
 <svelte:head>
@@ -60,10 +69,10 @@
 					<strong>{m('clubEvent.loadError')}</strong>
 					{#if failure}<span class="error-detail">{failure}</span>{/if}
 				</div>
-				<button class="btn btn-outline" onclick={resolve}>{m('clubEvent.retry')}</button>
+				<button class="btn btn-outline" onclick={handsFocus(resolve, RESOLVED_FOCUS)}>{m('clubEvent.retry')}</button>
 			</div>
 		{:else}
-			<EmptyState icon="event_busy" title={m('clubEvent.notFoundTitle')} text={m('clubEvent.notFoundBody')}>
+			<EmptyState icon="event_busy" title={m('clubEvent.notFoundTitle')} text={m('clubEvent.notFoundBody')} data-testid="event-not-found">
 				{#snippet actions()}
 					<a href="/clubs" class="btn btn-primary">{m('clubJoin.browseClubs')}</a>
 				{/snippet}

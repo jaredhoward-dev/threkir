@@ -8,7 +8,7 @@
 import type { YearInRunningRecap } from '../runs/recap';
 import { VIDEO_FPS } from '../video/frame_clock';
 import { formatElevationIn } from '../format/elevation';
-import { recapActiveMonths, recapBadgeText, type RecapTranslate } from './recap_card_text';
+import { recapActiveMonths, recapBadgeText, recapEarnedLine, type RecapTranslate } from './recap_card_text';
 
 export interface RecapMonthBar {
 	month: number;
@@ -112,14 +112,14 @@ export function recapSlides(recap: YearInRunningRecap, f: RecapSlideFormat): Rec
 			kind: 'stat',
 			label: t('recap.personalRecords'),
 			value: f.count(recap.personalRecordCount),
-			sub: t('recap.setThisYear'),
+			sub: t(recap.month == null ? 'recap.setThisYear' : 'recap.setThatMonth'),
 		});
 	}
 	if (recap.badges.length > 0) {
 		middle.push({
 			kind: 'badges',
 			label: t('recap.trophies'),
-			sub: t('recap.earnedInYear', { n: recap.badges.length, year: recap.year }),
+			sub: recapEarnedLine(recap, t, f.locale),
 			items: recap.badges.slice(0, MAX_BADGES).map((b) => recapBadgeText(b, t, f.unit, f.locale).label),
 		});
 	}

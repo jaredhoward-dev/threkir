@@ -26,6 +26,7 @@ import '../routine_history.dart';
 import '../social_service.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/routine_builder_sheet.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import 'gym_detail_screen.dart';
 import 'gym_screen.dart' show gymExerciseSuggestions;
@@ -79,6 +80,7 @@ class RoutineDetailScreen extends StatefulWidget {
 class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   static const int _recentSessionLimit = 5;
 
+  final _startFlight = SingleFlight();
   bool _isOnline = true;
   bool _isAuthor = false;
   bool _isOwner = false;
@@ -462,25 +464,76 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
           ? null
           : FloatingActionButton.extended(
               heroTag: 'routine_start_session',
-              onPressed: () => _startSession(r),
+              onPressed: () => _startFlight.openOnce(() => _startSession(r)),
               icon: const Icon(Icons.play_arrow),
               label: Text(l10n.gymSessionStart),
             ),
     );
   }
 
+  /// An unfinished session of this routine is carried on, never started over:
+  /// a second draft would hide the first (decisions § 3377). Mirrors web's
+  /// `/gym/session/[routineId]`.
   Future<void> _startSession(StoredRoutine r) async {
+    final offer = _unfinishedSession(r);
+    if (offer != null && offer.outdated) {
+      if (await _confirmKeepOutdated(offer.draft) && mounted) {
+        await _keepDrafts([offer.draft]);
+      }
+      return;
+    }
     final saved = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         settings: ScreenName.gymSession.settings,
         builder: (_) => GymSessionScreen(
           api: widget.api,
-          routine: r,
+          routine: offer?.routine ?? r,
           gymStore: widget.gymStore,
+          resumeDraft: offer?.draft,
         ),
       ),
     );
     if (saved != null && mounted) Navigator.pop(context);
+  }
+
+  // L4 auxiliary read: a malformed draft must not leave Start doing nothing.
+  GymDraftOffer? _unfinishedSession(StoredRoutine r) {
+    try {
+      return gymDraftOffer(
+        widget.gymStore.workouts,
+        routineById: (_) => r,
+        routineId: r.id,
+      );
+    } catch (e) {
+      debugPrint('routine_detail_screen: draft scan failed: $e');
+      return null;
+    }
+  }
+
+  Future<bool> _confirmKeepOutdated(StoredGymWorkout draft) async {
+    final l10n = AppLocalizations.of(context);
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            scrollable: true,
+            title: Text(l10n.gymDraftRoutineChangedTitle),
+            content: Text(
+              '${l10n.gymDraftSetCount(gymDraftLoggedCount(draft.row['metadata']))}\n'
+              '${l10n.gymDraftRoutineChangedBody}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l10n.commonCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(l10n.gymDraftSave),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Widget _body(StoredRoutine r, ThemeData theme, AppLocalizations l10n) {

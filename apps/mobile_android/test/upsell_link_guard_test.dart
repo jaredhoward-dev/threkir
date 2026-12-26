@@ -19,6 +19,7 @@ const _upsells = {
   'coachLimitReachedFree',
   'routeDetailEnhanceUpgradeHint',
   'platePhotoErrorPro',
+  'routeBuilderLoopProUpsell',
 };
 
 const _exempt = {

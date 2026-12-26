@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// "Adjust with AI" on /plans/[id] (decisions § 1979). The AI is the
 	// interface, never the planner: the server turns the runner's request into
 	// validated edit operations, this component applies them with the
@@ -283,7 +284,8 @@
 			type="button"
 			class="btn btn-outline btn-sm"
 			onclick={suggest}
-			disabled={busy || saving || !request.trim()}
+			disabled={!request.trim()}
+			aria-disabled={busy || saving}
 			aria-busy={busy}
 		>
 			{busy ? m('planDetail.aiAdjustWorking') : m('planDetail.aiAdjustSubmit')}
@@ -379,8 +381,8 @@
 						<button
 							type="button"
 							class="btn btn-primary btn-sm"
-							onclick={sendToCoach}
-							disabled={saving}
+							onclick={handsFocus(sendToCoach)}
+							aria-disabled={saving}
 							aria-busy={saving}
 							data-testid="ai-adjust-send"
 						>

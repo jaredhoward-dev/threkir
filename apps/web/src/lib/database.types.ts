@@ -3194,7 +3194,9 @@ export type Database = {
           id: string
           last_sync_at: string | null
           provider: string
+          refresh_refused_at: string | null
           refresh_token_secret_id: string | null
+          revoke_unconfirmed_at: string | null
           scope: string | null
           sync_cursor: string | null
           token_expiry: string | null
@@ -3212,7 +3214,9 @@ export type Database = {
           id?: string
           last_sync_at?: string | null
           provider: string
+          refresh_refused_at?: string | null
           refresh_token_secret_id?: string | null
+          revoke_unconfirmed_at?: string | null
           scope?: string | null
           sync_cursor?: string | null
           token_expiry?: string | null
@@ -3230,7 +3234,9 @@ export type Database = {
           id?: string
           last_sync_at?: string | null
           provider?: string
+          refresh_refused_at?: string | null
           refresh_token_secret_id?: string | null
+          revoke_unconfirmed_at?: string | null
           scope?: string | null
           sync_cursor?: string | null
           token_expiry?: string | null
@@ -6678,6 +6684,7 @@ export type Database = {
           min_lat: number
           min_lng: number
           run_id: string
+          scored_activity_type: string | null
           scored_at: string
           track_version: string
         }
@@ -6688,6 +6695,7 @@ export type Database = {
           min_lat: number
           min_lng: number
           run_id: string
+          scored_activity_type?: string | null
           scored_at?: string
           track_version: string
         }
@@ -6698,6 +6706,7 @@ export type Database = {
           min_lat?: number
           min_lng?: number
           run_id?: string
+          scored_activity_type?: string | null
           scored_at?: string
           track_version?: string
         }
@@ -10354,6 +10363,7 @@ export type Database = {
           duration_s: number
           from_routine_id: string
           id: string
+          logged_by_connected_app: boolean
           notes: string
           notes_withheld: boolean
           set_count: number
@@ -10378,6 +10388,10 @@ export type Database = {
         }[]
       }
       mcp_link_run_to_route: { Args: { payload: Json }; Returns: Json }
+      mcp_list_food_log: {
+        Args: { p_from: string; p_limit: number; p_to: string }
+        Returns: Json[]
+      }
       mcp_list_gear: { Args: never; Returns: Json }
       mcp_list_saved_meals: { Args: never; Returns: Json }
       mcp_list_saved_routes: { Args: never; Returns: Json }
@@ -10633,6 +10647,15 @@ export type Database = {
           started_at: string
         }[]
       }
+      mcp_undo_manual_run: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          repeated: boolean
+          restorable_until: string
+          started_at: string
+        }[]
+      }
       mcp_undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       mcp_update_food_entry: {
         Args: { changes: Json; p_id: string }
@@ -10833,6 +10856,21 @@ export type Database = {
           done_at: string
           park_id: string
           unit_key: string
+        }[]
+      }
+      park_course_group_runs: {
+        Args: { p_course_ids: string[] }
+        Returns: {
+          clubs: Json
+          id: string
+          park_course_id: string
+          recurrence_byday: string[]
+          recurrence_count: number
+          recurrence_freq: string
+          recurrence_until: string
+          starts_at: string
+          timezone: string
+          title: string
         }[]
       }
       park_course_line_spread: {
@@ -11186,6 +11224,15 @@ export type Database = {
         }
         Returns: number
       }
+      record_integration_refresh_refusal: {
+        Args: {
+          p_ends_link: boolean
+          p_provider: string
+          p_refused_refresh_token: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       record_map_match_result: {
         Args: {
           p_algorithm: string
@@ -11202,6 +11249,7 @@ export type Database = {
       }
       record_park_course_attempts: {
         Args: {
+          p_activity_type?: string
           p_attempts: Json
           p_matcher_version: number
           p_run_id: string
@@ -11271,6 +11319,7 @@ export type Database = {
       }
       record_run_signal_quality: {
         Args: {
+          p_activity_type?: string
           p_detector_version: number
           p_findings: Json
           p_flags: string[]
@@ -11281,6 +11330,7 @@ export type Database = {
       }
       record_segment_match: {
         Args: {
+          p_activity_type?: string
           p_candidates: string[]
           p_efforts: Json
           p_max_lat: number
@@ -11420,6 +11470,7 @@ export type Database = {
       }
       review_run_signal_quality: {
         Args: {
+          p_activity_type?: string
           p_detector_version: number
           p_review_flags: string[]
           p_run_id: string

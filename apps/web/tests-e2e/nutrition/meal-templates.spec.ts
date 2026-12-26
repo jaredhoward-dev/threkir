@@ -137,7 +137,7 @@ test.describe('/nutrition — meal templates', () => {
 
 			// Delete the template behind the confirm dialog.
 			await templateRow.getByRole('button', { name: `Delete ${templateName}` }).click();
-			const delDialog = page.locator('.modal', { hasText: 'Delete this meal template?' });
+			const delDialog = page.locator('.modal', { hasText: 'Delete this saved meal?' });
 			await expect(delDialog).toBeVisible({ timeout: 5_000 });
 			await delDialog.getByRole('button', { name: 'Delete', exact: true }).click();
 			await expect(templateRow).toHaveCount(0, { timeout: 10_000 });

@@ -26,6 +26,7 @@
 	import { effective, loadSettings, updateUniversal } from '#lib/settings/settings.ts';
 	import { isOffRouteEscalationEnabled } from '#lib/safety/off_route_flag.ts';
 	import { normaliseE164 } from '#lib/safety/e164.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let contacts = $state<SafetyContact[]>([]);
 	let pending = $state<PendingSafetyRequest[]>([]);
@@ -110,6 +111,7 @@
 	}
 
 	async function handleAdd() {
+		if (adding) return;
 		const value = email.trim();
 		if (!emailRe.test(value)) {
 			showToast(m('safety.invalidEmail'), 'error');
@@ -272,7 +274,7 @@
 					data-testid="safety-phone-input"
 				/>
 			</label>
-			<button type="submit" class="btn-primary" disabled={adding} data-testid="safety-add-button">
+			<button type="submit" class="btn-primary" aria-disabled={adding} data-testid="safety-add-button">
 				{#if adding}
 					<span class="material-symbols spin" aria-hidden="true">progress_activity</span>
 					{m('safety.adding')}
@@ -299,7 +301,7 @@
 				</div>
 				<button
 					class="btn btn-outline"
-					onclick={reload}
+					onclick={handsFocus(reload, ['[data-testid="safety-load-retry"]', '[data-testid="safety-contact-list"]'])}
 					data-testid="safety-load-retry">{m('safety.retry')}</button
 				>
 			</div>
@@ -405,10 +407,10 @@
 							</label>
 						{/if}
 						<span class="actions">
-							<button class="btn-primary btn-sm" onclick={() => handleConfirm(req)} disabled={respondingId !== null} data-testid="safety-confirm-request">
+							<button class="btn-primary btn-sm" onclick={handsFocus(() => handleConfirm(req))} aria-disabled={respondingId !== null} data-testid="safety-confirm-request">
 								{m('safety.confirm')}
 							</button>
-							<button class="btn-outline btn-sm" onclick={() => handleDecline(req)} disabled={respondingId !== null}>
+							<button class="btn-outline btn-sm" onclick={handsFocus(() => handleDecline(req))} aria-disabled={respondingId !== null}>
 								{m('safety.decline')}
 							</button>
 						</span>
@@ -476,7 +478,7 @@
 	confirmLabel={m('safety.remove')}
 	danger
 	onconfirm={() => {
-		if (confirmingRemove) handleRemove(confirmingRemove);
+		if (confirmingRemove) return handleRemove(confirmingRemove);
 	}}
 	oncancel={() => (confirmingRemove = null)}
 />
@@ -489,7 +491,7 @@
 	confirmLabel={m('safety.contactOfWithdraw')}
 	danger
 	onconfirm={() => {
-		if (confirmingWithdraw) handleWithdraw(confirmingWithdraw);
+		if (confirmingWithdraw) return handleWithdraw(confirmingWithdraw);
 	}}
 	oncancel={() => (confirmingWithdraw = null)}
 />

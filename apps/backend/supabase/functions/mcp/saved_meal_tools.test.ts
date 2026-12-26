@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { FoodWriteError, foodWriteFailure } from './food_writes.ts';
+import { FoodWriteError, foodWriteFailure, shownFoodRow } from './food_writes.ts';
 import { makeMcpHandler, type NutritionDeps } from './handler.ts';
 import {
   SAVED_MEAL_MAX_SERVINGS,
@@ -8,7 +8,6 @@ import {
   SAVED_MEAL_TEXT_NOTICE,
   type SavedMealDeps,
   type SavedMealFood,
-  savedMealLogRow,
   type SavedMealRow,
 } from './saved_meal_tools.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
@@ -80,7 +79,7 @@ function setup(
       calls.push({ dep: 'log', args });
       return o.fail
         ? Promise.reject(o.fail)
-        : Promise.resolve({ logged: [savedMealLogRow({ ...ENTRY, ...o.entry })], repeated: o.repeated ?? false });
+        : Promise.resolve({ logged: [shownFoodRow({ ...ENTRY, ...o.entry })], repeated: o.repeated ?? false });
     },
   };
   const nutrition = {

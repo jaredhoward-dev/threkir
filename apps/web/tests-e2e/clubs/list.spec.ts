@@ -117,6 +117,7 @@ test.describe('/clubs', () => {
 			.getByRole('button', { name: /Clear search/i })
 			.click();
 		await expect(friends).toBeVisible();
+		await expect(search).toBeFocused();
 	});
 
 		test('Create club button is reachable from /clubs', async ({ page }) => {

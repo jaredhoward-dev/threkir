@@ -1,7 +1,10 @@
 import 'dart:io';
 
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/offline_sync_store.dart';
 import '../lib/local_recipe_store.dart';
 
 Future<({LocalRecipeStore store, Directory dir})> _store(String tag) async {
@@ -13,6 +16,40 @@ Future<({LocalRecipeStore store, Directory dir})> _store(String tag) async {
 
 StoredRecipeIngredient _ing(String name, {double? calories, double quantity = 1}) =>
     StoredRecipeIngredient(itemName: name, calories: calories, quantity: quantity);
+
+class _Server extends ApiClient {
+  bool down = false;
+  final rows = <String, List<String>>{};
+  final deletes = <String>[];
+
+  @override
+  Future<RecipeRow> createRecipe({
+    String? id,
+    required String name,
+    double servings = 1,
+    String? mealSlot,
+    DateTime? lastModifiedAt,
+    List<RecipeIngredientInput> ingredients = const [],
+  }) async {
+    if (down) throw StateError('offline');
+    rows[id!] = [for (final it in ingredients) it.itemName];
+    return RecipeRow.fromJson({
+      'id': id,
+      'user_id': 'u',
+      'servings': servings,
+      'ingredient_count': ingredients.length,
+      'name': name,
+      'last_modified_at': lastModifiedAt!.toIso8601String(),
+      'created_at': lastModifiedAt.toIso8601String(),
+    });
+  }
+
+  @override
+  Future<void> deleteRecipe(String id) async {
+    deletes.add(id);
+    rows.remove(id);
+  }
+}
 
 void main() {
   test('createLocal mints a v4 UUID + marks pendingCreate, drops blanks',
@@ -148,6 +185,40 @@ void main() {
       expect(f.store.byId(pending.id), isNotNull,
           reason: 'pendingCreate preserved across replaceFromServer');
       expect(f.store.byId('r-server'), isNotNull);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  test('an update left on disk is written in place, and a failed one keeps '
+      'the server copy', () async {
+    final f = await _store('update_in_place');
+    try {
+      await f.store.persist(StoredRecipe(
+        row: {
+          'id': 'x-1',
+          'name': 'Chilli',
+          'created_at': '2026-04-01T00:00:00.000Z',
+          'last_modified_at': '2026-04-02T00:00:00.000Z',
+        },
+        ingredients: [_ing('Beans'), _ing('Mince')],
+        syncState: SyncState.pendingUpdate,
+      ));
+      final store = LocalRecipeStore();
+      await store.init(overrideDirectory: f.dir);
+      final server = _Server()
+        ..rows['x-1'] = ['Beans']
+        ..down = true;
+
+      await store.syncWithServer(server);
+      expect(server.rows['x-1'], ['Beans']);
+      expect(store.byId('x-1')!.syncState, SyncState.pendingUpdate);
+
+      server.down = false;
+      await store.syncWithServer(server);
+      expect(server.rows['x-1'], ['Beans', 'Mince']);
+      expect(server.deletes, isEmpty);
+      expect(store.byId('x-1')!.syncState, SyncState.synced);
     } finally {
       f.dir.deleteSync(recursive: true);
     }

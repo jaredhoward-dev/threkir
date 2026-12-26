@@ -15,7 +15,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { fetchIntegrations, disconnectIntegration } from '#lib/core/data.ts';
+	import { fetchIntegrations, fetchStravaRevokeUnconfirmed, disconnectIntegration } from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
 		stravaAuthUrl,
@@ -26,15 +26,19 @@
 		isStravaConfigured,
 		countStravaTracksOwed,
 	} from '#lib/integrations/strava.ts';
+	import { stravaGrantNotice } from '#lib/integrations/strava_grant_notice.svelte.ts';
+	import { isStravaOAuthCallback } from '#lib/integrations/strava_oauth_callback.ts';
 	import {
 		STRAVA_LOOKBACK_DEFAULT_DAYS,
 		STRAVA_LOOKBACK_OPTIONS,
 	} from '#lib/integrations/strava_sync_result.ts';
+	import { stravaWaitText } from '#lib/integrations/strava_wait_message.ts';
 	import { leftOutTotal } from '#lib/integrations/strava-zip.ts';
 	import { stravaImport } from '#lib/integrations/strava_import_session.svelte.ts';
 	import { importGarminBundle, type GarminZipProgress } from '#lib/integrations/garmin-zip.ts';
 	import HealthConsentNotice from '#lib/components/HealthConsentNotice.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import StravaGrantDialog from '#lib/components/StravaGrantDialog.svelte';
 	import StravaImportResult from '#lib/components/StravaImportResult.svelte';
 	import ImportFailureReport from '#lib/components/ImportFailureReport.svelte';
 	import { newImportFailureLog, type ImportFailureLog } from '#lib/integrations/import_failures.ts';
@@ -129,10 +133,11 @@
 		await refreshIntegrations();
 
 		// OAuth callback: Strava redirects back to this page with a
-		// `code` in the URL. Exchange it for tokens, then strip the
-		// params so a refresh doesn't replay a dead single-use code.
+		// `code` in the URL, or an `error` when the runner said no.
+		// Exchange the code for tokens, then strip the params so a
+		// refresh doesn't replay a dead single-use code.
 		const params = page.url.searchParams;
-		if (params.has('code') && params.has('scope')) {
+		if (isStravaOAuthCallback(params)) {
 			const strava = integrations.find((i) => i.provider === 'strava');
 			if (strava) strava.loading = true;
 			try {
@@ -155,7 +160,10 @@
 					result.complete
 						? m('settingsIntegrations.stravaConnected', counts)
 						: result.rateLimited
-							? m('settingsIntegrations.stravaConnectedPartialRateLimited', counts)
+							? m('settingsIntegrations.stravaConnectedPartialRateLimited', {
+								...counts,
+								wait: stravaWaitText(m, result.retryAfterS),
+							})
 							: m('settingsIntegrations.stravaConnectedPartial', counts),
 					result.complete ? 'success' : 'info',
 				);
@@ -176,12 +184,22 @@
 			}
 		}
 
+		// After the callback, because connecting again settles it.
+		void tellUnconfirmedRevoke();
+
 		// Resolved before the skeleton clears, so a card never renders and then
 		// vanishes under the runner as its probe lands.
 		verdicts = await resolveIntegrationVerdicts();
 
 		pageLoading = false;
 	});
+
+	/// A Disconnect whose tab closed before Strava answered is told here, on the
+	/// next visit from any device.
+	async function tellUnconfirmedRevoke() {
+		const ownerId = auth.user?.id ?? null;
+		if (await fetchStravaRevokeUnconfirmed()) stravaGrantNotice.show(ownerId, StravaGrantDialog);
+	}
 
 	async function toggle(item: IntegrationUI) {
 		if (item.connected) {
@@ -211,12 +229,18 @@
 		const item = uiFor(provider);
 		confirmingDisconnect = null;
 		item.loading = true;
+		const ownerId = auth.user?.id ?? null;
 		try {
-			await disconnectIntegration(item.provider);
+			const outcome = await disconnectIntegration(item.provider);
 			item.connected = false;
 			item.lastSync = null;
 			if (item.provider === 'strava') {
-				showToast(m('settingsIntegrations.stravaDisconnected'), 'success');
+				// A dialog, not a toast or a line on the card: there is something
+				// left for the runner to do, and the card itself leaves on a build
+				// with no Strava keys. The root layout draws it, so it is still
+				// said when the runner has left this page.
+				if (outcome === 'grant_may_remain') stravaGrantNotice.show(ownerId, StravaGrantDialog);
+				else showToast(m('settingsIntegrations.stravaDisconnected'), 'success');
 			}
 		} catch (err) {
 			showToast(
@@ -322,6 +346,7 @@
 	let stravaTracksOwed = $state(0);
 
 	async function handleSyncStrava(item: IntegrationUI) {
+		if (item.loading) return;
 		item.loading = true;
 		try {
 			const result = await syncStrava(stravaLookbackDays);
@@ -332,7 +357,10 @@
 			showToast(
 				!result.complete
 					? result.rateLimited
-						? m('settingsIntegrations.stravaSyncPartialRateLimited', counts)
+						? m('settingsIntegrations.stravaSyncPartialRateLimited', {
+							...counts,
+							wait: stravaWaitText(m, result.retryAfterS),
+						})
 						: m('settingsIntegrations.stravaSyncPartial', counts)
 					: result.failed
 						? m('settingsIntegrations.stravaSyncCompleteWithFailed', { ...counts, failed: result.failed })
@@ -532,7 +560,7 @@
 							</label>
 							<button
 								class="btn btn-sync"
-								disabled={integration.loading}
+								aria-disabled={integration.loading}
 								onclick={() => handleSyncStrava(integration)}
 							>
 								{integration.loading ? m('settingsIntegrations.syncing') : m('settingsIntegrations.syncNow')}
@@ -860,7 +888,7 @@
 		color: white;
 		border: none;
 	}
-	.btn-sync:hover:not(:disabled) {
+	.btn-sync:hover:not(:disabled):not([aria-disabled='true']) {
 		filter: brightness(1.08);
 	}
 	.card {

@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount, onDestroy } from 'svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
 	import { zoomStep } from '#lib/routes/map_whole_view.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import MapSearchBar from '#lib/components/MapSearchBar.svelte';
+	import { modalOpen } from '#lib/components/Modal.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV, PUBLIC_TILE_STYLE_URL } from '$app/env/public';
@@ -2428,7 +2430,7 @@
 		// Keyboard shortcuts
 		keyHandler = (e: KeyboardEvent) => {
 			// Don't trigger shortcuts when typing in search
-			if (e.target instanceof HTMLInputElement) return;
+			if (e.target instanceof HTMLInputElement || modalOpen()) return;
 
 			if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
 				e.preventDefault();
@@ -2722,7 +2724,7 @@
 							type="button"
 							class="search-retry"
 							onmousedown={(e) => e.preventDefault()}
-							onclick={() => handleSearch(searchQuery)}
+							onclick={handsFocus(() => handleSearch(searchQuery), () => searchInput)}
 						>
 							{t('placeSearch.retry')}
 						</button>

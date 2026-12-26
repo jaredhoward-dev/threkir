@@ -26,6 +26,7 @@ import '../food_memory.dart' show recentFoods;
 import '../food_search.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../local_food_store.dart';
@@ -40,7 +41,8 @@ import '../screen_names.dart';
 
 /// A saved meal or recipe the composer offers under the recent foods.
 ///
-/// [onLog] writes the entries to the composer's own [LocalFoodStore] and
+/// [onLog] takes the meal the runner chose, or null to keep the saved one,
+/// [savedSlots]. It writes the entries to the composer's own [LocalFoodStore] and
 /// resolves false when it could not; the composer says what was added, offers
 /// the undo and leaves the sync to its caller. [onDelete] runs after the
 /// composer has confirmed, and throws when the delete failed.
@@ -51,6 +53,7 @@ class SavedFoodOption {
     required this.isRecipe,
     required this.onLog,
     this.kcal,
+    this.savedSlots = const [],
     this.onDelete,
   });
 
@@ -58,7 +61,8 @@ class SavedFoodOption {
   final String detail;
   final double? kcal;
   final bool isRecipe;
-  final Future<bool> Function(String slot, DateTime startedAt) onLog;
+  final List<String> savedSlots;
+  final Future<bool> Function(String? slot, DateTime startedAt) onLog;
   final Future<void> Function()? onDelete;
 }
 
@@ -192,6 +196,10 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   /// used to open on breakfast whatever the hour, so every dinner was one
   /// unprompted dropdown away from being filed in the morning.
   late String _mealSlot;
+
+  /// Whether the runner chose [_mealSlot], by opening the form on a meal or
+  /// picking one, rather than the clock.
+  late bool _slotChosen = widget.initialSlot != null;
 
   /// Read once per meal, not per build: a list that reordered itself after
   /// each add would put another food under the next tap.
@@ -525,7 +533,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   }
 
   Future<void> _logSaved(SavedFoodOption o) {
-    final slot = _mealSlot;
+    final slot = _slotChosen ? _mealSlot : null;
     return _tapRow(o, o.name, () => o.onLog(slot, _startedAt()));
   }
 
@@ -902,6 +910,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
               ],
               onChanged: (v) => setState(() {
                 _mealSlot = v ?? _mealSlot;
+                _slotChosen = true;
                 _recent = _recentFoods();
                 _known = null;
                 _matchKnown();
@@ -977,6 +986,13 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
                   l10n,
                   name: o.name,
                   detail: o.detail,
+                  savedMeal: _slotChosen || o.savedSlots.isEmpty
+                      ? null
+                      : formatList(
+                          l10n,
+                          [for (final s in o.savedSlots) _slotLabel(l10n, s)],
+                          kind: ListKind.plain,
+                        ),
                   kcal: o.kcal,
                   onAdd: () => _logSaved(o),
                   onDelete: o.onDelete == null ? null : () => _deleteSaved(o),
@@ -1104,12 +1120,15 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     required String name,
     required VoidCallback onAdd,
     String? detail,
+    String? savedMeal,
     double? kcal,
     bool isEstimate = false,
     VoidCallback? onDelete,
   }) {
-    final action = l10n.nutritionAddUsual(name, _slotLabel(l10n, _mealSlot));
+    final action = l10n.nutritionAddUsual(
+        name, savedMeal ?? _slotLabel(l10n, _mealSlot));
     final facts = [
+      ?savedMeal,
       if (detail != null && detail.isNotEmpty) detail,
       if (kcal != null) l10n.historyKcal(kcal.round()),
     ].join(' · ');

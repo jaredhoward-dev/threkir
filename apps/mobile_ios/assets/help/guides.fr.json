@@ -70,7 +70,7 @@
             "items": [
               "Vos propres plans de séance : les créer, les modifier et les supprimer.",
               "Votre journal alimentaire, si vous avez donné votre consentement aux données de santé : ajouter des repas, et modifier ou supprimer les repas qu'elle a ajoutés au cours des 30 derniers jours.",
-              "Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou ignorer des séances prévues. Une modification peut être annulée tant que la séance n'est pas faite ou modifiée à nouveau, et une modification d'un plan de votre coach lui est d'abord envoyée, sauf si vous en décidez autrement. Elle peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l'app.",
+              "Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou ignorer des séances prévues. Une modification peut être annulée tant que la séance n'est pas faite ou modifiée à nouveau, et une modification d'un plan de votre coach lui est d'abord envoyée, sauf si vous en décidez autrement. Elle peut retirer une course qu'elle a enregistrée si vous ne l'avez pas modifiée depuis. Elle peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l'app.",
               "Votre objectif de distance hebdomadaire et vos autres objectifs de course, seulement après votre accord : les définir, les modifier ou les supprimer. Chaque modification peut être annulée.",
               "Vos routines de musculation : en créer de nouvelles et supprimer celles qu'elle a créées.",
               "Uniquement quand Threkir l'active : enregistrer une séance de musculation ou une séance guidée dont vous lui parlez, et retirer une séance qu'elle a enregistrée si vous ne l'avez pas modifiée depuis.",
@@ -3823,14 +3823,14 @@
           {
             "type": "steps",
             "items": [
-              "Dans la demande, laissez **Précise** sélectionné et touchez **Lorsque vous utilisez l'appli**.",
+              "Dans la demande, laissez **Exacte** sélectionné et touchez **Lorsque vous utilisez l'appli**.",
               "Sur l'écran de course, touchez la ligne d'avertissement, qui indique par exemple **1 élément limite cette course**. Sous **Autoriser la localisation en permanence**, touchez **Ouvrir les réglages**.",
               "Sous **Autorisations**, touchez **Position**, choisissez **Toujours autoriser**, puis revenez dans l'app."
             ]
           },
           {
             "type": "p",
-            "text": "Si vous passez cette étape, la course s'enregistre normalement tant que l'app est à l'écran. Écran éteint ou dans une autre app, Android peut cesser d'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n'est perdu, mais la distance parcourue pendant ce temps n'est pas comptée. Dans ce cas, un message commençant par **Le suivi a été mis en pause pendant votre absence** s'affiche à votre retour, avec un bouton **Réglages**."
+            "text": "Si vous passez cette étape, la course s'enregistre normalement tant que l'app est à l'écran. Écran éteint ou dans une autre app, Android peut cesser d'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n'est perdu, mais la distance parcourue pendant ce temps n'est pas comptée. Dans ce cas, un message commençant par **La distance hors écran n'a pas été comptée, mais le temps, si** s'affiche à votre retour, avec un bouton **Réglages**."
           },
           {
             "type": "note",
@@ -3906,7 +3906,7 @@
           },
           {
             "type": "p",
-            "text": "Si la localisation est désactivée ou bloquée quand vous lancez une course, l'écran de course vous le signale et son bouton **Réglages** vous mène au bon endroit."
+            "text": "Si la localisation est désactivée ou bloquée, l'écran de course vous le signale avant le départ, et son bouton **Activer la localisation** ou **Ouvrir les réglages** vous mène au bon endroit."
           }
         ]
       },
@@ -4275,7 +4275,7 @@
               "Seul un parcours ouvert peut être choisi. S'il ferme ensuite, l'événement garde le lien et indique que le parcours est fermé, ou quand une fermeture saisonnière prend fin.",
               "La page de l'événement nomme le parcours et ouvre sa page. **Temps sur le parcours lors de cette sortie** liste les temps réalisés sur le parcours par les personnes inscrites à la sortie, de 30 minutes avant le départ à 2 heures après. Ce sont des temps, pas des places de course, et vous ne voyez que les temps des sorties que vous avez le droit de voir.",
               "Pour une sortie hebdomadaire, la liste garde les temps de la dernière sortie pendant une journée, puis passe à la semaine suivante.",
-              "La page d'un parcours liste les cinq prochaines sorties de groupe sur ce parcours sous **Sorties de groupe sur ce parcours**, et la page d'un parc liste celles du parc sous **Sorties de groupe dans ce parc**.",
+              "La page d'un parcours liste les cinq prochaines sorties de groupe sur ce parcours sous **Sorties de groupe sur ce parcours**, et la page d'un parc liste celles du parc sous **Sorties de groupe dans ce parc**. S'il y en a plus de cinq, un bouton sous la liste affiche les suivantes.",
               "Pour changer de parcours plus tard, modifiez l'événement, ou sélectionnez **Retirer le parcours** pour le retirer. Sur le téléphone, un organisateur trouve **Modifier l'événement** sur l'écran de l'événement."
             ]
           }
@@ -4417,7 +4417,7 @@
             "type": "steps",
             "items": [
               "Touchez le grand bouton au milieu de la barre du bas. Il porte le nom de votre activité par défaut, par exemple **Course**, et ouvre la page de course.",
-              "Touchez **DÉMARRER**. La première fois, votre téléphone demande l'accès à la localisation : autorisez-le, sinon la course n'enregistre que le temps, sans distance ni carte.",
+              "Touchez **DÉMARRER**. La première fois, votre téléphone demande l'accès à la localisation : autorisez-le. Si vous refusez, aucune course ne démarre. Touchez de nouveau **DÉMARRER** et l'app demande **Démarrer sans GPS ?**, où **Enregistrer le temps seul** lance une course sans carte, distance ni allure.",
               "Un compte à rebours de trois secondes s'écoule pendant que le GPS se prépare, puis le chrono démarre."
             ]
           },
@@ -4478,7 +4478,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "À l'arrêt, la course est d'abord enregistrée sur votre téléphone, puis envoyée sur votre compte. Le récapitulatif affiche **Synchronisé** une fois qu'elle est en sécurité dans le cloud, ou **Enregistré hors ligne.** si vous êtes déconnecté. Une course qui n'a pas pu être envoyée reste sur le téléphone et l'envoi est réessayé plus tard."
+            "text": "Quand vous arrêtez l'enregistrement, la course est d'abord enregistrée sur votre téléphone, puis envoyée sur votre compte. Le récapitulatif affiche **Synchronisé** une fois qu'elle est en sécurité dans le cloud, ou **Enregistré hors ligne.** si vous êtes déconnecté. Une course qui n'a pas pu être envoyée reste sur le téléphone et l'envoi est réessayé plus tard."
           },
           {
             "type": "list",

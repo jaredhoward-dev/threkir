@@ -70,7 +70,7 @@
             "items": [
               "Your own session plans: create, edit and delete them.",
               "Your food log, if you have given health-data consent: add meals, and change or delete meals it added in the last 30 days.",
-              "Your training: log a run you tell it about, and move, edit, add or skip planned workouts. A change can be undone until the workout is done or changed again, and a change to a plan from your coach goes to your coach first unless you choose otherwise. It can also draft a whole new plan, which starts only when you start it yourself in the app.",
+              "Your training: log a run you tell it about, and move, edit, add or skip planned workouts. A change can be undone until the workout is done or changed again, and a change to a plan from your coach goes to your coach first unless you choose otherwise. It can remove a run it logged if you have not changed it since. It can also draft a whole new plan, which starts only when you start it yourself in the app.",
               "Your weekly distance goal and your other run goals, only after you say yes: set, change or remove them. Each change can be undone.",
               "Your gym routines: create new ones, and delete the ones it created.",
               "Only once Threkir switches it on: log a gym workout or follow-along session you tell it about, and remove one it logged if you have not changed it since.",
@@ -3830,7 +3830,7 @@
           },
           {
             "type": "p",
-            "text": "If you skip this, the run records normally while the app is on screen. With the screen off or another app open, Android may stop sending your location: the clock keeps running and nothing already recorded is lost, but distance covered while you were away is not counted. When that happens, a message starting **Tracking paused while you were away** appears as you come back, with a **Settings** button."
+            "text": "If you skip this, the run records normally while the app is on screen. With the screen off or another app open, Android may stop sending your location: the clock keeps running and nothing already recorded is lost, but distance covered while you were away is not counted. When that happens, a message starting **Distance covered off screen wasn't counted, but your time was** appears as you come back, with a **Settings** button."
           },
           {
             "type": "note",
@@ -3906,7 +3906,7 @@
           },
           {
             "type": "p",
-            "text": "If location is off or blocked when you start a run, the run screen says so and its **Settings** button takes you to the right place."
+            "text": "If location is off or blocked, the run screen says so before you start, and its **Turn on Location** or **Open settings** button takes you to the right place."
           }
         ]
       },
@@ -4275,7 +4275,7 @@
               "Only an open course can be picked. If it closes later, the event keeps the link and says the course is closed, or when a seasonal closure ends.",
               "The event page names the course and opens its page. **Course times from this run** lists the times that people going to the run set on the course, from 30 minutes before the start to 2 hours after. They are times, not race places, and you only see times from runs you are allowed to see.",
               "For a weekly run, the list keeps the latest run's times for a day after it, then moves on to the next week.",
-              "A course page lists the next five group runs on it under **Group runs on this course**, and a park page lists those in the park under **Group runs in this park**.",
+              "A course page lists the next five group runs on it under **Group runs on this course**, and a park page lists those in the park under **Group runs in this park**. When there are more than five, a button under the list shows the next ones.",
               "To change the course later, edit the event, or select **Remove course** to take it off. On the phone, an organiser's **Edit event** is on the event's screen."
             ]
           }
@@ -4417,7 +4417,7 @@
             "type": "steps",
             "items": [
               "Tap the big button in the middle of the bottom bar. It is named after your default activity, for example **Run**, and opens the Run page.",
-              "Tap **START**. The first time, your phone asks for location access: allow it, or the run records time only, with no distance or map.",
+              "Tap **START**. The first time, your phone asks for location access: allow it. If you refuse, no run starts. Tap **START** again and the app asks **Start without GPS?**, where **Record time only** starts a run with no map, distance or pace.",
               "A three-second countdown runs while the GPS warms up, then the clock starts."
             ]
           },

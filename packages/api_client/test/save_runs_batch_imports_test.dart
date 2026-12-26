@@ -12,12 +12,29 @@ import 'package:test/test.dart';
 class _FakeServer extends http.BaseClient {
   final List<Map<String, dynamic>> held = [];
   final List<Map<String, dynamic>> sent = [];
+  final Set<String> trash = {};
+  final Set<String> events = {};
+  bool trashFails = false;
   bool readsFail = false;
   bool writesFail = false;
   int reads = 0;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.endsWith('/rpc/list_deleted_items')) {
+      if (trashFails) return _json({'message': 'down'}, 403, request);
+      return _json([
+        for (final id in trash)
+          {
+            'item_kind': 'run',
+            'item_id': id,
+            'deleted_at': '2026-12-20T00:00:00Z',
+          },
+      ], 200, request);
+    }
+    if (request.url.path.endsWith('/rest/v1/events')) {
+      return _json([for (final id in events) {'id': id}], 200, request);
+    }
     if (!request.url.path.endsWith('/rest/v1/runs')) {
       return _json(const <Object>[], 200, request);
     }
@@ -128,6 +145,26 @@ void main() {
     });
   }
 
+  test('a CSV copy saved offline never writes over the run it came from',
+      () async {
+    fake.held.add({
+      ..._row('there'),
+      'started_at': '2026-04-09T07:00:00+00:00',
+      'distance_m': 5000.4,
+      'track_url': 'user-1/there.json.gz',
+    });
+    final copy = _run('copy',
+        source: RunSource.app,
+        externalId: 'csv:2026-04-09T07:00:00Z-5000-1800',
+        metadata: const {'imported_from': 'csv'});
+    for (final push in [api.saveImportedRuns, api.saveRunsBatch]) {
+      final outcome = await push([copy]);
+      expect(outcome.alreadyStored, {'copy': 'there'});
+      expect(outcome.holdsMore, isEmpty);
+    }
+    expect(fake.sent, isEmpty);
+  });
+
   test('one held under another id by its external id is not sent', () async {
     fake.held.add({
       ..._row('there', externalId: 'healthconnect:1'),
@@ -198,14 +235,17 @@ void main() {
     final outcome = await api
         .saveRunsBatch([_run('import'), _run('own', source: RunSource.app)]);
     expect(outcome.retryable, {'import'});
+    expect(outcome.uncompared, {'import'});
     expect(outcome.alreadyStored, isEmpty);
     expect(sentIds(), ['own']);
   });
 
-  test('with only imports to send, a comparison that fails is a failed push',
+  test('with only imports to send, a comparison that fails says they wait',
       () async {
     fake.readsFail = true;
-    await expectLater(api.saveRunsBatch([_run('import')]), throwsA(anything));
+    final outcome = await api.saveRunsBatch([_run('import')]);
+    expect(outcome.uncompared, {'import'});
+    expect(outcome.retryable, {'import'});
     expect(fake.sent, isEmpty);
   });
 
@@ -229,5 +269,89 @@ void main() {
     fake.held.single['restored_at'] = '2026-12-23T00:00:00Z';
     await api.saveRunsBatch([restored('old')]);
     expect(fake.sent.single['metadata'], contains('restored_at'));
+  });
+
+  group('a CSV run knows the id its file gave it', () {
+    const original = '22222222-2222-4222-8222-000000000001';
+    const copy = 'c1f0f7c2-5d0f-5b0e-9a55-000000000001';
+    const event = '77777777-7777-4777-8777-000000000001';
+    Run csv([Map<String, dynamic> more = const {}]) => _run(copy,
+        source: RunSource.app,
+        externalId: 'csv:x',
+        metadata: {'imported_from': 'csv', 'exported_run_id': original, ...more});
+    // Far from the run in time, so only its id can match.
+    Map<String, dynamic> row(String id) =>
+        {..._row(id), 'started_at': '2020-01-01T00:00:00Z'};
+    final pushes = <String, Future<RunPushOutcome> Function(List<Run>)>{
+      'batch': (runs) => api.saveRunsBatch(runs),
+      'import': (runs) => api.saveImportedRuns(runs),
+    };
+
+    for (final MapEntry(key: how, value: push) in pushes.entries) {
+      test('$how: a deleted run does not come back', () async {
+        for (final id in [original, copy]) {
+          fake.trash
+            ..clear()
+            ..add(id);
+          final outcome = await push([csv()]);
+          expect(outcome.inTrash, {copy});
+          expect(outcome.alreadyStored, {copy: copy});
+          expect(fake.sent, isEmpty);
+        }
+      });
+
+      test('$how: a run the account still has is not added again', () async {
+        fake.held.add(row(original));
+        final outcome = await push([csv()]);
+        expect(outcome.alreadyStored, {copy: original});
+        expect(fake.sent, isEmpty);
+      });
+
+      test('$how: the file id and an unseen event stay off the row', () async {
+        await push([csv({'event_id': event})]);
+        expect(fake.sent.single['id'], copy);
+        expect(fake.sent.single['event_id'], isNull);
+        expect('${fake.sent.single}', isNot(contains(original)));
+
+        fake.sent.clear();
+        fake.events.add(event);
+        await push([csv({'event_id': event})]);
+        expect(fake.sent.single['event_id'], event);
+      });
+    }
+
+    test('a copy already on the account is never written over', () async {
+      fake.held.add(row(copy));
+      final outcome = await api.saveRunsBatch([csv()]);
+      expect(outcome.alreadyStored, {copy: copy});
+      expect(outcome.inTrash, isEmpty);
+      expect(fake.sent, isEmpty);
+
+      final named = await api.saveRunsBatch([csv({'title': 'Mine'})]);
+      expect(named.holdsMore, isEmpty,
+          reason: 'parked, deleting it would delete the account\'s run');
+    });
+
+    test('an edit made here after its answer was lost still goes up', () async {
+      fake.held.add(row(copy));
+      final outcome = await api
+          .saveRunsBatch([csv({'title': 'Mine', 'edited_here': true})]);
+      expect(outcome.alreadyStored, isEmpty);
+      expect((fake.sent.single['metadata'] as Map)['title'], 'Mine');
+    });
+
+    test('it waits while Recently deleted cannot be read', () async {
+      fake.trashFails = true;
+      final outcome = await api.saveRunsBatch([csv()]);
+      expect(outcome.uncompared, {copy});
+      expect(fake.sent, isEmpty);
+    });
+
+    test('one whose file had no ids is still sent', () async {
+      final outcome = await api
+          .saveRunsBatch([csv({'exported_run_id': 'csv:x'})]);
+      expect(outcome.failedIds, isEmpty);
+      expect(fake.sent, hasLength(1));
+    });
   });
 }

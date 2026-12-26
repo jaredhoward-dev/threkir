@@ -24,16 +24,15 @@ import type { RunMotion } from './run_tools.ts';
 import { EXCLUDED_RUN_SOURCES, parseAllowedOrigins, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
 import type { MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
 import { type Adherence, planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type SessionWorkoutRow } from './sessions.ts';
-import type { FoodLogRow } from './nutrition.ts';
 import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
 import { restorableOf } from './trash.ts';
 import { parseConsentPage } from './consent_page.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
-import { foodRow, foodWriteFailure } from './food_writes.ts';
+import { foodWriteFailure, shownFoodRow } from './food_writes.ts';
 import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
 import type { RouteLinkReply, RouteRenameReply, SavedRoutesRow } from './saved_route_tools.ts';
-import { savedMealLogRow, type SavedMealFoodsRow, type SavedMealsRow } from './saved_meal_tools.ts';
+import { type SavedMealFoodsRow, type SavedMealsRow } from './saved_meal_tools.ts';
 import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import type { GearAddReply, GearRetireReply, GearRow, GearTagReply } from './gear_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
@@ -55,10 +54,6 @@ const AUTH_CHECK_TIMEOUT_MS = 5_000;
 const SESSION_PLAN_COLUMNS =
   'id, title, discipline, equipment, est_duration_min, is_public, club_id, from_club_template, created_at, updated_at';
 
-/// No `is_public` or `external_id`: the tool reports what was eaten and its
-/// nutrients, nothing more.
-const FOOD_LOG_COLUMNS =
-  'id, started_at, item_name, meal_slot, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg, saturated_fat_g, cholesterol_mg, is_estimate, logged_by_connector';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 
@@ -278,18 +273,13 @@ const handler = makeMcpHandler({
       if (error) throw new Error(error.code ?? 'health_consent_read_failed');
       return data === true;
     },
-    listFoodLog: async (token, userId, { fromIso, toExclusiveIso, limit }) => {
+    // The function holds back a name that mentions heart rate and reads as
+    // the caller, newest first (decisions § 3338).
+    listFoodLog: async (token, _userId, { fromIso, toExclusiveIso, limit }) => {
       const { data, error } = await userClient(token)
-        .from('food_log')
-        .select(FOOD_LOG_COLUMNS)
-        .eq('user_id', userId)
-        .gte('started_at', fromIso)
-        .lt('started_at', toExclusiveIso)
-        .order('started_at', { ascending: false })
-        .order('id', { ascending: false })
-        .limit(limit);
+        .rpc('mcp_list_food_log', { p_from: fromIso, p_to: toExclusiveIso, p_limit: limit });
       if (error) throw new Error(error.code ?? 'food_log_read_failed');
-      return (data ?? []) as FoodLogRow[];
+      return ((data ?? []) as unknown[]).map(shownFoodRow);
     },
     // The database works the targets out and returns no body metric: the role
     // holds no grant on body_metrics, user_profiles or the settings bag.
@@ -546,19 +536,19 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_log_food', { payload });
       if (error) throw foodWriteFailure(error);
       const rows = data ?? [];
-      return { logged: rows.map((r) => foodRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
+      return { logged: rows.map((r) => shownFoodRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
     },
     updateFoodEntry: async (token, entryId, changes) => {
       const { data, error } = await userClient(token).rpc('mcp_update_food_entry', { p_id: entryId, changes });
       if (error) throw foodWriteFailure(error);
       const r = data as { entry: unknown; previous: unknown };
-      return { entry: foodRow(r.entry), previous: foodRow(r.previous) };
+      return { entry: shownFoodRow(r.entry), previous: shownFoodRow(r.previous) };
     },
     deleteFoodEntry: async (token, entryId) => {
       const { data, error } = await userClient(token).rpc('mcp_delete_food_entry', { p_id: entryId });
       if (error) throw foodWriteFailure(error);
       return {
-        deleted: foodRow(data),
+        deleted: shownFoodRow(data),
         repeated: (data as { repeated?: unknown } | null)?.repeated === true,
         ...restorableOf(data),
       };
@@ -587,6 +577,12 @@ const handler = makeMcpHandler({
         visibility: runVisibility(row.is_public, row.followers_only),
         repeated: row.repeated === true,
       } satisfies ManualRunResult;
+    },
+    undoManualRun: async (token, runId) => {
+      const { data, error } = await userClient(token).rpc('mcp_undo_manual_run', { p_id: runId }).single();
+      if (error) throw trainingWriteFailure(error, 'manual_run_undo_failed');
+      const row = data as { id: string; started_at: string; repeated: boolean };
+      return { run_id: row.id, started_at: row.started_at, repeated: row.repeated === true, ...restorableOf(data) };
     },
   },
   // While `mcp_training_load_read` is on (decisions § 3203).
@@ -654,7 +650,7 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_log_saved_meal', { payload });
       if (error) throw foodWriteFailure(error);
       const rows = data ?? [];
-      return { logged: rows.map((r) => savedMealLogRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
+      return { logged: rows.map((r) => shownFoodRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
     },
   },
   // Off unless the `mcp_water_write` feature flag is on (decisions § 3227).

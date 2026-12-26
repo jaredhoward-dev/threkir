@@ -118,8 +118,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
     widget.onClaimed?.call();
     showTopBanner(
       context,
-      courseClaimBanner(l10n, state, t.courseName,
-          formatEffortTime(t.timeSeconds.toDouble())),
+      claimedCourseBanner(l10n, state, t, _times, t.courseName),
     );
   }
 
@@ -273,19 +272,47 @@ Future<({String? state, String? error, bool reread})> claimCourseTime(
   }
 }
 
-/// The banner after Add to board, by the state the claim left the time in.
+/// The banner after Add to board, by the state the claim left the time in and
+/// whether the run lets it count. The banner is a live region, so it is also
+/// what a screen reader hears.
 String courseClaimBanner(
   AppLocalizations l10n,
   String state,
   String courseName,
-  String time,
-) =>
+  String time, {
+  bool counts = true,
+}) =>
     switch (state) {
       'under_review' =>
         l10n.runDetailParkCourseUnderReviewNoReason(courseName, time),
       'excluded' => l10n.runDetailParkCourseExcludedNoReason(courseName, time),
-      _ => l10n.courseClaimAdded(courseName),
+      _ => counts
+          ? l10n.courseClaimAdded(courseName)
+          : l10n.courseClaimAddedOffBoard(courseName),
     };
+
+/// [courseClaimBanner] for a time just [claimed], worded from [times], the
+/// run's times as read after the claim: "on the board" is true only of one
+/// the run-level rule lets count. Times a failed read left as they were
+/// still hold it unclaimed, so the claim's own answer, [state], stands.
+String claimedCourseBanner(
+  AppLocalizations l10n,
+  String state,
+  RunParkCourseTime claimed,
+  List<RunParkCourseTime> times,
+  String courseName,
+) {
+  final after =
+      times.where((time) => time.effortId == claimed.effortId).firstOrNull;
+  final unread = after != null && after.unclaimed;
+  return courseClaimBanner(
+    l10n,
+    unread ? state : after?.state ?? 'ok',
+    courseName,
+    formatEffortTime(claimed.timeSeconds.toDouble()),
+    counts: unread || (after?.countsOnBoards ?? false),
+  );
+}
 
 /// "You also ran <course> in <time>" with Add to board (issue #1661), on run
 /// detail and on the finished-run summary. A null [onAdd] disables the
@@ -310,7 +337,8 @@ class CourseClaimLine extends StatelessWidget {
   final bool showAdd;
 
   /// The button under the sentence at full width, for a narrow centred
-  /// column at large text; beside it otherwise.
+  /// column at large text. Otherwise beside it where both fit on one line,
+  /// and under it where they do not: the label is long in most languages.
   final bool stacked;
   final String? error;
   final Key? errorKey;
@@ -345,11 +373,10 @@ class CourseClaimLine extends StatelessWidget {
         if (stacked)
           line
         else
-          Row(
-            children: [
-              Expanded(child: line),
-              if (showAdd) ...[const SizedBox(width: 8), add],
-            ],
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [line, if (showAdd) add],
           ),
         Text(
           l10n.courseClaimNotOnBoard,

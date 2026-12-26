@@ -78,6 +78,7 @@ function recordingBackend() {
 				runIdByExternalId: new Map<string, string>(),
 				runIdentities: [],
 				restoredAtByRunId: new Map(),
+				filledByRunId: new Map(),
 				routeIds: new Set<string>(),
 				gymWorkoutIds: new Set<string>(),
 				foodIds: new Set<string>(),
@@ -88,6 +89,9 @@ function recordingBackend() {
 		async upsertFood() {},
 		async upsertRun(row) {
 			runs.push(row);
+			return true;
+		},
+		async fillRun() {
 			return true;
 		},
 		async upsertRoute(row) {

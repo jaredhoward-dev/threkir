@@ -50,6 +50,11 @@ class RunPushOutcome {
   /// it does (`LocalRunStore.noteRefused`).
   final Map<String, String> refused;
 
+  /// The members of [retryable] that were never sent: imports the account could
+  /// not be read to compare with (decisions § 3211). Nothing is wrong with the
+  /// runs themselves.
+  final Set<String> uncompared;
+
   /// Runs not sent because the server already holds the same activity under
   /// another id, mapped to that id. Only an imported run is ever reported here.
   final Map<String, String> alreadyStored;
@@ -67,6 +72,7 @@ class RunPushOutcome {
     this.retryable = const <String>{},
     this.blocked = const <String, RunPushBlockReason>{},
     this.refused = const <String, String>{},
+    this.uncompared = const <String>{},
     this.alreadyStored = const <String, String>{},
     this.holdsMore = const <String>{},
     this.inTrash = const <String>{},

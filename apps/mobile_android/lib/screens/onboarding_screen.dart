@@ -246,6 +246,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final openSettings = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.onboardingLocationDeniedTitle),
         content: Text(l10n.onboardingLocationDeniedBody),
         actions: [

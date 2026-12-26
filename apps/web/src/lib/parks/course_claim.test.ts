@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	courseClaimAnnouncementKey,
 	courseClaimCanRetry,
 	courseClaimRefusalKey,
 	courseTimeLabel,
@@ -90,4 +91,15 @@ test('courseClaimCanRetry: only a refusal on the time itself ends the offer', ()
 test('courseTimeLabel: the short name when the course has one, else the full name', () => {
 	assert.equal(courseTimeLabel({ course_name: 'Deep Run Park, 10 km (2 laps)', course_short_name: 'Deep Run 10K' }), 'Deep Run 10K');
 	assert.equal(courseTimeLabel({ course_name: 'Deep Run Park, 10 km (2 laps)', course_short_name: null }), 'Deep Run Park, 10 km (2 laps)');
+});
+
+test('courseClaimAnnouncementKey: on the board only when the time is ok and counts', () => {
+	assert.equal(courseClaimAnnouncementKey({ state: 'ok', counts_on_boards: true }), 'courseClaim.addedOnBoard');
+	assert.equal(courseClaimAnnouncementKey({ state: 'ok', counts_on_boards: false }), 'courseClaim.addedOffBoard');
+});
+
+test('courseClaimAnnouncementKey: a held time is under review, an excluded or missing one is off the board', () => {
+	assert.equal(courseClaimAnnouncementKey({ state: 'under_review', counts_on_boards: false }), 'courseClaim.addedUnderReview');
+	assert.equal(courseClaimAnnouncementKey({ state: 'excluded', counts_on_boards: false }), 'courseClaim.addedOffBoard');
+	assert.equal(courseClaimAnnouncementKey(undefined), 'courseClaim.addedOffBoard');
 });

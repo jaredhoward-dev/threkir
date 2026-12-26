@@ -519,7 +519,10 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   is nothing to recompute. The owner reads it through
   `run_park_courses_scored`: true when `courses_scored_at >= scored_at`, or
   when `scored_at` is over five minutes old; a rewritten track reads false
-  until its own pass (decisions § 2927). Both run details read it, the phone
+  until its own pass (decisions § 2927), and so does a run whose activity
+  type is no longer the one the pass scored under
+  (`run_track_extents.scored_activity_type`, decisions § 3381). Both run
+  details read it, the phone
   and the web (decisions § 2933).
 - **Authoritative recompute:** the owner's stored track (plus the smoothed
   sidecar the run's metadata names for those bytes), scored against
@@ -545,7 +548,8 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   `runs_track_object_enqueue_segment_match` (the bytes uploaded or rewritten)
   or `runs_activity_type_enqueue_segment_match` (the owner changed the run's
   `activity_type`, which the physics check reads, `20280108081455`).
-  A result for bytes that are no longer stored is refused and the job retried.
+  A result for bytes that are no longer stored, or timed under an activity
+  type the run no longer has, is refused and the job retried.
   It is the only writer: no client role may insert, update or delete an
   effort (`20280214120000`, decisions § 2987). Until then the web run-detail
   fallback reconciled the owner's run itself, held to a client-bounds trigger

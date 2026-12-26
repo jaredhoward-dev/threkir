@@ -21,6 +21,7 @@ void main() {
     'unauthorized',
     'store_tokens_failed',
     'refresh_failed',
+    'strava_unavailable',
   ];
 
   for (final locale in AppLocalizations.supportedLocales) {
@@ -32,6 +33,14 @@ void main() {
         expect(text, isNotEmpty, reason: code);
         expect(text, isNot(contains(code)), reason: code);
       }
+    });
+
+    test('$locale: an outage names Strava and is not the reconnect line', () {
+      final text =
+          stravaConnectErrorMessage(l10n, StravaConnectError.unavailable);
+      expect(text, contains('Strava'));
+      expect(text, isNot(l10n.integrationsStravaErrReconnect));
+      expect(text, isNot(l10n.authErrorGeneric));
     });
   }
 
@@ -49,6 +58,8 @@ void main() {
         l10n.authErrorNotSignedIn);
     expect(stravaConnectErrorMessage(l10n, StravaConnectError.reconnect),
         l10n.integrationsStravaErrReconnect);
+    expect(stravaConnectErrorMessage(l10n, StravaConnectError.unavailable),
+        l10n.integrationsStravaErrUnavailable);
     expect(stravaConnectErrorMessage(l10n, StravaConnectError.generic),
         l10n.authErrorGeneric);
   });

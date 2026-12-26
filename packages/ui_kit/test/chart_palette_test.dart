@@ -198,7 +198,7 @@ void main() {
       // ordering that survives greyscale and red-green CVD. The ceiling is set
       // by the tightest surface: on dark, white is 9.324:1 against
       // tertiaryContainer, so six rungs starting at 3:1 cannot step further
-      // apart than (9.324/3)^(1/5) = 1.255. Measured: 1.316 light, 1.207 dark.
+      // apart than (9.324/3)^(1/5) = 1.255. Measured: 1.195 light, 1.207 dark.
       test('kind marks separate by a monotone luminance ladder', () {
         final ordered = palette.kinds.map(_luminance).toList()..sort();
         for (var i = 0; i + 1 < ordered.length; i++) {

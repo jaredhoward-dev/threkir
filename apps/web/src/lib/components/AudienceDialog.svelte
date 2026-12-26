@@ -3,6 +3,7 @@
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -242,7 +243,7 @@
 		{:else if sharesFailed}
 			<p class="muted" role="alert" data-testid="audience-shares-error">
 				{tr('audience.loadFailed')}
-				<button type="button" class="btn btn-secondary btn-sm" onclick={loadShares}>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(loadShares, ['[data-testid="audience-shares-error"] button', '#audience-shared-heading'])}>
 					{tr('audience.retry')}
 				</button>
 			</p>
@@ -257,9 +258,9 @@
 						<button
 							type="button"
 							class="btn btn-outline btn-sm"
-							disabled={pendingRecipient !== null}
+							aria-disabled={pendingRecipient !== null}
 							aria-label={tr('audience.revokeAria', { name: nameOf(s.displayName) })}
-							onclick={() => revoke(s)}
+							onclick={handsFocus(() => revoke(s))}
 						>
 							<span class="material-symbols" aria-hidden="true">person_remove</span>
 							{tr('audience.revoke')}
@@ -278,7 +279,7 @@
 			{:else if peopleFailed}
 				<p class="muted" role="alert" data-testid="audience-people-error">
 					{tr('audience.peopleLoadFailed')}
-					<button type="button" class="btn btn-secondary btn-sm" onclick={loadPeople}>
+					<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(loadPeople, ['[data-testid="audience-people-error"] button', '#audience-add-heading'])}>
 						{tr('audience.retry')}
 					</button>
 				</p>
@@ -297,8 +298,9 @@
 								<button
 									type="button"
 									class="candidate"
-									disabled={pendingRecipient !== null || sharedIds.has(p.id)}
-									onclick={() => share(p)}
+									disabled={sharedIds.has(p.id)}
+									aria-disabled={pendingRecipient !== null}
+									onclick={handsFocus(() => share(p))}
 								>
 									<Avatar url={p.avatarUrl} name={p.displayName} size="2rem" font="0.85rem" bg="seed" seedHue={hashHue(p.id)} />
 									<span class="who"><strong>{nameOf(p.displayName)}</strong></span>
@@ -407,10 +409,11 @@
 		color: inherit;
 		cursor: pointer;
 	}
-	.candidate:hover:not(:disabled) {
+	.candidate:hover:not(:disabled):not([aria-disabled='true']) {
 		background: var(--color-bg-secondary);
 	}
-	.candidate:disabled {
+	.candidate:disabled,
+	.candidate[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: default;
 	}

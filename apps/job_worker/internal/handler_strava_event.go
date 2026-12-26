@@ -58,7 +58,7 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		return fmt.Errorf("strava_event: bad payload: %w", err)
 	}
 	remembered := p.ImportedRunID
-	err := w.processStravaEvent(ctx, &p)
+	err := w.processStravaEvent(ctx, &p, job.Attempts <= 1)
 	if err == nil || !stravaRetryable(err) {
 		return err
 	}
@@ -137,7 +137,8 @@ func (w *Worker) errStravaNotConfigured() error {
 }
 
 // processStravaEvent sets p.ImportedRunID once a create has a run here.
-func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) error {
+// firstAttempt says no earlier attempt has seen this event's grant refused.
+func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, firstAttempt bool) error {
 	if p.IsAthleteDeauthorization() {
 		return w.handleStravaDeauthorization(ctx, *p)
 	}
@@ -216,7 +217,10 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 		if refreshErr == nil && fresh != nil && fresh.AccessToken != "" {
 			accessToken = fresh.AccessToken
 			expiry := time.Unix(fresh.ExpiresAt, 0).UTC()
-			if setErr := w.Backend.SetIntegrationTokens(ctx, userID, "strava",
+			// Compare-and-set, as every refresh: it never replaces a newer pair,
+			// and it takes back an end the sweep wrote when it lost this race
+			// (decisions § 3366).
+			if _, setErr := w.Backend.SetIntegrationTokensCAS(ctx, userID, "strava", tokens.RefreshToken,
 				fresh.AccessToken, fresh.RefreshToken, expiry); setErr != nil {
 				w.Log.Warn("strava_event: token persist after refresh failed",
 					"err", setErr, "user_id", userID)
@@ -227,12 +231,23 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 			// the user must re-connect. Anything else is remembered, because
 			// a read refused after it says nothing about the activity.
 			refreshFailedForNow = stravaRefreshFailureForNow(refreshErr)
+			if refreshFailedForNow == nil {
+				newer, readErr := w.stravaTokenStoredSince(ctx, userID, tokens.RefreshToken, firstAttempt)
+				refreshFailedForNow = readErr
+				if newer != "" {
+					accessToken = newer
+				}
+			}
 			w.Log.Warn("strava_event: proactive refresh failed; trying with old token",
 				"err", refreshErr, "user_id", userID, "grant_dead", refreshFailedForNow == nil)
 		}
 	}
 
 	if existing != nil && !updated {
+		if refreshFailedForNow != nil && !time.Now().Before(*tokens.TokenExpiry) {
+			// An expired token's refusal would be taken as the track's own.
+			return refreshFailedForNow
+		}
 		return w.storeStravaTrack(ctx, accessToken, p.ObjectID, existing.ID, userID, existing.ActivityType, existing.StartedAt)
 	}
 
@@ -360,15 +375,15 @@ func stravaNearDuplicateUnread(err error) error {
 }
 
 // stravaRefreshFailureForNow is nil when a failed token refresh means the
-// grant is dead (a 4xx that is not a throttle or a timeout, as the refresh
-// sweep reads it), and otherwise the transient error a job returns to be
+// grant is dead (Strava refused the refresh token itself, as the refresh sweep
+// reads it), and otherwise the transient error a job returns to be
 // retried. The upstream body is left out of the error, which is stored on the
 // job.
 func stravaRefreshFailureForNow(refreshErr error) error {
 	status := http.StatusServiceUnavailable
 	var hErr *HTTPError
 	if errors.As(refreshErr, &hErr) {
-		if hErr.StatusCode >= 400 && hErr.StatusCode < 500 && !isRetryableUpstreamStatus(hErr.StatusCode) {
+		if readStravaRefreshRefusal(hErr).GrantRefused {
 			return nil
 		}
 		if isRetryableUpstreamStatus(hErr.StatusCode) {
@@ -376,6 +391,32 @@ func stravaRefreshFailureForNow(refreshErr error) error {
 		}
 	}
 	return &HTTPError{StatusCode: status, Body: "strava token refresh failed for now; activity read refused"}
+}
+
+// stravaTokenStoredSince is the access token of a pair stored since
+// refusedRefresh was read, or "" when the link holds nothing newer. Of two
+// refreshes sending one token, Strava may refuse the second by name because the
+// first replaced it, and the grant is alive (decisions § 3380). The error is
+// the transient one a job returns: an unread pair says nothing about the grant,
+// nor does a first attempt that still finds the refused token, since the
+// refusal can arrive before the other refresh has stored its pair. The next
+// attempt is a minute later, long after that store.
+func (w *Worker) stravaTokenStoredSince(ctx context.Context, userID, refusedRefresh string, firstAttempt bool) (string, error) {
+	stored, err := w.Backend.GetIntegrationTokens(ctx, userID, "strava")
+	if err != nil {
+		w.Log.Warn("strava_event: stored tokens not read after a refused refresh", "err", err, "user_id", userID)
+		return "", &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "strava tokens unread after a refused refresh"}
+	}
+	if stored == nil || stored.RefreshToken == "" {
+		return "", nil
+	}
+	if stored.RefreshToken == refusedRefresh {
+		if firstAttempt {
+			return "", &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "strava refused the refresh token; asked again in case another refresh replaced it"}
+		}
+		return "", nil
+	}
+	return stored.AccessToken, nil
 }
 
 // ErrStravaRunNotKept is an insert the database took and kept no row for: the

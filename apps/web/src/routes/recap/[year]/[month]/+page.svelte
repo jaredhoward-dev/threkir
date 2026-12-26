@@ -5,7 +5,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import {
 		fetchRunsForRecap,
-		fetchRecapExtras,
+		fetchMonthRecapExtras,
 		type RecapCounts,
 		fetchRecapParkCourses,
 		publishRecap,
@@ -23,6 +23,7 @@
 	import { fmtKm, getUnit } from '#lib/format/units.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { Run } from '#lib/types.ts';
 
@@ -79,7 +80,7 @@
 		try {
 			[runs, extras] = await Promise.all([
 				valid ? fetchRunsForRecap(yr) : Promise.resolve([] as RecapRun[]),
-				valid ? fetchRecapExtras(yr) : Promise.resolve({ photoCount: 0, personalRecordCount: 0 })
+				valid ? fetchMonthRecapExtras(yr, mo) : Promise.resolve({ photoCount: 0, personalRecordCount: 0 })
 			]);
 		} catch (e) {
 			loadError = errorCopy(e, t, 'recap: loadError');
@@ -88,7 +89,7 @@
 	}
 
 	async function reloadExtras() {
-		extras = await fetchRecapExtras(year);
+		extras = await fetchMonthRecapExtras(year, month);
 	}
 
 	$effect(() => {
@@ -210,7 +211,7 @@
 			data-testid="recap-load-error"
 		>
 			{#snippet actions()}
-				<button type="button" class="btn btn-primary" data-testid="recap-load-retry" onclick={load}>
+				<button type="button" class="btn btn-primary" data-testid="recap-load-retry" onclick={handsFocus(load, ['[data-testid="recap-load-retry"]', '#main-content h1'])}>
 					{t('runs.retry')}
 				</button>
 			{/snippet}

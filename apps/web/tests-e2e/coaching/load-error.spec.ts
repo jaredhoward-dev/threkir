@@ -38,5 +38,6 @@ test.describe('/coaching load error', () => {
 			timeout: 10_000
 		});
 		await expect(page.locator('.error-banner')).toHaveCount(0);
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	});
 });

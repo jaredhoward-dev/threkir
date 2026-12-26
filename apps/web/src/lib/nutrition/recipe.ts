@@ -229,7 +229,7 @@ export function logInputFromRecipe(
 	const macros = sumRecipe(recipe);
 	return {
 		itemName: recipe.name,
-		mealSlot: recipe.mealSlot ?? (isSlot(slotOverride) ? slotOverride : null),
+		mealSlot: isSlot(slotOverride) ? slotOverride : recipe.mealSlot,
 		calories: macros.calories,
 		proteinG: macros.proteinG,
 		carbsG: macros.carbsG,

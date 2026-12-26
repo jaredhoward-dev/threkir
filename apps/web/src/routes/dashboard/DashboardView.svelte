@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import { formatPace, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
 	import { sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
@@ -17,7 +18,8 @@
 		type PeriodSummaryRun,
 	} from '#lib/core/data.ts';
 	import { dashboardRunsWindowStart, visibleRunSources } from '#lib/core/dashboard_runs.ts';
-	import { bucketWeeklyMileage } from '#lib/core/weekly_mileage.ts';
+	import { bucketWeeklyMileage, type WeekBar } from '#lib/core/weekly_mileage.ts';
+	import { bucketPeriodMileage } from '#lib/core/period_mileage.ts';
 	import {
 		computeSnapshot,
 		recoveryAdviceKind,
@@ -1257,58 +1259,31 @@
 	// and `year: '2-digit'` would collide 2026 with 2126 for a
 	// century-spanning history.
 	//
-	// Fix: bucket by a stable `YYYY-MM` (monthly) / `YYYY` (yearly)
-	// sort key, present a separate locale-aware display label, and
-	// sort chronologically before emitting to the chart.
-	let mileageData = $derived.by(() => {
+	// Fix: bucket by the local calendar month or year, present a
+	// separate locale-aware display label, and emit every period from
+	// the first run's to the current one, oldest first
+	// (`bucketPeriodMileage`).
+	type MileageBar = WeekBar & { partialFrom?: string | null };
+	let mileageData = $derived.by((): MileageBar[] => {
 		if (mileageView === 'weekly') return weeklyMileage;
-
-		const groups = new Map<
-			string,
-			{ distance_m: number; display: string; axis: string }
-		>();
-		for (const run of filteredRuns) {
-			const d = new Date(run.started_at);
-			let sortKey: string;
-			let display: string;
-			// The axis label is formatted in its own right rather than cut out
-			// of `display` — see WeekBar.axis in core/weekly_mileage.ts for
-			// what splitting a localised date on a space did to five locales.
-			let axis: string;
-			if (mileageView === 'monthly') {
-				// `YYYY-MM` is locale-independent + sort-stable. Pad
-				// month to 2 digits so a January 2026 row sorts before
-				// October 2026 (lex would otherwise put 10 before 2).
-				sortKey =
-					`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-				// Display label honours the user's locale for the month
-				// abbreviation but uses a 4-digit year so a 100-year-old
-				// row doesn't collide with the current decade.
-				display = d.toLocaleDateString(activeFormatLocale(), {
-					month: 'short',
-					year: 'numeric',
-				});
-				axis = d.toLocaleDateString(activeFormatLocale(), { month: 'short' });
-			} else {
-				sortKey = String(d.getFullYear());
-				display = sortKey;
-				axis = sortKey;
-			}
-			const cur = groups.get(sortKey);
-			if (cur) {
-				cur.distance_m += run.distance_m;
-			} else {
-				groups.set(sortKey, { distance_m: run.distance_m, display, axis });
-			}
-		}
-		return Array.from(groups.entries())
-			.sort(([a], [b]) => a.localeCompare(b))
-			.map(([, v]) => ({
-				week: v.display,
-				axis: v.axis,
-				distance_m: Math.round(v.distance_m),
-			}));
+		return bucketPeriodMileage(
+			filteredRuns,
+			mileageView,
+			periodRunsCoveredFrom,
+			now,
+			activeFormatLocale(),
+		);
 	});
+
+	/// The bar the two-year read cuts, if this view has one (decisions § 3346).
+	let partialBar = $derived(mileageData.find((b) => b.partialFrom) ?? null);
+
+	function mileageBarText(bar: MileageBar): string {
+		const from = bar.partialFrom
+			? ` · ${m('dash.mileagePartialFrom', { date: bar.partialFrom })}`
+			: '';
+		return `${bar.week}${from} · ${formatDistance(bar.distance_m)}`;
+	}
 
 	// The bar whose date + distance the readout above the chart shows. An
 	// index rather than the row, so a view toggle mid-hover reads whatever
@@ -1392,7 +1367,7 @@
 					<strong>{title}</strong>
 					<span class="dash-load-error-detail">{m('dash.planLoadErrorBody')}</span>
 				</div>
-				<button class="btn btn-outline" onclick={retry} data-testid="{testid}-retry">{m('dash.retry')}</button>
+				<button class="btn btn-outline" onclick={handsFocus(retry, [`[data-testid="${testid}-retry"]`, '#main-content h1'])} data-testid="{testid}-retry">{m('dash.retry')}</button>
 			</div>
 		{/snippet}
 		{#snippet gymReadFailed()}
@@ -2180,7 +2155,7 @@
 								     flow, reserves its line so the bars never jump, and wraps
 								     inside the card in any locale. -->
 								<p class="chart-readout" data-testid="mileage-readout">
-									{#if inspectedBar}{inspectedBar.week} · {formatDistance(inspectedBar.distance_m)}{/if}
+									{#if inspectedBar}{mileageBarText(inspectedBar)}{/if}
 								</p>
 								<!-- A list of named weeks, so the figures the readout shows on
 								     hover are also what a screen reader reads per bar. -->
@@ -2203,8 +2178,9 @@
 										<div
 											class="bar-col"
 											role="listitem"
-											aria-label="{week.week} · {formatDistance(week.distance_m)}"
+											aria-label={mileageBarText(week)}
 											class:empty={week.distance_m === 0}
+											class:partial={!!week.partialFrom}
 											class:inspected={mileageInspect === i}
 											onpointerenter={() => (mileageInspect = i)}
 											onpointerdown={() => (mileageInspect = i)}
@@ -2221,6 +2197,14 @@
 										</div>
 									{/each}
 								</div>
+								{#if partialBar}
+									<p class="chart-note" data-testid="mileage-partial-note">
+										{m('dash.mileagePartialNote', {
+											period: partialBar.week,
+											date: partialBar.partialFrom ?? '',
+										})}
+									</p>
+								{/if}
 							{/if}
 						</section>
 
@@ -2381,7 +2365,7 @@
 															class="pr-hide"
 															title={m('dash.hideRecordTitle')}
 															aria-label={m('dash.hideRecordAria', { distance: pr.distance })}
-															onclick={() => hidePr(pr.key)}>×</button
+															onclick={handsFocusToNext(() => hidePr(pr.key), '.pr-hide', '.pr-show-hidden')}>×</button
 														>
 													</td>
 												</tr>
@@ -2408,7 +2392,7 @@
 										{#each hiddenPrRows as pr}
 											<li>
 												<span>{pr.distance} · {formatDuration(pr.time_s)}</span>
-												<button type="button" class="pr-unhide" onclick={() => unhidePr(pr.key)}>
+												<button type="button" class="pr-unhide" onclick={handsFocusToNext(() => unhidePr(pr.key), '.pr-unhide', '.pr-hide')}>
 													{m('dash.unhide')}
 												</button>
 											</li>
@@ -4266,6 +4250,29 @@
 	.bar-col.empty:hover .bar,
 	.bar-col.empty.inspected .bar {
 		background: var(--color-text-tertiary);
+	}
+	/* A month or year the two-year read cuts is drawn hatched: its height is
+	   part of a period beside whole ones, and the note under the chart says
+	   from which day. */
+	.bar-col.partial .bar {
+		background: repeating-linear-gradient(
+			135deg,
+			var(--color-primary) 0 4px,
+			color-mix(in srgb, var(--color-primary) 35%, transparent) 4px 8px
+		);
+	}
+	.bar-col.partial:hover .bar,
+	.bar-col.partial.inspected .bar {
+		background: repeating-linear-gradient(
+			135deg,
+			var(--color-primary-hover) 0 4px,
+			color-mix(in srgb, var(--color-primary-hover) 35%, transparent) 4px 8px
+		);
+	}
+	.chart-note {
+		margin: var(--space-sm) 0 0;
+		font-size: var(--font-size-section-label);
+		color: var(--color-text-secondary);
 	}
 	.bar-label {
 		font-size: 0.65rem;

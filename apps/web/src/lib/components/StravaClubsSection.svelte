@@ -13,12 +13,12 @@
 		unlinkStravaClub,
 	} from '#lib/integrations/strava.ts';
 	import {
-		STRAVA_CLUB_LINK_ERROR_KEYS,
 		stravaClubLocation,
 		stravaClubSetupHref,
 		type StravaClub,
 		type StravaClubsResult,
 	} from '#lib/integrations/strava_clubs.ts';
+	import { stravaClubLinkErrorText, stravaClubsLoadErrorText } from '#lib/integrations/strava_wait_message.ts';
 
 	interface AdminClub {
 		id: string;
@@ -33,6 +33,7 @@
 	let { adminClubs }: Props = $props();
 
 	let phase = $state<'idle' | 'loading' | 'error' | 'done'>('idle');
+	let loadFailure = $state.raw<StravaClubLinkFailure | null>(null);
 	let result = $state<StravaClubsResult | null>(null);
 	let pickerFor = $state<number | null>(null);
 	let pickedClubId = $state('');
@@ -48,6 +49,7 @@
 			phase = 'done';
 		} catch (e) {
 			console.warn('strava clubs: load failed', e);
+			loadFailure = e instanceof StravaClubLinkFailure ? e : null;
 			phase = 'error';
 		}
 	}
@@ -76,8 +78,8 @@
 			pickerFor = null;
 			showToast(m('stravaClubs.linked', { name: target.name }), 'success');
 		} catch (e) {
-			const reason = e instanceof StravaClubLinkFailure ? e.reason : 'generic';
-			showToast(m(STRAVA_CLUB_LINK_ERROR_KEYS[reason]), 'error');
+			const failure = e instanceof StravaClubLinkFailure ? e : new StravaClubLinkFailure('generic');
+			showToast(stravaClubLinkErrorText(m, failure), 'error');
 		} finally {
 			busy = false;
 		}
@@ -102,7 +104,7 @@
 	<section class="strava-clubs" aria-labelledby="strava-clubs-heading" data-testid="strava-clubs">
 		<h2 id="strava-clubs-heading">{m('stravaClubs.heading')}</h2>
 		<p class="note" role="alert">
-			{m('stravaClubs.loadError')}
+			{stravaClubsLoadErrorText(m, loadFailure)}
 			<button class="btn btn-secondary btn-sm" type="button" onclick={load}>{m('socialClubs.retry')}</button>
 		</p>
 	</section>

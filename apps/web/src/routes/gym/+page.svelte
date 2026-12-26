@@ -32,6 +32,7 @@
 	import GymEditor from '#lib/components/GymEditor.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 
@@ -189,8 +190,8 @@
 				<button
 					type="button"
 					class="btn btn-secondary"
-					onclick={saveDraftAsIs}
-					disabled={draftBusy}
+					onclick={handsFocus(saveDraftAsIs)}
+					aria-disabled={draftBusy}
 					data-testid="gym-draft-save-as-is"
 				>
 					{t('gym.draft.saveAsIs')}
@@ -275,7 +276,7 @@
 				<strong>{t('gym.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{t('gym.routine.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="gym-load-error"] button', '#main-content h1'])}>{t('gym.routine.retry')}</button>
 		</div>
 	{:else if workouts.length === 0}
 		<EmptyState

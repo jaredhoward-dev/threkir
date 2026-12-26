@@ -9,6 +9,7 @@
 	import MapSheet from './MapSheet.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { layerSummary, type MapLayerId, type SheetState } from '#lib/explore/map_browse.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// The one template every browse map uses (issue #1558, owner decision
 	// 2026-12-05, "direction C"; contract in docs/features/explore_map.md):
@@ -95,10 +96,12 @@
 		/// What the search found beyond the map (routes anywhere, places),
 		/// leading the sheet while there is a query.
 		results?: Snippet;
-		onretry?: () => void;
+		/// Returns its reads, so focus moves on once they have landed.
+		onretry?: () => void | Promise<void>;
 		/// The every-layer-off note's button: back to the page's defaults.
 		resetLabel: string;
-		onresetlayers: () => void;
+		/// Returns its navigation, so focus moves on once the layers are back.
+		onresetlayers: () => void | Promise<void>;
 		onlocate: () => void;
 		/// One zoom step: +1 in, -1 out. The buttons are the single-pointer
 		/// way to zoom (WCAG 2.5.7) a mouse or trackpad reader expects.
@@ -107,7 +110,7 @@
 		/// A note from the page (a refused location) shown at the sheet's top.
 		note?: string | null;
 		/// A button beside the note (Try again after a failed read).
-		noteAction?: { label: string; run: () => void } | null;
+		noteAction?: { label: string; run: () => void | Promise<void> } | null;
 		ondismissnote?: () => void;
 		announce: string;
 		/// A visible header stands above the page: see the note at the top.
@@ -121,6 +124,9 @@
 			m('mapBrowse.nothingShown'),
 		),
 	);
+
+	// The count in view, or the sheet itself while a selected item's card is up.
+	const sheetTargets = $derived([`[data-testid="${idPrefix}-peek"]`, `[data-testid="${idPrefix}-sheet"]`]);
 
 	let root: HTMLDivElement | undefined = $state();
 	let height = $state(560);
@@ -210,12 +216,12 @@
 			<div class="note" role="status" data-testid="{idPrefix}-note">
 				<p>{note}</p>
 				{#if noteAction}
-					<button type="button" class="btn btn-secondary btn-sm" onclick={noteAction.run} data-testid="{idPrefix}-note-action">
+					<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(noteAction.run, [`[data-testid="${idPrefix}-note-action"]`, ...sheetTargets])} data-testid="{idPrefix}-note-action">
 						{noteAction.label}
 					</button>
 				{/if}
 				{#if ondismissnote}
-					<button type="button" class="close" aria-label={m('modal.close')} onclick={ondismissnote}>
+					<button type="button" class="close" aria-label={m('modal.close')} onclick={handsFocus(ondismissnote, sheetTargets)}>
 						<span class="material-symbols" aria-hidden="true">close</span>
 					</button>
 				{/if}
@@ -230,13 +236,13 @@
 			<div class="state" data-testid="{idPrefix}-nothing">
 				<h2>{m('mapBrowse.nothingShown')}</h2>
 				<p>{m('mapBrowse.nothingHint')}</p>
-				<button type="button" class="btn btn-primary" onclick={onresetlayers} data-testid="{idPrefix}-reset-layers">{resetLabel}</button>
+				<button type="button" class="btn btn-primary" onclick={handsFocus(onresetlayers, sheetTargets)} data-testid="{idPrefix}-reset-layers">{resetLabel}</button>
 			</div>
 		{:else if sheet === 'error'}
 			<div class="state" role="alert" data-testid="{idPrefix}-error">
 				<p>{m('mapBrowse.loadFailed')}</p>
 				{#if onretry}
-					<button type="button" class="btn btn-secondary" onclick={onretry}>{m('mapBrowse.retry')}</button>
+					<button type="button" class="btn btn-secondary" onclick={handsFocus(onretry, [`[data-testid="${idPrefix}-error"] button`, ...sheetTargets])}>{m('mapBrowse.retry')}</button>
 				{/if}
 			</div>
 		{:else}

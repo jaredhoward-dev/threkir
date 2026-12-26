@@ -4,6 +4,7 @@
 	import { attemptCard } from '#lib/parks/park_course_attempts.ts';
 	import { appealView, type StandingNote } from '#lib/parks/park_course_standing.ts';
 	import type { ParkCourseAttempt } from '#lib/types.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		attempts: ParkCourseAttempt[];
@@ -37,10 +38,29 @@
 	const cards = $derived(
 		attempts.map((a) => ({ id: a.parkCourseId, ...attemptCard(a, getUnit(), currentLocale(), m) })),
 	);
+
+	const AFTER_LEAVING = [
+		'#park-course-standing-heading',
+		'[data-testid="run-park-course-chip"]',
+		'#park-course-attempts-heading',
+		'#main-content h1',
+	];
+
+	let promptEl = $state<HTMLElement | null>(null);
+	let notesEl = $state<HTMLElement | null>(null);
+
+	// Make public ends the prompt only once its confirm has closed and the
+	// save has answered, and a note can go with a reload long after its dialog
+	// handed focus back to it, so neither has a press to wrap.
+	$effect.pre(() => {
+		void boardPrompt;
+		void notes;
+		void handsFocusOnLeave([promptEl, notesEl], AFTER_LEAVING);
+	});
 </script>
 
 {#if boardPrompt && onmakepublic && ondismissprompt}
-	<section class="attempts" aria-labelledby="run-board-prompt-heading" data-testid="run-board-prompt">
+	<section bind:this={promptEl} class="attempts" aria-labelledby="run-board-prompt-heading" data-testid="run-board-prompt">
 		<div class="note">
 			<h3 id="run-board-prompt-heading" class="prompt-title">{m('runDetail.boardPromptTitle')}</h3>
 			<span>{boardPrompt}</span>
@@ -48,7 +68,7 @@
 				<button type="button" class="btn btn-primary btn-sm fix" onclick={onmakepublic} data-testid="run-board-prompt-make-public"
 					>{m('runDetail.makePublic')}</button
 				>
-				<button type="button" class="btn btn-secondary btn-sm fix" onclick={ondismissprompt} data-testid="run-board-prompt-dismiss"
+				<button type="button" class="btn btn-secondary btn-sm fix" onclick={handsFocus(ondismissprompt, AFTER_LEAVING)} data-testid="run-board-prompt-dismiss"
 					>{m('runDetail.boardPromptNotNow')}</button
 				>
 			</div>
@@ -57,7 +77,7 @@
 {/if}
 
 {#if notes.length > 0}
-	<section class="attempts" aria-labelledby="park-course-standing-heading" data-testid="run-park-course-standing">
+	<section bind:this={notesEl} class="attempts" aria-labelledby="park-course-standing-heading" data-testid="run-park-course-standing">
 		<h3 id="park-course-standing-heading">{m('runDetail.parkCourseStanding')}</h3>
 		<ul>
 			{#each notes as n (n.id)}

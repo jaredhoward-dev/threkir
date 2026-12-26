@@ -36,6 +36,7 @@
 	import type { TrainingPlan, PlanStatus } from '#lib/types.ts';
 	import type { Snapshot } from './$types';
 	import { isListStale, listToken } from '#lib/core/list_freshness.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let plans = $state<TrainingPlan[]>([]);
 	let loading = $state(true);
@@ -362,13 +363,13 @@
 		</div>
 		<p class="visually-hidden" role="status">{m('plansPage.loadingPlans')}</p>
 	{:else if loadError}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="plans-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('plansPage.loadError')}</strong>
 				<span class="error-detail">{loadError}</span>
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('plansPage.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="plans-load-error"] button', '[data-testid="plans-summary"]', '#main-content .empty-state-title'])}>{m('plansPage.retry')}</button>
 		</div>
 	{:else if plans.length === 0}
 		<EmptyState
@@ -526,7 +527,7 @@
 				})}
 			>
 				{#snippet actions()}
-					<button class="btn btn-outline" type="button" onclick={() => (statusFilter = 'all')}>
+					<button class="btn btn-outline" type="button" onclick={handsFocus(() => (statusFilter = 'all'), '[data-testid="plans-summary"]')}>
 						{m('plansPage.showAllPlans')}
 					</button>
 				{/snippet}

@@ -19,9 +19,11 @@ const course = {
 const none = { closed: 0, dismissed: 0, reviewed: 0, waiting: 0, ambiguous: 0 };
 const answer = (over: Record<string, unknown> = {}) => ({
 	reopen_enabled: false,
+	close_enabled: false,
 	outcomes: none,
 	changes: [],
 	held: [],
+	would_close: [],
 	...over,
 });
 
@@ -67,9 +69,27 @@ test('an answer that cannot be read throws rather than reading as nothing happen
 		answer({ changes: [{ ...course, action: 'hide', source: 'alert', note: null }] }),
 		answer({ held: [{ ...course, reason: 'because', reopens_on: null }] }),
 		answer({ held: [{ ...course, course_slug: 7, reason: 'end_date', reopens_on: null }] }),
+		answer({ close_enabled: 'no' }),
+		answer({ would_close: undefined }),
+		answer({ would_close: [{ ...course, matched_trail: 4 }] }),
 	]) {
 		assert.throws(() => parseParkAlertActivity(bad), /unreadable/);
 	}
+});
+
+test('a would-be closure is read with its alert, its course and the trail the alert closes', () => {
+	const a = parseParkAlertActivity(
+		answer({ close_enabled: true, would_close: [{ ...course, matched_trail: 'Limberlost Trail' }, { ...course, id: 5 }] }),
+	);
+	assert.equal(a.closeEnabled, true);
+	assert.deepEqual(
+		a.wouldClose.map((r) => [r.id, r.course_slug, r.alert_title, r.url, r.matched_trail]),
+		[
+			[4, 'meadow-loop', 'Fire closure', course.url, 'Limberlost Trail'],
+			[5, 'meadow-loop', 'Fire closure', course.url, null],
+		],
+	);
+	assert.equal(isQuiet(a), false);
 });
 
 test('the counts put what still needs a person first', () => {

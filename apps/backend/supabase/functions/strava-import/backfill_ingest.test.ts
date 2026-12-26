@@ -545,6 +545,8 @@ async function withStrava(
   }
 }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const SPENT_TODAY = { 'X-ReadRateLimit-Limit': '100,1000', 'X-ReadRateLimit-Usage': '4,1000' };
+const untilMidnightUtc = () => Math.ceil((86_400_000 - (Date.now() % 86_400_000)) / 1000);
 
 Deno.test('a throttled track stops the sync, keeps every listed run as owed, and is never complete', async () => {
   // The reported loss: ten tracks in, Strava throttled the rest, and 39 runs
@@ -563,7 +565,7 @@ Deno.test('a throttled track stops the sync, keeps every listed run as owed, and
   await withStrava(
     (url, n) =>
       url.includes('/streams')
-        ? n <= 10 ? reply(streams()) : reply({}, 429)
+        ? n <= 10 ? reply(streams()) : new Response('{}', { status: 429, headers: SPENT_TODAY })
         : reply(Array.from({ length: 49 }, (_, i) => activity({ id: i + 1 }))),
     async (urls) => {
       const r = await backfill(stub.client, 'u1', 'tok', 90);
@@ -572,6 +574,7 @@ Deno.test('a throttled track stops the sync, keeps every listed run as owed, and
       assertEquals(r.complete, false);
       assertEquals(r.resumable, true);
       assertEquals(r.tracks_owed, 39);
+      assert(Math.abs(r.retry_after_s! - untilMidnightUtc()) <= 2, `${r.retry_after_s} s is the time to midnight UTC`);
       assertEquals(urls.filter((u) => u.includes('/streams')).length, 11, 'nothing is asked for after the refusal');
     },
   );
@@ -605,6 +608,25 @@ Deno.test('the next sync fills owed tracks, marked or not, and then completes', 
     ['c', null],
   ]);
   assert((settled[0].p_bests as Record<string, number>).fastest_5k_s > 0, 'with the best inside the track');
+});
+
+Deno.test('a throttle while filling an owed track is reported with its wait', async () => {
+  const owed = [
+    { run_id: 'a', strava_id: '11', activity_type: 'run', started_at: iso(0), marked: true },
+    { run_id: 'b', strava_id: '12', activity_type: 'run', started_at: iso(0), marked: true },
+  ];
+  const stub = dbStub({ rpc: (name) => (name === 'strava_tracks_owed' ? { data: owed, error: null } : undefined) });
+  await withStrava(
+    (url) => url.includes('/streams') ? new Response('{}', { status: 429, headers: SPENT_TODAY }) : reply([]),
+    async (urls) => {
+      const r = await backfill(stub.client, 'u1', 'tok', 90);
+      assertEquals([r.rate_limited, r.complete, r.resumable], [true, false, true]);
+      assertEquals([r.tracks_owed, r.tracks_filled], [2, 0]);
+      assert(Math.abs(r.retry_after_s! - untilMidnightUtc()) <= 2, `${r.retry_after_s} s is the time to midnight UTC`);
+      assertEquals(urls.filter((u) => u.includes('/streams')).length, 1, 'the second track is not asked for');
+    },
+  );
+  assertEquals(stub.rpcs.filter((r) => r.name === 'settle_strava_track'), []);
 });
 
 Deno.test('a track that fails for another reason keeps the sync incomplete', async () => {
@@ -738,6 +760,23 @@ Deno.test('each shoe is looked up once, and a run here without one is linked', a
   );
   const linked = stub.rpcs.filter((r) => r.name === 'link_strava_gear').map((r) => r.args.p_run_id);
   assertEquals(linked, ['run_1', 'run_1', 'run_2', 'old']);
+});
+
+Deno.test('a throttled shoe lookup carries its wait too', async () => {
+  const stub = dbStub({
+    rpc: (name) => name === 'link_strava_gear' ? { data: false, error: null } : undefined,
+  });
+  await withStrava(
+    (url) =>
+      url.includes('/gear/') ? new Response('{}', { status: 429, headers: SPENT_TODAY })
+        : url.includes('/streams') ? reply({}, 404)
+        : reply([activity({ id: 1, gear_id: 'g5' })]),
+    async () => {
+      const r = await backfill(stub.client, 'u1', 'tok', 90, { client: stub.client, callerId: 'u1' });
+      assertEquals(r.rate_limited, true);
+      assert(Math.abs(r.retry_after_s! - untilMidnightUtc()) <= 2, `${r.retry_after_s}`);
+    },
+  );
 });
 
 Deno.test('a run in Recently deleted is counted as skipped, and the sync still finishes', async () => {

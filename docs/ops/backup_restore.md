@@ -111,10 +111,20 @@ archive does not carry them.
 The phone's Import > CSV reads the download's `runs.csv` as well as "A list of
 my runs": each run comes in as a summary (start, distance, time, source,
 activity, title, climb, average heart rate, did-not-finish, route, its external
-id and the whole `metadata` cell) with no map; the best-effort times, audience
-settings, finish time and event or race links in the file are not read, and a
-run the account already holds is skipped by its id, its external id, or its
-start, length and time. Pinned by
+id, its event and race links, and the whole `metadata` cell) with no map; the
+best-effort times, audience settings and finish time in the file are not read,
+and a run the account already holds is skipped by its id, its external id, or
+its start, length and time. A run in Recently deleted is left there and counted.
+Like a restore, it drops the link to an event the account cannot see and to a
+race that is gone, never the run. No run is saved under the file's own id: signed
+in it takes the id a backup of the same account would give it, so importing the
+CSV and later restoring the backup lands on one run and adds the map. Such a copy
+only gains the map, heart rate, route and race links it lacks: an edit made to it
+is kept, and a copy in Recently deleted stays there and is counted. When Recently
+deleted cannot be read, the restore stops before it writes anything. A run keeps
+its route only when the account holds that route or the file brings it. A CSV read
+signed out takes that id when an account first uploads it
+([decisions § 3378](../architecture/decisions.md)). Pinned by
 `apps/mobile_android/test/csv_everything_export_import_test.dart`
 ([decisions § 3240](../architecture/decisions.md)).
 

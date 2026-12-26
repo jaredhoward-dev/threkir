@@ -269,20 +269,13 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
         items: _itemsToInput(stored.items),
       );
 
-  // There is no edit path (build / save / delete only), so a template never
-  // reaches pendingUpdate — but the base class requires the hook. Recreate to
-  // stay correct if a future edit path ever flips the state.
+  /// Nothing edits a saved template on the phone, so only an entry left on disk
+  /// gets here. It is written over the row it names, never deleted first: a
+  /// create that then failed would leave the account without the template
+  /// (decisions § 3377).
   @override
-  Future<void> pushUpdate(ApiClient api, StoredMealTemplate stored) async {
-    await api.deleteMealTemplate(stored.id);
-    await api.createMealTemplate(
-      id: stored.id,
-      name: stored.name,
-      mealSlot: stored.mealSlot,
-      lastModifiedAt: stored.lastModifiedAt,
-      items: _itemsToInput(stored.items),
-    );
-  }
+  Future<void> pushUpdate(ApiClient api, StoredMealTemplate stored) =>
+      pushCreate(api, stored);
 
   @override
   Future<void> pushDelete(ApiClient api, StoredMealTemplate stored) =>

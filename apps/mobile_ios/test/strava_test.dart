@@ -142,6 +142,14 @@ void main() {
       expect(cb.isSuccess, isFalse);
     });
 
+    test('a callback with a broken escape is refused, not thrown', () {
+      final cb = parseStravaCallback(
+        'threkir://strava-callback?code=%E0%A4&state=s',
+      );
+      expect(cb.error, 'invalid_url');
+      expect(cb.isSuccess, isFalse);
+    });
+
     test('exposes the constants the AndroidManifest + Strava console pin', () {
       expect(kStravaCallbackScheme, 'threkir');
       expect(kStravaCallbackUri, 'threkir://strava-callback');

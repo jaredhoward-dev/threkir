@@ -23,6 +23,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import type { Route, TrackPoint } from '#lib/types.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let { data } = $props();
 
@@ -110,7 +111,7 @@
 				<h1>{m('routeDetail.loadFailedTitle')}</h1>
 				<p class="notfound-sub">{m('routeDetail.loadFailedBody')}</p>
 				<div class="notfound-actions">
-					<button type="button" class="btn btn-primary" onclick={() => void load()}>
+					<button type="button" class="btn btn-primary" onclick={handsFocus(load, ['[data-testid="share-route-load-error"] button', 'h1'])}>
 						{m('routeDetail.retry')}
 					</button>
 				</div>

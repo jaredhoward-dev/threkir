@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
 	import { onMount } from 'svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
@@ -226,7 +227,7 @@
 						<input type="number" inputmode="numeric" min="0" bind:value={pastePlace} data-testid="match-place" />
 					</label>
 					<div class="match-actions">
-						<button type="button" class="btn btn-outline btn-sm" onclick={dismiss}>{m('races.cancel')}</button>
+						<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(dismiss)}>{m('races.cancel')}</button>
 						<button
 							type="submit"
 							class="btn btn-primary btn-sm"
@@ -251,7 +252,7 @@
 					<p class="match-hint">{m(matchSpec.hintKey)}</p>
 				{/if}
 				<div class="match-actions">
-					<button type="button" class="btn btn-outline btn-sm" onclick={dismiss} data-testid="match-dismiss">
+					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(dismiss)} data-testid="match-dismiss">
 						{m('races.matchDismiss')}
 					</button>
 					<button

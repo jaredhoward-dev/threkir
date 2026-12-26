@@ -101,7 +101,8 @@ class _Player {
   Future<void> open(
       {double scale = 1,
       List<SessionPlanItemRow>? items,
-      bool wait = false}) async {
+      bool wait = false,
+      Locale locale = const Locale('en')}) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(_tts, (call) async {
       if (call.method == 'speak') {
@@ -124,6 +125,7 @@ class _Player {
       messenger.setMockMethodCallHandler(_haptics, null);
     });
     await tester.pumpWidget(MaterialApp(
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
@@ -135,7 +137,8 @@ class _Player {
           api: _Api(items, wait), gymStore: gym, planId: 'p1'),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start session'));
+    await tester
+        .tap(find.text(lookupAppLocalizations(locale).sessionRunStart));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
@@ -216,7 +219,7 @@ List<String> _curlUpLines(String? cue) => [
       '3',
       '2',
       '1',
-      'Rest. 5 seconds. Next: Curl-up',
+      'Rest. 5 seconds. Next: Curl-up. Repeat 2 of 2',
       '3',
       '2',
       '1',
@@ -371,6 +374,54 @@ void main() {
     await player.open(items: _curlUp(null));
     expect(await player.phases(_curlUpSeconds), _curlUpPhases);
     expect(player.spoken, _curlUpLines(null));
+  });
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('$locale: a rest between repeats says the one coming',
+        (tester) async {
+      final l10n = lookupAppLocalizations(locale);
+      final player = _Player(tester, gym);
+      await player.open(items: _curlUp(null), locale: locale);
+      await player.seconds(_curlUpSeconds);
+      final rests =
+          player.spoken.where((s) => s.startsWith(l10n.sessionRest)).toList();
+      expect(rests, hasLength(1));
+      expect(rests.single, contains(l10n.sessionRunNext('Curl-up')));
+      expect(rests.single, endsWith(l10n.sessionRunRepeat(2, 2)));
+    });
+  }
+
+  testWidgets('voice off: a screen reader hears each phase with its repeat',
+      (tester) async {
+    await prefs.setAudioCues(false);
+    final player = _Player(tester, gym);
+    await player.open(items: _curlUp(null));
+    await player.seconds(_curlUpSeconds);
+    expect(tester.takeAnnouncements().map((a) => a.message), [
+      'Get ready, Repeat 1 of 2',
+      'Hold, Repeat 1 of 2',
+      'Rest, Then Repeat 2 of 2',
+      'Hold, Repeat 2 of 2',
+    ]);
+  });
+
+  testWidgets('voice off: a movement done once is announced on its countdowns',
+      (tester) async {
+    await prefs.setAudioCues(false);
+    final player = _Player(tester, gym);
+    await player.open();
+    await player.seconds(_planSeconds - 1);
+    expect(tester.takeAnnouncements().map((a) => a.message),
+        ['Get ready', 'Switch sides', 'Get ready']);
+  });
+
+  testWidgets('voice on: the screen reader is left out, not talked over',
+      (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: _curlUp(null));
+    await player.seconds(_curlUpSeconds);
+    expect(tester.takeAnnouncements(), isEmpty);
+    expect(player.spoken, contains('Hold. Repeat 2 of 2. 5 seconds'));
   });
 
   testWidgets('a cue that names times and sides changes neither', (tester) async {

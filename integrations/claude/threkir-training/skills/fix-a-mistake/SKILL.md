@@ -32,8 +32,8 @@ If you cannot find it, say so and ask. Do not fix something that only looks like
 
 | What is wrong | Use | Done at once? |
 |---|---|---|
-| A gym workout a connected app logged | `undo_gym_workout` with its `workout_id`, then log it again correctly with a new `request_id` if they want | Yes |
-| A gym workout the runner logged, edited or shared | `request_gym_workout_edit` to correct it, `request_gym_workout_delete` to remove it | No, it waits |
+| A gym workout you logged, not edited, shared or restored since | `undo_gym_workout` with its `workout_id`, then log it again correctly with a new `request_id` if they want | Yes |
+| Any other gym workout | `request_gym_workout_edit` to correct it, `request_gym_workout_delete` to remove it | No, it waits |
 | A gym routine | `request_gym_routine_edit` to change its title, notes or exercises, `request_gym_routine_delete` to remove it, if those tools are offered; otherwise they change it in Threkir | No, it waits |
 | A finished follow-along session | `request_session_edit` for its title, notes, start or length, `request_session_delete` to remove it, if those tools are offered; otherwise they change it in Threkir. Its steps cannot be changed: it can be deleted and logged again | No, it waits |
 | A food entry a connected app logged (`logged_by_connected_app`) | `update_food_entry` for a wrong amount, name, meal or time; `delete_food_entry` for a duplicate or a food not eaten | Yes |
@@ -44,7 +44,8 @@ If you cannot find it, say so and ask. Do not fix something that only looks like
 | A plan change saved with `save_plan_change` | `undo_plan_change` with its `change_id` | Yes |
 | A planned workout ticked by mistake | `mark_planned_workout` with `done` false | Yes |
 | A run's title, notes, activity type or did-not-finish | `request_run_edit` with its `run_id` | No, it waits |
-| A run logged by mistake, or a duplicate | `request_run_delete` with its `run_id`, if that tool is offered; otherwise they delete it in Threkir | No, it waits |
+| A run you logged with `log_manual_run`, not changed or restored since | `undo_manual_run` with its `run_id`, if that tool is offered, then log it again correctly with a new `request_id` if they want | Yes |
+| Any other run logged by mistake, or a duplicate | `request_run_delete` with its `run_id`, if that tool is offered; otherwise they delete it in Threkir | No, it waits |
 | A wrong distance, time or start on a run that was typed in (`entry` is `by_hand`) | `request_run_edit` with its `run_id` | No, it waits |
 | A wrong distance, time or start on a recorded or imported run | Nothing here: a recorded run's figures come from its track | |
 
@@ -57,7 +58,8 @@ Some details that matter:
 - `request_water_total`: tell the runner the old total and the new one. To add a drink, use `add_water` instead.
 - `mark_planned_workout`: taking the tick from a workout done with a recorded run unlinks that run. It is refused until `confirmed` is true, which you send only after telling the runner that and getting a clear yes.
 - `undo_plan_change` is refused when one of those workouts was done or changed again since. Then offer a new change with `draft_plan_change`.
-- `list_gym_workouts` does not say who logged a workout. If you logged it in this conversation, or the runner says a connected app did, try `undo_gym_workout`. It is refused for a workout the runner logged, edited or shared: that one needs `request_gym_workout_edit` or `request_gym_workout_delete`, and you say that it waits.
+- `undo_gym_workout`: only for a workout you logged yourself. `logged_by_connected_app` false in `list_gym_workouts` means the runner logged it, so do not try; true means you or another connected app did. It is refused for another app's workout, and for one the runner edited, shared or restored from Recently deleted: that one needs `request_gym_workout_edit` or `request_gym_workout_delete`, and you say that it waits.
+- `undo_manual_run`: only for a run you logged yourself. `list_recent_runs` does not say who logged a run, so use it when you logged the run in this conversation or the runner says you did. It is refused for any other run, and for one that was changed or restored from Recently deleted since, or has photos, comments, kudos, a share or a race result: that one needs `request_run_edit` or `request_run_delete`, and you say that it waits.
 - Never log a second entry to cancel a wrong one out, and never log a "correction".
 - Titles and notes that mention heart rate are held back (`title_withheld`, `notes_withheld`). Tell the runner you cannot see what you would replace.
 
@@ -71,7 +73,7 @@ Say what will change, from what to what, and get a yes before each call. One mis
 
 After a fix done at once, say it is done, and pass on what the reply says:
 
-- `undo_gym_workout` and `delete_food_entry` return `restorable_until`. When it holds a time, the runner can restore the item under Recently deleted in Threkir until then. When it is null, it is gone for good. You cannot know which before the call, so do not promise beforehand that it can be restored, and you cannot restore it yourself.
+- `undo_gym_workout`, `undo_manual_run` and `delete_food_entry` return `restorable_until`. When it holds a time, the runner can restore the item under Recently deleted in Threkir until then. When it is null, it is gone for good. You cannot know which before the call, so do not promise beforehand that it can be restored, and you cannot restore it yourself.
 - `update_food_entry` and `delete_food_entry` return `undo`, the arguments that put the entry back. Keep them in case the runner changes their mind.
 
 After a `request_` call, read `status`:
@@ -87,7 +89,7 @@ After a `request_` call, read `status`:
 
 ## When it cannot be done from here
 
-Threkir can switch each of these tools off for connected apps, and the runner chooses in Threkir how much a connected app may change. If a tool is not offered, or a call is refused, say so in one sentence and tell the runner they can make the change themselves in the Threkir app. Apart from the gym workout case above, do not try another tool to get round a refusal.
+Threkir can switch each of these tools off for connected apps, and the runner chooses in Threkir how much a connected app may change. If a tool is not offered, or a call is refused, say so in one sentence and tell the runner they can make the change themselves in the Threkir app. Apart from the gym workout and run cases above, do not try another tool to get round a refusal.
 
 Food and water need health data consent turned on in Threkir. If a call says so, pass that on.
 

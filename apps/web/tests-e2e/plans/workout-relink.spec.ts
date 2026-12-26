@@ -384,6 +384,7 @@ test.describe('Workout re-link picker', () => {
 			await expect(modal.locator(`button.relink-run[data-run-id="${runA}"]`)).toBeVisible({
 				timeout: 10_000
 			});
+			await expect(modal.locator('button.relink-run').first()).toBeFocused();
 			await expect(modal.getByRole('alert')).toHaveCount(0);
 		} finally {
 			await page.unroute('**/rest/v1/runs*');

@@ -4,6 +4,7 @@
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import type { PrefsLoadPhase } from '#lib/settings/prefs_page.svelte.ts';
 	import type { PrefsSaveStatus } from '#lib/settings/prefs_save_queue.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let {
 		heading,
@@ -25,6 +26,15 @@
 		};
 		children: Snippet;
 	} = $props();
+
+	// A reload scrolls back to the row the link named, so focus goes there too.
+	function afterReload(): HTMLElement | null {
+		return (
+			document.querySelector<HTMLElement>('[data-testid="prefs-load-retry"]') ??
+			document.getElementById(location.hash.slice(1)) ??
+			document.querySelector<HTMLElement>('.prefs-page h1')
+		);
+	}
 </script>
 
 <div class="page prefs-page">
@@ -62,7 +72,7 @@
 				<strong>{m('prefs.loadFailed')}</strong>
 				<span class="load-error-detail">{page.error}</span>
 			</div>
-			<button class="btn btn-outline" type="button" onclick={() => void page.reload()} data-testid="prefs-load-retry">{m('prefs.retry')}</button>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(() => page.reload(), afterReload)} data-testid="prefs-load-retry">{m('prefs.retry')}</button>
 		</div>
 	{:else}
 		{@render children()}

@@ -7,6 +7,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { formatDate, formatRelativeTime } from '#lib/format/time.ts';
 	import { fetchMyOrganiserDisputes, type MyOrganiserDispute } from '#lib/core/data.ts';
@@ -76,13 +77,13 @@
 	{#if loading}
 		<p class="muted" role="status">{m('profile.loadingShort')}</p>
 	{:else if loadError !== null}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="disputes-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('organiserDispute.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('followRequests.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="disputes-load-error"] button', '#main-content h1'])}>{m('followRequests.retry')}</button>
 		</div>
 	{:else if rows.length === 0}
 		<EmptyState

@@ -1854,6 +1854,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.routeDetailShareConfirmTitle),
         content: Text(l10n.routeDetailShareConfirmBody),
         actions: [
