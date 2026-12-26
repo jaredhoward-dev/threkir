@@ -62,6 +62,9 @@
 				<span class="note">{m('settingsIntegrations.stravaResultLeftOutNote')}</span>
 			</li>
 		{/if}
+		{#if result.lostPhotos > 0}
+			<li>{m('settingsIntegrations.stravaResultLostPhotos', { count: result.lostPhotos })}</li>
+		{/if}
 		{#if result.droppedPhotos > 0}
 			<li>{m('settingsIntegrations.stravaZipImportDroppedPhotos', { photos: result.droppedPhotos })}</li>
 		{/if}

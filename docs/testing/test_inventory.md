@@ -3834,7 +3834,7 @@ Decisions § 3238 to § 3243. The Dart files are mirrored byte for byte under `a
 
 Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
 
-### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 29 tests
+### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 31 tests
 
 Three added (25 to 28): an archive whose member names use backslashes imports what the same archive with slashes does; a gzip track cut short is a run without a map, wherever the cut falls; a row with no Activity ID fails alone.
 

@@ -2630,6 +2630,7 @@ export const messages = {
 	"settingsIntegrations.stravaResultFilledPhotos": "{count, plural, one {# foto faltante adicionada} other {# fotos faltantes adicionadas}}",
 	"settingsIntegrations.stravaResultPrivate": "As corridas importadas são privadas. Você pode mudar isso em cada corrida.",
 	"settingsIntegrations.stravaResultViewRuns": "Ver suas corridas",
+	"settingsIntegrations.stravaResultLostPhotos": "{count, plural, one {# foto não foi importada} other {# fotos não foram importadas}}",
 	"settingsIntegrations.stravaZipImportDroppedPhotos": "{photos, plural, one {# foto não importada} other {# fotos não importadas}} (limite de 10 por atividade).",
 	"settingsIntegrations.garminImport": "Importação da Garmin: {imported} novas, {skipped} já presentes.",
 	"settingsIntegrations.garminImportWithFailed": "Importação da Garmin: {imported} novas, {skipped} já presentes, {failed} com falha.",

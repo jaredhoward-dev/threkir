@@ -71,8 +71,9 @@ class Account implements StravaArchiveStore {
 	};
 	attachTrack = async (runId: string) => {
 		this.attached.push(runId);
+		return true;
 	};
-	addPhoto = async () => {};
+	addPhoto = async () => 'added' as const;
 	setPendingPhotos = async () => {};
 	setShoe = async () => {};
 	run = (id: string) => this.saved.find((r) => r.external_id === `strava:${id}`)!;
