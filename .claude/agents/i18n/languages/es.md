@@ -97,6 +97,7 @@ no accent on `solo` or demonstratives; opening `¿` and `¡` always (106 /
 | segment effort | **intento** ("No hay intentos de segmento") | web `segments.*` / `segmentEfforts.*`; phone aligned 2026-11-10 |
 | nutrition | Nutrición | |
 | log (verb) | Registrar | `navLog` |
+| saved meal (a meal kept to log again) | **comida guardada** — « Comidas guardadas », « Nombre de la comida », « Comida guardada. » | settled 2026-12-26 (decisions § 3374), both surfaces; never « plantilla (de comida) » (`cross_platform_terms.test.ts`) |
 | streak | Racha | |
 | goal | Objetivo / Objetivos | settled 2026-12-01 (decisions § 2719), both surfaces: the nutrition goal breakdown (`nutrition.goalBreakdown`, `nutrition.day.goalBreakdown`, mobile `nutritionGoalBreakdown`, `nutritionDayGoalBreakdown`) moved from « Meta {base} + … » to « Objetivo {base} + … », the word every other nutrition string uses |
 | coach | A person who coaches = **entrenador** ("tu entrenador", "Mis entrenadores"). The AI coach = **Entrenador IA**, capitalised, everywhere it is meant, including where English shortens it to "Coach" ("Error del Entrenador IA", "pide de nuevo al Entrenador IA", the Pro tier lines, the email) | settled 2026-11-13 (#1374 round 3.8): never « Coach », « Coach IA », « Coach con IA », « entrenador con IA » or « entrenador de IA » for the AI coach. The guided runs' scripted voice is not the AI: « con voz de entrenador » |

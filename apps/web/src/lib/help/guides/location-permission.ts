@@ -43,7 +43,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'If you skip this, the run records normally while the app is on screen. With the screen off or another app open, Android may stop sending your location: the clock keeps running and nothing already recorded is lost, but distance covered while you were away is not counted. When that happens, a message starting **Tracking paused while you were away** appears as you come back, with a **Settings** button.',
+					text: 'If you skip this, the run records normally while the app is on screen. With the screen off or another app open, Android may stop sending your location: the clock keeps running and nothing already recorded is lost, but distance covered while you were away is not counted. When that happens, a message starting **Distance covered off screen wasn\'t counted, but your time was** appears as you come back, with a **Settings** button.',
 				},
 				{
 					type: 'note',

@@ -39,7 +39,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si te saltas este paso, la carrera se registra con normalidad mientras la app está en pantalla. Con la pantalla apagada o en otra app, Android puede dejar de enviar tu ubicación: el reloj sigue corriendo y no se pierde nada de lo ya registrado, pero la distancia que recorres mientras tanto no se cuenta. Cuando ocurre, al volver aparece un mensaje que empieza por **El seguimiento se pausó mientras no estabas**, con un botón **Ajustes**.',
+					text: 'Si te saltas este paso, la carrera se registra con normalidad mientras la app está en pantalla. Con la pantalla apagada o en otra app, Android puede dejar de enviar tu ubicación: el reloj sigue corriendo y no se pierde nada de lo ya registrado, pero la distancia que recorres mientras tanto no se cuenta. Cuando ocurre, al volver aparece un mensaje que empieza por **La distancia fuera de pantalla no se contó, pero el tiempo sí**, con un botón **Ajustes**.',
 				},
 				{
 					type: 'note',
@@ -146,7 +146,7 @@ export const translation: GuideTranslation = {
 		's1.b1.i0': '74eca884f8eb053b',
 		's1.b1.i1': '7610ed0394f050aa',
 		's1.b1.i2': 'cd926bc8428f270d',
-		's1.b2': 'f2cf69b07c8c645a',
+		's1.b2': 'd1b145047037e00b',
 		's1.b3': 'f535b840cbcf1b61',
 		's1.b4.i0': '4817bd426d21e0e7',
 		's1.b4.i1': 'd35c46ecb6f1579e',

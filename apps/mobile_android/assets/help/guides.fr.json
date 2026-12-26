@@ -3830,7 +3830,7 @@
           },
           {
             "type": "p",
-            "text": "Si vous passez cette étape, la course s'enregistre normalement tant que l'app est à l'écran. Écran éteint ou dans une autre app, Android peut cesser d'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n'est perdu, mais la distance parcourue pendant ce temps n'est pas comptée. Dans ce cas, un message commençant par **Le suivi a été mis en pause pendant votre absence** s'affiche à votre retour, avec un bouton **Réglages**."
+            "text": "Si vous passez cette étape, la course s'enregistre normalement tant que l'app est à l'écran. Écran éteint ou dans une autre app, Android peut cesser d'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n'est perdu, mais la distance parcourue pendant ce temps n'est pas comptée. Dans ce cas, un message commençant par **La distance hors écran n'a pas été comptée, mais le temps, si** s'affiche à votre retour, avec un bouton **Réglages**."
           },
           {
             "type": "note",

@@ -108,6 +108,9 @@ Japanese has **only `other`**. Write `{count, plural, other{{count}件の…}}`
 | gym | ジム; 筋トレ for strength training | |
 | nutrition | 栄養 | |
 | log (verb) | 記録 | `navLog` |
+| saved meal (a meal kept to log again) | **保存した食事** — 「食事名」「食事を保存しました。」「保存したこの食事を削除しますか？」 | settled 2026-12-26 (decisions § 3374), both surfaces; never 「食事テンプレート」 / 「テンプレート」 (`cross_platform_terms.test.ts`) |
+| not on the board (a course time its runner has not added) | **ランキング未掲載** | settled 2026-12-26 (decisions § 3374), both surfaces; never 「ランキング対象外」, which says the time is not eligible |
+| an app whose access was removed (`waiting.*Removed`) | **接続を解除したアプリ** | settled 2026-12-26 (decisions § 3374), both surfaces; never 「連携を解除」, which is for a Strava-type account (`cross_platform_terms.test.ts`) |
 | streak | 連続記録 | |
 | goal | 目標 | |
 | coach | コーチ; AI Coach = **AI コーチ** (`nav.coach`) | "AIコーチ" unspaced in 2 / 9 strings |

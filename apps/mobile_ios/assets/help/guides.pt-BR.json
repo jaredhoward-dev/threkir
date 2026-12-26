@@ -3830,7 +3830,7 @@
           },
           {
             "type": "p",
-            "text": "Se você pular esta etapa, a corrida é gravada normalmente enquanto o app estiver na tela. Com a tela desligada ou em outro app, o Android pode parar de enviar sua localização: o tempo continua correndo e nada do que já foi gravado se perde, mas a distância percorrida nesse período não é contada. Quando isso acontece, ao voltar aparece uma mensagem que começa com **O rastreamento pausou enquanto você esteve fora**, com um botão **Configurações**."
+            "text": "Se você pular esta etapa, a corrida é gravada normalmente enquanto o app estiver na tela. Com a tela desligada ou em outro app, o Android pode parar de enviar sua localização: o tempo continua correndo e nada do que já foi gravado se perde, mas a distância percorrida nesse período não é contada. Quando isso acontece, ao voltar aparece uma mensagem que começa com **A distância fora da tela não contou, mas o tempo sim**, com um botão **Configurações**."
           },
           {
             "type": "note",

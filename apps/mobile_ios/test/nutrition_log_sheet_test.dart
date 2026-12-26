@@ -1387,7 +1387,7 @@ void main() {
 
       await delete();
       expect(find.text('Burrito bowl'), findsOneWidget);
-      expect(said(tester).single, contains('Couldn’t delete the template'));
+      expect(said(tester).single, contains("Couldn't delete the saved meal"));
       fail = false;
       await delete();
       expect(find.text('Burrito bowl'), findsNothing);

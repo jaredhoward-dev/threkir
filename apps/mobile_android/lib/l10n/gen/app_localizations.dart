@@ -4874,7 +4874,7 @@ abstract class AppLocalizations {
   /// Banner shown on returning to a recording run after the app was backgrounded under a foreground-only location grant and no fix arrived while away
   ///
   /// In en, this message translates to:
-  /// **'Tracking paused while you were away — your run kept timing and nothing was lost, but distance covered off screen wasn’t counted. Set Location to \"Allow all the time\" to track in the background.'**
+  /// **'Distance covered off screen wasn\'t counted, but your time was. Set Location to \"Allow all the time\".'**
   String get runBackgroundLocationPaused;
 
   /// Banner shown at run start when location is granted without precision (iOS Precise Location off, or Android approximate only), so GPS fixes are too coarse to track the run
@@ -15309,7 +15309,7 @@ abstract class AppLocalizations {
   /// What A list of my runs is
   ///
   /// In en, this message translates to:
-  /// **'A spreadsheet file, in your units and your local time.'**
+  /// **'A spreadsheet file, in your units and your local time. Importing it brings back each run\'s date, distance, time, title, type and climb, but no maps.'**
   String get dataDownloadListHint;
 
   /// The one button that starts a download
@@ -23783,7 +23783,7 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionWaterSaveFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t save your water. Try again.'**
+  /// **'Couldn\'t save your water. Try again.'**
   String get nutritionWaterSaveFailed;
 
   /// No description provided for @nutritionWaterLoadFailed.
@@ -24455,13 +24455,13 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionSaveAsMealTitle.
   ///
   /// In en, this message translates to:
-  /// **'Save as a meal template'**
+  /// **'Save as a meal'**
   String get nutritionSaveAsMealTitle;
 
   /// No description provided for @nutritionTemplateName.
   ///
   /// In en, this message translates to:
-  /// **'Template name'**
+  /// **'Meal name'**
   String get nutritionTemplateName;
 
   /// No description provided for @nutritionTemplateNamePlaceholder.
@@ -24479,19 +24479,19 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionTemplateSaved.
   ///
   /// In en, this message translates to:
-  /// **'Meal template saved.'**
+  /// **'Meal saved.'**
   String get nutritionTemplateSaved;
 
-  /// Banner when saving a meal template fails
+  /// Banner when saving a meal fails
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t save the template: {error}'**
+  /// **'Couldn\'t save the meal: {error}'**
   String nutritionTemplateSaveFailed(String error);
 
-  /// Banner when deleting a meal template fails
+  /// Banner when deleting a saved meal fails
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t delete the template: {error}'**
+  /// **'Couldn\'t delete the saved meal: {error}'**
   String nutritionTemplateDeleteFailed(String error);
 
   /// Subtitle on a meal-template row: number of items
@@ -24509,10 +24509,10 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionDeleteTemplateTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete this meal template?'**
+  /// **'Delete this saved meal?'**
   String get nutritionDeleteTemplateTitle;
 
-  /// Confirm dialog body before deleting a meal template
+  /// Confirm dialog body before deleting a saved meal
   ///
   /// In en, this message translates to:
   /// **'{name} will be removed. Meals already logged from it stay in your diary.'**

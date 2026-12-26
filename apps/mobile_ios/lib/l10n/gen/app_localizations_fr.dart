@@ -3136,7 +3136,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'Le suivi a été mis en pause pendant votre absence — le chrono a continué et rien n\'a été perdu, mais la distance parcourue hors écran n\'a pas été comptée. Réglez la localisation sur « Toujours autoriser » pour suivre en arrière-plan.';
+      'La distance hors écran n\'a pas été comptée, mais le temps, si. Réglez la localisation sur « Toujours autoriser ».';
 
   @override
   String get runPreciseLocationOff =>
@@ -10188,7 +10188,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Un fichier de tableur, dans vos unités et à votre heure locale.';
+      'Un fichier de tableur, dans vos unités et à votre heure locale. En l\'important, vous retrouvez la date, la distance, le temps, le titre, le type et le dénivelé de chaque course, mais pas les cartes.';
 
   @override
   String get dataDownloadDownload => 'Télécharger';
@@ -16029,10 +16029,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionCancel => 'Annuler';
 
   @override
-  String get nutritionSaveAsMealTitle => 'Enregistrer comme modèle de repas';
+  String get nutritionSaveAsMealTitle => 'Enregistrer comme repas';
 
   @override
-  String get nutritionTemplateName => 'Nom du modèle';
+  String get nutritionTemplateName => 'Nom du repas';
 
   @override
   String get nutritionTemplateNamePlaceholder =>
@@ -16042,16 +16042,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionSaveTemplate => 'Enregistrer le repas';
 
   @override
-  String get nutritionTemplateSaved => 'Modèle de repas enregistré.';
+  String get nutritionTemplateSaved => 'Repas enregistré.';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'Impossible d\'enregistrer le modèle : $error';
+    return 'Impossible d\'enregistrer le repas : $error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'Impossible de supprimer le modèle : $error';
+    return 'Impossible de supprimer le repas enregistré : $error';
   }
 
   @override
@@ -16069,7 +16069,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionDeleteTemplate => 'Supprimer';
 
   @override
-  String get nutritionDeleteTemplateTitle => 'Supprimer ce modèle de repas ?';
+  String get nutritionDeleteTemplateTitle => 'Supprimer ce repas enregistré ?';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {
@@ -18180,7 +18180,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get racesOverallPlace => 'Classement général';
 
   @override
-  String get racesAgeGroupPlace => 'Classement par catégorie';
+  String get racesAgeGroupPlace => 'Classement par catégorie d\'âge';
 
   @override
   String get racesDivisionAwardPlace => 'Classement dans la catégorie primée';
@@ -27827,7 +27827,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get courseClaimNotOnBoard => 'Hors classement';
+  String get courseClaimNotOnBoard => 'Pas au classement';
 
   @override
   String get courseClaimFailed =>

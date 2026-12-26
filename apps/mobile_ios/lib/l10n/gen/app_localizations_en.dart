@@ -3088,7 +3088,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'Tracking paused while you were away — your run kept timing and nothing was lost, but distance covered off screen wasn’t counted. Set Location to \"Allow all the time\" to track in the background.';
+      'Distance covered off screen wasn\'t counted, but your time was. Set Location to \"Allow all the time\".';
 
   @override
   String get runPreciseLocationOff =>
@@ -10043,7 +10043,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'A spreadsheet file, in your units and your local time.';
+      'A spreadsheet file, in your units and your local time. Importing it brings back each run\'s date, distance, time, title, type and climb, but no maps.';
 
   @override
   String get dataDownloadDownload => 'Download';
@@ -15394,7 +15394,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionWaterRemove => 'Remove water';
 
   @override
-  String get nutritionWaterSaveFailed => 'Couldn’t save your water. Try again.';
+  String get nutritionWaterSaveFailed =>
+      'Couldn\'t save your water. Try again.';
 
   @override
   String get nutritionWaterLoadFailed =>
@@ -15814,10 +15815,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionCancel => 'Cancel';
 
   @override
-  String get nutritionSaveAsMealTitle => 'Save as a meal template';
+  String get nutritionSaveAsMealTitle => 'Save as a meal';
 
   @override
-  String get nutritionTemplateName => 'Template name';
+  String get nutritionTemplateName => 'Meal name';
 
   @override
   String get nutritionTemplateNamePlaceholder => 'e.g. Pre-run breakfast';
@@ -15826,16 +15827,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionSaveTemplate => 'Save meal';
 
   @override
-  String get nutritionTemplateSaved => 'Meal template saved.';
+  String get nutritionTemplateSaved => 'Meal saved.';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'Couldn’t save the template: $error';
+    return 'Couldn\'t save the meal: $error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'Couldn’t delete the template: $error';
+    return 'Couldn\'t delete the saved meal: $error';
   }
 
   @override
@@ -15853,7 +15854,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionDeleteTemplate => 'Delete';
 
   @override
-  String get nutritionDeleteTemplateTitle => 'Delete this meal template?';
+  String get nutritionDeleteTemplateTitle => 'Delete this saved meal?';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {

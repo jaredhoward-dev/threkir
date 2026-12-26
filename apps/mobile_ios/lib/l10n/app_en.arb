@@ -3914,7 +3914,7 @@
   "@runNoDistanceSaveTimeOnly": {
     "description": "Button on the no-distance stop dialog that saves the run as a time-only activity"
   },
-  "runBackgroundLocationPaused": "Tracking paused while you were away — your run kept timing and nothing was lost, but distance covered off screen wasn’t counted. Set Location to \"Allow all the time\" to track in the background.",
+  "runBackgroundLocationPaused": "Distance covered off screen wasn't counted, but your time was. Set Location to \"Allow all the time\".",
   "@runBackgroundLocationPaused": {
     "description": "Banner shown on returning to a recording run after the app was backgrounded under a foreground-only location grant and no fix arrived while away"
   },
@@ -13139,7 +13139,7 @@
   "@dataDownloadList": {
     "description": "Choice: a spreadsheet of runs"
   },
-  "dataDownloadListHint": "A spreadsheet file, in your units and your local time.",
+  "dataDownloadListHint": "A spreadsheet file, in your units and your local time. Importing it brings back each run's date, distance, time, title, type and climb, but no maps.",
   "@dataDownloadListHint": {
     "description": "What A list of my runs is"
   },
@@ -19764,7 +19764,7 @@
   "nutritionWater": "Water",
   "nutritionWaterAdd": "Add water",
   "nutritionWaterRemove": "Remove water",
-  "nutritionWaterSaveFailed": "Couldn’t save your water. Try again.",
+  "nutritionWaterSaveFailed": "Couldn't save your water. Try again.",
   "nutritionWaterLoadFailed": "Couldn't load your water for this day.",
   "nutritionNoTargets": "Add your height, weight, age and gender to see calorie + macro targets.",
   "nutritionAddBodyMetrics": "Add body metrics",
@@ -20241,23 +20241,23 @@
   "nutritionPortionGrams": "Portion (g)",
   "nutritionAdd": "Add",
   "nutritionCancel": "Cancel",
-  "nutritionSaveAsMealTitle": "Save as a meal template",
-  "nutritionTemplateName": "Template name",
+  "nutritionSaveAsMealTitle": "Save as a meal",
+  "nutritionTemplateName": "Meal name",
   "nutritionTemplateNamePlaceholder": "e.g. Pre-run breakfast",
   "nutritionSaveTemplate": "Save meal",
-  "nutritionTemplateSaved": "Meal template saved.",
-  "nutritionTemplateSaveFailed": "Couldn’t save the template: {error}",
+  "nutritionTemplateSaved": "Meal saved.",
+  "nutritionTemplateSaveFailed": "Couldn't save the meal: {error}",
   "@nutritionTemplateSaveFailed": {
-    "description": "Banner when saving a meal template fails",
+    "description": "Banner when saving a meal fails",
     "placeholders": {
       "error": {
         "type": "String"
       }
     }
   },
-  "nutritionTemplateDeleteFailed": "Couldn’t delete the template: {error}",
+  "nutritionTemplateDeleteFailed": "Couldn't delete the saved meal: {error}",
   "@nutritionTemplateDeleteFailed": {
-    "description": "Banner when deleting a meal template fails",
+    "description": "Banner when deleting a saved meal fails",
     "placeholders": {
       "error": {
         "type": "String"
@@ -20274,10 +20274,10 @@
     }
   },
   "nutritionDeleteTemplate": "Delete",
-  "nutritionDeleteTemplateTitle": "Delete this meal template?",
+  "nutritionDeleteTemplateTitle": "Delete this saved meal?",
   "nutritionDeleteTemplateMessage": "{name} will be removed. Meals already logged from it stay in your diary.",
   "@nutritionDeleteTemplateMessage": {
-    "description": "Confirm dialog body before deleting a meal template",
+    "description": "Confirm dialog body before deleting a saved meal",
     "placeholders": {
       "name": {
         "type": "String"

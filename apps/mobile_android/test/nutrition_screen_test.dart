@@ -1637,7 +1637,7 @@ void _usualFoodTests() {
 
 void _savedFoodTests() {
   for (final (label, confirm, banner, subdir) in const [
-    ('Save as a meal', 'Save meal', 'Meal template saved.', 'meal_templates'),
+    ('Save as a meal', 'Save meal', 'Meal saved.', 'meal_templates'),
     ('Save as a recipe', 'Save recipe', 'Recipe saved.', 'recipes'),
   ]) {
     // The pre-existing bug the disk check pins (followups, 2026-08-18):
@@ -2305,7 +2305,7 @@ class _WaterApi extends _SlowFoodApi {
 void _serverWaterTests() {
   final waiting = find.byKey(const Key('nutritionWaterWaiting'));
   final failed = find.byKey(const Key('nutritionWaterLoadFailed'));
-  const banner = "Couldn’t save your water. Try again.";
+  const banner = "Couldn't save your water. Try again.";
 
   Future<void> showsWater(WidgetTester tester, String litres) => pumpUntil(
       tester, () => tester.any(find.text('$litres / 2 L')),
