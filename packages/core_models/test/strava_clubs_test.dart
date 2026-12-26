@@ -125,6 +125,11 @@ void main() {
         StravaClubLinkError.rateLimited);
   });
 
+  test('our own hourly limit is told apart from a Strava throttle', () {
+    expect(stravaClubLinkError('rate_limit_exceeded'),
+        StravaClubLinkError.tooManyRequests);
+  });
+
   test('unset server credentials are named, not read as a refused link', () {
     expect(stravaClubLinkError('strava_not_configured'),
         StravaClubLinkError.notConfigured);

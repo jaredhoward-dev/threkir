@@ -114,6 +114,10 @@ test('Strava being down or busy is told apart from a refused link', () => {
 	assert.equal(stravaClubLinkError('strava_rate_limited'), 'rate_limited');
 });
 
+test('our own hourly limit is told apart from a Strava throttle', () => {
+	assert.equal(stravaClubLinkError('rate_limit_exceeded'), 'too_many_requests');
+});
+
 test('unset server credentials are named, not read as a refused link', () => {
 	assert.equal(stravaClubLinkError('strava_not_configured'), 'not_configured');
 	assert.equal(

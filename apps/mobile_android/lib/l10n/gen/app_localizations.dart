@@ -33616,6 +33616,12 @@ abstract class AppLocalizations {
   /// **'Strava is limiting requests right now. Try again in {wait}.'**
   String stravaClubsErrRateLimited(String wait);
 
+  /// Clubs list not shown, or link not made: this runner asked Threkir too often in the last hour. Strava is not the cause, so it is not named
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries in a short time. Try again in {wait}.'**
+  String stravaClubsErrTooManyRequests(String wait);
+
   /// Link failed for another reason
   ///
   /// In en, this message translates to:

@@ -30,6 +30,9 @@ String stravaClubLinkErrorMessage(
       return l10n.integrationsStravaErrUnavailable;
     case StravaClubLinkError.rateLimited:
       return l10n.stravaClubsErrRateLimited(stravaWaitText(l10n, retryAfterS));
+    case StravaClubLinkError.tooManyRequests:
+      return l10n
+          .stravaClubsErrTooManyRequests(stravaWaitText(l10n, retryAfterS));
     case StravaClubLinkError.generic:
       return l10n.stravaClubsErrGeneric;
   }

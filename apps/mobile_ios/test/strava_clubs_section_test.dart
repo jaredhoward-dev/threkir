@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/clubs_screen.dart';
 import '../lib/social_service.dart';
+import '../lib/strava_wait_message.dart';
 import '../lib/training_service.dart';
 import '../lib/widgets/strava_clubs_section.dart';
 import '../lib/widgets/undo_bar.dart';
@@ -589,6 +590,37 @@ void main() {
     expect(find.text(l.stravaClubsLoadError), findsOneWidget);
     expect(find.text(l.stravaClubsErrRateLimited('about 8 minutes')),
         findsNothing);
+  });
+
+  testWidgets('a list our own limiter refused names the wait, not Strava',
+      (tester) async {
+    final l = await _l10n();
+    final api = _FakeApi(const StravaClubLinkFailure(
+        StravaClubLinkError.tooManyRequests,
+        retryAfterS: 450));
+    await _pump(tester, api);
+
+    expect(
+        find.text(
+            'Too many tries in a short time. Try again in about 8 minutes.'),
+        findsOneWidget);
+    expect(find.text(l.stravaClubsLoadError), findsNothing);
+    expect(find.text(l.errorStateRetry), findsOneWidget);
+  });
+
+  test('our own limit names the wait and never Strava, in every locale', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = lookupAppLocalizations(locale);
+      for (final s in [450, null]) {
+        final line = stravaClubsLoadErrorMessage(
+            l,
+            StravaClubLinkFailure(StravaClubLinkError.tooManyRequests,
+                retryAfterS: s));
+        expect(line, contains(stravaWaitText(l, s)), reason: '$locale');
+        expect(line.toLowerCase(), isNot(contains('strava')),
+            reason: '$locale');
+      }
+    }
   });
 
   testWidgets('a dead grant asks the runner to reconnect', (tester) async {

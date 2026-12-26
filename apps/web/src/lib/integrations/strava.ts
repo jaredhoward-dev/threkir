@@ -163,7 +163,8 @@ async function stravaClubsRefusal(fnError: unknown): Promise<StravaClubLinkFailu
 	const body = await edgeFunctionErrorBody(fnError);
 	return new StravaClubLinkFailure(
 		stravaClubLinkError(typeof body?.error === 'string' ? body.error : null),
-		stravaRetryAfterS(body?.retry_after_s),
+		// Strava's throttle sends the first; our own limiter sends the second.
+		stravaRetryAfterS(body?.retry_after_s ?? body?.retry_after_seconds),
 	);
 }
 

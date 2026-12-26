@@ -21745,6 +21745,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return 'Demasiadas tentativas em pouco tempo. Tente novamente dentro de $wait.';
+  }
+
+  @override
   String get stravaClubsErrGeneric =>
       'Não foi possível associar o clube. Tente novamente.';
 
@@ -50525,6 +50530,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String stravaClubsErrRateLimited(String wait) {
     return 'O Strava está limitando as solicitações agora. Tente de novo daqui a $wait.';
+  }
+
+  @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return 'Muitas tentativas em pouco tempo. Tente de novo daqui a $wait.';
   }
 
   @override

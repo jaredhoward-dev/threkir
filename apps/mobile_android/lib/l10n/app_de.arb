@@ -5838,6 +5838,7 @@
   "stravaClubsErrNotClubAdmin": "Nur Inhaber oder Admins des Threkir-Clubs können ihn verknüpfen.",
   "stravaClubsErrReconnect": "Verbinde Strava in den Einstellungen neu und versuche es dann erneut.",
   "stravaClubsErrRateLimited": "Strava begrenzt gerade die Anfragen. Versuche es in {wait} noch einmal.",
+  "stravaClubsErrTooManyRequests": "Zu viele Versuche in kurzer Zeit. Versuche es in {wait} noch einmal.",
   "stravaClubsErrGeneric": "Der Club konnte nicht verknüpft werden. Versuche es erneut.",
   "stravaClubsErrUnlink": "Die Verknüpfung konnte nicht gelöst werden. Versuche es erneut.",
   "seasonPlanTitle": "Saison planen",

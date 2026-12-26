@@ -215,6 +215,25 @@ test.describe('Your Strava clubs — configured build', () => {
 		await expect(section.getByTestId('strava-club-row')).toHaveCount(1);
 	});
 
+	test('a list our own limiter refused names the wait and does not blame Strava', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/functions/v1/strava-clubs', async (route) => {
+			await route.fulfill({
+				status: 429,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					error: 'rate_limit_exceeded',
+					bucket: 'strava-clubs:list',
+					retry_after_seconds: 450,
+				}),
+			});
+		});
+
+		const section = await openMyClubs(page);
+		await expect(section.getByRole('alert')).toContainText(
+			'Too many tries in a short time. Try again in about 8 minutes.',
+		);
+	});
+
 	test('unlinking is undoable, and commits through the RPC once the offer closes', async ({ page, mockRoute }) => {
 		const admin = getAdminClient();
 		const readLink = async () => {

@@ -20158,6 +20158,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return '短時間に試した回数が多すぎます。$wait後にもう一度お試しください。';
+  }
+
+  @override
   String get stravaClubsErrGeneric => 'クラブをリンクできませんでした。もう一度お試しください。';
 
   @override

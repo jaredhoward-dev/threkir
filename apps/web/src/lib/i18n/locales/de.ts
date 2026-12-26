@@ -5083,6 +5083,7 @@ export const messages = {
 	"stravaClubs.errNotClubAdmin": "Nur Inhaber oder Admins des Threkir-Clubs können ihn verknüpfen.",
 	"stravaClubs.errReconnect": "Verbinde Strava in den Einstellungen neu und versuche es dann erneut.",
 	"stravaClubs.errRateLimited": "Strava begrenzt gerade die Anfragen. Versuche es in {wait} noch einmal.",
+	"stravaClubs.errTooManyRequests": "Zu viele Versuche in kurzer Zeit. Versuche es in {wait} noch einmal.",
 	"stravaClubs.errGeneric": "Der Club konnte nicht verknüpft werden. Versuche es erneut.",
 	"stravaClubs.errUnlink": "Die Verknüpfung konnte nicht gelöst werden. Versuche es erneut.",
 	"socialFeed.activityTypeGroup": "Aktivitätstyp",

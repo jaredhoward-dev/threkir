@@ -21720,6 +21720,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return 'Zu viele Versuche in kurzer Zeit. Versuche es in $wait noch einmal.';
+  }
+
+  @override
   String get stravaClubsErrGeneric =>
       'Der Club konnte nicht verknüpft werden. Versuche es erneut.';
 

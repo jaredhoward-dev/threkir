@@ -27512,6 +27512,15 @@
       }
     }
   },
+  "stravaClubsErrTooManyRequests": "Too many tries in a short time. Try again in {wait}.",
+  "@stravaClubsErrTooManyRequests": {
+    "description": "Clubs list not shown, or link not made: this runner asked Threkir too often in the last hour. Strava is not the cause, so it is not named",
+    "placeholders": {
+      "wait": {
+        "type": "String"
+      }
+    }
+  },
   "stravaClubsErrGeneric": "Couldn't link the club. Try again.",
   "@stravaClubsErrGeneric": {
     "description": "Link failed for another reason"

@@ -5078,6 +5078,7 @@ export const messages = {
 	"stravaClubs.errNotClubAdmin": "リンクできるのは、Threkir クラブのオーナーか管理者だけです。",
 	"stravaClubs.errReconnect": "設定で Strava を再連携してから、もう一度お試しください。",
 	"stravaClubs.errRateLimited": "現在 Strava がリクエストを制限しています。{wait}後にもう一度お試しください。",
+	"stravaClubs.errTooManyRequests": "短時間に試した回数が多すぎます。{wait}後にもう一度お試しください。",
 	"stravaClubs.errGeneric": "クラブをリンクできませんでした。もう一度お試しください。",
 	"stravaClubs.errUnlink": "リンクを解除できませんでした。もう一度お試しください。",
 	"socialFeed.activityTypeGroup": "アクティビティの種類",

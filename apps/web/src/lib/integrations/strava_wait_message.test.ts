@@ -53,6 +53,20 @@ test('every locale carries the figure into all three throttle sentences', async 
 	}
 });
 
+test('our own limit names the wait and never Strava, in every locale', async () => {
+	const ours = (retryAfterS: number | null) => ({ reason: 'too_many_requests', retryAfterS }) as const;
+	const en = await translator('en');
+	assert.equal(stravaClubsLoadErrorText(en, ours(450)), 'Too many tries in a short time. Try again in about 8 minutes.');
+	for (const locale of SUPPORTED_LOCALES) {
+		const m = await translator(locale);
+		for (const s of [450, null]) {
+			const line = stravaClubsLoadErrorText(m, ours(s));
+			assert.ok(line.includes(stravaWaitText(m, s)), `${locale}: ${line}`);
+			assert.doesNotMatch(line, /strava|[{}]/i, `${locale}: ${line}`);
+		}
+	}
+});
+
 test('a refusal that is not a throttle reads as it always did', async () => {
 	const m = await translator('en');
 	assert.equal(
