@@ -217,7 +217,6 @@
 		};
 	});
 
-	let pointToolbar = $state<HTMLDivElement>();
 	let addPointButton = $state<HTMLButtonElement>();
 
 	// Taking the last point away disables Undo and Clear and removes the
@@ -225,10 +224,11 @@
 	async function focusAddPointAfter(control: Element | null) {
 		await tick();
 		if (!lostItsFocus(control, document.body)) return;
-		(addPointButton?.disabled ? pointToolbar : addPointButton)?.focus();
+		addPointButton?.focus();
 	}
 
 	function handleUndo() {
+		if (builderBusy) return;
 		const pressed = document.activeElement;
 		builder?.undoWaypoint();
 		routed = false;
@@ -265,6 +265,7 @@
 	}
 
 	function handleAddAtCentre() {
+		if (builderBusy) return;
 		const centre = builder?.getMapCenter();
 		if (!centre) return;
 		builder.addWaypoint({ lng: centre.lng, lat: centre.lat });
@@ -595,6 +596,7 @@
 	let canSave = $derived(routed && routeName.trim().length > 0);
 
 	function handleOutAndBack() {
+		if (builderBusy) return;
 		builder?.outAndBack();
 		routed = false;
 	}
@@ -1044,16 +1046,16 @@
 				{/if}
 			</div>
 
-			<div bind:this={pointToolbar} class="toolbar-group" role="toolbar" tabindex="-1" aria-label={m('routeNew.waypointActions')}>
-				<button bind:this={addPointButton} class="btn btn-ghost btn-sm" disabled={builderBusy} onclick={handleAddAtCentre} title={m('routeNew.addPointAtCentreTitle')}>
+			<div class="toolbar-group" role="toolbar" tabindex="-1" aria-label={m('routeNew.waypointActions')}>
+				<button bind:this={addPointButton} class="btn btn-ghost btn-sm" aria-disabled={builderBusy} onclick={handleAddAtCentre} title={m('routeNew.addPointAtCentreTitle')}>
 					<span class="material-symbols" aria-hidden="true">add_location_alt</span>
 					{m('routeNew.addPointAtCentre')}
 				</button>
-				<button class="btn btn-ghost btn-sm" disabled={waypointCount === 0 || builderBusy} onclick={handleUndo} title={m('routeNew.undoTitle')}>
+				<button class="btn btn-ghost btn-sm" disabled={waypointCount === 0} aria-disabled={builderBusy} onclick={handleUndo} title={m('routeNew.undoTitle')}>
 					<span class="material-symbols">undo</span>
 					{m('routeNew.undo')}
 				</button>
-				<button class="btn btn-ghost btn-sm" disabled={waypointCount < 2 || builderBusy} onclick={handleOutAndBack} title={m('routeNew.outAndBackTitle')}>
+				<button class="btn btn-ghost btn-sm" disabled={waypointCount < 2} aria-disabled={builderBusy} onclick={handleOutAndBack} title={m('routeNew.outAndBackTitle')}>
 					<span class="material-symbols">swap_horiz</span>
 					{m('routeNew.outAndBack')}
 				</button>

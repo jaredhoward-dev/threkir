@@ -87,6 +87,20 @@
 		}
 	}
 
+	let browseList = $state<HTMLElement>();
+	let shownBefore = 0;
+
+	const afterMore = () =>
+		document.querySelector<HTMLElement>('[data-testid="challenges-browse-error"] button') ??
+		browseList?.children[shownBefore]?.querySelector<HTMLElement>('a') ??
+		document.querySelector<HTMLElement>('#challenges-browse-heading');
+
+	async function loadMore() {
+		if (browseLoading) return;
+		shownBefore = browse?.length ?? 0;
+		await loadBrowse(false, activeSearch);
+	}
+
 	$effect(() => {
 		loadMine();
 	});
@@ -243,7 +257,7 @@
 		{:else if browse.length === 0}
 			<EmptyState icon="search" headingLevel={3} title={m('challenges.browseEmpty')} />
 		{:else}
-			<ul class="list">
+			<ul class="list" bind:this={browseList}>
 				{#each browse as c (c.id)}
 					<li class="card-elevated">
 						<a href={`/challenges/${c.id}`}>
@@ -267,8 +281,9 @@
 					<button
 						type="button"
 						class="btn btn-secondary"
-						disabled={browseLoading}
-						onclick={() => loadBrowse(false, activeSearch)}
+						aria-disabled={browseLoading}
+						aria-busy={browseLoading}
+						onclick={handsFocus(loadMore, afterMore)}
 					>
 						{m('challenges.loadMore')}
 					</button>

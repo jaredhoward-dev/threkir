@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -144,7 +145,7 @@
 			{:else if earningsState === 'failed'}
 				<div class="earnings-failed" role="alert">
 					<span>{m('payouts.earningsFailed')}</span>
-					<button class="btn btn-outline btn-sm" onclick={loadEarnings}>
+					<button class="btn btn-outline btn-sm" onclick={handsFocus(loadEarnings, ['.earnings-failed button', `#${settingRowId('payouts.earningsTitle')}`])}>
 						{m('payouts.earningsRetry')}
 					</button>
 				</div>

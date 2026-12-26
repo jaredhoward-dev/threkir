@@ -428,7 +428,7 @@
 						{placeName ? m('collections.nearFromPlace', { place: placeName }) : m('collections.nearFromYou')}
 					{/if}
 				</span>
-				<button type="button" class="btn btn-outline" onclick={clearPlace} data-testid="collections-near-clear">
+				<button type="button" class="btn btn-outline" onclick={handsFocus(clearPlace, '[data-testid="collections-near-locate"]')} data-testid="collections-near-clear">
 					{m('collections.nearClear')}
 				</button>
 			</p>

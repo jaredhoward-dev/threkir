@@ -189,8 +189,17 @@
 		}
 	}
 
+	let feedRows = $state<HTMLElement>();
+	let shownBefore = new Set<string>();
+
+	function firstAddedRow(): HTMLElement | null {
+		const added = rows.findIndex((row) => !shownBefore.has(rowKey(row)));
+		return (feedRows?.children.item(added < 0 ? rows.length - 1 : added) ?? null) as HTMLElement | null;
+	}
+
 	async function loadMore() {
 		if (loadingMore) return;
+		shownBefore = new Set(rows.map(rowKey));
 		if (exhausted) {
 			loadingMore = true;
 			await topUpBadgeAwards();
@@ -359,7 +368,7 @@
 			/>
 		{/if}
 	{:else}
-		<div class="feed">
+		<div class="feed" bind:this={feedRows}>
 			{#each rows as row (rowKey(row))}
 				{#if row.kind === 'highlight'}
 					{@const h = row.highlight}
@@ -486,7 +495,7 @@
 
 		{#if moreToLoad}
 			<div class="load-more">
-				<button class="btn btn-outline" onclick={loadMore} disabled={loadingMore}>
+				<button class="btn btn-outline" onclick={handsFocus(loadMore, firstAddedRow)} aria-disabled={loadingMore} aria-busy={loadingMore}>
 					{loadingMore ? m('shell.loading') : m('socialFeed.loadMore')}
 				</button>
 			</div>

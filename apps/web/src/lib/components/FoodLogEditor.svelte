@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount, tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import AppSearchField from './AppSearchField.svelte';
@@ -415,7 +416,7 @@
 			<div class="results-state empty" data-testid="search-failed">
 				<span class="material-symbols empty-icon" aria-hidden="true">cloud_off</span>
 				<p class="muted">{m('nutrition.searchFailed')}</p>
-				<button type="button" class="btn btn-outline btn-sm" onclick={() => void runSearch()}>
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(runSearch, ['[data-testid="search-failed"] button', '[data-testid="food-results"]', '[data-testid="food-search"]'])}>
 					{m('nutrition.searchRetry')}
 				</button>
 			</div>

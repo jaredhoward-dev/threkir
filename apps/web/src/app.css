@@ -1004,7 +1004,11 @@ img {
 .btn-danger:disabled,
 /* aria-disabled, not disabled: a control that stays put while its request runs
    keeps the focus it was pressed with (decisions § 3355). */
-.btn[aria-disabled='true'] {
+.btn[aria-disabled='true'],
+.btn-primary[aria-disabled='true'],
+.btn-secondary[aria-disabled='true'],
+.btn-outline[aria-disabled='true'],
+.btn-danger[aria-disabled='true'] {
 	opacity: 0.6;
 	cursor: not-allowed;
 }

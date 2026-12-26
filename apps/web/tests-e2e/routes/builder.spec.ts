@@ -303,7 +303,13 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		await expect(pointsValue).toHaveText('2');
 
-		// Cancel keeps the route; the work survives a stray keystroke.
+		// Esc again closes the dialog and keeps the route.
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await expect(pointsValue).toHaveText('2');
+
+		// Cancel keeps it too; the work survives a stray keystroke.
+		await page.keyboard.press('Escape');
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 		await expect(pointsValue).toHaveText('2');
 
@@ -1037,6 +1043,37 @@ test.describe('/routes/new — Route Builder control surface', () => {
 			await expect(rows).toHaveCount(0);
 			await expect(addPoint).toBeFocused();
 		}
+	});
+
+	test('Undo keeps focus while the line re-routes, so a second press works', async ({ page }) => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		let hold = false;
+		await page.route('**/route/v1/**', async (route) => {
+			if (hold) await held;
+			await route.fulfill({ status: 503, body: '{}' });
+		});
+		await page.goto('/routes/new');
+		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 10_000 });
+		await waitForRouteBuilder(page);
+		await addWaypointsNearMapCenter(page, [
+			{ dLat: 0, dLng: 0 },
+			{ dLat: -0.01, dLng: 0.01 },
+			{ dLat: -0.02, dLng: 0.03 },
+			{ dLat: -0.04, dLng: 0.01 }
+		]);
+		const undo = page.locator('.toolbar-group .btn', { hasText: 'Undo' });
+		const rows = page.getByTestId('waypoint-list').locator('.waypoint-item');
+		await expect(rows).toHaveCount(4);
+		await expect(undo).toBeEnabled();
+		hold = true;
+		await undo.press('Enter');
+		await expect(rows).toHaveCount(3);
+		await expect(undo).toBeFocused();
+		release();
+		await expect(undo).toBeEnabled();
+		await page.keyboard.press('Enter');
+		await expect(rows).toHaveCount(2);
 	});
 
 	test('Out & back doubles the point-to-point sequence', async ({ page }) => {

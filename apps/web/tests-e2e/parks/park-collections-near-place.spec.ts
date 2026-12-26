@@ -146,6 +146,7 @@ test.describe('park collections: Parks near a place (web)', () => {
 
 		await near.getByTestId('collections-near-clear').click();
 		await expect(near.getByTestId('collections-near-from')).toHaveCount(0);
+		await expect(near.getByTestId('collections-near-locate')).toBeFocused();
 		await expect(near.getByTestId('collections-near-park')).toHaveCount(0);
 	});
 

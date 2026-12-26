@@ -212,7 +212,7 @@
 			</div>
 			<button
 				class="btn btn-outline btn-sm"
-				onclick={handsFocus(load, ['[data-testid="run-photos-retry"]', '[data-testid="run-photos-heading"]', '[data-testid="run-share-meta"]', '#main-content h1'])}
+				onclick={handsFocus(load, ['[data-testid="run-photos-retry"]', '[data-testid="run-photos-heading"]', '#main-content h1'])}
 				data-testid="run-photos-retry"
 			>{m('runs.retry')}</button>
 		</div>

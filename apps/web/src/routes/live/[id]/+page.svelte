@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { BRAND_URLS } from '#lib/assets/brand.ts';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import maplibregl from '#lib/routes/maplibre.ts';
@@ -1481,7 +1482,8 @@
 						<button
 							class="btn btn-primary"
 							onclick={saveExpectedReturn}
-							disabled={savingReturn || !expectedReturnInput}
+							disabled={!expectedReturnInput}
+							aria-disabled={savingReturn}
 							data-testid="expected-return-set"
 						>
 							{m('safety.expectedReturnSave')}
@@ -1489,8 +1491,8 @@
 						{#if expectedReturnIso}
 							<button
 								class="btn btn-outline"
-								onclick={clearExpectedReturn}
-								disabled={savingReturn}
+								onclick={handsFocus(clearExpectedReturn, '[data-testid="expected-return-input"]')}
+								aria-disabled={savingReturn}
 								data-testid="expected-return-clear"
 							>
 								{m('safety.expectedReturnClear')}

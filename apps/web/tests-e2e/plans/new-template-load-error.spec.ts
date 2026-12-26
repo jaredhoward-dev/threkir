@@ -46,5 +46,6 @@ test.describe('/plans/new template picker load failure', () => {
 		await failure.getByRole('button', { name: 'Retry' }).click();
 		await expect(page.getByTestId('template-load-error')).toHaveCount(0, { timeout: 10_000 });
 		await expect(page.locator('.template-picker select')).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator('#template-heading')).toBeFocused();
 	});
 });

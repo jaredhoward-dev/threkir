@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
@@ -35,7 +36,11 @@
 	let checkpoints = $state<EventCheckpoint[]>([]);
 	let crossings = $state<OrganiserCrossing[]>([]);
 	let raceStartIso = $state<string | null>(null);
-	let loading = $state(true);
+	let starting = $state(true);
+	let refreshing = $state(false);
+	let loaded = $state(false);
+	let loadFailed = $state(false);
+	let loadSeq = 0;
 	let denied = $state(false);
 	let busy = $state<string | null>(null);
 
@@ -84,28 +89,41 @@
 	);
 
 	async function load() {
-		loading = true;
-		denied = false;
+		const seq = ++loadSeq;
+		refreshing = true;
 		try {
 			const [ev, cps, session] = await Promise.all([
 				fetchEventById(eventId),
 				fetchEventCheckpoints(eventId),
 				instanceStart ? fetchRaceSession(eventId, instanceStart) : Promise.resolve(null)
 			]);
+			// The organiser RPC throws 42501 for non-organisers.
+			const crossed = await fetchOrganiserCrossings(eventId, instanceStart);
+			if (seq !== loadSeq) return;
 			event = ev;
 			checkpoints = cps;
 			raceStartIso = session?.started_at ?? (instanceStart || null);
-			// The organiser RPC throws 42501 for non-organisers.
-			crossings = await fetchOrganiserCrossings(eventId, instanceStart);
+			crossings = crossed;
+			loaded = true;
+			loadFailed = false;
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			if (/42501|organiser|permission/i.test(thrownMessage(e))) {
 				denied = true;
 			} else {
-				showToast(m('checkpoint.loadFailed'), 'error');
+				loadFailed = true;
 			}
 		} finally {
-			loading = false;
+			if (seq === loadSeq) {
+				starting = false;
+				refreshing = false;
+			}
 		}
+	}
+
+	async function refresh() {
+		if (busy !== null || refreshing) return;
+		await load();
 	}
 
 	onMount(async () => {
@@ -238,25 +256,38 @@
 		{m('checkpoint.backToEvent')}
 	</a>
 
-	{#if loading}
+	{#if starting}
 		<p class="muted">{m('shell.loading')}</p>
 	{:else if denied}
 		<EmptyState icon="lock" title={m('checkpoint.boardTitle')} text={m('checkpoint.notOrganiser')} />
 	{:else}
 		<PageHeader title={m('checkpoint.boardTitle')} subtitle={event?.title}>
 			{#snippet actions()}
-				<button type="button" class="btn btn-secondary" onclick={load} disabled={busy !== null}>
+				<button
+					type="button"
+					class="btn btn-secondary"
+					onclick={handsFocus(refresh, '#main-content .empty-state-title')}
+					aria-disabled={busy !== null || refreshing}
+					aria-busy={refreshing}
+					data-testid="board-refresh"
+				>
 					<span class="material-symbols" aria-hidden="true">refresh</span>
 					{m('checkpoint.refresh')}
 				</button>
 			{/snippet}
 		</PageHeader>
 
-		{#if checkpoints.length === 0}
+		{#if loadFailed}
+			<p class="load-failed" role="alert" data-testid="board-load-failed">
+				{loaded ? m('checkpoint.refreshFailed') : m('checkpoint.loadFailed')}
+			</p>
+		{/if}
+
+		{#if loaded && checkpoints.length === 0}
 			<EmptyState icon="flag" title={m('checkpoint.boardNoCheckpoints')} />
-		{:else if board.length === 0}
+		{:else if loaded && board.length === 0}
 			<EmptyState icon="schedule" title={m('checkpoint.boardEmpty')} />
-		{:else}
+		{:else if loaded}
 			<div class="board-scroll">
 				<table class="board" data-testid="board-table">
 					<thead>
@@ -379,6 +410,10 @@
 <style>
 	.board-page {
 		max-width: none;
+	}
+	.load-failed {
+		margin: 0 0 var(--space-md);
+		color: var(--color-danger-text);
 	}
 	.back {
 		display: inline-flex;
