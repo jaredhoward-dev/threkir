@@ -143,8 +143,8 @@
 	   easy/recovery, long/race, tempo, marathon pace, interval/walk-run, rest.
 	   kind-1 -> kind-6 on the page: 16.08 / 11.98 / 9.10 / 6.89 / 5.73 / 4.80.
 	   The same six draw a park's course lines over map tiles, so the palest
-	   also owes 3:1 on light-basemap water (#AAD3DF), which is 4.81:1 on
-	   white; that floor, not the page, is what sets kind-6, and kind-5 sits
+	   also owes 3:1 on light-basemap water (#AAD3DF), which takes 4.81:1
+	   on white; that floor, not the page, is what sets kind-6, and kind-5 sits
 	   one ladder step above it (decisions § 3343). */
 	--kind-1: #032122;
 	--kind-2: #13345B;
