@@ -854,6 +854,10 @@ test('a FIT with no session keeps the points it has, as on the phone', async () 
 	assert.equal(input.hrSeries, undefined);
 	assert.equal('indoor' in input.metadata, false);
 
+	const two = await importFit(gpsFit({ session: false, points: 2 }));
+	assert.deepEqual([two.out.imported, two.out.unreadableMaps.items.length], [1, 0], 'two points are a track');
+	assert.deepEqual(two.account.runs[0].input.track!.map((p) => p.bpm), [140, 141]);
+
 	for (const points of [0, 1]) {
 		const { out, account } = await importFit(gpsFit({ session: false, points }));
 		assert.deepEqual([out.imported, out.failed], [1, 0], `${points} points`);
@@ -865,6 +869,37 @@ test('a FIT with no session keeps the points it has, as on the phone', async () 
 	const cut = await importFit(full.subarray(0, full.length - 40));
 	assert.deepEqual([cut.out.imported, cut.out.failed, cut.out.unreadableMaps.items.length], [0, 1, 0]);
 	assert.match(cut.out.failures.items[0].detail, /Corrupt FIT file/);
+});
+
+test('a run imported before without a map gets its track from a FIT with no session on a second import', async () => {
+	const account = new Account();
+	account.others = [
+		{
+			id: 'earlier-1',
+			source: 'strava',
+			started_at: '2019-03-10T01:15:00+00:00',
+			distance_m: 4800,
+			stravaId: '1',
+			hasTrack: false,
+			pendingPhotos: [],
+		},
+	];
+	const attached: [string, (number | undefined)[]][] = [];
+	account.attachTrack = async (id, { track }) => {
+		attached.push([id, track.map((p) => p.bpm)]);
+	};
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 4800 }]),
+			'activities/1.fit': gpsFit({ session: false }),
+		}),
+		account,
+	);
+	assert.deepEqual(
+		[out.imported, out.skipped, out.failed, out.filledMaps, out.unreadableMaps.items.length, out.missingMaps.items.length],
+		[0, 1, 0, 1, 0, 0],
+	);
+	assert.deepEqual(attached, [['earlier-1', [140, 141, 142, 143, 144]]]);
 });
 
 test('a FIT with no session and no positions keeps its heart rate and is a map the archive cannot give', async () => {
