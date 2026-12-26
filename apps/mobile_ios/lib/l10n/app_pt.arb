@@ -7308,6 +7308,8 @@
   "parksGroupRunsHostedBy": "Organizado por {name}",
   "parksGroupRunsPostedBy": "Publicado por {name}",
   "parksGroupRunsOnCourse": "Percurso: {course}",
+  "parksGroupRunsShowMore": "Mostrar mais {count}",
+  "parksGroupRunsCapped": "Pode haver mais corridas de grupo do que esta lista consegue mostrar.",
   "eventCourseTimesTitle": "Tempos no percurso nesta corrida",
   "eventCourseTimesLoading": "A carregar os tempos do percurso…",
   "eventCourseTimesEmpty": "Ainda não há tempos no percurso nesta corrida. Aparece aqui um tempo quando alguém que vai corre o percurso durante a corrida.",

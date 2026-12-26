@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+	COURSE_GROUP_RUNS_PAGE,
+	COURSE_GROUP_RUNS_READ_MAX,
 	COURSE_GROUP_RUNS_SHOWN,
+	courseGroupRunsCapped,
+	courseGroupRunsMore,
 	fetchCourseGroupRuns,
 	upcomingCourseGroupRuns,
 	type CourseGroupRunRow,
@@ -129,14 +133,36 @@ test('a row with no course, no readable club, or a repeated id is dropped', () =
 	assert.deepEqual(runs.map((r) => r.id), ['ok']);
 });
 
-test('the list is capped after sorting, so the cap keeps the soonest', () => {
+test('every upcoming run is returned, so the ones past the first block can be shown', () => {
 	const rows = Array.from({ length: COURSE_GROUP_RUNS_SHOWN + 3 }, (_, i) =>
 		row({ id: `e${i}`, starts_at: new Date(NOW.getTime() + (20 - i) * 3_600_000).toISOString() }),
 	);
 	const runs = upcomingCourseGroupRuns(rows, NOW);
-	assert.equal(runs.length, COURSE_GROUP_RUNS_SHOWN);
-	assert.equal(runs[0].id, `e${COURSE_GROUP_RUNS_SHOWN + 2}`);
-	assert.deepEqual(upcomingCourseGroupRuns(rows, NOW, { limit: 2 }).length, 2);
+	assert.deepEqual(
+		runs.map((r) => r.id),
+		rows.map((r) => r.id).reverse(),
+	);
+});
+
+test('show more offers a page, then what is left, then nothing', () => {
+	const total = COURSE_GROUP_RUNS_SHOWN + COURSE_GROUP_RUNS_PAGE + 3;
+	let shown = COURSE_GROUP_RUNS_SHOWN;
+	const presses: number[] = [];
+	for (let n = courseGroupRunsMore(total, shown); n > 0; n = courseGroupRunsMore(total, shown)) {
+		presses.push(n);
+		shown += n;
+	}
+	assert.deepEqual(presses, [COURSE_GROUP_RUNS_PAGE, 3]);
+	assert.equal(shown, total);
+	assert.equal(courseGroupRunsMore(COURSE_GROUP_RUNS_SHOWN, COURSE_GROUP_RUNS_SHOWN), 0);
+	assert.equal(courseGroupRunsMore(2, COURSE_GROUP_RUNS_SHOWN), 0);
+});
+
+test('a read is capped when it met the row bound or was asked for too many courses', () => {
+	assert.equal(courseGroupRunsCapped(COURSE_GROUP_RUNS_READ_MAX - 1, 1), false);
+	assert.equal(courseGroupRunsCapped(COURSE_GROUP_RUNS_READ_MAX, 1), true);
+	assert.equal(courseGroupRunsCapped(3, COURSE_GROUP_RUNS_READ_MAX), false);
+	assert.equal(courseGroupRunsCapped(3, COURSE_GROUP_RUNS_READ_MAX + 1), true);
 });
 
 interface Call {
@@ -175,7 +201,7 @@ function fakeClient(answers: Record<string, { data?: unknown[]; error?: { messag
 
 test('the read is the server read over the courses, and asks nothing else for no rows', async () => {
 	const { client, calls } = fakeClient({});
-	assert.deepEqual(await fetchCourseGroupRuns(client, ['course-a', 'course-b'], NOW), []);
+	assert.deepEqual(await fetchCourseGroupRuns(client, ['course-a', 'course-b'], NOW), { runs: [], capped: false });
 	assert.deepEqual(calls, [{ table: RPC, ops: [['args', { p_course_ids: ['course-a', 'course-b'] }]] }]);
 });
 
@@ -187,8 +213,18 @@ test('the course ids sent are cut to the server bound', async () => {
 
 test('no courses reads nothing', async () => {
 	const { client, calls } = fakeClient({});
-	assert.deepEqual(await fetchCourseGroupRuns(client, [], NOW), []);
+	assert.deepEqual(await fetchCourseGroupRuns(client, [], NOW), { runs: [], capped: false });
 	assert.equal(calls.length, 0);
+});
+
+test('a read that filled the server bound says so, and keeps every run it holds', async () => {
+	const full = Array.from({ length: COURSE_GROUP_RUNS_READ_MAX }, (_, i) => row({ id: `e${i}` }));
+	const { client } = fakeClient({ [RPC]: { data: full } });
+	const list = await fetchCourseGroupRuns(client, ['course-a'], NOW);
+	assert.equal(list.runs.length, COURSE_GROUP_RUNS_READ_MAX);
+	assert.equal(list.capped, true);
+	const { client: under } = fakeClient({ [RPC]: { data: full.slice(1) } });
+	assert.equal((await fetchCourseGroupRuns(under, ['course-a'], NOW)).capped, false);
 });
 
 test('a failed read throws, so the caller can tell it from none', async () => {
@@ -206,7 +242,7 @@ test('the rows the server returns are listed as they come: flag and blocks are i
 		[RPC]: { data: [row({ id: 'posted', clubs: HOST }), row({ id: 'club' })] },
 		event_exceptions: { data: [{ event_id: 'club', instance_start: '2026-12-14T18:00:00Z' }] },
 	});
-	const runs = await fetchCourseGroupRuns(client, ['course-a'], NOW);
+	const { runs } = await fetchCourseGroupRuns(client, ['course-a'], NOW);
 	assert.deepEqual(runs.map((r) => [r.id, r.hostRun]), [['posted', true]]);
 	assert.deepEqual(calls.map((c) => c.table), [RPC, 'event_exceptions']);
 	assert.deepEqual(

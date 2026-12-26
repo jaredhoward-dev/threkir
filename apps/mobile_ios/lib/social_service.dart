@@ -2388,18 +2388,18 @@ class SocialService extends ChangeNotifier {
   /// a series not past its until-date, already without the posted runs this
   /// reader is not shown (flag off, or blocked either way with the host);
   /// throws on a failed read of the runs or of the called-off occurrences.
-  Future<List<CourseGroupRun>> fetchCourseGroupRuns(
+  Future<CourseGroupRunList> fetchCourseGroupRuns(
     List<String> courseIds, {
     DateTime? now,
-    int limit = courseGroupRunsShown,
   }) async {
-    if (courseIds.isEmpty) return const [];
+    if (courseIds.isEmpty) return (runs: const <CourseGroupRun>[], capped: false);
     final at = (now ?? DateTime.now()).toUtc();
     final data = await _c.rpc('park_course_group_runs', params: {
       'p_course_ids': courseIds.take(kInFilterChunk).toList(),
     });
     final rows = (data as List).cast<Map<String, dynamic>>();
-    if (rows.isEmpty) return const [];
+    final capped = courseGroupRunsCapped(rows.length, courseIds.length);
+    if (rows.isEmpty) return (runs: const <CourseGroupRun>[], capped: capped);
 
     final ids = [for (final r in rows) r['id'] as String];
     final exceptions = await _c
@@ -2415,7 +2415,10 @@ class SocialService extends ChangeNotifier {
       (cancelled[id] ??= <DateTime>[]).add(when.toUtc());
     }
 
-    return upcomingCourseGroupRuns(rows, at, cancelled: cancelled, limit: limit);
+    return (
+      runs: upcomingCourseGroupRuns(rows, at, cancelled: cancelled),
+      capped: capped,
+    );
   }
 
   /// Cancelled instance starts for MANY events at once, keyed by event id.

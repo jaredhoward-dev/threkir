@@ -27579,6 +27579,15 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String parksGroupRunsShowMore(int count) {
+    return 'Mostrar mais $count';
+  }
+
+  @override
+  String get parksGroupRunsCapped =>
+      'Pode haver mais corridas de grupo do que esta lista consegue mostrar.';
+
+  @override
   String get eventCourseTimesTitle => 'Tempos no percurso nesta corrida';
 
   @override
@@ -56304,6 +56313,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String parksGroupRunsOnCourse(String course) {
     return 'Percurso: $course';
   }
+
+  @override
+  String parksGroupRunsShowMore(int count) {
+    return 'Mostrar mais $count';
+  }
+
+  @override
+  String get parksGroupRunsCapped =>
+      'Pode haver mais corridas em grupo do que esta lista consegue mostrar.';
 
   @override
   String get eventCourseTimesTitle => 'Tempos no percurso nesta corrida';

@@ -7308,6 +7308,8 @@
   "parksGroupRunsHostedBy": "{name} が主催",
   "parksGroupRunsPostedBy": "{name} が投稿",
   "parksGroupRunsOnCourse": "コース：{course}",
+  "parksGroupRunsShowMore": "さらに{count}件表示",
+  "parksGroupRunsCapped": "この一覧に表示しきれないグループランがある可能性があります。",
   "eventCourseTimesTitle": "このランで出たコースタイム",
   "eventCourseTimesLoading": "コースタイムを読み込み中…",
   "eventCourseTimesEmpty": "このランのコースタイムはまだありません。参加者がランの時間にコースを走ると、ここにタイムが表示されます。",

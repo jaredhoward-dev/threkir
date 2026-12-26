@@ -9,18 +9,18 @@ import '../lib/widgets/park_course_group_runs.dart';
 import '../lib/widgets/unverified_tag.dart';
 
 class _Social extends SocialService {
-  _Social(this.answer);
+  _Social(this.answer, {this.capped = false});
+  final bool capped;
   final Future<List<CourseGroupRun>> Function(List<String> ids) answer;
   final asked = <List<String>>[];
 
   @override
-  Future<List<CourseGroupRun>> fetchCourseGroupRuns(
+  Future<CourseGroupRunList> fetchCourseGroupRuns(
     List<String> courseIds, {
     DateTime? now,
-    int limit = courseGroupRunsShown,
-  }) {
+  }) async {
     asked.add(courseIds);
-    return answer(courseIds);
+    return (runs: await answer(courseIds), capped: capped);
   }
 }
 
@@ -87,6 +87,59 @@ void main() {
         ));
     expect(find.text('Group runs in this park'), findsOneWidget);
     expect(find.textContaining('On Ridge Loop'), findsOneWidget);
+  });
+
+  final rows = find.byType(ListTile);
+  final moreButton = find.byKey(const ValueKey('park-group-runs-more'));
+  final cappedLine = find.byKey(const ValueKey('park-group-runs-capped'));
+
+  Future<void> pumpRuns(WidgetTester tester, int count,
+      {bool capped = false}) {
+    return _pump(
+        tester,
+        ParkCourseGroupRuns(
+          key: ValueKey('runs-$count-$capped'),
+          social: _Social(
+              (_) async => [for (var i = 0; i < count; i++) _run('e$i', 'c1')],
+              capped: capped),
+          courses: const [(id: 'c1', name: 'Lake Loop')],
+        ));
+  }
+
+  Future<void> pressMore(WidgetTester tester) async {
+    await tester.ensureVisible(moreButton);
+    await tester.tap(moreButton);
+    await tester.pump();
+  }
+
+  testWidgets('show more reveals the rest in place and then goes away',
+      (tester) async {
+    await pumpRuns(tester, 18);
+    expect(rows, findsNWidgets(5));
+    expect(find.text('Show 10 more'), findsOneWidget);
+    await pressMore(tester);
+    expect(rows, findsNWidgets(15));
+    expect(find.text('Show 3 more'), findsOneWidget);
+    await pressMore(tester);
+    expect(rows, findsNWidgets(18));
+    expect(moreButton, findsNothing);
+    expect(cappedLine, findsNothing);
+  });
+
+  testWidgets('five runs show no button', (tester) async {
+    await pumpRuns(tester, 5);
+    expect(rows, findsNWidgets(5));
+    expect(moreButton, findsNothing);
+  });
+
+  testWidgets('a list the server cut says so once every run is shown',
+      (tester) async {
+    await pumpRuns(tester, 7, capped: true);
+    expect(cappedLine, findsNothing);
+    await pressMore(tester);
+    expect(rows, findsNWidgets(7));
+    expect(moreButton, findsNothing);
+    expect(cappedLine, findsOneWidget);
   });
 
   testWidgets('none and a failed read both leave the section out',

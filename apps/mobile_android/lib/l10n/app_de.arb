@@ -7308,6 +7308,8 @@
   "parksGroupRunsHostedBy": "Veranstaltet von {name}",
   "parksGroupRunsPostedBy": "Eingetragen von {name}",
   "parksGroupRunsOnCourse": "Strecke: {course}",
+  "parksGroupRunsShowMore": "{count} weitere anzeigen",
+  "parksGroupRunsCapped": "Es kann mehr Gruppenläufe geben, als diese Liste anzeigen kann.",
   "eventCourseTimesTitle": "Streckenzeiten von diesem Lauf",
   "eventCourseTimesLoading": "Streckenzeiten werden geladen…",
   "eventCourseTimesEmpty": "Noch keine Streckenzeiten von diesem Lauf. Eine Zeit erscheint hier, sobald jemand, der zugesagt hat, die Strecke beim Lauf läuft.",

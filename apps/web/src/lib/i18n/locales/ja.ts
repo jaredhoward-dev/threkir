@@ -8962,6 +8962,7 @@ export const messages = {
 	"parks.groupRuns.hostedBy": "{name} が主催",
 	"parks.groupRuns.postedBy": "{name} が投稿",
 	"parks.groupRuns.onCourse": "コース：{course}",
+	"parks.groupRuns.capped": "この一覧に表示しきれないグループランがある可能性があります。",
 	"parks.attributionOsm": "コースライン © OpenStreetMap contributors",
 	"parks.attributionNps": "コースラインは国立公園局のトレイルデータに基づきます",
 	"parks.attributionAgency": "コースラインは公園のトレイルデータに基づきます",

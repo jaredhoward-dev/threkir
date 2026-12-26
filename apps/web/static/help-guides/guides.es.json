@@ -4275,7 +4275,7 @@
               "Solo se puede elegir un recorrido abierto. Si cierra después, el evento mantiene el vínculo e indica que el recorrido está cerrado, o cuándo termina un cierre de temporada.",
               "La página del evento nombra el recorrido y abre su página. **Tiempos del recorrido en esta salida** muestra los tiempos que hicieron en el recorrido las personas que van a la salida, desde 30 minutos antes de la salida hasta 2 horas después. Son tiempos, no puestos de carrera, y solo ves los tiempos de las carreras que puedes ver.",
               "En una salida semanal, la lista mantiene los tiempos de la última salida durante un día y después pasa a la semana siguiente.",
-              "La página de un recorrido muestra las próximas cinco quedadas en él en **Quedadas en este recorrido**, y la página de un parque muestra las del parque en **Quedadas en este parque**.",
+              "La página de un recorrido muestra las próximas cinco quedadas en él en **Quedadas en este recorrido**, y la página de un parque muestra las del parque en **Quedadas en este parque**. Si hay más de cinco, un botón debajo de la lista muestra las siguientes.",
               "Para cambiar el recorrido más adelante, edita el evento, o selecciona **Quitar recorrido** para quitarlo. En el teléfono, quien organiza encuentra **Editar evento** en la pantalla del evento."
             ]
           }

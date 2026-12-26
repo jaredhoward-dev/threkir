@@ -13,8 +13,10 @@ import 'unverified_tag.dart';
 /// screen lists its own, the park screen lists every course's and names the
 /// course on each row. An auxiliary read of its own: nothing shows until it
 /// answers, and none and a failed read both leave the section out, so the
-/// screen never depends on it. A row opens the run's page. Mirrors web
-/// `ParkCourseGroupRuns.svelte`.
+/// screen never depends on it. A row opens the run's page. Five show at first
+/// and "Show more" reveals the rest in place; when the read met the server's
+/// bound, a line at the end says there may be more (decisions § 3352).
+/// Mirrors web `ParkCourseGroupRuns.svelte`.
 class ParkCourseGroupRuns extends StatefulWidget {
   /// The courses to list runs for, with their names for the park screen.
   final List<({String id, String name})> courses;
@@ -37,6 +39,8 @@ class ParkCourseGroupRuns extends StatefulWidget {
 class _ParkCourseGroupRunsState extends State<ParkCourseGroupRuns> {
   late final SocialService _social = widget.social ?? SocialService();
   List<CourseGroupRun> _runs = const [];
+  bool _capped = false;
+  int _shown = courseGroupRunsShown;
 
   @override
   void initState() {
@@ -60,9 +64,13 @@ class _ParkCourseGroupRunsState extends State<ParkCourseGroupRuns> {
       return;
     }
     try {
-      final runs = await _social.fetchCourseGroupRuns(ids);
+      final list = await _social.fetchCourseGroupRuns(ids);
       if (!mounted) return;
-      setState(() => _runs = runs);
+      setState(() {
+        _runs = list.runs;
+        _capped = list.capped;
+        _shown = courseGroupRunsShown;
+      });
     } catch (e) {
       debugPrint('park course group runs: read failed: $e');
     }
@@ -74,6 +82,7 @@ class _ParkCourseGroupRunsState extends State<ParkCourseGroupRuns> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
+    final more = courseGroupRunsMore(_runs.length, _shown);
     final names = {for (final c in widget.courses) c.id: c.name};
     return Column(
       key: const ValueKey('park-group-runs'),
@@ -88,7 +97,7 @@ class _ParkCourseGroupRunsState extends State<ParkCourseGroupRuns> {
             style: theme.textTheme.titleMedium,
           ),
         ),
-        for (final run in _runs)
+        for (final run in _runs.take(_shown))
           ListTile(
             key: ValueKey('park-group-run-${run.id}'),
             contentPadding: EdgeInsets.zero,
@@ -117,6 +126,19 @@ class _ParkCourseGroupRunsState extends State<ParkCourseGroupRuns> {
             ].join(' · ')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openEventPath(context, run.path, social: _social),
+          ),
+        if (more > 0)
+          OutlinedButton(
+            key: const ValueKey('park-group-runs-more'),
+            onPressed: () => setState(() => _shown += more),
+            child: Text(l10n.parksGroupRunsShowMore(more)),
+          )
+        else if (_capped)
+          Text(
+            l10n.parksGroupRunsCapped,
+            key: const ValueKey('park-group-runs-capped'),
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
       ],
     );

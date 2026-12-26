@@ -8999,6 +8999,7 @@ export const en = {
 	"parks.groupRuns.hostedBy": "Hosted by {name}",
 	"parks.groupRuns.postedBy": "Posted by {name}",
 	"parks.groupRuns.onCourse": "On {course}",
+	"parks.groupRuns.capped": "There may be more group runs than this list can show.",
 	"parks.attributionOsm": "Course line © OpenStreetMap contributors",
 	"parks.attributionNps": "Course line from National Park Service trail data",
 	"parks.attributionAgency": "Course line from the park's own trail data",
