@@ -128,6 +128,26 @@ void main() {
     });
   }
 
+  test('a CSV copy saved offline never writes over the run it came from',
+      () async {
+    fake.held.add({
+      ..._row('there'),
+      'started_at': '2026-04-09T07:00:00+00:00',
+      'distance_m': 5000.4,
+      'track_url': 'user-1/there.json.gz',
+    });
+    final copy = _run('copy',
+        source: RunSource.app,
+        externalId: 'csv:2026-04-09T07:00:00Z-5000-1800',
+        metadata: const {'imported_from': 'csv'});
+    for (final push in [api.saveImportedRuns, api.saveRunsBatch]) {
+      final outcome = await push([copy]);
+      expect(outcome.alreadyStored, {'copy': 'there'});
+      expect(outcome.holdsMore, isEmpty);
+    }
+    expect(fake.sent, isEmpty);
+  });
+
   test('one held under another id by its external id is not sent', () async {
     fake.held.add({
       ..._row('there', externalId: 'healthconnect:1'),
