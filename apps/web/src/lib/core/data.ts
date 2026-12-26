@@ -228,7 +228,11 @@ import {
 	type RunSource,
 } from '../types';
 import type { RaceImportLeg } from '../integrations/race_import_providers';
-import { stravaRefusal } from '../integrations/strava_connect_error';
+import {
+	stravaDisconnectOutcome,
+	stravaDisconnectRefusal,
+	type DisconnectOutcome,
+} from '../integrations/strava_disconnect';
 import {
 	filterRelinkCandidates,
 	DEFAULT_RELINK_WINDOW_DAYS,
@@ -3060,7 +3064,9 @@ export async function fetchIntegrations(): Promise<Integration[]> {
 	});
 }
 
-export async function disconnectIntegration(provider: string): Promise<void> {
+/// Resolves `grant_may_remain` when the link is gone here but Strava did not
+/// confirm it ended ours; the caller has to say so.
+export async function disconnectIntegration(provider: string): Promise<DisconnectOutcome> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 
@@ -3070,14 +3076,14 @@ export async function disconnectIntegration(provider: string): Promise<void> {
 	// a bare DELETE on the integrations row which left vault material
 	// orphaned + the Strava-side connection live indefinitely.
 	if (provider === 'strava') {
-		const { error: fnError } = await supabase.functions.invoke('strava-import', {
+		const { data, error: fnError } = await supabase.functions.invoke('strava-import', {
 			body: { action: 'disconnect' },
 		});
 		// The caller renders this into "Couldn't disconnect: {error}", a slot
 		// written for a reason: a refusal the card words becomes its sentence,
 		// and no code reaches it (decisions § 904, § 2316).
-		if (fnError) throw await stravaRefusal(fnError);
-		return;
+		if (fnError) throw await stravaDisconnectRefusal(fnError);
+		return stravaDisconnectOutcome(data);
 	}
 
 	const { error } = await supabase
@@ -3086,6 +3092,7 @@ export async function disconnectIntegration(provider: string): Promise<void> {
 		.eq('user_id', userId)
 		.eq('provider', provider);
 	if (error) throw dbError(error);
+	return 'done';
 }
 
 // --- Clubs ---

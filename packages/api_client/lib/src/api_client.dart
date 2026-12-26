@@ -9300,21 +9300,34 @@ class ApiClient {
   /// revoke the grant at Strava and drop the tokens from Vault, and it keeps
   /// the row, stamped disconnected. Deleting the row from here would leave
   /// both behind with nothing pointing at them. A refusal the screen words
-  /// throws [StravaConnectFailure], as [syncStrava] does.
+  /// throws [StravaConnectFailure], as [syncStrava] does; one that left the
+  /// link in place throws [StravaDisconnectUnfinished]. Resolves
+  /// [DisconnectOutcome.grantMayRemain] when the link is gone here but Strava
+  /// did not confirm it ended ours; the caller has to say so.
   ///
   /// Every other provider has no grant to revoke and its row is deleted.
-  Future<void> disconnectIntegration(String provider) async {
+  Future<DisconnectOutcome> disconnectIntegration(String provider) async {
     final viewerId = _client.auth.currentUser?.id;
     if (viewerId == null) throw StateError('not signed in');
     if (provider == 'strava') {
-      await _invokeStravaImport({'action': 'disconnect'});
-      return;
+      try {
+        final res = await _invokeStravaImport({'action': 'disconnect'});
+        return stravaDisconnectOutcome(res.data);
+      } on FunctionException catch (e) {
+        final details = e.details;
+        final code = details is Map ? details['error'] : null;
+        if (code is String && isStravaDisconnectUnfinished(code)) {
+          throw StravaDisconnectUnfinished(code, cause: e);
+        }
+        rethrow;
+      }
     }
     await _client
         .from(IntegrationRow.table)
         .delete()
         .eq(IntegrationRow.colUserId, viewerId)
         .eq(IntegrationRow.colProvider, provider);
+    return DisconnectOutcome.done;
   }
 
   /// Trigger a manual Strava backfill via the `strava-import` Edge

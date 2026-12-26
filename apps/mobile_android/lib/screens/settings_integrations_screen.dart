@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -296,6 +297,11 @@ class _SettingsIntegrationsScreenState
     } catch (e) {
       debugPrint('[SettingsIntegrationsScreen] Strava sign-in failed: $e');
       if (!mounted) return;
+      // Closing the browser sheet comes back as an exception, not a callback.
+      if (e is PlatformException && e.code == 'CANCELED') {
+        showTopBanner(context, l10n.integrationsStravaCancelled);
+        return;
+      }
       showTopBanner(
         context,
         e is StravaConnectFailure
@@ -372,22 +378,56 @@ class _SettingsIntegrationsScreenState
     if (!mounted) return;
     setState(() => _stravaBusy = true);
     try {
-      await api.disconnectIntegration('strava');
+      final outcome = await api.disconnectIntegration('strava');
       await _refreshIntegrations();
       if (!mounted) return;
-      showTopBanner(context, l10n.integrationsStravaDisconnected);
+      if (outcome == DisconnectOutcome.grantMayRemain) {
+        unawaited(_showStravaGrantMayRemain());
+      } else {
+        showTopBanner(context, l10n.integrationsStravaDisconnected);
+      }
     } catch (e) {
       debugPrint('[SettingsIntegrationsScreen] Strava disconnect failed: $e');
       if (!mounted) return;
       showTopBanner(
         context,
-        l10n.integrationsDisconnectFailed(e is StravaConnectFailure
-            ? stravaConnectErrorMessage(l10n, e.reason)
-            : friendlyError(l10n, e)),
+        l10n.integrationsDisconnectFailed(switch (e) {
+          StravaDisconnectUnfinished() =>
+            l10n.integrationsStravaErrDisconnectUnfinished,
+          StravaConnectFailure(:final reason) =>
+            stravaConnectErrorMessage(l10n, reason),
+          _ => friendlyError(l10n, e),
+        }),
       );
     } finally {
       if (mounted) setState(() => _stravaBusy = false);
     }
+  }
+
+  /// A dialog, not a banner or a line on the tile: there is something left for
+  /// the runner to do, and the tile itself leaves on a build with no Strava
+  /// keys.
+  Future<void> _showStravaGrantMayRemain() async {
+    final l10n = AppLocalizations.of(context);
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(l10n.integrationsStravaGrantTitle),
+        content: Text(l10n.integrationsStravaGrantBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.importResultClose),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.integrationsStravaGrantOpen),
+          ),
+        ],
+      ),
+    );
+    if (open == true && mounted) await _openExternal(kStravaAppsUrl);
   }
 
   Widget _integrationSubtitle(String status, String action) {

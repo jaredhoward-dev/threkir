@@ -10446,7 +10446,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get integrationsStravaCsrfMismatch =>
-      'Início de sessão no Strava rejeitado: estado CSRF não corresponde. Tente novamente.';
+      'Não foi possível verificar o início de sessão no Strava. Tente ligar novamente.';
 
   @override
   String integrationsStravaConnectFailed(String error) {
@@ -10542,6 +10542,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String integrationsDisconnectFailed(Object error) {
     return 'Falha ao desligar: $error';
   }
+
+  @override
+  String get integrationsStravaErrDisconnectUnfinished =>
+      'O Strava ainda está ligado aqui. Tente desligá-lo novamente.';
+
+  @override
+  String get integrationsStravaGrantTitle => 'Verifique a sua conta Strava';
+
+  @override
+  String get integrationsStravaGrantBody =>
+      'O Strava foi desligado aqui e a sincronização parou, mas o Strava não confirmou a remoção do nosso acesso. O Threkir pode ainda aparecer na sua conta Strava. Para o remover, abra strava.com/settings/apps e revogue o acesso do Threkir.';
+
+  @override
+  String get integrationsStravaGrantOpen => 'Abrir o Strava';
 
   @override
   String get integrationsParkrunFieldLabel => 'Número de atleta';
@@ -39184,7 +39198,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get integrationsStravaCsrfMismatch =>
-      'Login do Strava rejeitado: estado CSRF não corresponde. Tente novamente.';
+      'Não foi possível verificar o login do Strava. Tente conectar de novo.';
 
   @override
   String integrationsStravaConnectFailed(String error) {
@@ -39280,6 +39294,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String integrationsDisconnectFailed(Object error) {
     return 'Falha ao desconectar: $error';
   }
+
+  @override
+  String get integrationsStravaErrDisconnectUnfinished =>
+      'O Strava ainda está conectado aqui. Tente desconectar de novo.';
+
+  @override
+  String get integrationsStravaGrantTitle => 'Confira sua conta do Strava';
+
+  @override
+  String get integrationsStravaGrantBody =>
+      'O Strava foi desconectado aqui e a sincronização parou, mas o Strava não confirmou a remoção do nosso acesso. O Threkir ainda pode aparecer na sua conta do Strava. Para removê-lo, abra strava.com/settings/apps e revogue o acesso do Threkir.';
+
+  @override
+  String get integrationsStravaGrantOpen => 'Abrir o Strava';
 
   @override
   String get integrationsParkrunFieldLabel => 'Número de atleta';

@@ -134,6 +134,56 @@ test.describe('/settings/integrations — Strava sync refusals', () => {
 		await expect(card).toHaveClass(/connected/);
 	});
 
+	async function disconnectWith(
+		mockRoute: MockRoute,
+		page: import('@playwright/test').Page,
+		status: number,
+		body: unknown,
+	) {
+		await mockRoute(page, '**/functions/v1/strava-import', async (route) => {
+			await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+		});
+		await page.goto('/settings/integrations');
+		const card = page.locator('.integration-card', { hasText: 'Strava' });
+		await expect(card).toBeVisible({ timeout: 15_000 });
+		await card.getByRole('button', { name: 'Disconnect' }).click();
+		await page
+			.locator('.modal', { hasText: 'Disconnect integration?' })
+			.getByRole('button', { name: 'Disconnect' })
+			.click();
+		return card;
+	}
+
+	test('a disconnect the server could not finish says Strava is still connected', async ({
+		page,
+		mockRoute
+	}) => {
+		const card = await disconnectWith(mockRoute, page, 500, { error: 'vault_cleanup_failed' });
+		const toast = page.locator('.toast').first();
+		await expect(toast).toContainText('Strava is still connected here', { timeout: 10_000 });
+		await expect(toast).not.toContainText('vault_cleanup_failed');
+		await expect(card).toHaveClass(/connected/);
+	});
+
+	test('a revoke Strava did not confirm says where to remove the app', async ({
+		page,
+		context,
+		mockRoute
+	}) => {
+		await context.route('https://www.strava.com/**', (route) =>
+			route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Strava</title>' }),
+		);
+		await disconnectWith(mockRoute, page, 200, { ok: true, strava_deauth: 'failed' });
+		const dialog = page.getByTestId('strava-grant-dialog');
+		await expect(dialog).toContainText('strava.com/settings/apps', { timeout: 10_000 });
+		await expect(page.locator('.toast', { hasText: 'Strava disconnected' })).toHaveCount(0);
+
+		const popup = page.waitForEvent('popup');
+		await dialog.getByRole('button', { name: 'Open Strava' }).click();
+		expect((await popup).url()).toBe('https://www.strava.com/settings/apps');
+		await expect(dialog).toHaveCount(0);
+	});
+
 	test('the Sync button is released after a refusal', async ({ page, mockRoute }) => {
 		await syncWith(mockRoute, page, 503, { error: 'strava_not_configured' });
 		const card = page.locator('.integration-card', { hasText: 'Strava' });
