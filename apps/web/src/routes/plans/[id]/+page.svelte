@@ -783,18 +783,18 @@
 		adjustButton?.focus();
 	}
 
-	function runBulkConfirm(): void {
+	function runBulkConfirm(): Promise<void> | undefined {
 		const c = bulkConfirm;
 		bulkConfirm = null;
 		if (!c) return;
-		if (c.kind === 'shift') void shiftPlan(c.following.length > 0);
-		else if (c.kind === 'recovery') void markWeekRecovery(c.week);
-		else if (c.kind === 'duplicate') void duplicateWeek(c.week);
-		else if (c.kind === 'cycle') void applyCycleAdjustment();
-		else if (c.kind === 'pause') void doPausePlan();
-		else if (c.kind === 'raceDate') void applyRaceDate(c.change);
-		else if (c.kind === 'repeat') void applyRepeatWeek(c.week, c.change);
-		else void doResumePlan();
+		if (c.kind === 'shift') return shiftPlan(c.following.length > 0);
+		if (c.kind === 'recovery') return markWeekRecovery(c.week);
+		if (c.kind === 'duplicate') return duplicateWeek(c.week);
+		if (c.kind === 'cycle') return applyCycleAdjustment();
+		if (c.kind === 'pause') return doPausePlan();
+		if (c.kind === 'raceDate') return applyRaceDate(c.change);
+		if (c.kind === 'repeat') return applyRepeatWeek(c.week, c.change);
+		return doResumePlan();
 	}
 
 	/// Move every workout + the plan's start/end by ±N days (race moved,

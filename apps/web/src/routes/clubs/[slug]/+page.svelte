@@ -817,7 +817,7 @@
 
 	function confirmRegenerate() {
 		showRegenConfirm = false;
-		void writeInviteToken();
+		return writeInviteToken();
 	}
 
 	async function writeInviteToken() {

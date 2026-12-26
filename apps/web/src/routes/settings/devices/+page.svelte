@@ -569,7 +569,7 @@
 		: m('settingsDevices.removeConfirmMessage')}
 	confirmLabel={confirmingRemove === currentDeviceId ? m('settingsDevices.resetConfirmLabel') : m('settingsDevices.removeConfirmLabel')}
 	danger
-	onconfirm={() => { if (confirmingRemove) removeDevice(confirmingRemove); }}
+	onconfirm={() => (confirmingRemove ? removeDevice(confirmingRemove) : undefined)}
 	oncancel={() => (confirmingRemove = null)}
 />
 

@@ -408,7 +408,7 @@
 	onconfirm={() => {
 		const idx = removeZoneIdx;
 		removeZoneIdx = null;
-		if (idx !== null) removeZone(idx);
+		if (idx !== null) return removeZone(idx);
 	}}
 	oncancel={() => (removeZoneIdx = null)}
 	danger
