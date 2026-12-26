@@ -97,6 +97,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     // short; again after the fetch, which may be what finds it is.
     widget.store.ensureOlderSets(widget.api);
     _ensureLoaded().then((_) async {
+      if (mounted) await _loadNextTargets();
       await widget.store.ensureOlderSets(widget.api);
       if (mounted) await _loadNextTargets();
     });
@@ -682,7 +683,10 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
         if (widget.store.olderSetsFailed)
           AppErrorState.inline(
             message: l10n.gymOlderLoadFailed,
-            onRetry: () => widget.store.retryOlderSets(widget.api),
+            onRetry: () async {
+              await widget.store.retryOlderSets(widget.api);
+              if (mounted) await _loadNextTargets();
+            },
           ),
         for (final block in blocks)
           _exerciseBlock(block, prByExercise, prevByExercise, theme, l10n),
