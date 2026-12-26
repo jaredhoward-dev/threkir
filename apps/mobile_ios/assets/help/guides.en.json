@@ -3621,6 +3621,10 @@
             "text": "When some activities are left out, the import lists each one and why, such as a dropped connection or a file that couldn't be read. Run the import again to retry them: anything that already landed is skipped, so nothing is duplicated."
           },
           {
+            "type": "p",
+            "text": "A very long activity can have a map that is too large to save to your account. The import says so, and choosing the file again won't change it. On the web the run is saved without its map. In the phone app a new run like this stays on the phone, map included, until you open it and choose **Upload without the trace**."
+          },
+          {
             "type": "note",
             "tone": "caution",
             "text": "Runs from a Strava archive arrive private, and you can change that on each run. Other imports follow your default run privacy, so check it before a big import if you don't want years of runs to appear publicly at once. See [[guide:your-data-and-privacy|Your data and privacy]]."

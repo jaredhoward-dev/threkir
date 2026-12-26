@@ -87,6 +87,10 @@ export const translation: GuideTranslation = {
 					text: 'Wenn einige Aktivitäten ausgelassen werden, listet der Import jede einzelne mit Grund auf, etwa eine abgebrochene Verbindung oder eine Datei, die nicht gelesen werden konnte. Führe den Import erneut aus, um es noch einmal zu versuchen: Alles, was bereits angekommen ist, wird übersprungen, sodass nichts doppelt angelegt wird.',
 				},
 				{
+					type: 'p',
+					text: 'Eine sehr lange Aktivität kann eine Karte haben, die zu groß ist, um sie in deinem Konto zu speichern. Der Import weist dich darauf hin, und daran ändert sich nichts, wenn du die Datei noch einmal auswählst. Im Web wird der Lauf ohne seine Karte gespeichert. In der Handy-App bleibt ein solcher neuer Lauf samt Karte auf dem Handy, bis du ihn öffnest und **Ohne Aufzeichnung hochladen** wählst.',
+				},
+				{
 					type: 'note',
 					tone: 'caution',
 					text: 'Läufe aus einem Strava-Archiv sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Andere Importe folgen deinem Standard-Datenschutz für Läufe. Prüfe ihn also vor einem großen Import, wenn nicht auf einen Schlag Läufe aus mehreren Jahren öffentlich erscheinen sollen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]].',
@@ -118,7 +122,8 @@ export const translation: GuideTranslation = {
 		's3.b1': '5dbef244bd55926e',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
-		's4.b1': '83eb6ad953e627c7',
+		's4.b1': '62def7927f0a45bf',
+		's4.b2': '83eb6ad953e627c7',
 		's0.b2': '38746dc95049a57f',
 	},
 };
