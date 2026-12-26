@@ -1605,9 +1605,8 @@ async function eraseRun(id: string): Promise<void> {
 }
 
 /// Delete a batch of runs, each as `deleteRun` does. One call per run, because
-/// `move_to_trash` takes one and a permanent delete needs each run's
-/// `track_url` to clean up Storage. A permanent delete is
-/// up to five sequential REST + Storage round-trips, so the ids are
+/// `move_to_trash` takes one and a permanent delete clears each run's own
+/// files. A permanent delete is up to five sequential REST + Storage round-trips, so the ids are
 /// processed in bounded `DELETE_RUNS_CONCURRENCY`-sized waves rather than
 /// all at once — a full-page selection otherwise fires hundreds of
 /// simultaneous requests. The wave orchestration lives in the pure

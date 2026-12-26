@@ -787,7 +787,7 @@ Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../archite
 | Strava archive, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
 | Connected Strava, past activities | Default, never wider than on Strava (V3) | No, over a day old (F2) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D4) | Adds nothing (R3) |
 | Connected Strava, new activity | V3 | Yes, once each (F2) | Announced (B3) | No (S1) | Counted once (C1) | P1 | Skipped (D5); **open** O1 | Adds nothing (R3) |
-| Garmin export, `.fit`, `.gpx`, `.tcx`, web | Private (V4) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D1) | Adds nothing (R1) |
+| Garmin export, `.fit`, `.gpx`, `.tcx`, web | Private (V4) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D1) | Adds only a missing map (R1, [§ 3399](../architecture/decisions.md)) |
 | Health Connect, HealthKit | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
 | CSV, phone | Private (V2) | No (F1) | Quiet when old (B1, B2) | No (S1) | Counted once (C1) | P1 | Skipped (D2, D3) | Adds nothing (R2) |
 | Backup restore, web | As it was (V5) | No (F3) | Quiet when old (B1, B2) | No (S2) | Counted once (C1) | P1 | Skipped (D6) | Adds nothing (R4) |
