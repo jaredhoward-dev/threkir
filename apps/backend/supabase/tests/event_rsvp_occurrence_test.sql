@@ -169,6 +169,7 @@ reset role;
 
 -- ── A seat already bought ───────────────────────────────────────────────────
 
+set local "request.jwt.claims" = '{"role":"service_role"}';
 insert into event_orders (id, event_id, instance_start, buyer_user_id, host_user_id, amount_cents, status, paid_at)
 values ('ab3adddd-0000-0000-0000-000000000001', pg_temp.ev(7), '2031-06-14 09:00:00+00',
         pg_temp.person(2), pg_temp.person(1), 2000, 'paid', now());
@@ -185,17 +186,16 @@ update events set starts_at = '2031-06-10 09:00:00+00' where id = pg_temp.ev(8);
 alter table events enable trigger user;
 
 set local role service_role;
-set local "request.jwt.claims" = '{"role":"service_role"}';
-select lives_ok(
-  format($$ insert into event_attendees (event_id, user_id, status, instance_start, order_id)
-            values (%L, %L, 'going', '2031-06-14 09:00:00+00', 'ab3adddd-0000-0000-0000-000000000001') $$,
-         pg_temp.ev(7), pg_temp.person(2)),
-  'a seat bought for a date the event has since dropped is still given');
 select throws_ok(
   format($$ insert into event_attendees (event_id, user_id, status, instance_start, order_id)
             values (%L, %L, 'going', '2031-06-14 09:00:00+00', 'ab3adddd-0000-0000-0000-000000000001') $$,
          pg_temp.ev(7), pg_temp.person(3)),
-  'P0001', 'event_occurrence_not_found', 'but only to the buyer');
+  'P0001', 'event_occurrence_not_found', 'a seat bought for a date the event has since dropped is not given to anyone else');
+select lives_ok(
+  format($$ insert into event_attendees (event_id, user_id, status, instance_start, order_id)
+            values (%L, %L, 'going', '2031-06-14 09:00:00+00', 'ab3adddd-0000-0000-0000-000000000001') $$,
+         pg_temp.ev(7), pg_temp.person(2)),
+  'and is still given to its buyer');
 reset role;
 
 -- ── The waitlist on a dropped date ──────────────────────────────────────────
