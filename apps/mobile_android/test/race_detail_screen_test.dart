@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core_models/core_models.dart'
     show RouteMarkerRow, TrainingPlanRow, Waypoint;
 import 'package:flutter/material.dart';
@@ -29,6 +31,8 @@ class _FakeRaceService extends RaceService {
   int listingFailures;
   int listingCalls = 0;
   int runsCalls = 0;
+  int runsFailures = 0;
+  Completer<void>? runsGate;
   String? lastImportProvider;
   bool signedIn = false;
   List<OrganiserClub> clubs = const [];
@@ -139,6 +143,11 @@ class _FakeRaceService extends RaceService {
   @override
   Future<List<RaceListingRun>> fetchMyRunsAtRace(String listingId) async {
     runsCalls++;
+    await runsGate?.future;
+    if (runsFailures > 0) {
+      runsFailures--;
+      throw Exception('network down');
+    }
     return runs;
   }
 
@@ -317,6 +326,39 @@ void main() {
     expect(find.textContaining('You can import your official result from race day'),
         findsOneWidget);
     expect(find.textContaining('No runs linked to this race yet'), findsOneWidget);
+  });
+
+  testWidgets('while your runs are being read the page says so, not that there are none',
+      (tester) async {
+    final service = _FakeRaceService(listing: _listing(raceDate: _isoDaysOut(0)))
+      ..runsFailures = 1
+      ..runsGate = Completer<void>();
+    final none = find.textContaining('No runs linked to this race yet');
+    final reading = find.text('Loading your runs…');
+    await tester.pumpWidget(_app(service));
+    await tester.pump();
+    await tester.pump();
+    expect(reading, findsOneWidget);
+    expect(none, findsNothing);
+
+    service.runsGate!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(reading, findsNothing);
+    expect(none, findsNothing);
+
+    service.runsGate = Completer<void>();
+    await tester.ensureVisible(find.text('Retry'));
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(reading, findsOneWidget);
+    expect(none, findsNothing);
+
+    service.runsGate!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(reading, findsNothing);
+    expect(none, findsOneWidget);
   });
 
   testWidgets('on race day a pasted result shows under your runs at this race',

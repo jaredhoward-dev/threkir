@@ -113,7 +113,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
   RaceListingView? _race;
   bool _loading = true;
   bool _loadFailed = false;
-  List<RaceListingRun> _runs = const [];
+  List<RaceListingRun>? _runs;
   bool _runsFailed = false;
   List<RacePlanOwnPlan> _ownPlans = const [];
   RacePlanEffort? _recentEffort;
@@ -692,7 +692,10 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     } catch (e) {
       debugPrint('RaceDetailScreen: runs load failed: $e');
       if (!mounted) return;
-      setState(() => _runsFailed = true);
+      setState(() {
+        _runs = null;
+        _runsFailed = true;
+      });
     }
   }
 
@@ -1047,10 +1050,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
               TextButton(onPressed: _loadRuns, child: Text(l.errorStateRetry)),
             ],
           )
-        else if (_runs.isEmpty)
+        else if (_runs == null)
+          Text(l.runHeatmapLoading, style: theme.textTheme.bodySmall)
+        else if (_runs!.isEmpty)
           Text(l.racesDetailNoRuns, style: theme.textTheme.bodySmall)
         else
-          for (final r in _runs)
+          for (final r in _runs!)
             ListCard.row(
               margin: const EdgeInsets.only(bottom: AppInsets.itemGap),
               dense: true,
