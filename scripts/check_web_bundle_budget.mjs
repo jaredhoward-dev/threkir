@@ -632,7 +632,16 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // on the branch, three small helper chunks more. No chunk grew by more than
 // 0.6 KB. CI has not built the branch yet: with the 7 KB between a Mac and CI
 // noted above, 3050 + the same 6 KB of cover.
-export const MAX_CODE_KB = 3056;
+// Lowered to 3013 when the Learn guides' source text left the client (PR
+// #1725, decisions § 3395). `learn/guides.ts` imported all 63 guide files a
+// second time as raw text to count words for "2 min read"; the count now runs
+// in the build and the client gets one number per guide. Local builds of each
+// on a Mac: 3052 KB across 727 files -> 2976 across the same 727, all of it one
+// chunk, the one every /learn page loads (157 -> 81 KB). CI has not built it
+// yet: 2976 + the 7 KB between a Mac and CI noted above + 30 KB of cover.
+// The cover is wider than the usual 6 because this PR still has rounds of
+// small fixes to land; the other 43 KB is not kept as room for the next dep.
+export const MAX_CODE_KB = 3013;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each
