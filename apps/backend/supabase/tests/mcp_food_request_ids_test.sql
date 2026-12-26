@@ -7,12 +7,14 @@
 --   2. The record holds no food, no API role reaches it, and it goes after 30
 --      days, on a consent withdrawal and with the account.
 --   3. update_food_entry and delete_food_entry hold back a name that mentions
---      heart rate, which cannot be replaced, and the undo puts it back.
+--      heart rate, an update neither replaces nor gives one, so its undo always
+--      works, and a delete's undo puts it back while it is kept, then says it is
+--      too late.
 --
 -- Two calls at once are serialised by the advisory lock both functions take
 -- before they look; one session cannot show that here.
 begin;
-select plan(32);
+select plan(41);
 select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -169,7 +171,48 @@ select is(pg_temp.log(pg_temp.undo_id((select (v ->> 'id')::uuid from said where
 select matches(pg_temp.refusal($$ select pg_temp.log('ids-req-0302', '[{"calories":110,"is_estimate":false}]') $$),
   '^MCPV1 entry 1: needs item_name', 'any other meal still needs its names');
 select matches(pg_temp.refusal($$ select pg_temp.log('undo-3f00000000004000800000000000abcd', '[{"calories":110,"is_estimate":false}]') $$),
-  '^MCPV1 entry 1: needs item_name', 'as does an undo of nothing that was kept');
+  '^MCPV1 it is too late to undo this delete', 'an undo of nothing that was kept is too late');
+
+insert into said select 'lentils', pg_temp.log('ids-req-0303', '[{"item_name":"Lentils","calories":110,"is_estimate":false}]') -> 'entries' -> 0;
+select matches(pg_temp.refusal($$ select mcp_update_food_entry((select (v ->> 'id')::uuid from said where k = 'lentils'), '{"item_name": "Heart rate lentils", "calories": 5}') $$),
+  '^MCPV1 Threkir reads that name as mentioning heart rate', 'an entry is not renamed to a name that would be held back');
+insert into said select 'renamed', mcp_update_food_entry((select (v ->> 'id')::uuid from said where k = 'lentils'), '{"item_name": "Red lentils"}');
+select is((select array[v #>> '{entry,item_name}', v #>> '{previous,item_name}', v #>> '{previous,calories}'] from said where k = 'renamed'),
+  array['Red lentils', 'Lentils', '110.0'], 'the refusal wrote nothing, and another name is taken');
+select is(mcp_update_food_entry((select (v ->> 'id')::uuid from said where k = 'lentils'), '{"item_name": "Lentils"}') #>> '{entry,item_name}',
+  'Lentils', 'and undone');
+
+-- The function code deployed before the migration sends a name held back as "null".
+insert into said select 'old gel', pg_temp.log_saved('ids-req-0304') -> 'entries' -> 0;
+insert into said select 'old gone', mcp_delete_food_entry((select (v ->> 'id')::uuid from said where k = 'old gel'));
+insert into said select 'old back', pg_temp.log(pg_temp.undo_id((select (v ->> 'id')::uuid from said where k = 'old gel')), '[{"item_name":"null","calories":100,"is_estimate":false}]');
+insert into said select 'late gel', pg_temp.log_saved('ids-req-0305') -> 'entries' -> 0;
+insert into said select 'late gone', mcp_delete_food_entry((select (v ->> 'id')::uuid from said where k = 'late gel'));
+reset role;
+select is((select f.item_name from food_log f, said s where s.k = 'old back' and f.id = (s.v #>> '{entries,0,id}')::uuid), 'Heart rate gel',
+  'an undo naming its food "null" gets the kept name back');
+update private.mcp_food_deletions set deleted_at = now() - interval '25 hours' where user_id = '3f000000-0000-4000-8000-0000000000a1';
+insert into said select 'count', to_jsonb(pg_temp.entries());
+set local role mcp_connector;
+select is((select count(*)::int from unnest(array['{}', '{"item_name":null}', '{"item_name":"null"}']::jsonb[]) n
+            where pg_temp.refusal(format('select pg_temp.log(%L, %L)', pg_temp.undo_id((select (v ->> 'id')::uuid from said where k = 'late gel')),
+              jsonb_build_array('{"calories":100,"is_estimate":false}'::jsonb || n)))
+              ~ '^MCPV1 it is too late to undo this delete'), 3, 'a day later such an undo is told it is too late, however the name is missing');
+select is(pg_temp.log(pg_temp.undo_id((select (v ->> 'id')::uuid from said where k = 'gel')), '[{"calories":110,"is_estimate":false}]') -> 'repeated', 'true',
+  'but one already done still answers its entry');
+select is(pg_temp.log('ids-req-0306', '[{"item_name":"null","calories":1,"is_estimate":false}]') #>> '{entries,0,item_name}', 'null',
+  'outside an undo "null" is a name like any other');
+reset role;
+select is(pg_temp.entries(), (select v::int + 1 from said where k = 'count'), 'of these only the last logged anything');
+update private.feature_flags set enabled = true where name = 'recently_deleted';
+set local role mcp_connector;
+insert into said select 'trash gel', pg_temp.log_saved('ids-req-0307') -> 'entries' -> 0;
+insert into said select 'trash gone', mcp_delete_food_entry((select (v ->> 'id')::uuid from said where k = 'trash gel'));
+reset role;
+update private.mcp_food_deletions set deleted_at = now() - interval '25 hours' where user_id = '3f000000-0000-4000-8000-0000000000a1';
+set local role mcp_connector;
+select is(pg_temp.log(pg_temp.undo_id((select (v ->> 'id')::uuid from said where k = 'trash gel')), '[{"calories":100,"is_estimate":false}]') -> 'repeated', 'false',
+  'with the entry in the trash the undo still works after the day');
 reset role;
 select is((select f.item_name from food_log f, said s where s.k = 'gel back' and f.id = (s.v #>> '{entries,0,id}')::uuid), 'Heart rate gel',
   'the diary has the name in full');

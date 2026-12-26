@@ -22,6 +22,7 @@ import {
   foodLogEntry,
   foodLogResult,
   FOOD_NAME_WITHHELD_NOTE,
+  FOOD_UNDO_ONE_DAY_NOTE,
   foodLogWindow,
   NUTRITION_CONSENT_ERROR,
 } from './nutrition.ts';
@@ -213,7 +214,7 @@ export function registerFoodWriteTools(
     {
       title: 'Correct a food log entry',
       description:
-        'Changes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days: send entry_id and only the fields that change; null clears an amount. Use this for a wrong amount, name, meal or time instead of logging a "correction" entry. Tell the runner what will change and get their yes first. When the runner gives real figures for an estimate, send them with is_estimate false. Entries the runner logged in Threkir can only be changed there. A name that mentions heart rate is null and cannot be replaced here. Returns the entry, "undo" (the arguments that put it back) and where the day now stands.',
+        'Changes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days: send entry_id and only the fields that change; null clears an amount. Use this for a wrong amount, name, meal or time instead of logging a "correction" entry. Tell the runner what will change and get their yes first. When the runner gives real figures for an estimate, send them with is_estimate false. Entries the runner logged in Threkir can only be changed there. A name that mentions heart rate is null and cannot be replaced here, and no entry can be given one. Returns the entry, "undo" (the arguments that put it back) and where the day now stands.',
       inputSchema: fromJsonSchema<FoodChanges & { entry_id: string }>(FOOD_UPDATE_SCHEMA),
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
@@ -260,7 +261,9 @@ export function registerFoodWriteTools(
         undo: { started_at: deleted.started_at, request_id: undoRequestId(deleted.id), entries: [writeEntryOf(deleted)] },
         restorable_until,
         day: await dayAfter(auth.token, auth.extra.userId, deleted.started_at, zone),
-        ...(deleted.item_name === null ? { names_note: FOOD_NAME_WITHHELD_NOTE } : {}),
+        ...(deleted.item_name === null
+          ? { names_note: restorable_until === null ? `${FOOD_NAME_WITHHELD_NOTE} ${FOOD_UNDO_ONE_DAY_NOTE}` : FOOD_NAME_WITHHELD_NOTE }
+          : {}),
       };
       return { content: [{ type: 'text' as const, text: deleteFoodText(result) }], structuredContent: result };
     },
