@@ -30,7 +30,7 @@ function fakeDb(respond: (call: Call) => Result) {
       const call: Call = { table, ops: [] };
       calls.push(call);
       const builder: Record<string, unknown> = {};
-      for (const name of ['select', 'update', 'upsert', 'eq', 'neq', 'is']) {
+      for (const name of ['select', 'update', 'upsert', 'eq', 'neq', 'is', 'limit']) {
         builder[name] = (...args: unknown[]) => {
           call.ops.push([name, ...args]);
           return builder;
@@ -59,9 +59,11 @@ const ORDER_ROW = {
   instance_start: '2026-07-01T18:00:00+00:00',
   buyer_user_id: 'buyer-1',
   stripe_payment_intent_id: null,
+  refund_initiated_at: null as string | null,
 };
 
 const SESSION: CheckoutSession = {
+  id: 'cs_1',
   paymentIntentId: 'pi_live',
   paymentStatus: 'paid',
   metadata: {
@@ -80,15 +82,25 @@ interface Script {
   stamp?: Result;
   capacity?: number | null;
   seat?: Result;
+  /// Later seat attempts, once `seat` has answered the first.
+  laterSeats?: Result[];
+  /// Whether the order already has a seat, as a retry reads it.
+  held?: Result;
+  /// The order as re-read after a refused seat.
+  orderAfterSeat?: Result;
 }
 
 /// The happy path unless a step is overridden: the order is pending, the
 /// occurrence is on, the CAS wins, the event is unlimited, the seat lands.
 function scripted(script: Script) {
+  let orderReads = 0;
+  const seats = [script.seat ?? { data: { status: 'going' } }, ...(script.laterSeats ?? [])];
   const exceptionReads = [...(script.exceptionReads ?? [{ data: null }, { data: null }])];
   return fakeDb((call) => {
     if (call.table === 'event_orders' && first(call) === 'select') {
-      return script.orderRead ?? { data: ORDER_ROW };
+      return orderReads++ === 0
+        ? script.orderRead ?? { data: ORDER_ROW }
+        : script.orderAfterSeat ?? { data: { ...ORDER_ROW, status: 'paid' } };
     }
     if (call.table === 'event_exceptions') return exceptionReads.shift() ?? { data: null };
     if (call.table === 'event_orders' && first(call) === 'update') {
@@ -97,9 +109,11 @@ function scripted(script: Script) {
       return set.refund_initiated_at === null ? {} : (script.stamp ?? {});
     }
     if (call.table === 'events') return { data: { capacity: script.capacity ?? null } };
-    if (call.table === 'event_attendees' && first(call) === 'select') return { count: 0 };
+    if (call.table === 'event_attendees' && first(call) === 'select') {
+      return call.ops.some((op) => op[1] === 'order_id') ? script.held ?? { data: null } : { count: 0 };
+    }
     if (call.table === 'event_attendees' && first(call) === 'upsert') {
-      return script.seat ?? { data: { status: 'going' } };
+      return seats.shift() ?? { data: { status: 'going' } };
     }
     throw new Error(`unscripted call on ${call.table}: ${JSON.stringify(call.ops)}`);
   });
@@ -304,4 +318,134 @@ Deno.test('an unsettled payment writes nothing at all', async () => {
   );
   assertEquals(await res.json(), { ok: true, skipped: 'payment_not_settled' });
   assertEquals(db.calls, []);
+});
+
+const PAID = { ...ORDER_ROW, status: 'paid', stripe_payment_intent_id: 'pi_live' };
+const MOVED = '2026-07-02T19:30:00+00:00';
+const seatDates = (calls: Call[]) =>
+  calls.filter((c) => c.table === 'event_attendees' && first(c) === 'upsert').map((c) => payload(c).instance_start);
+
+Deno.test('an event moved between paid and seated: the refused seat is tried again on the new date', async () => {
+  const t = recordingTransport();
+  const { status, body, calls } = await run({
+    seat: { error: { code: '23514' } },
+    orderAfterSeat: { data: { ...PAID, instance_start: MOVED } },
+  }, t.deps('sk_test_x'));
+  assertEquals(status, 200);
+  assertEquals(body, { ok: true, seated: true, order_id: 'order-1' });
+  assertEquals(seatDates(calls), [ORDER_ROW.instance_start, MOVED]);
+  assertEquals(casCount(calls), 1);
+  const asked = calls.filter((c) => c.table === 'event_exceptions').map((c) =>
+    c.ops.find((op) => op[1] === 'instance_start')![2]
+  );
+  assertEquals(asked.at(-1), MOVED, 'the new date is checked for a cancellation before it is seated');
+});
+
+Deno.test('the date it moved to is off: refunded, not seated', async () => {
+  const t = recordingTransport();
+  const { body, calls } = await run({
+    seat: { error: { code: 'P0001' } },
+    orderAfterSeat: { data: { ...PAID, instance_start: MOVED } },
+    exceptionReads: [{ data: null }, { data: null }, { data: { event_id: 'event-1' } }],
+  }, t.deps('sk_test_x'));
+  assertEquals(body, { ok: true, occurrence_cancelled: true, refund: 'initiated', order_id: 'order-1' });
+  assertEquals(seatDates(calls), [ORDER_ROW.instance_start]);
+});
+
+Deno.test('a seat refused on a date that has not moved is a 500, so Stripe retries', async () => {
+  const t = recordingTransport();
+  const { status, body, calls } = await run({ seat: { error: { code: '57014' } } }, t.deps('sk_test_x'));
+  assertEquals(status, 500);
+  assertEquals(body, { ok: false, error: 'seat_failed' });
+  assertEquals(seatDates(calls).length, 1);
+});
+
+Deno.test('an event that keeps moving stops after three attempts, and the retry takes over', async () => {
+  const t = recordingTransport();
+  let n = 0;
+  const refused = { error: { code: 'P0001' } };
+  const orderAfterSeat = {
+    get data() {
+      return { ...PAID, instance_start: `2026-07-0${2 + n++}T18:00:00+00:00` };
+    },
+  };
+  const { status, calls } = await run(
+    { seat: refused, laterSeats: [refused, refused, refused], orderAfterSeat },
+    t.deps('sk_test_x'),
+  );
+  assertEquals(status, 500);
+  assertEquals(seatDates(calls).length, 3);
+});
+
+Deno.test('an order refunded or being refunded by the time the seat is refused is not seated', async () => {
+  for (const over of [{ status: 'refunded' }, { refund_initiated_at: '2026-06-30T00:00:00Z' }]) {
+    const t = recordingTransport();
+    const { status, body, calls } = await run({
+      seat: { error: { code: '23514' } },
+      orderAfterSeat: { data: { ...PAID, instance_start: MOVED, ...over } },
+    }, t.deps('sk_test_x'));
+    assertEquals(status, 200);
+    assertEquals(body, { ok: true, skipped: 'order_no_longer_paid' });
+    assertEquals(seatDates(calls).length, 1);
+  }
+});
+
+Deno.test('a retry that finds the order paid with no seat gives the seat, on the date the order has now', async () => {
+  const t = recordingTransport();
+  const { body, calls } = await run(
+    { orderRead: { data: { ...PAID, instance_start: MOVED } } },
+    t.deps('sk_test_x'),
+  );
+  assertEquals(body, { ok: true, seated: true, order_id: 'order-1' });
+  assertEquals(seatDates(calls), [MOVED]);
+  assertEquals(casCount(calls), 0, 'the order is not marked paid twice');
+});
+
+Deno.test('a retry for a cancelled date refunds instead', async () => {
+  const t = recordingTransport();
+  const { body, calls } = await run(
+    { orderRead: { data: PAID }, exceptionReads: [{ data: { event_id: 'event-1' } }] },
+    t.deps('sk_test_x'),
+  );
+  assertEquals(body, { ok: true, occurrence_cancelled: true, refund: 'initiated', order_id: 'order-1' });
+  assertEquals(t.refunds.map((r) => r.key), [refundIdempotencyKey('order-1')]);
+  assert(!seated(calls));
+});
+
+Deno.test('a paid order that has its seat is left alone, whatever the runner answered since', async () => {
+  for (const status of ['going', 'waitlisted', 'declined']) {
+    const t = recordingTransport();
+    const { body, calls } = await run({ orderRead: { data: PAID }, held: { data: { status } } }, t.deps('sk_test_x'));
+    assertEquals(body, { ok: true, skipped: 'no_transition' });
+    assert(!seated(calls));
+  }
+});
+
+Deno.test('a failed seat read on a retry is a 500, not a second seat', async () => {
+  const t = recordingTransport();
+  const { status, calls } = await run(
+    { orderRead: { data: PAID }, held: { error: { code: '57014' } } },
+    t.deps('sk_test_x'),
+  );
+  assertEquals(status, 500);
+  assert(!seated(calls));
+});
+
+Deno.test('a retry never seats an order that is refunded, being refunded, cancelled or failed', async () => {
+  for (
+    const over of [
+      { refund_initiated_at: '2026-06-30T00:00:00Z' },
+      { status: 'refunded' },
+      { status: 'partially_refunded' },
+      { status: 'refund_failed' },
+      { status: 'canceled' },
+      { status: 'failed' },
+    ]
+  ) {
+    const t = recordingTransport();
+    const { body, calls } = await run({ orderRead: { data: { ...PAID, ...over } } }, t.deps('sk_test_x'));
+    assertEquals(body, { ok: true, skipped: 'no_transition' }, JSON.stringify(over));
+    assert(!seated(calls));
+    assertEquals(t.keys, []);
+  }
 });

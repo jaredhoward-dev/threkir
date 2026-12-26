@@ -530,3 +530,12 @@ Deno.test('the shared refund module stays SDK-free, because the webhook bundles 
     'completed.ts value-imports the Stripe SDK, which lands in the webhook eszip',
   );
 });
+
+Deno.test('the expiry of a session its order replaced does not cancel the order', () => {
+  const start = SRC.indexOf('async function handleNotPaid(');
+  const body = SRC.slice(start, SRC.indexOf('async function handleAccountUpdated('));
+  assert(start !== -1 && body.length > 0, 'handleNotPaid is gone');
+  const gate = body.indexOf('if (isReplacedSession(session, order.stripe_checkout_session_id))');
+  assert(gate !== -1, 'the replaced-session gate is gone');
+  assert(gate < body.indexOf('.update({ status: next })'), 'the gate must run before the order is cancelled');
+});

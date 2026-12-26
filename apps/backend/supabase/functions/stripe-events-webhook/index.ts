@@ -54,6 +54,7 @@ import {
   donationIdFromSession,
   donationStatusTransition,
   isDonationSession,
+  isReplacedSession,
   isPaymentSettled,
   isRefundLifecycleEvent,
   orderStatusTransition,
@@ -768,7 +769,7 @@ async function handleNotPaid(
 
   const { data: order, error: readErr } = await service
     .from('event_orders')
-    .select('status')
+    .select('status, stripe_checkout_session_id')
     .eq('id', orderId)
     .maybeSingle();
   if (readErr) {
@@ -781,6 +782,9 @@ async function handleNotPaid(
   }
   if (!order) {
     return Response.json({ ok: true, skipped: 'unknown_order' });
+  }
+  if (isReplacedSession(session, order.stripe_checkout_session_id)) {
+    return Response.json({ ok: true, skipped: 'session_replaced' });
   }
   const next = orderStatusTransition(order.status, eventType);
   if (next === null) {
