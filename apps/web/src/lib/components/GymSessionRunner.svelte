@@ -22,6 +22,7 @@
 		restoreSessionDraft,
 		resumedStartedAt,
 		serialWrites,
+		sessionRow,
 		type WriteTurn,
 	} from '#lib/gym/gym_session_draft.ts';
 	import RestTimer from './RestTimer.svelte';
@@ -61,16 +62,30 @@
 	let saveFailed = $state(false);
 	let leaveSaveFailed = $state(false);
 	let leaveSaving = $state(false);
-	let draftId: string | null = untrack(() => draft?.id ?? null);
+	type SessionFields = {
+		duration_s: number;
+		metadata: NonNullable<Parameters<typeof createGymWorkout>[0]['metadata']>;
+		sets: GymSetInput[];
+	};
+	const row = sessionRow<SessionFields>(
+		untrack(() => draft?.id ?? null),
+		{
+			create: (id, fields) =>
+				createGymWorkout({ id, title: routine.title, started_at: startedAt, ...fields }),
+			update: (id, { sets, ...patch }) => updateGymWorkout(id, patch, sets),
+		},
+	);
 	let leaveTarget: string | null = null;
 	let abandoned = false;
 	let loggedAlready = false;
 	let departing = false;
 	// The autosave, the discard and the finish all write one row. Each waits
-	// for the one before, so none acts on a draft id an earlier write is still
-	// about to set (decisions § 3245).
+	// for the one before, so none acts on a row an earlier write is still
+	// creating (decisions § 3245).
 	const inTurn = serialWrites();
-	let finishedWrite: { id: string; patch: Parameters<typeof updateGymWorkout>[1]; sets: GymSetInput[] } | null = null;
+	let finishedWrite: SessionFields | null = null;
+	/// Discarded with no copy in Recently deleted to keep.
+	let discardedForGood = false;
 
 	// Resuming continues from the last durable save rather than billing the time
 	// the tab was gone, matching resumeSession's elapsed semantics on the run side.
@@ -238,31 +253,13 @@
 		if (abandoned || saving) return true;
 		if (loggedAlready) return true;
 		const sets = buildSets();
-		if (sets.length === 0 && draftId === null) return true;
+		if (sets.length === 0 && !row.stored()) return true;
 		const metadata = draftMetadata(routine.id, steps, outcomes, currentIndex, new Date().toISOString());
 		try {
-			if (draftId === null) {
-				const created = await createGymWorkout({
-					title: routine.title,
-					started_at: startedAt,
-					duration_s: durationS(),
-					sets,
-					metadata,
-				});
-				// A save that stalled past its turn was passed by a later save, a
-				// Discard or a Finish, none of which could see this row. Landing
-				// now, it is a second row for the session, so it goes.
-				if (turn.overtaken()) {
-					await deleteGymWorkout(created.id, 'for_good');
-					return false;
-				}
-				draftId = created.id;
-			} else {
-				try {
-					await updateGymWorkout(draftId, { duration_s: durationS(), metadata }, sets);
-				} finally {
-					if (turn.overtaken()) void saveFinishAgain();
-				}
+			try {
+				await row.save({ duration_s: durationS(), metadata, sets });
+			} finally {
+				if (turn.overtaken()) void settleLateSave();
 			}
 			return true;
 		} catch (e) {
@@ -279,16 +276,15 @@
 	}
 
 	// A draft save that was passed while stalled can reach the server after
-	// the Finish that went ahead of it and put the draft marker back on the
-	// finished workout, so the Finish is written once more behind it.
-	function saveFinishAgain(): Promise<void> {
+	// the Finish or the Discard that went ahead of it. The Finish is written
+	// once more behind it; a session that was discarded goes again.
+	function settleLateSave(): Promise<void> {
 		return inTurn(async () => {
-			const done = finishedWrite;
-			if (!done) return;
 			try {
-				await updateGymWorkout(done.id, done.patch, done.sets);
+				if (finishedWrite) await row.save(finishedWrite);
+				else if (discardedForGood) await deleteGymWorkout(row.id, 'for_good');
 			} catch (e) {
-				console.error('gym session finish re-save failed', e);
+				console.error('gym session late save could not be put right', e);
 			}
 		});
 	}
@@ -303,7 +299,7 @@
 	// the same split decisions.md § 483 made on mobile against DiscardGuard.
 	beforeNavigate((nav) => {
 		if (abandoned || departing || saving || leaveTarget !== null) return;
-		if (buildSets().length === 0 && draftId === null) return;
+		if (buildSets().length === 0 && !row.stored()) return;
 		nav.cancel();
 		// A 'leave' navigation is the browser's own beforeunload; the tab may go
 		// anyway, so persist first and let the native prompt carry the choice.
@@ -353,14 +349,15 @@
 		const target = leaveTarget;
 		abandoned = true;
 		await inTurn(async () => {
-			const id = draftId;
-			draftId = null;
-			if (!id || loggedAlready) return;
+			if (!row.sent() || loggedAlready) return;
 			try {
-				if ((await deleteGymWorkout(id)) === 'trashed') toastMovedToTrash('gym_workout', routine.title);
+				if ((await deleteGymWorkout(row.id)) === 'trashed') toastMovedToTrash('gym_workout', routine.title);
+				else discardedForGood = true;
 			} catch (e) {
 				console.error('gym session draft discard failed', e);
-				showToast(t('gym.deleteFailed'), 'error');
+				// A first save that was never answered may have stored nothing.
+				if (row.stored()) showToast(t('gym.deleteFailed'), 'error');
+				else discardedForGood = true;
 			}
 		});
 		await departTo(target);
@@ -373,27 +370,11 @@
 			// Finish replaces the whole bag with the execution trio, which is what
 			// clears the draft marker — the row stops being resumable because it
 			// is no longer in flight.
-			const metadata = buildMetadata();
-			const sets = buildSets();
-			const duration_s = durationS();
-			const id = await inTurn(async () => {
-				if (draftId !== null) {
-					await updateGymWorkout(draftId, { duration_s, metadata }, sets);
-					return draftId;
-				}
-				const workout = await createGymWorkout({
-					title: routine.title,
-					started_at: startedAt,
-					duration_s,
-					sets,
-					metadata,
-				});
-				draftId = workout.id;
-				return workout.id;
-			});
-			finishedWrite = { id, patch: { duration_s, metadata }, sets };
+			const fields = { duration_s: durationS(), metadata: buildMetadata(), sets: buildSets() };
+			await inTurn(() => row.save(fields));
+			finishedWrite = fields;
 			abandoned = true;
-			onfinish(id);
+			onfinish(row.id);
 		} catch (e) {
 			console.error('save guided session failed', e);
 			saveFailed = true;
