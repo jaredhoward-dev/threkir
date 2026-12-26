@@ -9587,6 +9587,13 @@ export type Database = {
           run_id: string
         }[]
       }
+      export_job_counts: {
+        Args: { p_user_id: string }
+        Returns: {
+          count: number
+          kind: string
+        }[]
+      }
       export_retention_overrun: { Args: { p_grace?: string }; Returns: Json }
       fetch_checkpoint_crossings_for_organiser: {
         Args: { p_event_id: string; p_instance_start: string }
