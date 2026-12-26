@@ -76,7 +76,7 @@ test('the earliest date the form takes is within the server floor in every zone'
 		),
 		'utf8'
 	);
-	const floor = /check \(starts_at >= timestamptz '(\d{4}-\d{2}-\d{2}) 00:00:00\+00'\)/.exec(sql)?.[1];
+	const floor = /check \(starts_at >= timestamptz '(\d{4}-\d{2}-\d{2}) 00:00:00\+00' and starts_at < 'infinity'\)/.exec(sql)?.[1];
 	assert.ok(floor, 'the floor is still written as the test reads it');
 	const zones = [...Intl.supportedValuesOf('timeZone'), 'UTC'];
 	for (const zone of zones) {

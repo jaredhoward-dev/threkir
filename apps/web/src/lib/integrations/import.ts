@@ -234,7 +234,7 @@ function readToItsEnd(doc: Document, text: string, format: 'GPX' | 'TCX'): boole
 	if (doc.documentElement?.localName !== root) return false;
 	if (!new RegExp(`</(?:[\\w.-]+:)?${root}\\s*>[\\s\\0]*$`).test(text)) return false;
 	const written = text.match(new RegExp(`<(?:[\\w.-]+:)?(?:${parts.join('|')})[\\s/>]`, 'g')) ?? [];
-	return doc.querySelectorAll(parts.join(', ')).length === written.length;
+	return doc.querySelectorAll(parts.join()).length === written.length;
 }
 
 // --- TCX ---
