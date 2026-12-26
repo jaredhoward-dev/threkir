@@ -78,6 +78,31 @@ test.describe('/messages — direct messages', () => {
 		await expect(errorNote).toHaveCount(0, { timeout: 10_000 });
 	});
 
+	test('a poll that brings the list back moves focus off the Retry it removes', async ({ page, mockRoute }) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/dm_threads*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.continue()
+		);
+		await page.clock.install();
+		await page.goto('/messages');
+		const errorNote = page.getByTestId('inbox-threads-error');
+		await expect(errorNote).toBeVisible({ timeout: 10_000 });
+
+		// A poll that fails too leaves the Retry, and the focus on it, alone.
+		await errorNote.getByRole('button', { name: 'Retry' }).focus();
+		const failedPoll = page.waitForResponse((r) => r.url().includes('/rpc/dm_threads') && r.status() === 500);
+		await page.clock.fastForward(30_000);
+		await failedPoll;
+		await expect(errorNote.getByRole('button', { name: 'Retry' })).toBeFocused();
+
+		fail = false;
+		await page.clock.fastForward(30_000);
+		await expect(errorNote).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.locator('#inbox-heading')).toBeFocused();
+	});
+
 	test('a failed thread load surfaces a retry instead of a stale/empty pane', async ({ page, mockRoute }) => {
 		// Pin the openThread unswallowed-failure contract: a transient
 		// direct_messages select failure must render the error + Retry

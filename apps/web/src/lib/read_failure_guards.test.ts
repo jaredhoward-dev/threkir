@@ -525,3 +525,19 @@ test('/admin/reports keeps a failed pending-queue read apart from an empty queue
 		'the failure branch must come before the empty queue and offer a retry',
 	);
 });
+
+function loaderBody(source: string, name: string): string {
+	const body = source.match(new RegExp(`async function ${name}\\([\\s\\S]*?\\n\\t\\}`));
+	assert.ok(body, `${name} body missing — rename?`);
+	return body![0];
+}
+
+test('the messages inbox keeps its error through a poll, and hands a held Retry\'s focus on', () => {
+	const store = stripComments(read('src/lib/stores/messages_inbox.svelte.ts'));
+	const poll = loaderBody(`\t${store.slice(store.indexOf('async poll()')).replace('async poll', 'async function poll')}`, 'poll');
+	assert.doesNotMatch(poll, /this\.loadThreads\(\)/, 'a poll must not start the press\'s load, which clears the error first');
+	assert.match(poll, /this\.#apply\(await fetchDmThreads\(\)[^;]*;[^;]*this\.threadsError = false;/);
+	const layout = stripComments(read('src/routes/messages/+layout.svelte'));
+	assert.match(layout, /\$effect\.pre\(\(\) => \{[\s\S]*?threadsLoading[\s\S]*?closest\('\[data-testid="inbox-threads-error"\]'\)[\s\S]*?landFocus\(retry, /);
+	assert.match(layout, /threadsLoading \? m\('shell\.loading'\) : m\('messages\.emptyThreads'\)/);
+});
