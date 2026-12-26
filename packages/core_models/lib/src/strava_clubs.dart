@@ -195,6 +195,8 @@ enum StravaClubLinkError {
   stravaClubAlreadyLinked,
   notClubAdmin,
   reconnect,
+  unavailable,
+  rateLimited,
   generic,
 }
 
@@ -209,6 +211,10 @@ StravaClubLinkError stravaClubLinkError(String? code) {
     case 'refresh_failed':
     case 'strava_not_connected':
       return StravaClubLinkError.reconnect;
+    case 'strava_unavailable':
+      return StravaClubLinkError.unavailable;
+    case 'strava_rate_limited':
+      return StravaClubLinkError.rateLimited;
     default:
       return StravaClubLinkError.generic;
   }

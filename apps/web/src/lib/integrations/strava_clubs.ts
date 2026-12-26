@@ -129,6 +129,8 @@ export type StravaClubLinkError =
 	| 'strava_club_already_linked'
 	| 'not_club_admin'
 	| 'reconnect'
+	| 'unavailable'
+	| 'rate_limited'
 	| 'generic';
 
 export function stravaClubLinkError(code: string | null | undefined): StravaClubLinkError {
@@ -140,6 +142,10 @@ export function stravaClubLinkError(code: string | null | undefined): StravaClub
 		case 'refresh_failed':
 		case 'strava_not_connected':
 			return 'reconnect';
+		case 'strava_unavailable':
+			return 'unavailable';
+		case 'strava_rate_limited':
+			return 'rate_limited';
 		default:
 			return 'generic';
 	}
@@ -151,5 +157,7 @@ export const STRAVA_CLUB_LINK_ERROR_KEYS: Record<StravaClubLinkError, MessageKey
 	strava_club_already_linked: 'stravaClubs.errAlreadyLinked',
 	not_club_admin: 'stravaClubs.errNotClubAdmin',
 	reconnect: 'stravaClubs.errReconnect',
+	unavailable: 'settingsIntegrations.stravaErrUnavailable',
+	rate_limited: 'stravaClubs.errRateLimited',
 	generic: 'stravaClubs.errGeneric',
 };

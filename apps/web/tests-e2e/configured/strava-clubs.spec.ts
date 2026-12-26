@@ -49,13 +49,14 @@ function stravaClub(overrides: Record<string, unknown> = {}) {
 type Action = { action?: string; club_id?: string; strava_club_id?: number };
 
 /** Answers `strava-clubs` per action, recording each request body. */
-function stravaClubsHandler(listed: unknown, calls: Action[]) {
+function stravaClubsHandler(listed: unknown, calls: Action[], linkRefusal?: { status: number; error: string }) {
 	return async (route: Route, request: Request) => {
 		const body = (request.postDataJSON() ?? {}) as Action;
 		calls.push(body);
-		const payload = body.action === 'list' ? listed : { ok: true };
+		const refused = body.action === 'link' ? linkRefusal : undefined;
+		const payload = body.action === 'list' ? listed : refused ? { error: refused.error } : { ok: true };
 		await route.fulfill({
-			status: 200,
+			status: refused?.status ?? 200,
 			contentType: 'application/json',
 			body: JSON.stringify(payload),
 		});
@@ -144,6 +145,39 @@ test.describe('Your Strava clubs — configured build', () => {
 			{ action: 'link', club_id: RICHMOND.id, strava_club_id: STRAVA_CLUB_ID },
 		]);
 	});
+
+	for (const { name, refusal, sentence } of [
+		{
+			name: 'a Strava outage',
+			refusal: { status: 502, error: 'strava_unavailable' },
+			sentence:
+				"Strava couldn't be reached just now. Your Strava connection is fine, so there is nothing to reconnect. Try again in a little while.",
+		},
+		{
+			name: 'a Strava throttle',
+			refusal: { status: 503, error: 'strava_rate_limited' },
+			sentence: 'Strava is limiting requests right now. Try again in about 15 minutes.',
+		},
+	]) {
+		test(`linking during ${name} says Strava is the part that failed`, async ({ page, mockRoute }) => {
+			const calls: Action[] = [];
+			await mockRoute(
+				page,
+				'**/functions/v1/strava-clubs',
+				stravaClubsHandler({ status: 'connected', clubs: [stravaClub()] }, calls, refusal),
+			);
+
+			const section = await openMyClubs(page);
+			const row = section.getByTestId('strava-club-row');
+			await row.getByRole('button', { name: 'Link to my club' }).click();
+			await row.getByRole('combobox', { name: 'Which of your clubs is this?' }).selectOption({ label: RICHMOND.name });
+			await row.getByRole('button', { name: 'Link', exact: true }).click();
+
+			await expect(page.getByText(sentence)).toBeVisible();
+			await expect(page.getByText("Couldn't link the club. Try again.")).toHaveCount(0);
+			await expect(row.getByRole('button', { name: 'Unlink' })).toHaveCount(0);
+		});
+	}
 
 	test('unlinking is undoable, and commits through the RPC once the offer closes', async ({ page, mockRoute }) => {
 		const admin = getAdminClient();

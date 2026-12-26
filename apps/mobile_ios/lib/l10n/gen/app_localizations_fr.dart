@@ -10502,6 +10502,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Strava n\'accepte plus cette connexion. Déconnectez Strava, puis connectez-le à nouveau.';
 
   @override
+  String get integrationsStravaErrUnavailable =>
+      'Strava est injoignable pour le moment. Votre connexion Strava fonctionne, il n\'y a rien à reconnecter. Réessayez un peu plus tard.';
+
+  @override
   String get integrationsStravaConnected => 'Strava connecté.';
 
   @override
@@ -21724,6 +21728,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get stravaClubsErrReconnect =>
       'Reconnectez Strava dans les Réglages, puis réessayez.';
+
+  @override
+  String get stravaClubsErrRateLimited =>
+      'Strava limite les requêtes pour le moment. Réessayez dans environ 15 minutes.';
 
   @override
   String get stravaClubsErrGeneric => 'Impossible de lier le club. Réessayez.';

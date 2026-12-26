@@ -22,6 +22,10 @@ String stravaClubLinkErrorMessage(
       return l10n.stravaClubsErrNotClubAdmin;
     case StravaClubLinkError.reconnect:
       return l10n.stravaClubsErrReconnect;
+    case StravaClubLinkError.unavailable:
+      return l10n.integrationsStravaErrUnavailable;
+    case StravaClubLinkError.rateLimited:
+      return l10n.stravaClubsErrRateLimited;
     case StravaClubLinkError.generic:
       return l10n.stravaClubsErrGeneric;
   }

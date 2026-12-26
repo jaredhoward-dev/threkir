@@ -118,6 +118,13 @@ void main() {
     expect(stravaClubLinkError(null), StravaClubLinkError.generic);
   });
 
+  test('Strava being down or busy is told apart from a refused link', () {
+    expect(stravaClubLinkError('strava_unavailable'),
+        StravaClubLinkError.unavailable);
+    expect(stravaClubLinkError('strava_rate_limited'),
+        StravaClubLinkError.rateLimited);
+  });
+
   test('a whole-number double reads as the id web would read, a fraction does not',
       () {
     final r = parseStravaClubsResult({

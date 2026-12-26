@@ -10474,6 +10474,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'O Strava deixou de aceitar esta ligação. Desligue o Strava e volte a ligá-lo.';
 
   @override
+  String get integrationsStravaErrUnavailable =>
+      'Não foi possível contactar o Strava neste momento. A sua ligação ao Strava está em ordem, pelo que não é preciso voltar a ligá-la. Tente novamente daqui a pouco.';
+
+  @override
   String get integrationsStravaConnected => 'Strava ligado.';
 
   @override
@@ -21690,6 +21694,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get stravaClubsErrReconnect =>
       'Volte a ligar o Strava nas Definições e tente novamente.';
+
+  @override
+  String get stravaClubsErrRateLimited =>
+      'O Strava está a limitar os pedidos neste momento. Tente novamente dentro de cerca de 15 minutos.';
 
   @override
   String get stravaClubsErrGeneric =>
@@ -39200,6 +39208,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'O Strava não aceita mais esta conexão. Desconecte o Strava e conecte de novo.';
 
   @override
+  String get integrationsStravaErrUnavailable =>
+      'Não foi possível acessar o Strava agora. Sua conexão com o Strava está em ordem, então não é preciso conectar de novo. Tente de novo daqui a pouco.';
+
+  @override
   String get integrationsStravaConnected => 'Strava conectado.';
 
   @override
@@ -50406,6 +50418,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get stravaClubsErrReconnect =>
       'Reconecte o Strava nas Configurações e tente novamente.';
+
+  @override
+  String get stravaClubsErrRateLimited =>
+      'O Strava está limitando as solicitações agora. Tente de novo em cerca de 15 minutos.';
 
   @override
   String get stravaClubsErrGeneric =>

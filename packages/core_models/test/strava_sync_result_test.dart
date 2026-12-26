@@ -255,6 +255,15 @@ void main() {
   });
 
   test(
+      'Strava not answering during a sync is a reason of its own, and not a '
+      'reconnect', () {
+    expect(stravaConnectError('strava_unavailable'),
+        StravaConnectError.unavailable);
+    expect(stravaConnectError('strava_rate_limited'),
+        StravaConnectError.generic);
+  });
+
+  test(
       'every code the connect action answers is either worded or deliberately '
       'generic', () {
     final src = File(

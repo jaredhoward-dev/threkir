@@ -13512,6 +13512,10 @@
   "@integrationsStravaErrReconnect": {
     "description": "Reason after 'Strava sync failed:' when Strava no longer accepts the stored connection (revoked grant); only disconnecting and connecting again repairs it"
   },
+  "integrationsStravaErrUnavailable": "Strava couldn't be reached just now. Your Strava connection is fine, so there is nothing to reconnect. Try again in a little while.",
+  "@integrationsStravaErrUnavailable": {
+    "description": "Reason after 'Strava sync failed:', and the banner when linking a Strava club fails, when Strava could not be reached for now; the connection is fine and waiting repairs it"
+  },
   "integrationsStravaConnected": "Strava connected.",
   "@integrationsStravaConnected": {
     "description": "Banner shown after Strava connects successfully"
@@ -27454,6 +27458,10 @@
   "stravaClubsErrReconnect": "Reconnect Strava in Settings, then try again.",
   "@stravaClubsErrReconnect": {
     "description": "Link refused: the Strava connection needs reconnecting"
+  },
+  "stravaClubsErrRateLimited": "Strava is limiting requests right now. Try again in about 15 minutes.",
+  "@stravaClubsErrRateLimited": {
+    "description": "Link not made: Strava is limiting the app's requests for now; waiting repairs it"
   },
   "stravaClubsErrGeneric": "Couldn't link the club. Try again.",
   "@stravaClubsErrGeneric": {

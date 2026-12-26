@@ -11,14 +11,7 @@ import { messages as fr } from '../i18n/locales/fr';
 import { messages as ja } from '../i18n/locales/ja';
 import { messages as ptBR } from '../i18n/locales/pt-BR';
 import { messages as ptPT } from '../i18n/locales/pt-PT';
-import {
-	STRAVA_CONNECT_ERROR_KEYS,
-	STRAVA_UNAVAILABLE_CODE,
-	STRAVA_UNAVAILABLE_KEY,
-	stravaConnectAppError,
-	stravaRefusal,
-} from './strava_connect_error';
-import { stravaConnectError } from './strava_sync_result';
+import { STRAVA_CONNECT_ERROR_KEYS, stravaConnectAppError, stravaRefusal } from './strava_connect_error';
 
 const LOCALES = { en, de, es, fr, ja, 'pt-BR': ptBR, 'pt-PT': ptPT };
 
@@ -96,15 +89,10 @@ test('a sync during a Strava outage says to try later, and never to connect agai
 	assert.ok(!/disconnect/i.test(shown), shown);
 });
 
-test('the outage wording is the web half only: the paired classifier still reads the code as generic', () => {
-	assert.equal(stravaConnectError(STRAVA_UNAVAILABLE_CODE), 'generic');
-	assert.ok(!(Object.values(STRAVA_CONNECT_ERROR_KEYS) as string[]).includes(STRAVA_UNAVAILABLE_KEY));
-});
-
 test('every locale words the outage without telling the runner to disconnect', () => {
 	const reconnect = 'settingsIntegrations.stravaErrReconnect';
 	for (const [name, catalogue] of Object.entries(LOCALES)) {
-		const line = (catalogue as Record<string, string>)[STRAVA_UNAVAILABLE_KEY];
+		const line = (catalogue as Record<string, string>)[STRAVA_CONNECT_ERROR_KEYS.unavailable];
 		assert.ok(line, `${name} has no outage line`);
 		assert.notEqual(line, (catalogue as Record<string, string>)[reconnect], name);
 	}

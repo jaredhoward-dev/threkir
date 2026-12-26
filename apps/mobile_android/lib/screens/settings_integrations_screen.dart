@@ -63,6 +63,8 @@ String stravaConnectErrorMessage(
       return l10n.authErrorNotSignedIn;
     case StravaConnectError.reconnect:
       return l10n.integrationsStravaErrReconnect;
+    case StravaConnectError.unavailable:
+      return l10n.integrationsStravaErrUnavailable;
     case StravaConnectError.generic:
       return l10n.authErrorGeneric;
   }
