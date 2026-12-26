@@ -35,6 +35,7 @@ Future<bool> sendRunDelete(
           id,
           promise: store.deletePromiseOf(id),
           permanently: () => api.deleteRunById(id, stillWanted: stillWanted),
+          stillWanted: stillWanted,
         );
         if (move == TrashMove.moved) onTrashed?.call();
         if (move != TrashMove.notFound) return;

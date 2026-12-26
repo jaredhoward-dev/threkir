@@ -833,7 +833,9 @@ and install from there.
   `20280422110000` a food, workout or routine delete stays queued on the phone
   and is retried. Run deletes need `20280501100000` as well, on both clients
   (§ 3237): without it web cannot delete a run and the phone keeps the delete
-  queued.
+  queued. From decisions § 3408 a run's delete names the version it read and
+  calls `delete_run_for_good` (migration `20280628120000`), so both clients need
+  that backend first, for the same reason. Older clients keep working on it.
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;

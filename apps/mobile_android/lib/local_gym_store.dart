@@ -595,19 +595,20 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// A create sent before may have landed with its answer lost. An edit made
   /// here since goes up as one; with none, the workout is left as the account
   /// has it and this copy takes that version (decisions § 3396).
+  ///
+  /// One deleted elsewhere meanwhile is in Recently deleted, and this copy goes
+  /// too. An edit made here since exists nowhere else, so that one is restored
+  /// and given the edit (decisions § 3408).
   @override
   Future<void> pushCreate(ApiClient api, StoredGymWorkout stored) async {
-    final landed = await api.createGymWorkout(
-      id: stored.id,
-      title: stored.row['title'] as String?,
-      startedAt: stored.startedAt ?? DateTime.now().toUtc(),
-      durationS: (stored.row['duration_s'] as num?)?.toInt(),
-      notes: stored.row['notes'] as String?,
-      isPublic: (stored.row['is_public'] as bool?) ?? false,
-      lastModifiedAt: stored.lastModifiedAt,
-      metadata: _metadataOf(stored),
-      sets: _mapsToSets(stored.sets),
-    );
+    final GymWorkoutRow landed;
+    try {
+      landed = await _create(api, stored);
+    } on GymWorkoutInTrashException {
+      if (!stored.editedSinceSent) return dropIfUnchanged(stored);
+      if (!await api.restoreTrashedGymWorkout(stored.id)) rethrow;
+      return pushUpdate(api, stored);
+    }
     final version = landed.lastModifiedAt;
     if (version.isAtSameMomentAs(stored.lastModifiedAt)) return;
     // Still the version first made here: an edit kept by an app version that
@@ -619,6 +620,19 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     }
     await _takeAccountCopy(api, stored);
   }
+
+  static Future<GymWorkoutRow> _create(ApiClient api, StoredGymWorkout stored) =>
+      api.createGymWorkout(
+        id: stored.id,
+        title: stored.row['title'] as String?,
+        startedAt: stored.startedAt ?? DateTime.now().toUtc(),
+        durationS: (stored.row['duration_s'] as num?)?.toInt(),
+        notes: stored.row['notes'] as String?,
+        isPublic: (stored.row['is_public'] as bool?) ?? false,
+        lastModifiedAt: stored.lastModifiedAt,
+        metadata: _metadataOf(stored),
+        sets: _mapsToSets(stored.sets),
+      );
 
   /// The push may have stored the account's version already.
   @override

@@ -9284,6 +9284,10 @@ export type Database = {
         Returns: boolean
       }
       delete_notifications: { Args: { p_ids: string[] }; Returns: number }
+      delete_run_for_good: {
+        Args: { p_expected_updated_at?: string; p_id: string }
+        Returns: string
+      }
       delete_user_integration_secrets: {
         Args: { p_user_id: string }
         Returns: number
@@ -10778,7 +10782,10 @@ export type Database = {
         Args: { p_date: string; p_workout_id: string }
         Returns: string
       }
-      move_to_trash: { Args: { p_id: string; p_kind: string }; Returns: string }
+      move_to_trash: {
+        Args: { p_expected_updated_at?: string; p_id: string; p_kind: string }
+        Returns: string
+      }
       my_active_challenges: {
         Args: never
         Returns: {

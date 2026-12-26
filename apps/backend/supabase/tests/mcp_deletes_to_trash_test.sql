@@ -363,7 +363,7 @@ select ok(
   and not has_function_privilege('mcp_connector', 'private.put_in_trash(uuid, text, uuid)', 'execute')
   and not has_function_privilege('authenticated', 'private.put_in_trash(uuid, text, uuid)', 'execute')
   and not has_function_privilege('mcp_connector', 'private.lock_food_undo(uuid)', 'execute')
-  and not has_function_privilege('mcp_connector', 'public.move_to_trash(text, uuid)', 'execute')
+  and not has_function_privilege('mcp_connector', 'public.move_to_trash(text, uuid, timestamptz)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.list_deleted_items(timestamptz, integer)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.restore_deleted_item(text, uuid)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.delete_for_good(text, uuid)', 'execute'),

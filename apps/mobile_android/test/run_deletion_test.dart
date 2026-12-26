@@ -49,6 +49,9 @@ class _Server extends ApiClient {
   final Set<String> trash = {};
   final List<String> forGood = [];
   Object? moveError;
+
+  /// Moves that find the run changed since its stamp was read.
+  int changes = 0;
   void Function(String id)? onMove;
 
   @override
@@ -57,6 +60,11 @@ class _Server extends ApiClient {
     onMove?.call(id);
     if (moveError case final e?) throw e;
     if (!trashOn) return TrashMove.off;
+    await gates[id]?.future;
+    if (changes > 0) {
+      changes--;
+      return TrashMove.changed;
+    }
     if (session != _me || !holds.remove(id)) return TrashMove.notFound;
     trash.add(id);
     return TrashMove.moved;
@@ -541,6 +549,44 @@ void main() {
       expect(api.filesTaken, isEmpty);
       await expectGone('a');
       await expectGone('b');
+    });
+
+    test('a run that moved on while its move was out is asked for again',
+        () async {
+      api.changes = 2;
+      final out = await deleteRunsEverywhere(api, store, ['a'],
+          promise: DeletePromise.restorable);
+      expect(out.trashed, {'a'});
+      expect(api.trash, {'a'});
+      await expectGone('a');
+    });
+
+    test('one that keeps changing waits, and is never deleted for good',
+        () async {
+      api.changes = 3;
+      final out = await deleteRunsEverywhere(api, store, ['a'],
+          promise: DeletePromise.restorable);
+      expect(out.deleted, isEmpty);
+      expect(api.changes, 0);
+      expect(api.trash, isEmpty);
+      expect(api.asked, isEmpty);
+      expect(api.holds, contains('a'));
+      await sync(store);
+      expect(api.trash, {'a'});
+    });
+
+    test('kept while its move was out: it stays', () async {
+      api
+        ..changes = 1
+        ..gates['a'] = Completer();
+      final deleting = deleteRunsEverywhere(api, store, ['a']);
+      await pumpEventQueue();
+      await parkAndKeep('a');
+      api.gates['a']!.complete();
+      expect((await deleting).kept, {'a'});
+      expect(api.trash, isEmpty);
+      expect(api.holds, contains('a'));
+      await expectKept('a');
     });
 
     test('Delete for good skips it, now or after a restart offline', () async {
