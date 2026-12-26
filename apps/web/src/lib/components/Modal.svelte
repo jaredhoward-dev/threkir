@@ -5,8 +5,9 @@
 </script>
 
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { landFocus, resolveFocusTarget, type FocusTarget } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		open: boolean;
@@ -24,6 +25,10 @@
 		/// range picker on /runs) where the page-dim feels heavier
 		/// than the action warrants.
 		dimBackdrop?: boolean;
+		/// Where focus goes on close when the control that opened the dialog
+		/// is no longer on the page (the dialog's own action removed it).
+		/// Without it focus falls to the page body (WCAG 2.4.3).
+		returnFocus?: FocusTarget;
 		children: Snippet;
 		/// Forwarded to the rendered dialog element so e2e specs
 		/// can target a specific modal on a page that hosts more
@@ -41,6 +46,7 @@
 		fullscreen = false,
 		bodyClass = '',
 		dimBackdrop = true,
+		returnFocus,
 		children,
 		'data-testid': testId,
 	}: Props = $props();
@@ -142,7 +148,14 @@
 			openModals.splice(openModals.indexOf(self), 1);
 			window.removeEventListener('keydown', onKey);
 			document.body.style.overflow = prevOverflow;
-			if (prevFocus && document.body.contains(prevFocus)) prevFocus.focus();
+			const opener = prevFocus;
+			if (opener && document.body.contains(opener)) opener.focus();
+			// The action that closed the dialog may take the opener away in
+			// the same update, so the fallback is read once the page settles.
+			const fallback = returnFocus;
+			if (fallback !== undefined) {
+				void tick().then(() => landFocus(opener, resolveFocusTarget(fallback, document), document));
+			}
 		};
 	});
 </script>

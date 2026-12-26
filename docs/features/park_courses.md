@@ -854,7 +854,12 @@ state the server answered, and reads the times again, so the time becomes a
 chip with its month and season places. A time the checks held on the way in
 (`under_review` or `excluded`) becomes a chip with no place, and the "off the
 board" card under it says so in the wording those states already have, with
-its Ask for a review. A refusal stays under the time (`role="alert"`): a
+its Ask for a review. A claim that went through is said in a toast (the
+polite live region), worded by `courseClaimAnnouncementKey` from the time as
+the reload left it: "on the board" only for a time that is `ok` and counts,
+"under review" for a held one, and otherwise "added, but not counted on the
+board"; focus moves from the button, which is gone, to the time's chip
+(decisions § 3342). A refusal stays under the time (`role="alert"`): a
 closed course says its board is taking no new times and keeps the button; a
 time that is no longer waiting (`P0002`, claimed in another tab) says to
 reload and drops the button; anything else says to try again. One claim runs

@@ -1141,6 +1141,9 @@
 	let appealTarget = $state<{ effortId: string; label: string } | null>(null);
 	let appealedEfforts = $state<ReadonlySet<string>>(new Set());
 	let activityDialogOpen = $state(false);
+	// Both dialogs can take away the button that opened them (a sent appeal,
+	// an activity type the boards count), so each names where focus goes then.
+	const COURSE_FIX_RETURN_FOCUS = ['#park-course-standing-heading', '#park-course-attempts-heading', '#main-content h1'];
 
 	async function changeActivityType(to: ActivityType) {
 		if (!run) return;
@@ -2706,12 +2709,14 @@
 				label={appealTarget.label}
 				onclose={() => (appealTarget = null)}
 				onsent={(id) => (appealedEfforts = new Set([...appealedEfforts, id]))}
+				returnFocus={COURSE_FIX_RETURN_FOCUS}
 			/>
 		{/if}
 		<ParkCourseActivityDialog
 			open={activityDialogOpen}
 			onclose={() => (activityDialogOpen = false)}
 			onconfirm={changeActivityType}
+			returnFocus={COURSE_FIX_RETURN_FOCUS}
 		/>
 
 		<RunRaceRetime

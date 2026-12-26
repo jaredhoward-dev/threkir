@@ -28,6 +28,7 @@
 	import type { Snippet } from 'svelte';
 	import Modal from './Modal.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, resolveFocusTarget } from '#lib/util/focus_handoff.ts';
 	import { filtersButtonLabel, lineFades, lineMask, loneChipInTopRow, trailingOnLine } from './filter_bar.ts';
 
 	// The control row of a list, the web twin of ui_kit's `FilterBar`
@@ -96,6 +97,12 @@
 	// The line fades at an edge with more beyond it, so a cut chip reads as
 	// "more", never a hard cut (ui_kit's EdgeFadeScroll).
 	let lineEl = $state<HTMLElement | undefined>();
+	let barEl = $state<HTMLElement | undefined>();
+
+	// A removed filter's chip goes with it: focus moves to the next chip
+	// still applied, else the Filters button that can put it back, else the
+	// search.
+	const nextAfterRemoved = () => resolveFocusTarget(['.fb-chip.removable', '.fb-filters', '[type="search"]'], barEl ?? document);
 	let mask = $state('none');
 	$effect(() => {
 		const el = lineEl;
@@ -121,7 +128,7 @@
 </script>
 
 {#if hasTop || hasLine}
-	<div class="filter-bar">
+	<div class="filter-bar" bind:this={barEl}>
 		{#if hasTop}
 			<div class="fb-top">
 				{#if search}{@render search()}{/if}
@@ -193,7 +200,7 @@
 								<button
 									type="button"
 									class="fb-chip active removable"
-									onclick={f.onRemove}
+									onclick={handsFocus(f.onRemove, nextAfterRemoved)}
 									aria-label={m('filterBar.removeFilter', { filter: f.label })}
 									data-testid={f.testid}
 								>
