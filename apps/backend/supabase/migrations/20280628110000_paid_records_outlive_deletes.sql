@@ -23,13 +23,12 @@
 -- Lock profile: CREATE TRIGGER takes SHARE ROW EXCLUSIVE on runs and on
 -- fundraisers for the catalog write. No scan, no rewrite (migration_locks.md).
 
--- Every state but a checkout that never charged, as guard_paid_event_delete
--- reads orders: an open one may be paid any minute, a refund is part of the
--- record, and a disputed charge is still `paid` here. `failed` and `canceled`
--- are final: Stripe has said the session can no longer be paid, and nothing
--- moves a donation out of them. An attempt that never got a Stripe session stays
--- `pending` for good, since no webhook will come for it, so it stops counting
--- after 30 days. The owner reads no donation and fundraiser_totals counts only
+-- Any donation of the last 30 days, whatever its state: an open one may be paid
+-- any minute, and the webhook still makes a `failed` or `canceled` one `paid`
+-- when its payment arrives late (decisions § 3406), which needs the row. After
+-- that a checkout that never charged stops counting: `failed`, `canceled`, or
+-- `pending` without a Stripe session, which no webhook will ever settle. A
+-- refund is part of the record, and a disputed charge is still `paid` here. The owner reads no donation and fundraiser_totals counts only
 -- money still held, so no client can answer this.
 create or replace function private.fundraiser_took_money(p_fundraiser_id uuid)
 returns boolean
@@ -41,10 +40,9 @@ as $$
   select exists (
     select 1 from public.donations d
      where d.fundraiser_id = p_fundraiser_id
-       and d.status not in ('failed', 'canceled')
-       and (d.status <> 'pending'
-            or d.stripe_checkout_session_id is not null
-            or d.created_at > now() - interval '30 days')
+       and (d.created_at > now() - interval '30 days'
+            or (d.status not in ('failed', 'canceled')
+                and (d.status <> 'pending' or d.stripe_checkout_session_id is not null)))
   );
 $$;
 
