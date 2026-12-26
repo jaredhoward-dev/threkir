@@ -6507,6 +6507,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tu exportación de datos ha caducado. Pide otra si aún la necesitas';
 
   @override
+  String get profileNotifStravaRunRemoved =>
+      'Eliminaste una carrera en Strava, así que también se ha quitado de aquí. Se borrará definitivamente en un plazo de 2 días';
+
+  @override
   String get profileNotifRefundFailed =>
       'Un reembolso que iniciamos no se pudo completar. El dinero sigue con nosotros y buscaremos otra forma de devolvértelo.';
 

@@ -283,9 +283,10 @@ class SupabaseDeletedItemsApi implements DeletedItemsApi {
   SupabaseDeletedItemsApi({
     SupabaseClient? client,
     this.timeout = kBackendLoadTimeout,
-  }) : _client = client ?? Supabase.instance.client;
+  }) : _given = client;
 
-  final SupabaseClient _client;
+  final SupabaseClient? _given;
+  late final SupabaseClient _client = _given ?? Supabase.instance.client;
   final Duration timeout;
 
   /// `feature_not_supported`, which only the switch raises here.

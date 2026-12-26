@@ -9697,6 +9697,12 @@ abstract class AppLocalizations {
   /// **'Your data export has expired. Ask for another if you still need it'**
   String get profileNotifDataExportExpired;
 
+  /// Notification line for a run moved to Recently deleted because its activity was deleted on Strava
+  ///
+  /// In en, this message translates to:
+  /// **'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days'**
+  String get profileNotifStravaRunRemoved;
+
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///
   /// In en, this message translates to:

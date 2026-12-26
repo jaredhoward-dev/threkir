@@ -5985,6 +5985,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'データのエクスポートの保存期間が終了しました。必要な場合はもう一度リクエストしてください';
 
   @override
+  String get profileNotifStravaRunRemoved =>
+      'Stravaでランを削除したため、ここからも削除されました。2日以内に完全に消去されます';
+
+  @override
   String get profileNotifRefundFailed =>
       '開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。';
 

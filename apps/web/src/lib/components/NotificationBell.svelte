@@ -246,6 +246,8 @@
 				return m('notificationBell.dataExportFailed');
 			case 'data_export_expired':
 				return m('notificationBell.dataExportExpired');
+			case 'strava_run_removed':
+				return m('notificationsList.verbStravaRunRemoved');
 			case 'policy_notice':
 				return m('notificationBell.policyNotice');
 			case 'refund_failed':
