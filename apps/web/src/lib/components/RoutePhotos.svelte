@@ -156,14 +156,16 @@
 				<img src={safeImageSrc(URL.createObjectURL(pendingFile), { allowBlob: true })} alt="" />
 			</div>
 			<div class="pending-fields">
-				<input
-					type="text"
-					placeholder={m('routePhotos.captionPlaceholder')}
-					aria-label={m('routePhotos.captionAriaLabel')}
-					maxlength="280"
-					bind:value={pendingCaption}
-					readonly={uploading}
-				/>
+				<label>
+					{m('routePhotos.captionAriaLabel')}
+					<input
+						type="text"
+						placeholder={m('routePhotos.captionPlaceholder')}
+						maxlength="280"
+						bind:value={pendingCaption}
+						readonly={uploading}
+					/>
+				</label>
 				<div class="pending-actions">
 					<button class="btn btn-secondary btn-sm" type="button" onclick={cancelPending} disabled={uploading}>
 						{m('routePhotos.cancel')}
@@ -415,6 +417,11 @@
 		gap: var(--space-sm);
 	}
 
+	.pending-fields label {
+		display: grid;
+		gap: var(--space-xs);
+		font-size: 0.85rem;
+	}
 	.pending-fields input {
 		padding: 0.4rem 0.65rem;
 		border: 1px solid var(--color-border);

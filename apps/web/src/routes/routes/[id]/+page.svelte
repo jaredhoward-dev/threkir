@@ -1458,10 +1458,10 @@
 								</button>
 							{/each}
 						</div>
+						<label for="route-review-comment">{m('routeDetail.commentPlaceholder')}</label>
 						<textarea
+							id="route-review-comment"
 							bind:value={reviewComment}
-							placeholder={m('routeDetail.commentPlaceholder')}
-							aria-label={m('routeDetail.commentPlaceholder')}
 							class="review-textarea"
 							rows="2"
 						></textarea>
