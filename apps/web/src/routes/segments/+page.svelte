@@ -135,7 +135,7 @@
 		<p class="filter-hint" id="segment-filters-hint">{m('segments.browseFiltersHint')}</p>
 		<div class="sheet-actions">
 			{#if filterCount > 0}
-				<button type="button" class="btn btn-outline" onclick={resetFilters} data-testid="segment-catalogue-reset">
+				<button type="button" class="btn btn-outline" onclick={handsFocus(resetFilters, '[data-testid="segment-catalogue-filters-done"]')} data-testid="segment-catalogue-reset">
 					{m('segments.reset')}
 				</button>
 			{/if}

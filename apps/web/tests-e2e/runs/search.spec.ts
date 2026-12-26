@@ -90,5 +90,6 @@ test.describe('/runs — name search', () => {
 		await page.getByTestId('runs-empty-show-all').click();
 		await expect(search).toHaveValue('');
 		await expect(empty).toHaveCount(0);
+		await expect(page.getByTestId('runs-date-range')).toBeFocused();
 	});
 });

@@ -280,6 +280,12 @@
 	function askAgain() {
 		return requestExport(downloadAgainFormat(job, refused?.format ?? null), true);
 	}
+
+	const AFTER_ASKING = [
+		'[data-testid="export-job-retry"]',
+		'[data-testid="export-job-state"]',
+		'[data-testid="download-my-data-button"]',
+	];
 </script>
 
 <div class="page">
@@ -341,7 +347,7 @@
 							{m('dataDownload.share')}
 						</button>
 					{/if}
-					<button class="btn btn-outline" data-testid="export-job-fresh" onclick={askAgain}>
+					<button class="btn btn-outline" data-testid="export-job-fresh" onclick={handsFocus(askAgain, AFTER_ASKING)}>
 						<span class="material-symbols">refresh</span>
 						{m('dataDownload.makeNew')}
 					</button>
@@ -366,7 +372,7 @@
 				{/if}
 			{:else if screen.kind === 'expired'}
 				<p class="desc" data-testid="export-job-expired">{m('dataDownload.expired')}</p>
-				<button class="btn btn-outline" onclick={askAgain} data-testid="export-job-fresh">{m('dataDownload.makeNew')}</button>
+				<button class="btn btn-outline" onclick={handsFocus(askAgain, AFTER_ASKING)} data-testid="export-job-fresh">{m('dataDownload.makeNew')}</button>
 			{:else}
 				<p class="desc" data-testid="export-job-failed">
 					{screen.why === 'not_started' && refused
@@ -377,7 +383,7 @@
 								? m('settingsAccount.exportStalledNotice')
 								: m('dataDownload.failed')}
 				</p>
-				<button class="btn btn-primary" onclick={handsFocus(askAgain, ['[data-testid="export-job-retry"]', '[data-testid="export-job-state"]', '[data-testid="download-my-data-button"]'])} data-testid="export-job-retry">
+				<button class="btn btn-primary" onclick={handsFocus(askAgain, AFTER_ASKING)} data-testid="export-job-retry">
 					{m('dataDownload.tryAgain')}
 				</button>
 			{/if}

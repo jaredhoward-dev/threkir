@@ -202,16 +202,26 @@ test.describe('/settings/account/data — every state of the screen', () => {
 		await page.getByTestId('export-job-retry').click();
 		await expect(state).toHaveAttribute('data-state', 'gettingReady');
 		expect(asked).toEqual([{ format: 'backup', fresh: true }]);
+		await expect(state).toBeFocused();
 	});
 
-	test('a download that has gone says so and offers a new one', async ({ page }) => {
-		await latestExportIs(page, () => ({ status: 'expired', format: 'backup', job_id: 'job-1' }));
+	test('a download that has gone says so and offers a new one', async ({ page, mockRoute }) => {
+		let status = 'expired';
+		await latestExportIs(page, () => ({ status, format: 'backup', job_id: 'job-1' }));
+		await mockRoute(page, `${HUB_URL}/v1/export/jobs`, async (route) => {
+			if (route.request().method() === 'POST') status = 'queued';
+			await answer(route, 202, { status: 'queued', format: 'backup', job_id: 'job-2' });
+		});
 		await page.goto('/settings/account/data');
 
 		await expect(page.getByTestId('export-job-state')).toHaveAttribute('data-state', 'expired');
 		await expect(page.getByTestId('export-job-expired')).toContainText('Downloads are kept for 7 days.');
 		await expect(page.getByTestId('export-job-fresh')).toBeVisible();
 		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-primary/);
+
+		await page.getByTestId('export-job-fresh').click();
+		await expect(page.getByTestId('export-job-state')).toHaveAttribute('data-state', 'gettingReady');
+		await expect(page.getByTestId('export-job-state')).toBeFocused();
 	});
 
 	test('a refused request stays on the screen with Try again', async ({ page, mockRoute }) => {

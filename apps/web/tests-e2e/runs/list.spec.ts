@@ -344,6 +344,7 @@ test.describe('/runs', () => {
 				.poll(() => cards.count(), { timeout: 5_000 })
 				.toBeGreaterThan(PAGE_SIZE);
 			await expect(showMore).toHaveCount(0);
+			await expect(cards.nth(PAGE_SIZE)).toBeFocused();
 
 			// Restore the default activity filter so later tests see the wide set.
 			await page.getByRole('button', { name: 'All', exact: true }).click();

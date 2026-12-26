@@ -527,7 +527,7 @@
 				})}
 			>
 				{#snippet actions()}
-					<button class="btn btn-outline" type="button" onclick={() => (statusFilter = 'all')}>
+					<button class="btn btn-outline" type="button" onclick={handsFocus(() => (statusFilter = 'all'), '[data-testid="plans-summary"]')}>
 						{m('plansPage.showAllPlans')}
 					</button>
 				{/snippet}

@@ -530,8 +530,8 @@
 		];
 	}
 
-	/// The last page takes the Load-more button with it, so focus goes on to
-	/// the first run that page brought.
+	/// The last page takes the Load-more or Show-more button with it, so
+	/// focus goes on to the first run that page brought.
 	function firstAddedRow(): HTMLElement | undefined {
 		const rows = runRows();
 		return rows[rowsBeforeMore] ?? rows.at(-1);
@@ -558,6 +558,11 @@
 		runsNext = res.next;
 		hasMore = res.next !== null;
 		loadingMore = false;
+	}
+
+	function showMore() {
+		rowsBeforeMore = runRows().length;
+		renderLimit += PAGE_SIZE;
 	}
 
 	let settingsLoadedFor = $state<string | null>(null);
@@ -1148,7 +1153,7 @@
 					type="button"
 					class="btn btn-outline"
 					data-testid="runs-show-more"
-					onclick={() => (renderLimit += PAGE_SIZE)}
+					onclick={handsFocus(showMore, firstAddedRow)}
 				>
 					{m('runs.showMore', {
 						count: Math.min(PAGE_SIZE, filteredRuns.length - renderLimit)
@@ -1193,12 +1198,12 @@
 							type="button"
 							class="btn btn-outline"
 							data-testid="runs-empty-show-all"
-							onclick={() => {
+							onclick={handsFocus(() => {
 								dateRange = 'all';
 								sourceFilter = 'all';
 								activityFilter = 'all';
 								query = '';
-							}}
+							}, '[data-testid="runs-date-range"]')}
 						>
 							{m('runs.showAllRuns')}
 						</button>
