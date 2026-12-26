@@ -182,10 +182,13 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 	if updated && existing == nil {
 		return nil
 	}
+	// A failed check is returned once the audience is settled, so it never
+	// leaves a run open that Strava has made private.
 	followed := false
+	var followedErr error
 	if updated {
-		if followed, err = w.Backend.FollowsStravaActivity(ctx, userID, p.ObjectID); err != nil {
-			return fmt.Errorf("strava_event: followed check: %w", err)
+		if followed, followedErr = w.Backend.FollowsStravaActivity(ctx, userID, p.ObjectID); followedErr != nil {
+			followedErr = fmt.Errorf("strava_event: followed check: %w", followedErr)
 		}
 	}
 	if !updated && existing == nil && p.ImportedRunID != "" {
@@ -200,7 +203,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 		// Nothing here to narrow, so no Strava request is spent on it. The
 		// update goes unread, so the audience recorded for the run is dropped
 		// rather than trusted later.
-		return w.forgetStravaAudience(ctx, userID, p.ObjectID, existing)
+		return errors.Join(w.forgetStravaAudience(ctx, userID, p.ObjectID, existing), followedErr)
 	}
 	// A run an earlier attempt inserted without its track is finished below.
 	if !updated && existing != nil && !existing.OwedTrack() {
@@ -328,7 +331,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 		return w.narrowRunToStrava(ctx, userID, existing, act)
 	}
 	if updated {
-		if err := w.narrowRunToStrava(ctx, userID, existing, act); err != nil || !followed {
+		if err := errors.Join(w.narrowRunToStrava(ctx, userID, existing, act), followedErr); err != nil || !followed {
 			return err
 		}
 		return w.takeStravaEdit(ctx, accessToken, userID, existing, act)

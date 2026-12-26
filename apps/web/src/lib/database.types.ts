@@ -10320,6 +10320,7 @@ export type Database = {
         Returns: {
           deleted_at: string
           expires_at: string
+          gone_on_strava: boolean
           item_date: string
           item_id: string
           item_kind: string
@@ -11520,6 +11521,14 @@ export type Database = {
           p_week_id: string
         }
         Returns: string
+      }
+      report_strava_deletion: {
+        Args: {
+          p_activity_id: number
+          p_athlete_id: number
+          p_event_time: number
+        }
+        Returns: undefined
       }
       request_distance_recompute: {
         Args: { p_run_id: string }
