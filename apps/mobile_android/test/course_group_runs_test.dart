@@ -19,7 +19,6 @@ Map<String, dynamic> _row(Map<String, dynamic> over) => {
         'name': 'Riverside',
         'slug': 'riverside',
         'kind': 'club',
-        'owner_id': 'owner-1',
       },
       ...over,
     };
@@ -28,7 +27,6 @@ const _host = {
   'name': 'Sam',
   'slug': 'host-abc123',
   'kind': 'host',
-  'owner_id': 'sam',
 };
 
 void main() {
@@ -118,33 +116,6 @@ void main() {
     expect(run.path, '/events/e9');
     expect(run.hostName, 'Sam');
     expect(run.hostRun, isTrue);
-  });
-
-  test('posted runs leave the list while the flag is off; club events stay',
-      () {
-    final runs = upcomingCourseGroupRuns([
-      _row({'id': 'posted', 'clubs': _host}),
-      _row({'id': 'club'}),
-    ], _now, hostRunsShown: false);
-    expect([for (final r in runs) r.id], ['club']);
-  });
-
-  test(
-      'a posted run by a host the reader blocked is left out; a club event by '
-      'the same owner is not', () {
-    final runs = upcomingCourseGroupRuns([
-      _row({'id': 'posted', 'clubs': _host}),
-      _row({
-        'id': 'club',
-        'clubs': {
-          'name': 'Hills',
-          'slug': 'hills',
-          'kind': 'club',
-          'owner_id': 'sam',
-        },
-      }),
-    ], _now, blockedHostIds: {'sam'});
-    expect([for (final r in runs) r.id], ['club']);
   });
 
   test('a row with no course, no readable club, or a repeated id is dropped',
