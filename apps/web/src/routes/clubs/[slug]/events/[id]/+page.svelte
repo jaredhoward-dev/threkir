@@ -222,6 +222,11 @@
 	// instance's rows. Registration in particular must not fall back to
 	// "not registered" — that is a paid slot being offered for sale twice.
 	let instanceError = $state<string | null>(null);
+	// A failed roster, updates, results or claims read is told beside the page,
+	// and does not hold back registration the way `instanceError` does.
+	let detailsError = $state<string | null>(null);
+	let resultsFailed = $state(false);
+	let detailsFor: string | null = null;
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let draftPost = $state('');
@@ -312,6 +317,9 @@
 	// effective price for the active instance (per-instance override wins
 	// over the series default; null = free event, original RSVP flow).
 	let pricing = $state<EventPricing | null>(null);
+	// Until the price has been read, a paid event must not offer the free RSVP.
+	let pricingKnown = $state(false);
+	let pricingFor: string | null = null;
 	let registering = $state(false);
 	// Post-checkout reconciliation: the webhook may lag the redirect, so
 	// when ?paid=1 returns we poll for the buyer's paid order rather than
@@ -786,6 +794,7 @@
 			instanceError = null;
 		} catch (e) {
 			instanceError = errorCopy(e, m, 'clubs/[slug]/events/[id]: instanceError');
+			if (pricingFor !== activeInstance) pricingKnown = false;
 		}
 	}
 
@@ -796,26 +805,55 @@
 		if (event.race_start_mode && event.race_start_mode !== 'host_go') {
 			await ensureRaceSession(event.id, activeInstance);
 		}
+		const instance = activeInstance;
+		let failed: unknown = null;
+		const detail = <T,>(read: Promise<T>): Promise<T | null> =>
+			read.catch((e: unknown) => {
+				failed ??= e;
+				return null;
+			});
+		const tellDetails = () => {
+			detailsError =
+				failed === null ? null : errorCopy(failed, m, 'clubs/[slug]/events/[id]: detailsError');
+		};
 		const res = await Promise.all([
-			fetchEventAttendees(event.id, activeInstance, { limit: ROSTER_PAGE_SIZE }),
+			detail(fetchEventAttendees(event.id, activeInstance, { limit: ROSTER_PAGE_SIZE })),
 			event.route_id ? fetchRouteById(event.route_id) : Promise.resolve(null),
-			fetchClubPosts(club.id, 50),
-			fetchEventResults(event.id, activeInstance),
+			detail(fetchClubPosts(club.id, 50)),
+			detail(fetchEventResults(event.id, activeInstance)),
 			fetchRaceSession(event.id, activeInstance),
 			fetchEventPhotos(event.id, activeInstance),
 			fetchEventRsvpSummary(event.id, activeInstance),
 			canStewardEventPhotos(event.id)
 		]);
-		attendees = res[0].rows;
-		attendeesNext = res[0].next;
-		attendeesHasMore = res[0].next !== null;
+		// Rows already on screen stay through a failed re-read of the same date,
+		// never under another one.
+		if (detailsFor !== instance) {
+			attendees = [];
+			attendeesNext = null;
+			attendeesHasMore = false;
+			eventPosts = [];
+			results = [];
+			myClaims = new Map();
+			pendingClaims = [];
+			detailsFor = instance;
+		}
+		if (res[0]) {
+			attendees = res[0].rows;
+			attendeesNext = res[0].next;
+			attendeesHasMore = res[0].next !== null;
+		}
 		route = res[1];
-		eventPosts = (res[2] as ClubPostWithAuthor[]).filter(
-			(p) =>
-				p.event_id === event!.id &&
-				(!p.event_instance_start || sameInstant(p.event_instance_start, activeInstance))
-		);
-		results = res[3];
+		if (res[2]) {
+			eventPosts = (res[2] as ClubPostWithAuthor[]).filter(
+				(p) =>
+					p.event_id === event!.id &&
+					(!p.event_instance_start || sameInstant(p.event_instance_start, activeInstance))
+			);
+		}
+		resultsFailed = res[3] === null;
+		if (res[3]) results = res[3];
+		tellDetails();
 		raceSession = res[4];
 		try {
 			courseChoice = (await fetchMyEventCourse(event.id, activeInstance)) ?? '';
@@ -827,6 +865,8 @@
 		rsvpSummary = res[6];
 		photoSteward = res[7];
 		pricing = await fetchEventPricing(event.id, activeInstance);
+		pricingKnown = true;
+		pricingFor = instance;
 		// The buyer's own order for this instance, so the registered-state
 		// surface can offer Cancel + reflect an in-flight refund (P2). Only
 		// meaningful on a priced event with a signed-in viewer.
@@ -858,11 +898,12 @@
 		// Bib-result claims (persona #43): the viewer's own claim state for
 		// the pending-row affordance, and the organiser's adjudication queue.
 		myClaims = myUserId
-			? await fetchMyEventResultClaims(event.id, activeInstance)
+			? ((await detail(fetchMyEventResultClaims(event.id, activeInstance))) ?? myClaims)
 			: new Map();
 		pendingClaims = isEventOrganiser
-			? await fetchPendingEventResultClaims(event.id, activeInstance)
+			? ((await detail(fetchPendingEventResultClaims(event.id, activeInstance))) ?? pendingClaims)
 			: [];
+		tellDetails();
 	}
 
 	async function loadMoreAttendees() {
@@ -1984,7 +2025,7 @@
 		if (!event || !activeInstance) return;
 		paymentState = 'processing';
 		for (let i = 0; i < 10; i++) {
-			const order = await fetchMyOrder(event.id, activeInstance);
+			const order = await fetchMyOrder(event.id, activeInstance).catch(() => null);
 			if (order?.status === 'paid') {
 				paymentState = 'confirmed';
 				showToast(m('clubEvent.paymentConfirmed'), 'success');
@@ -2409,12 +2450,12 @@
 				{/if}
 			</div>
 			<div class="hero-side">
-				{#if instanceError !== null}
+				{#if instanceError !== null || detailsError !== null}
 					<div class="error-banner instance-error" role="alert" data-testid="club-event-instance-error">
 						<span class="material-symbols" aria-hidden="true">error</span>
 						<div>
 							<strong>{m('clubEvent.instanceLoadError')}</strong>
-							{#if instanceError}<span class="error-detail">{instanceError}</span>{/if}
+							{#if instanceError || detailsError}<span class="error-detail">{instanceError || detailsError}</span>{/if}
 						</div>
 						<button
 							class="btn btn-outline"
@@ -2598,7 +2639,7 @@
 							</button>
 						{/if}
 					</div>
-				{:else if !isPast && auth.user}
+				{:else if !isPast && auth.user && pricingKnown}
 					{#if courses.length > 1}
 						<label class="course-pick">
 							<span>{m('clubEvent.yourCourse')}</span>
@@ -3047,7 +3088,7 @@
 				</div>
 			</div>
 			{#if results.length === 0}
-				<p class="muted">{m('clubEvent.noResultsYet')}</p>
+				<p class="muted">{resultsFailed ? m('clubEvent.resultsLoadFailed') : m('clubEvent.noResultsYet')}</p>
 			{:else}
 				{#each resultBoards as board (board.course?.id ?? 'none')}
 				{#if resultBoards.length > 1}
@@ -3486,7 +3527,7 @@
 
 		<section class="card">
 			<h3>{m('clubEvent.attendeesTitle', { n: attendeeTotal })}</h3>
-			{#if attendeeTotal === 0}
+			{#if attendeeTotal === 0 && instanceError === null}
 				<div class="attendees-empty">
 					<span class="material-symbols" aria-hidden="true">group_add</span>
 					<div>

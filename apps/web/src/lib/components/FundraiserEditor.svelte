@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
@@ -37,13 +38,21 @@
 
 	let chargesEnabled = $state(false);
 	let loadingGate = $state(true);
+	let gateFailed = $state(false);
 	let saving = $state(false);
 
-	onMount(async () => {
-		const acct = await fetchPayoutAccount();
-		chargesEnabled = acct?.charges_enabled ?? false;
+	async function loadGate() {
+		try {
+			chargesEnabled = (await fetchPayoutAccount())?.charges_enabled ?? false;
+			gateFailed = false;
+		} catch (e) {
+			console.warn('payout account read failed', e);
+			gateFailed = true;
+		}
 		loadingGate = false;
-	});
+	}
+
+	onMount(loadGate);
 
 	const canSave = $derived(
 		chargesEnabled &&
@@ -90,7 +99,12 @@
 </script>
 
 <form class="editor-form" onsubmit={(e) => { e.preventDefault(); save(); }}>
-	{#if !loadingGate && !chargesEnabled}
+	{#if gateFailed}
+		<p class="payouts-gate" role="alert" data-testid="fundraiser-payout-error">
+			{m('payouts.accountLoadFailed')}
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadGate, ['[data-testid="fundraiser-payout-error"] button', '[data-testid="fundraiser-title"]'])}>{m('payouts.earningsRetry')}</button>
+		</p>
+	{:else if !loadingGate && !chargesEnabled}
 		<p class="payouts-gate" data-testid="fundraiser-needs-payout">
 			{m('fundraiser.payoutsRequired')}
 			<a href="/settings/payouts">{m('fundraiser.setUpPayouts')}</a>

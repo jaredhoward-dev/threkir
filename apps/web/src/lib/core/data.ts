@@ -3166,11 +3166,12 @@ export async function fetchIntegrations(): Promise<Integration[]> {
 	// trail + so the UI can show "Reconnect Strava", but the
 	// connected-integration list shown on /settings/integrations
 	// should treat them as gone. /audit/strava High #1 + H2.
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from(TABLES.integrations)
 		.select('*')
 		.eq('user_id', userId)
 		.is('disconnected_at', null);
+	if (error) throw dbError(error);
 
 	// `provider` is a CHECK-constrained union (`integrations_provider_check`)
 	// that the generated row types as a bare `string`; a row whose provider the
@@ -4849,7 +4850,8 @@ export async function fetchClubMembers(
 	for (const k of CLUB_MEMBER_ORDER) {
 		q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
 	}
-	const { data: members } = await q.limit(limit);
+	const { data: members, error } = await q.limit(limit);
+	if (error) throw dbError(error);
 	if (!members) return { rows: [], next: null };
 	const userIds = (members as ClubMember[]).map((m) => m.user_id);
 	const byId = await fetchProfilesByIds(userIds);
@@ -4971,10 +4973,9 @@ export async function fetchUpcomingEvents(clubId: string): Promise<EventWithMeta
 	// two recurring clauses are spelled separately rather than as one nested
 	// `or(...)` because a single `and(...)` inside an `or=` is the only nesting
 	// depth this file already exercises, and a filter PostgREST cannot parse
-	// 400s into the discarded `error` and empties the tab exactly as the bug
-	// being fixed did.
+	// 400s and takes the whole tab down.
 	const nowIso = new Date().toISOString();
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('events')
 		.select(EVENT_READ_COLS)
 		.eq('club_id', clubId)
@@ -4985,6 +4986,7 @@ export async function fetchUpcomingEvents(clubId: string): Promise<EventWithMeta
 		)
 		.order('starts_at', { ascending: true })
 		.limit(200);
+	if (error) throw dbError(error);
 	const events = (data as Event[]) ?? [];
 	const now = new Date();
 	const enriched = await enrichEvents(events);
@@ -4998,13 +5000,14 @@ export async function fetchUpcomingEvents(clubId: string): Promise<EventWithMeta
 
 export async function fetchPastEvents(clubId: string, limit = 12): Promise<EventWithMeta[]> {
 	const nowIso = new Date().toISOString();
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('events')
 		.select(EVENT_READ_COLS)
 		.eq('club_id', clubId)
 		.lt('starts_at', nowIso)
 		.order('starts_at', { ascending: false })
 		.limit(limit);
+	if (error) throw dbError(error);
 	return enrichEvents((data as Event[]) ?? []);
 }
 
@@ -5510,7 +5513,8 @@ export async function fetchPayoutAccount(): Promise<PayoutAccountStatus | null> 
 		.select('charges_enabled, payouts_enabled, details_submitted, country, default_currency')
 		.eq('user_id', userId)
 		.maybeSingle();
-	if (error || !data) return null;
+	if (error) throw dbError(error);
+	if (!data) return null;
 	return {
 		charges_enabled: Boolean(data.charges_enabled),
 		payouts_enabled: Boolean(data.payouts_enabled),
@@ -5569,7 +5573,8 @@ export async function fetchEventPricing(
 		.from('event_pricing')
 		.select('*')
 		.eq('event_id', eventId);
-	if (error || !data || data.length === 0) return null;
+	if (error) throw dbError(error);
+	if (!data || data.length === 0) return null;
 	return selectEffectivePricing(data as EventPricing[], instanceStart);
 }
 
@@ -5655,7 +5660,8 @@ export async function fetchMyOrder(
 		.eq('buyer_user_id', userId)
 		.order('created_at', { ascending: false })
 		.limit(1);
-	if (error || !data || data.length === 0) return null;
+	if (error) throw dbError(error);
+	if (!data || data.length === 0) return null;
 	return data[0] as EventOrder;
 }
 
@@ -5944,7 +5950,8 @@ export async function fetchEventAttendees(
 	for (const k of EVENT_ATTENDEE_ORDER) {
 		q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
 	}
-	const { data: attendees } = await q.limit(limit);
+	const { data: attendees, error } = await q.limit(limit);
+	if (error) throw dbError(error);
 	if (!attendees) return { rows: [], next: null };
 	const userIds = (attendees as EventAttendee[]).map((a) => a.user_id);
 	const byId = await fetchProfilesByIds(userIds);
@@ -6084,7 +6091,7 @@ export async function fetchEventResults(
 	// `event_results_redacted` nulls `run_id` for non-owner rows so
 	// the public leaderboard can't bridge to a participant's private
 	// run via the linked run_id. (Migration 20260805_001.)
-	const { data: results } = await supabase
+	const { data: results, error } = await supabase
 		.from('event_results_redacted')
 		.select(
 			'id, user_id, bib, finisher_name, run_id, duration_s, distance_m, rank, finisher_status, age_grade_pct, note, created_at, organiser_approved, course_id, gun_time_s, chip_time_s, finish_method'
@@ -6093,6 +6100,7 @@ export async function fetchEventResults(
 		.eq('instance_start', instanceStart)
 		.order('rank', { ascending: true, nullsFirst: false })
 		.order('created_at', { ascending: true });
+	if (error) throw dbError(error);
 	if (!results) return [];
 	const rows = results as EventResultRow[];
 	if (rows.length === 0) return [];
@@ -6419,12 +6427,13 @@ export async function fetchMyEventResultClaims(
 ): Promise<Map<string, EventResultClaim['status']>> {
 	const userId = auth.user?.id;
 	if (!userId) return new Map();
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('event_result_claims')
 		.select('result_id, status, event_results!inner(event_id, instance_start)')
 		.eq('claimant_id', userId)
 		.eq('event_results.event_id', eventId)
 		.eq('event_results.instance_start', instanceStart);
+	if (error) throw dbError(error);
 	const map = new Map<string, EventResultClaim['status']>();
 	for (const r of (data ?? []) as Array<{ result_id: string; status: EventResultClaim['status'] }>)
 		map.set(r.result_id, r.status);
@@ -6437,7 +6446,7 @@ export async function fetchPendingEventResultClaims(
 	eventId: string,
 	instanceStart: string
 ): Promise<EventResultClaimWithUser[]> {
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('event_result_claims')
 		.select(
 			'id, result_id, claimant_id, status, created_at, event_results!inner(event_id, instance_start, bib, finisher_name)'
@@ -6446,6 +6455,7 @@ export async function fetchPendingEventResultClaims(
 		.eq('event_results.event_id', eventId)
 		.eq('event_results.instance_start', instanceStart)
 		.order('created_at', { ascending: true });
+	if (error) throw dbError(error);
 	const rows = data ?? [];
 	if (rows.length === 0) return [];
 	const claimantIds = [...new Set(rows.map((r) => r.claimant_id))];
@@ -7068,24 +7078,26 @@ export async function fetchClubPosts(
 	limit = 20
 ): Promise<ClubPostWithAuthor[]> {
 	// Top-level posts only; replies are loaded lazily per-post.
-	const { data: posts } = await supabase
+	const { data: posts, error } = await supabase
 		.from(TABLES.club_posts)
 		.select('*')
 		.eq('club_id', clubId)
 		.is('parent_post_id', null)
 		.order('created_at', { ascending: false })
 		.limit(limit);
+	if (error) throw dbError(error);
 	if (!posts) return [];
 	return enrichPosts(posts as ClubPost[]);
 }
 
 export async function fetchPostReplies(parentId: string, limit = 200): Promise<ClubPostWithAuthor[]> {
-	const { data: posts } = await supabase
+	const { data: posts, error } = await supabase
 		.from(TABLES.club_posts)
 		.select('*')
 		.eq('parent_post_id', parentId)
 		.order('created_at', { ascending: true })
 		.limit(limit);
+	if (error) throw dbError(error);
 	if (!posts) return [];
 	return enrichPosts(posts as ClubPost[]);
 }
@@ -8867,7 +8879,8 @@ export async function searchPeople(q: string, limit = 20): Promise<PeopleSuggest
 		p_query: term,
 		p_limit: candidateLimit,
 	}, { get: true });
-	if (error || !profiles) return [];
+	if (error) throw dbError(error);
+	if (!profiles) return [];
 	const ids = (profiles as Array<{ id: string }>)
 		.map((p) => p.id)
 		.filter((id) => id !== viewerId);
@@ -14473,7 +14486,8 @@ export async function fetchAthleteRuns(
 		.eq('user_id', athleteId)
 		.order('started_at', { ascending: false })
 		.limit(limit);
-	if (error || !data) return [];
+	if (error) throw dbError(error);
+	if (!data) return [];
 	return (data as Array<Record<string, unknown>>).map((r) => ({
 		id: r.id as string,
 		started_at: r.started_at as string,

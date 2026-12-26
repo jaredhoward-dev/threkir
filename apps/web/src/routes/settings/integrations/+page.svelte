@@ -115,8 +115,21 @@
 	// catalogue, so an index into it means nothing to `integrations`.
 	let confirmingDisconnect = $state<string | null>(null);
 
+	// `accountsKnown` is false until a read answers: a card drawn before then
+	// would offer Connect on an account that is already connected.
+	let accountsKnown = $state(false);
+	let accountsError = $state<string | null>(null);
+
 	async function refreshIntegrations() {
-		const saved = await fetchIntegrations();
+		let saved: Awaited<ReturnType<typeof fetchIntegrations>>;
+		try {
+			saved = await fetchIntegrations();
+		} catch (e) {
+			accountsError = errorCopy(e, m, 'settings/integrations: accountsError');
+			return;
+		}
+		accountsError = null;
+		accountsKnown = true;
 		for (const ui of integrations) {
 			const match = saved.find((s) => s.provider === ui.provider);
 			ui.connected = Boolean(match);
@@ -496,12 +509,28 @@
 			{/if}
 		</section>
 
-		{#if offersConnection && connectedProviders.length === 0}
+		{#if accountsError !== null}
+			<EmptyState
+				icon="cloud_off"
+				tone="danger"
+				title={m('settingsIntegrations.loadFailed')}
+				text={accountsError}
+				role="alert"
+				data-testid="integrations-load-error"
+			>
+				{#snippet actions()}
+					<button class="btn btn-primary" type="button" onclick={handsFocus(refreshIntegrations, ['[data-testid="integrations-load-error"] button', '.integration-card button', '#main-content h1'])}>
+						{m('settingsIntegrations.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
+		{/if}
+		{#if accountsKnown && offersConnection && connectedProviders.length === 0}
 			<div class="integrations-empty">
 				<EmptyState icon="link" title={m('settingsIntegrations.emptyTitle')} text={m('settingsIntegrations.emptyText')} />
 			</div>
 		{/if}
-		{#if visibleConnect.length > 0}
+		{#if accountsKnown && visibleConnect.length > 0}
 		<section class="provider-section">
 			<SectionHeader id={settingRowId('settingsIntegrations.availableHeading')} label={m('settingsIntegrations.availableHeading')} class="integrations-section-head" />
 			<div class="integration-list">

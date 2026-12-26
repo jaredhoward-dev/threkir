@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount, untrack } from 'svelte';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { formatISO } from '#lib/training/training.ts';
@@ -189,6 +190,7 @@
 	// series-level pricing; the per-instance override is schema-supported
 	// but not surfaced here.
 	let chargesEnabled = $state(false);
+	let payoutFailed = $state(false);
 	let charge = $state(false);
 	let priceMajor = $state<number | null>(null);
 	let currency = $state('usd');
@@ -338,12 +340,10 @@
 		}
 	}
 
-	onMount(async () => {
-		await loadPickerRoutes();
-		// Pricing + session-plan controls are create-only (edit hides them, each
-		// has its own instance-aware write path on the event page).
-		if (!existing) {
+	async function loadPayoutAccount() {
+		try {
 			const acct = await fetchPayoutAccount();
+			payoutFailed = false;
 			chargesEnabled = acct?.charges_enabled ?? false;
 			if (acct?.default_currency) {
 				const seeded = acct.default_currency;
@@ -351,6 +351,18 @@
 					currency = seeded;
 				});
 			}
+		} catch (e) {
+			console.warn('payout account read failed', e);
+			payoutFailed = true;
+		}
+	}
+
+	onMount(async () => {
+		await loadPickerRoutes();
+		// Pricing + session-plan controls are create-only (edit hides them, each
+		// has its own instance-aware write path on the event page).
+		if (!existing) {
+			await loadPayoutAccount();
 			try {
 				sessionPlans = await fetchSessionPlans();
 			} catch (e) {
@@ -1256,7 +1268,12 @@
 			<span>{m('eventEditor.chargeToggle')}</span>
 		</label>
 		<p class="charge-explainer" id="event-charge-hint">{m('eventEditor.chargeHint')}</p>
-		{#if !chargesEnabled}
+		{#if payoutFailed}
+			<p class="charge-explainer" role="alert" data-testid="charge-payout-error">
+				{m('payouts.accountLoadFailed')}
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadPayoutAccount, ['[data-testid="charge-payout-error"] button', '[data-testid="charge-toggle"]:not(:disabled)', '[data-testid="charge-needs-payout"] a'])}>{m('payouts.earningsRetry')}</button>
+			</p>
+		{:else if !chargesEnabled}
 			<p class="charge-explainer" data-testid="charge-needs-payout">
 				{m('eventEditor.chargeNeedsPayout')}
 				<a href="/settings/payouts">{m('eventEditor.chargeSetupLink')}</a>

@@ -94,6 +94,7 @@
 	let nowTick = $state(Date.now());
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let resultsFailed = $state(false);
 
 	let channel: RealtimeChannel | null = null;
 
@@ -194,14 +195,18 @@
 				fetchRaceSession(eventId, instance),
 				fetchRecentRacePings(eventId, instance),
 				fetchLatestRacePings(eventId, instance),
-				fetchEventResults(eventId, instance)
+				fetchEventResults(eventId, instance).catch((re: unknown) => {
+					console.warn('live/event: results read failed', re);
+					return null;
+				})
 			]);
 			event = e;
 			race = rs;
 			recentPings = ps;
 			leaderPings = lp;
-			results = rr;
-			profiles = await buildProfiles(lp, rr);
+			resultsFailed = rr === null;
+			if (rr) results = rr;
+			profiles = await buildProfiles(lp, results);
 			// A failed course read degrades to the single combined board
 			// rather than failing the tracker.
 			try {
@@ -368,6 +373,7 @@
 			},
 			apply: (v) => {
 				results = v.rows;
+				resultsFailed = false;
 				profiles = v.profiles;
 			},
 			onError: (err) => {
@@ -922,6 +928,13 @@
 			</aside>
 		</div>
 
+		{#if resultsFailed}
+			<div class="error-banner" role="alert" data-testid="live-event-results-error">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div>{m('clubEvent.resultsLoadFailed')}</div>
+				<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+			</div>
+		{/if}
 		{#if finishedResults.length > 0 || dnfResults.length > 0}
 			<section class="results">
 				{#if finishedResults.length > 0}
