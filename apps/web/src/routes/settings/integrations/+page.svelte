@@ -15,7 +15,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { fetchIntegrations, disconnectIntegration } from '#lib/core/data.ts';
+	import { fetchIntegrations, fetchStravaRevokeUnconfirmed, disconnectIntegration } from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
 		stravaAuthUrl,
@@ -184,12 +184,22 @@
 			}
 		}
 
+		// After the callback, because connecting again settles it.
+		void tellUnconfirmedRevoke();
+
 		// Resolved before the skeleton clears, so a card never renders and then
 		// vanishes under the runner as its probe lands.
 		verdicts = await resolveIntegrationVerdicts();
 
 		pageLoading = false;
 	});
+
+	/// A Disconnect whose tab closed before Strava answered is told here, on the
+	/// next visit from any device.
+	async function tellUnconfirmedRevoke() {
+		const ownerId = auth.user?.id ?? null;
+		if (await fetchStravaRevokeUnconfirmed()) stravaGrantNotice.show(ownerId, StravaGrantDialog);
+	}
 
 	async function toggle(item: IntegrationUI) {
 		if (item.connected) {

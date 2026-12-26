@@ -391,6 +391,48 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 		await expect(page.locator('.toast-info')).toHaveCount(0);
 	});
 
+	test('a revoke Strava never confirmed is told on the next visit, once', async ({ page }) => {
+		// The tab that disconnected closed before Strava answered: only the row
+		// knows (decisions § 3380).
+		const admin = getAdminClient();
+		const at = new Date().toISOString();
+		const { error } = await admin.from('integrations').upsert(
+			{
+				user_id: USER_B.id,
+				provider: 'strava',
+				disconnected_at: at,
+				disconnected_reason: 'user_initiated',
+				revoke_unconfirmed_at: at,
+			},
+			{ onConflict: 'user_id,provider' },
+		);
+		if (error) throw error;
+
+		await page.goto('/settings/integrations');
+		const dialog = page.getByTestId('strava-grant-dialog');
+		await expect(dialog).toBeVisible({ timeout: 10_000 });
+		await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+		await expect(dialog).toHaveCount(0);
+
+		await expect
+			.poll(async () => {
+				const rows = await readRows(
+					'integrations by user_id+provider',
+					admin
+						.from('integrations')
+						.select('disconnected_at, revoke_unconfirmed_at')
+						.eq('user_id', USER_B.id)
+						.eq('provider', 'strava'),
+				);
+				return rows.map((r) => [r.disconnected_at !== null, r.revoke_unconfirmed_at]);
+			})
+			.toEqual([[true, null]]);
+
+		await page.reload();
+		await expect(page.locator('.integration-card', { hasText: 'Strava' })).toBeVisible({ timeout: 10_000 });
+		await expect(dialog).toHaveCount(0);
+	});
+
 	test('Disconnect cancel keeps the integration connected', async ({ page }) => {
 		await plantIntegration({
 			provider: 'strava',

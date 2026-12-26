@@ -3119,6 +3119,37 @@ export async function fetchIntegrations(): Promise<Integration[]> {
 	});
 }
 
+/// Whether a Disconnect of this runner's Strava went unconfirmed at Strava and
+/// they have not been told yet (decisions § 3380). A failed read is false: the
+/// row keeps it for the next visit.
+export async function fetchStravaRevokeUnconfirmed(): Promise<boolean> {
+	const userId = auth.user?.id;
+	if (!userId) return false;
+	const { data, error } = await supabase
+		.from(TABLES.integrations)
+		.select('id')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.not('disconnected_at', 'is', null)
+		.not('revoke_unconfirmed_at', 'is', null)
+		.maybeSingle();
+	if (error) console.warn('integrations: unconfirmed Strava revoke not read', error.code);
+	return !error && data !== null;
+}
+
+/// The runner has seen the notice. One that failed to clear is shown again on
+/// the next visit.
+export async function clearStravaRevokeUnconfirmed(): Promise<void> {
+	const userId = auth.user?.id;
+	if (!userId) return;
+	const { error } = await supabase
+		.from(TABLES.integrations)
+		.update({ revoke_unconfirmed_at: null })
+		.eq('user_id', userId)
+		.eq('provider', 'strava');
+	if (error) console.warn('integrations: unconfirmed Strava revoke not cleared', error.code);
+}
+
 /// Resolves `grant_may_remain` when the link is gone here but Strava did not
 /// confirm it ended ours; the caller has to say so.
 export async function disconnectIntegration(provider: string): Promise<DisconnectOutcome> {
