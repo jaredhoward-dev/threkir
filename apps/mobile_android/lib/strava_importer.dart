@@ -91,7 +91,7 @@ List<String> stravaMediaPaths(String cell) => [
     ];
 
 /// Read [paths] (relative to `activities.csv`) out of the archive at
-/// [zipPath]. A path the archive lacks is absent from the result. Runs
+/// [zipPath]. A path the archive lacks or cannot unpack is absent. Runs
 /// synchronously: call it in an isolate.
 Map<String, Uint8List> readStravaArchiveMembers(
     String zipPath, List<String> paths) {
@@ -105,8 +105,12 @@ Map<String, Uint8List> readStravaArchiveMembers(
     for (final f in archive.files) {
       final rel = wanted[StravaArchiveReader._memberName(f)];
       if (rel == null || !f.isFile) continue;
-      final bytes = f.readBytes();
-      if (bytes != null) out[rel] = bytes;
+      try {
+        final bytes = f.readBytes();
+        if (bytes != null) out[rel] = bytes;
+      } catch (e) {
+        debugPrint('Strava archive: a photo would not unpack: $e');
+      }
       f.clear();
     }
     return out;

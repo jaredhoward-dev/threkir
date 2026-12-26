@@ -128,6 +128,10 @@ enum HrSeriesAttach { stored, alreadyThere, noRun, noConsent }
 /// What [ApiClient.attachImportedTrack] found.
 enum TrackAttach { stored, alreadyThere, noRun }
 
+/// What [ApiClient.addImportedRunPhoto] did. [unusable]: Storage will never
+/// take this file, for its size or its type.
+enum PhotoAdd { added, alreadyThere, unusable }
+
 /// A typed refusal from [ApiClient.requestDistanceRecompute], so a caller can
 /// tell "not yours" and "no track" apart from a transport failure.
 class DistanceRecomputeRefused implements Exception {
@@ -1791,7 +1795,8 @@ class ApiClient {
               '${RunRow.colExternalId}')
           .eq(RunRow.colUserId, userId)
           .isFilter(RunRow.colTrackUrl, null)
-          .like(RunRow.colExternalId, '$prefix%'),
+          .matchRegex(
+              RunRow.colExternalId, '^${literalSubstringPattern(prefix)}'),
     );
     return {
       for (final r in rows)
@@ -1815,7 +1820,8 @@ class ApiClient {
               '${RunRow.colExternalId}, $key:${RunRow.colMetadata}->$key')
           .eq(RunRow.colUserId, userId)
           .not('${RunRow.colMetadata}->$key', 'is', null)
-          .like(RunRow.colExternalId, '$prefix%'),
+          .matchRegex(
+              RunRow.colExternalId, '^${literalSubstringPattern(prefix)}'),
     );
     return {
       for (final r in rows)
@@ -3053,6 +3059,11 @@ class ApiClient {
   /// [from] and the bests read from it. Nothing else on the row is written,
   /// and a run that has a map, or is not the caller's, is left alone. Heart
   /// rate goes up only with consent, as in [saveRun].
+  ///
+  /// Every client stores a run's track at the same path, so the file goes up
+  /// without replacing one: a map attached meanwhile keeps its own. A file no
+  /// row names is replaced only once it is too old to be an upload still
+  /// waiting to be linked. Web `core/run_track_attach.ts` has the same rule.
   Future<TrackAttach> attachImportedTrack({
     required String runId,
     required Run from,
@@ -3077,8 +3088,23 @@ class ApiClient {
     sameUser();
     if (before == null) return TrackAttach.noRun;
     if (before[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
-    final path = await _uploadTrack(
-        userId: userId, runId: runId, track: source.track);
+    Future<String> upload({required bool replace}) => _uploadTrack(
+        userId: userId, runId: runId, track: source.track, replace: replace);
+    String path;
+    try {
+      path = await upload(replace: false);
+    } on StorageException catch (e) {
+      if (e.statusCode != '409') rethrow;
+      sameUser();
+      final now = await stored();
+      if (now == null) return TrackAttach.noRun;
+      if (now[RunRow.colTrackUrl] != null) return TrackAttach.alreadyThere;
+      if (!await _trackIsLeftOver(userId, runId)) {
+        throw StateError('another upload of the map of $runId is under way');
+      }
+      sameUser();
+      path = await upload(replace: true);
+    }
     sameUser();
     final row =
         runRowFromRun(source, userId: userId, trackUrl: path).toJson();
@@ -3104,6 +3130,23 @@ class ApiClient {
     if (await stored() != null) return TrackAttach.alreadyThere;
     await _client.storage.from(StorageBuckets.runs).remove([path]);
     return TrackAttach.noRun;
+  }
+
+  /// How old a stored track that no row names must be to count as left by an
+  /// upload that was cut off, rather than one about to be linked.
+  static const _leftOverTrackAge = Duration(minutes: 15);
+
+  Future<bool> _trackIsLeftOver(String userId, String runId) async {
+    final name = '$runId.json.gz';
+    final files = await _client.storage.from(StorageBuckets.runs).list(
+        path: userId, searchOptions: SearchOptions(search: name, limit: 1));
+    for (final f in files) {
+      if (f.name != name) continue;
+      final at = parseIsoStrictValue(f.updatedAt);
+      return at != null &&
+          DateTime.now().toUtc().difference(at) > _leftOverTrackAge;
+    }
+    return true;
   }
 
   /// What refused a series in [attachImportedHrSeries], when [e] is the
@@ -3452,6 +3495,7 @@ class ApiClient {
     required String userId,
     required String runId,
     required List<Waypoint> track,
+    bool replace = true,
   }) async {
     final usable = finiteWaypoints(track);
     if (usable.length != track.length) {
@@ -3481,14 +3525,14 @@ class ApiClient {
     await _client.storage.from(StorageBuckets.runs).uploadBinary(
           path,
           bytes,
-          fileOptions: const FileOptions(
+          fileOptions: FileOptions(
             // The byte payload IS gzipped (line above), so the MIME
             // must match. `application/gzip` is on the `runs` bucket
             // allowlist (migration 20260815_001); `application/json`
             // is not and would 415 the upload, silently breaking
             // every live-recording save on mobile.
             contentType: 'application/gzip',
-            upsert: true,
+            upsert: replace,
           ),
         );
     _storedTracks[path] = content;
@@ -6141,7 +6185,7 @@ class ApiClient {
   /// and the archive path: one an interrupted import already added is
   /// recognised rather than added twice. The file goes up before the row that
   /// names it, so a cut in between leaves nothing for the runner to see.
-  Future<void> addImportedRunPhoto({
+  Future<PhotoAdd> addImportedRunPhoto({
     required String runId,
     required String photoId,
     required Uint8List bytes,
@@ -6156,6 +6200,7 @@ class ApiClient {
       await bucket.uploadBinary(path, bytes,
           fileOptions: FileOptions(contentType: contentType, upsert: false));
     } on StorageException catch (e) {
+      if (const {'413', '415'}.contains(e.statusCode)) return PhotoAdd.unusable;
       if (e.statusCode != '409') rethrow;
     }
     final last = await _client
@@ -6175,10 +6220,11 @@ class ApiClient {
             ((last?[RunPhotoRow.colPositionIdx] as num?)?.toInt() ?? -1) + 1,
       });
     } on PostgrestException catch (e) {
-      if (e.code == '23505') return;
+      if (e.code == '23505') return PhotoAdd.alreadyThere;
       await bucket.remove([path]);
       rethrow;
     }
+    return PhotoAdd.added;
   }
 
   /// Update an existing photo's caption. Caption is normalised
