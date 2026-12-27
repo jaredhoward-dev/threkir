@@ -35,6 +35,12 @@ class _GroupCreateScreenState extends State<GroupCreateScreen> {
     super.dispose();
   }
 
+  // Empty is the untouched state, which the disabled Create already
+  // answers; only a title that is too long earns the message.
+  bool get _titleTooLong =>
+      normalizeGroupTitle(_title.text) == null &&
+      _title.text.trim().isNotEmpty;
+
   bool get _ready =>
       normalizeGroupTitle(_title.text) != null &&
       _selected.length >= kGroupMinInvitees;
@@ -91,11 +97,15 @@ class _GroupCreateScreenState extends State<GroupCreateScreen> {
             key: const ValueKey('group-title-input'),
             controller: _title,
             enabled: !_busy,
-            maxLength: kGroupTitleMax,
+            // No maxLength: it counts what the screen shows, so it would let
+            // through a title of joined emoji that the server, counting
+            // code points, refuses.
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: l10n.groupsTitleLabel,
+              errorText: _titleTooLong ? l10n.groupsTitleInvalid : null,
+              errorMaxLines: 3,
               border: const OutlineInputBorder(),
             ),
           ),

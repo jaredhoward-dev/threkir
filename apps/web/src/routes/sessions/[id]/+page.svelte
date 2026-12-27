@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { siteOrigin } from '#lib/core/site_url.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
+	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -65,6 +67,8 @@
 	import { buildSessionShareCanonical } from '#lib/share/share_session_meta.ts';
 	import { withShareRef } from '#lib/share/share_ref.ts';
 	import { ownShareRef } from '#lib/share/share_attribution.ts';
+
+	const demos = exerciseDemoLibrary();
 
 	let plan = $state<SessionPlanWithItems | null>(null);
 	let loading = $state(true);
@@ -742,6 +746,7 @@
 								{/if}
 								{#if item.cue}<span class="detail">{item.cue}</span>{/if}
 								{#if item.tempo}<span class="detail">{item.tempo}</span>{/if}
+								<ExerciseDemoLink library={demos.current} name={item.movement_name} />
 							</li>
 						{/each}
 					</ol>
@@ -941,6 +946,10 @@
 	}
 	.movement {
 		overflow-wrap: anywhere;
+	}
+	li :global(.demo-link) {
+		grid-column: 2 / -1;
+		justify-self: start;
 	}
 	.detail {
 		grid-column: 2 / -1;

@@ -27,6 +27,27 @@ test('a title is trimmed and must be 1 to 60 characters, counted in code points'
 	assert.equal(normalizeGroupTitle('🏃'.repeat(61)), null);
 });
 
+test('a title is counted in code points, not in what the screen shows', () => {
+	// A family joined by zero-width joiners: one glyph, seven code points.
+	const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+	assert.equal(Array.from(family).length, 7);
+	assert.equal(normalizeGroupTitle(family.repeat(8)), family.repeat(8));
+	assert.equal(normalizeGroupTitle(family.repeat(9)), null);
+	// A flag is two regional indicators.
+	const flag = '\u{1F1FF}\u{1F1E6}';
+	assert.equal(normalizeGroupTitle(flag.repeat(30)), flag.repeat(30));
+	assert.equal(normalizeGroupTitle(flag.repeat(31)), null);
+	// A letter and its combining mark are two; the composed letter is one.
+	const decomposed = 'e\u0301';
+	assert.equal(normalizeGroupTitle(decomposed.repeat(30)), decomposed.repeat(30));
+	assert.equal(normalizeGroupTitle(decomposed.repeat(31)), null);
+	assert.equal(normalizeGroupTitle('\u00e9'.repeat(60)), '\u00e9'.repeat(60));
+	// A skin-tone modifier is a code point of its own.
+	const waving = '\u{1F44B}\u{1F3FD}';
+	assert.equal(normalizeGroupTitle(waving.repeat(30)), waving.repeat(30));
+	assert.equal(normalizeGroupTitle(waving.repeat(31)), null);
+});
+
 test('seats count members and live invites against the cap of 32', () => {
 	assert.equal(GROUP_MAX_MEMBERS, 32);
 	assert.equal(groupSeatsLeft(1, 0), 31, 'the creator takes a seat');

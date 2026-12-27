@@ -101,6 +101,131 @@ class HubMenuItem {
       );
 }
 
+/// One icon button a tab keeps in the hub's title row, before the ⋮: a state
+/// the page must show without opening a menu (a run that has not uploaded),
+/// or the page's help. Occasional actions are [HubMenuItem]s instead. Every
+/// state of one is drawn in the same 48 dp seat, so the row never moves as
+/// the state changes (decisions § 3337).
+@immutable
+class HubTitleAction {
+  const HubTitleAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.badgeCount,
+    this.badgeUrgent = false,
+    this.busy = false,
+    this.actionKey,
+  });
+
+  final IconData icon;
+
+  /// The button's name: its tooltip and what a screen reader says.
+  final String tooltip;
+
+  /// Null draws the button disabled.
+  final VoidCallback? onPressed;
+
+  /// A count on the icon's corner, when set and above zero.
+  final int? badgeCount;
+
+  /// Draws the badge in the error colour: it needs a decision, not patience.
+  final bool badgeUrgent;
+
+  /// Draws a spinner in the seat instead of the button.
+  final bool busy;
+
+  /// The rendered button's key, for a test to find it by.
+  final Key? actionKey;
+
+  bool looksLike(HubTitleAction other) =>
+      other.icon == icon &&
+      other.tooltip == tooltip &&
+      other.badgeCount == badgeCount &&
+      other.badgeUrgent == badgeUrgent &&
+      other.busy == busy &&
+      other.actionKey == actionKey &&
+      (other.onPressed == null) == (onPressed == null);
+
+  /// This action in its seat. [onPressed] defaults to the action's own.
+  Widget toButton(BuildContext context, {VoidCallback? onPressed}) {
+    if (busy) {
+      return Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: Semantics(
+          container: true,
+          excludeSemantics: true,
+          label: tooltip,
+          child: SizedBox.square(
+            key: actionKey,
+            dimension: kMinInteractiveDimension,
+            child: const Center(
+              child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final count = badgeCount ?? 0;
+    return IconButton(
+      key: actionKey,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(
+        width: kMinInteractiveDimension,
+        height: kMinInteractiveDimension,
+      ),
+      icon: count > 0 ? _badged(context, count) : Icon(icon),
+      tooltip: tooltip,
+      onPressed: this.onPressed == null ? null : (onPressed ?? this.onPressed),
+    );
+  }
+
+  /// The icon with its count. Material hangs a badge off the icon's corner
+  /// and lets it grow toward the end, which in the row's last seat is past
+  /// the edge of the screen from two digits up. This one is pinned to the
+  /// end of the button and grows toward the start, stops at "99+", and takes
+  /// at most 1.3x of the text size: the exact count is in the button's name.
+  Widget _badged(BuildContext context, int count) => SizedBox.square(
+        dimension: kMinInteractiveDimension,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Center(child: Icon(icon)),
+            PositionedDirectional(
+              top: 0,
+              end: 2,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: Badge.count(
+                  count: count,
+                  maxCount: 99,
+                  backgroundColor: badgeUrgent
+                      ? Theme.of(context).colorScheme.error
+                      : null,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+bool _titleActionsLookAlike(
+  List<HubTitleAction>? a,
+  List<HubTitleAction>? b,
+) {
+  if (a == null || b == null) return a == b;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (!a[i].looksLike(b[i])) return false;
+  }
+  return true;
+}
+
 bool _menusLookAlike(List<HubMenuItem>? a, List<HubMenuItem>? b) {
   if (a == null || b == null) return a == b;
   if (a.length != b.length) return false;
@@ -158,6 +283,26 @@ class HubPrimaryActions extends ChangeNotifier {
     }
     _menus[tab] = menu;
     if (!_menusLookAlike(menu, before)) notifyListeners();
+  }
+
+  final Map<Object, List<HubTitleAction>> _titleActions = {};
+
+  /// The title-row buttons [tab]'s body has published, empty when it has
+  /// none.
+  List<HubTitleAction> titleActionsOf(Object tab) =>
+      _titleActions[tab] ?? const [];
+
+  /// Stores [actions] for [tab], notifying only when the buttons would look
+  /// different, as [publishMenu] does.
+  void publishTitleActions(Object tab, List<HubTitleAction> actions) {
+    if (_disposed) return;
+    final before = _titleActions[tab];
+    if (actions.isEmpty) {
+      if (_titleActions.remove(tab) != null) notifyListeners();
+      return;
+    }
+    _titleActions[tab] = actions;
+    if (!_titleActionsLookAlike(actions, before)) notifyListeners();
   }
 
   /// Tabs whose list is scrolling down, whose FAB shows its icon only.
@@ -319,6 +464,40 @@ class HubMenu extends StatelessWidget {
       );
 }
 
+/// The hub's title-row buttons: the ones [actions] holds for [tab], or
+/// nothing. The hub puts them at the end of its title row, before its
+/// [HubMenu], so a tab's page-level actions are in one place on every tab.
+class HubTitleActions extends StatelessWidget {
+  const HubTitleActions({super.key, required this.actions, required this.tab});
+
+  final HubPrimaryActions actions;
+  final Object tab;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: actions,
+        builder: (context, _) {
+          final shown = actions.titleActionsOf(tab);
+          if (shown.isEmpty) return const SizedBox.shrink();
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, action) in shown.indexed)
+                action.toButton(
+                  context,
+                  // The newest closure the body has published, not the one
+                  // the hub last built with.
+                  onPressed: () {
+                    final now = actions.titleActionsOf(tab);
+                    if (i < now.length) now[i].onPressed?.call();
+                  },
+                ),
+            ],
+          );
+        },
+      );
+}
+
 /// The bar that replaces a list's controls while rows are selected: close,
 /// the count, and the actions on the selection.
 @immutable
@@ -343,8 +522,9 @@ class HubSelection {
 /// names it (issue #1374; the Social hub's contract since decisions § 54).
 ///
 /// Inside a hub ([HubTabScope]) it hands [primary] to the hub, which shows it
-/// as its one FAB, hands [menu] to the hub's ⋮ ([HubMenu]), puts [actions] at
-/// the end of the control row, and wraps [body] in a pull-to-refresh when
+/// as its one FAB, hands [menu] to the hub's ⋮ ([HubMenu]) and [titleActions]
+/// to the hub's title row ([HubTitleActions]), puts [actions] at the end of
+/// the control row, and wraps [body] in a pull-to-refresh when
 /// [onRefresh] is given. Its control row slides up under the hub's strip
 /// while the content scrolls down and comes back as soon as it scrolls up,
 /// or comes to rest at its top, so a list on the move gets the height the
@@ -355,8 +535,8 @@ class HubSelection {
 /// is too short to need the room. Mounted on its own (pushed where no hub is
 /// listening, or in a test) it builds the page a pushed screen is: [title]
 /// said in a heading above the controls, a small app bar that repeats it once
-/// the heading has scrolled away and holds [menu] as its ⋮, and [primary] as
-/// its FAB.
+/// the heading has scrolled away and holds [titleActions] and then [menu] as
+/// its ⋮, and [primary] as its FAB.
 class HubTabBody extends StatefulWidget {
   const HubTabBody({
     super.key,
@@ -366,6 +546,7 @@ class HubTabBody extends StatefulWidget {
     this.actions = const [],
     this.primary,
     this.menu = const [],
+    this.titleActions = const [],
     this.banner,
     this.selection,
     this.onRefresh,
@@ -381,7 +562,10 @@ class HubTabBody extends StatefulWidget {
   /// The control row, usually a [FilterBar]. Pinned above [body].
   final Widget? filters;
 
-  /// Secondary actions (sort, import, sync). At most two or three icons.
+  /// Controls on the content beside [filters] (a date range, a view
+  /// switch). At most two or three icons. A page-level action is a
+  /// [titleActions] entry or a [menu] row instead: with no [filters] these
+  /// stand alone in a row of their own under the strip.
   final List<Widget> actions;
 
   final PrimaryAction? primary;
@@ -389,6 +573,10 @@ class HubTabBody extends StatefulWidget {
   /// Actions taken now and then: the hub's ⋮ at the end of its title row
   /// while this tab shows, or the app bar's ⋮ when mounted on its own.
   final List<HubMenuItem> menu;
+
+  /// Icon buttons at the end of the hub's title row while this tab shows,
+  /// before the ⋮, or in the app bar when mounted on its own.
+  final List<HubTitleAction> titleActions;
 
   /// One line between the controls and the content: an offline notice, a
   /// stale-data warning, a summary.
@@ -461,6 +649,9 @@ class _HubTabBodyState extends State<HubTabBody>
 
   /// The menu this body last handed the hub, for the same reason.
   List<HubMenuItem>? _publishedMenu;
+
+  /// The title-row buttons this body last handed the hub, likewise.
+  List<HubTitleAction>? _publishedTitleActions;
 
   /// Hosted, how much of the control row has slid away under the hub's
   /// strip: 0 shown, 1 gone. It follows the content's scroll, a pixel of
@@ -587,6 +778,14 @@ class _HubTabBodyState extends State<HubTabBody>
   }
 
   void _withdraw(HubTabScope scope) {
+    final titleActions = _publishedTitleActions;
+    if (titleActions != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (identical(scope.actions.titleActionsOf(scope.tab), titleActions)) {
+          scope.actions.publishTitleActions(scope.tab, const []);
+        }
+      });
+    }
     final menu = _publishedMenu;
     if (menu != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -610,6 +809,7 @@ class _HubTabBodyState extends State<HubTabBody>
     final scope = _scope;
     if (scope == null) return;
     _publishMenu(scope);
+    _publishTitleActions(scope);
     final action = widget.selection == null ? widget.primary : null;
     final current = scope.actions.of(scope.tab);
     if (action != null && action.looksLike(current)) {
@@ -651,6 +851,35 @@ class _HubTabBodyState extends State<HubTabBody>
       }
       scope.actions.publishMenu(scope.tab, next);
       _publishedMenu = next.isEmpty ? null : next;
+    });
+  }
+
+  /// What goes in the hub's title row: nothing while rows are selected, as
+  /// the menu hides.
+  List<HubTitleAction> get _hubTitleActions =>
+      widget.selection == null ? widget.titleActions : const <HubTitleAction>[];
+
+  void _publishTitleActions(HubTabScope scope) {
+    final actions = _hubTitleActions;
+    if (_titleActionsLookAlike(
+        actions, scope.actions.titleActionsOf(scope.tab))) {
+      // Same buttons: keep the newest closures without a rebuild.
+      if (actions.isNotEmpty) {
+        scope.actions
+            .publishTitleActions(scope.tab, _publishedTitleActions = actions);
+      }
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !identical(_scope, scope)) return;
+      final next = _hubTitleActions;
+      if (next.isEmpty &&
+          !identical(
+              scope.actions.titleActionsOf(scope.tab), _publishedTitleActions)) {
+        return;
+      }
+      scope.actions.publishTitleActions(scope.tab, next);
+      _publishedTitleActions = next.isEmpty ? null : next;
     });
   }
 
@@ -995,6 +1224,8 @@ class _HubTabBodyState extends State<HubTabBody>
                       ? MapBarTitle(widget.title)
                       : PageBarTitle(widget.title),
                   actions: [
+                    for (final action in _hubTitleActions)
+                      action.toButton(context),
                     if (_hubMenu.isNotEmpty)
                       _menuButton(context, () => widget.menu),
                   ],

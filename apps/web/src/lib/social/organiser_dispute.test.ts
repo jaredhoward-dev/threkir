@@ -15,7 +15,9 @@ import {
 	disputeKindLabelKey,
 	disputeStatusKey,
 	disputeTargetHref,
+	organiserDisputeMenuItems,
 } from './organiser_dispute.ts';
+import { fitsAsButtons, menuOrder } from '#lib/util/action_menu.ts';
 
 const MIGRATION = readFileSync(
 	fileURLToPath(
@@ -88,4 +90,24 @@ test('every label and status key exists in the English catalogue', () => {
 test('the owner and the organiser read a hide and a notice differently', () => {
 	assert.notEqual(disputeStatusKey('takedown', 'owner'), disputeStatusKey('takedown', 'organiser'));
 	assert.notEqual(disputeStatusKey('rename_notice', 'owner'), disputeStatusKey('rename_notice', 'organiser'));
+});
+
+test('organiserDisputeMenuItems: no row for a runner with no club to report for', () => {
+	assert.deepEqual(organiserDisputeMenuItems(false, (k) => en[k], () => {}), []);
+});
+
+test('organiserDisputeMenuItems: one row that opens the dialog, last in a menu and never a button', () => {
+	let opened = 0;
+	const items = organiserDisputeMenuItems(true, (k) => en[k], () => opened++);
+	assert.equal(items.length, 1);
+	const [row] = items;
+	assert.equal(row.label, 'Report as your organisation');
+	assert.equal(row.testid, 'organiser-dispute-open');
+	assert.equal(row.href, undefined);
+	row.onSelect?.();
+	assert.equal(opened, 1);
+
+	assert.equal(fitsAsButtons(items), false);
+	const share = { id: 'share', label: 'Share', icon: 'share' };
+	assert.deepEqual(menuOrder([...items, share]).map((i) => i.id), ['share', 'organiser-dispute']);
 });

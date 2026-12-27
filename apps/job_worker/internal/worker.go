@@ -68,11 +68,11 @@ type Backend interface {
 	SetJobPayload(ctx context.Context, jobID int64, payload json.RawMessage) error
 	// FindStravaRun is the run already here for a Strava activity, or nil.
 	FindStravaRun(ctx context.Context, userID string, stravaActivityID int64) (*StravaRunRef, error)
-	// FetchRunIdentitiesNear pulls the start + distance of every run within
-	// a time window of the candidate (across ALL sources) so the handler can
-	// skip an activity already present under another provider — the
-	// cross-provider near-duplicate guard the per-source strava_id key misses.
-	FetchRunIdentitiesNear(ctx context.Context, userID string, aroundMs int64, toleranceS int) ([]RunIdentity, error)
+	// FetchRunsNear pulls every run within a time window of the candidate
+	// (across ALL sources) so the handler can skip an activity already
+	// present under another provider or under another Strava id: the
+	// near-duplicate guard the per-source strava_id key misses.
+	FetchRunsNear(ctx context.Context, userID string, aroundMs int64, toleranceS int) (HeldRuns, error)
 	InsertStravaRun(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error)
 	// SettleStravaTrack points a run at its stored track with the bests inside
 	// it, or, with an empty trackURL, records that Strava has no track.

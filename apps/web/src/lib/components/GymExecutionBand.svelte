@@ -13,6 +13,8 @@
 	import { weightInputValue, parseWeight, weightUnitLabel } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
+	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
+	import type { DemoLibrary } from '#lib/exercise_demos/match.ts';
 
 	interface Props {
 		step: RoutineStep;
@@ -23,9 +25,12 @@
 		onSkip: () => void;
 		onRewind: () => void;
 		onAbandon: () => void;
+		/// The demonstrations, or null while their gate is off: the way to this
+		/// exercise's how-to sits under its name when it has a drawing.
+		demoLibrary?: DemoLibrary | null;
 	}
 
-	let { step, index, total, entered, onComplete, onSkip, onRewind, onAbandon }: Props = $props();
+	let { step, index, total, entered, onComplete, onSkip, onRewind, onAbandon, demoLibrary = null }: Props = $props();
 	const uid = $props.id();
 
 	let repsStr = $state('');
@@ -194,6 +199,7 @@
 		<div class="band-title">
 			<h2>{step.exerciseName}</h2>
 			<p class="set-count">{t('gym.session.step', { exercise: step.exerciseName, set: index + 1, total })}</p>
+			<ExerciseDemoLink library={demoLibrary} name={step.exerciseName} />
 		</div>
 		<div class="target">
 			<span class="target-label section-label">{t('gym.session.target')}</span>

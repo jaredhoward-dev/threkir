@@ -14,6 +14,7 @@ import '../fab_clearance.dart';
 import '../gym_prs.dart';
 import '../gym_routine_edit_gate.dart';
 import '../gym_session_draft.dart';
+import '../exercise_demonstration.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/number_format.dart';
@@ -830,6 +831,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                   namesAnExercise(ex.exerciseName) ? ex.exerciseName : '—',
                   style: theme.textTheme.titleSmall,
                 ),
+                ExerciseHowToEntry(name: ex.exerciseName),
                 if (ex.supersetGroup != null)
                   _chip(
                     Icons.repeat,

@@ -56,3 +56,51 @@ func IsCrossProviderDuplicate(candidate RunIdentity, existing []RunIdentity) boo
 	}
 	return false
 }
+
+// StravaEffort is a run from Strava: its start, distance and the duration it
+// is stored with (0 when it has none).
+type StravaEffort struct {
+	RunIdentity
+	DurationS int
+}
+
+// HeldRuns is the runs already here that start near a new Strava activity,
+// split by the rule each is compared under.
+type HeldRuns struct {
+	FromElsewhere []RunIdentity
+	FromStrava    []StravaEffort
+}
+
+// IsOtherStravaUpload reports whether candidate is one of held uploaded to
+// Strava a second time (a watch and a phone): the same start and distance,
+// and under way at the same moment. Start and distance alone are not enough
+// inside one account: each repeat of a track session is its own activity, two
+// 400 m repeats start within the window and measure the same, and nobody is
+// on two runs at once (decisions § 3315). The same answers as
+// `isOtherStravaUpload` in `_shared/strava.ts` and the archive importers,
+// pinned by `fixtures/strava_other_upload_cases.json`.
+func IsOtherStravaUpload(candidate StravaEffort, held []StravaEffort) bool {
+	if candidate.DistanceM <= 0 {
+		return false
+	}
+	for _, h := range held {
+		first, second := h, candidate
+		if candidate.StartedAtMs < h.StartedAtMs {
+			first, second = candidate, h
+		}
+		if second.StartedAtMs < first.StartedAtMs+int64(first.DurationS)*1000 &&
+			IsCrossProviderDuplicate(candidate.RunIdentity, []RunIdentity{h.RunIdentity}) {
+			return true
+		}
+	}
+	return false
+}
+
+// storedStravaDurationS is the duration a Strava activity is stored with,
+// which is what a later upload of the same run is compared with.
+func storedStravaDurationS(act *StravaActivity) int {
+	if act.MovingTime == 0 {
+		return act.ElapsedTime
+	}
+	return act.MovingTime
+}

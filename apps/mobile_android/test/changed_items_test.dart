@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +12,8 @@ import '../lib/local_gym_store.dart';
 import '../lib/local_meal_template_store.dart';
 import '../lib/local_routine_store.dart';
 import '../lib/offline_sync_store.dart';
+import '../lib/preferences.dart';
+import '../lib/settings_sync.dart';
 import '../lib/water_days.dart';
 
 final _at = DateTime.utc(2027, 1, 5, 8);
@@ -257,6 +260,50 @@ ChangeRequest _request({
       status: status,
       before: before,
       after: after,
+    );
+
+/// The account's settings as the server holds them, counting each read.
+class _Settings implements SettingsService {
+  _Settings(this.server);
+
+  Map<String, dynamic> server;
+  Object? loadError;
+  int loads = 0;
+  late Map<String, dynamic> _bag = Map.of(server);
+  bool _hydrated = true;
+
+  @override
+  Map<String, dynamic>? get universalBeforeLoad => null;
+  @override
+  Map<String, dynamic> get universal => _bag;
+  @override
+  Map<String, dynamic> get device => const {};
+  @override
+  bool get isServerHydrated => _hydrated;
+  @override
+  T? effective<T>(String key, {T? fallback}) => (_bag[key] ?? fallback) as T?;
+
+  @override
+  Future<SettingsService> load() async {
+    loads++;
+    final e = loadError;
+    _hydrated = e == null;
+    if (e == null) _bag = Map.of(server);
+    return this;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+ChangeRequest _setting(String key, Object? from, Object? to,
+        {String status = 'waiting'}) =>
+    _request(
+      kind: 'setting',
+      item: null,
+      status: status,
+      before: {'setting': key, 'value': from},
+      after: {'setting': key, 'value': to},
     );
 
 const _day = '2027-01-05';
@@ -649,6 +696,142 @@ void main() {
       server.duringRead = () => server.viewer = 'u2';
       expect(await changed.show(asked), isFalse);
       expect(name(), 'Porridge');
+    });
+  });
+
+  group('a setting', () {
+    late Preferences prefs;
+    late _Settings account;
+    late SettingsSyncService sync;
+    late ValueNotifier<bool> recording;
+    late List<String> watch;
+    late ChangedItems changed;
+
+    setUp(() async {
+      prefs = Preferences();
+      await prefs.init();
+      watch = [];
+      prefs.appleWatchPrefsPush = ({
+        required preferredUnit,
+        required audioCues,
+        defaultActivityType,
+        privacyDefault,
+        hrZoneCutoffs,
+        voiceFeedbackVerbosity,
+        workoutStepCues,
+      }) async {
+        watch.add('$preferredUnit $defaultActivityType');
+        return true;
+      };
+      account = _Settings({'preferred_unit': 'km'});
+      sync = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => account,
+        timeZoneReader: () async => null,
+      );
+      await sync.onSignedIn();
+      account.loads = 0;
+      watch.clear();
+      recording = ValueNotifier(false);
+      changed = ChangedItems(
+        api: server,
+        gymStore: gym,
+        settingsSync: sync,
+        recording: recording,
+      );
+    });
+
+    test('approved, it is read once and shows on the phone and the watch',
+        () async {
+      final asked = _setting('preferred_unit', 'km', 'mi');
+      expect(await changed.prepare(asked), isTrue);
+      expect(account.loads, 0);
+      var told = 0;
+      prefs.addListener(() => told++);
+      account.server = {'preferred_unit': 'mi', 'weight_unit': 'lbs'};
+      expect(await changed.show(asked), isTrue);
+      expect(account.loads, 1);
+      expect(prefs.useMiles, isTrue);
+      expect(prefs.weightUnit, WeightUnit.lbs);
+      expect(told, greaterThan(0));
+      await pumpEventQueue();
+      expect(watch.last, startsWith('mi '));
+    });
+
+    test('undone, it is read once and the old value is back', () async {
+      account.server = {'preferred_unit': 'mi', 'default_activity_type': 'hike'};
+      await sync.refresh();
+      expect(prefs.defaultActivityType, 'hike');
+      account.loads = 0;
+
+      account.server = {'preferred_unit': 'km'};
+      final undone = _setting('default_activity_type', null, 'hike',
+          status: 'applied');
+      expect(await changed.show(undone), isTrue);
+      expect(account.loads, 1);
+      expect(prefs.useMiles, isFalse);
+      expect(prefs.defaultActivityType, 'run',
+          reason: 'a key the undo took out goes back to the app default');
+      await pumpEventQueue();
+      expect(watch.last, 'km run');
+    });
+
+    test('a weight unit the undo took out goes back to the app default',
+        () async {
+      account.server = {'preferred_unit': 'km', 'weight_unit': 'lbs'};
+      await sync.refresh();
+      expect(prefs.weightUnit, WeightUnit.lbs);
+      account.server = {'preferred_unit': 'km'};
+      expect(await changed.show(_setting('weight_unit', null, 'lbs')), isTrue);
+      expect(prefs.weightUnit, WeightUnit.kg);
+    });
+
+    test('no other kind reads the settings', () async {
+      for (final r in [
+        _request(),
+        _water,
+        _request(kind: 'run', item: 'run-1'),
+        _request(kind: 'spaceship'),
+      ]) {
+        await changed.prepare(r);
+        await changed.show(r);
+      }
+      expect(account.loads, 0);
+    });
+
+    test('a failed read leaves the old value and says so', () async {
+      account
+        ..server = {'preferred_unit': 'mi'}
+        ..loadError = StateError('offline');
+      expect(await changed.show(_setting('preferred_unit', 'km', 'mi')),
+          isFalse);
+      expect(account.loads, 1);
+      expect(prefs.useMiles, isFalse);
+      expect(watch, isEmpty);
+
+      account.loadError = null;
+      await sync.refresh();
+      expect(prefs.useMiles, isTrue, reason: 'the next pull brings it');
+    });
+
+    test('a run being recorded keeps the units it started with', () async {
+      recording.value = true;
+      account.server = {'preferred_unit': 'mi'};
+      expect(await changed.show(_setting('preferred_unit', 'km', 'mi')),
+          isFalse);
+      expect(prefs.useMiles, isFalse);
+      recording.value = false;
+      await sync.refresh();
+      expect(prefs.useMiles, isTrue);
+    });
+
+    test('read for one account, it is not applied for the next', () async {
+      account.server = {'preferred_unit': 'mi'};
+      final asked = _setting('preferred_unit', 'km', 'mi');
+      final shown = changed.show(asked);
+      server.viewer = 'u2';
+      expect(await shown, isFalse);
+      expect(prefs.useMiles, isFalse);
     });
   });
 

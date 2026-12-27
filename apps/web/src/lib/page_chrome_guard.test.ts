@@ -537,3 +537,48 @@ test('a page header shows at most two buttons beside its primary, and none that 
 	}
 	assert.deepEqual(failures, [], 'conventions.md § Web page header actions:\n' + failures.join('\n'));
 });
+
+// A page's own filled menu (History's Log, with a row per kind) is a header
+// action like every other page's primary (conventions.md § Web page header
+// actions). /history drew its Log menu in a row of its own under the title,
+// beside the kind chips, while Gym, Nutrition and the run surface had theirs on
+// the title row. Read from the markup: an `ActionMenu` whose trigger is the
+// filled primary, outside the `actions` snippet of a page that has a header.
+function primaryMenusOutsideHeader(source: string): number {
+	let found = 0;
+	const visit = (node: unknown, inActions: boolean): void => {
+		if (Array.isArray(node)) return node.forEach((n) => visit(n, inActions));
+		if (!node || typeof node !== 'object') return;
+		const el = node as El & { expression?: { name?: string } };
+		const actions = inActions || (el.type === 'SnippetBlock' && el.expression?.name === 'actions');
+		if (!actions && el.type === 'Component' && el.name === 'ActionMenu') {
+			const cls = (el.attributes ?? []).find((a) => a.type === 'Attribute' && a.name === 'buttonClass');
+			if (cls && staticText(cls).split(/\s+/).includes('btn-primary')) found++;
+		}
+		for (const [key, value] of Object.entries(node)) if (key !== 'metadata') visit(value, actions);
+	};
+	visit(parse(source, { modern: true }).fragment, false);
+	return found;
+}
+
+test('the primary menu reader sees a filled ActionMenu outside the actions snippet only', () => {
+	const menu = '<ActionMenu label="Log" buttonClass="btn btn-primary" items={items} />';
+	assert.equal(primaryMenusOutsideHeader(`<PageHeader title="x" /><div class="row">${menu}</div>`), 1);
+	assert.equal(primaryMenusOutsideHeader(`<PageHeader title="x">{#snippet actions()}{#if ready}${menu}{/if}{/snippet}</PageHeader>`), 0);
+	assert.equal(primaryMenusOutsideHeader('<PageHeader title="x" /><ActionMenu label="More" items={items} />'), 0);
+	assert.equal(primaryMenusOutsideHeader('<PageHeader title="x" /><ActionMenu label="More" buttonClass="btn btn-secondary" items={items} />'), 0);
+});
+
+test('a page with a header keeps its filled menu on the title row', () => {
+	const failures: string[] = [];
+	let headed = 0;
+	for (const path of walk(SRC)) {
+		const rel = relative(SRC, path);
+		const source = readFileSync(path, 'utf8');
+		if (COMPONENTS.has(rel) || !/<(PageHeader|RunSurfaceTabs)\b/.test(source)) continue;
+		headed++;
+		if (primaryMenusOutsideHeader(source) > 0) failures.push(`  src/${rel}`);
+	}
+	assert.ok(headed > 10, 'the pages with a header were not found');
+	assert.deepEqual(failures, [], 'a filled ActionMenu outside its page header\'s `actions`:\n' + failures.join('\n'));
+});

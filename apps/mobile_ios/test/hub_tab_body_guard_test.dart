@@ -141,10 +141,33 @@ void main() {
               hub, contains('floatingActionButtonLocation: pageFabLocation('));
         } else {
           expect(hub, contains('HubMenu('));
+          expect(hub, contains('HubTitleActions('),
+              reason: 'a tab\'s buttons go in the title row, before the ⋮ '
+                  '(decisions § 3337)');
           expect(hub, isNot(contains('HubFab(')),
               reason: 'every action is in the ⋮ (decisions § 3162)');
         }
       });
+
+      if (!spec.fab) {
+        // History drew its cloud slot alone in a row under the strip, and
+        // Races & courses its help at the end of its filters, while every
+        // other tab's actions were in the title row.
+        test('no tab draws a page action in its own body', () {
+          for (final name in bodies) {
+            final source = _withState(classes, name);
+            expect(source, isNot(contains('HelpButton(')),
+                reason: '$name draws its own help button. Hand the hub '
+                    'helpTitleAction through HubTabBody.titleActions.');
+            expect(
+                RegExp(r'IconButton\(\s*icon:\s*(?:const\s+)?Icon\(Icons\.cloud_')
+                    .hasMatch(source),
+                isFalse,
+                reason: '$name draws a cloud button of its own. The sync '
+                    'slot is a HubTitleAction in HubTabBody.titleActions.');
+          }
+        });
+      }
 
       // Issue #1374 NS-2 / NS-3: the shell's pages share one route, so a tab
       // body's own PopScope ran on every Back beside the shell's, and a hidden

@@ -20,6 +20,7 @@ import {
 	kindKey,
 	parseChangeRequest,
 	parseChangeRequests,
+	settingChanged,
 	undoSaid,
 	type ChangeRequest,
 	type Wording,
@@ -122,6 +123,40 @@ test('a setting shows by its own name with its value before and after, as the se
 	]) {
 		assert.deepEqual(changeText(r, wording()), { lines: [], partial: true }, 'what this build cannot name is not guessed at');
 	}
+});
+
+test('only a setting that was applied or undone has the settings read again', () => {
+	assert.equal(settingChanged('setting', 'approve', 'applied'), true);
+	assert.equal(settingChanged('setting', 'undo', 'undone'), true);
+	for (const answer of ['refused', 'stale', 'expired', 'not_found', 'undone', null, undefined]) {
+		assert.equal(settingChanged('setting', 'approve', answer), false, `approve: ${answer}`);
+	}
+	for (const answer of ['stale', 'expired', 'not_found', 'applied', null]) {
+		assert.equal(settingChanged('setting', 'undo', answer), false, `undo: ${answer}`);
+	}
+	assert.equal(settingChanged('setting', 'refuse', 'refused'), false);
+	assert.equal(settingChanged('setting', 'refuse', 'applied'), false);
+	for (const kind of ['gym_workout', 'run', 'food', 'water_day', 'settings', '']) {
+		assert.equal(settingChanged(kind, 'approve', 'applied'), false, kind);
+		assert.equal(settingChanged(kind, 'undo', 'undone'), false, kind);
+	}
+});
+
+test('a changed setting reaches the app-wide signals through the one applier, and a failed read is only logged', () => {
+	const read = (file: string) => readFileSync(resolve(file), 'utf8');
+	const SETTERS = /\b(setUnit|setWeightUnit|setMapStyle|setUndoWindowS)\(/;
+	const layout = read('src/routes/+layout.svelte');
+	assert.match(layout, /applyShellSettings\(settings, auth\.user\?\.preferred_unit\)/);
+	assert.doesNotMatch(layout, SETTERS, 'the root layout sets the signals only through applyShellSettings');
+	const api = read('src/lib/settings/change_requests_api.ts');
+	const refresh = api.slice(api.indexOf('export async function showChangedSettings'));
+	assert.match(refresh, /loadSettings\(uid\)/);
+	assert.match(refresh, /applyShellSettings\(settings, /);
+	assert.doesNotMatch(api, SETTERS);
+	const page = read('src/routes/settings/account/waiting/+page.svelte');
+	assert.match(page, /settingsChanged = settingChanged\(r\.kind, press, answer\)/);
+	assert.match(page, /if \(settingsChanged\) \{\s*await showChangedSettings\(\)\.catch\(/);
+	assert.doesNotMatch(page, SETTERS);
 });
 
 test('the settings it can word are the ones the database lets an app ask about, value for value', () => {

@@ -1,0 +1,186 @@
+package internal
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"reflect"
+	"testing"
+	"time"
+)
+
+// The case table the Edge Function replays too
+// (`strava-import/other_upload.test.ts`), so the webhook path and the linked
+// account's sync answer the same for the same pair of activities.
+func TestIsOtherStravaUpload_SharedFixture(t *testing.T) {
+	raw, err := os.ReadFile("../../../fixtures/strava_other_upload_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type caseEffort struct {
+		StartS    int64   `json:"start_s"`
+		DistanceM float64 `json:"distance_m"`
+		DurationS int     `json:"duration_s"`
+	}
+	var fixture struct {
+		Cases []struct {
+			Name        string       `json:"name"`
+			Candidate   caseEffort   `json:"candidate"`
+			Held        []caseEffort `json:"held"`
+			OtherUpload bool         `json:"other_upload"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixture.Cases) < 16 {
+		t.Fatalf("only %d cases in the fixture", len(fixture.Cases))
+	}
+	t0 := ms("2026-04-15T07:00:00Z")
+	effort := func(e caseEffort) StravaEffort {
+		return StravaEffort{
+			RunIdentity: RunIdentity{StartedAtMs: t0 + e.StartS*1000, DistanceM: e.DistanceM},
+			DurationS:   e.DurationS,
+		}
+	}
+	yes, no := 0, 0
+	for _, c := range fixture.Cases {
+		held := make([]StravaEffort, 0, len(c.Held))
+		for _, h := range c.Held {
+			held = append(held, effort(h))
+		}
+		if got := IsOtherStravaUpload(effort(c.Candidate), held); got != c.OtherUpload {
+			t.Errorf("%s: got %v, want %v", c.Name, got, c.OtherUpload)
+		}
+		if c.OtherUpload {
+			yes++
+		} else {
+			no++
+		}
+	}
+	if yes == 0 || no == 0 {
+		t.Fatalf("the fixture has %d copies and %d distinct runs; it needs both", yes, no)
+	}
+}
+
+func TestIsOtherStravaUpload_NoDistanceIsNeverACopy(t *testing.T) {
+	t0 := ms("2026-04-15T07:00:00Z")
+	held := []StravaEffort{{RunIdentity: RunIdentity{StartedAtMs: t0, DistanceM: 0}, DurationS: 600}}
+	candidate := StravaEffort{RunIdentity: RunIdentity{StartedAtMs: t0 + 10_000, DistanceM: 0}, DurationS: 600}
+	if IsOtherStravaUpload(candidate, held) {
+		t.Error("two distance-less Strava activities were taken for one run")
+	}
+}
+
+func TestStoredStravaDurationS(t *testing.T) {
+	for _, tc := range []struct{ moving, elapsed, want int }{
+		{1800, 1900, 1800},
+		{0, 1900, 1900},
+		{0, 0, 0},
+	} {
+		if got := storedStravaDurationS(&StravaActivity{MovingTime: tc.moving, ElapsedTime: tc.elapsed}); got != tc.want {
+			t.Errorf("moving %d, elapsed %d: got %d, want %d", tc.moving, tc.elapsed, got, tc.want)
+		}
+	}
+}
+
+// A new Strava activity against a run already here from Strava under another
+// id: one run a watch and a phone each uploaded is saved once, and the next
+// repeat of a track session is saved although it starts inside the window and
+// measures the same as the one before it. Against another provider's copy the
+// start and distance still decide.
+func TestStravaEvent_AnotherStravaIdIsACopyOnlyWhenUnderWayTogether(t *testing.T) {
+	rep := &StravaActivity{
+		ID: 100, Name: "400", Distance: 400, MovingTime: 90, ElapsedTime: 90,
+		StartDate: "2026-05-11T10:02:30Z", Type: "Run", SportType: "Run",
+	}
+	long := &StravaActivity{
+		ID: 100, Name: "Morning Run", Distance: 10000, MovingTime: 3000,
+		StartDate: "2026-05-11T10:00:20Z", Type: "Run", SportType: "Run",
+	}
+	repBefore := RunIdentity{StartedAtMs: ms("2026-05-11T10:00:00Z"), DistanceM: 400}
+	longHeld := RunIdentity{StartedAtMs: ms("2026-05-11T10:00:00Z"), DistanceM: 10040}
+	for _, tc := range []struct {
+		name      string
+		act       *StravaActivity
+		strava    []StravaEffort
+		elsewhere []RunIdentity
+		inserts   int
+	}{
+		{"the repeat before it, from Strava", rep,
+			[]StravaEffort{{RunIdentity: repBefore, DurationS: 90}}, nil, 1},
+		{"the repeat before it ended the second this one began", rep,
+			[]StravaEffort{{RunIdentity: repBefore, DurationS: 150}}, nil, 1},
+		{"the repeat before it was still going", rep,
+			[]StravaEffort{{RunIdentity: repBefore, DurationS: 151}}, nil, 0},
+		{"the other upload of this run, from Strava", long,
+			[]StravaEffort{{RunIdentity: longHeld, DurationS: 3010}}, nil, 0},
+		{"a held Strava run with no duration", long,
+			[]StravaEffort{{RunIdentity: longHeld}}, nil, 1},
+		{"the same start and distance from another provider", rep,
+			nil, []RunIdentity{repBefore}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			be := newFakeBackend()
+			be.integrationByAthlete[200] = "user-A"
+			be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-A", RefreshToken: "rt-A"}
+			be.nearStrava, be.nearIdentities = tc.strava, tc.elsewhere
+			w := newStravaWorker(be, &fakeStrava{
+				byActivity: map[int64]StravaActivityResult{100: {Status: StravaFetchOK, Activity: tc.act}},
+			})
+			job := &Job{ID: 1, Kind: "strava_event", Attempts: 1,
+				Payload: stravaEventPayload(t, StravaEventPayload{
+					ObjectType: "activity", AspectType: "create",
+					ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
+				})}
+			if err := w.handleStravaEvent(context.Background(), job); err != nil {
+				t.Fatalf("handleStravaEvent: %v", err)
+			}
+			if len(be.insertedStravaRuns) != tc.inserts {
+				t.Errorf("runs saved = %d, want %d", len(be.insertedStravaRuns), tc.inserts)
+			}
+		})
+	}
+}
+
+// The read behind the guard tells a run from Strava, with the duration it is
+// stored with, from a run from anywhere else.
+func TestFetchRunsNear_SplitsStravaFromTheRest(t *testing.T) {
+	var selected string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		selected = r.URL.Query().Get("select")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[
+			{"started_at":"2026-05-11T10:00:00Z","distance_m":400,"duration_s":90,"source":"strava"},
+			{"started_at":"2026-05-11T10:01:00Z","distance_m":5000,"duration_s":null,"source":"strava"},
+			{"started_at":"2026-05-11T10:02:00Z","distance_m":5000,"duration_s":1800,"source":"garmin"},
+			{"started_at":"2026-05-11T10:03:00Z","distance_m":null,"duration_s":600,"source":null},
+			{"started_at":"not a time","distance_m":5000,"duration_s":600,"source":"strava"}
+		]`))
+	}))
+	defer srv.Close()
+
+	c := NewSupabaseClient(srv.URL, "service-key")
+	got, err := c.FetchRunsNear(context.Background(), "user-A", ms("2026-05-11T10:00:00Z"), 180)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if selected != "started_at,distance_m,duration_s,source" {
+		t.Errorf("select=%q", selected)
+	}
+	want := HeldRuns{
+		FromStrava: []StravaEffort{
+			{RunIdentity: RunIdentity{StartedAtMs: ms("2026-05-11T10:00:00Z"), DistanceM: 400}, DurationS: 90},
+			{RunIdentity: RunIdentity{StartedAtMs: ms("2026-05-11T10:01:00Z"), DistanceM: 5000}},
+		},
+		FromElsewhere: []RunIdentity{
+			{StartedAtMs: ms("2026-05-11T10:02:00Z"), DistanceM: 5000},
+			{StartedAtMs: ms("2026-05-11T10:03:00Z"), DistanceM: 0},
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+}

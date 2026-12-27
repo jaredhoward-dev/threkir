@@ -66,9 +66,17 @@ test.describe('organiser name dispute — report, review, both sides told', () =
 
 			await test.step('the organiser reports the fan club as their organisation', async () => {
 				await organiserPage.goto(`/clubs/${fanClub!.slug}`);
-				const open = organiserPage.getByTestId('organiser-dispute-open');
-				await expect(open).toBeVisible({ timeout: 15_000 });
-				await open.click();
+				const trigger = organiserPage.getByTestId('club-actions-trigger');
+				await expect(trigger).toBeVisible({ timeout: 15_000 });
+				// The row joins the menu once the organiser's own clubs are read.
+				await expect(async () => {
+					if (!(await organiserPage.getByRole('menu').isVisible())) await trigger.click();
+					await expect(organiserPage.getByTestId('organiser-dispute-open')).toBeVisible({ timeout: 1_000 });
+				}).toPass({ timeout: 15_000 });
+				await expect(
+					organiserPage.getByRole('menu', { name: 'Club actions' }).getByRole('menuitem').last(),
+				).toHaveText(/Report as your organisation/);
+				await organiserPage.getByTestId('organiser-dispute-open').click();
 				await expect(organiserPage.getByTestId('organiser-dispute-as')).toContainText(official!.name);
 				await organiserPage.getByTestId('organiser-dispute-notes').fill('Uses our race name and logo.');
 				await organiserPage.getByTestId('organiser-dispute-submit').click();
@@ -80,6 +88,8 @@ test.describe('organiser name dispute — report, review, both sides told', () =
 			await test.step('the organiser is not offered a dispute against their own club', async () => {
 				await organiserPage.goto(`/clubs/${official!.slug}`);
 				await expect(organiserPage.getByTestId('club-verification-card')).toBeVisible({ timeout: 15_000 });
+				await organiserPage.getByTestId('club-actions-trigger').click();
+				await expect(organiserPage.getByRole('menuitem', { name: 'Edit club' })).toBeVisible();
 				await expect(organiserPage.getByTestId('organiser-dispute-open')).toHaveCount(0);
 			});
 
@@ -139,7 +149,8 @@ test.describe('organiser name dispute — report, review, both sides told', () =
 
 			await test.step('an unverified club owner has no organiser report of their own', async () => {
 				await fanPage.goto(`/clubs/${official!.slug}`);
-				await expect(fanPage.getByRole('button', { name: 'Report this club' })).toBeVisible({ timeout: 15_000 });
+				await fanPage.getByTestId('club-actions-trigger').click({ timeout: 15_000 });
+				await expect(fanPage.getByRole('menuitem', { name: 'Report this club' })).toBeVisible();
 				await expect(fanPage.getByTestId('organiser-dispute-open')).toHaveCount(0);
 			});
 

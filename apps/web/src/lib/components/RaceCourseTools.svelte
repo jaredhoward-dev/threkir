@@ -40,6 +40,10 @@
 		/// Hides the course on the page while its removal waits out the undo
 		/// window; returns the function that puts it back.
 		onhidecourse?: () => () => void;
+		/// Where the panel is drawn. On a race page (`page`) another button is
+		/// already the filled one, so Approve is outlined; in the review queue
+		/// (`queue`) Approve is the row's answer and nothing else is filled.
+		placement?: 'page' | 'queue';
 	}
 	let {
 		race,
@@ -47,7 +51,8 @@
 		onchanged,
 		allowSuggest = true,
 		organiserClubs,
-		onhidecourse
+		onhidecourse,
+		placement = 'page'
 	}: Props = $props();
 
 	let myClubs = $state<OrganiserClubCandidate[]>([]);
@@ -349,7 +354,7 @@
 							<span class="actions">
 								<button
 									type="button"
-									class="btn btn-primary btn-sm"
+									class="btn {placement === 'queue' ? 'btn-primary' : 'btn-outline'} btn-sm"
 									onclick={() => void openLink(s)}
 									disabled={busy}
 									data-testid="race-course-approve"

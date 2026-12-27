@@ -64,8 +64,11 @@ test.describe('/clubs/[slug] — open-policy join + leave', () => {
 			page.locator('article.post', { hasText: body })
 		).toBeVisible({ timeout: 10_000 });
 
-		// Leave via the now-visible Leave button.
-		await page.getByRole('button', { name: 'Leave' }).click();
+		// Leave is the last row of the Club actions menu.
+		await page.getByTestId('club-actions-trigger').click();
+		const rows = page.getByRole('menu', { name: 'Club actions' }).getByRole('menuitem');
+		await expect(rows.last()).toHaveText(/Leave/);
+		await rows.last().click();
 		const dialog = page.locator('.modal', { hasText: 'Leave club' });
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		await dialog.getByRole('button', { name: 'Leave', exact: true }).click();

@@ -171,4 +171,20 @@ void main() {
     await _pump(tester, _course(), timesFailed: true);
     expect(find.text("Couldn't load the course times."), findsOneWidget);
   });
+
+  testWidgets('announces a failed read and nothing else in the list', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    bool live(Finder text) => tester
+        .getSemantics(text)
+        .getSemanticsData()
+        .flagsCollection
+        .isLiveRegion;
+    await _pump(tester, _course(), timesFailed: true);
+    expect(live(find.byKey(const Key('event-course-times-failed'))), isTrue);
+    await _pump(tester, _course());
+    expect(live(find.byKey(const Key('event-course-times-empty'))), isFalse);
+    handle.dispose();
+  });
 }

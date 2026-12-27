@@ -12,7 +12,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppInsets, AppTheme, MapControlSeat, SectionHeader;
+    show AppInsets, AppTheme, MapControlSeat, MapRoundButton, SectionHeader;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
@@ -498,6 +498,14 @@ void main() {
           matching: find.byWidgetPredicate((w) => w is FilledButton));
 
       expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+      expect(
+          controlsOnMapBesidesTheStack(tester, find.byType(LiveRunMap)), isEmpty,
+          reason: 'only the round stack stands on the map');
+      expect(
+          find.descendant(
+              of: find.byType(LiveRunMap),
+              matching: find.byType(MapRoundButton)),
+          findsWidgets);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(filled(), [const Key('route-detail-start-run')]);
 

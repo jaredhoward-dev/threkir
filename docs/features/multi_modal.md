@@ -1601,6 +1601,13 @@ reading the **stored** `set_count` + `volume_kg` columns on
       strip); a tab body is ui_kit's `HubTabBody` and hands the hub its actions
       for the ⋮ (decisions § 2486, § 3162). Mobile only; web's run-surface strip
       has no per-tab toolbar to remove.
+- [ ] Every Fitness tab's page-level actions are at the end of the title row,
+      level with the title: the run list's cloud slot and Races & courses'
+      help as buttons (`HubTabBody.titleActions`), then the ⋮. No tab draws a
+      page action in a row of its own under the strip; a tab's own row holds
+      only controls on its list (search, filters, the Runs date range)
+      (decisions § 3337). On web the same rule is
+      `PageHeader`'s `actions` snippet, History's Log included.
 - [ ] A list's search and filters are one `FilterBar`: one search with clear,
       one line of chips that filter and never wrap, the rest behind a counted
       Filters sheet (decisions § 2487).

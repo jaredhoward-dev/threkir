@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:health/health.dart';
 
 import 'column_limits.dart';
+import 'cross_source_dedup.dart';
 import 'embedded_bests.dart';
 import 'import_failures.dart';
 import 'imported_run_id.dart';
@@ -375,26 +376,45 @@ class HealthConnectImporter {
     return id.isEmpty ? null : id;
   }
 
-  /// Copies of the runs a just-granted route permission fills in — the only
-  /// runs worth rewriting after the grant, since a Health Connect re-import
-  /// is suppressed by `isCrossSourceDuplicate` and would never reach them.
+  /// Copies of the runs a released route fills in: after the route grant, and
+  /// on a later import that reads a route the first one was refused.
   ///
   /// A run that already has a track is left alone: Health Connect is not
   /// authoritative over geometry the runner already has. So is a run from any
   /// other source, and one whose route Health Connect still withholds. The
   /// embedded bests are recomputed exactly as a routed import computes them,
   /// so a backfilled run and a first-time routed import are indistinguishable.
+  ///
+  /// [otherCopies] are sessions that are not stored because they were a
+  /// second app's copy of a stored run (`isAggregatorCopy`). A stored run with
+  /// no route under its own session takes the route of such a copy, or the
+  /// route would stay in Health Connect for good: nothing else ever reads a
+  /// session that was left out.
   static List<Run> runsWithBackfilledTracks(
     List<Run> runs,
-    Map<String, List<Waypoint>> tracks,
-  ) {
+    Map<String, List<Waypoint>> tracks, {
+    List<Run> otherCopies = const [],
+  }) {
+    List<Waypoint>? trackOf(Run run) {
+      final track = run.track.isNotEmpty ? run.track : tracks[sessionIdOf(run)];
+      return track == null || track.isEmpty ? null : track;
+    }
+
     final out = <Run>[];
     for (final run in runs) {
       if (run.track.isNotEmpty) continue;
       final sessionId = sessionIdOf(run);
       if (sessionId == null) continue;
-      final track = tracks[sessionId];
-      if (track == null || track.isEmpty) continue;
+      var track = tracks[sessionId];
+      if (track == null || track.isEmpty) {
+        track = null;
+        for (final copy in otherCopies) {
+          if (!isAggregatorCopy(run, copy)) continue;
+          track = trackOf(copy);
+          if (track != null) break;
+        }
+      }
+      if (track == null) continue;
       out.add(Run(
         id: run.id,
         startedAt: run.startedAt,

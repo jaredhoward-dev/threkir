@@ -1298,6 +1298,64 @@ test('every boundary drawn on a tinted surface clears 3:1 where it lands', () =>
 	);
 });
 
+// The exercise demonstration figure (docs/features/exercise_demos.md) is line
+// art: a stroke that does not clear 3:1 against the box it is drawn in is a
+// limb the reader cannot see. Every stroke and the head's fill are theme
+// tokens, read here out of the component, so a literal colour or a token
+// swapped for a fainter one fails in whichever theme it fails in.
+test('the exercise demonstration figure is drawn in theme tokens that clear 3:1 in both themes', () => {
+	const source = readFileSync(resolve(__dirname, 'components/ExerciseDemo.svelte'), 'utf-8');
+	const style = source.match(/<style[^>]*>([\s\S]*?)<\/style(?=[\s/>])[^>]*>/)?.[1] ?? '';
+	const declared = (selector: string, property: string): string => {
+		const body = style.match(new RegExp(`(?:^|\\n)\\s*\\${selector}\\s*\\{([^}]*)\\}`))?.[1];
+		assert.ok(body, `ExerciseDemo.svelte has no ${selector} rule`);
+		const value = body!.match(new RegExp(`(?:^|[\\s;])${property}:\\s*([^;]+);`))?.[1]?.trim();
+		assert.ok(value, `ExerciseDemo.svelte ${selector} declares no ${property}`);
+		return value!;
+	};
+	const token = (value: string, where: string): string => {
+		const name = value.match(/^var\(--([\w-]+)\)$/)?.[1];
+		assert.ok(name, `${where} is "${value}"; it has to be one theme token`);
+		return name!;
+	};
+	assert.equal(
+		/#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl|oklch|color-mix)\(/.test(style),
+		false,
+		'ExerciseDemo.svelte paints a literal or mixed colour; the figure is drawn in theme tokens only',
+	);
+	const ink = token(declared('.exercise-demo', 'color'), '.exercise-demo color');
+	const surface = token(declared('.art', 'background'), '.art background');
+	const strokes: Array<{ selector: string; name: string }> = [];
+	for (const selector of ['.ink', '.muted', '.accent', '.head']) {
+		const value = declared(selector, 'stroke');
+		strokes.push({ selector, name: value === 'currentColor' ? ink : token(value, `${selector} stroke`) });
+	}
+	assert.equal(token(declared('.head', 'fill'), '.head fill'), surface, 'the head is filled with the box it sits in');
+	const classes = new Set([...source.matchAll(/class=(?:"([\w-]+)"|\{s\.tone\})/g)].map((m) => m[1] ?? 'tone'));
+	assert.deepEqual([...classes].sort(), ['art', 'exercise-demo', 'head', 'howto', 'muted', 'title', 'tone', 'unchecked']);
+	const tones = readFileSync(resolve(__dirname, 'exercise_demos/pose.ts'), 'utf-8').match(
+		/export type DemoTone = ([^;]+);/,
+	)?.[1];
+	assert.ok(tones, 'pose.ts no longer declares DemoTone');
+	assert.deepEqual(
+		[...tones!.matchAll(/'(\w+)'/g)].map((m) => `.${m[1]}`).sort(),
+		['.accent', '.ink', '.muted'],
+		'a tone pose.ts can hand the figure has no stroke rule read here',
+	);
+	for (const { label, marker } of THEMES) {
+		const box = resolveToken(marker, surface);
+		for (const { selector, name } of strokes) {
+			const stroke = resolveToken(marker, name);
+			const ratio = contrastRatio(stroke, box);
+			assert.ok(
+				ratio >= AA_NON_TEXT,
+				`${selector} stroke --${name} (${stroke}) on --${surface} (${box}) is ${ratio.toFixed(2)}:1 in ${label}; ` +
+					`WCAG 1.4.11 requires >=${AA_NON_TEXT}:1 for the figure's lines.`,
+			);
+		}
+	}
+});
+
 // Count-pinned so the shape the scan cannot resolve stays absent. The one it
 // used to defer, the plan grid's kind stripe over the done tint, went when the
 // plan-workout state fills moved into plan_workout_status_style.ts (decisions

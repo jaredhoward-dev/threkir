@@ -720,7 +720,7 @@
           {
             "type": "list",
             "items": [
-              "Um Name, Beschreibung, Sichtbarkeit, Beitrittsregel oder Links später zu ändern, öffne den Club im Web und wähle **Club bearbeiten**.",
+              "Um Name, Beschreibung, Sichtbarkeit, Beitrittsregel oder Links später zu ändern, öffne den Club im Web, öffne **Club-Aktionen** und wähle **Club bearbeiten**.",
               "Um deinen ersten Gruppenlauf hinzuzufügen, wähle im Web **Neues Event** oder tippe in der Handy-App im Tab **Events** auf **Event erstellen**.",
               "Wie du Leute dazuholst, steht in [[guide:invite-members-and-roles|Mitglieder einladen und Rollen vergeben]]."
             ]
@@ -792,7 +792,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Wie jemand beitritt, hängt von der Beitrittsregel des Clubs ab, die du beim Erstellen gewählt hast und im Web mit **Club bearbeiten** ändern kannst."
+            "text": "Wie jemand beitritt, hängt von der Beitrittsregel des Clubs ab, die du beim Erstellen gewählt hast und im Web mit **Club bearbeiten** unter **Club-Aktionen** ändern kannst."
           },
           {
             "type": "list",
@@ -831,7 +831,7 @@
           },
           {
             "type": "p",
-            "text": "Ein öffentlicher Club hat außerdem eine Schaltfläche **Club teilen**, die alle nutzen können. Sie teilt die öffentliche Seite des Clubs, die zeigt, worum es im Club geht, ohne jemanden hereinzulassen, sodass man weiterhin auf dem üblichen Weg beitritt. Private Clubs haben keine öffentliche Seite, teile dort stattdessen den Einladungslink."
+            "text": "Ein öffentlicher Club hat außerdem **Club teilen**, das alle nutzen können; wenn du angemeldet bist, steht es unter **Club-Aktionen**. Es teilt die öffentliche Seite des Clubs, die zeigt, worum es im Club geht, ohne jemanden hereinzulassen, sodass man weiterhin auf dem üblichen Weg beitritt. Private Clubs haben keine öffentliche Seite, teile dort stattdessen den Einladungslink."
           }
         ]
       },

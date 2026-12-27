@@ -877,6 +877,15 @@ the runner" with one line saying there is nothing to decide, and no reason
 field and no exclude, hold or restore (`effortActions('unclaimed')` is
 empty). The server refuses one too, as the next paragraph says.
 
+The panel reads the state through `parseSegmentEffortState`
+(`segments/effort_state.ts`), which answers `unknown` for any value this
+build cannot name and never `ok`. An unknown state is shown as "State not
+known to this page" with one line asking for a reload, and
+`effortNoDecisionNote` (`admin/reports/segment_effort.ts`) puts that line, as
+it does the unclaimed one, in place of the reason field and every action, an
+appeal's answers included. A state added to the CHECK later therefore reaches
+an older page as a time nobody can act on, not as one on the boards.
+
 An `unclaimed` time is no moderation subject. `private.set_segment_effort_state`,
 and so `admin_set_segment_effort_state`, refuses one (`55000`, hint
 `unclaimed`) before it reads or writes anything, so the time stays
@@ -1358,6 +1367,16 @@ month is a filter on the same boards, not a stored period and not an entry.
   `park_courses` parity pair (`parseBoardPeriod`, `boardPeriodParam`,
   `boardPeriodArgs`, `stepBoardMonth`); each platform words the month
   itself.
+- **Signed out on the phone.** `ParkCourseBoardScreen` shows the sign-in
+  line and its Sign in button in the page itself
+  (`SignInRequiredState(inline: true)`), at the height of their content and
+  scrolling with the page. It used to sit in a fixed 220 dp box with a scroll
+  view of its own, which at 320 dp cut Sign in off from 1.5x text up (the
+  content measured 309 dp at 1.5x; WCAG 1.4.4). The worst-case test in
+  `park_courses_screen_test.dart` holds it at 2x in every locale and at 1.5x.
+  The segment page's leaderboard (`GlobalSegmentDetailScreen`) had the same
+  box and is inline the same way, held by the worst-case test in
+  `global_segments_screen_test.dart`.
 - **Runners this month.** The park page shows, under each course, how many
   runners the reader can see with a time on it this month where the park is
   (`park_course_month_runners(p_park_id)`, one call per park page, migration
@@ -1472,8 +1491,9 @@ course from the run* below).
   "This course is closed right now. The event keeps the link, and no course
   times are set while it is closed."; saving without touching the link is
   not refused. Unit: `event_park_course_picker.test.ts`. Playwright:
-  `tests-e2e/clubs/event-park-course-picker.spec.ts`. Mobile's event form and
-  the posted group run form have no picker yet.
+  `tests-e2e/clubs/event-park-course-picker.spec.ts`. The posted group run
+  form and the phone's two forms carry the same picker (*Posted group runs*
+  and *On the phone's event screen* below).
   Copy for this list follows *Wording and safety* like every course surface.
 - **On the web event (shipped).** `EventParkCourse.svelte`, on the club
   event page and the posted group run's page, says "Runs <course>" with a
@@ -1507,7 +1527,10 @@ course from the run* below).
   lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
   over `event_course_times`, names through `fetchGroupProfiles`, a nameless
   runner as their `Runner #XXXX` handle, each row opening the run), for the
-  occurrence `courseTimesPickedOccurrence` picks, as web does. The club
+  occurrence `courseTimesPickedOccurrence` picks, as web does. A failed
+  read of the times is announced to a screen reader (a live region on the
+  failure line, web's `role="alert"`); the loading and empty lines are not.
+  The club
   event form, creating and editing (an organiser's Edit event on the event
   screen, decisions § 3072), and the posted run form (posting and editing)
   carry the same picker (`EventParkCoursePicker` over
@@ -1611,13 +1634,6 @@ course from the run* below).
     a run named it still lists the run, under the page's own closed notice.
   - Tests: `course_group_runs.test.ts`;
     `tests-e2e/parks/park-course-group-runs.spec.ts`.
-
-Still to build: the course picker in the phone event editor and in the
-posting form, the course on the Near you row, the Discover event search and
-the Explore Events layer (each needs its server read to carry the course),
-the event surfaces and the list on the phone's park and course screens, and
-the phone pre-selecting the course when a runner starts recording from the
-event.
 
 ## Where courses are surfaced
 
@@ -2032,7 +2048,12 @@ platforms:
   On Android the system back closes the
   card before it leaves the park; iOS keeps its edge swipe, which leaves the
   park (a route that blocks its pop loses the swipe there). Close returns to
-  every course, framed again above the sheet where the pick left it. The web choice stays in
+  every course, framed again above the sheet where the pick left it. A pick
+  moves a screen reader's focus to the picked card's heading and Close returns
+  it to the course card picked from, on web and on the phone (WCAG 2.4.3); the
+  phone sends `FocusSemanticEvent` after the frame, to the heading from a card
+  or a line on the map, and back to the card when the list has built it
+  (`park_courses_screen_test.dart`). The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
   buttons top-right), because below 64rem the floating card used to cover the
   map's lower part and took MapLibre's default bottom-right credit with it
@@ -2115,7 +2136,12 @@ platforms:
     (`revealMap`). The consent notice in the map's place is text and grows
     with it. `park-preview-small-phone.spec.ts` holds this at 320 × 568 and
     360 × 640, at 100% to 200% text. Focus moves to the panel's heading and back to the card
-    when it closes; the card's button carries `aria-pressed`. On a touch
+    when it closes; the card's button carries `aria-pressed`. While the panel
+    floats, the document's `scroll-padding-bottom` is the panel's measured
+    height (`--park-preview-space` on the root, read by a rule that applies
+    only below 64rem), so a card that takes keyboard focus scrolls clear of
+    the panel instead of resting under it (WCAG 2.4.11); the same spec holds
+    that. On a touch
     screen the map takes two fingers to move (MapLibre's cooperative
     gestures, its hint in the reader's language), so a thumb scrolling the
     page never pans the park. The choice is `?course=<slug>`, written
@@ -2184,9 +2210,29 @@ platforms:
   dividers, so no count of facts leaves an empty filled slot. From 72rem the
   page is two independent columns, so neither one's length opens a gap in the
   other: the map, its profile and the board right under them on the left; the
-  facts, the start and finish block, the actions, the notices and the route
-  guide on the right. On a phone, one column: facts, start and finish,
-  actions, map, notices, profile, guide, board.
+  facts, the start and finish block, the actions, the group runs, the notices
+  and the route guide on the right. On a phone, or with no line to draw, one
+  column: facts, the card that jumps to the board, map, start and finish,
+  actions, group runs, notices, profile, guide, board. The document order is
+  the order on screen at both widths (WCAG 1.3.2, 2.4.3), which is the order
+  a keyboard and a screen reader follow: each block is a snippet in
+  `[course]/+page.svelte`, placed once per arrangement, and one
+  `MediaQuery('min-width: 72rem')` picks the arrangement and sets the
+  `two-columns` class the styles follow (decisions § 3301).
+  The styles never reorder
+  (`order:`, `display: contents`, grid placement);
+  `parks/course_page_order_guard.test.ts` holds both orders and that rule.
+  Crossing 72rem (a tablet turned on its side) rebuilds the blocks in the
+  other arrangement, so the map loads again. The title wraps inside a long
+  unbroken word (`overflow-wrap: anywhere`), as the park page's does.
+- **GPX file name** (`safeFileStem`, the `file_name` parity pair: web
+  `routes/file_name.ts`, mobile `file_name.dart`): the course's name with
+  only what a filesystem refuses taken out, so "Lac-Mégantic" saves as
+  `Lac-Mégantic.gpx` and a name in Japanese keeps its letters. Path
+  separators, the characters Windows reserves and control characters become
+  a word break, runs of whitespace one underscore, dots and spaces at either
+  end go, the name is cut between characters at 200 bytes of UTF-8, and a
+  name with nothing left is `course.gpx`.
 - **Start and finish boxes** (decisions § 2582): when the segment has both
   stored lines (`start_gate_*`, `end_gate_*`, the lines the matcher times),
   the map draws a green start box behind the start line and a red finish box
@@ -2231,7 +2277,8 @@ platforms:
 - **Where I am on the web course and park pages** (issue #1584, decisions
   § 2938): a **Show my location** button on both maps, the round button of
   the shared control stack on each: on the course page `RunMap`'s
-  `whereIAm`, which only the course page passes, whose map has drawn the
+  `whereIAm` (a catalogue segment's page passes it too, with its own note
+  under the map, `segment-locate-note`), whose map has drawn the
   stack since issue #1558's tool-map line (decisions § 2956), and on the
   park page `ParkCoursesMap`'s. The click asks the browser through the one flow
   Explore's locate uses (`locateReader` in `lib/explore/map_browse.ts`: a
@@ -2274,7 +2321,8 @@ platforms:
   reads the stored value and returns null for anything malformed, so the page
   falls back to what it showed before. A closed course shows none of it, as
   it shows no Getting there. The `/share/course` page shows the same to a
-  visitor with no account: `share_course_lookup.ts` selects `walk_in` with the
+  visitor with no account, with the directions button outlined because See
+  the boards is that page's one filled button (issue #1631 rule 6): `share_course_lookup.ts` selects `walk_in` with the
   course row and hands the page `parseWalkIn`'s reading, and the page gives it
   to the same `RunMap`, `ParkMapLegend` and `CourseEndsBlock`, so the dashed
   line, the key entry, the sentence and the directions button cannot differ

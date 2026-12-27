@@ -33,6 +33,8 @@
 	let radiusM = $state<number | undefined>(undefined);
 	let nearLabel = $state('');
 	let geoError = $state('');
+	// The place lookup itself failed, so the message offers another go.
+	let nearLookupFailed = $state(false);
 
 	let results = $state<PublicEventResult[]>([]);
 	let loading = $state(true);
@@ -159,6 +161,7 @@
 	let placeTimer: ReturnType<typeof setTimeout> | undefined;
 	function onNearPlaceInput(value: string) {
 		nearPlace = value;
+		nearLookupFailed = false;
 		clearTimeout(placeTimer);
 		const term = nearPlace.trim();
 		if (!term) {
@@ -168,25 +171,45 @@
 			geoError = '';
 			return;
 		}
-		placeTimer = setTimeout(async () => {
-			const { geocodePlace } = await import('#lib/routes/geocoding.ts');
-			const place = await geocodePlace(term);
-			if (place) {
-				center = place.center;
-				radiusM = place.radiusM;
-				nearLabel = term;
-				geoError = '';
-			} else {
-				center = null;
-				radiusM = undefined;
-				nearLabel = '';
-				geoError = m('discover.nearNoMatch');
-			}
-		}, 350);
+		placeTimer = setTimeout(() => void lookUpNearPlace(term), 350);
+	}
+
+	async function lookUpNearPlace(term: string) {
+		const { geocodePlace } = await import('#lib/routes/geocoding.ts');
+		const outcome = await geocodePlace(term);
+		if (outcome.status === 'aborted' || term !== nearPlace.trim()) return;
+		const place = outcome.status === 'ok' ? outcome.place : null;
+		if (place) {
+			center = place.center;
+			radiusM = place.radiusM;
+			nearLabel = term;
+			geoError = '';
+			return;
+		}
+		center = null;
+		radiusM = undefined;
+		nearLabel = '';
+		nearLookupFailed = outcome.status === 'unavailable';
+		geoError =
+			outcome.status === 'unavailable'
+				? m('discover.nearUnavailable')
+				: outcome.status === 'ok'
+					? m('discover.nearNoMatch')
+					: '';
+	}
+
+	function retryNearPlace() {
+		clearTimeout(placeTimer);
+		const term = nearPlace.trim();
+		if (!term) return;
+		nearLookupFailed = false;
+		geoError = '';
+		void lookUpNearPlace(term);
 	}
 
 	function useMyLocation() {
 		geoError = '';
+		nearLookupFailed = false;
 		// navigator.geolocation is gated to secure contexts (localhost counts);
 		// on plain http over a LAN it's undefined — surface that explicitly
 		// rather than leaving a dead button.
@@ -263,6 +286,17 @@
 	}
 </script>
 
+{#snippet nearError(testid?: string)}
+	<p class="near-error" role="status" data-testid={testid}>
+		<span>{geoError}</span>
+		{#if nearLookupFailed}
+			<button type="button" class="btn btn-secondary btn-sm" onclick={retryNearPlace} data-testid="discover-near-retry">
+				{m('placeSearch.retry')}
+			</button>
+		{/if}
+	</p>
+{/snippet}
+
 {#snippet discoverSearch()}
 	<AppSearchField bind:value={query} label={m('discover.searchPlaceholder')} testid="discover-search" />
 {/snippet}
@@ -283,7 +317,7 @@
 			</button>
 		</div>
 		{#if geoError}
-			<p class="near-error" role="status" data-testid="discover-near-error">{geoError}</p>
+			{@render nearError('discover-near-error')}
 		{/if}
 	</section>
 
@@ -364,7 +398,7 @@
 			bind:filtersOpen
 		/>
 		{#if geoError && !filtersOpen}
-			<p class="near-error" role="status">{geoError}</p>
+			{@render nearError()}
 		{/if}
 	</div>
 
@@ -452,6 +486,10 @@
 		color: var(--color-danger-text);
 		font-size: 0.85rem;
 		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
 	}
 	.result-distance {
 		font-weight: 600;

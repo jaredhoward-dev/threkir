@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import '../lib/audio_cues.dart';
 import '../lib/ble_heart_rate.dart';
 import '../lib/ble_treadmill.dart';
@@ -21,6 +22,7 @@ import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
 
@@ -146,7 +148,10 @@ Future<RunScreen> _screen(WidgetTester tester) async {
 
 /// The phone shell's geometry: a bottom bar sized like the real one for the
 /// text scale, and a centre FAB docked on its top edge.
-Widget _shell(Widget page, double textScale, {Locale? locale}) => MaterialApp(
+Widget _shell(Widget page, double textScale,
+        {Locale? locale, ThemeData? theme}) =>
+    MaterialApp(
+  theme: theme,
   locale: locale,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -177,19 +182,26 @@ Widget _shell(Widget page, double textScale, {Locale? locale}) => MaterialApp(
   ),
 );
 
-void _useSurface(WidgetTester tester, Size logical) {
+void _useSurface(WidgetTester tester, Size logical, {double bottom = 72}) {
   tester.view.devicePixelRatio = 3.0;
   tester.view.physicalSize = logical * 3.0;
   // A status bar and a gesture-navigation inset, in physical pixels.
-  tester.view.padding = const FakeViewPadding(top: 72, bottom: 72);
-  tester.view.viewPadding = const FakeViewPadding(top: 72, bottom: 72);
+  tester.view.padding = FakeViewPadding(top: 72, bottom: bottom);
+  tester.view.viewPadding = FakeViewPadding(top: 72, bottom: bottom);
   addTearDown(tester.view.reset);
 }
 
 Future<void> _pumpIdle(WidgetTester tester, double textScale,
-    {Locale? locale}) async {
+    {Locale? locale, ThemeData? theme, bool inShell = true}) async {
   final screen = await _screen(tester);
-  await tester.pumpWidget(_shell(screen, textScale, locale: locale));
+  await tester.pumpWidget(inShell
+      ? _shell(screen, textScale, locale: locale, theme: theme)
+      : MaterialApp(
+          theme: theme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: screen,
+        ));
   await pumpUntil(
     tester,
     () =>
@@ -340,6 +352,85 @@ void main() {
       isTrue,
       reason: 'a tap on the fade must reach the cards behind it',
     );
+  });
+
+  // Issue #1631 on the idle Run page: rule 1 over a 3-button navigation bar
+  // (48 dp), in the shell and mounted without it, and rules 2, 5 and 6.
+  group('the map page rules on the idle Run page (#1631)', () {
+    const logical = Size(360, 640);
+    const statusBar = 72 / 3;
+    const navBar = 144 / 3;
+
+    testWidgets('in the shell nothing is under the status bar or a 3-button '
+        'navigation bar', (tester) async {
+      _useSurface(tester, logical, bottom: 144);
+      await _pumpIdle(tester, 1.0, theme: AppTheme.light);
+      final bar = tester.getRect(find.byKey(_navKey));
+      expect(bar.bottom, logical.height);
+      expect(bar.height, greaterThan(navBar),
+          reason: 'the bottom bar stands over the navigation bar');
+      for (final key in const [
+        'run-idle-activity',
+        'run-idle-route',
+        'run-idle-options',
+        'pre-run-searching',
+        'run-idle-start',
+      ]) {
+        final rect = tester.getRect(find.byKey(ValueKey(key)));
+        expect(rect.top, greaterThanOrEqualTo(statusBar), reason: key);
+        expect(rect.bottom, lessThanOrEqualTo(bar.top), reason: key);
+      }
+      _expectStartClear(tester, logical);
+    });
+
+    testWidgets('mounted without the shell the page clears both bars itself',
+        (tester) async {
+      _useSurface(tester, logical, bottom: 144);
+      await _pumpIdle(tester, 1.0, theme: AppTheme.light, inShell: false);
+      final scroll = find.byKey(const ValueKey('run-idle-scroll'));
+      expect(tester.getRect(scroll).top, greaterThanOrEqualTo(statusBar));
+      expect(tester.getRect(scroll).bottom,
+          lessThanOrEqualTo(logical.height - navBar));
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(of: scroll, matching: find.byType(Scrollable)),
+          )
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+      final start = tester.getRect(find.byKey(_startKey));
+      expect(start.bottom, lessThanOrEqualTo(logical.height - navBar));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('pre-run-searching'))).bottom,
+        lessThanOrEqualTo(start.top),
+      );
+    });
+
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      testWidgets(
+          'no header, no floating button, and nothing filled but Start '
+          '(${theme.brightness.name})', (tester) async {
+        _useSurface(tester, logical);
+        await _pumpIdle(tester, 1.0, theme: theme);
+        final page = find.byType(RunScreen);
+        Finder onPage(Finder f) => find.descendant(of: page, matching: f);
+        expect(onPage(find.byType(AppBar)), findsNothing,
+            reason: 'rule 2: the tab names the page');
+        expect(tester.getRect(find.byKey(const ValueKey('run-idle-activity'))).top,
+            lessThan(statusBar + 48),
+            reason: 'rule 2: the setup row is the first thing on the page');
+        expect(onPage(find.byType(FloatingActionButton)), findsNothing);
+        expect(filledPrimaries(tester), isEmpty,
+            reason: 'rule 6: Start, the accent circle, is the one');
+        expect(find.byKey(_startKey), findsOneWidget);
+        expect(
+          onPage(find.byWidgetPredicate(labelledButton)),
+          findsNothing,
+          reason: 'rule 5: at rest the page has no labelled button; the '
+              'activity, the route and Options are the setup row',
+        );
+      });
+    }
   });
 
   testWidgets('a landscape phone still shows Start, smaller', (tester) async {

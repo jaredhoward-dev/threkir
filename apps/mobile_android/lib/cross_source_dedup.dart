@@ -79,19 +79,146 @@ bool isCrossSourceDuplicate(
   return false;
 }
 
+/// [runs] with one copy of each run that one read of an aggregator returned
+/// more than once, how many copies were left out, and the ids of the kept
+/// runs that had one ([hadCopies]), so a result can count the runs that were
+/// there twice and were in fact added.
+///
+/// [isCrossSourceDuplicate] compares a candidate with what the phone already
+/// holds, and on a first Health Connect or HealthKit import it holds neither
+/// copy: a run Garmin Connect and Strava both wrote there arrived as two
+/// candidates and both were saved. The copy with a map is the one kept. When
+/// neither has one yet, the copy whose route the store holds and has not
+/// released ([routeWithheld]) is kept, since it is the one a later grant can
+/// fill; otherwise the first. The kept copy takes the step count and the
+/// average heart rate of the one left out when it has none of its own; the
+/// caller's health-data consent check runs on what this returns, so a heart
+/// rate taken here is dropped with the rest when consent is absent. Runs from any other source pass
+/// through untouched, since their own ids already tell two of them apart.
+///
+/// Two rows are copies only when they are also under way at the same moment.
+/// One app writes each repeat of a track session as its own row, and two
+/// 400 m repeats start within the window and measure the same; nobody is on
+/// two runs at once, so those are kept.
+({List<Run> kept, int dropped, Set<String> hadCopies})
+    withoutAggregatorCopies(
+  List<Run> runs, {
+  bool Function(Run run)? routeWithheld,
+}) {
+  final kept = <Run>[];
+  final withCopies = <int>{};
+  var dropped = 0;
+  for (final run in runs) {
+    final at = kept.indexWhere((k) => isAggregatorCopy(run, k));
+    if (at < 0) {
+      kept.add(run);
+      continue;
+    }
+    dropped++;
+    withCopies.add(at);
+    final held = kept[at];
+    final bool takeNew;
+    if (held.track.isNotEmpty) {
+      takeNew = false;
+    } else if (run.track.isNotEmpty) {
+      takeNew = true;
+    } else {
+      takeNew = routeWithheld != null &&
+          routeWithheld(run) &&
+          !routeWithheld(held);
+    }
+    kept[at] =
+        takeNew ? _withSummaryFrom(run, held) : _withSummaryFrom(held, run);
+  }
+  return (
+    kept: kept,
+    dropped: dropped,
+    hadCopies: {for (final at in withCopies) kept[at].id},
+  );
+}
+
+/// Whether [a] and [b] are one run that two apps wrote to the same
+/// aggregator: the same store, under way at the same moment, and the same
+/// effort.
+bool isAggregatorCopy(Run a, Run b) =>
+    kAggregatorSources.contains(a.source) &&
+    a.source == b.source &&
+    _underWayTogether(a, b) &&
+    isSameEffort(
+        a.startedAt, a.distanceMetres, b.startedAt, b.distanceMetres);
+
+/// What the copy kept takes from the one left out when it has none of its
+/// own. The importers read both per time window, not per app, and two
+/// copies' windows differ by a few seconds, so one can come back with a
+/// figure the other lacks (a read that failed, a sample at the window's
+/// edge).
+const _takenFromCopy = [MetadataKeys.steps, MetadataKeys.avgBpm];
+
+Run _withSummaryFrom(Run kept, Run leftOut) {
+  final taken = {
+    for (final key in _takenFromCopy)
+      if (kept.metadata?[key] == null && leftOut.metadata?[key] != null)
+        key: leftOut.metadata![key],
+  };
+  if (taken.isEmpty) return kept;
+  return Run(
+    id: kept.id,
+    startedAt: kept.startedAt,
+    duration: kept.duration,
+    distanceMetres: kept.distanceMetres,
+    track: kept.track,
+    routeId: kept.routeId,
+    source: kept.source,
+    externalId: kept.externalId,
+    metadata: {...?kept.metadata, ...taken},
+    createdAt: kept.createdAt,
+  );
+}
+
+bool _underWayTogether(Run a, Run b) =>
+    _overlap(a.startedAt, a.duration, b.startedAt, b.duration);
+
+bool _overlap(DateTime startA, Duration durationA, DateTime startB,
+    Duration durationB) {
+  final aFirst = startA.isBefore(startB);
+  final firstStart = aFirst ? startA : startB;
+  final firstDuration = aFirst ? durationA : durationB;
+  final secondStart = aFirst ? startB : startA;
+  return secondStart.isBefore(firstStart.add(firstDuration));
+}
+
+/// A run from the same provider as the one being read, with how long it
+/// lasted: see [KnownEfforts.addFromSameSource].
+typedef TimedEffort = ({
+  DateTime startedAt,
+  double distanceMetres,
+  Duration duration,
+});
+
 /// The starts and distances already here, for an archive of thousands of
 /// rows: [contains] looks only at the runs that start near the candidate.
 ///
 /// Unlike [isCrossSourceDuplicate] it does not ask where a run came from. One
-/// archive can hold the same run twice, uploaded by a watch and by a phone,
-/// and two runs cannot start within the window of each other.
+/// archive can hold the same run twice, uploaded by a watch and by a phone.
+///
+/// A run from another provider is the same run when its start and distance
+/// agree. A run from the same provider ([sameSource], [addFromSameSource])
+/// must also be under way at the same moment, the rule [isAggregatorCopy]
+/// uses and for its reason: one account writes each repeat of a track
+/// session as its own activity, two 400 m repeats start within the window
+/// and measure the same, and nobody is on two runs at once.
 class KnownEfforts {
-  KnownEfforts(Iterable<({DateTime startedAt, double distanceMetres})> runs) {
+  KnownEfforts(
+    Iterable<({DateTime startedAt, double distanceMetres})> runs, {
+    Iterable<TimedEffort> sameSource = const [],
+  }) {
     runs.forEach(add);
+    sameSource.forEach(addFromSameSource);
   }
 
   final _byWindow =
       <int, List<({DateTime startedAt, double distanceMetres})>>{};
+  final _sameSourceByWindow = <int, List<TimedEffort>>{};
 
   static int _windowOf(DateTime at) =>
       at.millisecondsSinceEpoch ~/ kCrossSourceTimeWindow.inMilliseconds;
@@ -99,12 +226,26 @@ class KnownEfforts {
   void add(({DateTime startedAt, double distanceMetres}) run) =>
       (_byWindow[_windowOf(run.startedAt)] ??= []).add(run);
 
-  bool contains(DateTime startedAt, double distanceMetres) {
+  void addFromSameSource(TimedEffort run) =>
+      (_sameSourceByWindow[_windowOf(run.startedAt)] ??= []).add(run);
+
+  /// [duration] is how long the candidate lasted, compared only with runs
+  /// from its own provider. Without it a candidate is under way with nothing
+  /// that starts after it.
+  bool contains(DateTime startedAt, double distanceMetres,
+      {Duration duration = Duration.zero}) {
     final at = _windowOf(startedAt);
     for (var w = at - 1; w <= at + 1; w++) {
       for (final r in _byWindow[w] ?? const []) {
         if (isSameEffort(
             startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
+          return true;
+        }
+      }
+      for (final r in _sameSourceByWindow[w] ?? const <TimedEffort>[]) {
+        if (_overlap(startedAt, duration, r.startedAt, r.duration) &&
+            isSameEffort(
+                startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
           return true;
         }
       }

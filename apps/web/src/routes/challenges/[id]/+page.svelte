@@ -20,6 +20,8 @@
 	import ChallengeProgressBar from '#lib/components/ChallengeProgressBar.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import ChallengeLeaderboard from '#lib/components/ChallengeLeaderboard.svelte';
 	import ChallengeEditor from '#lib/components/ChallengeEditor.svelte';
 	import Modal from '#lib/components/Modal.svelte';
@@ -47,6 +49,9 @@
 	let editing = $state(false);
 	let confirmLeave = $state(false);
 	let confirmDelete = $state(false);
+	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
+	let disputeAvailable = $state(false);
+	const pageActions = $derived(organiserDisputeMenuItems(disputeAvailable, m, () => dispute?.open()));
 
 	const isCreator = $derived(!!challenge && challenge.creator_id === auth.user?.id);
 	// RLS also grants a club admin update/delete on a club-anchored challenge, so
@@ -190,7 +195,17 @@
 		<p class="muted">…</p>
 	{:else}
 		<header class="hero">
-			<h1>{challenge.title}{#if challenge.is_official}<OfficialBadge size={18} />{/if}</h1>
+			<div class="title-row">
+				<h1>{challenge.title}{#if challenge.is_official}<OfficialBadge size={18} />{/if}</h1>
+				{#if pageActions.length > 0}
+					<ActionMenu
+						items={pageActions}
+						label={m('session.menu')}
+						icon="more_horiz"
+						testid="challenge-actions"
+					/>
+				{/if}
+			</div>
 			<div class="hero-chips">
 				<span class="window-chip">
 					<span class="material-symbols" aria-hidden="true">schedule</span>
@@ -207,15 +222,16 @@
 				<p class="desc">{challenge.description}</p>
 			{/if}
 			{#if challenge.is_public && !isCreator}
-				<div class="dispute-row">
-					<OrganiserDisputeAction
-						targetKind="challenge"
-						targetId={challenge.id}
-						targetLabel={challenge.title}
-						targetClubId={challenge.club_id ?? null}
-						ownerId={challenge.creator_id}
-					/>
-				</div>
+				<OrganiserDisputeAction
+					bind:this={dispute}
+					bind:available={disputeAvailable}
+					menuRow
+					targetKind="challenge"
+					targetId={challenge.id}
+					targetLabel={challenge.title}
+					targetClubId={challenge.club_id ?? null}
+					ownerId={challenge.creator_id}
+				/>
 			{/if}
 			{#if isParkChallengeMetric(challenge.metric) && challenge.park_region_code}
 				<p class="desc" data-testid="challenge-park-region">
@@ -341,8 +357,14 @@
 />
 
 <style>
-	.dispute-row {
-		margin-top: 0.5rem;
+	.title-row {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-sm);
+	}
+	.title-row h1 {
+		flex: 1;
+		min-width: 0;
 	}
 	.page {
 		padding: var(--page-padding-y) var(--page-padding-x);

@@ -720,7 +720,7 @@
           {
             "type": "list",
             "items": [
-              "Para cambiar más adelante el nombre, la descripción, la visibilidad, la política de ingreso o los enlaces, abre el club en la web y selecciona **Editar club**.",
+              "Para cambiar más adelante el nombre, la descripción, la visibilidad, la política de ingreso o los enlaces, abre el club en la web, abre **Acciones del club** y selecciona **Editar club**.",
               "Para añadir tu primera salida en grupo, selecciona **Nuevo evento** en la web, o toca **Crear evento** en la pestaña **Eventos** de la app del móvil.",
               "Para traer gente, consulta [[guide:invite-members-and-roles|Invitar a miembros y asignarles roles]]."
             ]
@@ -792,7 +792,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Cómo se une alguien depende de la política de ingreso del club, que elegiste al crearlo y puedes cambiar con **Editar club** en la web."
+            "text": "Cómo se une alguien depende de la política de ingreso del club, que elegiste al crearlo y puedes cambiar en la web con **Editar club**, en **Acciones del club**."
           },
           {
             "type": "list",
@@ -831,7 +831,7 @@
           },
           {
             "type": "p",
-            "text": "Un club público también tiene un botón **Compartir club** que cualquiera puede usar. Comparte la página pública del club, que muestra de qué va el club sin dejar entrar a nadie, así que la gente sigue uniéndose de la forma habitual. Los clubs privados no tienen página pública, así que comparte el enlace de invitación."
+            "text": "Un club público también tiene **Compartir club**, que cualquiera puede usar; si has iniciado sesión, está en **Acciones del club**. Comparte la página pública del club, que muestra de qué va el club sin dejar entrar a nadie, así que la gente sigue uniéndose de la forma habitual. Los clubs privados no tienen página pública, así que comparte el enlace de invitación."
           }
         ]
       },

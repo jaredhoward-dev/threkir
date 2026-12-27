@@ -173,7 +173,7 @@
 			<h3>{m('checkpoint.sectionTitle')}</h3>
 			<p class="sub">{m('checkpoint.sectionSub')}</p>
 		</div>
-		<button type="button" class="btn btn-primary-sm" onclick={openAdd} data-testid="checkpoint-add">
+		<button type="button" class="btn btn-outline btn-sm" onclick={openAdd} data-testid="checkpoint-add">
 			<span class="material-symbols" aria-hidden="true">add_location_alt</span>
 			{m('checkpoint.add')}
 		</button>

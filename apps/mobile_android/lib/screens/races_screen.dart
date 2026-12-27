@@ -8,8 +8,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/date_format.dart' show formatIsoDay;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart' show activeLocaleTag;
+import '../backend_timeout.dart';
 import '../crash_context.dart';
 import '../fab_clearance.dart';
+import '../geocoding.dart';
 import '../preferences.dart'
     show
         UnitFormat,
@@ -79,6 +81,10 @@ class RacesScreen extends StatefulWidget {
   final ValueNotifier<RacesShow>? show;
   final RacesShow initialShow;
 
+  /// Test-only DI seam for the "Near a place" lookup; production looks the
+  /// place up with [mapTilerKey].
+  final Future<PlaceLookup> Function(String place)? placeLookup;
+
   const RacesScreen({
     super.key,
     required this.service,
@@ -87,6 +93,7 @@ class RacesScreen extends StatefulWidget {
     this.training,
     this.show,
     this.initialShow = RacesShow.all,
+    this.placeLookup,
   });
 
   @override
@@ -119,7 +126,20 @@ class _RacesScreenState extends State<RacesScreen> {
   bool _racesStale = false;
   String _distance = '';
   bool _recent = false;
-  String _nearPlace = '';
+
+  Timer? _placeDebounce;
+
+  /// The place typed last, or cleared since: a lookup that answers after it
+  /// sets nothing.
+  int _placeSeq = 0;
+
+  /// The typed place once it is found; until then it narrows nothing.
+  GeocodedPlace? _near;
+  String _nearLabel = '';
+
+  /// Why the typed place filters nothing, shown under its field. A notifier
+  /// because the lookup answers while the Filters sheet is open.
+  final _nearProblem = ValueNotifier<PlaceLookupStatus?>(null);
 
   /// The park course filters (issue #1556). Every course is loaded, so they
   /// narrow Run any time on the phone; nothing is asked of the server.
@@ -152,6 +172,8 @@ class _RacesScreenState extends State<RacesScreen> {
     _show.removeListener(_onShow);
     if (widget.show == null) _show.dispose();
     _debounce?.cancel();
+    _placeDebounce?.cancel();
+    _nearProblem.dispose();
     _searchCtl.dispose();
     _placeCtl.dispose();
     super.dispose();
@@ -180,11 +202,76 @@ class _RacesScreenState extends State<RacesScreen> {
       _query = '';
       _settledQuery = '';
     });
+    _runOrDefer();
+  }
+
+  void _runOrDefer() {
     if (_show.value == RacesShow.courses) {
       _racesStale = true;
     } else {
       _run();
     }
+  }
+
+  void _setNear(GeocodedPlace? place, String label,
+      PlaceLookupStatus? problem) {
+    final changed = !identical(place, _near);
+    setState(() {
+      _near = place;
+      _nearLabel = label;
+    });
+    _nearProblem.value = problem;
+    if (changed) _runOrDefer();
+  }
+
+  /// Looks the typed place up once typing pauses. The races are narrowed,
+  /// and the "Near …" chip shown, only once the place is found; one that
+  /// can't be found says so under the field and narrows nothing.
+  void _onNearPlaceChanged(String value) {
+    _placeDebounce?.cancel();
+    final seq = ++_placeSeq;
+    final term = value.trim();
+    if (term.length < 2) {
+      _setNear(null, '', null);
+      return;
+    }
+    _placeDebounce = Timer(const Duration(milliseconds: 350), () async {
+      final lookup = widget.placeLookup ??
+          (String q) => lookupPlace(q, apiKey: widget.mapTilerKey ?? '');
+      PlaceLookup answer;
+      try {
+        answer = await lookup(term);
+      } catch (e) {
+        debugPrint('RacesScreen: place lookup failed: $e');
+        answer = const PlaceLookup.unavailable();
+      }
+      if (!mounted || seq != _placeSeq) return;
+      final place = answer.place;
+      if (place != null) {
+        _setNear(place, term, null);
+      } else {
+        _setNear(null, '', answer.status);
+      }
+    });
+  }
+
+  /// Turns the race filters and the search off, as web's Clear filters does.
+  void _clearFilters() {
+    _debounce?.cancel();
+    _placeDebounce?.cancel();
+    _placeSeq++;
+    _searchCtl.clear();
+    _placeCtl.clear();
+    setState(() {
+      _query = '';
+      _settledQuery = '';
+      _distance = '';
+      _recent = false;
+      _near = null;
+      _nearLabel = '';
+    });
+    _nearProblem.value = null;
+    _run();
   }
 
   Future<void> _run() async {
@@ -207,8 +294,7 @@ class _RacesScreenState extends State<RacesScreen> {
             ? toIsoDate(DateTime(today.year, today.month, today.day - 1))
             : null,
         newestFirst: _recent,
-        nearPlace: _nearPlace.isEmpty ? null : _nearPlace,
-        mapTilerKey: widget.mapTilerKey,
+        near: _near,
       );
       if (!mounted || gen != _gen) return;
       setState(() {
@@ -298,7 +384,9 @@ class _RacesScreenState extends State<RacesScreen> {
       // No primary action: "Add a race" contributes a listing, which few
       // people do and nobody comes here to do, so it is in the menu rather
       // than the FAB (issue #1374 report 2).
-      actions: const [HelpButton(routes: ['/races'])],
+      titleActions: [
+        helpTitleAction(context, routes: const ['/races']),
+      ],
       menu: [
         HubMenuItem(
           itemKey: const Key('racesMenuSubmit'),
@@ -390,8 +478,7 @@ class _RacesScreenState extends State<RacesScreen> {
           if (_recent) active(l.racesWhenRecent, () => _setRecent(false)),
           if (_distance.isNotEmpty)
             active(_bandLabel(l, _distance), () => _setDistance('')),
-          if (_nearPlace.trim().isNotEmpty)
-            active(l.racesNearChip(_nearPlace.trim()), _clearNear),
+          if (_near != null) active(l.racesNearChip(_nearLabel), _clearNear),
         ],
         if (_coursesFiltered) ...[
           if (_courseFilters.distance case final band?)
@@ -457,7 +544,7 @@ class _RacesScreenState extends State<RacesScreen> {
           ? 0
           : (_distance.isEmpty ? 0 : 1) +
               (_recent ? 1 : 0) +
-              (_nearPlace.trim().isEmpty ? 0 : 1)) +
+              (_near == null ? 0 : 1)) +
       (_coursesFiltered ? courseFilterCount(_courseFilters) : 0);
 
   void _setRecent(bool recent) {
@@ -471,9 +558,10 @@ class _RacesScreenState extends State<RacesScreen> {
   }
 
   void _clearNear() {
+    _placeDebounce?.cancel();
+    _placeSeq++;
     _placeCtl.clear();
-    setState(() => _nearPlace = '');
-    _run();
+    _setNear(null, '', null);
   }
 
   Future<void> _openFilters() {
@@ -509,17 +597,24 @@ class _RacesScreenState extends State<RacesScreen> {
   List<Widget> _raceFilterControls(AppLocalizations l, ThemeData theme,
           void Function(VoidCallback) apply) =>
       [
-        TextField(
-          controller: _placeCtl,
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.place),
-            hintText: l.racesNearPlace,
-            isDense: true,
+        ValueListenableBuilder<PlaceLookupStatus?>(
+          valueListenable: _nearProblem,
+          builder: (context, problem, _) => TextField(
+            key: const Key('races-near-place'),
+            controller: _placeCtl,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.place),
+              hintText: l.racesNearPlace,
+              isDense: true,
+              errorText: switch (problem) {
+                PlaceLookupStatus.noMatch => l.discoverNearNoMatch,
+                PlaceLookupStatus.unavailable => l.nearbyAreaSearchUnavailable,
+                _ => null,
+              },
+              errorMaxLines: 3,
+            ),
+            onChanged: (v) => apply(() => _onNearPlaceChanged(v)),
           ),
-          onChanged: (v) => apply(() {
-            setState(() => _nearPlace = v);
-            _schedule();
-          }),
         ),
         const SizedBox(height: 16),
         FilterSheetGroup(
@@ -616,14 +711,26 @@ class _RacesScreenState extends State<RacesScreen> {
       );
     }
     if (_results.isEmpty) {
-      final searched = _query.trim().isNotEmpty;
+      // The settled query is the one these results answer; the live one is
+      // still being typed.
+      final searched = _settledQuery.trim().isNotEmpty;
+      final filtered = _distance.isNotEmpty || _recent || _near != null;
       return SliverToBoxAdapter(
         child: EmptyState(
+          key: const Key('races-empty'),
           icon: Icons.flag_outlined,
           title: _recent ? l.racesEmptyRecent(recentWindowDays) : l.racesEmpty,
-          ctaLabel: searched ? l.commonClearSearch : null,
+          ctaLabel: filtered
+              ? l.racesClearFilters
+              : searched
+                  ? l.commonClearSearch
+                  : null,
           ctaIcon: Icons.close,
-          onCta: searched ? _clearSearch : null,
+          onCta: filtered
+              ? _clearFilters
+              : searched
+                  ? _clearSearch
+                  : null,
         ),
       );
     }
@@ -833,7 +940,7 @@ class _RaceListingFormState extends State<_RaceListingForm> {
         locationLabel: _location.text,
         entryUrl: _entryUrl.text,
         resultsUrl: _resultsUrl.text,
-      );
+      ).timeout(kBackendLoadTimeout);
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
@@ -846,6 +953,16 @@ class _RaceListingFormState extends State<_RaceListingForm> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // A save in flight keeps the dialog up: dismissing it then would drop the
+    // answer, a failure included, where nobody can see it. The save is
+    // bounded, so the way out always comes back.
+    return PopScope(
+      canPop: !_saving,
+      child: _dialog(l),
+    );
+  }
+
+  Widget _dialog(AppLocalizations l) {
     return AlertDialog(
       title: Text(l.racesEditorTitle),
       content: SingleChildScrollView(
@@ -1009,7 +1126,7 @@ class _RaceImportFormState extends State<_RaceImportForm> {
         listingId: widget.race.id,
         bib: _blank(_bib.text),
         matchRunId: widget.matchRunId,
-      );
+      ).timeout(kBackendLoadTimeout);
       if (!mounted) return;
       // A field read only as far as the cap still imports what it found, so a
       // truncated import used to close the sheet looking like a whole one.
@@ -1056,7 +1173,7 @@ class _RaceImportFormState extends State<_RaceImportForm> {
           gunTime: _blank(_gun.text),
           overallPlace: int.tryParse(_place.text.trim()),
         ),
-      );
+      ).timeout(kBackendLoadTimeout);
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
@@ -1071,6 +1188,14 @@ class _RaceImportFormState extends State<_RaceImportForm> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // An import in flight keeps the dialog up, so its answer is seen.
+    return PopScope(
+      canPop: !_busy,
+      child: _dialog(l),
+    );
+  }
+
+  Widget _dialog(AppLocalizations l) {
     return AlertDialog(
       title: Text(widget.race.name),
       content: SingleChildScrollView(

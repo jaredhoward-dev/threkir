@@ -25,6 +25,10 @@ export interface ZipArchive {
 	/** Every file member's path in archive order, `/`-separated; directory entries are left out. */
 	readonly paths: readonly string[];
 	has(path: string): boolean;
+	/** The uncompressed size the zip declares for a member, in bytes; null when it is missing. */
+	size(path: string): number | null;
+	/** The first `maxBytes` of a member, inflating little past them; null when it is missing. */
+	head(path: string, maxBytes: number): Promise<Uint8Array | null>;
 	text(path: string): Promise<string | null>;
 	bytes(path: string): Promise<Uint8Array | null>;
 	blob(path: string): Promise<Blob | null>;
@@ -50,10 +54,41 @@ export async function openZip(input: Blob | Uint8Array | ArrayBuffer): Promise<Z
 	return {
 		paths: [...files.keys()],
 		has: (path) => files.has(withSlashes(path)),
+		size: (path) => files.get(withSlashes(path))?.uncompressedSize ?? null,
+		head: (path, maxBytes) => read(path, (e) => headOf(e, maxBytes)),
 		text: (path) => read(path, (e) => e.getData(new TextWriter())),
 		bytes: (path) => read(path, (e) => e.getData(new Uint8ArrayWriter())),
 		blob: (path) => read(path, (e) => e.getData(new BlobWriter())),
 	};
+}
+
+/// Stops the inflate once `maxBytes` are out, so a member that unpacks to
+/// gigabytes costs what its first chunks cost.
+async function headOf(entry: FileEntry, maxBytes: number): Promise<Uint8Array> {
+	const chunks: Uint8Array[] = [];
+	let held = 0;
+	const stop = new AbortController();
+	const sink = new WritableStream<Uint8Array>({
+		write(chunk) {
+			chunks.push(chunk);
+			held += chunk.length;
+			if (held >= maxBytes) stop.abort();
+		},
+	});
+	try {
+		await entry.getData(sink, { signal: stop.signal });
+	} catch (err) {
+		if (!stop.signal.aborted) throw err;
+	}
+	const out = new Uint8Array(Math.min(held, maxBytes));
+	let at = 0;
+	for (const chunk of chunks) {
+		if (at >= out.length) break;
+		const part = chunk.subarray(0, out.length - at);
+		out.set(part, at);
+		at += part.length;
+	}
+	return out;
 }
 
 function withSlashes(path: string): string {

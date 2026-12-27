@@ -15,6 +15,7 @@ import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
 
 import { openZip } from '../core/zip_archive';
 import { stripComments } from '../core/strip_comments';
+import { GPX_DOWNLOAD_FORMAT } from '../backup/backup_reader';
 import { BACKUP_FORMAT } from '../backup/backup_writer';
 import { OWN_DOWNLOAD_FORMATS, ownDownloadFormat } from './own_download';
 import { ImportRefusedError } from './import_refusal';
@@ -96,6 +97,51 @@ test('a Garmin export with no manifest is not ours', async () => {
 		}),
 		null,
 	);
+});
+
+const RUN_ID = '0b6f1c1e-5a53-4a52-9d0b-3f1d7c9a2e11';
+
+function gpxBy(creator: string, extra = ''): string {
+	return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="${creator}" xmlns="http://www.topografix.com/GPX/1/1"${extra}>\n  <metadata><time>2026-06-01T06:00:00Z</time></metadata>\n  <trk><name>Morning Run</name><trkseg><trkpt lat="38.03" lon="-78.48"><time>2026-06-01T06:00:00Z</time></trkpt></trkseg></trk>\n</gpx>\n`;
+}
+
+/// What the export worker and the export Edge Function wrote until the
+/// download gained its manifest: `runs.json` and a `runs/<run id>.gpx` per run,
+/// each with `creator="Runonward"`.
+test('a GPX-only download from before it had a manifest is recognised by its files', async () => {
+	const members = { 'runs.json': '[]', [`runs/${RUN_ID}.gpx`]: gpxBy('Runonward') };
+	assert.equal(await formatOf(members), GPX_DOWNLOAD_FORMAT);
+	assert.equal(
+		await formatOf(Object.fromEntries(Object.entries(members).map(([n, b]) => [`run-export/${n}`, b]))),
+		GPX_DOWNLOAD_FORMAT,
+		'unpacked and zipped again',
+	);
+	assert.equal(await formatOf({ [`runs/${RUN_ID}.gpx`]: gpxBy('Threkir') }), GPX_DOWNLOAD_FORMAT);
+});
+
+test('a Garmin export and a Strava export holding GPX files are still not ours', async () => {
+	const garmin = gpxBy(
+		'Garmin Connect',
+		' xmlns:ns3="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',
+	);
+	assert.equal(
+		await formatOf({
+			'DI_CONNECT/DI-Connect-Fitness/activity_9876543210.gpx': garmin,
+			'DI_CONNECT/DI-Connect-Fitness-Uploaded-Files/UploadedFiles_0-_Part1.zip': 'x',
+		}),
+		null,
+	);
+	assert.equal(await formatOf({ 'activity_9876543210.gpx': garmin }), null);
+	assert.equal(
+		await formatOf({
+			'activities.csv': 'Activity ID,Activity Date\n',
+			'activities/12345678901.gpx': gpxBy('StravaGPX'),
+			'activities/12345678902.gpx': gpxBy('Threkir'),
+		}),
+		null,
+		'a file this app wrote and the runner uploaded to Strava does not make the export ours',
+	);
+	assert.equal(await formatOf({ [`runs/${RUN_ID}.gpx`]: garmin }), null);
 });
 
 test("another program's manifest.json is not ours", async () => {

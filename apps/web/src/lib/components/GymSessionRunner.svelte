@@ -25,6 +25,7 @@
 		type WriteTurn,
 	} from '#lib/gym/gym_session_draft.ts';
 	import RestTimer from './RestTimer.svelte';
+	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import Modal from './Modal.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { toastMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
@@ -47,6 +48,8 @@
 	const restored = untrack(() =>
 		draft ? restoreSessionDraft(draft.metadata, steps.length) : null,
 	);
+
+	const demos = exerciseDemoLibrary();
 
 	let currentIndex = $state(restored?.currentIndex ?? 0);
 	// Sparse per-step record of what the runner entered (or skipped). Indexed by
@@ -416,6 +419,7 @@
 			{onSkip}
 			{onRewind}
 			onAbandon={() => (leavePrompt = true)}
+			demoLibrary={demos.current}
 		/>
 	{:else}
 		<div class="finish" data-testid="gym-session-finish">

@@ -585,6 +585,58 @@ class IosStepLimitsTest(unittest.TestCase):
                 self.assertGreater(limit * 60, bounds)
 
 
+class AppStoreSetMissingTest(unittest.TestCase):
+    """Run 51521610472 captured every iPhone screen, GitHub then found no Mac
+    for the four-minute watch job, and the compose job's message sent the
+    reader to two capture jobs of which neither had failed."""
+
+    def verdict(self, ios, watchos):
+        return subprocess.run(
+            ["bash", os.path.join(HERE, "appstore_set_missing.sh")],
+            env={**os.environ, "IOS_RESULT": ios, "WATCHOS_RESULT": watchos},
+            capture_output=True, text=True, timeout=30)
+
+    def test_a_watch_job_that_never_ran_names_the_rerun_that_keeps_the_phone_set(self):
+        for result in ("abandoned", "cancelled", "skipped"):
+            with self.subTest(result):
+                r = self.verdict("success", result)
+                self.assertEqual(r.returncode, 1)
+                self.assertEqual(r.stdout.count("::error::"), 1, r.stdout)
+                self.assertIn("did not run (%s)" % result, r.stdout)
+                self.assertIn("Re-run failed jobs", r.stdout)
+                self.assertNotIn("did not succeed", r.stdout)
+
+    def test_a_failed_capture_is_still_called_a_failed_capture(self):
+        for ios, watchos in (("success", "failure"), ("failure", "success"),
+                             ("failure", "cancelled"), ("skipped", "abandoned")):
+            with self.subTest(ios=ios, watchos=watchos):
+                r = self.verdict(ios, watchos)
+                self.assertEqual(r.returncode, 1)
+                self.assertEqual(r.stdout.count("::error::"), 1, r.stdout)
+                self.assertIn("The iOS capture (%s) or the watchOS capture (%s)"
+                              % (ios, watchos), r.stdout)
+                self.assertNotIn("Re-run failed jobs", r.stdout)
+
+    def test_a_missing_result_fails_without_a_verdict(self):
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("IOS_RESULT", "WATCHOS_RESULT")}
+        r = subprocess.run(
+            ["bash", os.path.join(HERE, "appstore_set_missing.sh")],
+            env=env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn("::error::", r.stdout)
+
+    def test_the_compose_job_ends_on_it_with_both_results(self):
+        with open(WORKFLOW) as f:
+            job = f.read().split("\n  compose:\n")[1].split("\n  preview:\n")[0]
+        step = job.split("      - name: ")[-1]
+        self.assertIn("run: bash assets/store/appstore_set_missing.sh", step)
+        self.assertIn("IOS_RESULT: ${{ needs.capture-ios.outputs.screens"
+                      " || needs.capture-ios.result }}", step)
+        self.assertIn("WATCHOS_RESULT: ${{ needs.capture-watchos.result }}", step)
+        self.assertIn("needs.capture-watchos.result != 'success'", step)
+
+
 WORKFLOW = os.path.join(HERE, "..", "..", ".github", "workflows",
                         "store-screenshots.yml")
 
