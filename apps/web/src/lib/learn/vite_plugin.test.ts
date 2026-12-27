@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '../i18n/locale';
 import { estimateReadingMinutes } from './guides_index';
-import { BODIES_ID, READING_MINUTES_ID, learnGuides, readingMinutesBySlug } from './vite_plugin';
+import { BODIES_ID, READING_MINUTES_ID, bodyLoadersModule, learnGuides, readingMinutesBySlug } from './vite_plugin';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const guidesDir = join(here, 'guides');
@@ -88,4 +89,16 @@ test('a language module holds that language\'s file of every guide and no other 
 		});
 	}
 	assert.equal(load(`${BODIES_ID}/xx`), null);
+});
+
+test('a file whose name would break out of the generated code fails the build', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'learn-guides-'));
+	try {
+		writeFileSync(join(dir, 'one.md'), '');
+		assert.match(bodyLoadersModule(dir), /import\("virtual:learn-guide-bodies\/en"\)/);
+		writeFileSync(join(dir, 'one.d"e.md'), '');
+		assert.throws(() => bodyLoadersModule(dir), /is not <slug>\.md/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
