@@ -13083,8 +13083,11 @@ class ApiClient {
 
   static const String _dmImagesBucket = 'dm-images';
 
-  /// How long a signed URL for a message photo lives, in seconds.
-  static const int dmImageSignedUrlSeconds = 600;
+  /// How long a signed URL for a message photo lives, in seconds. A URL
+  /// already handed out is not checked against the bucket's SELECT policy
+  /// again, so this is also how long a photo can still be fetched after an
+  /// unsend, block or removal. Web: `DM_IMAGE_SIGNED_URL_SECONDS`.
+  static const int dmImageSignedUrlSeconds = 120;
 
   /// The dm-images bucket's file_size_limit (migration 20271213121604).
   static const int dmImageMaxBytes = 5 * 1024 * 1024;

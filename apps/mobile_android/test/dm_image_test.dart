@@ -47,6 +47,12 @@ void main() {
     expect(dmImageRecheckDelay(1) * 44, const Duration(seconds: 176));
   });
 
+  test('a signed URL lives two minutes and is renewed a minute before it '
+      'lapses', () {
+    expect(kDmImageSignedUrlSeconds, 120);
+    expect(kDmImageSignedUrlRefreshLeadSeconds, 60);
+  });
+
   test('a photo is scaled down to the long edge and never up', () {
     expect(dmImageFit(4032, 3024), (width: 2048, height: 1536));
     expect(dmImageFit(3024, 4032), (width: 1536, height: 2048));
