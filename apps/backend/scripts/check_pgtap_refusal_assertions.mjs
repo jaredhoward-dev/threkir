@@ -56,7 +56,8 @@
 // value a BEFORE trigger may have replaced before the constraint ever saw it
 // (decisions.md 1324 for the unconditional half, 1372 for the conditional
 // one). `--validate-operators` proves each permissive replacement is not
-// inert. The default is the mutation run, and needs the local stack.
+// inert. The default is the mutation run. Both of those execute SQL, so they
+// start only when `--db-url` names a database on this machine.
 
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
@@ -84,8 +85,49 @@ export const MIGRATIONS_DIR = join(
   'migrations',
 );
 
-export const DB_URL =
-  process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:24322/postgres';
+/** @typedef {{ url: string, label: string }} Target */
+
+/**
+ * The database the caller named, or why the run is refused. Only `--db-url`
+ * names one: SUPABASE_DB_URL is what the release scripts call production, so a
+ * leftover export must never choose where the mutants run (decisions § 3446).
+ * @param {readonly string[]} argv
+ * @returns {{ target: Target, refusal: null } | { target: null, refusal: string }}
+ */
+export function namedTarget(argv) {
+  /** @param {string} refusal */
+  const refuse = (refusal) => ({ target: null, refusal });
+  /** @type {string[]} */
+  const named = [];
+  argv.forEach((arg, i) => {
+    if (arg === '--db-url') named.push(argv[i + 1] ?? '');
+    else if (arg.startsWith('--db-url=')) named.push(arg.slice('--db-url='.length));
+  });
+  if (named.length === 0) return refuse('no database was named');
+  if (named.length > 1) return refuse('--db-url was given more than once');
+  /** @type {URL} */
+  let url;
+  try {
+    url = new URL(named[0]);
+  } catch {
+    return refuse('--db-url is not a postgresql:// address');
+  }
+  if (url.protocol !== 'postgresql:' && url.protocol !== 'postgres:') {
+    return refuse('--db-url is not a postgresql:// address');
+  }
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname.toLowerCase())) {
+    return refuse(`the host "${url.hostname}" is not this machine`);
+  }
+  // libpq lets `?host=` and `?service=` override the host just checked.
+  if (url.search || url.hash) return refuse('--db-url carries parameters');
+  return {
+    target: { url: named[0], label: `${url.hostname}:${url.port || '5432'}${url.pathname}` },
+    refusal: null,
+  };
+}
+
+/** @type {Target | null} */
+let target = null;
 
 const DOLLAR_TAG = /^\$[A-Za-z0-9_]*\$/;
 
@@ -690,20 +732,22 @@ let lastPsqlErrors = [];
 
 /** @param {string} sql */
 function psql(sql) {
+  if (target === null) throw new Error('psql was asked for before a database was named');
+  // Any PG* variable can redirect the connection (PGHOSTADDR beats the URL's host).
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('PG')));
   const run = spawnSync(
     'psql',
-    ['-X', '-q', '--no-psqlrc', '--no-align', '--tuples-only', '--pset', 'pager=off', '-f', '-', DB_URL],
-    { input: sql, encoding: 'utf8', timeout: 180_000 },
+    ['-X', '-q', '--no-psqlrc', '--no-align', '--tuples-only', '--pset', 'pager=off', '-f', '-', target.url],
+    { input: sql, encoding: 'utf8', timeout: 180_000, env },
   );
   if (run.error || run.status !== 0) {
     const why =
       run.error !== undefined && 'code' in run.error && run.error.code === 'ENOENT'
         ? 'psql is not on PATH'
-        : `psql could not reach ${DB_URL}: ${String(run.stderr ?? run.error?.message ?? '').trim()}`;
+        : `psql could not reach ${target.label}: ${String(run.stderr ?? run.error?.message ?? '').trim()}`;
     console.error(
       `pgtap refusal-assertion guard could not run its mutation phase: ${why}.\n` +
-        'Start the local Supabase stack (apps/backend: supabase start), set SUPABASE_DB_URL,\n' +
-        'or run with --static-only to check only that every negative pins its error.',
+        'Start the stack --db-url names, or run with --static-only to check only that every negative pins its error.',
     );
     process.exit(1);
   }
@@ -757,7 +801,7 @@ export function parseRelationSecurity(rows) {
       failure:
         'the catalogue read returned no relations at all. Every zero-or-empty assertion is ' +
         'admitted to the population by the relations it reads, so an empty catalogue empties the ' +
-        'population and the guard measures nothing. Check that SUPABASE_DB_URL points at a ' +
+        'population and the guard measures nothing. Check that --db-url names a ' +
         'migrated database rather than an empty one.',
     };
   }
@@ -3299,6 +3343,27 @@ function report(failures, summary) {
 }
 
 function main() {
+  const staticOnly = process.argv.includes('--static-only');
+  if (!staticOnly) {
+    const named = namedTarget(process.argv.slice(2));
+    if (named.target === null) {
+      console.error(
+        `pgtap refusal-assertion guard refused to start: ${named.refusal}.\n` +
+          'This is not a static check. It runs every pgTAP suite with its access control taken away,\n' +
+          'through psql, as the database owner. Each run is rolled back, but it takes locks that stall\n' +
+          'anyone else using the same database, and every worktree shares the local one.\n' +
+          'For the half that needs no database: --static-only\n' +
+          'To run it on a database nobody else is using, on this machine:\n' +
+          '  --db-url postgresql://postgres:postgres@127.0.0.1:<port>/postgres (the shared stack is 24322)',
+      );
+      process.exit(1);
+    }
+    target = named.target;
+    console.log(
+      `pgtap refusal-assertion guard: running altered copies of the pgTAP suites on ${target.label}, ` +
+        'each in a transaction that is rolled back. It takes locks there until it ends.',
+    );
+  }
   const files = readdirSync(TESTS_DIR).filter((f) => f.endsWith('.sql')).sort();
   /** @type {string[]} */
   const failures = [];
@@ -3509,7 +3574,7 @@ function main() {
     );
   }
 
-  if (process.argv.includes('--static-only')) {
+  if (staticOnly) {
     report(
       failures,
       `${files.length} test files scanned for unpinned negatives, for positives emptied by one of ` +

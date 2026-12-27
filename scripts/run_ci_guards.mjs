@@ -22,7 +22,7 @@ export const NEEDS_MORE = {
 	'check_web_bundle_budget.mjs': 'a production web build',
 	'check_web_removed_kit_apis.mjs': 'a production web build',
 	'check_web_dev_only_code.mjs': 'a production web build',
-	'check_pgtap_refusal_assertions.mjs': 'a migrated database',
+	'check_pgtap_refusal_assertions.mjs': 'a migrated database, named with --db-url',
 	'check_edge_function_test_vacuity.mjs': 'the Edge Function toolchain, for minutes',
 	'check_served_envelope_mutations.mjs': 'a running functions stack',
 };
