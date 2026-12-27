@@ -81,6 +81,7 @@ import 'watch_park_courses.dart' show WatchParkCourses;
 import 'watch_workout_push.dart' show WatchWorkoutBridge;
 import 'widgets/live_run_map.dart' show tileUrlFor;
 import 'widgets/undo_bar.dart';
+import 'watch_sent_routes.dart';
 
 /// Holds the auth-state subscription registered in [main]. Top-level so
 /// a re-entrant main (rare — full hot-restart resets isolate state, but
@@ -424,6 +425,8 @@ void main() async {
   // shared device's next account neither sees nor sync-pushes the prior
   // account's local route library.
   routeStore.currentUserIdProvider = () => api?.userId;
+  store.currentRouteIdProvider = routeStore.currentRouteId;
+  WatchSentRoutes.currentRouteId = routeStore.currentRouteId;
   GymComposeDraftStore.shared.currentUserIdProvider = () => api?.userId;
 
   // Before recovery and sync, neither of which may touch what is left of a
@@ -492,6 +495,7 @@ void main() async {
       routeStore: routeStore,
     ),
     waterDays: api == null ? null : WaterDays.of(api),
+    recording: () => runSessionBusy.value,
   );
   syncService.start();
   // An import the app was closed in carries on; a finished one nobody has

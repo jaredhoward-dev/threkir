@@ -5,17 +5,22 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/background_sync.dart';
 import '../lib/legacy_route_id.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/offline_tile_pack.dart';
+import '../lib/screens/roadbook_screen.dart';
 import '../lib/server_route_reconcile.dart';
 import '../lib/sync_service.dart';
+import '../lib/watch_sent_routes.dart';
 
 const _me = 'user-a';
 const _legacy = '1760000000123';
+const _watched = 'a1b2c3d4-0000-4000-8000-00000000000a';
 
 /// The server as a sync cycle sees it: a `routes` table, a `runs` table whose
 /// `route_id` is a foreign key onto it, and the caller's session.
@@ -28,6 +33,10 @@ class _Server extends ApiClient {
   bool failOwnedRead = false;
   Future<void> Function()? duringOwnedRead;
   Completer<void>? holdRoutePush;
+  String? loseAnswerFor;
+
+  /// The ids of the markers each route was given.
+  final Map<String, List<String>> markers = {};
 
   /// Every write, in the order it arrived.
   final List<String> log = [];
@@ -49,9 +58,30 @@ class _Server extends ApiClient {
       if (routeOwner[route.id] == session) {
         throw RouteAlreadySavedException(route.id);
       }
-      throw const PostgrestException(message: 'duplicate key', code: '23505');
+      throw RouteIdTakenException(route.id);
     }
     addRoute(route, owner: session!);
+    if (loseAnswerFor == route.id) {
+      loseAnswerFor = null;
+      throw const SocketException('connection closed');
+    }
+  }
+
+  @override
+  Future<void> addRouteMarkers(
+    String routeId,
+    List<
+            ({
+              String id,
+              String kind,
+              String label,
+              double lat,
+              double lng,
+              Map<String, dynamic> meta
+            })>
+        added,
+  ) async {
+    markers.putIfAbsent(routeId, () => []).addAll(added.map((m) => m.id));
   }
 
   bool failRouteRead = false;
@@ -193,18 +223,34 @@ void main() {
   late LocalRunStore runs;
   late SyncService sync;
 
+  late Directory packDir;
+  var recording = false;
+
   Future<void> launch() async {
     routes = LocalRouteStore()..currentUserIdProvider = () => server.session;
-    await routes.init(overrideDirectory: routeDir);
-    runs = LocalRunStore()..currentUserIdProvider = () => server.session;
+    await routes.init(
+        overrideDirectory: routeDir,
+        renamePack: (from, to) =>
+            OfflineTilePackStore.renamePack(from, to, root: packDir));
+    runs = LocalRunStore()
+      ..currentUserIdProvider = (() => server.session)
+      ..currentRouteIdProvider = routes.currentRouteId;
     await runs.init(overrideDirectory: runDir);
-    sync = SyncService(apiClient: server, runStore: runs, routeStore: routes);
+    sync = SyncService(
+      apiClient: server,
+      runStore: runs,
+      routeStore: routes,
+      recording: () => recording,
+    )..tilePacks = OfflineTilePackStore(root: () async => packDir);
   }
 
   setUp(() async {
     root = Directory.systemTemp.createTempSync('route_sync_');
     routeDir = Directory('${root.path}/routes')..createSync();
     runDir = Directory('${root.path}/runs')..createSync();
+    packDir = Directory('${root.path}/packs')..createSync();
+    recording = false;
+    SharedPreferences.setMockInitialValues({});
     server = _Server();
     await launch();
   });
@@ -647,6 +693,238 @@ void main() {
       expect(sync.debugBackoffState().failures, 0);
     });
 
+  });
+
+  group('a route whose id another account holds (decisions § 3435)', () {
+    final own = restoredCopyId(_me, 'taken');
+    const marker = PendingRouteMarker(
+        id: 'm1', kind: 'water', label: 'Spring', lat: 10, lng: 20);
+    const plan = RoadbookPlan(goalSeconds: 3600, startClockMin: 480);
+    late File journal;
+
+    Map<String, Object?> move({required bool copied}) => {
+          'moves': [
+            {
+              'owner': _me,
+              'from': 'taken',
+              'to': own,
+              'copied': copied,
+              'done': false,
+            }
+          ],
+        };
+
+    /// The route with everything on the phone that names it: a run not sent, a
+    /// run the account has, a race plan, saved tiles, a pin, a marker, a star.
+    Future<void> hold() async {
+      await routes.saveImported(_route('taken'), const [marker]);
+      await routes.editRoute('taken', isStarred: true, pushed: false);
+      await routes.pinOffline('taken');
+      await runs.save(_run('unsent', routeId: 'taken'));
+      await runs.save(_run('sent', routeId: 'taken'));
+      await runs.markManySynced([stored('sent')]);
+      server.runs['sent'] = _run('sent');
+      await saveRoadbookPlan('taken', plan);
+      File('${packDir.path}/taken/1/2/3.png').createSync(recursive: true);
+    }
+
+    setUp(() {
+      journal = File('${routeDir.path}/moved_route_ids.json');
+      server.addRoute(_route('taken', userId: 'user-b'), owner: 'user-b');
+    });
+
+    Future<void> expectMoved() async {
+      expect(server.log.where((l) => l == 'insert route $own'), hasLength(1),
+          reason: 'sent once');
+      expect(server.routeOwner[own], _me);
+      expect(server.routeOwner['taken'], 'user-b');
+      expect(server.markers, {
+        own: ['m1']
+      });
+      expect(server.runs['unsent']!.routeId, own);
+      expect(server.runs['sent']!.routeId, own);
+      for (var i = 0; i < 2; i++) {
+        final held = routes.routes.single;
+        expect((held.id, held.name, held.isStarred), (own, 'Loop taken', true));
+        expect(routes.isSynced(own), isTrue);
+        expect(routes.ownerTag(own), _me);
+        expect(routes.isOfflinePinned(own), isTrue);
+        expect(routes.offlinePinnedIds, {own});
+        expect(routes.openMoves, isEmpty);
+        expect(runs.runs.map((r) => r.routeId).toSet(), {own});
+        expect(runs.pendingEditIds, isEmpty);
+        expect((await loadRoadbookPlan(own))!.goalSeconds, 3600);
+        expect(await loadRoadbookPlan('taken'), isNull);
+        expect(File('${packDir.path}/$own/1/2/3.png').existsSync(), isTrue);
+        expect(Directory('${packDir.path}/taken').existsSync(), isFalse);
+        expect(File('${routeDir.path}/taken.json').existsSync(), isFalse);
+        await launch();
+      }
+      server.log.clear();
+      await cycle();
+      expect(server.log, isEmpty, reason: 'nothing is sent again');
+    }
+
+    test('lands under one of the account\'s own, with all that named it',
+        () async {
+      await hold();
+      await cycle();
+      expect(sync.debugBackoffState().failures, 0);
+      await expectMoved();
+    });
+
+    final kills = <String, Future<void> Function()>{
+      'before the copy': () async =>
+          journal.writeAsString(jsonEncode(move(copied: false))),
+      'with the copy written and not noted': () async {
+        await journal.writeAsString(jsonEncode(move(copied: false)));
+        final file = File('${routeDir.path}/taken.json');
+        await File('${routeDir.path}/$own.json').writeAsString(jsonEncode(
+            {...jsonDecode(await file.readAsString()) as Map, 'id': own}));
+      },
+      'before the pin, the markers and the edit': () async {
+        final file = File('${routeDir.path}/taken.json');
+        await File('${routeDir.path}/$own.json').writeAsString(jsonEncode(
+            {...jsonDecode(await file.readAsString()) as Map, 'id': own}));
+        await journal.writeAsString(jsonEncode(move(copied: true)));
+      },
+      'before the runs': () async => routes.giveNewId('taken', _me),
+      'between the runs and the plan': () async {
+        await routes.giveNewId('taken', _me);
+        await runs.followMovedRoute('taken', own, _me);
+      },
+      'before the old copy goes': () async {
+        await routes.giveNewId('taken', _me);
+        await runs.followMovedRoute('taken', own, _me);
+        await moveRoadbookPlan('taken', own);
+        await sync.tilePacks.movePack('taken', own);
+      },
+      'with the old copy gone and that not noted': () async {
+        await routes.giveNewId('taken', _me);
+        await runs.followMovedRoute('taken', own, _me);
+        await moveRoadbookPlan('taken', own);
+        await sync.tilePacks.movePack('taken', own);
+        await File('${routeDir.path}/taken.json').delete();
+      },
+    };
+    for (final MapEntry(key: where, value: upTo) in kills.entries) {
+      test('a stop $where loses nothing and sends it once', () async {
+        await hold();
+        await upTo();
+        await launch();
+        expect(routes.routes, hasLength(1),
+            reason: 'one route is shown, whichever copy it is');
+        await cycle();
+        await expectMoved();
+      });
+    }
+
+    test('a push whose answer was lost is not made again', () async {
+      await hold();
+      server.loseAnswerFor = own;
+      await cycle();
+      expect(routes.isSynced(own), isFalse);
+      await launch();
+      await cycle();
+      expect(server.routes.keys.toSet(), {'taken', own});
+      expect(routes.routes.single.id, own);
+      expect(routes.isSynced(own), isTrue);
+      expect(server.runs['sent']!.routeId, own);
+    });
+
+    test('an ordinary failure never changes the id', () async {
+      server.routes.clear();
+      server.routeOwner.clear();
+      server.refusedRoutes.add('taken');
+      await hold();
+      await cycle();
+      expect(routes.routes.single.id, 'taken');
+      expect(journal.existsSync(), isFalse);
+      server.refusedRoutes.clear();
+      await cycle();
+      expect(server.routeOwner, {'taken': _me});
+      expect(server.runs['unsent']!.routeId, 'taken');
+    });
+
+    test('an answer that comes after a sign-out changes nothing', () async {
+      await hold();
+      server.holdRoutePush = Completer();
+      final going = cycle();
+      while (server.log.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      server.session = 'user-c';
+      server.holdRoutePush!.complete();
+      await going;
+      expect(journal.existsSync(), isFalse);
+      server.session = _me;
+      expect(routes.routes.single.id, 'taken');
+    });
+
+    test('not during a run, nor by the background task', () async {
+      await hold();
+      recording = true;
+      await cycle();
+      expect(routes.routes.single.id, 'taken');
+      expect(sync.debugBackoffState().failures, 0);
+      await runBackgroundSyncCycle(server, runs, routes);
+      expect(routes.routes.single.id, 'taken');
+      expect(journal.existsSync(), isFalse);
+    });
+
+    test('another account\'s runs on it are left alone', () async {
+      await hold();
+      server.session = 'user-b';
+      await runs.save(_run('theirs', routeId: 'taken'));
+      await runs.markManySynced(
+          [for (final r in runs.unsyncedRuns) if (r.id == 'theirs') r]);
+      server.session = _me;
+      await cycle();
+      server.session = 'user-b';
+      expect(
+          runs.summaries.firstWhere((s) => s.id == 'theirs').routeId, 'taken');
+      expect(routes.routes, isEmpty);
+    });
+
+    test('what still has the old id reaches the route', () async {
+      await hold();
+      await WatchSentRoutes.record([_watched]);
+      final now = restoredCopyId(_me, _watched);
+      server.addRoute(_route(_watched), owner: 'user-b');
+      await routes.save(_route(_watched));
+      await cycle();
+      WatchSentRoutes.currentRouteId = routes.currentRouteId;
+      addTearDown(() => WatchSentRoutes.currentRouteId = null);
+      expect(WatchSentRoutes.accepted(_watched, await WatchSentRoutes.load()),
+          now);
+      await runs.save(_run('late', routeId: 'taken'));
+      expect(stored('late').routeId, own);
+      await routes.editRoute('taken', isStarred: false, pushed: false);
+      expect(routes.pendingEdits.single.route.id, own);
+      await routes.unpinOffline('taken');
+      expect(routes.isOfflinePinned(own), isFalse);
+      server.session = 'user-b';
+      expect(routes.currentRouteId('taken'), 'taken');
+    });
+
+    test('the other account\'s own route can still be saved here', () async {
+      await hold();
+      await cycle();
+      await routes.keepOffline(_pulled('taken', userId: 'user-b'));
+      expect(routes.routes.map((r) => r.id).toSet(), {own, 'taken'});
+      expect(routes.currentRouteId('taken'), 'taken');
+      expect(routes.isSynced('taken'), isTrue);
+    });
+
+    test('restored from a backup again, it lands on the same row', () async {
+      await hold();
+      await cycle();
+      await routes.save(_route('taken').copyWith(name: 'Restored'));
+      await cycle();
+      expect(server.routes.keys.toSet(), {'taken', own});
+      expect(server.routes[own]!.name, 'Restored');
+      expect(routes.routes.single.name, 'Restored');
+    });
   });
 
   group('a route the server already has', () {

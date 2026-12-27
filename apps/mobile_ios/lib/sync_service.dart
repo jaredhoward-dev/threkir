@@ -13,8 +13,10 @@ import 'foreign_row_cleanup.dart';
 import 'import_queue_drain.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
+import 'offline_tile_pack.dart';
 import 'run_deletion.dart' show runDeleteInUse, sendRunDelete;
 import 'run_notice_log.dart';
+import 'screens/roadbook_screen.dart' show moveRoadbookPlan;
 import 'server_route_reconcile.dart';
 import 'social_service.dart';
 import 'watch_ingest_queue.dart';
@@ -105,6 +107,12 @@ class SyncService with WidgetsBindingObserver {
   late final RouteLinkKeeper _routeLinks =
       RouteLinkKeeper(runStore, routeStore);
 
+  /// True while a run is being recorded.
+  final bool Function()? recording;
+
+  @visibleForTesting
+  OfflineTilePackStore tilePacks = OfflineTilePackStore.shared;
+
   int _localQueue = 0;
 
   SyncService({
@@ -115,6 +123,7 @@ class SyncService with WidgetsBindingObserver {
     this.watchQueue,
     this.foreignRowCleanup,
     this.waterDays,
+    this.recording,
   });
 
   void start() {
@@ -320,6 +329,25 @@ class SyncService with WidgetsBindingObserver {
         DateTime.now().difference(last.$2) >= _routeReconcileInterval;
   }
 
+  /// Whatever names a route by the id it had before
+  /// [LocalRouteStore.giveNewId] is changed to the new one, and only then does
+  /// the old copy go. Each step can be repeated, so one that fails, or that the
+  /// app is closed in, is done again by the next cycle. Not during a run, whose
+  /// map reads the route's saved tiles.
+  Future<void> _finishRouteMoves(LocalRouteStore routes) async {
+    for (final (:owner, :from, :to) in routes.openMoves) {
+      if (recording?.call() ?? false) return;
+      try {
+        await runStore.followMovedRoute(from, to, owner);
+        await moveRoadbookPlan(from, to);
+        await tilePacks.movePack(from, to);
+        await routes.finishMove(from, owner);
+      } catch (e) {
+        debugPrint('SyncService: move of route $from waits: $e');
+      }
+    }
+  }
+
   Future<void> _runCycle(ApiClient api, String reason) async {
     // Unawaited and outside `_syncing`: the queue serialises its own drains,
     // and a stalled watch upload must not hold the run-store cycle behind it.
@@ -368,6 +396,7 @@ class SyncService with WidgetsBindingObserver {
     // app was asleep must not go up from the copy still in memory.
     _syncing = true;
     try {
+      if (store != null) await _finishRouteMoves(store);
       await runStore.syncDeletes();
       await takeUpImports(api, runStore);
     } finally {
@@ -407,7 +436,7 @@ class SyncService with WidgetsBindingObserver {
     // drain below. If the delete step fails right after (partial-cycle
     // failure), the recreated row is left on the server until a later
     // cycle's drain catches up. See issue #675.
-    final unsynced = unsyncedForOwner
+    var unsynced = unsyncedForOwner
         .where((r) => !pendingDeleteIds.contains(r.id))
         .toList();
     final unsyncedRoutes = routeStore?.unsyncedRoutes ?? const [];
@@ -430,8 +459,21 @@ class SyncService with WidgetsBindingObserver {
       // Routes first: `runs.route_id` is a foreign key, so a run lands without
       // its link while the route it followed is still only on this device.
       if (store != null && unsyncedRoutes.isNotEmpty) {
-        final ok = await drainUnsyncedRoutes(api, store, reason: reason);
+        var moved = false;
+        final ok = await drainUnsyncedRoutes(api, store, reason: reason,
+            onIdTaken: (route, owner) async {
+          if (recording?.call() ?? false) return null;
+          final own = await store.giveNewId(route.id, owner);
+          if (own == null) return null;
+          moved = true;
+          await _finishRouteMoves(store);
+          return own;
+        });
         if (!ok) anyFailure = true;
+        if (moved) {
+          final now = {for (final r in runStore.unsyncedRuns) r.id: r};
+          unsynced = [for (final r in unsynced) now[r.id] ?? r];
+        }
       }
       if (store != null && store.pendingEdits.isNotEmpty) {
         final ok = await pushPendingRouteEdits(api, store, reason: reason);
@@ -831,8 +873,13 @@ Future<bool> pushPendingRouteMarkers(
 /// as an edit ([LocalRouteStore.adoptServerRow]). A push
 /// that times out ends the drain, so the runs behind it get their turn.
 ///
-/// Returns `true` iff every route was drained without error. A route whose id
-/// another account holds is not an error: it stays here, unsent.
+/// A route whose id another account holds can never land under it. [onIdTaken]
+/// gives it one of [owner]'s own and returns the copy to send in its place
+/// (decisions § 3435). Without it, or when it returns null, the route stays
+/// here unsent, which is not an error. The WorkManager task passes none: the
+/// app may be asleep with the old id in memory.
+///
+/// Returns `true` iff every route was drained without error.
 ///
 /// Shared free function so the foreground [SyncService] and the
 /// WorkManager `background_sync.dart#runBackgroundSyncCycle` drain
@@ -841,6 +888,7 @@ Future<bool> drainUnsyncedRoutes(
   ApiClient api,
   LocalRouteStore routeStore, {
   String reason = 'background',
+  Future<Route?> Function(Route route, String owner)? onIdTaken,
 }) async {
   // A route queued for deletion is never pushed, even if it was never
   // synced — the routes counterpart of issue #675's run-side guard.
@@ -859,7 +907,10 @@ Future<bool> drainUnsyncedRoutes(
   final pushed = <Route>[];
   final succeededIds = <String>[];
   final userId = api.userId;
-  for (final route in unsyncedRoutes) {
+  final queue = [...unsyncedRoutes];
+  final own = <String>{};
+  for (var i = 0; i < queue.length; i++) {
+    final route = queue[i];
     // The insert is made as whoever is signed in when it is sent.
     if (api.userId != userId) {
       failed++;
@@ -881,8 +932,23 @@ Future<bool> drainUnsyncedRoutes(
       }
     } on RouteIdTakenException {
       // Another account's row has this id, so trying again cannot help and
-      // must not hold back the runs behind it. The copy here stays unsent.
-      debugPrint('Sync: route ${route.id} is another account\'s; kept');
+      // must not hold back the runs behind it.
+      debugPrint('Sync: route ${route.id} is another account\'s');
+      if (onIdTaken == null ||
+          userId == null ||
+          api.userId != userId ||
+          own.contains(route.id)) {
+        continue;
+      }
+      try {
+        final copy = await onIdTaken(route, userId);
+        if (copy == null) continue;
+        own.add(copy.id);
+        queue.insert(i + 1, copy);
+      } catch (e) {
+        debugPrint('Sync: route ${route.id} was given no new id: $e');
+        failed++;
+      }
     } on TimeoutException {
       debugPrint('Sync: route push timed out for ${route.id}');
       failed++;

@@ -202,8 +202,8 @@ void main() {
       expect(reloaded.routes.map((r) => r.id), isNot(contains('club-route')));
     });
 
-    test('an unsent route the server lists under another owner stays, still '
-        'waiting, and holds nothing else back', () async {
+    test('an unsent route the server lists under another owner stays, and is '
+        'sent under an id of its own', () async {
       await routes.save(_route('unsent', userId: _clubMate));
       await routes.save(_route('mine-offline'));
       api.routeOwners = {'unsent': _clubMate};
@@ -217,15 +217,16 @@ void main() {
       await sync.debugTrySync('manual');
 
       expect(prefs.foreignRowCleanupDone(_me), isTrue);
-      expect(routes.routes.map((r) => r.id).toSet(), {'unsent', 'mine-offline'});
-      expect(routes.isSynced('unsent'), isFalse);
-      expect(api.pushedRoutes, ['mine-offline']);
-      expect(sync.debugBackoffState().failures, 0,
-          reason: 'a route that can never land must not delay the runs');
+      final own = restoredCopyId(_me, 'unsent');
+      expect(routes.routes.map((r) => r.id).toSet(), {own, 'mine-offline'});
+      expect(routes.isSynced(own), isTrue);
+      expect(api.pushedRoutes.toSet(), {own, 'mine-offline'});
+      expect(sync.debugBackoffState().failures, 0);
 
       final reloaded = LocalRouteStore();
       await reloaded.init(overrideDirectory: routeDir);
-      expect(reloaded.routes.map((r) => r.id), contains('unsent'));
+      expect(
+          reloaded.routes.map((r) => r.id).toSet(), {own, 'mine-offline'});
     });
 
     test('a background wake keeps it too', () async {

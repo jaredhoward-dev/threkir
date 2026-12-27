@@ -4098,6 +4098,8 @@ class ApiClient {
     } on PostgrestException catch (e) {
       if (e.code != '23505') rethrow;
       final owners = await fetchRouteOwners([route.id]);
+      // Read as somebody else, the answer says nothing about this account.
+      if (_client.auth.currentUser?.id != userId) rethrow;
       if (owners[route.id] != userId) throw RouteIdTakenException(route.id);
       throw RouteAlreadySavedException(route.id);
     }

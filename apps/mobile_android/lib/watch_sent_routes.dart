@@ -26,6 +26,10 @@ class WatchSentRoutes {
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
 
+  /// `LocalRouteStore.currentRouteId`: the watch still has a route under the id
+  /// it was sent with, and on the server that id can be another account's.
+  static String Function(String routeId)? currentRouteId;
+
   static Future<void> _last = Future<void>.value();
 
   /// Runs [body] after every call made before it. [record] reads the list and
@@ -89,10 +93,11 @@ class WatchSentRoutes {
   }
 
   /// [raw] as a route id a watch run may be linked to, or null: a uuid that
-  /// is in [sent].
+  /// is in [sent], or the one that route has been given since.
   static String? accepted(Object? raw, Set<String> sent) {
     if (raw is! String || !_uuid.hasMatch(raw)) return null;
     final id = raw.toLowerCase();
-    return sent.contains(id) ? id : null;
+    if (!sent.contains(id)) return null;
+    return currentRouteId?.call(id) ?? id;
   }
 }

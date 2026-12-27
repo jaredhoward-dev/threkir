@@ -156,6 +156,25 @@ class OfflineTilePackStore extends ChangeNotifier {
     }
   }
 
+  /// [renamePack] for a pack this store may be downloading or have reported on.
+  /// A download is stopped; [reconcile] fetches the rest under the new id.
+  Future<void> movePack(String oldRouteId, String newRouteId) async {
+    final download = _downloads.remove(oldRouteId)?..cancelled = true;
+    await download?.done;
+    await _deletes[oldRouteId];
+    await renamePack(oldRouteId, newRouteId, root: await _root());
+    final progress = _packs.remove(oldRouteId);
+    if (progress == null) return;
+    _packs[newRouteId] = progress.status == OfflinePackStatus.downloading
+        ? OfflinePackProgress(
+            status: OfflinePackStatus.partial,
+            done: progress.done,
+            total: progress.total,
+          )
+        : progress;
+    notifyListeners();
+  }
+
   /// Bring the packs on disk in line with the routes saved for offline: delete
   /// those whose route is no longer saved, learn which are whole, and finish
   /// the ones that are not, one at a time. Call once [routes] has loaded.
