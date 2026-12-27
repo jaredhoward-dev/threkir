@@ -10,13 +10,23 @@ import type { DbClient } from '../_shared/database.ts';
 import { type Charge, readCharge } from './lib.ts';
 import { handleOrderRefunded } from './refunded.ts';
 
+const NOW = new Date('2026-12-26T12:00:00Z');
+
 const charge = (over: Record<string, unknown> = {}): Charge =>
   readCharge({ payment_intent: 'pi_1', amount: 2000, amount_refunded: 2000, refunded: true, ...over });
 
-async function run(status: string, c: Charge, script: { cas?: unknown; releaseError?: boolean } = {}) {
+async function run(status: string, c: Charge, script: { cas?: unknown; releaseError?: boolean; refunds?: unknown[] } = {}) {
   const calls: Array<[string, string, unknown[][]]> = [];
+  let set: string | null = null;
   const client = {
     from(table: string) {
+      if (table === 'payment_refunds') {
+        const b: Record<string, unknown> = {
+          select: () => b,
+          eq: () => Promise.resolve({ data: script.refunds ?? [], error: null }),
+        };
+        return b;
+      }
       const ops: unknown[][] = [];
       let verb = '';
       const settle = () => {
@@ -26,7 +36,7 @@ async function run(status: string, c: Charge, script: { cas?: unknown; releaseEr
         }
         if (verb === 'update') return { data: 'cas' in script ? script.cas : { id: 'o1' }, error: null };
         return {
-          data: { id: 'o1', status, event_id: 'e1', instance_start: 'x', buyer_user_id: 'b1' },
+          data: { id: 'o1', status, amount_cents: 2000, event_id: 'e1', instance_start: 'x', buyer_user_id: 'b1' },
           error: null,
         };
       };
@@ -35,8 +45,9 @@ async function run(status: string, c: Charge, script: { cas?: unknown; releaseEr
         then: (ok: (v: unknown) => unknown) => Promise.resolve(settle()).then(ok),
       };
       for (const name of ['select', 'update', 'delete']) {
-        b[name] = () => {
+        b[name] = (v?: { status?: string }) => {
           verb ||= name;
+          if (name === 'update' && table === 'event_orders') set = v!.status!;
           return b;
         };
       }
@@ -44,9 +55,10 @@ async function run(status: string, c: Charge, script: { cas?: unknown; releaseEr
       return b;
     },
   };
-  const res = await handleOrderRefunded(client as unknown as DbClient, c);
+  const res = await handleOrderRefunded(client as unknown as DbClient, c, NOW);
   return {
     status: res.status,
+    set,
     body: await res.json(),
     released: calls.filter(([t, v]) => t === 'event_attendees' && v === 'delete').map(([, , ops]) => ops),
     kept: calls.filter(([t, v]) => t === 'event_attendees' && v === 'update').map(([, , ops]) => ops),
@@ -111,7 +123,7 @@ async function early(order: { status: string; stripe_payment_intent_id: string |
       return b;
     },
   };
-  const res = await handleOrderRefunded(client as unknown as DbClient, c);
+  const res = await handleOrderRefunded(client as unknown as DbClient, c, NOW);
   return { status: res.status, body: await res.json(), reads, updates, released };
 }
 
@@ -141,4 +153,22 @@ Deno.test('a refund of a second payment never touches the order that keeps the f
 Deno.test('a charge that names no order of ours is left alone', async () => {
   assertEquals((await early(null, tagged())).body, { ok: true, skipped: 'no_order_for_charge' });
   assertEquals((await early(null, charge())).reads.length, 1);
+});
+
+Deno.test('a refund whose failure we have already heard is recorded as failed, a newer one is not', async () => {
+  const row = (over: Record<string, unknown> = {}) => ({ status: 'failed', amount_cents: 2000, updated_at: '2026-12-26T12:00:01Z', ...over });
+  for (
+    const [refunds, want] of [
+      [[row()], 'refund_failed'],
+      [[row({ updated_at: '2026-12-26T11:00:00Z' })], 'refunded'],
+      [[row({ status: 'succeeded' })], 'refunded'],
+      [[row({ amount_cents: 500 })], 'refunded'],
+      [[], 'refunded'],
+    ] as const
+  ) {
+    for (const status of ['paid', 'refund_failed']) {
+      const r = await run(status, charge(), { refunds: [...refunds] });
+      assertEquals([r.set, r.released.length], [want, 1], status);
+    }
+  }
 });

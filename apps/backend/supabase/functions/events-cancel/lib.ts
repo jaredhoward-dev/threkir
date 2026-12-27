@@ -268,7 +268,9 @@ export interface OrderRefundResult {
   orderId: string;
   outcome: OrderRefundOutcome;
   /// Machine reason for a `failed` outcome (`missing_payment_intent`,
-  /// `stripe_refund_failed`, `stamp_failed`, `owed_mark_failed`). Absent otherwise.
+  /// `stripe_refund_failed`, `other_environment`, `stamp_failed`,
+  /// `owed_mark_failed`, `order_gone`, `order_not_charged`,
+  /// `settlement_read_failed`, `settled_by_hand`). Absent otherwise.
   code?: string;
 }
 

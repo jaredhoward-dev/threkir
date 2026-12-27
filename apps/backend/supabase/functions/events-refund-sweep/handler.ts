@@ -16,7 +16,7 @@ import { discardBody } from '../_shared/body_limit.ts';
 import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
 import { summarizeOccurrenceRefunds } from '../events-cancel/lib.ts';
 import { type StripeRefunds, refundOrder, refundUnrecordedPayment } from '../events-cancel/refund.ts';
-import { markUnmatchedRefunded } from '../stripe-events-webhook/unmatched.ts';
+import { markUnmatchedRefunded, unmatchedRefundDue } from '../stripe-events-webhook/unmatched.ts';
 import { cronGate, refundOwedOrders, SWEEP_BATCH_LIMIT } from './lib.ts';
 
 export interface RefundSweepDeps {
@@ -91,6 +91,9 @@ export function makeRefundSweepHandler(
         stripe_payment_intent_id: u.stripe_payment_intent_id,
       })),
       async ({ id, stripe_payment_intent_id: paymentIntent }) => {
+        const due = await unmatchedRefundDue(service, paymentIntent!);
+        if (due === 'not_due') return { orderId: id, outcome: 'already_refunded' as const };
+        if (due === 'failed') return { orderId: id, outcome: 'failed' as const, code: 'unmatched_read_failed' };
         const result = await refundUnrecordedPayment(refunds, id, paymentIntent!);
         if (result.outcome !== 'failed') await markUnmatchedRefunded(service, paymentIntent!);
         return result;

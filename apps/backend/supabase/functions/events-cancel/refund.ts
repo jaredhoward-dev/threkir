@@ -19,6 +19,7 @@
 /// timeout.
 
 import type { DbClient } from '../_shared/database.ts';
+import { paymentOrigin } from '../_shared/stripe_environment.ts';
 import {
   buildRefundParams,
   isAlreadyRefundedError,
@@ -61,8 +62,8 @@ export async function markRefundOwed(
   service: DbClient,
   orderId: string,
   unseated?: UnseatedReason,
-): Promise<boolean> {
-  const { error } = await service
+): Promise<OwedMark> {
+  const { data: marked, error } = await service
     .from('event_orders')
     .update({
       refund_owed_at: new Date().toISOString(),
@@ -70,11 +71,53 @@ export async function markRefundOwed(
     })
     .eq('id', orderId)
     .in('status', ['paid', 'partially_refunded'])
-    .is('refund_owed_at', null);
+    .is('refund_owed_at', null)
+    .select('id')
+    .maybeSingle();
   if (error) {
     console.error('refund owed mark failed (code):', error?.code ?? 'unknown', 'order:', orderId);
+    return 'failed';
   }
-  return !error;
+  if (marked) return 'owed';
+
+  const { data: order, error: readErr } = await service
+    .from('event_orders')
+    .select('status')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (readErr) {
+    console.error('refund owed re-read failed (code):', readErr?.code ?? 'unknown', 'order:', orderId);
+    return 'failed';
+  }
+  if (!order) return 'gone';
+  if (order.status === 'refunded') return 'refunded';
+  return order.status === 'paid' || order.status === 'partially_refunded' ? 'owed' : 'not_charged';
+}
+
+/// Where a mark left the order: `owed` whether this call or an earlier one wrote
+/// it, `gone` when an erasure took the row in the meantime, `not_charged` when it
+/// holds no refundable payment (a refund the bank sent back is a person's).
+export type OwedMark = 'owed' | 'gone' | 'refunded' | 'not_charged' | 'failed';
+
+/// What a person said they did about a payment on `payment_problems`. `returned`
+/// is money already back by another way. `handled` is anything else: a later debt
+/// on it is listed again, and a person decides. Mirrors
+/// `private.payment_settled_by_hand`, which keeps both off the sweep.
+export type HandSettlement = 'returned' | 'handled' | 'none' | 'failed';
+
+export async function handSettlement(service: DbClient, problemId: string): Promise<HandSettlement> {
+  const { data, error } = await service
+    .from('payment_problem_settlements')
+    .select('reason')
+    .eq('problem_id', problemId)
+    .neq('reason', 'no_outcome');
+  if (error) {
+    console.error('payment settlement read failed (code):', error?.code ?? 'unknown', 'for:', problemId);
+    return 'failed';
+  }
+  const reasons = (data ?? []).map((s) => s.reason);
+  if (reasons.length === 0) return 'none';
+  return reasons.some((r) => r === 'refund_stuck' || r === 'refund_returned') ? 'returned' : 'handled';
 }
 
 /// Refund one charged order through the one shape and the one key. Call it only
@@ -95,8 +138,20 @@ export async function refundOrder(
   order: RefundableOrder,
   unseated?: UnseatedReason,
 ): Promise<OrderRefundResult> {
-  if (!await markRefundOwed(service, order.id, unseated)) {
-    return { orderId: order.id, outcome: 'failed', code: 'owed_mark_failed' };
+  const mark = await markRefundOwed(service, order.id, unseated);
+  if (mark === 'refunded') return { orderId: order.id, outcome: 'already_refunded' };
+  if (mark !== 'owed') {
+    return { orderId: order.id, outcome: 'failed', code: MARK_FAILURES[mark] };
+  }
+
+  const settled = await handSettlement(service, order.id);
+  if (settled === 'returned') return { orderId: order.id, outcome: 'already_refunded' };
+  if (settled !== 'none') {
+    return {
+      orderId: order.id,
+      outcome: 'failed',
+      code: settled === 'failed' ? 'settlement_read_failed' : 'settled_by_hand',
+    };
   }
 
   const paymentIntent = order.stripe_payment_intent_id;
@@ -162,10 +217,16 @@ export async function refundOrder(
       'order:',
       order.id,
     );
-    return { orderId: order.id, outcome: 'failed', code: 'stripe_refund_failed' };
+    return { orderId: order.id, outcome: 'failed', code: refundFailureCode(e) };
   }
   return { orderId: order.id, outcome: 'initiated' };
 }
+
+const MARK_FAILURES = {
+  failed: 'owed_mark_failed',
+  gone: 'order_gone',
+  not_charged: 'order_not_charged',
+} as const;
 
 async function readAttempt(service: DbClient, orderId: string): Promise<number> {
   const { data, error } = await service
@@ -221,7 +282,7 @@ export async function refundUnrecordedPayment(
       'order:',
       orderId,
     );
-    return { orderId, outcome: 'failed', code: 'stripe_refund_failed' };
+    return { orderId, outcome: 'failed', code: refundFailureCode(e) };
   }
   return { orderId, outcome: 'initiated' };
 }
@@ -259,9 +320,25 @@ export function refundFormBody(params: RefundParams): URLSearchParams {
   return body;
 }
 
-/// The tier's one refund transport (decisions § 1839).
+/// The payment carries another deployment's mark. A database copied from another
+/// project holds that project's orders, and refunding them here would take money
+/// back from people who still have their places (decisions § 3422).
+export class PaymentElsewhereError extends Error {
+  constructor() {
+    super('payment belongs to another deployment');
+    this.name = 'PaymentElsewhereError';
+  }
+}
+
+const refundFailureCode = (e: unknown) =>
+  e instanceof PaymentElsewhereError ? 'other_environment' : 'stripe_refund_failed';
+
+/// The tier's one refund transport (decisions § 1839). `environment` is this
+/// deployment's mark: every refund reads the payment first, so this is the one
+/// place that can refuse another deployment's whoever asks.
 export function stripeRestRefunds(
   secretKey: string,
+  environment: string,
   fetchImpl: typeof fetch = fetch,
 ): StripeRefunds {
   const auth = { 'Authorization': `Bearer ${secretKey}` };
@@ -285,9 +362,11 @@ export function stripeRestRefunds(
         { headers: { ...auth, 'Stripe-Version': STRIPE_READ_VERSION } },
       );
       if (!res.ok) throw await stripeError(res, 'paymentIntents.retrieve');
-      const { latest_charge: charge } = await res.json() as {
+      const { latest_charge: charge, metadata } = await res.json() as {
         latest_charge?: { refunded?: unknown } | null;
+        metadata?: Record<string, string> | null;
       };
+      if (paymentOrigin(metadata ?? {}, environment) === 'other') throw new PaymentElsewhereError();
       if (typeof charge?.refunded !== 'boolean') throw new Error('payment has no readable charge');
       return charge.refunded;
     },

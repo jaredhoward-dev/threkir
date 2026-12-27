@@ -14,6 +14,7 @@ import { handleOrderRefunded } from './refunded.ts';
 import { type RefundDeps, reopenUnmatchedRefund } from './unmatched.ts';
 
 type Row = Record<string, unknown>;
+const NOW = new Date('2026-12-26T12:00:00Z');
 const HERE = 'here.supabase.co';
 const DONATION = '11111111-1111-4111-8111-111111111111';
 
@@ -35,6 +36,7 @@ function ledger(rows: Row[] = []) {
           if (!rows.some((r) => r.stripe_payment_intent_id === v.stripe_payment_intent_id)) rows.push({ id: 'u1', ...v });
           return Promise.resolve({ error: null });
         },
+        neq: () => Promise.resolve({ data: [], error: null }),
         eq: (c: string, v: unknown) => (where.push((r) => r[c] === v), b),
         is: () => b,
         in: (c: string, v: unknown[]) => (where.push((r) => v.includes(r[c])), b),
@@ -103,10 +105,17 @@ Deno.test('a refund that fails stays listed, and the retry does not list it twic
 Deno.test('a refund made in the dashboard takes the payment off the list; a partial one does not', async () => {
   const charge = (refunded: boolean) => readCharge({ payment_intent: 'pi_1', amount: 5000, amount_refunded: refunded ? 5000 : 1, refunded });
   const db = ledger([{ id: 'u1', stripe_payment_intent_id: 'pi_1', state: 'needs_person' }]);
-  assertEquals((await (await handleOrderRefunded(db.client, charge(false))).json()).skipped, 'no_order_for_charge');
+  assertEquals((await (await handleOrderRefunded(db.client, charge(false), NOW)).json()).skipped, 'no_order_for_charge');
   assertEquals(db.rows[0].state, 'needs_person');
-  assertEquals((await (await handleOrderRefunded(db.client, charge(true))).json()).unmatched_payment, 'refunded');
+  assertEquals((await (await handleOrderRefunded(db.client, charge(true), NOW)).json()).unmatched_payment, 'refunded');
   assertEquals(db.rows[0].state, 'refunded');
+});
+
+Deno.test('a refund that failed before we heard it was made stays failed', async () => {
+  const db = ledger([{ id: 'u1', stripe_payment_intent_id: 'pi_1', state: 'needs_person' }]);
+  assert(await reopenUnmatchedRefund(db.client, readRefund({ id: 're_1', payment_intent: 'pi_1', status: 'failed', amount: 5000 })));
+  await handleOrderRefunded(db.client, readCharge({ payment_intent: 'pi_1', amount: 5000, amount_refunded: 5000, refunded: true }), NOW);
+  assertEquals(db.rows[0].state, 'refund_failed');
 });
 
 Deno.test('a refund the bank sends back is owed again', async () => {

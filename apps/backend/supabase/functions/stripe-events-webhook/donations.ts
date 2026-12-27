@@ -11,10 +11,12 @@ import {
   donationIdFromSession,
   donationStatusTransition,
   isPaymentSettled,
+  type Refund,
   refundedCentsOfCharge,
   refundScopeOfCharge,
   STRIPE_EVENT,
 } from './lib.ts';
+import { refundAlreadyBounced } from './refunded.ts';
 import { type RefundDeps, returnUnmatchedPayment, takenElsewhere } from './unmatched.ts';
 
 export async function handleDonationCompleted(
@@ -148,6 +150,7 @@ export async function handleDonationNotPaid(
 export async function handleDonationRefunded(
   service: DbClient,
   charge: Charge,
+  refundedAt: Date | null,
 ): Promise<Response | null> {
   // A charge.refunded object carries the payment_intent; resolve the donation
   // through stripe_payment_intent_id (set when the donation was marked paid).
@@ -199,11 +202,16 @@ export async function handleDonationRefunded(
   // instalments order-insensitive: `amount_refunded` is a running total, so a
   // delivery carrying a SMALLER total than the ledger already holds is a stale
   // one and must not walk the figure back.
+  const bounced = nextStatus === 'refunded' &&
+    await refundAlreadyBounced(service, 'donation_id', donation, refundedAt);
+  if (bounced === 'failed') {
+    return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
+  }
   const now = new Date().toISOString();
   const { data: updated, error: updErr } = await service
     .from('donations')
     .update({
-      status: nextStatus,
+      status: bounced ? 'refund_failed' : nextStatus,
       refunded_cents: refundedCents,
       refunded_at: now,
       ...(donation.stripe_payment_intent_id === null
@@ -237,4 +245,80 @@ export async function handleDonationRefunded(
     });
   }
   return Response.json({ ok: true, donation_refunded: true, donation_id: donation.id });
+}
+
+/// A refund the bank sent back, on the donation ledger. Mirrors
+/// handleDonationRefunded's resolve-by-payment-intent + CAS shape, and returns
+/// `null` when the charge is not a donation so the dispatcher falls through to
+/// the event-order ledger.
+///
+/// `refunded_cents` is deliberately NOT walked back. It is Stripe's cumulative
+/// `charge.amount_refunded` as last reported, and subtracting this refund's
+/// amount from it would be arithmetic on a running total — the exact thing
+/// § 769 avoided so an at-least-once redelivery cannot double-apply. On a
+/// `refund_failed` row the figure reads as the amount that came back to us and
+/// is owed to the donor, which is what an operator settling it needs.
+export async function handleDonationRefundReversed(
+  service: DbClient,
+  refund: Refund,
+): Promise<Response | null> {
+  const paymentIntent = refund.paymentIntentId;
+  if (!paymentIntent) {
+    return Response.json({ ok: true, skipped: 'missing_payment_intent' });
+  }
+  const { data: donation, error: readErr } = await service
+    .from('donations')
+    .select('id, status')
+    .eq('stripe_payment_intent_id', paymentIntent)
+    .maybeSingle();
+  if (readErr) {
+    // A failed read is not "not a donation" — falling through on it would hand
+    // the refund to the order ledger, find no order either, and answer 200,
+    // closing the delivery on the one event that says the money never left.
+    console.error('donation refund-reversal read failed (code):', readErr?.code ?? 'unknown');
+    return Response.json({ ok: false, error: 'donation_read_failed' }, { status: 500 });
+  }
+  if (!donation) return null;
+
+  const nextStatus = donationStatusTransition(donation.status, STRIPE_EVENT.refundFailed);
+  if (nextStatus === null) {
+    // Not a fully-refunded donation. A failed PARTIAL refund lands here: the
+    // ledger keeps `partially_refunded`, which understates what the charity
+    // raised rather than erasing the part that was never returned.
+    console.error(
+      'refund reversal on a donation that is not fully refunded; reconcile by hand. donation:',
+      donation.id,
+      'status:',
+      donation.status,
+      'refund:',
+      refund.id ?? 'unknown',
+    );
+    return Response.json({ ok: true, skipped: 'no_transition' });
+  }
+
+  const { data: updated, error: updErr } = await service
+    .from('donations')
+    .update({ status: nextStatus })
+    .eq('id', donation.id)
+    .eq('status', donation.status)
+    .select('id')
+    .maybeSingle();
+  if (updErr) {
+    console.error('donation refund-reversal update failed (code):', updErr?.code ?? 'unknown');
+    return Response.json({ ok: false, error: 'donation_update_failed' }, { status: 500 });
+  }
+  if (!updated) {
+    // It moved or was deleted since the read. The retry finds where it is now:
+    // failed already, or the record its deletion left.
+    return Response.json({ ok: false, error: 'donation_changed' }, { status: 500 });
+  }
+  console.error(
+    'REFUND FAILED: donation money is still ours and the donor is owed it. donation:',
+    donation.id,
+    'refund:',
+    refund.id ?? 'unknown',
+    'reason:',
+    refund.failureReason ?? 'unknown',
+  );
+  return Response.json({ ok: true, donation_refund_failed: true, donation_id: donation.id });
 }

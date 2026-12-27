@@ -12,6 +12,7 @@ import { type CheckoutSession, readCharge, STRIPE_EVENT } from './lib.ts';
 import type { RefundDeps } from './unmatched.ts';
 
 type Row = Record<string, unknown>;
+const NOW = new Date('2026-12-26T12:00:00Z');
 
 const DEPS: RefundDeps = {
   stripeSecretKey: null,
@@ -22,7 +23,7 @@ const DEPS: RefundDeps = {
 };
 
 /// `between` runs after a handler's read and before its write.
-function donationDb(over: Row = {}, between?: (row: Row) => void) {
+function donationDb(over: Row = {}, between?: (row: Row) => void, refunds: Row[] = []) {
   const row: Row = {
     id: 'd1',
     status: 'pending',
@@ -32,7 +33,11 @@ function donationDb(over: Row = {}, between?: (row: Row) => void) {
     ...over,
   };
   const client = {
-    from() {
+    from(table: string) {
+      if (table === 'payment_refunds') {
+        const b: Row = { select: () => b, eq: () => Promise.resolve({ data: refunds, error: null }) };
+        return b;
+      }
       let set: Row | null = null;
       const where: Array<(r: Row) => boolean> = [];
       const settle = () => {
@@ -98,7 +103,7 @@ Deno.test('a refund and a completion end the same whichever is delivered first',
     for (const refundFirst of [true, false]) {
       const db = donationDb();
       if (!refundFirst) await paid(db.client);
-      assertEquals((await handleDonationRefunded(db.client, refund(cents)))!.status, 200);
+      assertEquals((await handleDonationRefunded(db.client, refund(cents), NOW))!.status, 200);
       if (refundFirst) await paid(db.client);
       ends.push([db.row.status, db.row.refunded_cents, db.row.stripe_payment_intent_id, typeof db.row.paid_at]);
     }
@@ -113,14 +118,14 @@ Deno.test('a completion that lands inside an early refund sends the refund round
     if (once) Object.assign(row, { status: 'paid', stripe_payment_intent_id: 'pi_1' });
     once = false;
   });
-  assertEquals((await handleDonationRefunded(db.client, refund(5000)))!.status, 500);
-  assertEquals((await handleDonationRefunded(db.client, refund(5000)))!.status, 200);
+  assertEquals((await handleDonationRefunded(db.client, refund(5000), NOW))!.status, 500);
+  assertEquals((await handleDonationRefunded(db.client, refund(5000), NOW))!.status, 200);
   assertEquals(db.row.status, 'refunded');
 });
 
 Deno.test('a charge that is not a donation goes on to the order ledger', async () => {
-  assertEquals(await handleDonationRefunded(donationDb().client, refund(5000, { order_id: 'o1' })), null);
+  assertEquals(await handleDonationRefunded(donationDb().client, refund(5000, { order_id: 'o1' }), NOW), null);
   const other = donationDb({ status: 'paid', stripe_payment_intent_id: 'pi_other' });
-  assertEquals(await handleDonationRefunded(other.client, refund(5000)), null);
+  assertEquals(await handleDonationRefunded(other.client, refund(5000), NOW), null);
   assertEquals(other.row.status, 'paid');
 });

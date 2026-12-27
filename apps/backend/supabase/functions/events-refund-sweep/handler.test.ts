@@ -26,6 +26,7 @@ type RpcResult = { data: unknown; error: { code: string } | null };
 function fakeService(rpcs: Record<string, RpcResult>) {
   const rpcCalls: Rpc[] = [];
   const writes: string[] = [];
+  const updates: string[] = [];
   const client = {
     rpc(name: string, args: Record<string, unknown>) {
       rpcCalls.push({ name, args });
@@ -34,13 +35,14 @@ function fakeService(rpcs: Record<string, RpcResult>) {
     from(table: string) {
       writes.push(table);
       const builder: Record<string, unknown> = {};
-      for (const name of ['select', 'update', 'eq', 'in', 'is']) builder[name] = () => builder;
-      builder.maybeSingle = () => Promise.resolve({ data: { refund_attempt: 0 }, error: null });
-      builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve);
+      for (const name of ['select', 'eq', 'neq', 'in', 'is']) builder[name] = () => builder;
+      builder.update = () => (updates.push(table), builder);
+      builder.maybeSingle = () => Promise.resolve({ data: { id: 'row', state: 'refund_due', refund_attempt: 0 }, error: null });
+      builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
       return builder;
     },
   };
-  return { rpcCalls, writes, client: client as unknown as DbClient };
+  return { rpcCalls, writes, updates, client: client as unknown as DbClient };
 }
 
 function harness(opts: {
@@ -243,7 +245,7 @@ Deno.test('a payment with no order is refunded under the key the webhook used, a
     unrecordedPaymentRefundKey('gone-1', 'pi_1'),
     unrecordedPaymentRefundKey('gone-2', 'pi_2'),
   ]);
-  assertEquals(h.service.writes, ['unmatched_payments'], 'the refused one stays listed');
+  assertEquals(h.service.updates, ['unmatched_payments'], 'the refused one stays listed');
 });
 
 Deno.test('an unread list of payments without an order is a 500 before any refund', async () => {

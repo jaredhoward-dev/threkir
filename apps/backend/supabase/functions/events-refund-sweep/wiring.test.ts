@@ -43,7 +43,7 @@ Deno.test('the rate limit is spent only on a wrong bearer, behind the compare', 
 
 Deno.test('the sweep refunds through the shared refundOrder over the one transport', () => {
   assert(/const refunds = deps\.transport\(stripeSecretKey\);/.test(SRC));
-  assert(/transport: stripeRestRefunds,/.test(INDEX), 'index.ts must inject the tier\'s one transport');
+  assert(/transport: \(stripeSecretKey\) =>\s*stripeRestRefunds\(stripeSecretKey, stripeEnvironment\(/.test(INDEX), 'index.ts must inject the tier\'s one transport');
   assert(/from '\.\.\/events-cancel\/refund\.ts'/.test(SRC));
   // Nothing of its own: no params, no key, no endpoint, no SDK.
   for (const own of ['buildRefundParams(', 'refundIdempotencyKey(', 'idempotencyKey', 'api.stripe.com', '_shared/stripe.ts']) {

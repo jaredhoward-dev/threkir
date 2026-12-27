@@ -123,24 +123,26 @@ Deno.test('every refund in the tier goes through ONE refundOrder over ONE transp
   // Every cancel path reaches it, and so does the webhook's cancelled-occurrence arm.
   const settle = fnBody('settleOrders');
   assert(/results\.push\(await refundOrder\(refunds, service, order\)\)/.test(settle));
-  assert(/const refunds = stripeRestRefunds\(stripeSecretKey!\);/.test(settle));
+  assert(/const refunds = stripeRestRefunds\(stripeSecretKey!, ENVIRONMENT\);/.test(settle));
   assert(/await settleOrders\(planned, service, stripeSecretKey\)/.test(occurrenceBody()));
   assert(/await settleOrders\(planned, service, stripeSecretKey\)/.test(seriesBody()));
   assert(
-    /const result = await refundOrder\(stripeRestRefunds\(stripeSecretKey!\), service, order\)/
+    /const result = await refundOrder\(stripeRestRefunds\(stripeSecretKey!, ENVIRONMENT\), service, order\)/
       .test(SRC),
   );
   assert(
     /refundOrder\(refunds\.transport\(stripeSecretKey\), service, order, reason\.reason\)/
       .test(files['stripe-events-webhook/completed.ts']) &&
-      /transport: stripeRestRefunds,/.test(files['stripe-events-webhook/index.ts']),
+      /transport: \(stripeSecretKey\) => stripeRestRefunds\(stripeSecretKey, environment\),/
+        .test(files['stripe-events-webhook/index.ts']),
     'the webhook no longer refunds a cancelled occurrence through refundOrder over the one transport',
   );
   assert(
     /refundOrder\(refunds, service, order\)/.test(files['events-refund-sweep/handler.ts']) &&
       /const refunds = deps\.transport\(stripeSecretKey\);/
         .test(files['events-refund-sweep/handler.ts']) &&
-      /transport: stripeRestRefunds,/.test(files['events-refund-sweep/index.ts']),
+      /stripeRestRefunds\(stripeSecretKey, stripeEnvironment\(Deno\.env\.get\('SUPABASE_URL'\)\)\)/
+        .test(files['events-refund-sweep/index.ts']),
     'the reconciliation sweep no longer retries through refundOrder (decisions § 1839)',
   );
 });

@@ -37,6 +37,11 @@
 // inserts into `jobs`, against a file that holds `jobs` and wants `runs`.
 // `apply-pending-migrations.sh` retries a lock timeout (55P03), not a deadlock.
 //
+// (e) A foreign key to auth.users swapped beside anything else
+// (`auth_users_lock`). Dropping one takes ACCESS EXCLUSIVE on auth.users as well,
+// so nobody signs in until the file commits. The swap is allowed only as the one
+// statement of its file, added NOT VALID.
+//
 // The full pattern + worked examples live in docs/backend/migration_locks.md.
 //
 // EVERY committed migration is scanned, on every run. The shipped history is
@@ -262,6 +267,22 @@ export const GRANDFATHERED_VIOLATIONS = [
     ['20280305100000_mcp_food_corrections.sql', 'food_log', 'user_profiles'],
     ['20280410100000_connector_consent_page.sql', 'runs', 'plan_weeks'],
   ].map(([filename, constraint, table]) => ({ filename, kind: /** @type {const} */ ('two_tables_locked'), table, constraint })),
+
+  // The `auth_users_lock` half: foreign keys to auth.users swapped before the rule.
+  ...[
+    ['20260728_001_cascade_auth_users_fks.sql', 'club_posts', 'club_posts_author_id_fkey'],
+    ['20260728_001_cascade_auth_users_fks.sql', 'clubs', 'clubs_owner_id_fkey'],
+    ['20260728_001_cascade_auth_users_fks.sql', 'events', 'events_created_by_fkey'],
+    ['20260728_001_cascade_auth_users_fks.sql', 'integrations', 'integrations_user_id_fkey'],
+    ['20260728_001_cascade_auth_users_fks.sql', 'route_reviews', 'route_reviews_user_id_fkey'],
+    ['20260728_001_cascade_auth_users_fks.sql', 'routes', 'routes_user_id_fkey'],
+    ['20260728_001_cascade_auth_users_fks.sql', 'runs', 'runs_user_id_fkey'],
+    ['20260728_001_cascade_auth_users_fks.sql', 'user_profiles', 'user_profiles_id_fkey'],
+    ['20270311_001_fix_deletion_blocking_fks.sql', 'event_checkpoints', 'event_checkpoints_created_by_fkey'],
+    ['20270311_001_fix_deletion_blocking_fks.sql', 'events', 'events_host_user_id_fkey'],
+    ['20271021000003_dm_unsend_report_keep_on_delete.sql', 'direct_messages', 'direct_messages_recipient_id_fkey'],
+    ['20271021000040_reports_keep_on_reporter_delete_retention.sql', 'reports', 'reports_reporter_id_fkey'],
+  ].map(([filename, table, constraint]) => ({ filename, kind: /** @type {const} */ ('auth_users_lock'), table, constraint })),
 ];
 
 const ALTER_PREFIX =
@@ -455,7 +476,7 @@ export class UnlexableMigration extends Error {
   }
 }
 
-/** @typedef {'blocking_add' | 'same_txn_validate' | 'index_under_exclusive' | 'two_tables_locked'} ViolationKind */
+/** @typedef {'blocking_add' | 'same_txn_validate' | 'index_under_exclusive' | 'two_tables_locked' | 'auth_users_lock'} ViolationKind */
 // For `index_under_exclusive`, `constraint` holds the INDEX's name and `held`
 // the earlier statement that took ACCESS EXCLUSIVE on the same table. For
 // `two_tables_locked`, `constraint` and `held` are the first table locked and
@@ -464,6 +485,40 @@ export class UnlexableMigration extends Error {
 /** @typedef {{ filename: string, sql: string }} MigrationSource */
 /** @typedef {{ filename: string, kind: ViolationKind, table: string, constraint: string | null, statement: string, held?: string }} ConstraintViolation */
 /** @typedef {{ scanned: string[], violations: ConstraintViolation[], unmatched: Grandfathered[] }} Audit */
+
+const DROP_CONSTRAINT = /\bdrop\s+constraint\s+(?:if\s+exists\s+)?([a-z0-9_]+)/;
+const AUTH_USERS_FK = /\badd\s+constraint\s+([a-z0-9_]+)\s+foreign\s+key\b.*\breferences\s+auth\.users\b/;
+
+// The foreign keys to auth.users a file drops and adds again, unless the swap is
+// all it does. Which table a dropped constraint pointed at is not in the file, so
+// a drop that never comes back is not seen.
+/**
+ * @param {string} sql
+ * @returns {ConstraintFinding[]}
+ */
+export function authUsersLocks(sql) {
+  const statements = splitSqlStatements(sql, { blankLiterals: true })
+    .map((s) => s.replace(/\s+/g, ' ').trim().toLowerCase())
+    .filter((s) => s !== '' && !/^(?:set|comment on)\b/.test(s));
+  /** @type {Set<string>} */
+  const dropped = new Set();
+  /** @type {ConstraintFinding[]} */
+  const swaps = [];
+  for (const statement of statements) {
+    const table = alterTargetTable(statement);
+    if (table === null) continue;
+    for (const action of alterActions(statement)) {
+      const drop = DROP_CONSTRAINT.exec(action)?.[1];
+      if (drop) dropped.add(`${table} ${drop}`);
+      const constraint = AUTH_USERS_FK.exec(action)?.[1];
+      if (constraint && dropped.has(`${table} ${constraint}`)) {
+        if (statements.length === 1 && action.includes('not valid')) continue;
+        swaps.push({ kind: 'auth_users_lock', table, constraint, statement: statement.slice(0, 120) });
+      }
+    }
+  }
+  return swaps;
+}
 
 // Returns the guarded-table lock violations in one migration's SQL: the
 // single-step blocking adds, and the VALIDATEs that scan while an earlier
@@ -587,7 +642,7 @@ export function auditMigrations(migrations, allowlist = GRANDFATHERED_VIOLATIONS
     /** @type {ConstraintFinding[]} */
     let findings;
     try {
-      findings = findOnlineSafetyViolations(sql);
+      findings = [...findOnlineSafetyViolations(sql), ...authUsersLocks(sql)];
       const [first, second] = busyTablesLocked(sql);
       if (second !== undefined) {
         findings.push({ kind: 'two_tables_locked', ...second, constraint: first.table, held: first.statement });
@@ -686,6 +741,18 @@ function main() {
       );
       continue;
     }
+    if (kind === 'auth_users_lock') {
+      console.error(
+        `::error file=apps/backend/supabase/migrations/${filename}::${filename} drops and adds the ` +
+          `foreign key "${constraint}" on "${table}" to auth.users with "${statement}". Dropping it ` +
+          `takes ACCESS EXCLUSIVE on auth.users until the file commits, so nobody can sign in ` +
+          `meanwhile. Put the swap in a file of its own, as one ALTER TABLE with a lock_timeout and ` +
+          `NOT VALID, and VALIDATE it in the next. See docs/backend/migration_locks.md § Foreign ` +
+          `keys to auth.users. ` +
+          GRANDFATHER_ADVICE,
+      );
+      continue;
+    }
     const named = constraint ? `the constraint "${constraint}"` : 'an unnamed CHECK/FK';
     console.error(
       kind === 'blocking_add'
@@ -720,8 +787,8 @@ function main() {
   console.log(
     `OK: ${audit.scanned.length} migrations scanned, no guarded-table CHECK/FK added without ` +
       `NOT VALID, no VALIDATE scanning under a lock its own file already held, no index ` +
-      `built under an ACCESS EXCLUSIVE its own file already held and no file locking two busy ` +
-      `tables, beyond the ` +
+      `built under an ACCESS EXCLUSIVE its own file already held, no file locking two busy ` +
+      `tables and no foreign key to auth.users swapped beside anything else, beyond the ` +
       `${GRANDFATHERED_VIOLATIONS.length} grandfathered by name.`,
   );
 }

@@ -222,7 +222,7 @@ Extends the shipped cancel-occurrence (`event_exceptions`) + `notify_event_cance
 | `paid_without_seat` | Paid three days ago, never seated, not marked as owed back; Stripe has stopped retrying | Resend the event from the Stripe dashboard, or refund |
 | `no_outcome` | A checkout opened 14 days ago that Stripe never reported on | Look the session up; resend its last event, or settle it |
 
-A refund made in Stripe takes the entry off by itself, through `charge.refunded`. Anything else: `select settle_payment_problem(problem_id, reason, 'what was done')`.
+Look at the payment in Stripe first: one whose earlier refund came back can have been refunded since. A refund made in Stripe takes the entry off by itself, through `charge.refunded`, except a `refund_returned` whose order is gone. That one, and anything done another way: `select settle_payment_problem(problem_id, reason, 'what was done')`. **Nothing refunds a settled payment by itself again**, not the sweep, a cancel or a webhook retry, so settle only what is dealt with. If the date of a settled `paid_without_seat` is called off later, the payment is listed again as `refund_stuck` for you to return.
 
 ### Pre-deploy sign-off checklist (money flow)
 

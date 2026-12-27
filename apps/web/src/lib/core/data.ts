@@ -5765,6 +5765,8 @@ export async function cancelEventSeries(
 	return { cancelledOccurrences: typeof n === 'number' && n >= 0 ? n : 0, refunds };
 }
 
+const ORDER_ID: KeysetKey = { column: 'id', ascending: true, nullsFirst: false };
+
 /// The refunds of each occurrence of an event, for its organisers, past
 /// occurrences included. The organiser RLS policy on event_orders is what lets a
 /// non-host organiser see them.
@@ -5772,13 +5774,18 @@ export async function fetchOccurrenceRefunds(
 	eventId: string,
 	cancelledInstanceStarts: readonly string[]
 ): Promise<OccurrenceRefunds[]> {
-	const { data, error } = await supabase
-		.from('event_orders')
-		.select('instance_start, status, refund_owed_at, refund_initiated_at')
-		.eq('event_id', eventId)
-		.in('status', ['pending', 'paid', 'partially_refunded', 'refund_failed', 'refunded']);
-	if (error) throw dbError(error);
-	return occurrenceRefunds((data ?? []) as EventOrder[], cancelledInstanceStarts);
+	// An owed refund past the server's row cap would never be shown.
+	const walk = await walkKeyset([ORDER_ID], (after, limit) => {
+		let q = supabase
+			.from('event_orders')
+			.select('id, instance_start, status, refund_owed_at, refund_initiated_at')
+			.eq('event_id', eventId)
+			.in('status', ['pending', 'paid', 'partially_refunded', 'refund_failed', 'refunded']);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	if (!walk.complete) throw dbError(walk.error ?? new Error('occurrence refunds walk ended short'));
+	return occurrenceRefunds(walk.rows as EventOrder[], cancelledInstanceStarts);
 }
 
 export async function reinstateEventInstance(

@@ -13,11 +13,14 @@
 --   4. A host can erase their account. event_orders.host_user_id cascaded, so
 --      the erasure deleted the buyers' orders, which took the order off a paid
 --      seat, which enforce_paid_order_for_priced_event refuses: nobody who had
---      sold a place at another person's club could be erased. It is now SET
---      NULL, as events.host_user_id is, and the buyers keep order and seat.
---   5. An order deleted while its money is owed back, or before its date has
---      happened, leaves a row in unmatched_payments. That is what an erased
---      club owner's events do to the people who paid for them.
+--      sold a place at another person's club could be erased. 20280629150200
+--      makes it SET NULL, as events.host_user_id is; the guard on order writes
+--      lets that through here.
+--   5. An order deleted while its money is owed back, before its date has
+--      happened, or paid and never seated, leaves a row in unmatched_payments.
+--      That is what an erased club owner's events do to the people who paid for
+--      them. A refunded one leaves a `refunded` row for 180 days, because the
+--      bank can still send the refund back.
 --   6. guard_paid_event_delete counts orders as fundraiser_took_money counts
 --      donations (§ 3407): a late payment can still make a given-up one `paid`.
 --   7. my_returned_payment(): what the event page tells the buyer, and one
@@ -25,10 +28,11 @@
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
 -- Two nullable ADD COLUMNs on event_orders: catalogue only. The CHECK on
--- unseated_reason scans event_orders once, a small table with no live payment in
--- it; replacing its host foreign key scans it once more. notifications is a
--- high-volume table, so its widened CHECK is NOT VALID
--- here and validated alone in 20280629150100. The rest is new objects.
+-- unseated_reason and the seated_at backfill scan event_orders once each, a small
+-- table with no live payment in it. notifications is a high-volume table, so its
+-- widened CHECK is NOT VALID here and validated alone in 20280629150100. The host
+-- foreign key locks auth.users, so it is in a file of its own (20280629150200).
+-- The rest is new objects.
 
 set local lock_timeout = '5s';
 
@@ -63,7 +67,7 @@ create table public.payment_problem_settlements (
   reason     text not null check (length(reason) <= 40),
   note       text not null check (length(btrim(note)) between 1 and 1000),
   settled_at timestamptz not null default now(),
-  primary key (problem_id, reason)
+  primary key (problem_id, reason, settled_at)
 );
 
 comment on table public.payment_problem_settlements is
@@ -87,6 +91,14 @@ comment on column public.event_orders.unseated_reason is
 comment on column public.event_orders.seated_at is
   'When the webhook wrote the seat. The seat row can be deleted by the buyer; '
   'this stays (decisions § 3422).';
+
+-- A NULL means the payment never bought a place, so the ones that did say so.
+update public.event_orders o
+   set seated_at = coalesce(o.paid_at, o.created_at)
+ where o.status in ('paid', 'partially_refunded')
+   and exists (
+     select 1 from public.event_attendees a
+      where a.order_id = o.id and a.status <> 'waitlisted');
 
 -- ─────────────── 3. the list, its alert, and settling an entry ───────────────
 
@@ -169,7 +181,9 @@ as $$
     from found f
    where not exists (
      select 1 from public.payment_problem_settlements s
-      where s.problem_id = f.id and s.reason = f.reason)
+      where s.problem_id = f.id and s.reason = f.reason
+        -- A bank can send back the next refund too, and that one is not settled.
+        and (f.reason <> 'refund_returned' or s.settled_at >= f.since))
    order by f.since
 $$;
 
@@ -241,6 +255,46 @@ select cron.schedule(
   $$select private.raise_when_alerting('payment-problems-alert', s, (s ->> 'alerting')::boolean) from public.payment_problems_summary() s$$
 );
 
+-- A person who settled a debt may have paid it another way, so nothing refunds it
+-- by itself again. Only `no_outcome` says nothing about money that came later.
+create function private.payment_settled_by_hand(p_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.payment_problem_settlements s
+     where s.problem_id = p_id and s.reason <> 'no_outcome')
+$$;
+
+revoke execute on function private.payment_settled_by_hand(uuid) from public, anon, authenticated;
+grant execute on function private.payment_settled_by_hand(uuid) to service_role;
+
+-- Body from 20280628100000 minus the ones settled by hand.
+create or replace function public.event_orders_owed_refund(p_limit integer)
+returns table (id uuid, status text, stripe_payment_intent_id text)
+language sql
+volatile
+set search_path = public
+as $$
+  select o.id, o.status, o.stripe_payment_intent_id
+  from public.event_orders o
+  where o.status in ('paid', 'partially_refunded')
+    and (o.refund_initiated_at is null
+         or o.refund_initiated_at < now() - interval '1 day')
+    and (o.refund_owed_at is not null
+         or exists (
+           select 1 from public.event_exceptions x
+           where x.event_id = o.event_id
+             and x.instance_start = o.instance_start
+         ))
+    and not private.payment_settled_by_hand(o.id)
+  order by random()
+  limit greatest(least(coalesce(p_limit, 0), 100), 0)
+$$;
+
 -- What events-refund-sweep refunds besides event_orders_owed_refund.
 create function public.unmatched_refunds_due(p_limit integer)
 returns table (record_id uuid, stripe_payment_intent_id text)
@@ -252,6 +306,7 @@ as $$
   select coalesce(u.record_id, u.id), u.stripe_payment_intent_id
     from public.unmatched_payments u
    where u.state = 'refund_due'
+     and not private.payment_settled_by_hand(u.id)
    order by random()
    limit greatest(least(coalesce(p_limit, 0), 100), 0)
 $$;
@@ -304,17 +359,6 @@ $$;
 
 -- ─────────────── 4. erasing an account ───────────────
 
-alter table public.event_orders alter column host_user_id drop not null;
-alter table public.event_orders drop constraint event_orders_host_user_id_fkey;
-alter table public.event_orders
-  add constraint event_orders_host_user_id_fkey
-  foreign key (host_user_id) references auth.users (id) on delete set null not valid;
-alter table public.event_orders validate constraint event_orders_host_user_id_fkey;
-
-comment on column public.event_orders.host_user_id is
-  'Who the ticket was sold for. NULL once that account is erased: the order is '
-  'the buyer''s record too (decisions § 3422).';
-
 -- Body from 20280628100000 plus the erasure of the host, whose foreign key takes
 -- the id off in GoTrue's own session.
 create or replace function public.lock_event_order_status()
@@ -366,9 +410,13 @@ end;
 $$;
 
 -- An order goes only with its event or its buyer. Money already owed back stays
--- owed either way. A place on a date that has not happened is owed back when the
--- event is what went; a buyer who erases their own account is not refunded by
--- that, as leaving the event is not.
+-- owed either way, and so does a payment that never bought its place. A place on
+-- a date that has not happened is owed back when the event is what went; a buyer
+-- who erases their own account is not refunded by that, as leaving the event is
+-- not. A refund already made is remembered, so one the bank sends back has
+-- something to reopen.
+--
+-- The new row takes the id of the old one, so a settlement goes with the debt.
 create function private.keep_owed_payment()
 returns trigger
 language plpgsql
@@ -377,34 +425,51 @@ set search_path = ''
 as $$
 declare
   v_buyer_stays boolean;
+  v_owed_before boolean;
+  v_state text;
 begin
   if old.stripe_payment_intent_id is null then
     return old;
   end if;
-  if tg_table_name = 'donations' then
-    if old.status = 'refund_failed' then
-      insert into public.unmatched_payments
-        (stripe_payment_intent_id, reason, state, record_id, amount_cents, currency)
-      values (old.stripe_payment_intent_id, 'record_deleted', 'refund_failed', old.id, old.amount_cents, old.currency)
-      on conflict (stripe_payment_intent_id) do nothing;
+  if old.status in ('refunded', 'refund_failed') then
+    v_state := old.status;
+  elsif old.status in ('paid', 'partially_refunded') and exists (
+    -- The failure was delivered before the refund it belongs to.
+    select 1 from public.payment_refunds r
+     where old.id in (r.event_order_id, r.donation_id)
+       and r.status in ('failed', 'canceled') and r.amount_cents >= old.amount_cents) then
+    v_state := 'refund_failed';
+  elsif tg_table_name = 'event_orders' and old.status in ('paid', 'partially_refunded') then
+    v_buyer_stays := exists (select 1 from auth.users u where u.id = old.buyer_user_id);
+    v_owed_before := old.refund_owed_at is not null or old.refund_initiated_at is not null
+      or exists (
+        select 1 from public.event_exceptions x
+         where x.event_id = old.event_id and x.instance_start = old.instance_start);
+    if v_owed_before
+       or (v_buyer_stays and old.instance_start > now())
+       or (old.seated_at is null
+           and not private.payment_settled_by_hand(old.id)
+           and not exists (
+             select 1 from public.event_attendees a
+              where a.order_id = old.id and a.status <> 'waitlisted')) then
+      v_state := 'refund_due';
     end if;
+  end if;
+  if v_state is null
+     or (v_state = 'refunded' and old.refunded_at < now() - interval '180 days') then
     return old;
   end if;
 
-  v_buyer_stays := exists (select 1 from auth.users u where u.id = old.buyer_user_id);
-  if old.status = 'refund_failed'
-     or (old.status in ('paid', 'partially_refunded')
-         and (old.refund_owed_at is not null
-              or old.refund_initiated_at is not null
-              or (v_buyer_stays and old.instance_start > now()))) then
-    insert into public.unmatched_payments
-      (stripe_payment_intent_id, reason, state, record_id, amount_cents, currency)
-    values (old.stripe_payment_intent_id, 'record_deleted',
-            case when old.status = 'refund_failed' then 'refund_failed' else 'refund_due' end,
-            old.id, old.amount_cents, old.currency)
-    on conflict (stripe_payment_intent_id) do nothing;
-    if found and v_buyer_stays and old.status <> 'refund_failed'
-       and old.unseated_reason is null then
+  insert into public.unmatched_payments
+    (id, stripe_payment_intent_id, reason, state, record_id, amount_cents, currency, state_changed_at)
+  values (old.id, old.stripe_payment_intent_id, 'record_deleted', v_state, old.id,
+          old.amount_cents, old.currency,
+          case when v_state = 'refund_due' then now() else coalesce(old.refunded_at, old.created_at) end)
+  on conflict (stripe_payment_intent_id) do nothing;
+
+  -- Somebody whose date was called off, or who cancelled, knows already.
+  if found and v_state = 'refund_due' then
+    if v_buyer_stays and not v_owed_before and old.unseated_reason is null then
       insert into public.notifications (user_id, kind) values (old.buyer_user_id, 'payment_returned');
     end if;
   end if;
@@ -421,6 +486,35 @@ create trigger event_orders_keep_owed_payment
 create trigger donations_keep_owed_payment
   before delete on public.donations
   for each row execute function private.keep_owed_payment();
+
+create function public.purge_refunded_unmatched_payments()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_count integer;
+begin
+  delete from public.unmatched_payments
+   where state = 'refunded' and state_changed_at < now() - interval '180 days';
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+revoke execute on function public.purge_refunded_unmatched_payments() from public, anon, authenticated;
+grant execute on function public.purge_refunded_unmatched_payments() to service_role;
+
+comment on function public.purge_refunded_unmatched_payments() is
+  'Forget refunded payments without an order after 180 days, when no bank can '
+  'send the refund back any more (decisions § 3422). Daily, service-role only.';
+
+select cron.schedule(
+  'purge-refunded-unmatched-payments',
+  '33 5 * * *',
+  $$select public.purge_refunded_unmatched_payments()$$
+);
 
 -- Body from 20280628110000 with the orders counted as the donations are.
 create or replace function public.guard_paid_event_delete()
