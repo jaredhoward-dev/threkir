@@ -339,7 +339,6 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// answer is the departed account's.
   @protected
   Future<void> takeAnswer(Future<void> Function() change) async {
-    requireInitialised('replaceFromServer');
     final before = _wipes;
     await _serialised(() async {
       if (before == _wipes) await change();

@@ -234,8 +234,10 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
   Future<void> replaceFromServer(
     List<({Map<String, dynamic> recipe, List<StoredRecipeIngredient> ingredients})>
         serverRecipes,
-  ) =>
-      takeAnswer(() => _takeRecipes(serverRecipes));
+  ) async {
+    requireInitialised('replaceFromServer');
+    await takeAnswer(() => _takeRecipes(serverRecipes));
+  }
 
   Future<void> _takeRecipes(
     List<({Map<String, dynamic> recipe, List<StoredRecipeIngredient> ingredients})>

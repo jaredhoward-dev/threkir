@@ -193,8 +193,10 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
   /// fetch. Pending-* rows are preserved as-is — only rows in `synced`
   /// state are overwritten so an offline edit isn't clobbered by the
   /// server's older copy.
-  Future<void> replaceFromServer(List<Map<String, dynamic>> serverRows) =>
-      takeAnswer(() => _takeRows(serverRows));
+  Future<void> replaceFromServer(List<Map<String, dynamic>> serverRows) async {
+    requireInitialised('replaceFromServer');
+    await takeAnswer(() => _takeRows(serverRows));
+  }
 
   Future<void> _takeRows(List<Map<String, dynamic>> serverRows) async {
     final preserved = <String, StoredGear>{};

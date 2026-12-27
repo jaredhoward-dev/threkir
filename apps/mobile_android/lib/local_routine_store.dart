@@ -615,8 +615,10 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     List<({Map<String, dynamic> routine, List<StoredRoutineExercise> exercises})>
         serverRoutines, {
     int? fetchLimit,
-  }) =>
-      takeAnswer(() => _takePage(serverRoutines, fetchLimit));
+  }) async {
+    requireInitialised('replaceFromServer');
+    await takeAnswer(() => _takePage(serverRoutines, fetchLimit));
+  }
 
   Future<void> _takePage(
     List<({Map<String, dynamic> routine, List<StoredRoutineExercise> exercises})>

@@ -222,8 +222,10 @@ class LocalCrossingsStore extends OfflineSyncStore<StoredCrossing> {
     List<Map<String, dynamic>> serverRows, {
     String? eventId,
     DateTime? instanceStart,
-  }) =>
-      takeAnswer(() => _takeRows(serverRows, eventId, instanceStart));
+  }) async {
+    requireInitialised('replaceFromServer');
+    await takeAnswer(() => _takeRows(serverRows, eventId, instanceStart));
+  }
 
   Future<void> _takeRows(
     List<Map<String, dynamic>> serverRows,

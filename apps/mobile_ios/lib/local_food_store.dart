@@ -401,9 +401,11 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     DateTime? windowStart,
     DateTime? windowEnd,
     int? fetchLimit,
-  }) =>
-      takeAnswer(
-          () => _takeRows(serverRows, windowStart, windowEnd, fetchLimit));
+  }) async {
+    requireInitialised('replaceFromServer');
+    await takeAnswer(
+        () => _takeRows(serverRows, windowStart, windowEnd, fetchLimit));
+  }
 
   Future<void> _takeRows(
     List<Map<String, dynamic>> serverRows,

@@ -232,8 +232,10 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
   Future<void> replaceFromServer(
     List<({Map<String, dynamic> template, List<StoredMealTemplateItem> items})>
         serverTemplates,
-  ) =>
-      takeAnswer(() => _takeTemplates(serverTemplates));
+  ) async {
+    requireInitialised('replaceFromServer');
+    await takeAnswer(() => _takeTemplates(serverTemplates));
+  }
 
   Future<void> _takeTemplates(
     List<({Map<String, dynamic> template, List<StoredMealTemplateItem> items})>
