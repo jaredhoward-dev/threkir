@@ -1139,6 +1139,7 @@
   "routesLoadMoreFailed": "Impossible de charger plus d'itinéraires",
   "routesStarUpdateFailed": "Impossible de mettre à jour le favori : {error}",
   "routesImportFailedLocalOnly": "Échec de l'import : choisissez le fichier dans le stockage local, pas dans un sélecteur de documents uniquement cloud.",
+  "routesImportNotSaved": "{count, plural, =1{1 itinéraire n'a pas pu être enregistré} other{{count} itinéraires n'ont pas pu être enregistrés}}",
   "routesImported": "{count, plural, =1{{markers, plural, =0{« {name} » importé} one{« {name} » importé avec {markers} repère de parcours} other{« {name} » importé avec {markers} repères de parcours}}} other{{count} itinéraires importés}}",
   "routesImportFailed": "Échec de l'import : {error}",
   "routesImportSharedFailed": "Impossible d'importer ce fichier : ce n'est pas un itinéraire valide.",

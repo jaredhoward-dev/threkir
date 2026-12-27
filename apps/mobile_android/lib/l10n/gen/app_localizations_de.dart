@@ -4504,6 +4504,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Import fehlgeschlagen: Wähle die Datei aus dem lokalen Speicher, nicht aus einem reinen Cloud-Dokumentenauswähler.';
 
   @override
+  String routesImportNotSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Routen konnten nicht gespeichert werden',
+      one: '1 Route konnte nicht gespeichert werden',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
       markers,

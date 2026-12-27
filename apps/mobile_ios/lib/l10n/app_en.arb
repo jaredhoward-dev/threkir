@@ -5687,6 +5687,15 @@
   "@routesImportFailedLocalOnly": {
     "description": "Banner shown when an imported route file resolves to an unreadable cloud-only content URI"
   },
+  "routesImportNotSaved": "{count, plural, =1{1 route could not be saved} other{{count} routes could not be saved}}",
+  "@routesImportNotSaved": {
+    "description": "Banner line after importing route files: how many routes were read but could not be saved on the phone, for example because it is full. Shown under routesImported when others were saved, or alone when none was.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "routesImported": "{count, plural, =1{{markers, plural, =0{Imported \"{name}\"} one{Imported \"{name}\" with {markers} course marker} other{Imported \"{name}\" with {markers} course markers}}} other{Imported {count} routes}}",
   "@routesImported": {
     "description": "Banner after importing a route file. One route is named, with how many course markers (aid stations, cut-offs and so on) the file carried; several give a count.",

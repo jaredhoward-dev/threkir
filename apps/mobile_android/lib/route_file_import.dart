@@ -58,15 +58,20 @@ Future<List<cm.Route>> pickAndImportRouteFile(
       }
       return const [];
     }
-    await saveImportedRoutes(routeStore, usable);
+    final (:saved, :error) = await saveImportedRoutes(routeStore, usable);
+    if (saved.isEmpty) throw error!;
     if (context.mounted) {
       final l10n = AppLocalizations.of(context);
+      final notSaved = usable.length - saved.length;
       showTopBanner(
           context,
-          l10n.routesImported(usable.length, importedMarkerCount(usable),
-              usable.first.route.name));
+          [
+            l10n.routesImported(saved.length, importedMarkerCount(saved),
+                saved.first.route.name),
+            if (notSaved > 0) l10n.routesImportNotSaved(notSaved),
+          ].join('\n'));
     }
-    return [for (final i in usable) i.route];
+    return [for (final i in saved) i.route];
   } catch (e) {
     debugPrint('routes import failed: $e');
     if (context.mounted) {

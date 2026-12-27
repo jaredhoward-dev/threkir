@@ -1139,6 +1139,7 @@
   "routesLoadMoreFailed": "Weitere Routen konnten nicht geladen werden",
   "routesStarUpdateFailed": "Stern konnte nicht aktualisiert werden: {error}",
   "routesImportFailedLocalOnly": "Import fehlgeschlagen: Wähle die Datei aus dem lokalen Speicher, nicht aus einem reinen Cloud-Dokumentenauswähler.",
+  "routesImportNotSaved": "{count, plural, =1{1 Route konnte nicht gespeichert werden} other{{count} Routen konnten nicht gespeichert werden}}",
   "routesImported": "{count, plural, =1{{markers, plural, =0{„{name}“ importiert} one{„{name}“ mit {markers} Streckenmarker importiert} other{„{name}“ mit {markers} Streckenmarkern importiert}}} other{{count} Routen importiert}}",
   "routesImportFailed": "Import fehlgeschlagen: {error}",
   "routesImportSharedFailed": "Datei konnte nicht importiert werden – keine gültige Route.",
