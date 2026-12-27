@@ -64,6 +64,10 @@ class _RsvpFailSocial extends SocialService {
   /// The screen gates on the viewer id, so a fake must declare who is
   /// looking rather than falling through to a real Supabase read.
   @override
+  Future<FundraiserView?> fetchFundraiserForEvent(String eventId) async =>
+      null;
+
+  @override
   String? get currentUserId => 'u-viewer';
   @override
   Future<ClubView?> fetchClubBySlug(String slug) async => null;
@@ -127,6 +131,10 @@ class _RsvpFailSocial extends SocialService {
 class _EventSocial extends SocialService {
   /// The screen gates on the viewer id, so a fake must declare who is
   /// looking rather than falling through to a real Supabase read.
+  @override
+  Future<FundraiserView?> fetchFundraiserForEvent(String eventId) async =>
+      null;
+
   @override
   String? get currentUserId => 'u-viewer';
 

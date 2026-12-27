@@ -2978,7 +2978,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runWorkoutPacesUnread =>
-      'Não foi possível carregar os ritmos do seu plano, por isso algumas etapas usam um ritmo padrão.';
+      'Não foi possível carregar os ritmos do seu plano, por isso algumas etapas usam um ritmo predefinido.';
 
   @override
   String runWorkoutLoaded(int count) {
