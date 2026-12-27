@@ -826,7 +826,7 @@ test('the live event page keeps its map card to the map and the stack, and fills
 	assert.doesNotMatch(card[0], /<(button|a|p|span|section|aside)\b/, 'the map card holds the map and the round stack alone (rule 3)');
 	assert.equal(markup.match(/btn-primary/g)?.length, 1, 'one filled button: Load map, which is on the page only before the map is (rule 6)');
 	assert.match(markup, /class="btn btn-primary" onclick=\{handsFocusToMap\(loadMapNow, /);
-	assert.equal(markup.match(/<button\b/g)?.length, 4, 'the page has a Retry for the page, one for its results and one for the reads that failed beside them (decisions § 3441), Load map, and no actions of its own; a new action goes in an ActionMenu in the hero (rule 5)');
+	assert.equal(markup.match(/<button\b/g)?.length, 5, 'the page has a Retry for the page, one for its results, one for the reads that failed beside them (decisions § 3441), one for when it has stopped checking a finished race (§ 3459), Load map, and no actions of its own; a new action goes in an ActionMenu in the hero (rule 5)');
 	assert.doesNotMatch(markup, /<a\b[^>]*class="btn/, 'a link drawn as a button is a page action; it goes in an ActionMenu in the hero (rule 5)');
 });
 

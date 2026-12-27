@@ -8319,7 +8319,7 @@ export async function fetchPlanReviewCoach(
 	planId: string,
 ): Promise<{ coachId: string; name: string | null } | null> {
 	const userId = auth.user?.id;
-	if (!userId) throw new Error('fetchPlanReviewCoach needs a signed-in athlete');
+	if (!userId) throw new Error('Not signed in');
 	const { data: plan, error } = await supabase
 		.from('training_plans')
 		.select('assigned_by_coach_id')

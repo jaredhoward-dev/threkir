@@ -21,6 +21,7 @@
 		type LiftFeedEntry,
 		type BadgeAwardFeedEntry,
 	} from '#lib/core/data.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 
 	import { formatDistance, formatPace, formatWeight, getUnit } from '#lib/format/units.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -170,7 +171,7 @@
 				.from('user_follows')
 				.select('followee_id', { count: 'exact', head: true })
 				.eq('follower_id', viewerId);
-			if (error) throw error;
+			if (error) throw dbError(error);
 			followingCount = count ?? 0;
 			followingFailed = false;
 		} catch (e) {
@@ -191,7 +192,8 @@
 			const read = await fetchEngagementSummaries(unread);
 			// What the reader has pressed since the read went out stands.
 			engagement = new Map([...read, ...engagement]);
-			engagementFailed = false;
+			// An older read answers for its own cards, not for a newer read that failed.
+			if (runIds(entries).every((id) => engagement.has(id))) engagementFailed = false;
 		} catch (e) {
 			console.error('[feed] engagement read failed', e);
 			engagementFailed = true;

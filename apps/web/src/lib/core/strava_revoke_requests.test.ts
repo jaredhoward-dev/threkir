@@ -67,6 +67,7 @@ before(async () => {
 						if (path === './data.ts') return { path: resolve(HERE, 'data.ts') };
 						if (/(^|\/)schema(\.ts)?$/.test(path)) return { path: resolve(HERE, 'schema.ts') };
 						if (/(^|\/)strava_disconnect(\.ts)?$/.test(path)) return { path: resolve(HERE, '../integrations/strava_disconnect.ts') };
+						if (/(^|\/)race_session_ask(\.ts)?$/.test(path)) return { path: resolve(HERE, '../races/race_session_ask.ts') };
 						if (/(^|\/)supabase(\.ts)?$/.test(path)) return { path: 'supabase', namespace: 'given' };
 						if (/(^|\/)auth\.svelte(\.ts)?$/.test(path)) return { path: 'auth', namespace: 'given' };
 						return { path: 'empty', namespace: 'empty' };

@@ -4,6 +4,7 @@
 	// `clubs` stays null until an answer: null is "not known", [] is "none".
 	import { untrack } from 'svelte';
 	import { fetchMyClubsWithError } from '#lib/core/data.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { ClubWithMeta } from '#lib/types.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
@@ -35,7 +36,7 @@
 		failed = false;
 		try {
 			const answer = await fetchMyClubsWithError();
-			if (answer.error) throw answer.error;
+			if (answer.error) throw dbError(answer.error);
 			clubs = answer.clubs;
 		} catch (e) {
 			console.error('my clubs read failed', e);

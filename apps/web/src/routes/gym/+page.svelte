@@ -17,6 +17,7 @@
 		type GymWorkout,
 		type GymWorkoutSummary,
 	} from '#lib/core/data.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import {
 		draftLoggedCount,
 		draftRoutineId,
@@ -131,7 +132,7 @@
 		if (!draft || !routineId) return null;
 		if (draftSteps(draft.metadata)) return { draft, routineId, title: draft.title ?? '' };
 		const read = await fetchGymRoutinesWithError();
-		if (read.error) throw read.error;
+		if (read.error) throw dbError(read.error);
 		const routine = read.routines.find((r) => r.id === routineId);
 		if (!routine) return null;
 		return { draft, routineId, title: routine.title };

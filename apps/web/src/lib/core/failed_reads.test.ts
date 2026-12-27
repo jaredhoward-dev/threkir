@@ -443,7 +443,7 @@ test('no reader hands a failed list of clubs or gym routines back as an empty on
 test('clubs that could not be read stay unknown, and the page says so with Retry', () => {
 	const part = read(CLUBS_READ);
 	const fn = fnOf(part, 'read');
-	assert.match(fn, /if \(answer\.error\) throw answer\.error;\s*clubs = answer\.clubs;/);
+	assert.match(fn, /if \(answer\.error\) throw dbError\(answer\.error\);\s*clubs = answer\.clubs;/);
 	assert.equal(fn.split('clubs = ').length - 1, 1, 'a failure must not write a list');
 	assert.match(fn, /catch \(e\) \{[^}]*failed = true;/);
 	assert.match(part, /\{#if wanted && failed\}\s*<div[^>]*role="alert"[\s\S]*?handsFocus\(read,/);
@@ -504,7 +504,7 @@ test('a plan edit is not offered as a plain Apply while its coach is unknown', (
 
 test('an unfinished session whose routine could not be read is told, not dropped', () => {
 	const page = read('routes/gym/+page.svelte');
-	assert.match(fnOf(page, 'findResumable'), /if \(read\.error\) throw read\.error;/);
+	assert.match(fnOf(page, 'findResumable'), /if \(read\.error\) throw dbError\(read\.error\);/);
 	assert.match(fnOf(page, 'loadResumable'), /catch \(e\) \{[^}]*resumable = null;\s*resumeUnread = true;/);
 	assert.match(page, /\{#if resumeUnread\}[\s\S]*?handsFocus\(loadResumable,/);
 });
@@ -548,6 +548,7 @@ test('a feed whose kudos could not be read claims neither 0 nor "not given"', ()
 	assert.match(feed, /<span>\{eng \? eng\.kudos_count : '—'\}<\/span>/);
 	assert.match(feed, /<span>\{eng \? eng\.comment_count : '—'\}<\/span>/);
 	assert.match(feed, /\{#if engagementUnread\}[\s\S]{0,300}handsFocus\(readEngagement,/);
+	assert.match(fnOf(feed, 'readEngagement'), /if \(runIds\(entries\)\.every\(\(id\) => engagement\.has\(id\)\)\) engagementFailed = false;/);
 
 	const press = fnOf(feed, 'toggleKudos');
 	const kept = press.indexOf('if (!shown && current.viewer_has_kudos)');
@@ -556,7 +557,7 @@ test('a feed whose kudos could not be read claims neither 0 nor "not given"', ()
 
 test('a feed that could not count follows does not say it follows nobody', () => {
 	const feed = read('lib/components/SocialFeed.svelte');
-	assert.match(fnOf(feed, 'refreshFollowingCount'), /if \(error\) throw error;\s*followingCount = count \?\? 0;/);
+	assert.match(fnOf(feed, 'refreshFollowingCount'), /if \(error\) throw dbError\(error\);\s*followingCount = count \?\? 0;/);
 	assert.match(feed, /\{#if followingCount === 0\}\s*<div class="feed-empty">/);
 	before(feed, '{:else if followingCount === null}', "m('socialFeed.noActivityTitle')");
 });
