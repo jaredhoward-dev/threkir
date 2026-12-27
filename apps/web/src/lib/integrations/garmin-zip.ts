@@ -38,10 +38,10 @@ import { loadSettings, effective, updateUniversal } from '../settings/settings';
 import {
 	compositeKey,
 	collectRunIdentities,
-	isCrossProviderDuplicate,
+	isStoredCopy,
 	isImportDuplicate,
 	RUN_DEDUPE_ORDER,
-	type RunIdentity,
+	type ImportedEffort,
 } from './garmin_dedupe';
 import { walkKeyset } from '../core/keyset_page';
 import {
@@ -125,6 +125,17 @@ async function fillMap(
 	if (id === undefined) return;
 	// The bundle can hold the activity twice; one try is enough for one report.
 	for (const [key, run] of mapless) if (run === id) mapless.delete(key);
+	await attachMap(id, track, bests, entry, maps);
+}
+
+async function attachMap(
+	id: string,
+	track: TrackPoint[],
+	bests: () => ReturnType<typeof computeEmbeddedBests>,
+	entry: { name: string; startedAt: string },
+	maps: MapReport,
+): Promise<void> {
+	if (track.length < 2) return;
 	try {
 		if (await attachRunTrack(id, { track, embedded_bests: bests() })) maps.filledMaps++;
 	} catch (err) {
@@ -220,7 +231,7 @@ export async function importGarminBundle(
 	const existingIdentities = await collectRunIdentities(async (after, limit) => {
 		let q = supabase
 			.from(TABLES.runs)
-			.select('id, started_at, distance_m')
+			.select('id, started_at, distance_m, duration_s, source')
 			.eq('user_id', uid);
 		if (after) q = q.or(after);
 		for (const k of RUN_DEDUPE_ORDER) {
@@ -391,7 +402,7 @@ async function importFitFile(
 	displayName: string,
 	seenIds: Set<string>,
 	seenComposite: Set<string>,
-	existingIdentities: RunIdentity[],
+	existingIdentities: ImportedEffort[],
 	collector: ImportCollector,
 ): Promise<Disposition> {
 	// A parse error propagates so the caller's single catch can record WHY
@@ -431,8 +442,8 @@ async function importFitFile(
 	const startMs = Date.parse(parsed.startedAt);
 	if (
 		Number.isFinite(startMs) &&
-		isCrossProviderDuplicate(
-			{ startedAtMs: startMs, distanceM: parsed.distance_m },
+		isStoredCopy(
+			{ startedAtMs: startMs, distanceM: parsed.distance_m, durationS: parsed.duration_s, source: 'garmin' },
 			existingIdentities,
 		)
 	) {
@@ -481,14 +492,17 @@ async function importFitFile(
 		// index. metadata.garmin_id alone never engaged that guard. (#18)
 		external_id: garminExternalId(parsed.garmin_file_id),
 	});
-	if (saved === 'already_here') return 'skipped';
+	if (saved && 'alreadyHere' in saved) {
+		await attachMap(saved.alreadyHere, parsed.track, bests, entry, collector.maps);
+		return 'skipped';
+	}
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	noteMap(saved, parsed.track, entry, collector);
 
 	if (parsed.garmin_file_id) seenIds.add(parsed.garmin_file_id);
 	seenComposite.add(composite);
 	if (Number.isFinite(startMs)) {
-		existingIdentities.push({ startedAtMs: startMs, distanceM: parsed.distance_m });
+		existingIdentities.push({ startedAtMs: startMs, distanceM: parsed.distance_m, durationS: parsed.duration_s, source: 'garmin' });
 	}
 	return saved ? 'imported' : 'trashed';
 }
@@ -500,7 +514,7 @@ async function importFitFile(
 async function importRouteFile(
 	file: File,
 	seenComposite: Set<string>,
-	existingIdentities: RunIdentity[],
+	existingIdentities: ImportedEffort[],
 	collector: ImportCollector,
 ): Promise<Disposition> {
 	const activity = await parseActivityFile(file);
@@ -550,6 +564,7 @@ async function importRouteFile(
 			[routeDistanceM, r.distance_m],
 			seenComposite,
 			existingIdentities,
+			{ durationS, source: 'garmin' },
 		)
 	) {
 		await fillMap(
@@ -588,13 +603,16 @@ async function importRouteFile(
 		track: waypoints.length > 0 ? waypoints : undefined,
 		title: r.name || null,
 	});
-	if (saved === 'already_here') return 'skipped';
+	if (saved && 'alreadyHere' in saved) {
+		await attachMap(saved.alreadyHere, waypoints, bests, entry, collector.maps);
+		return 'skipped';
+	}
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	noteMap(saved, waypoints, entry, collector);
 
 	seenComposite.add(composite);
 	if (Number.isFinite(startMs)) {
-		existingIdentities.push({ startedAtMs: startMs, distanceM });
+		existingIdentities.push({ startedAtMs: startMs, distanceM, durationS, source: 'garmin' });
 	}
 	return saved ? 'imported' : 'trashed';
 }
@@ -607,7 +625,7 @@ async function importIndoorTcx(
 	summary: TcxIndoorSummary,
 	hrSeries: { bpm: number; ts?: string }[],
 	seenComposite: Set<string>,
-	existingIdentities: RunIdentity[],
+	existingIdentities: ImportedEffort[],
 	collector: ImportCollector,
 ): Promise<Disposition> {
 	if (summary.sport === 'Biking') return 'skipped';
@@ -616,7 +634,7 @@ async function importIndoorTcx(
 	if (summary.durationS <= 0 && summary.distanceM <= 0) throw new Error('TCX activity has no time or distance');
 	const startedAt = new Date(startMs).toISOString();
 	const distanceM = Math.max(0, Math.round(summary.distanceM));
-	if (isImportDuplicate(startedAt, [summary.distanceM], seenComposite, existingIdentities)) {
+	if (isImportDuplicate(startedAt, [summary.distanceM], seenComposite, existingIdentities, { durationS: summary.durationS, source: 'garmin' })) {
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -646,9 +664,9 @@ async function importIndoorTcx(
 		hrSeries: hrSeries.length > 0 ? hrSeries : undefined,
 		title: null,
 	});
-	if (saved === 'already_here') return 'skipped';
+	if (saved && 'alreadyHere' in saved) return 'skipped';
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	seenComposite.add(compositeKey(startedAt, summary.distanceM));
-	existingIdentities.push({ startedAtMs: startMs, distanceM });
+	existingIdentities.push({ startedAtMs: startMs, distanceM, durationS: summary.durationS, source: 'garmin' });
 	return saved ? 'imported' : 'trashed';
 }

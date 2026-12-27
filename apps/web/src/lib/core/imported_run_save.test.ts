@@ -32,7 +32,7 @@ function server(...answers: Array<{ data?: ReturnType<typeof near>[]; code?: str
 
 test('a run Strava delivered since the importer read its list is already here', async () => {
 	const s = server({ data: [near('warm-up', { distance_m: 900 }), near('strava')] });
-	assert.equal(await saveImportedRow(RUN, NEAR_RUN_RULE, s.ask), 'already_here');
+	assert.deepEqual(await saveImportedRow(RUN, NEAR_RUN_RULE, s.ask), { alreadyHere: 'strava' });
 	assert.equal(s.asked.length, 1);
 });
 
@@ -48,12 +48,12 @@ test('a repeat from the same source that ended before this one began is kept', a
 	const s = server({ data: [first] }, { data: [saved] });
 	assert.equal(await saveImportedRow(lap, NEAR_RUN_RULE, s.ask), 'new');
 	const underWay = server({ data: [{ ...first, started_at: '2026-05-11T09:59:00Z' }] });
-	assert.equal(await saveImportedRow(lap, NEAR_RUN_RULE, underWay.ask), 'already_here');
+	assert.deepEqual(await saveImportedRow(lap, NEAR_RUN_RULE, underWay.ask), { alreadyHere: 'lap' });
 });
 
 test('one held under its external id, one kept nowhere and an older database are told apart', async () => {
 	const held = server({ data: [{ ...near('there', { distance_m: 1 }), outcome: 'held' }] });
-	assert.equal(await saveImportedRow(RUN, NEAR_RUN_RULE, held.ask), 'already_here');
+	assert.deepEqual(await saveImportedRow(RUN, NEAR_RUN_RULE, held.ask), { alreadyHere: 'there' });
 	assert.equal(await saveImportedRow(RUN, NEAR_RUN_RULE, server({ data: [] }).ask), null);
 	assert.equal(await saveImportedRow(RUN, NEAR_RUN_RULE, server({ code: 'PGRST202' }).ask), undefined);
 });
@@ -63,4 +63,16 @@ test('a refusal, and an account that keeps changing, are errors and not an answe
 	const changing = server({ data: [near('a', { distance_m: 900 })] });
 	await assert.rejects(saveImportedRow(RUN, NEAR_RUN_RULE, changing.ask), /kept changing/);
 	assert.equal(changing.asked.length, 5);
+});
+
+test('of several runs that could be it, the closest start and then the closest distance is it', async () => {
+	const first = near('lap-1', { started_at: '2026-05-11T09:58:00Z' });
+	const second = near('lap-2', { started_at: '2026-05-11T10:00:01Z', distance_m: 5100 });
+	const nearer = near('lap-2b', { started_at: '2026-05-11T10:00:01Z', distance_m: 5010 });
+	for (const data of [
+		[first, second, nearer],
+		[nearer, second, first],
+	]) {
+		assert.deepEqual(await saveImportedRow(RUN, NEAR_RUN_RULE, server({ data }).ask), { alreadyHere: 'lap-2b' });
+	}
 });

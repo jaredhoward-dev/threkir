@@ -24,7 +24,7 @@ import type {
 	TrackPoint,
 } from '../types';
 import { isEntityId } from './entity_id';
-import { saveImportedRow, type NearRunRule } from './imported_run_save';
+import { saveImportedRow, type AlreadyHere, type NearRunRule } from './imported_run_save';
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
@@ -1997,8 +1997,8 @@ export interface SavedRun {
 /// `track_url`. For callers without a GPS track, pass `track: undefined`
 /// and the row is saved without one.
 /// Null when the runner deleted this activity and can still restore it:
-/// nothing was added (decisions § 3224). `'already_here'`, only with [near],
-/// when the account got the run while the import was running.
+/// nothing was added (decisions § 3224). `alreadyHere`, only with [near], is the
+/// run the account got while the import was running.
 export async function saveRun(input: {
 	started_at: string;
 	distance_m: number;
@@ -2029,7 +2029,7 @@ export async function saveRun(input: {
 	isPublic?: boolean;
 	followersOnly?: boolean;
 	near?: NearRunRule;
-}): Promise<SavedRun | 'already_here' | null> {
+}): Promise<SavedRun | AlreadyHere | null> {
 	const { data: authUser } = await supabase.auth.getUser();
 	const userId = authUser.user?.id;
 	if (!userId) throw new Error('Not authenticated');
@@ -2074,7 +2074,7 @@ export async function saveRun(input: {
 		(seen, toleranceS) =>
 			supabase.rpc('save_imported_runs', { p_runs: [{ run: row as JsonObject, seen }], p_tolerance_s: toleranceS }),
 	));
-	if (runId === 'already_here') return runId;
+	if (runId && typeof runId === 'object') return runId;
 	if (runId === undefined) {
 		const { data, error } = await supabase
 			.from(TABLES.runs)
@@ -2247,7 +2247,11 @@ export async function attachRunTrack(
 /// Record which of an imported run's photos are still to be uploaded, or clear
 /// the record when none are. A compare-and-swap on `updated_at`, so it never
 /// writes over a title or note saved at the same moment.
-export async function setImportPendingPhotos(runId: string, paths: readonly string[]): Promise<void> {
+export async function setImportPendingPhotos(
+	runId: string,
+	paths: readonly string[],
+	own: JsonObject = {},
+): Promise<void> {
 	for (let attempt = 0; attempt < 3; attempt++) {
 		const { data: row, error } = await supabase
 			.from(TABLES.runs)
@@ -2257,6 +2261,7 @@ export async function setImportPendingPhotos(runId: string, paths: readonly stri
 		if (error) throw dbError(error);
 		if (!row) return;
 		const metadata: JsonObject = { ...((row.metadata as JsonObject | null) ?? {}) };
+		for (const key in own) if (own[key]) metadata[key] ||= own[key];
 		if (paths.length > 0) metadata[METADATA_KEYS.import_pending_photos] = [...paths];
 		else delete metadata[METADATA_KEYS.import_pending_photos];
 		markListsStale('runs', 'history', 'routes');

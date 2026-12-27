@@ -14,11 +14,16 @@ export interface NearRunRule {
 	isCopy(run: NearRun, stored: NearRun): boolean;
 }
 
+/// The account's run that an import turned out to be.
+export interface AlreadyHere {
+	alreadyHere: string;
+}
+
 type Answer = NearRun & { id: string; outcome: string };
 
 /// Save an imported run unless the account already has it (decisions § 3448):
-/// its id, or null when the database kept no row, or `undefined` from a
-/// database older than `save_imported_runs`. `ask` calls that function with
+/// its id, or the id of the run it already is, or null when the database kept
+/// no row, or `undefined` from a database older than `save_imported_runs`. `ask` calls that function with
 /// the runs already compared.
 export async function saveImportedRow(
 	run: NearRun,
@@ -27,7 +32,7 @@ export async function saveImportedRow(
 		seen: string[],
 		toleranceS: number,
 	) => PromiseLike<{ data: Answer[] | null; error: { code?: string; message: string } | null }>,
-): Promise<string | null | undefined> {
+): Promise<string | AlreadyHere | null | undefined> {
 	const seen: string[] = [];
 	for (let asked = 0; asked < 5; asked++) {
 		const { data, error } = await ask(seen, rule.toleranceS);
@@ -36,7 +41,15 @@ export async function saveImportedRow(
 		const [first] = data ?? [];
 		if (!first) return null;
 		if (first.outcome === 'saved') return first.id;
-		if (first.outcome === 'held' || data!.some((near) => rule.isCopy(run, near))) return 'already_here';
+		// The first copy can be another lap of the same session: the closest
+		// start is it, then the closest distance.
+		const off = (near: Answer) => Math.abs(Date.parse(near.started_at) - Date.parse(run.started_at));
+		const far = (near: Answer) => Math.abs(near.distance_m - run.distance_m);
+		const it =
+			first.outcome === 'held'
+				? first
+				: data!.filter((near) => rule.isCopy(run, near)).sort((a, b) => off(a) - off(b) || far(a) - far(b))[0];
+		if (it) return { alreadyHere: it.id };
 		seen.push(...data!.map((near) => near.id));
 	}
 	throw new Error('the runs near this one kept changing');

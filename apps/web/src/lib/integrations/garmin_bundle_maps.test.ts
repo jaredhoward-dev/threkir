@@ -28,6 +28,7 @@ interface StoredRun {
 	source: string;
 	started_at: string;
 	distance_m: number;
+	duration_s?: number;
 	metadata: Record<string, unknown> | null;
 	track_url: string | null;
 }
@@ -39,6 +40,8 @@ const account = {
 	/// What Storage answers an upload with; null when it takes the file.
 	refusal: null as unknown,
 	trashed: false,
+	/// The run the account got while the import ran.
+	arrived: null as StoredRun | null,
 	/// Recently deleted, as `list_deleted_items` answers; an error when set to one.
 	deleted: [] as Array<{ item_id: string; item_date: string | null; distance_m?: number | null }> | { code: string; message: string },
 };
@@ -48,6 +51,7 @@ beforeEach(() => {
 	account.attached = [];
 	account.refusal = null;
 	account.trashed = false;
+	account.arrived = null;
 	account.deleted = [];
 });
 
@@ -87,6 +91,10 @@ function runsQuery() {
 	auth: { user: { id: UID } },
 	saveRun: async (input: SavedInput) => {
 		if (account.trashed) return null;
+		if (account.arrived !== null) {
+			account.runs.push(account.arrived);
+			return { alreadyHere: account.arrived.id };
+		}
 		const id = `run-${account.runs.length + 1}`;
 		const sends = (input.track?.length ?? 0) >= 2;
 		const trackUploaded = sends && account.refusal === null;
@@ -96,6 +104,7 @@ function runsQuery() {
 			source: 'garmin',
 			started_at: input.started_at.replace(/(\.\d+)?Z$/, '+00:00'),
 			distance_m: input.distance_m,
+			duration_s: input.duration_s,
 			metadata: input.metadata ?? null,
 			track_url: trackUploaded ? `${UID}/${id}.json.gz` : null,
 		});
@@ -271,4 +280,33 @@ test('an import that cannot read Recently deleted adds nothing, and one where it
 	assert.equal(account.runs.length, 0);
 	account.deleted = { code: '0A000', message: 'off' };
 	assert.equal((await importGarminBundle(file)).imported, 1);
+});
+
+test('a run the account got while the import ran is given the map of the file (decisions § 3448)', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
+	const arrived = { id: 'by-event', user_id: UID, source: 'strava', started_at: '2026-06-01T06:30:00+00:00', distance_m: 1, metadata: null };
+	account.arrived = { ...arrived, track_url: null };
+	let out = await importGarminBundle(file);
+	assert.deepEqual([...tally(out), out.filledMaps], [0, 1, 0, 0, 1]);
+	assert.deepEqual(account.attached.map((a) => a.id), ['by-event']);
+	account.runs = [];
+	account.arrived = { ...arrived, track_url: null };
+	account.refusal = new TrackTooLargeError();
+	out = await importGarminBundle(file);
+	assert.deepEqual([out.skipped, out.filledMaps, out.tooLargeMaps.items.length], [1, 0, 1]);
+});
+
+test('a repeat of a track session from the same source is a run of its own', async () => {
+	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
+	await importGarminBundle(file);
+	const first = { ...account.runs[0], id: 'lap-1', duration_s: 80 };
+	const at = (ms: number) => new Date(Date.parse(first.started_at) + ms).toISOString();
+	for (const [run, expected] of [
+		[{ ...first, started_at: at(-120_000) }, [1, 0, 0, 0]],
+		[{ ...first, started_at: at(-60_000) }, [0, 1, 0, 0]],
+		[{ ...first, started_at: at(-120_000), source: 'strava' }, [0, 1, 0, 0]],
+	] as const) {
+		account.runs = [run];
+		assert.deepEqual(tally(await importGarminBundle(file)), expected);
+	}
 });
