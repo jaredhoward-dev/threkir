@@ -266,6 +266,7 @@ no figure is drawn until it is used, so nothing animates in a list.
 | Routine editor, each exercise | `RoutineEditor.svelte` | the compose sheet above |
 | Your routine's page | `routes/gym/routines/[id]` | `routine_detail_screen.dart` |
 | Official and public routine preview | `routes/gym/routines/library/[id]` | `routine_public_library_screen.dart` |
+| A class event's routine, each movement | `ClassRoutineSteps.svelte` on `routes/clubs/[slug]/events/[id]` | not yet |
 
 Not offered, on purpose: a logged workout's page, one exercise's history, the
 records page and the dashboard (records of what was done, not a place a

@@ -111,6 +111,7 @@
 	import type { DrawnGate } from '#lib/races/course_gate_layers.ts';
 	import EventEditor from '#lib/components/EventEditor.svelte';
 	import GymEditor from '#lib/components/GymEditor.svelte';
+	import ClassRoutineSteps from '#lib/components/ClassRoutineSteps.svelte';
 	import CheckpointManager from '#lib/components/CheckpointManager.svelte';
 	import FundraiserSection from '#lib/components/FundraiserSection.svelte';
 	import EventParkCourse from '#lib/components/EventParkCourse.svelte';
@@ -1288,13 +1289,13 @@
 					return;
 				}
 			}
-			preflightIssues = null;
 			raceSession = await armRace(event.id, activeInstance, autoApproveOnArm);
 			broadcastRaceStateChanged();
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.armFailed', 'clubEvent.armFailed');
 		} finally {
 			raceBusy = false;
+			if (checked) preflightIssues = null;
 		}
 	}
 
@@ -1406,6 +1407,7 @@
 	);
 
 	async function openResultPicker() {
+		if (submitting) return;
 		if (runOptions.length === 0) {
 			runOptions = await fetchRecentRunsForPicker(20);
 		}
@@ -1465,6 +1467,7 @@
 	}
 
 	function openEditResult(r: EventResultWithUser) {
+		if (editBusy) return;
 		editingResult = r;
 		editTime = r.duration_s > 0 ? baseDuration(r.duration_s) : '';
 		editStatus = r.finisher_status;
@@ -1947,6 +1950,11 @@
 
 	/// The page after a full read: its Retry when that failed, else its title.
 	const LOADED = ['[data-testid="club-event-load-retry"]', '#main-content h1'];
+	// The heading, not the control that follows: a held Enter on Arm would
+	// otherwise press Go.
+	const RACE_PANEL = ['#race-control-title', '[data-testid="race-mode-panel"] h3', ...LOADED];
+	const REGISTRATION = ['[data-testid="register-box"] .register-status', '[data-testid="register-cta"]', ...LOADED];
+	const MY_RESULT = ['.results .result.me', '#event-results-title'];
 
 	async function rsvp(status: RsvpStatus) {
 		if (!event || !activeInstance || busy) return;
@@ -2081,7 +2089,7 @@
 			if (await sendAnswer(event.id, activeInstance, 'waitlisted', rsvpCourseId())) {
 				showToast(m('clubEvent.waitlistJoined'), 'success');
 			}
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
 		} finally {
@@ -2095,7 +2103,7 @@
 		try {
 			await clearRsvp(event.id, activeInstance);
 			showLeaveWaitlist = false;
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			showToast(errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed'), 'error');
 		} finally {
@@ -2152,7 +2160,7 @@
 					: m('clubEvent.reservationReleased'),
 				'success'
 			);
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			const code = refusalCode(e);
 			const key =
@@ -2204,9 +2212,9 @@
 		try {
 			const { refunds } = await cancelEventInstance(event.id, activeInstance, cancelReason || null);
 			cancelReason = '';
-			showCancelInstance = false;
 			if (refunds) reportOccurrenceRefunds(refunds);
 			await load();
+			showCancelInstance = false;
 		} catch (e: unknown) {
 			error = occurrenceCancelError(e);
 		} finally {
@@ -2290,10 +2298,10 @@
 		try {
 			const { refunds } = await cancelEventSeries(event.id, seriesCancelReason || null);
 			seriesCancelReason = '';
-			showCancelSeries = false;
 			reportOccurrenceRefunds(refunds, 'series');
 			activeInstance = null;
 			await load();
+			showCancelSeries = false;
 		} catch (e: unknown) {
 			error = occurrenceCancelError(e, 'series');
 		} finally {
@@ -2306,7 +2314,7 @@
 		busy = true;
 		try {
 			await reinstateEventInstance(event.id, instanceIso);
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.reinstateOccurrenceFailed', 'clubEvent.reinstateOccurrenceFailed');
 		} finally {
@@ -2609,8 +2617,8 @@
 						<button
 							type="button"
 							class="btn-ghost"
-							onclick={() => reinstateInstance()}
-							disabled={busy}
+							onclick={handsFocus(() => reinstateInstance(), LOADED)}
+							aria-disabled={busy}
 						>
 							<span class="material-symbols" aria-hidden="true">event_available</span>
 							{event.recurrence_freq
@@ -2673,8 +2681,8 @@
 								<button
 									type="button"
 									class="btn btn-secondary register-cancel"
-									onclick={() => (showCancelRegistration = true)}
-									disabled={cancellingRegistration}
+									onclick={() => (cancellingRegistration ? undefined : (showCancelRegistration = true))}
+									aria-disabled={cancellingRegistration}
 									data-testid="cancel-registration"
 								>
 									{m('clubEvent.cancelRegistration')}
@@ -2689,7 +2697,7 @@
 								type="button"
 								class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta"
 								onclick={register}
-								disabled={registering}
+								aria-disabled={registering}
 								data-testid="claim-cta"
 							>
 								{registering
@@ -2709,8 +2717,8 @@
 								<button
 									type="button"
 									class="btn btn-secondary register-cancel"
-									onclick={() => (showLeaveWaitlist = true)}
-									disabled={waitlistBusy}
+									onclick={() => (waitlistBusy ? undefined : (showLeaveWaitlist = true))}
+									aria-disabled={waitlistBusy}
 									data-testid="leave-waitlist"
 								>
 									{m('clubEvent.leaveWaitlist')}
@@ -2719,8 +2727,8 @@
 								<button
 									type="button"
 									class="btn btn-outline register-cta"
-									onclick={joinWaitlist}
-									disabled={waitlistBusy}
+									onclick={handsFocus(joinWaitlist, REGISTRATION)}
+									aria-disabled={waitlistBusy}
 									data-testid="join-waitlist"
 								>
 									{m('clubEvent.joinWaitlist')}
@@ -2736,7 +2744,7 @@
 								type="button"
 								class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta"
 								onclick={register}
-								disabled={registering}
+								aria-disabled={registering}
 								data-testid="register-cta"
 							>
 								{registering
@@ -2967,6 +2975,7 @@
 					{#each occurrenceRefunds as row (row.instanceStart)}
 						<li
 							class="occurrence-refunds"
+							data-refunds={row.instanceStart}
 							class:owed={row.state.owed > 0}
 							role={row.state.owed > 0 ? 'alert' : 'status'}
 						>
@@ -2995,7 +3004,7 @@
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
-									onclick={() => retryOccurrenceRefunds(row.instanceStart)}
+									onclick={handsFocus(() => retryOccurrenceRefunds(row.instanceStart), [`[data-refunds="${row.instanceStart}"]`, ...LOADED])}
 									aria-disabled={retryingRefundsFor !== null}
 									data-testid="occurrence-refunds-retry"
 								>
@@ -3029,8 +3038,8 @@
 							<button
 								type="button"
 								class="btn-ghost"
-								onclick={() => reinstateInstance(row.iso)}
-								disabled={busy}
+								onclick={handsFocusToNext(() => reinstateInstance(row.iso), '[data-testid="cancelled-occurrences"] button', LOADED)}
+								aria-disabled={busy}
 							>
 								<span class="material-symbols" aria-hidden="true">event_available</span>
 								{m('clubEvent.reinstateOccurrence')}
@@ -3052,7 +3061,7 @@
 						rows="3"
 						maxlength={lengthLimit('club_posts.body')}
 					></textarea>
-					<button class="btn btn-secondary" type="submit" disabled={!draftPost.trim() || busy} data-testid="event-post-submit">
+					<button class="btn btn-secondary" type="submit" aria-disabled={busy || !draftPost.trim()} data-testid="event-post-submit">
 						{m('clubEvent.postUpdateButton')}
 					</button>
 				</form>
@@ -3105,7 +3114,7 @@
 		{:else if isRaceDirector}
 			<section class="card race-panel">
 				<div class="results-head">
-					<h3>{m('clubEvent.raceControlTitle')}</h3>
+					<h3 id="race-control-title">{m('clubEvent.raceControlTitle')}</h3>
 					<a class="btn-link" href={`/live/event/${event.id}/${encodeURIComponent(activeInstance ?? '')}`} target="_blank" rel="noopener">
 						{m('clubEvent.spectatorView')}
 						<span class="material-symbols external-mark" aria-hidden="true">arrow_outward</span>
@@ -3123,7 +3132,7 @@
 						<input type="checkbox" bind:checked={autoApproveOnArm} />
 						<span>{m('clubEvent.autoApproveResults')}</span>
 					</label>
-					<button type="button" class="btn {racePrimary === 'arm' ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick={() => handleArm()} disabled={raceBusy} data-testid="race-arm">
+					<button type="button" class="btn {racePrimary === 'arm' ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick={handsFocus(() => handleArm(), RACE_PANEL)} aria-disabled={raceBusy} data-testid="race-arm">
 						{m('clubEvent.armRace')}
 					</button>
 				{:else if raceSession.status === 'armed'}
@@ -3132,10 +3141,10 @@
 						<strong>{m('clubEvent.armedLabel')}</strong> {m('clubEvent.armedHint')}
 					</p>
 					<div class="race-actions">
-						<button type="button" class="btn {racePrimary === 'go' ? 'btn-primary' : 'btn-outline'} btn-sm race-go" onclick={handleStart} disabled={raceBusy} data-testid="race-go">
+						<button type="button" class="btn {racePrimary === 'go' ? 'btn-primary' : 'btn-outline'} btn-sm race-go" onclick={handsFocus(handleStart, RACE_PANEL)} aria-disabled={raceBusy} data-testid="race-go">
 							{m('clubEvent.go')}
 						</button>
-						<button type="button" class="btn-link" onclick={() => handleEnd('cancelled')} disabled={raceBusy}>
+						<button type="button" class="btn-link" onclick={() => handleEnd('cancelled')} aria-disabled={raceBusy}>
 							{m('clubEvent.cancel')}
 						</button>
 					</div>
@@ -3145,7 +3154,7 @@
 						<strong>{m('clubEvent.runningLabel')}</strong> {m('clubEvent.runningElapsed', { time: formatDuration(raceElapsedS) })}
 					</p>
 					<div class="race-actions">
-						<button type="button" class="btn btn-danger" onclick={() => handleEnd('finished')} disabled={raceBusy}>
+						<button type="button" class="btn btn-danger" onclick={() => handleEnd('finished')} aria-disabled={raceBusy}>
 							{m('clubEvent.endRace')}
 						</button>
 					</div>
@@ -3192,9 +3201,9 @@
 					{/if}
 					{#if myUserId}
 						{#if hasMyResult}
-							<button type="button" class="btn-link" onclick={() => (showRemoveResultConfirm = true)} disabled={submitting}>{m('clubEvent.removeMine')}</button>
+							<button type="button" class="btn-link" onclick={() => (showRemoveResultConfirm = true)}>{m('clubEvent.removeMine')}</button>
 						{:else}
-							<button type="button" class="btn btn-outline btn-sm" onclick={openResultPicker} disabled={submitting} data-testid="event-submit-my-time">
+							<button type="button" class="btn btn-outline btn-sm" onclick={openResultPicker} aria-disabled={submitting} data-testid="event-submit-my-time">
 								{submitting ? m('clubEvent.submitting') : m('clubEvent.submitMyTime')}
 							</button>
 						{/if}
@@ -3243,7 +3252,7 @@
 									type="button"
 									class="btn-link cert"
 									title={m('clubEvent.downloadCertificate')}
-									disabled={certBusy === rowKey(r)}
+									aria-disabled={certBusy !== null}
 									onclick={() => downloadCertificate(r)}
 								>
 									{certBusy === rowKey(r) ? '…' : m('clubEvent.certificate')}
@@ -3262,7 +3271,7 @@
 								<button
 									type="button"
 									class="btn-link edit-result"
-									disabled={editBusy}
+									aria-disabled={editBusy}
 									onclick={() => openEditResult(r)}
 									data-testid="edit-result"
 								>{m('clubEvent.editResult')}</button>
@@ -3307,7 +3316,7 @@
 					</div>
 					{#if editError}<p class="course-error" role="alert">{editError}</p>{/if}
 					<div class="picker-actions">
-						<button type="button" class="btn btn-secondary btn-sm" onclick={saveEditResult} disabled={editBusy} data-testid="edit-result-save">
+						<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(saveEditResult, [`[data-result="${editingResult.id}"] .edit-result`, '#event-results-title'])} aria-disabled={editBusy} data-testid="edit-result-save">
 							{editBusy ? m('clubEvent.submitting') : m('clubEvent.editResultSave')}
 						</button>
 						<button type="button" class="btn-link" onclick={handsFocus(() => (editingResult = null), `[data-result="${editingResult.id}"] .edit-result`)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
@@ -3346,8 +3355,8 @@
 									<button
 										type="button"
 										class="run-option"
-										onclick={() => pickRunAsResult(run)}
-										disabled={submitting}
+										onclick={handsFocus(() => pickRunAsResult(run), MY_RESULT)}
+										aria-disabled={submitting}
 									>
 										<span class="run-date">{formatRunDate(run.started_at)}</span>
 										<span class="run-dist">{formatDistance(run.distance_m)}</span>
@@ -3359,9 +3368,9 @@
 						</ul>
 					{/if}
 					<div class="picker-actions">
-						<button type="button" class="btn-link" onclick={() => recordNonFinish('dnf')} disabled={submitting}>{m('clubEvent.recordDnf')}</button>
-						<button type="button" class="btn-link" onclick={() => recordNonFinish('dns')} disabled={submitting}>{m('clubEvent.recordDns')}</button>
-						<button type="button" class="btn-link" onclick={() => (showResultPicker = false)}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => recordNonFinish('dnf'), MY_RESULT)} aria-disabled={submitting}>{m('clubEvent.recordDnf')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => recordNonFinish('dns'), MY_RESULT)} aria-disabled={submitting}>{m('clubEvent.recordDns')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => (showResultPicker = false), '[data-testid="event-submit-my-time"]')}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -3405,9 +3414,9 @@
 						<button
 							type="button"
 							class="btn btn-secondary btn-sm"
-							onclick={confirmImport}
+							onclick={handsFocus(confirmImport, '#event-import-results')}
 							data-testid="import-results-confirm"
-							disabled={importBusy || importPreview.length === 0}
+							aria-disabled={importBusy || importPreview.length === 0}
 						>
 							{importBusy
 								? m('clubEvent.importing')
@@ -3450,18 +3459,7 @@
 				</div>
 				{#if gymRoutine}
 					<p class="session-plan-name">{gymRoutine.routine.title}</p>
-					<ol class="session-steps">
-						{#each gymRoutine.exercises as ex (ex.id)}
-							<li>
-								<span>{ex.exercise_name}</span>
-								<span class="muted session-cue">
-									{m('clubEvent.gymRoutineSets', {
-										n: ex.sets.length
-									})}
-								</span>
-							</li>
-						{/each}
-					</ol>
+					<ClassRoutineSteps exercises={gymRoutine.exercises} />
 				{:else}
 					<p class="muted">{m('clubEvent.gymRoutineNone')}</p>
 				{/if}
@@ -3512,7 +3510,7 @@
 							type="button"
 							class="btn-link photo-add"
 							onclick={openHostPhotoFlow}
-							disabled={photoUploading}
+							aria-disabled={photoUploading}
 							data-testid="event-photo-add-host"
 						>
 							{photoUploading ? m('clubEvent.uploading') : m('clubEvent.addOccurrencePhoto')}
@@ -3523,7 +3521,7 @@
 							type="button"
 							class="btn-link photo-add"
 							onclick={openPhotoFlow}
-							disabled={photoUploading}
+							aria-disabled={photoUploading}
 							data-testid="event-photo-add-run"
 						>
 							{photoUploading
@@ -3562,7 +3560,7 @@
 									<button
 										type="button"
 										class="run-option"
-										onclick={() => pickRunForPhoto(run.id)}
+										onclick={handsFocus(() => pickRunForPhoto(run.id), '[data-testid="event-photo-add-run"]')}
 									>
 										<span class="run-date">{formatRunDate(run.started_at)}</span>
 										<span class="run-dist">{formatDistance(run.distance_m)}</span>
@@ -3574,7 +3572,7 @@
 						</ul>
 					{/if}
 					<div class="picker-actions">
-						<button type="button" class="btn-link" onclick={() => (showPhotoRunPicker = false)}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => (showPhotoRunPicker = false), '[data-testid="event-photo-add-run"]')}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -3590,7 +3588,7 @@
 			{:else}
 				<div class="photo-gallery">
 					{#each eventPhotos as p (p.id)}
-						<figure class="photo-tile" class:hidden-photo={!!p.hidden_at} data-testid="event-photo-tile">
+						<figure class="photo-tile" class:hidden-photo={!!p.hidden_at} data-photo={p.id} data-testid="event-photo-tile">
 							<img src={p.thumbUrl ?? p.url} alt={p.caption ?? m('clubEvent.eventPhotoAlt')} loading="lazy" />
 							<figcaption>
 								{#if p.hidden_at}<span class="hidden-badge">{m('clubEvent.photoHiddenBadge')}</span>{/if}
@@ -3602,14 +3600,14 @@
 											<button
 												type="button"
 												class="btn-link"
-												onclick={() => restoreEventPhoto(p)}
-												disabled={photoBusyId === p.id}
+												onclick={handsFocus(() => restoreEventPhoto(p), `[data-photo="${p.id}"] button`)}
+												aria-disabled={photoBusyId === p.id}
 											>{m('clubEvent.photoRestore')}</button>
 										{:else if photoSteward}
 											<button
 												type="button"
 												class="btn-link"
-												onclick={() => hideEventPhoto(p)}
+												onclick={handsFocus(() => hideEventPhoto(p), `[data-photo="${p.id}"] button`)}
 												aria-label={m('clubEvent.photoHideLabel', { name: p.uploader_name ?? m('clubEvent.runnerFallback') })}
 											>{m('clubEvent.photoHide')}</button>
 										{/if}
@@ -3617,7 +3615,7 @@
 											<button
 												type="button"
 												class="btn-link danger"
-												onclick={() => deleteMyEventPhoto(p)}
+												onclick={handsFocusToNext(() => deleteMyEventPhoto(p), '.photo-tile .danger', '#event-photos-title')}
 											>{m('clubEvent.photoDelete')}</button>
 										{/if}
 									</span>
@@ -3674,7 +3672,7 @@
 										class="att-btn attended"
 										class:active={a.attendance === 'attended'}
 										aria-pressed={a.attendance === 'attended'}
-										disabled={markingAttendance !== null}
+										aria-disabled={markingAttendance !== null}
 										title={m('clubEvent.markAttended')}
 										onclick={() => setAttendance(a.user_id, a.attendance, 'attended')}
 									>
@@ -3686,7 +3684,7 @@
 										class="att-btn no-show"
 										class:active={a.attendance === 'no_show'}
 										aria-pressed={a.attendance === 'no_show'}
-										disabled={markingAttendance !== null}
+										aria-disabled={markingAttendance !== null}
 										title={m('clubEvent.markNoShow')}
 										onclick={() => setAttendance(a.user_id, a.attendance, 'no_show')}
 									>
@@ -3717,6 +3715,7 @@
 	open={preflightIssues !== null}
 	title={m('courseLines.preflightTitle')}
 	onclose={() => (preflightIssues = null)}
+	returnFocus={RACE_PANEL}
 	data-testid="race-preflight-dialog"
 >
 	{#if preflightIssues}
@@ -3740,7 +3739,7 @@
 				{m('common.cancel')}
 			</button>
 			{#if !blocked}
-				<button type="button" class="btn btn-primary" onclick={() => handleArm(true)} disabled={raceBusy} data-testid="race-preflight-arm">
+				<button type="button" class="btn btn-primary" onclick={() => handleArm(true)} aria-disabled={raceBusy} data-testid="race-preflight-arm">
 					{m('courseLines.armAnyway')}
 				</button>
 			{/if}
@@ -3759,6 +3758,7 @@
 	confirmLabel={showEndRaceConfirm === 'cancelled' ? m('clubEvent.cancelRaceTitle') : m('clubEvent.endRaceTitle')}
 	onconfirm={confirmEndRace}
 	oncancel={() => showEndRaceConfirm = null}
+	returnFocus={RACE_PANEL}
 	danger
 />
 
@@ -3769,6 +3769,7 @@
 	confirmLabel={m('clubEvent.removeResultConfirm')}
 	onconfirm={removeMyResult}
 	oncancel={() => (showRemoveResultConfirm = false)}
+	returnFocus={['[data-testid="event-submit-my-time"]', '#event-results-title']}
 	danger
 />
 
@@ -3779,6 +3780,7 @@
 	confirmLabel={m('clubEvent.leaveWaitlist')}
 	onconfirm={confirmLeaveWaitlist}
 	oncancel={() => (showLeaveWaitlist = false)}
+	returnFocus={REGISTRATION}
 	danger
 	data-testid="leave-waitlist-dialog"
 />
@@ -3795,6 +3797,7 @@
 	cancelLabel={m('clubEvent.keepRegistration')}
 	onconfirm={confirmCancelRegistration}
 	oncancel={() => (showCancelRegistration = false)}
+	returnFocus={REGISTRATION}
 	danger
 	data-testid="cancel-registration-dialog"
 />
@@ -3823,7 +3826,7 @@
 			existing={event}
 			onsaved={async () => {
 				showEditEvent = false;
-				await load();
+				await load({ inPlace: true });
 				showToast(m('clubEvent.eventUpdated'), 'success');
 			}}
 			oncancel={() => (showEditEvent = false)}
@@ -3845,6 +3848,7 @@
 	open={showCancelInstance}
 	title={event?.recurrence_freq ? m('clubEvent.cancelOccurrence') : m('clubEvent.cancelEvent')}
 	onclose={() => (showCancelInstance = false)}
+	returnFocus={LOADED}
 >
 	<div class="cancel-instance-form">
 		<p>
@@ -3879,7 +3883,7 @@
 				type="button"
 				class="btn btn-danger"
 				onclick={confirmCancelInstance}
-				disabled={busy}
+				aria-disabled={busy}
 			>
 				{busy
 					? m('clubEvent.cancelling')
@@ -3895,6 +3899,7 @@
 	open={showCancelSeries}
 	title={m('clubEvent.cancelSeries')}
 	onclose={() => (showCancelSeries = false)}
+	returnFocus={LOADED}
 >
 	<div class="cancel-instance-form">
 		<p>{m('clubEvent.cancelSeriesBody')}</p>
@@ -3923,7 +3928,7 @@
 				type="button"
 				class="btn btn-danger"
 				onclick={confirmCancelSeries}
-				disabled={busy}
+				aria-disabled={busy}
 			>
 				{busy ? m('clubEvent.cancelling') : m('clubEvent.cancelSeries')}
 			</button>
@@ -4788,7 +4793,7 @@
 		border: 0;
 	}
 
-	.att-btn:disabled {
+	.att-btn[aria-disabled='true'] {
 		opacity: 0.5;
 		cursor: default;
 	}
