@@ -334,7 +334,7 @@
 				canonical = isEntityId(target) ? await fetchClubSlugById(target) : null;
 			} catch (e) {
 				if (lifetime.aborted) return;
-				loadError = e instanceof Error ? e : new Error(String(e));
+				loadError = e as Error;
 				loading = false;
 				return;
 			}
