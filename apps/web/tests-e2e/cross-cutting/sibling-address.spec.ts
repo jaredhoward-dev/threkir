@@ -1,15 +1,25 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
+import { browserDate } from '../fixtures/dates';
 import { getAdminClient } from '../fixtures/local-supabase';
-import { clearNotifications, deleteRun, insertKudos, insertRun } from '../fixtures/simulate';
-import { USER_A, USER_C_PRO } from '../fixtures/users';
+import { openRouteActions } from '../fixtures/route-actions';
+import {
+	clearNotifications,
+	deleteRoute,
+	deleteRun,
+	insertKudos,
+	insertRoute,
+	insertRun,
+} from '../fixtures/simulate';
+import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
 
 /**
  * Moving between two addresses of one route (decisions § 3428). SvelteKit
  * keeps the page component mounted when only its parameter changes, so a page
  * that loads on mount showed the previous item under the new address. Here
- * that would mean another run's details, and sets logged on another routine.
+ * that would mean another run's details, sets logged on another routine, or a
+ * donor's message sent to another cause (§ 3443).
  */
 
 /// Follows a link inside the app without passing another route, as the bell
@@ -50,6 +60,71 @@ async function seedRoutine(title: string, exercise: string): Promise<string> {
 	]);
 	if (setError) throw setError;
 	return routine.id as string;
+}
+
+async function seedRoute(name: string): Promise<string> {
+	return insertRoute({
+		user_id: USER_A.id,
+		name,
+		waypoints: [
+			{ lat: 37.5407, lng: -77.436, elevation_m: 50 },
+			{ lat: 37.5507, lng: -77.436, elevation_m: 60 },
+		],
+		distance_m: 1112,
+	});
+}
+
+async function seedPlanWorkout(
+	planId: string,
+	name: string,
+	kind: 'tempo' | 'long',
+): Promise<string> {
+	const admin = getAdminClient();
+	const weekId = crypto.randomUUID();
+	const workoutId = crypto.randomUUID();
+	const plan = await admin.from('training_plans').insert({
+		id: planId,
+		user_id: USER_A.id,
+		name,
+		goal_event: 'distance_half',
+		goal_distance_m: 21_097,
+		start_date: browserDate(0),
+		end_date: browserDate(30),
+		status: 'completed',
+		days_per_week: 4,
+	});
+	if (plan.error) throw plan.error;
+	const week = await admin
+		.from('plan_weeks')
+		.insert({ id: weekId, plan_id: planId, week_index: 0, phase: 'build', target_volume_m: 30_000 });
+	if (week.error) throw week.error;
+	const workout = await admin.from('plan_workouts').insert({
+		id: workoutId,
+		week_id: weekId,
+		scheduled_date: browserDate(1),
+		kind,
+		target_distance_m: 10_000,
+	});
+	if (workout.error) throw workout.error;
+	return workoutId;
+}
+
+async function seedFundraiser(title: string, runId: string): Promise<string> {
+	const { data, error } = await getAdminClient()
+		.from('fundraisers')
+		.insert({
+			owner_user_id: USER_A.id,
+			run_id: runId,
+			charity_name: 'Test Charity',
+			title,
+			goal_cents: 10_000,
+			currency: 'usd',
+			status: 'open',
+		})
+		.select('id')
+		.single();
+	if (error || !data) throw error ?? new Error('seed fundraiser failed');
+	return data.id as string;
 }
 
 test.describe('two addresses of one page', () => {
@@ -128,6 +203,183 @@ test.describe('two addresses of one page', () => {
 				.eq('user_id', USER_A.id)
 				.in('title', [a.title, b.title]);
 			await admin.from('gym_routines').delete().in('id', [a.id, b.id].filter(Boolean));
+		}
+	});
+
+	test('a route keeps its draft through its own query and hash, and another route opens clean', async ({
+		page,
+	}) => {
+		const stamp = Date.now();
+		const names = [`E2E Sibling Route A ${stamp}`, `E2E Sibling Route B ${stamp}`];
+		const ids: string[] = [];
+		const heading = (name: string) => page.getByRole('heading', { name, level: 1 });
+		try {
+			for (const name of names) ids.push(await seedRoute(name));
+			await page.goto(`/routes/${ids[0]}`);
+			await expect(heading(names[0])).toBeVisible({ timeout: 15_000 });
+			await page.getByTestId('route-edit-details').click();
+			const draft = page.locator('#route-name-input');
+			await draft.fill('Unsaved name');
+
+			await followLink(page, `/routes/${ids[0]}?dir=reverse#segment-x`);
+			await expect(page).toHaveURL(/dir=reverse#segment-x$/);
+			await expect(draft).toHaveValue('Unsaved name');
+
+			await followLink(page, `/routes/${ids[1]}`);
+			await expect(heading(names[1])).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByTestId('route-details-form')).toHaveCount(0);
+
+			await page.goBack();
+			await expect(heading(names[0])).toBeVisible({ timeout: 15_000 });
+		} finally {
+			for (const id of ids) await deleteRoute(id);
+		}
+	});
+
+	test('a delete that answers after its route was left does not move the next one', async ({
+		page,
+		mockRoute,
+	}) => {
+		const stamp = Date.now();
+		const names = [`E2E Sibling Gone ${stamp}`, `E2E Sibling Kept ${stamp}`];
+		const ids: string[] = [];
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		try {
+			for (const name of names) ids.push(await seedRoute(name));
+			await mockRoute(page, '**/rest/v1/routes?*', async (route) => {
+				if (route.request().method() === 'DELETE') await held;
+				return route.fallback();
+			});
+			await page.goto(`/routes/${ids[0]}`);
+			await expect(page.getByRole('heading', { name: names[0], level: 1 })).toBeVisible({ timeout: 15_000 });
+			await openRouteActions(page);
+			await page.getByTestId('route-delete-btn').click();
+			const asked = page.waitForRequest(
+				(r) => r.method() === 'DELETE' && r.url().includes('/rest/v1/routes?'),
+			);
+			await page
+				.getByTestId('route-delete-confirm-dialog')
+				.getByRole('button', { name: 'Delete route' })
+				.click();
+			await asked;
+
+			await followLink(page, `/routes/${ids[1]}`);
+			await expect(page.getByRole('heading', { name: names[1], level: 1 })).toBeVisible({ timeout: 15_000 });
+			release();
+			await expect(page.locator('.toast').filter({ hasText: 'Route deleted' })).toBeVisible({
+				timeout: 10_000,
+			});
+			await expect(page).toHaveURL(new RegExp(`/routes/${ids[1]}$`));
+			await expect(page.getByRole('heading', { name: names[1], level: 1 })).toBeVisible();
+		} finally {
+			release();
+			for (const id of ids) await deleteRoute(id);
+		}
+	});
+
+	test('a link from one plan workout to another opens the other', async ({ page }) => {
+		const stamp = Date.now();
+		const plans = [crypto.randomUUID(), crypto.randomUUID()];
+		const heading = (name: string) => page.getByRole('heading', { name, level: 1 });
+		try {
+			const tempo = await seedPlanWorkout(plans[0], `E2E Sibling Plan A ${stamp}`, 'tempo');
+			const long = await seedPlanWorkout(plans[1], `E2E Sibling Plan B ${stamp}`, 'long');
+
+			await page.goto(`/plans/${plans[0]}/workouts/${tempo}`);
+			await expect(heading('Tempo')).toBeVisible({ timeout: 15_000 });
+			await followLink(page, `/plans/${plans[1]}/workouts/${long}`);
+			await expect(heading('Long run')).toBeVisible({ timeout: 15_000 });
+			await page.goBack();
+			await expect(heading('Tempo')).toBeVisible({ timeout: 15_000 });
+		} finally {
+			await getAdminClient().from('training_plans').delete().in('id', plans);
+		}
+	});
+});
+
+test.describe('two fundraisers', () => {
+	test.use({ storageState: USER_B.storageStatePath });
+
+	test('a donor’s amount and message stay behind, and so does a checkout still opening', async ({
+		page,
+		mockRoute,
+	}) => {
+		const admin = getAdminClient();
+		const stamp = Date.now();
+		const titles = [`E2E Sibling Cause A ${stamp}`, `E2E Sibling Cause B ${stamp}`];
+		const ids: string[] = [];
+		const runIds: string[] = [];
+		const amount = page.getByTestId('donate-amount');
+		const message = page.locator('.donate-form textarea');
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		let sentToCheckout = false;
+		page.on('request', (r) => {
+			if (r.url().includes('e2e-checkout')) sentToCheckout = true;
+		});
+		try {
+			await admin.from('instructor_payout_accounts').upsert({
+				user_id: USER_A.id,
+				stripe_connect_account_id: `acct_e2e_sib_${USER_A.id.slice(0, 8)}`,
+				charges_enabled: true,
+				payouts_enabled: true,
+				details_submitted: true,
+				country: 'US',
+				default_currency: 'usd',
+			});
+			for (const title of titles) {
+				const runId = await insertRun({
+					user_id: USER_A.id,
+					duration_s: 1800,
+					distance_m: 5000,
+					is_public: true,
+				});
+				runIds.push(runId);
+				ids.push(await seedFundraiser(title, runId));
+			}
+			await mockRoute(page, '**/functions/v1/donations-checkout', async (route) => {
+				await held;
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({ url: '/help?e2e-checkout' }),
+				});
+			});
+
+			await page.goto(`/fundraisers/${ids[0]}`);
+			await expect(page.getByRole('heading', { name: titles[0] })).toBeVisible({ timeout: 15_000 });
+			await page.getByTestId('donate-cta').click();
+			await amount.fill('25');
+			await message.fill('For the first cause');
+			const asked = page.waitForRequest(
+				(r) => r.method() === 'POST' && r.url().includes('/functions/v1/donations-checkout'),
+			);
+			await page.getByTestId('donate-submit').click();
+			await asked;
+
+			await followLink(page, `/fundraisers/${ids[1]}`);
+			await expect(page.getByRole('heading', { name: titles[1] })).toBeVisible({ timeout: 15_000 });
+			await expect(amount).toHaveCount(0);
+			await page.getByTestId('donate-cta').click();
+			await expect(amount).toHaveValue('');
+			await expect(message).toHaveValue('');
+
+			const answered = page.waitForResponse(
+				(r) => r.request().method() === 'POST' && r.url().includes('/functions/v1/donations-checkout'),
+			);
+			release();
+			await (await answered).finished();
+			await amount.fill('10');
+			await message.fill('For the second cause');
+			await expect(amount).toHaveValue('10');
+			await expect(page).toHaveURL(new RegExp(`/fundraisers/${ids[1]}$`));
+			expect(sentToCheckout).toBe(false);
+		} finally {
+			release();
+			await admin.from('fundraisers').delete().in('id', ids);
+			for (const id of runIds) await deleteRun(id);
+			await admin.from('instructor_payout_accounts').delete().eq('user_id', USER_A.id);
 		}
 	});
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { refusalCode } from '#lib/core/supabase_error.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -24,6 +25,7 @@
 	import type { Fundraiser, FundraiserFeedEntry, FundraiserTotals } from '#lib/types.ts';
 
 	let { data }: { data: { id: string; donated: string | null } } = $props();
+	const lifetime = componentLifetime();
 
 	let loading = $state(true);
 	let loadFailed = $state(false);
@@ -137,7 +139,7 @@
 		// few times so the thermometer + feed reflect the new donation without a
 		// manual refresh. Never trust the redirect itself as payment success.
 		if (justDonated && fundraiser) {
-			for (let i = 0; i < 5; i++) {
+			for (let i = 0; i < 5 && !lifetime.aborted; i++) {
 				await new Promise((r) => setTimeout(r, 1500));
 				await refreshTotalsFeed();
 			}
@@ -164,7 +166,7 @@
 				message: donorMessage.trim() || null,
 				isAnonymous: anonymous
 			});
-			window.location.href = url;
+			if (!lifetime.aborted) window.location.href = url;
 		} catch (e) {
 			// The refusals only the server can know, arriving after the press.
 			// A donor told only "couldn't start the donation" cannot tell a

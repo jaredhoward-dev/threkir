@@ -3,6 +3,7 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { siteOrigin } from '#lib/core/site_url.ts';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { onMount } from 'svelte';
 	import { formatDistance } from '#lib/core/mock-data.ts';
@@ -77,6 +78,7 @@
 	import type { Route } from '#lib/types.ts';
 
 	let { data } = $props();
+	const lifetime = componentLifetime();
 
 	// This in-app surface and the public /share/route/[id] page render
 	// the same route. Point the canonical at the public page so search
@@ -380,7 +382,7 @@
 		}
 		showDeleteConfirm = false;
 		showToast(m('routeDetail.deleted'), 'success');
-		await goto('/routes');
+		if (!lifetime.aborted) await goto('/routes');
 	}
 	let reportReviewId = $state<string | null>(null);
 
