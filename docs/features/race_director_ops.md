@@ -131,7 +131,9 @@ with markers (which define the checkpoints) and the roadbook cutoff math.
 
 ### P2 — live results + cutoff board (web, organiser)
 - Organiser dashboard ingesting crossings → per-runner progress + projected /
-  blown cutoffs (reuse the roadbook cutoff math) + DNF marking.
+  blown cutoffs (reuse the roadbook cutoff math) + DNF marking. A mark is an
+  `event_results` row, and the board reads those back (`fetchMarkedDnfs`): it
+  outranks what the stamps say, by account or by bib.
 
 ### P3 — weigh-in / medical fields (WS100 persona)
 - Per-checkpoint body-weight % + a medical-hold flag. **Art 9 health data —

@@ -18,6 +18,7 @@
 	import {
 		fetchEventById,
 		fetchEventCheckpoints,
+		fetchMarkedDnfs,
 		fetchOrganiserCrossings,
 		readRaceSession,
 		upsertCheckpointCrossing,
@@ -35,6 +36,7 @@
 	let event = $state<EventWithMeta | null>(null);
 	let checkpoints = $state<EventCheckpoint[]>([]);
 	let crossings = $state<OrganiserCrossing[]>([]);
+	let markedDnf = $state.raw<ReadonlySet<string>>(new Set());
 	let raceStartIso = $state<string | null>(null);
 	let starting = $state(true);
 	let refreshing = $state(false);
@@ -84,7 +86,8 @@
 				runnerName: c.runner_name,
 				inTime: c.in_time
 			})),
-			raceStartMs
+			raceStartMs,
+			markedDnf
 		)
 	);
 
@@ -102,12 +105,16 @@
 				instanceStart ? readRaceSession(eventId, instanceStart) : Promise.resolve(null)
 			]);
 			// The organiser RPC throws 42501 for non-organisers.
-			const crossed = await fetchOrganiserCrossings(eventId, instanceStart);
+			const [crossed, dnfs] = await Promise.all([
+				fetchOrganiserCrossings(eventId, instanceStart),
+				fetchMarkedDnfs(eventId, instanceStart)
+			]);
 			if (seq !== loadSeq) return;
 			event = ev ?? event;
 			checkpoints = cps;
 			raceStartIso = session?.started_at ?? (instanceStart || null);
 			crossings = crossed;
+			markedDnf = dnfs;
 			loaded = true;
 			loadFailed = false;
 		} catch (e) {

@@ -194,3 +194,16 @@ test('a runner whose only stamps are unusable sorts behind one who is running', 
 	);
 	assert.deepEqual(board.map((r) => r.key), ['u2', 'u1']);
 });
+
+test('an organiser DNF outranks a finish, by account or by bib, and touches nobody else', () => {
+	const crossings = checkpoints.flatMap((c, i) => [
+		{ checkpointId: c.id, userId: 'u1', bib: null, runnerName: 'Ann', inTime: atElapsed(1800 * (i + 1)) },
+		{ checkpointId: c.id, userId: 'u2', bib: '9', runnerName: 'Cy', inTime: atElapsed(1850 * (i + 1)) },
+		{ checkpointId: c.id, userId: null, bib: '7', runnerName: 'Bob', inTime: atElapsed(1900 * (i + 1)) }
+	]);
+	const status = (marked?: ReadonlySet<string>) =>
+		buildBoard(checkpoints, crossings, START, marked).map((r) => [r.name, r.projection.status]);
+	assert.deepEqual(status(), [['Ann', 'finished'], ['Cy', 'finished'], ['Bob', 'finished']]);
+	assert.deepEqual(status(new Set(['u1', 'bib:7'])), [['Ann', 'dnf'], ['Cy', 'finished'], ['Bob', 'dnf']]);
+	assert.deepEqual(status(new Set(['bib:9'])), [['Ann', 'finished'], ['Cy', 'dnf'], ['Bob', 'finished']]);
+});

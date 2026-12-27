@@ -255,6 +255,7 @@ import {
 	smoothedSidecarPath,
 } from '../runs/smoothed_sidecar';
 import { compareLeaderboard } from '../runs/race_leaderboard';
+import { crossingKey } from '../runs/checkpoint_board';
 import { readRankRows } from '../segments/effort_rank';
 import { parseSegmentEffortState, type ReadSegmentEffortState } from '../segments/effort_state';
 import {
@@ -18362,6 +18363,25 @@ export async function markCheckpointDnf(params: {
 				{ onConflict: 'event_id,instance_start,bib' }
 			);
 	if (error) throw dbError(error);
+}
+
+/** Who an organiser marked DNF on this occurrence, as `crossingKey` keys. A bib
+ *  row its runner has claimed carries both identities, so both are returned:
+ *  their crossings may still be on the bib. */
+export async function fetchMarkedDnfs(eventId: string, instanceStart: string): Promise<Set<string>> {
+	const { data, error } = await supabase
+		.from('event_results_redacted')
+		.select('user_id, bib')
+		.eq('event_id', eventId)
+		.eq('instance_start', instanceStart)
+		.eq('finisher_status', 'dnf');
+	if (error) throw dbError(error);
+	const keys = new Set<string>();
+	for (const r of data ?? []) {
+		if (r.user_id) keys.add(crossingKey({ userId: r.user_id, bib: r.bib }));
+		if (r.bib) keys.add(crossingKey({ userId: null, bib: r.bib }));
+	}
+	return keys;
 }
 
 // --- Achievements / badges ---
