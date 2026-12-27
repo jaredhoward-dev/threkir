@@ -52,7 +52,6 @@
 		regenerateInviteToken,
 		joinClub,
 		leaveClub,
-		fetchMyClubs,
 		createClubPost,
 		deleteClubPost,
 		deleteClub,
@@ -76,10 +75,11 @@
 	import type { ClubLogoBusy } from '#lib/social/club_logo.ts';
 	import { canManageClubEvents, clubActionItems } from '#lib/social/club_actions.ts';
 	import { disputeClubsFor } from '#lib/social/organiser_dispute.ts';
-	import { organiserClubsOf, type OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
 	import VerifiedBadge from '#lib/components/VerifiedBadge.svelte';
 	import ClubVerificationCard from '#lib/components/ClubVerificationCard.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
@@ -209,22 +209,9 @@
 	let canShareClub = $derived(!!club && club.is_public && !club.shadow_hidden);
 	let logoBusy = $state<ClubLogoBusy>(null);
 	let disputeAction = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
-	let myOrganiserClubs = $state<OrganiserClubCandidate[]>([]);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const myOrganiserClubs = $derived(organiserClubsOf(myClubs ?? []));
 	let offersDispute = $derived(!!club && !isAdmin && auth.loggedIn && !!club.is_public);
-
-	// Auxiliary: a failed read leaves the row out, never breaks the page.
-	$effect(() => {
-		if (!offersDispute) return;
-		let live = true;
-		fetchMyClubs()
-			.then((rows) => {
-				if (live) myOrganiserClubs = organiserClubsOf(rows);
-			})
-			.catch((e) => console.error('club page: organiser club read failed', e));
-		return () => {
-			live = false;
-		};
-	});
 
 	// The page's actions in one menu, in the phone's order (decisions § 2994).
 	const clubActions = $derived(
@@ -1285,6 +1272,7 @@
 		{#if error}
 			<p class="error" role="alert">{error}</p>
 		{/if}
+		<MyClubsRead bind:clubs={myClubs} wanted={offersDispute} />
 
 		{#if isAdmin}
 			<section class="admin-card" data-testid="club-invite-card">

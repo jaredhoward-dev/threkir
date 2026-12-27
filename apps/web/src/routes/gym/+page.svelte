@@ -10,7 +10,7 @@
 		fetchGymHasWeightedSets,
 		fetchSessionPlans,
 		fetchExerciseCatalogue,
-		fetchGymRoutines,
+		fetchGymRoutinesWithError,
 		closeGymDraft,
 		discardGymDraft,
 		GymDraftFinishedError,
@@ -60,6 +60,9 @@
 	// deleted; an older one has nothing to replay against then and degrades to a
 	// plain workout row in the list below.
 	let resumable = $state<{ draft: GymWorkout; routineId: string; title: string } | null>(null);
+	// A draft is there and its routine could not be read, so whether it can be
+	// resumed is not known.
+	let resumeUnread = $state(false);
 	let confirmingDraftDiscard = $state(false);
 	let draftBusy = $state(false);
 
@@ -71,7 +74,10 @@
 				fetchGymWorkoutsWithError({ limit: 100 }),
 				fetchGymWorkoutSummariesWithError(100),
 				fetchGymExerciseNames(),
-				fetchGymHasWeightedSets(),
+				fetchGymHasWeightedSets().catch((e) => {
+					console.error('gym: weighted sets read failed', e);
+					return null;
+				}),
 				fetchSessionPlans(),
 				fetchExerciseCatalogue(),
 			]);
@@ -83,14 +89,16 @@
 			workouts = w.workouts;
 			summaries = s.summaries;
 			suggestions = names;
-			hasWeightedRecords = weighted;
+			// Unread, the link stays for anyone with workouts: the records page
+			// says for itself what it has.
+			hasWeightedRecords = weighted ?? w.workouts.length > 0;
 			sessionPlanCount = plans.length;
 			// A failed catalogue read keeps whatever was last known rather than
 			// replacing it with `[]` — a stale entry still binds its id correctly,
 			// and deleting the list would be a second untruth on top of the first.
 			if (cat.error === null) catalogue = cat.catalogue;
 			catalogueUnavailable = cat.error !== null;
-			resumable = await findResumable(w.workouts).catch(() => null);
+			await loadResumable();
 		} catch (e) {
 			// fetchSessionPlans rethrows rather than returning an error field,
 			// so a rejection used to escape the Promise.all and leave `loading`
@@ -102,9 +110,19 @@
 		}
 	}
 
-	// L4 auxiliary read: routines are fetched only once a draft is actually
-	// present, and any failure degrades to "no card" rather than breaking the
-	// gym list.
+	// L4 auxiliary: a failure costs the card, never the gym list.
+	async function loadResumable(): Promise<void> {
+		resumeUnread = false;
+		try {
+			resumable = await findResumable(workouts);
+		} catch (e) {
+			console.error('gym: draft routine read failed', e);
+			resumable = null;
+			resumeUnread = true;
+		}
+	}
+
+	// Routines are fetched only once a draft that needs one is present.
 	async function findResumable(
 		rows: GymWorkout[],
 	): Promise<{ draft: GymWorkout; routineId: string; title: string } | null> {
@@ -112,7 +130,9 @@
 		const routineId = draft ? draftRoutineId(draft.metadata) : null;
 		if (!draft || !routineId) return null;
 		if (draftSteps(draft.metadata)) return { draft, routineId, title: draft.title ?? '' };
-		const routine = (await fetchGymRoutines()).find((r) => r.id === routineId);
+		const read = await fetchGymRoutinesWithError();
+		if (read.error) throw read.error;
+		const routine = read.routines.find((r) => r.id === routineId);
 		if (!routine) return null;
 		return { draft, routineId, title: routine.title };
 	}
@@ -210,6 +230,20 @@
 					{t('gym.session.discardConfirm')}
 				</button>
 			</div>
+		</div>
+	{/if}
+
+	{#if resumeUnread}
+		<div class="error-banner" role="alert" data-testid="gym-draft-unread">
+			<span class="material-symbols" aria-hidden="true">error</span>
+			<span>{t('gym.draft.unread')}</span>
+			<button
+				type="button"
+				class="btn btn-outline"
+				onclick={handsFocus(loadResumable, ['[data-testid="gym-draft-unread"] button', '[data-testid="gym-draft-resume"]'])}
+			>
+				{t('gym.routine.retry')}
+			</button>
 		</div>
 	{/if}
 

@@ -433,7 +433,7 @@ retention cron referenced in a comment that was never created.
   <club> and status = 'active'`.
 - **Consumers (read the cache, do NOT recompute):** `search_clubs` (sort key)
   and every `enrichClubs` caller in `apps/web/src/lib/core/data.ts`
-  (`browseClubs`, `searchClubs` name/label fallback, `fetchMyClubs`,
+  (`browseClubs`, `searchClubs` name/label fallback, `fetchMyClubsWithError`,
   `fetchClubBySlug`) — `CLUB_SELECT_COLS` selects `member_count` and
   `enrichClubs` reads `c.member_count` (issue #331; the old post-query aggregate
   is gone), and mobile's `SocialService._enrichClubs` reads the same column off

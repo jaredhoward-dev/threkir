@@ -2,6 +2,9 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import { auth } from '#lib/stores/auth.svelte.ts';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
@@ -29,7 +32,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { goalEventLabel, planLengthLabel } from '#lib/training/goal_event_label.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import type { TrainingPlan, PlanWeek, PlanWorkout } from '#lib/types.ts';
+	import type { ClubWithMeta, TrainingPlan, PlanWeek, PlanWorkout } from '#lib/types.ts';
 
 	const lifetime = componentLifetime();
 
@@ -48,6 +51,8 @@
 	let cloning = $state(false);
 	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
 	let disputeAvailable = $state(false);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const organiserClubs = $derived(organiserClubsOf(myClubs ?? []));
 	let shareEnabled = $state(false);
 	// The actions about the page, in the header's menu (issue #1631 rule 5).
 	const pageActions = $derived<ActionMenuItem[]>([
@@ -227,8 +232,11 @@
 				targetLabel={plan.name}
 				targetClubId={plan.club_id ?? null}
 				ownerId={plan.user_id}
+				{organiserClubs}
 			/>
 		</section>
+
+		<MyClubsRead bind:clubs={myClubs} wanted={auth.loggedIn && auth.user?.id !== plan.user_id} />
 
 		<section class="weeks">
 			<h2>{m('planLibrary.previewWeeks')}</h2>

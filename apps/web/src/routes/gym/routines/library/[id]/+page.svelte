@@ -4,6 +4,10 @@
 	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import { auth } from '#lib/stores/auth.svelte.ts';
+	import type { ClubWithMeta } from '#lib/types.ts';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import { onMount } from 'svelte';
@@ -37,6 +41,8 @@
 	let adopting = $state(false);
 	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
 	let disputeAvailable = $state(false);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const organiserClubs = $derived(organiserClubsOf(myClubs ?? []));
 	const pageActions = $derived(organiserDisputeMenuItems(disputeAvailable, t, () => dispute?.open()));
 
 	async function load() {
@@ -182,8 +188,11 @@
 				targetLabel={detail.routine.title}
 				targetClubId={detail.routine.club_id ?? null}
 				ownerId={detail.routine.author_id ?? null}
+				{organiserClubs}
 			/>
 		</section>
+
+		<MyClubsRead bind:clubs={myClubs} wanted={auth.loggedIn && auth.user?.id !== detail.routine.author_id} />
 
 		<section class="exercises">
 			<h2>{t('gymLibrary.previewExercises')}</h2>

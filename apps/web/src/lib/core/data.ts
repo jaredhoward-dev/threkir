@@ -4223,7 +4223,7 @@ export async function fetchMyClubsWithError(): Promise<{
 		return q.limit(limit);
 	});
 	if (!walk.complete) {
-		console.error('fetchMyClubs failed', walk.error);
+		console.error('fetchMyClubsWithError failed', walk.error);
 		return { clubs: [], error: dbError(walk.error) };
 	}
 	// `(row: any)` stood here and hid that this read alone skipped `asClub`:
@@ -4242,10 +4242,6 @@ const MY_CLUB_MEMBERSHIP_ORDER: readonly KeysetKey[] = [
 	{ column: 'joined_at', ascending: false, nullsFirst: false },
 	{ column: 'club_id', ascending: false, nullsFirst: false },
 ];
-
-export async function fetchMyClubs(): Promise<ClubWithMeta[]> {
-	return (await fetchMyClubsWithError()).clubs;
-}
 
 /// Reports the read error separately from a null row. `.maybeSingle()` gives
 /// `{data: null, error: null}` for a genuine miss, so the two are already
@@ -4278,7 +4274,7 @@ export async function fetchClubBySlug(
 /// public clubs plus the ones the caller belongs to, so an id the caller may not
 /// read is simply absent from the map — the caller decides what to render for a
 /// miss. Used by the club-vs-club leaderboard, whose teams are mostly clubs the
-/// viewer is NOT in and so are missing from `fetchMyClubs`.
+/// viewer is NOT in and so are missing from `fetchMyClubsWithError`.
 export async function fetchClubNames(ids: string[]): Promise<Record<string, string>> {
 	const wanted = [...new Set(ids.filter(isEntityId))];
 	if (wanted.length === 0) return {};
@@ -4332,7 +4328,7 @@ async function enrichClubs(
 	const ids = clubs.map((c) => c.id);
 	const userId = auth.user?.id;
 
-	// Chunked: a walked `fetchMyClubs` can list more clubs than one `in`
+	// Chunked: a walked `fetchMyClubsWithError` can list more clubs than one `in`
 	// filter carries before the request line overflows (decisions § 653).
 	type MembershipRow = { club_id: string; role: string; status: string };
 	let rolesRes: { data: MembershipRow[] | null; error: { message: string; code?: string | null } | null } = {
@@ -8308,20 +8304,21 @@ export type PlanChangeRequest = Database['public']['Tables']['plan_change_reques
 
 /// The coach a change to this plan goes to for approval (decisions § 2382):
 /// the coach who assigned it, while the signed-in athlete's link with them is
-/// active. Null when there is none, or when the read fails — the athlete can
-/// still apply the change themselves.
+/// active. Null when there is none. A failed read throws: "no coach" would
+/// offer the plain Apply, and the coach would never be asked.
 export async function fetchPlanReviewCoach(
 	planId: string,
 ): Promise<{ coachId: string; name: string | null } | null> {
 	const userId = auth.user?.id;
-	if (!userId) return null;
+	if (!userId) throw new Error('fetchPlanReviewCoach needs a signed-in athlete');
 	const { data: plan, error } = await supabase
 		.from('training_plans')
 		.select('assigned_by_coach_id')
 		.eq('id', planId)
 		.eq('user_id', userId)
 		.maybeSingle();
-	if (error || !plan?.assigned_by_coach_id) return null;
+	if (error) throw dbError(error);
+	if (!plan?.assigned_by_coach_id) return null;
 	const coachId = plan.assigned_by_coach_id;
 	const { data: link, error: linkError } = await supabase
 		.from(TABLES.coach_athletes)
@@ -8331,7 +8328,8 @@ export async function fetchPlanReviewCoach(
 		.eq('status', 'active')
 		.limit(1)
 		.maybeSingle();
-	if (linkError || !link) return null;
+	if (linkError) throw dbError(linkError);
+	if (!link) return null;
 	const byId = await fetchProfilesByIds([coachId]);
 	return { coachId, name: byId.get(coachId)?.display_name ?? null };
 }
@@ -14787,14 +14785,11 @@ export async function fetchGymWorkoutSummariesWithError(
 /// Has the user ever logged a set carrying a positive weight? Gates the
 /// /gym/records link, which only surfaces weighted exercises. All-time, so a
 /// lifter whose last weighted session predates the list page still gets the
-/// link. Degrades to false (link hidden) on a failed read.
+/// link. Throws a failed read.
 export async function fetchGymHasWeightedSets(): Promise<boolean> {
 	if (!auth.user?.id) return false;
 	const { data, error } = await supabase.rpc('gym_has_weighted_sets', undefined, { get: true });
-	if (error) {
-		console.error('fetchGymHasWeightedSets failed', error);
-		return false;
-	}
+	if (error) throw dbError(error);
 	return data === true;
 }
 
@@ -15448,10 +15443,9 @@ export interface GymRoutineInput {
 }
 
 /// Authored routines for the signed-in user, most-recently-modified first.
-/// Same as `fetchGymRoutines` but surfaces the error so the routines page
-/// can show a "couldn't load — retry" state rather than an empty list
-/// (indistinguishable from "no routines yet"). Mirrors the
-/// `fetchRoutesWithError` / `fetchMyPlansWithError` convention.
+/// Surfaces the error so a page can show a "couldn't load — retry" state
+/// rather than an empty list (indistinguishable from "no routines yet").
+/// Mirrors the `fetchRoutesWithError` / `fetchMyPlansWithError` convention.
 export async function fetchGymRoutinesWithError(
 	limit = 100
 ): Promise<{ routines: GymRoutineSummary[]; error: Error | null }> {
@@ -15464,10 +15458,6 @@ export async function fetchGymRoutinesWithError(
 		.order('last_modified_at', { ascending: false })
 		.limit(limit);
 	return { routines: (data ?? []) as GymRoutineSummary[], error: error ? dbError(error) : null };
-}
-
-export async function fetchGymRoutines(limit = 100): Promise<GymRoutineSummary[]> {
-	return (await fetchGymRoutinesWithError(limit)).routines;
 }
 
 /// A single routine with its exercises (by position) + their planned sets (by

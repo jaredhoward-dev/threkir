@@ -11,7 +11,6 @@
 		deleteSessionPlan,
 		setSessionPlanPublic,
 		publishSessionAsTemplate,
-		fetchMyClubs,
 		createGymWorkout,
 		fetchHealthDataConsented,
 		fetchLastSessionCheckin,
@@ -33,6 +32,7 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
 	import SessionPlanEditor from '#lib/components/SessionPlanEditor.svelte';
 	import SessionRunner, {
 		type RunnerProgress,
@@ -86,7 +86,10 @@
 	let startBusy = $state(false);
 	let visibilityBusy = $state(false);
 	let shareBusy = $state(false);
-	let adminClubs = $state<ClubWithMeta[]>([]);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const adminClubs = $derived(
+		(myClubs ?? []).filter((c) => c.viewer_role === 'owner' || c.viewer_role === 'admin')
+	);
 	let publishingTo = $state('');
 	let publishBusy = $state(false);
 	let failedFinish = $state<{
@@ -127,19 +130,6 @@
 			loading = false;
 		}
 		offerResume();
-		// Only an owner of a personal (non-club) plan with at least one admin
-		// club sees the publish-as-template control. Auxiliary to the page, so
-		// a failure here must not blank the plan that already loaded.
-		if (plan && auth.user?.id && plan.author_id === auth.user.id && !plan.club_id) {
-			try {
-				const clubs = await fetchMyClubs();
-				adminClubs = clubs.filter(
-					(c) => c.viewer_role === 'owner' || c.viewer_role === 'admin'
-				);
-			} catch (e) {
-				console.warn('session detail: admin clubs lookup failed', e);
-			}
-		}
 	}
 
 	async function publishToClub() {
@@ -792,6 +782,12 @@
 				</button>
 			</section>
 		{/if}
+		<MyClubsRead
+			bind:clubs={myClubs}
+			wanted={isOwner && !plan.club_id}
+			message={t('myClubs.loadFailed')}
+			after="#session-publish-club"
+		/>
 	{/if}
 </div>
 

@@ -13,12 +13,11 @@
 	import {
 		deleteCourseAlert,
 		fetchCourseAlerts,
-		fetchMyClubs,
 		postCourseAlert,
 		type CourseAlert,
 		type CourseAlertTarget,
 	} from '#lib/core/data.ts';
-	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
+	import type { OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
 	import { COURSE_ALERT_KINDS, type CourseAlertKind } from '#lib/types.ts';
 
 	interface Props {
@@ -27,19 +26,24 @@
 		/// owning club. Null hides the form.
 		clubId: string | null;
 		signedIn: boolean;
+		/// The runner's organiser clubs, read by the page, which also says when
+		/// they could not be read.
+		organiserClubs: OrganiserClubCandidate[];
 	}
-	let { target, clubId, signedIn }: Props = $props();
+	let { target, clubId, signedIn, organiserClubs }: Props = $props();
 
 	const MESSAGE_MAX = 500;
 
 	let alerts = $state<CourseAlert[]>([]);
 	let loadFailed = $state(false);
-	let canPost = $state(false);
 	let kind = $state<CourseAlertKind>('notice');
 	let message = $state('');
 	let busy = $state(false);
 
 	const targetId = $derived(target.listingId ?? target.routeId);
+	const canPost = $derived(
+		signedIn && clubId !== null && organiserClubs.some((c) => c.id === clubId),
+	);
 
 	const KIND_ICONS: Record<CourseAlertKind, string> = {
 		reroute: 'alt_route',
@@ -72,23 +76,10 @@
 		}
 	}
 
-	// Auxiliary: a failed membership read hides the form, never the page.
-	async function loadAccess(id: string | undefined, club: string | null) {
-		canPost = false;
-		if (!signedIn || !club) return;
-		try {
-			const mine = organiserClubsOf(await fetchMyClubs());
-			if (id === targetId) canPost = mine.some((c) => c.id === club);
-		} catch (e) {
-			console.error('course alerts: club read failed', e);
-		}
-	}
-
 	$effect(() => {
 		const id = targetId;
 		alerts = [];
 		void load(id);
-		void loadAccess(id, clubId);
 	});
 
 	async function submit(e: SubmitEvent) {

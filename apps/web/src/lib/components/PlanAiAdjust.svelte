@@ -78,6 +78,7 @@
 	let dayChanged = $state(false);
 	/// The coach this change goes to for approval, when the plan has one.
 	let reviewer = $state<{ coachId: string; name: string | null } | null>(null);
+	let coachRead = $state<'reading' | 'known' | 'failed'>('reading');
 	let sent = $state(false);
 
 	function snapshot(): PlanEditSnapshot {
@@ -104,6 +105,21 @@
 		if (kind === 'daily_limit') return { text: m('planDetail.aiAdjustErrorDailyLimit'), consent: false };
 		if (kind === 'nothing_to_adjust') return { text: m('planDetail.aiAdjustErrorNothing'), consent: false };
 		return { text: m('planDetail.aiAdjustErrorFallback'), consent: false };
+	}
+
+	/// Whether the plan has a coach to ask. Until it is known, Apply waits; when
+	/// the read failed, applying is offered as the runner's own choice beside a
+	/// Retry, never as if there were no coach (decisions § 3461).
+	async function loadReviewer(): Promise<void> {
+		coachRead = 'reading';
+		try {
+			reviewer = await fetchPlanReviewCoach(plan.id);
+			coachRead = 'known';
+		} catch (e) {
+			console.error('plan review coach read failed', { message: thrownMessage(e) });
+			reviewer = null;
+			coachRead = 'failed';
+		}
 	}
 
 	async function suggest(): Promise<void> {
@@ -173,7 +189,7 @@
 	}
 
 	function onApplyClick(): void | Promise<void> {
-		if (!result || result.check.verdict === 'reject' || saving) return;
+		if (!result || result.check.verdict === 'reject' || saving || coachRead === 'reading') return;
 		if (dayTurned()) return;
 		if (result.check.verdict === 'confirm') confirmHarder = true;
 		else return persist();
@@ -252,9 +268,7 @@
 	}
 
 	onMount(() => {
-		void fetchPlanReviewCoach(plan.id)
-			.then((c) => (reviewer = c))
-			.catch(() => (reviewer = null));
+		void loadReviewer();
 		const handed = initialRequest?.trim().slice(0, MAX_PLAN_EDIT_REQUEST_CHARS) ?? '';
 		if (handed) {
 			request = handed;
@@ -367,15 +381,28 @@
 				{#if reviewer}
 					<p class="note" data-testid="ai-adjust-coach-hint">{m('planChange.coachAssignedHint')}</p>
 				{/if}
+				{#if coachRead === 'failed'}
+					<div class="error" role="alert" data-testid="ai-adjust-coach-unread">
+						<p>{m('planChange.coachUnread')}</p>
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							onclick={handsFocus(loadReviewer, ['[data-testid="ai-adjust-coach-unread"] button', '[data-testid="ai-adjust-send"]', '[data-testid="ai-adjust-apply"]'])}
+						>
+							{m('planChange.retry')}
+						</button>
+					</div>
+				{/if}
 				<div class="actions">
 					<button
 						type="button"
-						class="btn {reviewer ? 'btn-outline' : 'btn-primary'} btn-sm"
+						class="btn {reviewer || coachRead === 'failed' ? 'btn-outline' : 'btn-primary'} btn-sm"
 						onclick={handsFocus(onApplyClick)}
-						aria-disabled={saving}
-						aria-busy={saving}
+						aria-disabled={saving || coachRead === 'reading'}
+						aria-busy={saving || coachRead === 'reading'}
+						data-testid="ai-adjust-apply"
 					>
-						{reviewer ? m('planChange.applyAnyway') : m('planDetail.aiAdjustApply')}
+						{reviewer || coachRead === 'failed' ? m('planChange.applyAnyway') : m('planDetail.aiAdjustApply')}
 					</button>
 					{#if reviewer}
 						<button

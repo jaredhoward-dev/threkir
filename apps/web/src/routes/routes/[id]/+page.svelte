@@ -34,6 +34,8 @@
 	import RouteConditions from '#lib/components/RouteConditions.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
@@ -75,7 +77,7 @@
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
-	import type { Route } from '#lib/types.ts';
+	import type { ClubWithMeta, Route } from '#lib/types.ts';
 
 	let { data } = $props();
 	const lifetime = componentLifetime();
@@ -786,6 +788,11 @@
 
 	let disputeAction = $state<{ open: () => void } | null>(null);
 	let canDispute = $state(false);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const organiserClubs = $derived(organiserClubsOf(myClubs ?? []));
+	const clubsMatter = $derived(
+		!!route && auth.loggedIn && (route.club_id != null || (!isOwner && route.is_public === true)),
+	);
 
 	const audienceIcon = $derived(
 		audienceLevel === 'followers' ? 'group' : audienceLevel === 'specific' ? 'person_add' : audienceLevel === 'public' ? 'public' : 'lock',
@@ -1261,6 +1268,7 @@
 							targetId={route.id}
 							targetLabel={route.name ?? undefined}
 							targetClubId={route.club_id ?? null}
+							{organiserClubs}
 						/>
 					{/if}
 				</div>
@@ -1416,7 +1424,8 @@
 				{/if}
 			</section>
 
-			<CourseAlerts target={{ routeId: route.id }} clubId={route.club_id ?? null} signedIn={auth.loggedIn} />
+			<MyClubsRead bind:clubs={myClubs} wanted={clubsMatter} />
+			<CourseAlerts target={{ routeId: route.id }} clubId={route.club_id ?? null} signedIn={auth.loggedIn} {organiserClubs} />
 
 			<section class="section">
 				<SegmentsPanel
