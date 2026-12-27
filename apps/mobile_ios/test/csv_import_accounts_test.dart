@@ -470,10 +470,10 @@ void main() {
       // A phone caps the files an app holds open, and a thousand runs in one
       // Future.wait passed it, so none were taken up.
       final src = File('lib/local_run_store.dart').readAsStringSync();
-      final body = src.substring(src.indexOf('Future<void> _writeRunFiles('));
+      final body = src.substring(src.indexOf('Future<void> _writeEncodedRuns('));
       expect(body.substring(0, body.indexOf('\n  }\n')),
           contains('i += kRemoteWriteBatch'));
-      expect('_writeRunFiles('.allMatches(src), hasLength(3));
+      expect('_writeEncodedRuns('.allMatches(src), hasLength(3));
       expect('compute(_encodeRunFiles'.allMatches(src), hasLength(1));
     });
 

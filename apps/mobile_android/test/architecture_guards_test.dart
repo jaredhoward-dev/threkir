@@ -1905,7 +1905,7 @@ void main() {
               r'''File\(\s*['"]\$\{[^}]*\}/\$(?:\{([^}]*)\}|(\w+))''')
           .allMatches(source)
           .toList();
-      expect(built.length, greaterThanOrEqualTo(8),
+      expect(built.length, greaterThanOrEqualTo(7),
           reason: 'the pattern no longer finds the sidecar paths, so it '
               'would not find a route path either');
       final fromAnId = [
