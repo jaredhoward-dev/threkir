@@ -354,4 +354,52 @@ void main() {
       expect(b.metadata, {'x': 1, 'mine': 3});
     });
   });
+
+  group('landedGymCreate', () {
+    String at(int i) => '2026-12-26T10:00:0$i.000Z';
+    void made(
+      String name, {
+      required List<List<Map<String, dynamic>>> sent,
+      required List<Map<String, dynamic>> held,
+      required int by,
+      required List<String> want,
+      bool unsure = false,
+    }) =>
+        test('which first save is stored: $name', () {
+          final b = landedGymCreate(
+            sent: [
+              for (final (i, x) in sent.indexed)
+                GymWorkoutCopy(row: const {}, sets: x, version: at(i)),
+            ],
+            held: GymWorkoutCopy(
+                row: const {},
+                sets: held,
+                version: at(by).replaceFirst('Z', '+00:00')),
+          );
+          expect(show(b.base.sets), want);
+          expect(b.unsure, unsure);
+        });
+
+    made('the only one, whatever the account shows',
+        sent: [[bench, row]],
+        held: [bench],
+        by: 9,
+        want: ['Bench 5x60', 'Row 8x50']);
+    made('the one whose stamp the account has',
+        sent: [[bench], [bench, row], [bench, squat]],
+        held: [bench, row],
+        by: 1,
+        want: ['Bench 5x60', 'Row 8x50']);
+    made('a set of an older one is left to the runner once more was logged',
+        sent: [[bench, row], [bench, squat]],
+        held: [bench, row],
+        by: 9,
+        want: ['Bench 5x60'],
+        unsure: true);
+    made('a set the account does not show was not stored',
+        sent: [[bench], [bench, row]],
+        held: [bench, squat],
+        by: 9,
+        want: ['Bench 5x60']);
+  });
 }
