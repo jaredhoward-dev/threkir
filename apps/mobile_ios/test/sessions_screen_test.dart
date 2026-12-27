@@ -329,6 +329,31 @@ void main() {
     expect(fake.reads, 2);
   });
 
+  testWidgets('one plan the server refuses is an error with Retry; an answer '
+      'with no row is not found', (tester) async {
+    final fake = _FakeHttp()
+      ..status = 500
+      ..body = {'code': 'XX000', 'message': 'internal error'};
+    final client = (await tester.runAsync(() => _signedIn(fake)))!;
+    addTearDown(client.dispose);
+    await tester.pumpWidget(_wrap(SessionDetailScreen(
+        api: ApiClient.withClient(client), planId: 'p1')));
+    await pumpUntil(tester, () => find.byType(ErrorState).evaluate().isNotEmpty,
+        describe: 'the error state');
+    expect(find.text("Couldn't load this session plan."), findsOneWidget);
+    expect(find.text('Session plan not found.'), findsNothing);
+
+    fake
+      ..status = 200
+      ..body = const <dynamic>[];
+    await tester.tap(find.text('Retry'));
+    await pumpUntil(tester,
+        () => find.text('Session plan not found.').evaluate().isNotEmpty,
+        describe: 'the not-found state after Retry');
+    expect(find.byType(ErrorState), findsNothing);
+    expect(fake.reads, 2);
+  });
+
   testWidgets('a server answer with no plans is the empty state, not an error',
       (tester) async {
     final dir = Directory.systemTemp.createTempSync('sessions_server_empty');

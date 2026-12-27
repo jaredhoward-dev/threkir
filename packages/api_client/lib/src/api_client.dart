@@ -10788,47 +10788,43 @@ class ApiClient {
   }
 
   /// A single session plan with its blocks + items, for the mobile read view.
-  /// Null when the plan is absent or not visible to the caller. `isOfficial`
-  /// is the `is_official` computed field (migration 20271021000030).
+  /// Null when the plan is absent or not visible to the caller; a failed read
+  /// throws, so "couldn't load" is never shown as "not found". `isOfficial` is
+  /// the `is_official` computed field (migration 20271021000030).
   Future<({
     SessionPlanRow plan,
     List<SessionPlanBlockRow> blocks,
     List<SessionPlanItemRow> items,
     bool isOfficial,
   })?> fetchSessionPlan(String id) async {
-    try {
-      final planRow = await _client
-          .from(SessionPlanRow.table)
-          .select('*, is_official')
-          .eq(SessionPlanRow.colId, id)
-          .maybeSingle();
-      if (planRow == null) return null;
-      final blocksData = await _client
-          .from(SessionPlanBlockRow.table)
-          .select()
-          .eq(SessionPlanBlockRow.colPlanId, id)
-          .order(SessionPlanBlockRow.colPosition, ascending: true);
-      final itemsData = await _client
-          .from(SessionPlanItemRow.table)
-          .select()
-          .eq(SessionPlanItemRow.colPlanId, id)
-          .order(SessionPlanItemRow.colPosition, ascending: true);
-      return (
-        plan: SessionPlanRow.fromJson(planRow),
-        blocks: (blocksData as List)
-            .map<SessionPlanBlockRow>(
-                (r) => SessionPlanBlockRow.fromJson(r as Map<String, dynamic>))
-            .toList(),
-        items: (itemsData as List)
-            .map<SessionPlanItemRow>(
-                (r) => SessionPlanItemRow.fromJson(r as Map<String, dynamic>))
-            .toList(),
-        isOfficial: planRow['is_official'] == true,
-      );
-    } catch (e) {
-      debugPrint('fetchSessionPlan failed: $e');
-      return null;
-    }
+    final planRow = await _client
+        .from(SessionPlanRow.table)
+        .select('*, is_official')
+        .eq(SessionPlanRow.colId, id)
+        .maybeSingle();
+    if (planRow == null) return null;
+    final blocksData = await _client
+        .from(SessionPlanBlockRow.table)
+        .select()
+        .eq(SessionPlanBlockRow.colPlanId, id)
+        .order(SessionPlanBlockRow.colPosition, ascending: true);
+    final itemsData = await _client
+        .from(SessionPlanItemRow.table)
+        .select()
+        .eq(SessionPlanItemRow.colPlanId, id)
+        .order(SessionPlanItemRow.colPosition, ascending: true);
+    return (
+      plan: SessionPlanRow.fromJson(planRow),
+      blocks: (blocksData as List)
+          .map<SessionPlanBlockRow>(
+              (r) => SessionPlanBlockRow.fromJson(r as Map<String, dynamic>))
+          .toList(),
+      items: (itemsData as List)
+          .map<SessionPlanItemRow>(
+              (r) => SessionPlanItemRow.fromJson(r as Map<String, dynamic>))
+          .toList(),
+      isOfficial: planRow['is_official'] == true,
+    );
   }
 
   /// Insert a session plan + its blocks + items. The caller may mint [id] (the

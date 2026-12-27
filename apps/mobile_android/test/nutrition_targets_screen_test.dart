@@ -253,13 +253,21 @@ void main() {
           "Your calorie and water goals don't count them.");
       expect(missing, findsOneWidget);
       expect(find.text('3285 kcal'), findsNothing);
-      // The base keeps its row; the total shows no figure in its place.
+      // The base keeps its row; the total and the workouts row are Unknown.
       expect(find.text('2560 kcal'), findsOneWidget);
+      expect(find.text("Today's workouts"), findsOneWidget);
+      expect(find.text('Unknown'), findsNWidgets(2));
+      expect(
+          tester
+              .widget<Text>(find.byKey(const Key('nutrition-targets-total')))
+              .data,
+          'Unknown');
 
       api.failActivities = false;
       await tester.tap(find.text('Retry'));
       await _settle(tester);
       expect(missing, findsNothing);
+      expect(find.text('Unknown'), findsNothing);
       expect(find.text('3285 kcal'), findsOneWidget);
     });
 

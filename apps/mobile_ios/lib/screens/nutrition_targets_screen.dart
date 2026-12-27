@@ -371,13 +371,16 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
           label: l10n.nutritionTargetsTotal,
           // Without the day's workouts the total is unknown, and a figure
           // here is the one a runner eats to.
-          trailing: _workoutsMissing
-              ? null
-              : Text(
-                  '${t.calories} kcal',
-                  style: theme.textTheme.titleLarge
-                      ?.copyWith(color: theme.colorScheme.primary),
-                ),
+          trailing: Text(
+            _workoutsMissing
+                ? l10n.nutritionTargetsUnknown
+                : '${t.calories} kcal',
+            key: const Key('nutrition-targets-total'),
+            style: theme.textTheme.titleLarge?.copyWith(
+                color: _workoutsMissing
+                    ? theme.colorScheme.onSurfaceVariant
+                    : theme.colorScheme.primary),
+          ),
         ),
         const SizedBox(height: 4),
         _row(theme,
@@ -393,7 +396,11 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
             term: l10n.nutritionTargetsBase,
             value: '${t.baseCalories} kcal',
             emphasis: true),
-        if (t.exerciseKcal > 0)
+        if (_workoutsMissing)
+          _row(theme,
+              term: l10n.nutritionTargetsExercise,
+              value: l10n.nutritionTargetsUnknown)
+        else if (t.exerciseKcal > 0)
           _row(theme,
               term: l10n.nutritionTargetsExercise,
               hint: l10n.nutritionTargetsExerciseHint,

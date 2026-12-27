@@ -11783,6 +11783,10 @@
   "@coachArchiveTapToView": {
     "description": "Drawer subtitle on an archived thread row"
   },
+  "coachHistoryLoadFailed": "Couldn't load your past conversations.",
+  "@coachHistoryLoadFailed": {
+    "description": "In the Coach's chat history drawer, beside a Retry button, when the past conversations could not be read"
+  },
   "coachArchiveActions": "Conversation actions",
   "@coachArchiveActions": {
     "description": "Tooltip for the overflow menu on an archived coach conversation row"
@@ -11889,6 +11893,14 @@
         "type": "int"
       }
     }
+  },
+  "coachTierLoadFailed": "Couldn't check whether you have Pro.",
+  "@coachTierLoadFailed": {
+    "description": "In the Coach's strip, beside a Retry button, when whether the runner has Pro could not be read"
+  },
+  "coachUsageLoadFailed": "Couldn't check how many messages you have left today.",
+  "@coachUsageLoadFailed": {
+    "description": "In the Coach's strip, beside a Retry button, when today's message count could not be read"
   },
   "coachEmptyPromptPlan": "Ask about today's workout, your pace, or how recent runs compare to plan.",
   "@coachEmptyPromptPlan": {
@@ -20074,6 +20086,10 @@
   "@nutritionTargetsUnset": {
     "description": "Placeholder for a body metric the user has not provided"
   },
+  "nutritionTargetsUnknown": "Unknown",
+  "@nutritionTargetsUnknown": {
+    "description": "Stands in for today's eat-to total and the workouts row when the day's workouts could not be read"
+  },
   "nutritionTargetsEmptyTitle": "No targets yet",
   "@nutritionTargetsEmptyTitle": {
     "description": "Title of the no-targets-yet state on the targets screen"
@@ -26769,6 +26785,10 @@
   "@eventFormSessionPlanEmpty": {
     "description": "Helper text when the host has no session plans"
   },
+  "eventFormSessionPlansLoadFailed": "Couldn't load your session plans.",
+  "@eventFormSessionPlansLoadFailed": {
+    "description": "In place of the session plan picker, beside a Retry button, when the host's session plans could not be read"
+  },
   "eventFormCharge": "Charge for this event",
   "@eventFormCharge": {
     "description": "Event form toggle to charge for the event"
@@ -26849,6 +26869,10 @@
   "@eventFormGymRoutineEmpty": {
     "description": "Helper text under the gym routine picker when the club has no routine templates"
   },
+  "eventFormGymRoutinesLoadFailed": "Couldn't load this club's gym routines.",
+  "@eventFormGymRoutinesLoadFailed": {
+    "description": "In place of the gym routine picker, beside a Retry button, when the club's routine templates could not be read"
+  },
   "eventFormGymRoutineFailed": "Event created, but the routine couldn't be attached. Attach it from the event page.",
   "@eventFormGymRoutineFailed": {
     "description": "Banner when the event was created but its gym routine was not attached"
@@ -26864,6 +26888,14 @@
   "clubEventGymRoutineNone": "No routine attached.",
   "@clubEventGymRoutineNone": {
     "description": "Class routine card line when no readable routine is attached (organiser only)"
+  },
+  "clubEventGymRoutineLoadFailed": "Couldn't load the class routine.",
+  "@clubEventGymRoutineLoadFailed": {
+    "description": "On a class's page, beside a Retry button, when its attached gym routine could not be read"
+  },
+  "clubEventAttachedUnnamed": "The one attached now",
+  "@clubEventAttachedUnnamed": {
+    "description": "Picker entry for the session plan or gym routine a class already carries, when its title could not be read"
   },
   "clubEventGymRoutineSets": "{count, plural, =1{1 set} other{{count} sets}}",
   "@clubEventGymRoutineSets": {

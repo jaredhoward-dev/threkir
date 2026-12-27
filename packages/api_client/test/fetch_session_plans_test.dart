@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
 
-/// `fetchSessionPlans` reports a failed read as a failure, never as "no
-/// session plans". The fake sits at the http boundary; the PostgREST builders
+/// `fetchSessionPlans` and `fetchSessionPlan` report a failed read as a
+/// failure, never as "no session plans" or "not found". The fake sits at the http boundary; the PostgREST builders
 /// and ApiClient above it are real.
 class _FakeHttp extends http.BaseClient {
   final List<http.BaseRequest> requests = [];
@@ -107,5 +107,22 @@ void main() {
     fake.status = 500;
     expect(await api.fetchSessionPlans(), isEmpty);
     expect(reads(), isEmpty);
+  });
+
+  test('one plan: a server error throws instead of answering not found',
+      () async {
+    await signIn();
+    fake.status = 500;
+    fake.body = {'code': 'XX000', 'message': 'internal error'};
+    await expectLater(
+      api.fetchSessionPlan('p1'),
+      throwsA(isA<PostgrestException>()),
+    );
+  });
+
+  test('one plan: a missing or hidden row is null', () async {
+    await signIn();
+    expect(await api.fetchSessionPlan('p1'), isNull);
+    expect(reads(), hasLength(1));
   });
 }

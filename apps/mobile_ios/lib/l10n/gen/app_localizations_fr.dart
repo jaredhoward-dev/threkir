@@ -9166,6 +9166,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get coachArchiveTapToView => 'Toucher pour voir';
 
   @override
+  String get coachHistoryLoadFailed =>
+      'Impossible de charger vos conversations passées.';
+
+  @override
   String get coachArchiveActions => 'Actions de la conversation';
 
   @override
@@ -9247,6 +9251,13 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get coachTierLoadFailed => 'Impossible de vérifier si vous avez Pro.';
+
+  @override
+  String get coachUsageLoadFailed =>
+      'Impossible de vérifier combien de messages il vous reste aujourd\'hui.';
 
   @override
   String get coachEmptyPromptPlan =>
@@ -15915,6 +15926,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionTargetsUnset => 'Non renseigné';
 
   @override
+  String get nutritionTargetsUnknown => 'Inconnu';
+
+  @override
   String get nutritionTargetsEmptyTitle => 'Pas encore d\'objectifs';
 
   @override
@@ -21254,6 +21268,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucun plan de séance pour le moment. Créez-en un sur le web.';
 
   @override
+  String get eventFormSessionPlansLoadFailed =>
+      'Impossible de charger vos plans de séance.';
+
+  @override
   String get eventFormCharge => 'Faire payer cet événement';
 
   @override
@@ -21326,6 +21344,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ce club n\'a pas encore de modèle de routine. Publiez d\'abord une routine dans le club.';
 
   @override
+  String get eventFormGymRoutinesLoadFailed =>
+      'Impossible de charger les routines de gym de ce club.';
+
+  @override
   String get eventFormGymRoutineFailed =>
       'Événement créé, mais la routine n\'a pas pu être associée. Associez-la depuis la page de l\'événement.';
 
@@ -21337,6 +21359,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get clubEventGymRoutineNone => 'Aucune routine associée.';
+
+  @override
+  String get clubEventGymRoutineLoadFailed =>
+      'Impossible de charger la routine du cours.';
+
+  @override
+  String get clubEventAttachedUnnamed => 'Élément actuellement associé';
 
   @override
   String clubEventGymRoutineSets(int count) {

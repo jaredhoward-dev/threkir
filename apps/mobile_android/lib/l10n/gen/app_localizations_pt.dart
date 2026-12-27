@@ -9150,6 +9150,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get coachArchiveTapToView => 'Toque para ver';
 
   @override
+  String get coachHistoryLoadFailed =>
+      'Não foi possível carregar as suas conversas anteriores.';
+
+  @override
   String get coachArchiveActions => 'Ações da conversa';
 
   @override
@@ -9230,6 +9234,13 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get coachTierLoadFailed => 'Não foi possível verificar se tem o Pro.';
+
+  @override
+  String get coachUsageLoadFailed =>
+      'Não foi possível verificar quantas mensagens lhe restam hoje.';
 
   @override
   String get coachEmptyPromptPlan =>
@@ -15881,6 +15892,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionTargetsUnset => 'Não indicado';
 
   @override
+  String get nutritionTargetsUnknown => 'Desconhecido';
+
+  @override
   String get nutritionTargetsEmptyTitle => 'Ainda sem metas';
 
   @override
@@ -21221,6 +21235,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Ainda não há planos de sessão. Crie um na web.';
 
   @override
+  String get eventFormSessionPlansLoadFailed =>
+      'Não foi possível carregar os seus planos de sessão.';
+
+  @override
   String get eventFormCharge => 'Cobrar por este evento';
 
   @override
@@ -21291,6 +21309,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Este clube ainda não tem modelos de rotina. Publique primeiro uma rotina no clube.';
 
   @override
+  String get eventFormGymRoutinesLoadFailed =>
+      'Não foi possível carregar as rotinas de ginásio deste clube.';
+
+  @override
   String get eventFormGymRoutineFailed =>
       'Evento criado, mas não foi possível anexar a rotina. Anexe-a a partir da página do evento.';
 
@@ -21302,6 +21324,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get clubEventGymRoutineNone => 'Nenhuma rotina anexada.';
+
+  @override
+  String get clubEventGymRoutineLoadFailed =>
+      'Não foi possível carregar a rotina da aula.';
+
+  @override
+  String get clubEventAttachedUnnamed => 'O que está anexado agora';
 
   @override
   String clubEventGymRoutineSets(int count) {
@@ -38345,6 +38374,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get coachArchiveTapToView => 'Toque para ver';
 
   @override
+  String get coachHistoryLoadFailed =>
+      'Não foi possível carregar suas conversas anteriores.';
+
+  @override
   String get coachArchiveActions => 'Ações da conversa';
 
   @override
@@ -38425,6 +38458,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
+
+  @override
+  String get coachTierLoadFailed =>
+      'Não foi possível verificar se você tem o Pro.';
+
+  @override
+  String get coachUsageLoadFailed =>
+      'Não foi possível verificar quantas mensagens restam hoje.';
 
   @override
   String get coachEmptyPromptPlan =>
@@ -45069,6 +45110,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get nutritionTargetsUnset => 'Não informado';
 
   @override
+  String get nutritionTargetsUnknown => 'Desconhecido';
+
+  @override
   String get nutritionTargetsEmptyTitle => 'Ainda sem metas';
 
   @override
@@ -50403,6 +50447,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Ainda não há planos de sessão. Crie um na web.';
 
   @override
+  String get eventFormSessionPlansLoadFailed =>
+      'Não foi possível carregar seus planos de sessão.';
+
+  @override
   String get eventFormCharge => 'Cobrar por este evento';
 
   @override
@@ -50473,6 +50521,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Este clube ainda não tem modelos de rotina. Publique primeiro uma rotina no clube.';
 
   @override
+  String get eventFormGymRoutinesLoadFailed =>
+      'Não foi possível carregar as rotinas de academia deste clube.';
+
+  @override
   String get eventFormGymRoutineFailed =>
       'Evento criado, mas não deu para anexar a rotina. Anexe-a pela página do evento.';
 
@@ -50484,6 +50536,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get clubEventGymRoutineNone => 'Nenhuma rotina anexada.';
+
+  @override
+  String get clubEventGymRoutineLoadFailed =>
+      'Não foi possível carregar a rotina da aula.';
+
+  @override
+  String get clubEventAttachedUnnamed => 'O que está anexado agora';
 
   @override
   String clubEventGymRoutineSets(int count) {

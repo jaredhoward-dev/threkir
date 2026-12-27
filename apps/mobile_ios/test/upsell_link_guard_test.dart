@@ -25,6 +25,8 @@ const _upsells = {
 const _exempt = {
   'billingRenewalFailed':
       'a billing notice on the Pro screen\'s own subject, not a prompt to buy',
+  'coachTierLoadFailed':
+      'a failed read of the tier, drawn with Retry; the reader may have Pro',
   'helpRequiresPro': 'a tag on a help guide, beside which nothing is sold',
 };
 
