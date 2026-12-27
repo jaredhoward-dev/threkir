@@ -117,11 +117,12 @@ class _FakeGymApi extends ApiClient {
     Map<String, dynamic> patch = const {},
     List<Map<String, dynamic>>? sets,
   }) async {
+    if (seen == null) return (status: GymWorkoutSaveStatus.gone, copy: null);
     calls.add('update:$id');
     if (sets != null) sentSets['update:$id'] = sets;
     if (failedUpdates.contains(id)) throw StateError('update failed');
     return answerGymEdit(
-      {'last_modified_at': seen!.version, ...seen.row},
+      {'last_modified_at': seen.version, ...seen.row},
       seen.sets,
       seen: seen,
       patch: patch,

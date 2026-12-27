@@ -4179,6 +4179,15 @@ class ApiClient {
       return {for (final r in rows) r['id'] as String};
     }
 
+    final gym = await _walk(
+      _routeRowsOrder,
+      () => _client
+          .from(GymWorkoutRow.table)
+          .select('${GymWorkoutRow.colId}, ${GymWorkoutRow.colSetCount}, '
+              '${GymWorkoutRow.colLastModifiedAt}')
+          .eq(GymWorkoutRow.colUserId, userId),
+    );
+
     return OwnedRows(
       runIds: {for (final r in runs) r[RunRow.colId] as String},
       runIdByExternalId: {
@@ -4207,7 +4216,13 @@ class ApiClient {
           },
       },
       routeIds: await idsOf(RouteRow.table),
-      gymWorkoutIds: await idsOf(GymWorkoutRow.table),
+      gymWorkoutIds: {for (final r in gym) r[GymWorkoutRow.colId] as String},
+      gymVersionsWithoutSets: {
+        for (final r in gym)
+          if (r[GymWorkoutRow.colSetCount] == 0)
+            r[GymWorkoutRow.colId] as String:
+                r[GymWorkoutRow.colLastModifiedAt] as String,
+      },
       foodIds: await idsOf(FoodLogRow.table),
     );
   }
@@ -14878,6 +14893,7 @@ class OwnedRows {
     this.filledByRunId = const {},
     this.routeIds = const {},
     this.gymWorkoutIds = const {},
+    this.gymVersionsWithoutSets = const {},
     this.foodIds = const {},
   });
 
@@ -14897,6 +14913,9 @@ class OwnedRows {
   final Map<String, Set<String>> filledByRunId;
   final Set<String> routeIds;
   final Set<String> gymWorkoutIds;
+
+  /// `last_modified_at` of each gym workout that has no sets.
+  final Map<String, String> gymVersionsWithoutSets;
   final Set<String> foodIds;
 }
 

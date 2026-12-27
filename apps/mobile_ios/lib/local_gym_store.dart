@@ -6,6 +6,8 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart'
     show debugPrint, listEquals, visibleForTesting;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgrestException;
 
 import 'deleted_items.dart';
 import 'exercise_records.dart' show DatedGymSet;
@@ -39,6 +41,41 @@ typedef GymEditStart = ({GymWorkoutCopy copy, int wipes});
 /// store tests + screens keep the `GymSyncState` name.
 typedef GymSyncState = SyncState;
 
+/// The sets a backup holds for one workout, or null when it has none or fewer
+/// than its own row counts, so that a short list is never taken for the whole.
+List<Map<String, dynamic>>? wholeArchivedGymSets(Map<String, dynamic> record) {
+  final row = record['row'];
+  final sets = [
+    for (final s in (record['sets'] as List? ?? const []).whereType<Map>())
+      Map<String, dynamic>.from(s),
+  ];
+  final count = row is Map ? row['set_count'] : null;
+  return sets.isEmpty || (count is num && count != sets.length) ? null : sets;
+}
+
+/// Give workout [id] on the account [sets], only while it has none and is still
+/// [version]. Every change to a workout's sets moves its version, so none there
+/// at the version a backup has with sets means they never arrived (decisions
+/// § 3464). The server compares both under the row's lock.
+Future<({GymWorkoutSaveStatus status, GymWorkoutCopy? copy})> fillGymSets(
+  ApiClient api,
+  String id, {
+  required String version,
+  required List<Map<String, dynamic>> sets,
+}) async {
+  final seen =
+      GymWorkoutCopy(row: const {}, sets: const [], version: version);
+  try {
+    return await api.saveGymWorkoutEdit(id, seen: seen, sets: sets);
+  } on PostgrestException catch (e) {
+    // As [ApiClient.upsertGymSetRowsRaw]: the catalogue lost an exercise.
+    if (e.code != '23503') rethrow;
+    return api.saveGymWorkoutEdit(id, seen: seen, sets: [
+      for (final s in sets) {...s, 'exercise_id': null},
+    ]);
+  }
+}
+
 /// Whether [w] is a session plan that was not finished: ended early, or with
 /// steps skipped.
 bool isPartialSession(StoredGymWorkout w) {
@@ -60,6 +97,7 @@ class StoredGymWorkout implements SyncEntry {
     this.base,
     this.sent = const [],
     this.creates = const [],
+    this.restored = false,
     this.notice,
     DateTime? lastModifiedAt,
   }) : lastModifiedAt = lastModifiedAt ?? DateTime.now().toUtc();
@@ -84,6 +122,10 @@ class StoredGymWorkout implements SyncEntry {
   /// answered: any one of them may be what the account made it from.
   final List<GymWorkoutCopy> creates;
 
+  /// A backup brought it here and it has not been sent since, so the account
+  /// may hold a later version of it (decisions § 3464).
+  final bool restored;
+
   /// Shown on the workout until the runner puts it away.
   final GymWorkoutNotice? notice;
   @override
@@ -99,6 +141,13 @@ class StoredGymWorkout implements SyncEntry {
   /// Typed domain view of this workout (scalars + inline sets). Lets screens
   /// read `.workout.title` instead of reaching into the raw `row` map.
   GymWorkout get workout => GymWorkout.fromRow(row, sets: sets);
+
+  /// Waiting for its first save, with nothing changed here since it was made.
+  bool get _asMade =>
+      syncState == SyncState.pendingCreate &&
+      !editedSinceSent &&
+      base == null &&
+      sent.isEmpty;
 
   DateTime? get startedAt => parseServerTimestamp(row['started_at']);
 
@@ -124,6 +173,7 @@ class StoredGymWorkout implements SyncEntry {
         base: base ?? this.base,
         sent: sent ?? this.sent,
         creates: creates ?? this.creates,
+        restored: restored,
         notice: notice,
         lastModifiedAt: lastModifiedAt,
       );
@@ -139,6 +189,7 @@ class StoredGymWorkout implements SyncEntry {
         if (sent.isNotEmpty) 'sent': [for (final c in sent) c.toJson()],
         if (creates.isNotEmpty)
           'creates': [for (final c in creates) c.toJson()],
+        if (restored) 'restored': true,
         'notice': ?notice?.wire,
         'last_modified_at': lastModifiedAt.toIso8601String(),
       };
@@ -154,6 +205,7 @@ class StoredGymWorkout implements SyncEntry {
         base: GymWorkoutCopy.fromJson(json['base']),
         sent: _copies(json['sent']),
         creates: _copies(json['creates']),
+        restored: json['restored'] == true,
         notice: GymWorkoutNotice.fromWire(json['notice']),
         lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
       );
@@ -236,6 +288,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         base: entry.base,
         sent: entry.sent,
         creates: entry.creates,
+        restored: true,
         notice: entry.notice,
         lastModifiedAt: entry.lastModifiedAt,
       );
@@ -570,6 +623,50 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     _dropOlderSetsOf(id);
   }
 
+  /// Whether workout [id] has a change made here that the account has not
+  /// taken, a delete included.
+  bool hasUnsentChange(String id) {
+    final held = rowsById[id];
+    return held != null &&
+        held.syncState != SyncState.synced &&
+        !held._asMade;
+  }
+
+  /// Put back the sets of workouts that an earlier restore brought here without
+  /// them (decisions § 3464). Only one still exactly as the backup has it, by
+  /// its modification clock, and with no set at all: every change made here
+  /// moves that clock, taking a set away included. One already on the account
+  /// is not touched here. Answers how many were filled.
+  Future<int> fillRestoredSets(List<Map<String, dynamic>> records) async {
+    final wipesAtEntry = wipes;
+    var filled = 0;
+    for (final record in records) {
+      final id = (record['row'] as Map)['id'];
+      final sets = wholeArchivedGymSets(record);
+      final version = parseServerTimestamp(record['last_modified_at']);
+      if (id is! String || sets == null || version == null) continue;
+      if (wipesAtEntry != wipes) break;
+      final done = await changeRow(id, (held) {
+        if (held == null ||
+            !held._asMade ||
+            held.sets.isNotEmpty ||
+            !held.lastModifiedAt.isAtSameMomentAs(version)) {
+          return null;
+        }
+        return StoredGymWorkout(
+          row: {...held.row}..remove('sets'),
+          sets: sets,
+          syncState: SyncState.pendingCreate,
+          restored: true,
+          notice: held.notice,
+          lastModifiedAt: held.lastModifiedAt,
+        );
+      });
+      if (done != null) filled++;
+    }
+    return filled;
+  }
+
   /// Serialised live workouts (excludes tombstones) in the
   /// `StoredGymWorkout.toJson()` shape, for the backup archive's
   /// `gym_workouts.json`.
@@ -701,6 +798,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         base: existing.base ?? (known ? existing.copy : null),
         sent: existing.sent,
         creates: existing.creates,
+        restored: existing.restored,
         notice: notice,
         lastModifiedAt: now,
       );
@@ -964,6 +1062,10 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   @override
   Future<void> pushCreate(ApiClient api, StoredGymWorkout first) async {
     final earlier = first.creates;
+    if (first.restored && earlier.isEmpty) {
+      final held = (await api.saveGymWorkoutEdit(first.id, seen: null)).copy;
+      if (held != null) return _pushRestored(api, first, held);
+    }
     // Sent before as it stands, or by an app version that kept no record of
     // what it sent, where this one alone would be taken for the one stored.
     if (earlier.any((c) => c.version == _stampOf(first)) ||
@@ -980,6 +1082,42 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     if (noted == null) return;
     await _pushCreate(api, noted, earlier);
     await markSynced(noted);
+  }
+
+  /// [first] came from a backup and the account has it, as [held]. Its sets go
+  /// up only when the account has none at that very version; at a later one they
+  /// were taken away there, and [ApiClient.createGymWorkout] would put them
+  /// back (decisions § 3464).
+  Future<void> _pushRestored(
+    ApiClient api,
+    StoredGymWorkout first,
+    GymWorkoutCopy held,
+  ) async {
+    final was = first.base ?? first.copy;
+    final from = first.base == null
+        ? first.lastModifiedAt
+        : parseServerTimestamp(first.base!.version);
+    final at = parseServerTimestamp(held.version);
+    var now = held;
+    if (held.sets.isEmpty &&
+        was.sets.isNotEmpty &&
+        at != null &&
+        from != null &&
+        at.isAtSameMomentAs(from)) {
+      final answer = await fillGymSets(api, first.id,
+          version: held.version!, sets: was.sets);
+      now = answer.copy ??
+          (throw StateError('gym workout ${first.id} was deleted meanwhile'));
+    }
+    final made = parseServerTimestamp(first.row['created_at']);
+    if (!first._asMade ||
+        (made != null &&
+            at != null &&
+            at.isAtSameMomentAs(made) &&
+            !at.isAtSameMomentAs(first.lastModifiedAt))) {
+      return _pushEdit(api, first, first.notice);
+    }
+    return _settle(first, now, first.notice);
   }
 
   /// Stores that [mine] is about to go as a first save. An edit made here
@@ -1020,7 +1158,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (!stored.editedSinceSent) {
         // The first save may have been cut short before its sets, which the
         // deleted copy then lacks (decisions § 3420).
+        // A backup's copy, not sent before, was never cut short.
         if (stored.sets.isNotEmpty &&
+            !(stored.restored && earlier.isEmpty) &&
             !await api.addSetsToTrashedGymWorkout(stored.id, stored.sets)) {
           rethrow;
         }

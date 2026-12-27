@@ -106,6 +106,7 @@ function makeFakeBackend(): FakeBackend {
 				filledByRunId: new Map(),
 				routeIds: new Set<string>(),
 				gymWorkoutIds: new Set<string>(),
+				gymVersionsWithoutSets: new Map<string, string>(),
 				foodIds: new Set<string>()
 			};
 		},
@@ -114,6 +115,9 @@ function makeFakeBackend(): FakeBackend {
 		},
 		async upsertGymSets(rows) {
 			calls.push({ method: 'upsertGymSets', arg: rows });
+		},
+		async fillGymSets() {
+			return false;
 		},
 		async upsertFood(rows) {
 			calls.push({ method: 'upsertFood', arg: rows });

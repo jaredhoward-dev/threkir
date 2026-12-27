@@ -81,11 +81,15 @@ function recordingBackend() {
 				filledByRunId: new Map(),
 				routeIds: new Set<string>(),
 				gymWorkoutIds: new Set<string>(),
+				gymVersionsWithoutSets: new Map<string, string>(),
 				foodIds: new Set<string>(),
 			};
 		},
 		async upsertGymWorkout() {},
 		async upsertGymSets() {},
+		async fillGymSets() {
+			return false;
+		},
 		async upsertFood() {},
 		async upsertRun(row) {
 			runs.push(row);
