@@ -137,8 +137,10 @@ in a file of its own, with a short `lock_timeout` and `NOT VALID`, and the
 refuses anything else beside the swap (`auth_users_lock`). It counts any dropped
 constraint of a table that gets a key to `auth.users` in the same file, whatever
 either is called, unless the file adds the dropped one again as a CHECK or the
-like. It cannot see a drop with no new key beside it, because the file does not
-say what the old one pointed at.
+like. A key dropped with no new one beside it, or with its column, is held to the
+same rule: the guard knows it from the earlier migration that made it, unless a
+function body made it or its table, column or constraint was renamed since.
+`"auth"."users"` is read as `auth.users` (decisions § 3431).
 
 ## One table per migration
 
@@ -298,8 +300,8 @@ grandfathers them by name.
 `apps/backend/scripts/check_migration_online_safety.mjs` fails CI on a file
 that takes write-blocking locks on two of its `BUSY_TABLES`
 (`two_tables_locked`, § One table per migration; a table the file creates does
-not count, nor does a lone `VALIDATE`), on a foreign key to `auth.users` swapped
-beside anything else (`auth_users_lock`, § Foreign keys to auth.users), and on three
+not count, nor does a lone `VALIDATE`), on a foreign key to `auth.users` dropped or
+swapped beside anything else (`auth_users_lock`, § Foreign keys to auth.users), and on three
 shapes that scan a high-volume table under a lock that blocks more than the scan
 needs: a CHECK or FK added without `NOT VALID` (`blocking_add`), a `VALIDATE
 CONSTRAINT` in the same file as the DDL whose lock is still held

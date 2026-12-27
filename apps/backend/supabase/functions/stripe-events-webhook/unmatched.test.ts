@@ -18,7 +18,7 @@ const NOW = new Date('2026-12-26T12:00:00Z');
 const HERE = 'here.supabase.co';
 const DONATION = '11111111-1111-4111-8111-111111111111';
 
-const FRESH = { id: 'u1', state_changed_at: '2026-12-01T00:00:00.000Z', refunded_at: null, failed_refund_ids: [] };
+const FRESH = { id: 'u1', state_changed_at: '2026-12-01T00:00:00.000Z', refunded_at: null, failed_refund_ids: [], failed_refund_at: [], amount_cents: 5000 };
 
 /// Every ledger is empty; only `unmatched_payments` keeps what it is given.
 function ledger(rows: Row[] = []) {
@@ -152,4 +152,54 @@ Deno.test('a refund made after the failure closes it, and the old failure cannot
   assertEquals(db.rows[0].state, 'refunded');
   await reopenUnmatchedRefund(db.client, failure('re_2'), minute(3));
   assertEquals(db.rows[0].state, 'refund_failed');
+});
+
+Deno.test('a later event about a failure, heard first, does not outrank the refund made in between', async () => {
+  const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refunded', refunded_at: FRESH.state_changed_at }]);
+  await reopenUnmatchedRefund(db.client, failure('re_1'), minute(5000));
+  await handleOrderRefunded(db.client, paidBack, minute(2));
+  assertEquals(db.rows[0].state, 'refund_failed', 'as far as we know the bank sent this one back too');
+  assertEquals((await (await reopenUnmatchedRefund(db.client, failure('re_1'), minute(1)))!.json()).skipped, 'refund_replaced');
+  assertEquals([db.rows[0].state, db.rows[0].state_changed_at], ['refunded', minute(2).toISOString()]);
+  assertEquals([db.rows[0].failed_refund_ids, db.rows[0].failed_refund_at], [['re_1'], [minute(1).toISOString()]]);
+});
+
+Deno.test('nor does it when another refund had failed before', async () => {
+  const db = ledger([{
+    ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_failed', state_changed_at: minute(5000).toISOString(),
+    refunded_at: minute(9).toISOString(), failed_refund_ids: ['re_0', 're_1'],
+    failed_refund_at: [minute(1).toISOString(), minute(5000).toISOString()],
+  }]);
+  await reopenUnmatchedRefund(db.client, failure('re_1'), minute(8));
+  assertEquals(db.rows[0].state, 'refunded');
+  await reopenUnmatchedRefund(db.client, failure('re_2'), minute(9));
+  assertEquals(db.rows[0].state, 'refund_failed', 'the same second proves nothing');
+});
+
+Deno.test('a part of a deleted order that comes back is listed with that part as its amount', async () => {
+  const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refunded', amount_cents: null }]);
+  const part = readRefund({ id: 're_1', payment_intent: 'pi_1', status: 'failed', amount: 700 });
+  await reopenUnmatchedRefund(db.client, part, minute(1));
+  assertEquals([db.rows[0].state, db.rows[0].amount_cents], ['refund_failed', 700]);
+});
+
+Deno.test('a full refund heard after a later failure does not call the payment returned', async () => {
+  const db = ledger([{
+    ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_due', failed_refund_ids: ['re_part'], failed_refund_at: [minute(5).toISOString()],
+  }]);
+  await handleOrderRefunded(db.client, paidBack, minute(2));
+  assertEquals([db.rows[0].state, db.rows[0].state_changed_at], ['refund_failed', minute(5).toISOString()]);
+  await handleOrderRefunded(db.client, paidBack, minute(6));
+  assertEquals(db.rows[0].state, 'refunded', 'one made after it does');
+});
+
+Deno.test('a failure that is older than the debt, or of a part of it, leaves the debt open', async () => {
+  const due = { ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_due', state_changed_at: minute(3).toISOString() };
+  const part = readRefund({ id: 're_p', payment_intent: 'pi_1', status: 'failed', amount: 700 });
+  const cases = [[failure('re_1'), 2, 'refund_due'], [part, 4, 'refund_due'], [failure('re_1'), 4, 'refund_failed']] as const;
+  for (const [refund, at, want] of cases) {
+    const db = ledger([{ ...due }]);
+    await reopenUnmatchedRefund(db.client, refund, minute(at));
+    assertEquals([db.rows[0].state, db.rows[0].failed_refund_ids], [want, [refund.id]]);
+  }
 });

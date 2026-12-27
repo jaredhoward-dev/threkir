@@ -25741,6 +25741,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get groupRunDeleteFailed => 'ランを削除できませんでした。';
 
   @override
+  String get groupRunDeleteHasPayments =>
+      'このランでは支払いを受け付けたため、削除できません。支払いの記録は保持されます。';
+
+  @override
   String get groupRunSaved => 'ランを更新しました。';
 
   @override

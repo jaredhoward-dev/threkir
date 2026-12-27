@@ -338,7 +338,6 @@ import { deleteRunsBounded } from './bulk_delete';
 import { deleteItem, eraseRunRow } from '../settings/recently_deleted_api';
 import {
 	bulkDeleteOutcome,
-	RUN_IN_USE,
 	type BulkDeleteOutcome,
 	type DeleteChoice,
 	type DeleteOutcome,
@@ -1525,21 +1524,7 @@ export async function fetchPublicRunAttribution(
 /// are the server's to erase, once the row has gone for good (decisions § 3408).
 export async function deleteRun(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
 	markListsStale('runs', 'history', 'routes');
-	return deleteItem('run', id, choice, () => eraseRun(id));
-}
-
-/// Refuses, as `move_to_trash` does, a run whose fundraiser has donations: the
-/// permanent delete would take their records with it (decisions § 3402). A
-/// failed read refuses too.
-async function refuseIfDonatedTo(runId: string): Promise<void> {
-	const fundraiser = await fetchFundraiserForRun(runId);
-	if (!fundraiser || !(await fetchFundraiserTotals(fundraiser.id))?.donor_count) return;
-	throw Object.assign(new Error('eraseRun: the fundraiser has donations'), { code: RUN_IN_USE });
-}
-
-async function eraseRun(id: string): Promise<void> {
-	await refuseIfDonatedTo(id);
-	await eraseRunRow(id);
+	return deleteItem('run', id, choice, () => eraseRunRow(id));
 }
 
 /// Delete a batch of runs, each as `deleteRun` does. One call per run, because
@@ -5787,7 +5772,7 @@ export async function fetchOccurrenceRefunds(
 	const walk = await walkKeyset([ORDER_ID], (after, limit) => {
 		let q = supabase
 			.from('event_orders')
-			.select('id, instance_start, status, refund_owed_at, refund_initiated_at')
+			.select('id, instance_start, status, refund_owed_at, refund_initiated_at, date_dropped_at')
 			.eq('event_id', eventId)
 			.in('status', ['pending', 'paid', 'partially_refunded', 'refund_failed', 'refunded']);
 		if (after) q = q.or(after);

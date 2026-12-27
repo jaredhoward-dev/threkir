@@ -27425,6 +27425,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get groupRunDeleteFailed => 'Couldn\'t delete the run.';
 
   @override
+  String get groupRunDeleteHasPayments =>
+      'This run has taken payments, so it can\'t be deleted: its payment records are kept.';
+
+  @override
   String get groupRunSaved => 'Run updated.';
 
   @override

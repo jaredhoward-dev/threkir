@@ -42418,6 +42418,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t delete the run.'**
   String get groupRunDeleteFailed;
 
+  /// Error when the host deletes a posted group run that has taken payments: web groupRun.deleteHasPayments
+  ///
+  /// In en, this message translates to:
+  /// **'This run has taken payments, so it can\'t be deleted: its payment records are kept.'**
+  String get groupRunDeleteHasPayments;
+
   /// Group run posted without a club (#1623): web groupRun.saved
   ///
   /// In en, this message translates to:

@@ -23,7 +23,9 @@ import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
  *       which fails closed to an error toast rather than a false success;
  *   (d) one whose orders are all refunded says so and offers nothing to press;
  *   (e) a date still on that owes a refund shows it with no Refund now, which
- *       would call the date off, and the buyer reads why (decisions § 3422).
+ *       would call the date off, and the buyer reads why (decisions § 3422);
+ *   (f) a date an edit took off the schedule still shows who paid for it
+ *       (decisions § 3431).
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -242,6 +244,22 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		const panel = page.getByTestId('occurrence-refunds');
 		await expect(panel).toContainText("1 registrant hasn't been refunded yet.");
 		await expect(panel).toContainText('We try again every hour.');
+		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
+	});
+
+	test('a date the series no longer has still shows who paid for it, with nothing that refunds by itself', async ({ page }) => {
+		const title = `e2e-dropped ${Date.now()}`;
+		const [first, second] = [weeksOut(1), weeksOut(2)];
+		const id = await pricedClass(title, first);
+		await insertOrder(id, second, USER_B.id, 'paid', false);
+		// Positive control: the date that stays has a payment too.
+		await insertOrder(id, first, USER_C_PRO.id, 'paid', false);
+		const { error } = await getAdminClient().from('events').update({ recurrence_until: first }).eq('id', id);
+		if (error) throw new Error(`ending the series failed: ${error.message}`);
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		const panel = page.getByTestId('occurrence-refunds');
+		await expect(panel).toContainText('1 registrant paid for this date, which is no longer on the schedule');
 		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
 	});
 

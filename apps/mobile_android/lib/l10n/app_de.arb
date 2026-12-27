@@ -7320,6 +7320,7 @@
   "groupRunDeleteBody": "„{title}“ wird mit allen Zusagen endgültig entfernt. Das kann nicht rückgängig gemacht werden.",
   "groupRunDeleted": "Lauf gelöscht.",
   "groupRunDeleteFailed": "Der Lauf konnte nicht gelöscht werden.",
+  "groupRunDeleteHasPayments": "Für diesen Lauf wurden Zahlungen angenommen, deshalb kann er nicht gelöscht werden: Die Zahlungsbelege bleiben erhalten.",
   "groupRunSaved": "Lauf aktualisiert.",
   "groupRunBackHome": "Zur Startseite",
   "groupRunClubsNudge": "Du leitest einen Lauf, der kein Club ist?",

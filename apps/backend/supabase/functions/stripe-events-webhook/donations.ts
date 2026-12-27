@@ -16,7 +16,7 @@ import {
   refundScopeOfCharge,
   STRIPE_EVENT,
 } from './lib.ts';
-import { refundAlreadyBounced, refundReplaced, stampLaterRefund } from './refunded.ts';
+import { closeReplacedFailure, refundAlreadyBounced, refundReplaced, stampLaterRefund } from './refunded.ts';
 import { type RefundDeps, returnUnmatchedPayment, takenElsewhere } from './unmatched.ts';
 
 export async function handleDonationCompleted(
@@ -212,6 +212,8 @@ export async function handleDonationRefunded(
     return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
   }
   if (bounced && donation.status === 'refund_failed') {
+    const failed = await stampLaterRefund(service, 'donations', donation, refundedAt);
+    if (failed) return failed;
     return Response.json({ ok: true, skipped: 'refund_failure_known' });
   }
   const now = new Date().toISOString();
@@ -290,9 +292,12 @@ export async function handleDonationRefundReversed(
 
   const nextStatus = donationStatusTransition(donation.status, STRIPE_EVENT.refundFailed);
   if (nextStatus === null) {
+    const closed = await closeReplacedFailure(service, 'donations', donation);
+    if (closed) return closed;
     // Not a fully-refunded donation. A failed PARTIAL refund lands here: the
     // ledger keeps `partially_refunded`, which understates what the charity
-    // raised rather than erasing the part that was never returned.
+    // raised rather than erasing the part that was never returned, and
+    // payment_problems lists the refund's own row (decisions § 3431).
     console.error(
       'refund reversal on a donation that is not fully refunded; reconcile by hand. donation:',
       donation.id,

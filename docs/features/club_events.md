@@ -207,7 +207,7 @@ Extends the shipped cancel-occurrence (`event_exceptions`) + `notify_event_cance
 
 ### What the host and the buyer see
 
-- **Host:** the event page's Refunds panel has a line per date with a refund owed, in progress, done or sent back by the bank, for cancelled dates and for dates still on ([decisions § 3422](../architecture/decisions.md)). **Refund now** is offered on a cancelled date only, because it re-runs the cancel and would call off a date that is on; a live date says the refund is tried again every hour. Web only, like the rest of the host's order view.
+- **Host:** the event page's Refunds panel has a line per date with a refund owed, in progress, done or sent back by the bank, for cancelled dates and for dates still on ([decisions § 3422](../architecture/decisions.md)). It also says how many people paid for a date an edit has since taken off the schedule and have not been refunded; nothing refunds those by itself ([decisions § 3431](../architecture/decisions.md)). **Refund now** is offered on a cancelled date only, because it re-runs the cancel and would call off a date that is on; a live date says the refund is tried again every hour. Web only, like the rest of the host's order view.
 - **Buyer:** one sentence with the amount, on web and phone, when the date was full, was called off, or was already paid for.
 
 ### Payments that need a person
@@ -219,10 +219,12 @@ Extends the shipped cancel-occurrence (`event_exceptions`) + `notify_event_cance
 | `origin_unknown` | A payment with no `env` mark, or one from a local stack, and no order here | Find it in Stripe by its payment intent. Ours: refund it there with the transfer reversed. Not ours: settle it |
 | `refund_stuck` | Owed back for over three days and Stripe still refuses | Read the refusal in the function log or in Stripe, then refund from the dashboard |
 | `refund_returned` | The buyer's bank sent the refund back | Return the money another way |
+| `part_refund_returned` | The bank sent back a refund of part of the payment; the rest stands. `amount_cents` is the part ([decisions § 3431](../architecture/decisions.md)) | Return that part another way |
+| `date_dropped` | Paid for a date that is no longer on the event's schedule: an edit took it off, or the payment arrived after one had | Ask the host. Refund it from the dashboard, or settle it if the buyer agreed to another date. If Stripe shows a full refund that came back, return the money another way before settling. Putting the date back takes it off the list |
 | `paid_without_seat` | Paid three days ago, never seated, not marked as owed back; Stripe has stopped retrying | Resend the event from the Stripe dashboard, or refund |
 | `no_outcome` | A checkout opened 14 days ago that Stripe never reported on | Look the session up; resend its last event, or settle it |
 
-Look at the payment in Stripe first: one whose earlier refund came back can have been refunded since. A refund made in Stripe takes the entry off by itself, through `charge.refunded`. Anything done another way: `select settle_payment_problem(problem_id, reason, 'what was done')`. Settling covers every refund that failed before then; one that fails later is listed again. **Nothing refunds a settled payment by itself again**, not the sweep, a cancel or a webhook retry, so settle only what is dealt with. If the date of a settled `paid_without_seat` is called off later, the payment is listed again as `refund_stuck` for you to return.
+Look at the payment in Stripe first: one whose earlier refund came back can have been refunded since. A refund made in Stripe takes the entry off by itself, through `charge.refunded`. Anything done another way: `select settle_payment_problem(problem_id, reason, 'what was done')`. A deleted order or donation keeps its entry: a part sent back is then `refund_returned` with the part as its amount, and if a second part fails after that the amount is still the first one, so read the total in Stripe. Settling covers every refund that failed before then; one that fails later is listed again. **Nothing refunds a settled payment by itself again**, not the sweep, a cancel or a webhook retry, so settle only what is dealt with. If the date of a settled `paid_without_seat` is called off later, the payment is listed again as `refund_stuck` for you to return.
 
 ### Pre-deploy sign-off checklist (money flow)
 

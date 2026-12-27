@@ -7320,6 +7320,7 @@
   "groupRunDeleteBody": "「{title}」と全員の参加登録が完全に削除されます。元に戻せません。",
   "groupRunDeleted": "ランを削除しました。",
   "groupRunDeleteFailed": "ランを削除できませんでした。",
+  "groupRunDeleteHasPayments": "このランでは支払いを受け付けたため、削除できません。支払いの記録は保持されます。",
   "groupRunSaved": "ランを更新しました。",
   "groupRunBackHome": "ホームへ",
   "groupRunClubsNudge": "クラブではないランを主催していますか？",

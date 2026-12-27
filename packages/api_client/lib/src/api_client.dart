@@ -2486,24 +2486,6 @@ class ApiClient {
     );
   }
 
-  /// Refuses, as `move_to_trash` does, a run whose fundraiser has donations:
-  /// the permanent delete would take their records with it (decisions § 3402).
-  /// A failed read refuses too.
-  Future<void> _refuseIfDonatedTo(String runId) async {
-    final fundraisers = await _client
-        .from(FundraiserRow.table)
-        .select(FundraiserRow.colId)
-        .eq(FundraiserRow.colRunId, runId);
-    for (final f in fundraisers) {
-      final totals = await _client.rpc<List<dynamic>>('fundraiser_totals',
-          params: {'p_fundraiser_id': f[FundraiserRow.colId]}, get: true);
-      if (totals.any((t) => ((t as Map)['donor_count'] as num? ?? 0) > 0)) {
-        throw const PostgrestException(
-            message: 'the fundraiser has donations', code: '55006');
-      }
-    }
-  }
-
   /// Delete a run of the caller's from the id alone, so a queued delete does all
   /// of it even when the phone holds no copy. The server deletes the row and
   /// lists its files to be erased together, so a delete that is late, refused or
@@ -2536,7 +2518,6 @@ class ApiClient {
       }
     }
 
-    await _refuseIfDonatedTo(runId);
     // A job can move the stamp between the read and the delete.
     for (var tries = 0; tries < 3; tries++) {
       step();

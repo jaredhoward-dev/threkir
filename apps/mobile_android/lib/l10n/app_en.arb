@@ -35468,6 +35468,10 @@
   "@groupRunDeleteFailed": {
     "description": "Group run posted without a club (#1623): web groupRun.deleteFailed"
   },
+  "groupRunDeleteHasPayments": "This run has taken payments, so it can't be deleted: its payment records are kept.",
+  "@groupRunDeleteHasPayments": {
+    "description": "Error when the host deletes a posted group run that has taken payments: web groupRun.deleteHasPayments"
+  },
   "groupRunSaved": "Run updated.",
   "@groupRunSaved": {
     "description": "Group run posted without a club (#1623): web groupRun.saved"

@@ -27737,6 +27737,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get groupRunDeleteFailed => 'No se pudo eliminar la quedada.';
 
   @override
+  String get groupRunDeleteHasPayments =>
+      'Esta quedada ha recibido pagos, así que no se puede eliminar: sus registros de pago se conservan.';
+
+  @override
   String get groupRunSaved => 'Quedada actualizada.';
 
   @override

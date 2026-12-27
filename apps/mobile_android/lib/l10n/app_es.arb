@@ -7320,6 +7320,7 @@
   "groupRunDeleteBody": "«{title}» y todas las confirmaciones se eliminan para siempre. No se puede deshacer.",
   "groupRunDeleted": "Quedada eliminada.",
   "groupRunDeleteFailed": "No se pudo eliminar la quedada.",
+  "groupRunDeleteHasPayments": "Esta quedada ha recibido pagos, así que no se puede eliminar: sus registros de pago se conservan.",
   "groupRunSaved": "Quedada actualizada.",
   "groupRunBackHome": "Ir al inicio",
   "groupRunClubsNudge": "¿Diriges una quedada que no es un club?",

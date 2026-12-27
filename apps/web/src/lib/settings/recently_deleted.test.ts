@@ -224,16 +224,6 @@ test('a bulk delete counts the runs that could not go because they are in use', 
 	assert.deepEqual(out.failed, ['a', 'b', 'c']);
 });
 
-test('a permanent delete of a run asks for donations before it removes anything', () => {
-	const data = readFileSync(resolve('src/lib/core/data.ts'), 'utf8');
-	const body = /async function eraseRun\(id: string\)[\s\S]*?\n\}/.exec(data)?.[0] ?? '';
-	assert.match(body, /^[^\n]+\n\tawait refuseIfDonatedTo\(id\);/);
-	const guard = /async function refuseIfDonatedTo[\s\S]*?\n\}/.exec(data)?.[0] ?? '';
-	assert.match(guard, /donor_count/);
-	assert.match(guard, /code: RUN_IN_USE/);
-	assert.doesNotMatch(guard, /catch/, 'a failed read must refuse');
-});
-
 test('a bulk delete that promised a restore and lost the trash part way asks again', () => {
 	const results = [fulfilled('trashed'), rejected(OFF), rejected(BROKEN)];
 	const out = bulkDeleteOutcome(['a', 'b', 'c'], results, 'restorable');

@@ -132,15 +132,21 @@ export async function settleUnmatchedRefund(
   const row = await readUnmatched(service, charge.paymentIntentId);
   if (row === null) return null;
   if (row === 'failed') return updateFailed();
-  const at = refundedAt ?? new Date();
-  const lastRefund = row.refunded_at === null ? -Infinity : Date.parse(row.refunded_at);
-  if (
-    (row.state === 'refund_failed' && at.getTime() <= Date.parse(row.state_changed_at)) ||
-    (row.state === 'refunded' && at.getTime() <= lastRefund)
-  ) {
+  const at = (refundedAt ?? new Date()).toISOString();
+  const later = row.refunded_at === null || Date.parse(at) > Date.parse(row.refunded_at);
+  if (!later && (row.state === 'refund_failed' || row.state === 'refunded')) {
     return Response.json({ ok: true, skipped: 'refund_known' });
   }
-  const refunded = { state: 'refunded' as const, state_changed_at: at.toISOString(), refunded_at: at.toISOString() };
+  const lastFailure = [...row.failed_refund_at, ...(row.state === 'refund_failed' ? [row.state_changed_at] : [])]
+    .map((t) => Date.parse(t)).reduce((a, b) => Math.max(a, b), -Infinity);
+  if (Date.parse(at) <= lastFailure) {
+    // The time is kept: the failure can turn out to be older than it looks.
+    const failed = { state: 'refund_failed' as const, state_changed_at: new Date(lastFailure).toISOString(), refunded_at: at };
+    return await writeUnmatched(service, row, failed)
+      ? Response.json({ ok: true, unmatched_payment: 'refund_failed' })
+      : updateFailed();
+  }
+  const refunded = { state: 'refunded' as const, state_changed_at: at, refunded_at: at };
   return await writeUnmatched(service, row, refunded)
     ? Response.json({ ok: true, unmatched_payment: 'refunded' })
     : updateFailed();
@@ -150,8 +156,10 @@ export async function settleUnmatchedRefund(
 /// and a person has to return it another way. Stripe does not order its events,
 /// so this can come before the `charge.refunded` of the same refund.
 ///
-/// One failed refund sends several events, for weeks. Only the first is news:
-/// a later one would list again what a person has settled, and pay twice.
+/// One failed refund sends several events, for weeks, and only the first says when
+/// it failed. A later one would list again what a person has settled, so it is
+/// skipped; if it is delivered before the first, the first corrects the time, and
+/// a refund made in between closes the payment after all (decisions § 3431).
 export async function reopenUnmatchedRefund(
   service: DbClient,
   refund: Refund,
@@ -161,23 +169,54 @@ export async function reopenUnmatchedRefund(
   const row = await readUnmatched(service, refund.paymentIntentId);
   if (row === null) return null;
   if (row === 'failed') return updateFailed();
-  if (refund.id !== null && row.failed_refund_ids.includes(refund.id)) {
+  const at = (failedAt ?? new Date()).getTime();
+  const failures = new Map(row.failed_refund_ids.map((id, i) =>
+    [id, Date.parse(row.failed_refund_at[i] ?? row.state_changed_at)] as const
+  ));
+  const known = failures.get(refund.id ?? '');
+  if (known !== undefined && known <= at) {
     return Response.json({ ok: true, skipped: 'refund_failure_known' });
   }
-  // A refund made after this one failed stands.
-  const replaced = row.state === 'refunded' && row.refunded_at !== null && failedAt !== null &&
-    failedAt.getTime() < Date.parse(row.refunded_at);
-  // The latest failure, in whatever order two of them are delivered.
-  const at = Math.max(
-    (failedAt ?? new Date()).getTime(),
-    row.state === 'refund_failed' ? Date.parse(row.state_changed_at) : 0,
-  );
+  if (refund.id !== null) failures.set(refund.id, at);
+  const last = Math.max(at, ...failures.values());
+  const replaced = row.refunded_at !== null && last < Date.parse(row.refunded_at);
+  const inDebt = row.state === 'refund_due' && await coveredByDebt(service, row, refund, at);
+  if (inDebt === 'failed') return updateFailed();
   const written = await writeUnmatched(service, row, {
-    ...(replaced ? {} : { state: 'refund_failed', state_changed_at: new Date(at).toISOString() }),
-    failed_refund_ids: [...row.failed_refund_ids, ...(refund.id === null ? [] : [refund.id])],
+    ...(inDebt
+      ? {}
+      : !replaced
+      ? { state: 'refund_failed', state_changed_at: new Date(last).toISOString() }
+      : row.state === 'refund_failed'
+      ? { state: 'refunded', state_changed_at: row.refunded_at! }
+      : {}),
+    // A part of a payment that otherwise stands: how much was not known until now.
+    ...(row.amount_cents === null && refund.amountCents !== null ? { amount_cents: refund.amountCents } : {}),
+    failed_refund_ids: [...failures.keys()],
+    failed_refund_at: [...failures.values()].map((t) => new Date(t).toISOString()),
   });
   if (!written) return updateFailed();
+  if (inDebt) return Response.json({ ok: true, skipped: 'refund_due' });
   return Response.json(replaced ? { ok: true, skipped: 'refund_replaced' } : { ok: true, unmatched_payment: 'refund_failed' });
+}
+
+/// Whether a payment still owed in full covers this failure, which must then not
+/// hide the debt behind something settled earlier: one from before the debt, or of
+/// a part of it. After a person has settled the debt only a later failure is new.
+async function coveredByDebt(service: DbClient, row: UnmatchedRow, refund: Refund, at: number): Promise<boolean | 'failed'> {
+  const { data, error } = await service
+    .from('payment_problem_settlements')
+    .select('settled_at')
+    .eq('problem_id', row.id)
+    .neq('reason', 'no_outcome');
+  if (error) {
+    console.error('payment settlement read failed (code):', error?.code ?? 'unknown');
+    return 'failed';
+  }
+  const settled = (data ?? []).map((s) => Date.parse(s.settled_at));
+  if (settled.length > 0) return at <= Math.max(...settled);
+  const part = refund.amountCents !== null && row.amount_cents !== null && refund.amountCents < row.amount_cents;
+  return part || at < Date.parse(row.state_changed_at);
 }
 
 type UnmatchedState = 'refund_due' | 'needs_person' | 'refunded' | 'refund_failed';
@@ -188,6 +227,8 @@ interface UnmatchedRow {
   state_changed_at: string;
   refunded_at: string | null;
   failed_refund_ids: string[];
+  failed_refund_at: string[];
+  amount_cents: number | null;
 }
 
 const updateFailed = () => Response.json({ ok: false, error: 'unmatched_update_failed' }, { status: 500 });
@@ -195,7 +236,7 @@ const updateFailed = () => Response.json({ ok: false, error: 'unmatched_update_f
 async function readUnmatched(service: DbClient, paymentIntent: string): Promise<UnmatchedRow | null | 'failed'> {
   const { data, error } = await service
     .from('unmatched_payments')
-    .select('id, state, state_changed_at, refunded_at, failed_refund_ids')
+    .select('id, state, state_changed_at, refunded_at, failed_refund_ids, failed_refund_at, amount_cents')
     .eq('stripe_payment_intent_id', paymentIntent)
     .maybeSingle();
   if (error) {

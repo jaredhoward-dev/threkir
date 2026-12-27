@@ -202,7 +202,7 @@ export async function atRunVersion(
 
 /// SQLSTATE 55006: this run cannot be deleted now, because it is still being
 /// recorded or a payment must always find it.
-export const RUN_IN_USE = '55006';
+const RUN_IN_USE = '55006';
 
 export function isRunInUse(error: unknown): boolean {
 	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === RUN_IN_USE;
