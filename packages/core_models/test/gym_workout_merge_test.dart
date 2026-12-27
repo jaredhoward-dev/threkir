@@ -116,6 +116,28 @@ void main() {
         local: [bench, bench],
         server: [bench],
         want: ['Bench 5x60', 'Bench 5x60']);
+    sets('of two equal sets, one changed there and one deleted here are both kept',
+        base: [bench, bench],
+        local: [bench],
+        server: [s('Bench', 4, 60), bench],
+        want: ['Bench 4x60', 'Bench 5x60'],
+        both: true);
+    sets('one deleted and one added here is not two changed',
+        base: [bench, s('Bench', 9, 60), s('Bench', 7, 60)],
+        local: [bench, s('Bench', 7, 60), s('Bench', 3, 60)],
+        server: [bench, s('Bench', 7, 60), s('Bench', 7, 60)],
+        want: ['Bench 5x60', 'Bench 7x60', 'Bench 7x60', 'Bench 3x60'],
+        both: true);
+    sets('an equal set further off is not in doubt',
+        base: [bench, squat, bench],
+        local: [bench, squat],
+        server: [s('Bench', 4, 60), squat, bench],
+        want: ['Bench 4x60', 'Squat 5x100']);
+    sets('a name spelled right here and a weight changed there go together',
+        base: [bench],
+        local: [{...bench, 'exercise_name': 'BENCH', 'exercise_id': 'b'}],
+        server: [s('Bench', 5, 65)],
+        want: ['BENCH 5x65']);
   });
 
   test('no set either side changed or added is ever missing', () {
@@ -230,6 +252,106 @@ void main() {
         ),
         {'title': null},
       );
+    });
+
+    test('a name\'s capitals or the exercise it is bound to are worth saving',
+        () {
+      expect(
+          identicalGymSets(
+              [bench], [{...bench, 'exercise_name': ' Bench', 'exercise_id': null}]),
+          isTrue);
+      expect(identicalGymSets([bench], [{...bench, 'exercise_name': 'bench'}]),
+          isFalse);
+      expect(identicalGymSets([bench], [{...bench, 'exercise_id': 'b'}]),
+          isFalse);
+    });
+
+    test('with no record of the start, one finished on either side is finished',
+        () {
+      const done = {'routine_id': 'r', 'gym_adherence': 'completed'};
+      for (final (local, server) in [(done, draft), (draft, done)]) {
+        final m = mergeGymWorkout(
+          base: null,
+          local: copy([bench], metadata: local),
+          server: copy([bench], metadata: server),
+        );
+        expect(m.copy.metadata, done);
+      }
+    });
+  });
+
+  group('sentGymBase', () {
+    void base(
+      String name, {
+      required List<Map<String, dynamic>> from,
+      required List<List<Map<String, dynamic>>> sent,
+      required List<Map<String, dynamic>> held,
+      required List<String> want,
+      bool unsure = false,
+    }) =>
+        test('what a save sent before stored: $name', () {
+          final b = sentGymBase(
+            from: copy(from),
+            sent: [for (final x in sent) copy(x)],
+            held: copy(held, title: 'New'),
+          );
+          expect(show(b.base.sets), want);
+          expect(b.unsure, unsure);
+        });
+
+    base('it landed alone',
+        from: [bench, bench],
+        sent: [[bench]],
+        held: [bench],
+        want: ['Bench 5x60']);
+    base('it landed and more was logged on top',
+        from: [bench],
+        sent: [[bench, row]],
+        held: [bench, row, squat],
+        want: ['Bench 5x60', 'Row 8x50']);
+    base('another device wrote and it never landed',
+        from: [bench],
+        sent: [[bench, row]],
+        held: [bench, squat],
+        want: ['Bench 5x60']);
+    base('only the columns changed, so it never landed',
+        from: [bench],
+        sent: [[squat]],
+        held: [bench],
+        want: ['Bench 5x60']);
+    base('a set taken away is there again',
+        from: [bench, bench],
+        sent: [[bench]],
+        held: [bench, bench, row],
+        want: ['Bench 5x60'],
+        unsure: true);
+    base('the last landed and a set it took away was logged again',
+        from: [bench, bench],
+        sent: [[bench, row], [row]],
+        held: [bench, row],
+        want: ['Row 8x50'],
+        unsure: true);
+    base('the first of two landed',
+        from: [bench],
+        sent: [[bench, row], [bench, squat]],
+        held: [bench, row, s('Curl', 1, 1)],
+        want: ['Bench 5x60', 'Row 8x50']);
+
+    test('a column a save sent before stored is where the next edit starts',
+        () {
+      final b = sentGymBase(
+        from: copy([bench],
+            title: 'A', durationS: 1, metadata: {'gone': 1, 'x': 1}),
+        sent: [
+          copy([bench],
+              title: 'B', durationS: 2, metadata: {'x': 2, 'mine': 3}),
+        ],
+        held: copy([bench, row],
+            title: 'B', durationS: 9, metadata: {'x': 9, 'mine': 3}),
+      ).base;
+      expect(b.row['title'], 'B');
+      expect(b.row['duration_s'], 1);
+      expect(b.metadata, {'x': 1, 'mine': 3});
     });
   });
 }
