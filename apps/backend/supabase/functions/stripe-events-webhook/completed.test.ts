@@ -155,7 +155,7 @@ function recordingTransport(fail?: unknown, refunded = false) {
   const refunds: Array<{ params: unknown; key: string }> = [];
   const deps = (stripeSecretKey: string | null): RefundDeps => ({
     stripeSecretKey,
-    environment: HERE,
+    environments: [HERE],
     transport: (key: string): StripeRefunds => {
       keys.push(key);
       return {
@@ -765,7 +765,7 @@ Deno.test('a payment nothing marks is listed for a person and never refunded by 
 Deno.test('a local stack never refunds an order it does not know: every local stack has the same mark', async () => {
   const t = recordingTransport();
   const db = scripted({ orderRead: { data: null } });
-  const deps = { ...t.deps('sk_test_x'), environment: 'local' };
+  const deps = { ...t.deps('sk_test_x'), environments: ['local'] };
   const res = await handleCompleted(db.client, from('local'), STRIPE_EVENT.checkoutCompleted, deps);
   assertEquals((await res.json()).refund, 'needs_person');
   assertEquals(t.keys, []);

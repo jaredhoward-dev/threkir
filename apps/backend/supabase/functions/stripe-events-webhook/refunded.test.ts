@@ -7,8 +7,9 @@
 
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
-import { type Charge, readCharge } from './lib.ts';
-import { handleOrderRefunded } from './refunded.ts';
+import { type Charge, readCharge, readRefund } from './lib.ts';
+import { handleDonationRefunded, handleDonationRefundReversed } from './donations.ts';
+import { handleOrderRefunded, handleOrderRefundReversed } from './refunded.ts';
 
 const NOW = new Date('2026-12-26T12:00:00Z');
 
@@ -36,7 +37,7 @@ async function run(status: string, c: Charge, script: { cas?: unknown; releaseEr
         }
         if (verb === 'update') return { data: 'cas' in script ? script.cas : { id: 'o1' }, error: null };
         return {
-          data: { id: 'o1', status, amount_cents: 2000, event_id: 'e1', instance_start: 'x', buyer_user_id: 'b1' },
+          data: { id: 'o1', status, amount_cents: 2000, event_id: 'e1', instance_start: 'x', buyer_user_id: 'b1', refunded_at: null },
           error: null,
         };
       };
@@ -168,7 +169,58 @@ Deno.test('a refund whose failure we have already heard is recorded as failed, a
   ) {
     for (const status of ['paid', 'refund_failed']) {
       const r = await run(status, charge(), { refunds: [...refunds] });
-      assertEquals([r.set, r.released.length], [want, 1], status);
+      const known = status === 'refund_failed' && want === 'refund_failed';
+      assertEquals([r.set, r.released.length], [known ? null : want, 1], status);
     }
+  }
+});
+
+/// One paid-back row in `ledger`, and the record of a refund that failed.
+function paidBack(ledger: 'event_orders' | 'donations', failedAt: string) {
+  const row: Record<string, unknown> = {
+    id: 'r1', status: 'refunded', amount_cents: 2000, refunded_cents: 2000, stripe_payment_intent_id: 'pi_1', refunded_at: '2026-12-26T10:00:00.000Z',
+  };
+  const client = {
+    from(table: string) {
+      let set: Record<string, unknown> | null = null;
+      const answer = () => {
+        if (table === ledger) {
+          if (set) Object.assign(row, set);
+          return { data: { ...row }, error: null };
+        }
+        return { data: table === 'payment_refunds' ? { failed_at: failedAt } : null, error: null };
+      };
+      const b: Record<string, unknown> = {
+        select: () => b,
+        delete: () => b,
+        update: (v: Record<string, unknown>) => (set = v, b),
+        eq: () => b,
+        is: () => b,
+        maybeSingle: () => Promise.resolve(answer()),
+        then: (ok: (v: unknown) => unknown) => Promise.resolve(answer()).then(ok),
+      };
+      return b;
+    },
+  };
+  return { row, client: client as unknown as DbClient };
+}
+
+Deno.test('a second full refund is stamped, so the first one failing is not news on either ledger', async () => {
+  const failed = readRefund({ id: 're_1', payment_intent: 'pi_1', status: 'failed', amount: 2000 });
+  const [refundedAgain, muchLater] = [new Date('2026-12-26T12:00:00Z'), new Date('2027-01-20T12:00:00Z')];
+  for (
+    const [ledger, refund, fail] of [
+      ['event_orders', handleOrderRefunded, handleOrderRefundReversed],
+      ['donations', handleDonationRefunded, handleDonationRefundReversed],
+    ] as const
+  ) {
+    const twice = paidBack(ledger, '2026-12-26T11:00:00.000Z');
+    await refund(twice.client, charge(), refundedAgain);
+    assertEquals(twice.row.refunded_at, refundedAgain.toISOString(), ledger);
+    assertEquals((await (await fail(twice.client, failed, muchLater))!.json()).skipped, 'refund_replaced');
+    assertEquals(twice.row.status, 'refunded', ledger);
+    const once = paidBack(ledger, '2026-12-26T11:00:00.000Z');
+    await fail(once.client, failed, muchLater);
+    assertEquals(once.row.status, 'refund_failed', ledger);
   }
 });

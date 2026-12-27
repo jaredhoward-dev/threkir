@@ -27,6 +27,20 @@ export function stripeEnvironment(supabaseUrl: string | undefined): string {
   return local ? LOCAL_ENVIRONMENT : url.hostname;
 }
 
+/// Every mark that is this deployment's: its own, then the hosts it had before a
+/// move to another Supabase project (`STRIPE_FORMER_HOSTS`, comma-separated, unset
+/// unless there was one). Payments taken before the move keep the old mark for
+/// ever. A local stack has none, whatever it is told.
+export function ownEnvironments(
+  supabaseUrl: string | undefined,
+  formerHosts: string | undefined,
+): readonly string[] {
+  const own = stripeEnvironment(supabaseUrl);
+  if (own === LOCAL_ENVIRONMENT) return [own];
+  const former = (formerHosts ?? '').split(',').map((h) => h.trim().toLowerCase());
+  return [own, ...former.filter((h) => h !== '' && h !== LOCAL_ENVIRONMENT)];
+}
+
 /// `ours`: this deployment took the payment. `other`: another one did, and it
 /// answers for it. `unknown`: nothing says, so a person has to look before any
 /// money moves.
@@ -34,10 +48,10 @@ export type PaymentOrigin = 'ours' | 'other' | 'unknown';
 
 export function paymentOrigin(
   metadata: Readonly<Record<string, string | undefined>>,
-  environment: string,
+  environments: readonly string[],
 ): PaymentOrigin {
   const mark = metadata[ENVIRONMENT_KEY];
   if (!mark) return 'unknown';
-  if (mark !== environment) return 'other';
+  if (!environments.includes(mark)) return 'other';
   return mark === LOCAL_ENVIRONMENT ? 'unknown' : 'ours';
 }

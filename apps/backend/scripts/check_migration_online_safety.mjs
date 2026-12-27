@@ -487,11 +487,15 @@ export class UnlexableMigration extends Error {
 /** @typedef {{ scanned: string[], violations: ConstraintViolation[], unmatched: Grandfathered[] }} Audit */
 
 const DROP_CONSTRAINT = /\bdrop\s+constraint\s+(?:if\s+exists\s+)?([a-z0-9_]+)/;
-const AUTH_USERS_FK = /\badd\s+constraint\s+([a-z0-9_]+)\s+foreign\s+key\b.*\breferences\s+auth\.users\b/;
+const ADDED_CONSTRAINT = /\badd\s+constraint\s+([a-z0-9_]+)\b/;
+const REFERENCES_AUTH_USERS = /\breferences\s+auth\.users\b/;
+const FK_COLUMN = /\bforeign\s+key\s*\(\s*([a-z0-9_]+)|\badd\s+(?!foreign\b)(?:column\s+)?(?:if\s+not\s+exists\s+)?([a-z0-9_]+)/;
 
-// The foreign keys to auth.users a file drops and adds again, unless the swap is
-// all it does. Which table a dropped constraint pointed at is not in the file, so
-// a drop that never comes back is not seen.
+// The foreign keys to auth.users a file adds to a table it also drops a
+// constraint from, unless that swap is all it does. Which table a dropped
+// constraint pointed at is not in the file, so any drop counts, whatever its name
+// and order, except one the file adds again as something else (a CHECK that was
+// widened); and a drop with no such add beside it is not seen.
 /**
  * @param {string} sql
  * @returns {ConstraintFinding[]}
@@ -500,24 +504,29 @@ export function authUsersLocks(sql) {
   const statements = splitSqlStatements(sql, { blankLiterals: true })
     .map((s) => s.replace(/\s+/g, ' ').trim().toLowerCase())
     .filter((s) => s !== '' && !/^(?:set|comment on)\b/.test(s));
-  /** @type {Set<string>} */
-  const dropped = new Set();
-  /** @type {ConstraintFinding[]} */
-  const swaps = [];
-  for (const statement of statements) {
+  const actions = statements.flatMap((statement) => {
     const table = alterTargetTable(statement);
-    if (table === null) continue;
-    for (const action of alterActions(statement)) {
+    return table === null ? [] : alterActions(statement).map((action) => ({ table, action, statement }));
+  });
+  const readded = new Set(
+    actions.filter(({ action }) => !REFERENCES_AUTH_USERS.test(action))
+      .map(({ table, action }) => `${table} ${ADDED_CONSTRAINT.exec(action)?.[1]}`),
+  );
+  const swapped = new Set(
+    actions.filter(({ table, action }) => {
       const drop = DROP_CONSTRAINT.exec(action)?.[1];
-      if (drop) dropped.add(`${table} ${drop}`);
-      const constraint = AUTH_USERS_FK.exec(action)?.[1];
-      if (constraint && dropped.has(`${table} ${constraint}`)) {
-        if (statements.length === 1 && action.includes('not valid')) continue;
-        swaps.push({ kind: 'auth_users_lock', table, constraint, statement: statement.slice(0, 120) });
-      }
-    }
-  }
-  return swaps;
+      return drop !== undefined && !readded.has(`${table} ${drop}`);
+    }).map(({ table }) => table),
+  );
+  return actions
+    .filter(({ table, action }) => swapped.has(table) && /^add\b/.test(action) && REFERENCES_AUTH_USERS.test(action))
+    .filter(({ action }) => statements.length > 1 || !action.includes('not valid'))
+    .map(({ table, action, statement }) => {
+      // Postgres names an unnamed one after its column.
+      const column = FK_COLUMN.exec(action);
+      const constraint = ADDED_CONSTRAINT.exec(action)?.[1] ?? `${table}_${column?.[1] ?? column?.[2]}_fkey`;
+      return { kind: 'auth_users_lock', table, constraint, statement: statement.slice(0, 120) };
+    });
 }
 
 // Returns the guarded-table lock violations in one migration's SQL: the
@@ -743,9 +752,9 @@ function main() {
     }
     if (kind === 'auth_users_lock') {
       console.error(
-        `::error file=apps/backend/supabase/migrations/${filename}::${filename} drops and adds the ` +
-          `foreign key "${constraint}" on "${table}" to auth.users with "${statement}". Dropping it ` +
-          `takes ACCESS EXCLUSIVE on auth.users until the file commits, so nobody can sign in ` +
+        `::error file=apps/backend/supabase/migrations/${filename}::${filename} drops a constraint of ` +
+          `"${table}" and adds the foreign key "${constraint}" to auth.users with "${statement}". ` +
+          `Dropping one that points there takes ACCESS EXCLUSIVE on auth.users until the file commits, so nobody can sign in ` +
           `meanwhile. Put the swap in a file of its own, as one ALTER TABLE with a lock_timeout and ` +
           `NOT VALID, and VALIDATE it in the next. See docs/backend/migration_locks.md § Foreign ` +
           `keys to auth.users. ` +

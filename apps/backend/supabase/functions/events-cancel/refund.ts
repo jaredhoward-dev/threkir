@@ -333,12 +333,12 @@ export class PaymentElsewhereError extends Error {
 const refundFailureCode = (e: unknown) =>
   e instanceof PaymentElsewhereError ? 'other_environment' : 'stripe_refund_failed';
 
-/// The tier's one refund transport (decisions § 1839). `environment` is this
-/// deployment's mark: every refund reads the payment first, so this is the one
+/// The tier's one refund transport (decisions § 1839). `environments` are this
+/// deployment's marks: every refund reads the payment first, so this is the one
 /// place that can refuse another deployment's whoever asks.
 export function stripeRestRefunds(
   secretKey: string,
-  environment: string,
+  environments: readonly string[],
   fetchImpl: typeof fetch = fetch,
 ): StripeRefunds {
   const auth = { 'Authorization': `Bearer ${secretKey}` };
@@ -366,7 +366,7 @@ export function stripeRestRefunds(
         latest_charge?: { refunded?: unknown } | null;
         metadata?: Record<string, string> | null;
       };
-      if (paymentOrigin(metadata ?? {}, environment) === 'other') throw new PaymentElsewhereError();
+      if (paymentOrigin(metadata ?? {}, environments) === 'other') throw new PaymentElsewhereError();
       if (typeof charge?.refunded !== 'boolean') throw new Error('payment has no readable charge');
       return charge.refunded;
     },

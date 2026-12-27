@@ -87,10 +87,10 @@ import {
 } from './lib.ts';
 import { refundOrder, stripeRestRefunds } from './refund.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
-import { stripeEnvironment } from '../_shared/stripe_environment.ts';
+import { ownEnvironments } from '../_shared/stripe_environment.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
-const ENVIRONMENT = stripeEnvironment(Deno.env.get('SUPABASE_URL'));
+const ENVIRONMENTS = ownEnvironments(Deno.env.get('SUPABASE_URL'), Deno.env.get('STRIPE_FORMER_HOSTS'));
 
 /// Every key of the hand-shaped params must be one Stripe declares. This is
 /// the only money-MOVING call in the tier and was the one call site without
@@ -263,7 +263,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
     return Response.json({ ok: true, action: 'noop' });
   }
 
-  const result = await refundOrder(stripeRestRefunds(stripeSecretKey!, ENVIRONMENT), service, order);
+  const result = await refundOrder(stripeRestRefunds(stripeSecretKey!, ENVIRONMENTS), service, order);
   if (result.outcome === 'failed') {
     return result.code === 'stripe_refund_failed'
       ? Response.json({ error: 'stripe_refund_failed' }, { status: 502 })
@@ -400,7 +400,7 @@ async function settleOrders(
   const results: OrderRefundResult[] = [];
   if (planned.length === 0) return results;
   const stripe = newStripe(stripeSecretKey!);
-  const refunds = stripeRestRefunds(stripeSecretKey!, ENVIRONMENT);
+  const refunds = stripeRestRefunds(stripeSecretKey!, ENVIRONMENTS);
   for (const { order, action } of planned) {
     if (action === 'release_reservation') {
       await expireReservation(stripe, order.stripe_checkout_session_id);

@@ -403,7 +403,7 @@ Deno.test('the refund is recorded before the reversal gate, and whatever its sta
   // and the ledger would then hold a reversal with no sibling instalment to
   // read it against.
   const src = refundLifecycleArm();
-  const record = src.indexOf('recordPaymentRefund(service, refund)');
+  const record = src.indexOf('recordPaymentRefund(service, refund, event.createdAt)');
   const gate = src.indexOf('refundReversed(refund)');
   assert(record !== -1, 'the lifecycle arm never records the refund');
   assert(gate !== -1, 'the reversal gate is gone');
@@ -499,7 +499,7 @@ const REFUND = await Deno.readTextFile(new URL('../events-cancel/refund.ts', imp
 
 Deno.test('the confirm arm is handed the real key and the tier\'s one refund transport', () => {
   assert(
-    /const refunds: RefundDeps = \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: \(stripeSecretKey\) => stripeRestRefunds\(stripeSecretKey, environment\),\s*environment,\s*\};/
+    /const refunds: RefundDeps = \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: \(stripeSecretKey\) => stripeRestRefunds\(stripeSecretKey, environments\),\s*environments,\s*\};/
       .test(SRC) &&
       SRC.includes('handleCompleted(service, session, event.type, refunds)') &&
       SRC.includes('handleDonationCompleted(service, session, event.type, refunds)'),

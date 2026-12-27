@@ -49,7 +49,9 @@ create table public.unmatched_payments (
   amount_cents             integer check (amount_cents >= 0),
   currency                 text check (length(currency) <= 10),
   created_at               timestamptz not null default now(),
-  state_changed_at         timestamptz not null default now()
+  state_changed_at         timestamptz not null default now(),
+  refunded_at              timestamptz,
+  failed_refund_ids        text[] not null default '{}'
 );
 
 comment on table public.unmatched_payments is
@@ -77,6 +79,68 @@ comment on table public.payment_problem_settlements is
 alter table public.payment_problem_settlements enable row level security;
 revoke all on public.payment_problem_settlements from public, anon, authenticated;
 grant select, insert, update on public.payment_problem_settlements to service_role;
+
+comment on column public.unmatched_payments.refunded_at is
+  'When Stripe says the refund was made, from charge.refunded. A failure older '
+  'than this is of a refund that has been replaced (decisions § 3422).';
+comment on column public.unmatched_payments.failed_refund_ids is
+  'Stripe refunds of this payment the bank sent back. One failure sends several '
+  'events, and only the first may list the payment again (decisions § 3422).';
+
+-- When Stripe says a refund failed, from the first event that says so: the ones
+-- that follow, for weeks, are not news. Body of lock_payment_refund_writes from
+-- 20270630000001 plus that.
+alter table public.payment_refunds add column failed_at timestamptz;
+
+create or replace function public.lock_payment_refund_writes()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text := coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'),
+    ''
+  );
+begin
+  if tg_op = 'UPDATE' then
+    if old.status in ('succeeded', 'failed', 'canceled')
+       and new.status not in ('succeeded', 'failed', 'canceled') then
+      new.status := old.status;
+      new.failure_reason := old.failure_reason;
+    end if;
+    new.failed_at := least(old.failed_at, new.failed_at);
+    new.updated_at := now();
+  end if;
+
+  if v_role = 'service_role'
+     or (v_role = '' and session_user in ('postgres', 'supabase_admin')) then
+    return new;
+  end if;
+
+  raise exception 'payment_refunds is service-role-only (the stripe-events webhook is the sole writer)'
+    using errcode = '42501';
+end;
+$$;
+
+-- When the last failed refund of an order or donation failed.
+create function private.last_refund_failure(p_id uuid)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select greatest(
+    (select max(coalesce(r.failed_at, r.updated_at)) from public.payment_refunds r
+      where r.event_order_id = p_id and r.status in ('failed', 'canceled')),
+    (select max(coalesce(r.failed_at, r.updated_at)) from public.payment_refunds r
+      where r.donation_id = p_id and r.status in ('failed', 'canceled')))
+$$;
+
+revoke execute on function private.last_refund_failure(uuid) from public, anon, authenticated, service_role;
 
 -- ─────────────── 2. what became of an order's payment ───────────────
 
@@ -144,7 +208,7 @@ as $$
            o.amount_cents, o.currency,
            case o.status
              when 'pending' then o.created_at
-             when 'refund_failed' then coalesce(o.refunded_at, o.created_at)
+             when 'refund_failed' then coalesce(private.last_refund_failure(o.id), o.refunded_at, o.created_at)
              else coalesce(o.refund_owed_at, x.cancelled_at, o.paid_at, o.created_at)
            end
       from public.event_orders o
@@ -170,7 +234,7 @@ as $$
            case d.status when 'pending' then 'no_outcome' else 'refund_returned' end,
            d.stripe_payment_intent_id, d.stripe_checkout_session_id,
            d.amount_cents, d.currency,
-           case d.status when 'pending' then d.created_at else coalesce(d.refunded_at, d.created_at) end
+           case d.status when 'pending' then d.created_at else coalesce(private.last_refund_failure(d.id), d.refunded_at, d.created_at) end
       from public.donations d
      where d.status = 'refund_failed'
         or (d.status = 'pending'
@@ -181,9 +245,13 @@ as $$
     from found f
    where not exists (
      select 1 from public.payment_problem_settlements s
-      where s.problem_id = f.id and s.reason = f.reason
-        -- A bank can send back the next refund too, and that one is not settled.
-        and (f.reason <> 'refund_returned' or s.settled_at >= f.since))
+      where s.problem_id = f.id
+        -- Whoever settles has looked at Stripe, so every failure before then is
+        -- settled, whatever the entry was called and whenever we heard of it. A
+        -- bank can send back a later refund too, and that one is not.
+        and case when f.reason = 'refund_returned'
+              then s.reason <> 'no_outcome' and s.settled_at >= f.since
+              else s.reason = f.reason end)
    order by f.since
 $$;
 
@@ -461,10 +529,21 @@ begin
   end if;
 
   insert into public.unmatched_payments
-    (id, stripe_payment_intent_id, reason, state, record_id, amount_cents, currency, state_changed_at)
+    (id, stripe_payment_intent_id, reason, state, record_id, amount_cents, currency, state_changed_at, refunded_at, failed_refund_ids)
   values (old.id, old.stripe_payment_intent_id, 'record_deleted', v_state, old.id,
           old.amount_cents, old.currency,
-          case when v_state = 'refund_due' then now() else coalesce(old.refunded_at, old.created_at) end)
+          case v_state
+            when 'refund_due' then now()
+            when 'refunded' then coalesce(old.refunded_at, now())
+            else coalesce(private.last_refund_failure(old.id), old.refunded_at, now())
+          end,
+          case when v_state = 'refunded' then old.refunded_at end,
+          -- A failure after the refund of a `refunded` row has been recorded and not
+          -- acted on yet, so it is still news.
+          array(
+            select r.stripe_refund_id from public.payment_refunds r
+             where old.id in (r.event_order_id, r.donation_id) and r.status in ('failed', 'canceled')
+               and (v_state <> 'refunded' or coalesce(r.failed_at, r.updated_at) < old.refunded_at)))
   on conflict (stripe_payment_intent_id) do nothing;
 
   -- Somebody whose date was called off, or who cancelled, knows already.
@@ -487,7 +566,7 @@ create trigger donations_keep_owed_payment
   before delete on public.donations
   for each row execute function private.keep_owed_payment();
 
-create function public.purge_refunded_unmatched_payments()
+create function public.purge_finished_unmatched_payments()
 returns integer
 language plpgsql
 security definer
@@ -496,24 +575,33 @@ as $$
 declare
   v_count integer;
 begin
-  delete from public.unmatched_payments
-   where state = 'refunded' and state_changed_at < now() - interval '180 days';
+  delete from public.unmatched_payments u
+   where (u.state = 'refunded' and u.state_changed_at < now() - interval '180 days')
+      or (u.state <> 'refunded' and exists (
+        -- Settled as payment_problems() reads it: this problem, and this bounce.
+        select 1 from public.payment_problem_settlements s
+         where s.problem_id = u.id
+           and s.settled_at < now() - interval '180 days'
+           and case u.state
+                 when 'refund_failed' then s.settled_at >= u.state_changed_at
+                 when 'needs_person' then s.reason = 'origin_unknown'
+                 else s.reason = 'refund_stuck' end));
   get diagnostics v_count = row_count;
   return v_count;
 end;
 $$;
 
-revoke execute on function public.purge_refunded_unmatched_payments() from public, anon, authenticated;
-grant execute on function public.purge_refunded_unmatched_payments() to service_role;
+revoke execute on function public.purge_finished_unmatched_payments() from public, anon, authenticated;
+grant execute on function public.purge_finished_unmatched_payments() to service_role;
 
-comment on function public.purge_refunded_unmatched_payments() is
-  'Forget refunded payments without an order after 180 days, when no bank can '
-  'send the refund back any more (decisions § 3422). Daily, service-role only.';
+comment on function public.purge_finished_unmatched_payments() is
+  'Forget payments without an order 180 days after they were refunded, when no '
+  'bank can send the refund back any more, or settled by a person (decisions § 3422). Daily, service-role only.';
 
 select cron.schedule(
-  'purge-refunded-unmatched-payments',
+  'purge-finished-unmatched-payments',
   '33 5 * * *',
-  $$select public.purge_refunded_unmatched_payments()$$
+  $$select public.purge_finished_unmatched_payments()$$
 );
 
 -- Body from 20280628110000 with the orders counted as the donations are.

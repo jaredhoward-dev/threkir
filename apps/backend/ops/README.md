@@ -113,6 +113,7 @@ The retired stage reports one row per name: `deleted` / `unset`, `absent` when i
 Not here, because a backend release cannot reach them:
 
 - the coach Lambda's `AI_PLAN_ENABLED`, `AI_PLAN_EDIT_ENABLED`, `PLATE_PHOTO_ENABLED` and `COACH_FUEL_ENABLED` (the sops file's `coach_config_keys`, applied by Terraform). The guard refuses them under `function_env` and names where they go, and notes the other half when you declare their `PUBLIC_*` twin.
+- `STRIPE_FORMER_HOSTS`, which is a list of hosts and is set once, by hand, when production moves to another Supabase project ([deployment.md § Real-incident playbook](../deployment.md#real-incident-playbook)).
 - the mobile dotenv toggles (`ADAPTIVE_FITNESS_GATE`, `WEIGHT_FLUID_ENABLED`, `--dart-define`s), which ship in a store build.
 - the hosted project's Auth OAuth server (on, consent path `/oauth/consent`, dynamic client registration) and its JWT signing keys. They are dashboard settings the owner makes once before `MCP_CONNECTOR_ENABLED` is turned on ([deployment.md § Claude connector](../../../docs/ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)); `config.toml`'s `[auth.oauth_server]` reaches only the local stack.
 - any credential. `cron_secret` and every key stay operator-held secrets.

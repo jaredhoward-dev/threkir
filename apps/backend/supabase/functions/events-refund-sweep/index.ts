@@ -29,7 +29,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import type { Database } from '../_shared/database.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { secretKey } from '../_shared/api_keys.ts';
-import { stripeEnvironment } from '../_shared/stripe_environment.ts';
+import { ownEnvironments } from '../_shared/stripe_environment.ts';
 import { stripeRestRefunds } from '../events-cancel/refund.ts';
 import { makeRefundSweepHandler } from './handler.ts';
 
@@ -37,5 +37,5 @@ Deno.serve(withSentry('events-refund-sweep', makeRefundSweepHandler({
   getEnv: (name) => Deno.env.get(name),
   serviceClient: () => createClient<Database>(Deno.env.get('SUPABASE_URL')!, secretKey()),
   transport: (stripeSecretKey) =>
-    stripeRestRefunds(stripeSecretKey, stripeEnvironment(Deno.env.get('SUPABASE_URL'))),
+    stripeRestRefunds(stripeSecretKey, ownEnvironments(Deno.env.get('SUPABASE_URL'), Deno.env.get('STRIPE_FORMER_HOSTS'))),
 })));

@@ -134,8 +134,11 @@ every sign-in and token refresh until the file commits. So a swap (`drop
 constraint` then `add constraint … references auth.users`) is one `ALTER TABLE`
 in a file of its own, with a short `lock_timeout` and `NOT VALID`, and the
 `VALIDATE` is the next file: `20280629150200` and `20280629150300`. The guard
-refuses anything else beside the swap (`auth_users_lock`). It cannot see a drop
-that is not added again, because the file does not say what it pointed at.
+refuses anything else beside the swap (`auth_users_lock`). It counts any dropped
+constraint of a table that gets a key to `auth.users` in the same file, whatever
+either is called, unless the file adds the dropped one again as a CHECK or the
+like. It cannot see a drop with no new key beside it, because the file does not
+say what the old one pointed at.
 
 ## One table per migration
 

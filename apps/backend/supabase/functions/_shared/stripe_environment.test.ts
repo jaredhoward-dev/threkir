@@ -4,7 +4,7 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { buildCheckoutSessionParams } from '../events-checkout/lib.ts';
 import { buildDonationSessionParams } from '../donations-checkout/lib.ts';
-import { LOCAL_ENVIRONMENT, paymentOrigin, stripeEnvironment } from './stripe_environment.ts';
+import { LOCAL_ENVIRONMENT, ownEnvironments, paymentOrigin, stripeEnvironment } from './stripe_environment.ts';
 
 Deno.test('a hosted project is its own mark; every local address is the same one', () => {
   assertEquals(stripeEnvironment('https://abcdefgh.supabase.co'), 'abcdefgh.supabase.co');
@@ -14,13 +14,28 @@ Deno.test('a hosted project is its own mark; every local address is the same one
 });
 
 Deno.test('only a payment carrying this deployment\'s own mark is ours', () => {
-  assertEquals(paymentOrigin({ env: 'a.co' }, 'a.co'), 'ours');
-  assertEquals(paymentOrigin({ env: 'b.co' }, 'a.co'), 'other');
-  assertEquals(paymentOrigin({ env: LOCAL_ENVIRONMENT }, 'a.co'), 'other');
-  assertEquals(paymentOrigin({ env: 'a.co' }, LOCAL_ENVIRONMENT), 'other');
-  assertEquals(paymentOrigin({ env: LOCAL_ENVIRONMENT }, LOCAL_ENVIRONMENT), 'unknown');
-  assertEquals(paymentOrigin({}, 'a.co'), 'unknown');
-  assertEquals(paymentOrigin({ env: '' }, 'a.co'), 'unknown');
+  assertEquals(paymentOrigin({ env: 'a.co' }, ['a.co']), 'ours');
+  assertEquals(paymentOrigin({ env: 'b.co' }, ['a.co']), 'other');
+  assertEquals(paymentOrigin({ env: LOCAL_ENVIRONMENT }, ['a.co']), 'other');
+  assertEquals(paymentOrigin({ env: 'a.co' }, [LOCAL_ENVIRONMENT]), 'other');
+  assertEquals(paymentOrigin({ env: LOCAL_ENVIRONMENT }, [LOCAL_ENVIRONMENT]), 'unknown');
+  assertEquals(paymentOrigin({}, ['a.co']), 'unknown');
+  assertEquals(paymentOrigin({ env: '' }, ['a.co']), 'unknown');
+});
+
+Deno.test('after a move, payments with a former host\'s mark are still ours', async () => {
+  const now = 'https://new.supabase.co';
+  const own = ownEnvironments(now, ' Old.supabase.co,,older.supabase.co , local');
+  assertEquals(own, ['new.supabase.co', 'old.supabase.co', 'older.supabase.co']);
+  assertEquals(paymentOrigin({ env: 'old.supabase.co' }, own), 'ours');
+  assertEquals(paymentOrigin({ env: 'preview.supabase.co' }, own), 'other');
+  assertEquals(paymentOrigin({ env: LOCAL_ENVIRONMENT }, own), 'other');
+  for (const unset of [undefined, '']) assertEquals(ownEnvironments(now, unset), ['new.supabase.co']);
+  assertEquals(ownEnvironments('http://kong:8000', 'old.supabase.co'), [LOCAL_ENVIRONMENT], 'a local copy of us is not us');
+  for (const fn of ['stripe-events-webhook', 'events-cancel', 'events-refund-sweep']) {
+    const src = await Deno.readTextFile(new URL(`../${fn}/index.ts`, import.meta.url));
+    assert(src.includes("ownEnvironments(Deno.env.get('SUPABASE_URL'), Deno.env.get('STRIPE_FORMER_HOSTS'))"), fn);
+  }
 });
 
 Deno.test('both checkouts mark the session and the payment', async () => {

@@ -16,7 +16,7 @@ import {
   refundScopeOfCharge,
   STRIPE_EVENT,
 } from './lib.ts';
-import { refundAlreadyBounced } from './refunded.ts';
+import { refundAlreadyBounced, refundReplaced, stampLaterRefund } from './refunded.ts';
 import { type RefundDeps, returnUnmatchedPayment, takenElsewhere } from './unmatched.ts';
 
 export async function handleDonationCompleted(
@@ -37,7 +37,7 @@ export async function handleDonationCompleted(
     return Response.json({ ok: true, skipped: 'payment_not_settled' });
   }
 
-  const elsewhere = takenElsewhere(session.metadata, refunds.environment);
+  const elsewhere = takenElsewhere(session.metadata, refunds.environments);
   if (elsewhere) return elsewhere;
 
   const donationId = donationIdFromSession(session);
@@ -161,7 +161,7 @@ export async function handleDonationRefunded(
   // Found by the payment, or by the id checkout put on it when the completion
   // that records the payment has not been delivered yet (decisions § 3406).
   const donations = () =>
-    service.from('donations').select('id, status, amount_cents, stripe_payment_intent_id');
+    service.from('donations').select('id, status, amount_cents, stripe_payment_intent_id, refunded_at');
   const donationId = charge.metadata.donation_id ?? null;
   const byPayment = await donations().eq('stripe_payment_intent_id', paymentIntent).maybeSingle();
   const { data: donation, error: readErr } = byPayment.data || byPayment.error || donationId === null
@@ -182,6 +182,10 @@ export async function handleDonationRefunded(
   const scope = refundScopeOfCharge(charge);
   const nextStatus = donationStatusTransition(donation.status, STRIPE_EVENT.chargeRefunded, scope);
   if (nextStatus === null) {
+    if (donation.status === 'refunded' && scope === 'full') {
+      const failed = await stampLaterRefund(service, 'donations', donation, refundedAt);
+      if (failed) return failed;
+    }
     return Response.json({ ok: true, skipped: 'no_transition' });
   }
   const refundedCents = refundedCentsOfCharge(charge, donation.amount_cents, scope);
@@ -207,13 +211,16 @@ export async function handleDonationRefunded(
   if (bounced === 'failed') {
     return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
   }
+  if (bounced && donation.status === 'refund_failed') {
+    return Response.json({ ok: true, skipped: 'refund_failure_known' });
+  }
   const now = new Date().toISOString();
   const { data: updated, error: updErr } = await service
     .from('donations')
     .update({
       status: bounced ? 'refund_failed' : nextStatus,
       refunded_cents: refundedCents,
-      refunded_at: now,
+      refunded_at: refundedAt?.toISOString() ?? now,
       ...(donation.stripe_payment_intent_id === null
         ? { stripe_payment_intent_id: paymentIntent, paid_at: now }
         : {}),
@@ -261,6 +268,7 @@ export async function handleDonationRefunded(
 export async function handleDonationRefundReversed(
   service: DbClient,
   refund: Refund,
+  failedAt: Date | null,
 ): Promise<Response | null> {
   const paymentIntent = refund.paymentIntentId;
   if (!paymentIntent) {
@@ -268,7 +276,7 @@ export async function handleDonationRefundReversed(
   }
   const { data: donation, error: readErr } = await service
     .from('donations')
-    .select('id, status')
+    .select('id, status, refunded_at')
     .eq('stripe_payment_intent_id', paymentIntent)
     .maybeSingle();
   if (readErr) {
@@ -295,6 +303,12 @@ export async function handleDonationRefundReversed(
     );
     return Response.json({ ok: true, skipped: 'no_transition' });
   }
+
+  const replaced = await refundReplaced(service, refund, failedAt, donation.refunded_at);
+  if (replaced === 'failed') {
+    return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
+  }
+  if (replaced) return Response.json({ ok: true, skipped: 'refund_replaced' });
 
   const { data: updated, error: updErr } = await service
     .from('donations')
