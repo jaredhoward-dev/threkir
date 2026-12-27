@@ -87,6 +87,8 @@ String _key(Map<String, dynamic> s) {
   return normaliseExerciseName(name is String ? name : '');
 }
 
+/// The same set as far as the runner logged it; [identicalGymSets] also tells
+/// two spellings of its name apart.
 bool sameGymSet(Map<String, dynamic> a, Map<String, dynamic> b) =>
     _key(a) == _key(b) &&
     _sameEffort(a, b) &&
@@ -100,6 +102,26 @@ bool sameGymSets(List<Map<String, dynamic>> a, List<Map<String, dynamic>> b) {
   }
   return true;
 }
+
+/// Written alike too: the name's spelling and the exercise it is bound to.
+bool _sameSpelling(Map<String, dynamic> a, Map<String, dynamic> b) =>
+    _name(a) == _name(b) && a['exercise_id'] == b['exercise_id'];
+
+String? _name(Map<String, dynamic> s) =>
+    (s['exercise_name'] as String?)?.trim();
+
+/// Whether there is nothing to save between two set lists.
+bool identicalGymSets(
+    List<Map<String, dynamic>> a, List<Map<String, dynamic>> b) {
+  if (!sameGymSets(a, b)) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (!_sameSpelling(a[i], b[i])) return false;
+  }
+  return true;
+}
+
+bool identicalGymWorkout(GymWorkoutCopy a, GymWorkoutCopy b) =>
+    identicalGymSets(a.sets, b.sets) && gymWorkoutPatch(a, b).isEmpty;
 
 bool sameGymValue(Object? a, Object? b) {
   if (a is Map && b is Map) {
@@ -123,10 +145,14 @@ Map<String, dynamic> gymWorkoutPatch(GymWorkoutCopy from, GymWorkoutCopy to) => 
       if (!sameGymValue(from.metadata, to.metadata)) 'metadata': to.metadata,
     };
 
+/// A set deleted or added; one changed costs a hair more, to settle ties.
+const int _move = 1000;
+
 /// Where each set of [base] is in [other] (null once deleted), and what [other]
 /// added before each of them; the last entry of `added` follows them all. The
 /// fewest changes that explain [other], where a set whose numbers changed is
-/// one change and a set of another exercise is never the same set.
+/// one change and a set of another exercise is never the same set. Between
+/// equally few, the one that leaves more sets as they were.
 ({List<Map<String, dynamic>?> at, List<List<Map<String, dynamic>>> added}) _align(
   List<Map<String, dynamic>> base,
   List<Map<String, dynamic>> other,
@@ -135,21 +161,21 @@ Map<String, dynamic> gymWorkoutPatch(GymWorkoutCopy from, GymWorkoutCopy to) => 
   final baseKeys = [for (final s in base) _key(s)];
   final otherKeys = [for (final s in other) _key(s)];
   int change(int i, int j) => baseKeys[i] != otherKeys[j]
-      ? 3
+      ? 3 * _move
       : sameGymSet(base[i], other[j])
           ? 0
-          : 1;
+          : _move + 1;
   final cost = [for (var i = 0; i <= n; i++) List<int>.filled(m + 1, 0)];
   for (var i = n; i >= 0; i--) {
     for (var j = m; j >= 0; j--) {
       if (i == n) {
-        cost[i][j] = m - j;
+        cost[i][j] = (m - j) * _move;
       } else if (j == m) {
-        cost[i][j] = n - i;
+        cost[i][j] = (n - i) * _move;
       } else {
         final kept = change(i, j) + cost[i + 1][j + 1];
-        final deleted = 1 + cost[i + 1][j];
-        final added = 1 + cost[i][j + 1];
+        final deleted = _move + cost[i + 1][j];
+        final added = _move + cost[i][j + 1];
         var least = kept;
         if (deleted < least) least = deleted;
         if (added < least) least = added;
@@ -164,7 +190,7 @@ Map<String, dynamic> gymWorkoutPatch(GymWorkoutCopy from, GymWorkoutCopy to) => 
     if (i < n && j < m && cost[i][j] == change(i, j) + cost[i + 1][j + 1]) {
       at.add(other[j++]);
       i++;
-    } else if (i < n && cost[i][j] == 1 + cost[i + 1][j]) {
+    } else if (i < n && cost[i][j] == _move + cost[i + 1][j]) {
       at.add(null);
       i++;
     } else {
@@ -205,27 +231,42 @@ Map<String, dynamic> gymWorkoutPatch(GymWorkoutCopy from, GymWorkoutCopy to) => 
     }
   }
 
+  // Of equal sets in a row, nothing says which one was deleted: it may be the
+  // one the other side changed, so for each of those one deleted set stays.
+  var changedHere = 0, changedThere = 0;
   for (var i = 0; i < base.length; i++) {
     addNew(i);
     final was = base[i], here = mine.at[i], there = theirs.at[i];
+    if (i == 0 || !sameGymSet(base[i - 1], was)) {
+      changedHere = changedThere = 0;
+      for (var j = i; j < base.length && sameGymSet(base[j], was); j++) {
+        final a = mine.at[j], b = theirs.at[j];
+        if (a == null || b == null) continue;
+        if (!sameGymSet(was, a)) changedHere++;
+        if (!sameGymSet(was, b)) changedThere++;
+      }
+    }
     if (here == null && there == null) continue;
     if (here == null || there == null) {
       final left = (here ?? there)!;
-      if (sameGymSet(was, left)) continue;
+      if (sameGymSet(was, left) &&
+          (here != null ? changedHere-- : changedThere--) <= 0) {
+        continue;
+      }
       out.add(left);
       keptBoth = true;
       continue;
     }
     if (sameGymSet(was, here)) {
-      out.add(there);
+      out.add(_spelled(was, here, there, there));
     } else if (sameGymSet(was, there)) {
-      out.add(here);
+      out.add(_spelled(was, here, there, here));
     } else if (sameGymSet(here, there)) {
-      out.add(there);
+      out.add(_spelled(was, here, there, there));
     } else {
       final one = _mergeSet(was, here, there);
       if (one != null) {
-        out.add(one);
+        out.add(_spelled(was, here, there, one));
       } else {
         out
           ..add(there)
@@ -237,6 +278,22 @@ Map<String, dynamic> gymWorkoutPatch(GymWorkoutCopy from, GymWorkoutCopy to) => 
   addNew(base.length);
   return (sets: out, keptBoth: keptBoth);
 }
+
+/// [out] with the name and exercise of the side that changed them.
+Map<String, dynamic> _spelled(
+  Map<String, dynamic> was,
+  Map<String, dynamic> here,
+  Map<String, dynamic> there,
+  Map<String, dynamic> out,
+) =>
+    {
+      ...out,
+      'exercise_name':
+          (_name(was) == _name(here) ? there : here)['exercise_name'],
+      'exercise_id': (was['exercise_id'] == here['exercise_id']
+          ? there
+          : here)['exercise_id'],
+    };
 
 /// Both sides' changes to one set, or null when they touch the same thing.
 /// Reps, weight and time are one thing: half of each side's would be a set
@@ -307,6 +364,9 @@ GymMerge mergeGymWorkout({
         bag.remove(k);
       }
     }
+    if (!isOpenGymSession(here) || !isOpenGymSession(there)) {
+      bag.remove(MetadataKeys.gymSessionDraft);
+    }
   }
   return (
     copy: GymWorkoutCopy(
@@ -318,5 +378,116 @@ GymMerge mergeGymWorkout({
         ? merged.sets.length > server.sets.length &&
             merged.sets.length > local.sets.length
         : merged.keptBoth,
+  );
+}
+
+/// Whether [next] drops or changes a set of [base], rather than only adding.
+bool takesFromGymSets(
+    List<Map<String, dynamic>> base, List<Map<String, dynamic>> next) {
+  final at = _align(base, next).at;
+  for (var i = 0; i < base.length; i++) {
+    final s = at[i];
+    if (s == null || !sameGymSet(base[i], s)) return true;
+  }
+  return false;
+}
+
+/// What an edit made on [from] is an edit of, now that the account holds
+/// [held]: saves of it were [sent] (oldest first) and no answer came, so any
+/// one of them may be stored, with another device's changes on top.
+///
+/// A set a save added counts as stored only when [held] shows it, so one that
+/// never arrived is not taken for one deleted elsewhere. A set a save took away
+/// counts as gone even when [held] shows an equal one, which another device may
+/// have logged since: `unsure` is true then, for the runner to look. For the
+/// same reason an older save than the last counts only by what it added.
+({GymWorkoutCopy base, bool unsure}) sentGymBase({
+  required GymWorkoutCopy from,
+  required List<GymWorkoutCopy> sent,
+  required GymWorkoutCopy held,
+}) {
+  if (sent.isEmpty) return (base: from, unsure: false);
+  if (identicalGymWorkout(sent.last, held)) {
+    return (base: sent.last, unsure: false);
+  }
+
+  ({
+    List<Map<String, dynamic>> sets,
+    int shown,
+    int missing,
+    bool unsure,
+  }) read(GymWorkoutCopy c) {
+    final a = _align(from.sets, c.sets);
+    final left = [...held.sets];
+    bool take(Map<String, dynamic> s) {
+      final i = left.indexWhere((l) => sameGymSet(l, s));
+      if (i >= 0) left.removeAt(i);
+      return i >= 0;
+    }
+
+    final kept = [
+      for (var i = 0; i < from.sets.length; i++)
+        a.at[i] != null && sameGymSet(from.sets[i], a.at[i]!),
+    ];
+    for (var i = 0; i < kept.length; i++) {
+      if (kept[i]) take(a.at[i]!);
+    }
+    var shown = 0, missing = 0;
+    final sets = <Map<String, dynamic>>[];
+    void own(Map<String, dynamic> s) {
+      if (take(s)) {
+        shown++;
+        sets.add(s);
+      } else {
+        missing++;
+      }
+    }
+
+    for (var i = 0; i < a.added.length; i++) {
+      a.added[i].forEach(own);
+      final s = i < kept.length ? a.at[i] : null;
+      if (s == null) continue;
+      kept[i] ? sets.add(s) : own(s);
+    }
+    return (
+      sets: sets,
+      shown: shown,
+      missing: missing,
+      unsure: [
+        for (var i = 0; i < kept.length; i++)
+          if (!kept[i]) from.sets[i],
+      ].any((s) => left.any((l) => sameGymSet(l, s))),
+    );
+  }
+
+  final reads = [for (final c in sent.reversed) read(c)];
+  final best = reads.reduce((a, b) => b.shown > a.shown ? b : a);
+  final untouched = reads.every((r) => r.missing > 0) &&
+      identicalGymSets(from.sets, held.sets);
+
+  final row = {...from.row};
+  final bag = {...from.metadata};
+  final there = held.metadata;
+  for (final c in sent) {
+    for (final f in kGymWorkoutFields) {
+      if (sameGymValue(c.row[f], held.row[f])) row[f] = held.row[f];
+    }
+    final its = c.metadata;
+    for (final k in {...bag.keys, ...its.keys}) {
+      final has = there.containsKey(k);
+      if (its.containsKey(k) != has || !sameGymValue(its[k], there[k])) continue;
+      if (has) {
+        bag[k] = there[k];
+      } else {
+        bag.remove(k);
+      }
+    }
+  }
+  return (
+    base: GymWorkoutCopy(
+      row: {...row, 'metadata': bag},
+      sets: untouched ? from.sets : best.sets,
+    ),
+    unsure: !untouched && best.unsure,
   );
 }

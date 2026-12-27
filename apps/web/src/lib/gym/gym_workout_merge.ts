@@ -58,6 +58,14 @@ export function sameGymSets(a: readonly MergeSet[], b: readonly MergeSet[]): boo
 	return a.length === b.length && a.every((s, i) => sameGymSet(s, b[i]));
 }
 
+/** Written alike too: the name's spelling and the exercise it is bound to. */
+function sameSpelling(a: MergeSet, b: MergeSet): boolean {
+	return (
+		a.exercise_name.trim() === b.exercise_name.trim() &&
+		(a.exercise_id ?? null) === (b.exercise_id ?? null)
+	);
+}
+
 function sameValue(a: unknown, b: unknown): boolean {
 	if (Array.isArray(a) && Array.isArray(b)) {
 		return a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
@@ -81,6 +89,17 @@ export function gymWorkoutPatch(from: GymWorkoutCopy, to: GymWorkoutCopy): JsonO
 	return out;
 }
 
+/** Whether there is nothing to save between two set lists. */
+export function identicalGymSets(a: readonly MergeSet[], b: readonly MergeSet[]): boolean {
+	return sameGymSets(a, b) && a.every((s, i) => sameSpelling(s, b[i]));
+}
+
+export function identicalGymWorkout(a: GymWorkoutCopy, b: GymWorkoutCopy): boolean {
+	return identicalGymSets(a.sets, b.sets) && Object.keys(gymWorkoutPatch(a, b)).length === 0;
+}
+
+const MOVE = 1000;
+
 function align(
 	base: readonly MergeSet[],
 	other: readonly MergeSet[],
@@ -88,16 +107,16 @@ function align(
 	const n = base.length;
 	const m = other.length;
 	const change = (i: number, j: number) =>
-		key(base[i]) !== key(other[j]) ? 3 : sameGymSet(base[i], other[j]) ? 0 : 1;
+		key(base[i]) !== key(other[j]) ? 3 * MOVE : sameGymSet(base[i], other[j]) ? 0 : MOVE + 1;
 	const cost = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
 	for (let i = n; i >= 0; i--) {
 		for (let j = m; j >= 0; j--) {
 			cost[i][j] =
 				i === n
-					? m - j
+					? (m - j) * MOVE
 					: j === m
-						? n - i
-						: Math.min(change(i, j) + cost[i + 1][j + 1], 1 + cost[i + 1][j], 1 + cost[i][j + 1]);
+						? (n - i) * MOVE
+						: Math.min(change(i, j) + cost[i + 1][j + 1], MOVE + cost[i + 1][j], MOVE + cost[i][j + 1]);
 		}
 	}
 	const at: (MergeSet | null)[] = [];
@@ -108,7 +127,7 @@ function align(
 		if (i < n && j < m && cost[i][j] === change(i, j) + cost[i + 1][j + 1]) {
 			at.push(other[j++]);
 			i++;
-		} else if (i < n && cost[i][j] === 1 + cost[i + 1][j]) {
+		} else if (i < n && cost[i][j] === MOVE + cost[i + 1][j]) {
 			at.push(null);
 			i++;
 		} else added[i].push(other[j++]);
@@ -146,21 +165,32 @@ export function mergeGymSets(
 		}
 	};
 
+	let spare = { mine: 0, theirs: 0 };
 	base.forEach((was, i) => {
 		addNew(i);
 		const here = mine.at[i];
 		const there = theirs.at[i];
+		if (i === 0 || !sameGymSet(base[i - 1], was)) {
+			spare = { mine: 0, theirs: 0 };
+			for (let j = i; j < base.length && sameGymSet(base[j], was); j++) {
+				const a = mine.at[j];
+				const b = theirs.at[j];
+				if (!a || !b) continue;
+				if (!sameGymSet(was, a)) spare.mine++;
+				if (!sameGymSet(was, b)) spare.theirs++;
+			}
+		}
 		if (!here || !there) {
 			const left = here ?? there;
-			if (!left || sameGymSet(was, left)) return;
+			if (!left || (sameGymSet(was, left) && spare[here ? 'mine' : 'theirs']-- <= 0)) return;
 			out.push(left);
 			keptBoth = true;
-		} else if (sameGymSet(was, here)) out.push(there);
-		else if (sameGymSet(was, there)) out.push(here);
-		else if (sameGymSet(here, there)) out.push(there);
+		} else if (sameGymSet(was, here)) out.push(spelled(was, here, there, there));
+		else if (sameGymSet(was, there)) out.push(spelled(was, here, there, here));
+		else if (sameGymSet(here, there)) out.push(spelled(was, here, there, there));
 		else {
 			const one = mergeSet(was, here, there);
-			if (one) out.push(one);
+			if (one) out.push(spelled(was, here, there, one));
 			else {
 				out.push(there, here);
 				keptBoth = true;
@@ -169,6 +199,12 @@ export function mergeGymSets(
 	});
 	addNew(base.length);
 	return { sets: out, keptBoth };
+}
+
+function spelled(was: MergeSet, here: MergeSet, there: MergeSet, out: MergeSet): MergeSet {
+	const name = was.exercise_name.trim() === here.exercise_name.trim() ? there : here;
+	const bound = (was.exercise_id ?? null) === (here.exercise_id ?? null) ? there : here;
+	return { ...out, exercise_name: name.exercise_name, exercise_id: bound.exercise_id ?? null };
 }
 
 function mergeSet(was: MergeSet, here: MergeSet, there: MergeSet): MergeSet | null {
@@ -205,6 +241,7 @@ export function mergeGymWorkout(
 			if (has) bag[k] = here[k];
 			else if (base) delete bag[k];
 		}
+		if (!open(here) || !open(there)) delete bag.gym_session_draft;
 	}
 	return {
 		copy: {
@@ -220,5 +257,71 @@ export function mergeGymWorkout(
 		keptBoth: base
 			? merged.keptBoth
 			: merged.sets.length > server.sets.length && merged.sets.length > local.sets.length,
+	};
+}
+
+/** Whether `next` drops or changes a set of `base`, rather than only adding. */
+export function takesFromGymSets(base: readonly MergeSet[], next: readonly MergeSet[]): boolean {
+	return align(base, next).at.some((s, i) => !s || !sameGymSet(base[i], s));
+}
+
+export function sentGymBase(
+	from: GymWorkoutCopy,
+	sent: readonly GymWorkoutCopy[],
+	held: GymWorkoutCopy,
+): { base: GymWorkoutCopy; unsure: boolean } {
+	const last = sent.at(-1);
+	if (!last) return { base: from, unsure: false };
+	if (identicalGymWorkout(last, held)) return { base: last, unsure: false };
+	const newest = [...sent].reverse();
+
+	const reads = newest.map((c) => {
+		const { at, added } = align(from.sets, c.sets);
+		const left = [...held.sets];
+		const take = (s: MergeSet) => {
+			const i = left.findIndex((l) => sameGymSet(l, s));
+			if (i >= 0) left.splice(i, 1);
+			return i >= 0;
+		};
+		const kept = at.map((s, i) => s !== null && sameGymSet(from.sets[i], s));
+		at.forEach((s, i) => kept[i] && take(s!));
+		let shown = 0;
+		let missing = 0;
+		const sets: MergeSet[] = [];
+		const own = (s: MergeSet) => {
+			if (take(s)) {
+				shown++;
+				sets.push(s);
+			} else missing++;
+		};
+		added.forEach((gap, i) => {
+			gap.forEach(own);
+			const s = at[i];
+			if (s && kept[i]) sets.push(s);
+			else if (s) own(s);
+		});
+		const unsure = from.sets.some((s, i) => !kept[i] && left.some((l) => sameGymSet(l, s)));
+		return { sets, shown, missing, unsure };
+	});
+	const best = reads.reduce((a, b) => (b.shown > a.shown ? b : a));
+	const untouched = reads.every((r) => r.missing > 0) && identicalGymSets(from.sets, held.sets);
+
+	const row = { ...from.row, metadata: { ...from.row.metadata } };
+	for (const c of sent) {
+		for (const f of COLUMNS) {
+			if (sameValue(c.row[f], held.row[f])) Object.assign(row, { [f]: held.row[f] });
+		}
+		const bag = c.row.metadata ?? {};
+		const there = held.row.metadata ?? {};
+		for (const k of new Set([...Object.keys(row.metadata), ...Object.keys(bag)])) {
+			const has = Object.hasOwn(there, k);
+			if (Object.hasOwn(bag, k) !== has || !sameValue(bag[k], there[k])) continue;
+			if (has) row.metadata[k] = there[k];
+			else delete row.metadata[k];
+		}
+	}
+	return {
+		base: { row, sets: untouched ? from.sets : best.sets },
+		unsure: !untouched && best.unsure,
 	};
 }

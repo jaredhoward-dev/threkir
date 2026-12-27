@@ -4,9 +4,11 @@ import { test } from 'node:test';
 import type { JsonObject } from '../types';
 import {
 	gymWorkoutPatch,
+	identicalGymSets,
 	mergeGymSets,
 	mergeGymWorkout,
 	sameGymSet,
+	sentGymBase,
 	type GymWorkoutCopy,
 	type MergeSet,
 } from './gym_workout_merge';
@@ -116,6 +118,36 @@ const cases: [string, MergeSet[], MergeSet[], MergeSet[], string[], boolean?][] 
 		[bench],
 		['Bench 5x60', 'Bench 5x60'],
 	],
+	[
+		'of two equal sets, one changed there and one deleted here are both kept',
+		[bench, bench],
+		[bench],
+		[s('Bench', 4, 60), bench],
+		['Bench 4x60', 'Bench 5x60'],
+		true,
+	],
+	[
+		'one deleted and one added here is not two changed',
+		[bench, s('Bench', 9, 60), s('Bench', 7, 60)],
+		[bench, s('Bench', 7, 60), s('Bench', 3, 60)],
+		[bench, s('Bench', 7, 60), s('Bench', 7, 60)],
+		['Bench 5x60', 'Bench 7x60', 'Bench 7x60', 'Bench 3x60'],
+		true,
+	],
+	[
+		'an equal set further off is not in doubt',
+		[bench, squat, bench],
+		[bench, squat],
+		[s('Bench', 4, 60), squat, bench],
+		['Bench 4x60', 'Squat 5x100'],
+	],
+	[
+		'a name spelled right here and a weight changed there go together',
+		[bench],
+		[{ ...bench, exercise_name: 'BENCH', exercise_id: 'b' }],
+		[s('Bench', 5, 65)],
+		['BENCH 5x65'],
+	],
 ];
 for (const [name, base, local, server, want, both = false] of cases) {
 	test(name, () => {
@@ -222,4 +254,46 @@ test('an edit is sent as the columns it changed', () => {
 		),
 		{ title: null },
 	);
+});
+
+test('a name\'s capitals or the exercise it is bound to are worth saving', () => {
+	assert.ok(identicalGymSets([bench], [{ ...bench, exercise_name: ' Bench', exercise_id: null }]));
+	assert.ok(!identicalGymSets([bench], [{ ...bench, exercise_name: 'bench' }]));
+	assert.ok(!identicalGymSets([bench], [{ ...bench, exercise_id: 'b' }]));
+});
+
+test('with no record of the start, one finished on either side is finished', () => {
+	for (const [local, server] of [
+		[done, draft],
+		[draft, done],
+	]) {
+		const m = mergeGymWorkout(null, copy([bench], { metadata: local }), copy([bench], { metadata: server }));
+		assert.deepEqual(m.copy.row.metadata, done);
+	}
+});
+
+const bases: [string, MergeSet[], MergeSet[][], MergeSet[], string[], boolean][] = [
+	['it landed alone', [bench, bench], [[bench]], [bench], ['Bench 5x60'], false],
+	['it landed and more was logged on top', [bench], [[bench, row]], [bench, row, squat], ['Bench 5x60', 'Row 8x50'], false],
+	['another device wrote and it never landed', [bench], [[bench, row]], [bench, squat], ['Bench 5x60'], false],
+	['only the columns changed, so it never landed', [bench], [[squat]], [bench], ['Bench 5x60'], false],
+	['a set taken away is there again', [bench, bench], [[bench]], [bench, bench, row], ['Bench 5x60'], true],
+	['the last landed and a set it took away was logged again', [bench, bench], [[bench, row], [row]], [bench, row], ['Row 8x50'], true],
+	['the first of two landed', [bench], [[bench, row], [bench, squat]], [bench, row, s('Curl', 1, 1)], ['Bench 5x60', 'Row 8x50'], false],
+];
+for (const [name, from, sent, held, want, unsure] of bases) {
+	test(`what a save sent before stored: ${name}`, () => {
+		const b = sentGymBase(copy(from), sent.map((x) => copy(x)), copy(held, { title: 'New' }));
+		assert.deepEqual(show(b.base.sets), want);
+		assert.equal(b.unsure, unsure);
+	});
+}
+
+test('a column a save sent before stored is where the next edit starts', () => {
+	const { base } = sentGymBase(
+		copy([bench], { title: 'A', notes: 'n', metadata: { gone: 1, x: 1 } }),
+		[copy([bench], { title: 'B', notes: 'm', metadata: { x: 2, mine: 3 } })],
+		copy([bench, row], { title: 'B', notes: 'web', metadata: { x: 9, mine: 3 } }),
+	);
+	assert.deepEqual(base.row, { ...base.row, title: 'B', notes: 'n', metadata: { x: 1, mine: 3 } });
 });

@@ -33,7 +33,7 @@
 	import { toastMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { GymWorkoutCopy } from '#lib/gym/gym_workout_merge.ts';
-	import type { StoredGymWorkout } from '#lib/gym/gym_workout_save.ts';
+	import type { GymTrail, StoredGymWorkout } from '#lib/gym/gym_workout_save.ts';
 
 	interface Props {
 		routine: Pick<GymRoutineSummary, 'id' | 'title'>;
@@ -112,6 +112,7 @@
 			from,
 			local,
 			seen,
+			trail,
 			startedAt: draft?.started_at ?? startedAt,
 			bringBack: () => !abandoned && (leaveSaving || sessionStillWanted(from, local)),
 		});
@@ -146,6 +147,7 @@
 	let lastWritten = untrack(() => asCopy(draft ? { ...draft, sets: buildSets() } : null));
 	let firstSent: GymWorkoutCopy | null = null;
 	let seen: StoredGymWorkout | null = null;
+	const trail: GymTrail = { out: null };
 	let finishedElsewhere = $state(false);
 
 	const currentStep = $derived(steps[currentIndex] as RoutineStep | undefined);

@@ -7,8 +7,11 @@ import type { JsonObject } from '#lib/types.ts';
 import { hasSessionDraft } from './gym_session_draft.ts';
 import {
 	gymWorkoutPatch,
+	identicalGymSets,
+	identicalGymWorkout,
 	mergeGymWorkout,
-	sameGymSets,
+	sentGymBase,
+	takesFromGymSets,
 	type GymWorkoutCopy,
 	type MergeSet,
 } from './gym_workout_merge.ts';
@@ -40,9 +43,22 @@ export interface GymEdit {
 	local: GymWorkoutCopy;
 	/// The account's version last seen, to save a read.
 	seen: StoredGymWorkout | null;
+	trail: GymTrail;
 	startedAt: string;
 	/// Asked when the workout was deleted on another device meanwhile.
 	bringBack: () => boolean;
+}
+
+/// A save sent with no answer yet. The caller keeps one per workout, so that a
+/// save sent again knows what the one before may have stored.
+export interface GymTrail {
+	out: {
+		/// The caller's values when it was sent.
+		local: GymWorkoutCopy;
+		base: StoredGymWorkout;
+		sent: GymWorkoutCopy[];
+		keptBoth: boolean;
+	} | null;
 }
 
 /// Null: it was deleted elsewhere and stays deleted.
@@ -51,30 +67,71 @@ export async function saveGymEdit(
 	id: string,
 	edit: GymEdit,
 ): Promise<{ stored: StoredGymWorkout; keptBoth: boolean; broughtBack: boolean } | null> {
-	let seen = edit.seen;
+	const { from, local, trail } = edit;
+	let base = trail.out?.base ?? edit.seen;
+	let sent = trail.out?.sent ?? [];
+	let keptBoth = trail.out?.keptBoth ?? false;
 	let broughtBack = false;
-	for (let tries = 0; tries < 5; tries++) {
-		const next = seen && mergeGymWorkout(edit.from, edit.local, seen);
-		const patch = seen && next ? gymWorkoutPatch(seen, next.copy) : {};
-		const sets = seen && next && !sameGymSets(seen.sets, next.copy.sets) ? next.copy.sets : null;
-		const answer = await server.save(id, seen, patch, sets);
+	const over = (was: GymWorkoutCopy, mine: GymWorkoutCopy, theirs: GymWorkoutCopy) => {
+		const merged = mergeGymWorkout(was, mine, theirs);
+		keptBoth ||= merged.keptBoth;
+		return merged.copy;
+	};
+	let next = trail.out
+		? over(trail.out.local, local, trail.out.sent.at(-1)!)
+		: base && over(from, local, base);
+	// Read first when a save may have landed, or when this one takes a set away:
+	// were its answer lost, a set another device logs like it could not be told
+	// from the one taken.
+	let held = sent.length || (base && next && takesFromGymSets(base.sets, next.sets)) ? null : base;
+	for (let tries = 0; tries < 8; tries++) {
+		if (!held) {
+			const read = await server.save(id, null, {}, null);
+			if (read.status !== 'gone') held = read.copy;
+			else if (!edit.bringBack()) {
+				trail.out = null;
+				return null;
+			} else {
+				await server.bringBack(id, { ...local.row, started_at: edit.startedAt });
+				broughtBack = true;
+				continue;
+			}
+		}
+		if (!base || !next) next = over(from, local, held);
+		else if (!sameVersion(base, held)) {
+			const before = sentGymBase(base, sent, held);
+			next = over(before.base, next, held);
+			keptBoth ||= before.unsure;
+			sent = [];
+		}
+		base = held;
+		if (identicalGymWorkout(held, next)) {
+			trail.out = null;
+			return { stored: held, keptBoth, broughtBack };
+		}
+		sent = [...sent, next];
+		trail.out = { local, base, sent, keptBoth };
+		const answer: GymEditAnswer = await server.save(
+			id,
+			held,
+			gymWorkoutPatch(held, next),
+			identicalGymSets(held.sets, next.sets) ? null : next.sets,
+		);
 		if (answer.status === 'saved') {
-			return { stored: answer.copy, keptBoth: next?.keptBoth ?? false, broughtBack };
+			trail.out = null;
+			return { stored: answer.copy, keptBoth, broughtBack };
 		}
-		if (answer.status === 'changed') {
-			seen = answer.copy;
-			continue;
-		}
-		if (!edit.bringBack()) return null;
-		await server.bringBack(id, { ...edit.local.row, started_at: edit.startedAt });
-		broughtBack = true;
-		seen = null;
+		held = answer.status === 'changed' ? answer.copy : null;
 	}
 	throw new Error('gym workout keeps changing');
 }
 
+/// Older apps stamp the row before they replace its sets.
+const sameVersion = (a: StoredGymWorkout, b: StoredGymWorkout) =>
+	a.row.last_modified_at === b.row.last_modified_at && identicalGymSets(a.sets, b.sets);
+
 /// Whether a session deleted on another device is wanted here: once a set was
 /// logged after it, not because a forgotten tab saved itself again.
 export function sessionStillWanted(from: GymWorkoutCopy, local: GymWorkoutCopy): boolean {
-	return !hasSessionDraft(local.row.metadata) || !sameGymSets(from.sets, local.sets);
+	return !hasSessionDraft(local.row.metadata) || !identicalGymSets(from.sets, local.sets);
 }

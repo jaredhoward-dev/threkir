@@ -310,6 +310,32 @@ void main() {
     expect(store.workouts, hasLength(2));
   });
 
+  test('stripping check-ins reaches the copies kept of an unanswered save',
+      () async {
+    const row = {
+      'id': 'w-1',
+      'started_at': '2026-06-01T00:00:00.000Z',
+      'metadata': {
+        'session_plan_id': 'p1',
+        'session_checkin': {'label': 'Back?', 'score': 6},
+      },
+    };
+    const copy = GymWorkoutCopy(row: row, sets: [], version: 'v');
+    await store.persist(StoredGymWorkout(
+      row: row,
+      sets: const [],
+      syncState: GymSyncState.pendingUpdate,
+      base: copy,
+      sent: const [copy, copy],
+    ));
+    await store.stripSessionCheckins();
+    final reopened = LocalGymStore();
+    await reopened.init(overrideDirectory: dir);
+    final after = reopened.byId('w-1')!;
+    expect(after.sent, hasLength(2));
+    expect(jsonEncode(after.toJson()), isNot(contains('session_checkin')));
+  });
+
   group('workouts cache (revision-keyed)', () {
     test('repeated reads with no mutation return the identical cached list',
         () async {
