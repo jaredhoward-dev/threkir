@@ -272,10 +272,7 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
         );
       }
     }
-    rowsById
-      ..clear()
-      ..addAll(next)
-      ..addAll(preserved);
+    installAnswer(next, preserved);
     await rewriteAll();
     notifyListeners();
   }

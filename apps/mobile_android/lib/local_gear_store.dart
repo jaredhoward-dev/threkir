@@ -198,6 +198,15 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
     await takeAnswer(() => _takeRows(serverRows));
   }
 
+  /// Both carry `gear.updated_at` as the server last gave it, so an answer
+  /// that has not moved on was read before the edit reached it.
+  @override
+  bool supersedes(StoredGear sent, StoredGear answered) {
+    final base = parseServerTimestamp(sent.row['updated_at']);
+    final at = parseServerTimestamp(answered.row['updated_at']);
+    return base != null && at != null && !at.isAfter(base);
+  }
+
   Future<void> _takeRows(List<Map<String, dynamic>> serverRows) async {
     final preserved = <String, StoredGear>{};
     final syncedLocal = <String, StoredGear>{};
@@ -244,10 +253,7 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
         next[id] = StoredGear(row: row, syncState: SyncState.synced);
       }
     }
-    rowsById
-      ..clear()
-      ..addAll(next)
-      ..addAll(preserved);
+    installAnswer(next, preserved);
     await rewriteAll();
     notifyListeners();
   }

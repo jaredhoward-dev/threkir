@@ -468,10 +468,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         );
       }
     }
-    rowsById
-      ..clear()
-      ..addAll(next)
-      ..addAll(preserved);
+    installAnswer(next, preserved);
     await rewriteAll();
     notifyListeners();
   }
