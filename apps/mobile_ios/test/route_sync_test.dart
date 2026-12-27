@@ -644,6 +644,39 @@ void main() {
     });
   });
 
+  group('a drained delete leaves another account\'s route of the same id '
+      '(decisions § 3438)', () {
+    for (final ownRow in [true, false]) {
+      test(ownRow ? 'sent for the own row' : 'sent as a normal one', () async {
+        await routes.save(_route('r'));
+        if (ownRow) {
+          await routes.deleteAsked(['r'], ownerUserId: _me);
+        } else {
+          await routes.delete('r');
+          await routes.markPendingRemoteDelete('r', ownerUserId: _me);
+        }
+        server.session = 'user-b';
+        await routes.save(_route('r'));
+        server.session = _me;
+        await drainPendingRouteDeletes(server, routes);
+        expect(routes.pendingRemoteDeleteIds, isEmpty);
+        server.session = 'user-b';
+        expect(routes.unsyncedRoutes.map((r) => r.id), ['r']);
+      });
+    }
+
+    test('and still takes the runner\'s own and nobody\'s', () async {
+      server.session = null;
+      await routes.save(_route('nobodys'));
+      server.session = _me;
+      await routes.saveBatch([_pulled('mine')]);
+      await routes.markManyPendingRemoteDelete(['mine', 'nobodys'],
+          ownerUserId: _me);
+      await drainPendingRouteDeletes(server, routes);
+      expect(routes.routes, isEmpty);
+    });
+  });
+
   group('runs stuck on an older build', () {
     void seedOldBuild({required bool savedOffline}) {
       File('${routeDir.path}/$_legacy.json')
