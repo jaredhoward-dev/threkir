@@ -43,6 +43,7 @@ class _Server extends ApiClient {
             id: idOf(ext),
             startedAt: DateTime.utc(2000),
             distanceMetres: 1,
+            duration: Duration.zero,
             externalId: ext,
           ),
       ];

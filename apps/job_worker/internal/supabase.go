@@ -1125,11 +1125,11 @@ func (c *SupabaseClient) FindStravaRun(ctx context.Context, userID string, strav
 
 // FetchRunsNear returns every run for this user whose start falls within
 // toleranceS seconds of aroundMs (epoch ms), ACROSS ALL SOURCES, split into
-// the runs from Strava (with the duration each is stored with) and the rest.
+// the runs from Strava and the rest, each with the duration it is stored with.
 // It backs the near-duplicate guard on the live Strava webhook ingest path:
 // the metadata.strava_id key only catches a re-import of the same Strava
 // activity, never the same effort already present under Garmin / HealthKit
-// (IsCrossProviderDuplicate) or under another Strava id (IsOtherStravaUpload).
+// (IsStoredCopy) or under another Strava id (IsOtherStravaUpload).
 //
 // The query is time-bounded (started_at between aroundMs ± toleranceS) so it
 // returns a handful of rows even for a user with a huge history — no
@@ -1175,14 +1175,13 @@ func (c *SupabaseClient) FetchRunsNear(ctx context.Context, userID string, aroun
 		if r.DistanceM != nil {
 			dist = *r.DistanceM
 		}
-		identity := RunIdentity{StartedAtMs: t.UnixMilli(), DistanceM: dist}
-		if r.Source == nil || *r.Source != "strava" {
-			out.FromElsewhere = append(out.FromElsewhere, identity)
-			continue
-		}
-		effort := StravaEffort{RunIdentity: identity}
+		effort := TimedEffort{RunIdentity: RunIdentity{StartedAtMs: t.UnixMilli(), DistanceM: dist}}
 		if r.DurationS != nil {
 			effort.DurationS = *r.DurationS
+		}
+		if r.Source == nil || *r.Source != "strava" {
+			out.FromElsewhere = append(out.FromElsewhere, effort)
+			continue
 		}
 		out.FromStrava = append(out.FromStrava, effort)
 	}

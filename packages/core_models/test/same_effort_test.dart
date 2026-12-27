@@ -44,6 +44,26 @@ void main() {
     }
   });
 
+  test('isStoredCopy answers the case table web and the servers replay', () {
+    final cases = (jsonDecode(
+            File('../../fixtures/strava_other_upload_cases.json')
+                .readAsStringSync())
+        as Map<String, dynamic>)['stored_copy_cases'] as List;
+    expect(cases.length, greaterThanOrEqualTo(23));
+    TimedEffort effort(dynamic r) => (
+          startedAt: seven.add(Duration(seconds: r['start_s'] as int)),
+          distanceMetres: (r['distance_m'] as num).toDouble(),
+          duration: Duration(seconds: r['duration_s'] as int),
+        );
+    for (final c in cases) {
+      expect(
+          (c['held'] as List)
+              .any((h) => isStoredCopy(effort(c['candidate']), effort(h))),
+          c['stored_copy'],
+          reason: c['name'] as String);
+    }
+  });
+
   test('a start in another zone is the same instant', () {
     expect(isSameEffort(seven, 5000, seven.toLocal(), 5000), isTrue);
   });

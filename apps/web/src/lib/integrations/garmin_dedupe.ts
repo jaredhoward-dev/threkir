@@ -29,10 +29,8 @@ export function compositeKey(startedAt: string, distanceM: number | null | undef
 /// `source='strava'` row, then the user imports the Garmin bulk-export ZIP
 /// and the `source='garmin'`-scoped dedupe never sees the Strava row — so the
 /// run duplicates. Two recordings of one effort start within seconds and
-/// cover ~the same distance; two genuinely distinct runs can't start within a
-/// few minutes of each other (you can't record two tracks at once), so we
-/// gate on BOTH axes to avoid suppressing a warm-up + race of similar
-/// distance but well-separated starts. Keep in lockstep with the Deno twin
+/// cover ~the same distance. Two short laps can pass that too, so
+/// `isStoredCopy` below is what decides. Keep in lockstep with the Deno twin
 /// `isCrossProviderDuplicate` in
 /// `apps/backend/supabase/functions/_shared/strava.ts`.
 
@@ -76,7 +74,9 @@ export function isCrossProviderDuplicate(
 /// and under way at the same moment. Each repeat of a track session is a file of
 /// its own, two 400 m repeats start within the window and measure the same, and
 /// nobody is on two runs at once. A run that does not say how long it lasted is
-/// judged by the first two alone. Dart twin: `_isStoredCopy` (`api_client.dart`).
+/// judged by the first two alone. Twins: `isStoredCopy` in `core_models` and in
+/// `_shared/strava.ts`, and the worker's `IsStoredCopy`; all replay
+/// `stored_copy_cases` in `fixtures/strava_other_upload_cases.json`.
 export function isStoredCopy(candidate: ImportedEffort, existing: readonly ImportedEffort[]): boolean {
 	return existing.some((held) => {
 		const [first, second] = candidate.startedAtMs < held.startedAtMs ? [candidate, held] : [held, candidate];

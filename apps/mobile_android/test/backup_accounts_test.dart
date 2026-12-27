@@ -95,6 +95,8 @@ class _Account extends ApiClient {
               (
                 startedAt: DateTime.parse(at),
                 distanceMetres: (r['distance_m'] as num).toDouble(),
+                duration:
+                    Duration(seconds: (r['duration_s'] as num? ?? 0).toInt()),
               ),
         ],
         filledByRunId: {
@@ -574,6 +576,23 @@ void main() {
     expect(res.runsImported, 2);
     expect(db.runs.keys, isNot(contains(_run(1))));
     expect(db.files, isNot(contains('$_alice/${_run(1)}.json.gz')));
+  });
+
+  test('a lap that began after one the account holds had ended comes back',
+      () async {
+    for (final (seconds, already) in [(60, 0), (91, 1)]) {
+      final db = _Database();
+      db.runs['lap'] = {
+        'id': 'lap',
+        'user_id': _alice,
+        'started_at': '2026-06-01T05:58:30Z',
+        'distance_m': 1000,
+        'duration_s': seconds,
+      };
+      final res = await into(db, _alice);
+      expect(res.runsAlreadyHere, already, reason: '$seconds s');
+      expect(res.runsImported, 3 - already, reason: '$seconds s');
+    }
   });
 
   test('a run or route the account holds keeps who can see it now, and one it '

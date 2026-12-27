@@ -23,6 +23,32 @@ bool isSameEffort(
   return (metresA - metresB).abs() <= larger * kCrossSourceDistanceFraction;
 }
 
+/// A run as an import compares it: when it started, how far it went and the
+/// duration it is stored with, zero when it does not say.
+typedef TimedEffort = ({
+  DateTime startedAt,
+  double distanceMetres,
+  Duration duration,
+});
+
+/// Whether [run] is [stored], from whichever source each came: one effort
+/// ([isSameEffort]), and under way at the same moment, so a short lap is not
+/// taken for the one before it. A run that does not say how long it lasted is
+/// judged by start and distance alone (decisions § 3448, § 3463). Twins:
+/// `isStoredCopy` (web `garmin_dedupe.ts`, Edge Functions `_shared/strava.ts`)
+/// and the worker's `IsStoredCopy`.
+bool isStoredCopy(TimedEffort run, TimedEffort stored) {
+  if (!isSameEffort(run.startedAt, run.distanceMetres, stored.startedAt,
+      stored.distanceMetres)) {
+    return false;
+  }
+  final (first, second) = run.startedAt.isBefore(stored.startedAt)
+      ? (run, stored)
+      : (stored, run);
+  return first.duration <= Duration.zero ||
+      second.startedAt.isBefore(first.startedAt.add(first.duration));
+}
+
 /// A run in Recently deleted, as an import can know it when a file does not
 /// name it. The distance is null from a database older than decisions § 3432.
 typedef DeletedRun = ({DateTime? startedAt, double? distanceMetres});

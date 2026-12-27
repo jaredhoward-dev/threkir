@@ -37,7 +37,7 @@ import { isEntityId } from '../core/entity_id';
 import { withoutHealthConsentPrefs } from '../settings/settings_write';
 import { routeLinePoints } from '../routes/route_line_points';
 import { METADATA_KEYS } from '../core/schema';
-import { isCrossProviderDuplicate, isDeletedRun, type RunIdentity } from '../integrations/garmin_dedupe';
+import { isDeletedRun, isStoredCopy, type ImportedEffort } from '../integrations/garmin_dedupe';
 import type { DeletedRun } from '../settings/recently_deleted';
 
 export interface RestoreProgress {
@@ -159,8 +159,8 @@ export interface OwnedRows {
 	trashedRuns: ReadonlyMap<string, DeletedRun>;
 	/** `external_id` → run id, for the per-account unique index on it. */
 	runIdByExternalId: ReadonlyMap<string, string>;
-	/** Start and distance of every run, to tell one that came by another way. */
-	runIdentities: readonly RunIdentity[];
+	/** Start, distance and duration of every run, to tell one that came by another way. */
+	runIdentities: readonly Required<ImportedEffort>[];
 	/** When a backup brought each run back, for the runs one did. */
 	restoredAtByRunId: ReadonlyMap<string, string>;
 	/** Which of {@link RUN_FILL_COLUMNS} each run has a value in. */
@@ -499,8 +499,12 @@ export async function restoreOrchestrate(
 			const here = owned.runIds.has(newId);
 			const cameAnotherWay =
 				!here &&
-				isCrossProviderDuplicate(
-					{ startedAtMs: Date.parse(String(r.started_at)), distanceM: Number(r.distance_m ?? 0) },
+				isStoredCopy(
+					{
+						startedAtMs: Date.parse(String(r.started_at)),
+						distanceM: Number(r.distance_m ?? 0),
+						durationS: Number(r.duration_s ?? 0)
+					},
 					owned.runIdentities
 				);
 			if ((holder !== undefined && holder !== newId) || cameAnotherWay) {

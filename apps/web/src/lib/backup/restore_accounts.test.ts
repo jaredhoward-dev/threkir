@@ -80,7 +80,8 @@ class Database {
 				),
 				runIdentities: this.owned(this.runs, uid).map((r) => ({
 					startedAtMs: Date.parse(String(r.started_at)),
-					distanceM: Number(r.distance_m ?? 0)
+					distanceM: Number(r.distance_m ?? 0),
+					durationS: Number(r.duration_s ?? 0)
 				})),
 				routeIds: ids(this.routes),
 				gymWorkoutIds: ids(this.gym),
@@ -384,6 +385,16 @@ test('a run the account has from another source is skipped, whatever its id', as
 	assert.equal(result.runsImported, 2);
 	assert.equal(db.owned(db.runs, BEN).length, 3);
 	assert.equal(db.files.has(`${BEN}/${await restoredCopyId(BEN, run(2))}.hr.json.gz`), false);
+});
+
+test('a lap that began after one the account holds had ended comes back', async () => {
+	for (const [duration_s, already] of [[60, 0], [91, 1]]) {
+		const db = new Database();
+		db.runs.set('lap', { id: 'lap', user_id: BEN, started_at: '2026-06-02T05:58:30Z', distance_m: 1000, duration_s });
+		const result = await restoreInto(db, BEN, await backupOf());
+		assert.equal(result.runsAlreadyHere, already);
+		assert.equal(result.runsImported, 3 - already);
+	}
 });
 
 test('two runs the backup itself holds close together both come back', async () => {

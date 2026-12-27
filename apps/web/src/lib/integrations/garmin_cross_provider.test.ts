@@ -12,6 +12,7 @@ import {
 	CROSS_PROVIDER_DISTANCE_FRACTION,
 	CROSS_PROVIDER_START_TOLERANCE_S,
 	isCrossProviderDuplicate,
+	isStoredCopy,
 	type RunIdentity,
 } from './garmin_dedupe';
 
@@ -79,6 +80,23 @@ test('isCrossProviderDuplicate answers the case table the worker, the sync and t
 	const identity = (r: Held): RunIdentity => ({ startedAtMs: t0 + r.start_s * 1000, distanceM: r.distance_m });
 	for (const c of cases) {
 		assert.equal(isCrossProviderDuplicate(identity(c.candidate), c.held.map(identity)), c.same_run, c.name);
+	}
+});
+
+test('isStoredCopy answers the case table the worker, the sync and the phone replay', () => {
+	type Held = { start_s: number; distance_m: number; duration_s: number };
+	const { stored_copy_cases: cases } = JSON.parse(
+		readFileSync(new URL('../../../../../fixtures/strava_other_upload_cases.json', import.meta.url), 'utf8'),
+	) as { stored_copy_cases: { name: string; candidate: Held; held: Held[]; stored_copy: boolean }[] };
+	assert.ok(cases.length >= 23);
+	const t0 = ms('2026-04-15T07:00:00Z');
+	const effort = (r: Held) => ({
+		startedAtMs: t0 + r.start_s * 1000,
+		distanceM: r.distance_m,
+		durationS: r.duration_s,
+	});
+	for (const c of cases) {
+		assert.equal(isStoredCopy(effort(c.candidate), c.held.map(effort)), c.stored_copy, c.name);
 	}
 });
 

@@ -99,8 +99,12 @@ Map<String, List<int>> _englishArchive() => {
 
 /// A run recorded on a watch and one the linked account brought earlier.
 const _knownIds = {'strava:9000000014'};
-final _efforts = <RunEffort>[
-  (startedAt: DateTime.utc(2024, 3, 13, 6, 30, 40), distanceMetres: 10120),
+final _efforts = <TimedEffort>[
+  (
+    startedAt: DateTime.utc(2024, 3, 13, 6, 30, 40),
+    distanceMetres: 10120,
+    duration: const Duration(minutes: 50),
+  ),
 ];
 
 void main() {
@@ -350,13 +354,19 @@ void main() {
       expect(r.alreadyHere, 1);
     });
 
-    test('a run already here from another provider needs only the same '
-        'start and distance', () async {
-      final r = await readWholeArchive(zipOf([at(2, '6:32:30')]), efforts: [
-        (startedAt: DateTime.utc(2024, 3, 1, 6, 30), distanceMetres: 400),
-      ]);
-      expect(r.runs, isEmpty);
-      expect(r.alreadyHere, 1);
+    test('the repeat after one already here from another provider is added, '
+        'and a copy of it is not', () async {
+      for (final (seconds, added) in [(90, 1), (151, 0), (0, 0)]) {
+        final r = await readWholeArchive(zipOf([at(2, '6:32:30')]), efforts: [
+          (
+            startedAt: DateTime.utc(2024, 3, 1, 6, 30),
+            distanceMetres: 400,
+            duration: Duration(seconds: seconds),
+          ),
+        ]);
+        expect(r.runs, hasLength(added), reason: '$seconds s');
+        expect(r.alreadyHere, 1 - added, reason: '$seconds s');
+      }
     });
   });
 

@@ -1287,9 +1287,11 @@ class BackupService {
       Map<String, dynamic> archived, KnownEfforts held) {
     final startedAt = cm.parseIsoStrictValue(archived['started_at']);
     final metres = archived['distance_m'];
+    final lasted = archived['duration_s'];
     return startedAt != null &&
         metres is num &&
-        held.contains(startedAt, metres.toDouble());
+        held.contains(startedAt, metres.toDouble(),
+            duration: Duration(seconds: lasted is num ? lasted.toInt() : 0));
   }
 
   /// One warning per section naming every column the archive carried that
@@ -1594,7 +1596,11 @@ class BackupService {
         var i = 0;
         final held = KnownEfforts([
           for (final s in runStore.summaryRuns)
-            (startedAt: s.startedAt, distanceMetres: s.distanceMetres),
+            (
+              startedAt: s.startedAt,
+              distanceMetres: s.distanceMetres,
+              duration: s.duration,
+            ),
         ]);
         final restoredAt = DateTime.now().toUtc().toIso8601String();
         for (final entry in runs) {

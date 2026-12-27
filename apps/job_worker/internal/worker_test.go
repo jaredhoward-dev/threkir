@@ -267,8 +267,8 @@ type fakeBackend struct {
 	// nearIdentities and nearStrava feed FetchRunsNear: the near-duplicate
 	// guard's view of existing runs near a candidate's start, from another
 	// provider and from Strava.
-	nearIdentities     []RunIdentity
-	nearStrava         []StravaEffort
+	nearIdentities     []TimedEffort
+	nearStrava         []TimedEffort
 	nearIdentitiesErr  error
 	insertStravaRunErr error
 	webhookEvents      map[string]bool

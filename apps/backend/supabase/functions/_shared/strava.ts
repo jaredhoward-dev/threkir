@@ -654,15 +654,15 @@ const INSERT_ATTEMPTS = 5;
 /// Save a Strava run unless the runner already holds the same effort, from
 /// another provider or from Strava under another id. `insert_strava_run` checks
 /// and inserts under the runner's lock, and refuses while a run it was not told
-/// about starts near this one; those are compared here, by the one rule, and it
-/// is asked again. So two uploads handled at the same moment, here or in the
+/// about starts near this one; those are compared here, by the rule for their
+/// source, and it is asked again. So two uploads handled at the same moment, here or in the
 /// worker, cannot both be saved (decisions § 3439). Throws `ActivityNotKept`
 /// when the effort is held or the database keeps no row.
 async function insertUnlessHeld(
 	supabase: DbClient,
 	row: { started_at: string; distance_m: number; duration_s: number; [column: string]: Json },
 ): Promise<string> {
-	const effort: StravaEffort = {
+	const effort: TimedEffort = {
 		startedAtMs: Date.parse(row.started_at),
 		distanceM: row.distance_m,
 		durationS: row.duration_s || 0,
@@ -678,14 +678,14 @@ async function insertUnlessHeld(
 		if (!data || data.length === 0) throw new ActivityNotKept();
 		if (data[0].inserted) return data[0].id;
 		for (const near of data) {
-			const held: StravaEffort = {
+			const held: TimedEffort = {
 				startedAtMs: Date.parse(near.started_at),
 				distanceM: Number(near.distance_m ?? 0),
 				durationS: Number(near.duration_s ?? 0),
 			};
 			const same = near.source === 'strava'
 				? isOtherStravaUpload(effort, [held])
-				: isCrossProviderDuplicate(effort, [held]);
+				: isStoredCopy(effort, [held]);
 			if (same) throw new ActivityNotKept('the same effort is already here');
 			seen.push(near.id);
 		}
@@ -1077,11 +1077,9 @@ export class StravaGearLinker {
 // reaches us under two providers — a Garmin watch that auto-uploads to
 // Strava, then the same run imported from a Garmin bulk-export ZIP — lands
 // as two rows with different provider ids, so neither key sees the other.
-// Two recordings of one effort start within seconds and cover ~the same
-// distance; two genuinely distinct runs can't start within a few minutes of
-// each other (you can't record two tracks at once). We gate on BOTH axes so
-// a warm-up + race of similar distance but well-separated starts is never
-// suppressed. Keep this in lockstep with the web twin in
+// Two recordings of one effort start within seconds, cover ~the same distance
+// and are under way at the same moment; a short lap that starts after another
+// ended is a second run. Keep this in lockstep with the web twin in
 // `apps/web/src/lib/integrations/garmin_dedupe.ts`.
 // ---------------------------------------------------------------------------
 
@@ -1103,9 +1101,8 @@ export const CROSS_PROVIDER_DISTANCE_FRACTION = 0.05;
 
 /// True when `candidate` is a near-duplicate of any row in `existing` —
 /// start within the tolerance AND distance within the fraction. A run with no
-/// distance is never one: the start alone does not say (decisions § 3433). Callers
-/// skip the import when this returns true so a run already present under
-/// ANY source isn't re-inserted.
+/// distance is never one: the start alone does not say (decisions § 3433). Two
+/// short laps can pass it: `isStoredCopy` is what decides against another source.
 export function isCrossProviderDuplicate(
 	candidate: RunIdentity,
 	existing: readonly RunIdentity[],
@@ -1128,10 +1125,27 @@ export function storedStravaDurationS(act: Pick<StravaActivity, 'moving_time' | 
 	return act.moving_time || act.elapsed_time;
 }
 
-/// A run from Strava: its start, distance and the duration it is stored with
-/// (0 when it has none).
-export interface StravaEffort extends RunIdentity {
+/// A run's start, distance and the duration it is stored with (0 when it has
+/// none).
+export interface TimedEffort extends RunIdentity {
 	durationS: number;
+}
+
+/// Whether `candidate` is one of `held`, runs from another source: the same
+/// start and distance, and under way at the same moment, so a short lap is not
+/// taken for the one before it. A run stored with no duration does not say when
+/// it ended and is judged by the first two alone (decisions § 3448, § 3463). The
+/// same answers as `isStoredCopy` on web and in `core_models` and the worker's
+/// `IsStoredCopy`, pinned by `stored_copy_cases` in
+/// `fixtures/strava_other_upload_cases.json`.
+export function isStoredCopy(candidate: TimedEffort, held: readonly TimedEffort[]): boolean {
+	return held.some((h) => {
+		const [first, second] = candidate.startedAtMs < h.startedAtMs ? [candidate, h] : [h, candidate];
+		return (
+			(!first.durationS || second.startedAtMs < first.startedAtMs + first.durationS * 1000) &&
+			isCrossProviderDuplicate(candidate, [h])
+		);
+	});
 }
 
 /// Whether `candidate` is one of `held` uploaded to Strava a second time (a
@@ -1142,7 +1156,7 @@ export interface StravaEffort extends RunIdentity {
 /// (decisions § 3315). The same answers as the worker's `IsOtherStravaUpload`
 /// and the archive importers, pinned by
 /// `fixtures/strava_other_upload_cases.json`.
-export function isOtherStravaUpload(candidate: StravaEffort, held: readonly StravaEffort[]): boolean {
+export function isOtherStravaUpload(candidate: TimedEffort, held: readonly TimedEffort[]): boolean {
 	if (!Number.isFinite(candidate.startedAtMs) || candidate.distanceM <= 0) return false;
 	return held.some((h) => {
 		const [first, second] = candidate.startedAtMs < h.startedAtMs ? [candidate, h] : [h, candidate];
