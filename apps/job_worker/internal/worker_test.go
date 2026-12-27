@@ -112,6 +112,8 @@ type fakeBackend struct {
 	exportRunningMarks   []string
 	exportFinishes       []exportFinishCall
 	getExportJobErr      error
+	reportDeletionErr    error
+	reportedDeletions    [][3]int64
 	latestExportJobErr   error
 	markExportRunningErr error
 	finishExportJobErr   error
@@ -1339,6 +1341,16 @@ func (f *fakeBackend) RemoveRunDeletedOnStrava(_ context.Context, userID string,
 		return "ask_strava", nil
 	}
 	return a.removal, nil
+}
+
+func (f *fakeBackend) ReportStravaDeletion(_ context.Context, athleteID, activityID, eventTime int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.reportDeletionErr != nil {
+		return f.reportDeletionErr
+	}
+	f.reportedDeletions = append(f.reportedDeletions, [3]int64{athleteID, activityID, eventTime})
+	return nil
 }
 
 // SetRunAudience lands only on the row as it was read, as the PATCH's
