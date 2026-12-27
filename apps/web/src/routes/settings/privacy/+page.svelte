@@ -239,7 +239,7 @@
 				subtitle={m('prefs.privateProfileHint')}
 				testid="private-profile-toggle"
 				bind:checked={profilePrivate}
-				disabled={profilePrivateSaving}
+				busy={profilePrivateSaving}
 				onchange={saveProfilePrivate}
 			/>
 			{#if profilePrivate}
@@ -311,7 +311,7 @@
 				subtitle={m('prefs.readReceiptsHint')}
 				testid="read-receipts-toggle"
 				bind:checked={readReceipts}
-				disabled={readReceiptsSaving}
+				busy={readReceiptsSaving}
 				onchange={saveReadReceipts}
 			/>
 			<ListRow
@@ -321,7 +321,7 @@
 				subtitle={m('prefs.messageRequestsHint')}
 				testid="message-requests-toggle"
 				bind:checked={messageRequests}
-				disabled={messageRequestsSaving}
+				busy={messageRequestsSaving}
 				onchange={saveMessageRequests}
 			/>
 		</div>

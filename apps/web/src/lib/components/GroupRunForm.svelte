@@ -362,7 +362,7 @@
 				type="button"
 				class="btn btn-secondary"
 				onclick={findPlace}
-				disabled={finding || place.trim().length < MIN_PLACE_QUERY_LENGTH}
+				aria-disabled={finding || (place.trim().length < MIN_PLACE_QUERY_LENGTH)}
 				data-testid="group-run-place-find"
 			>
 				{m('groupRun.placeFind')}

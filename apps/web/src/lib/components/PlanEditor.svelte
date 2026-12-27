@@ -1311,7 +1311,7 @@
 				{#if oncancel}
 					<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>{t('planEditor.cancel')}</button>
 				{/if}
-				<button type="submit" class="btn btn-primary" disabled={!name.trim() || !plan || busy}>
+				<button type="submit" class="btn btn-primary" aria-disabled={!name.trim() || !plan || busy}>
 					{busy ? t('planEditor.creating') : t('planEditor.createPlan')}
 				</button>
 			</div>

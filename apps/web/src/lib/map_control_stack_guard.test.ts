@@ -883,7 +883,7 @@ test("a race page fills nothing outside its action row: an organiser's Post and 
 	const alerts = byPath.get('lib/components/CourseAlerts.svelte');
 	assert.ok(alerts && markup.includes('<CourseAlerts'));
 	assert.doesNotMatch(alerts, /btn-primary/, 'CourseAlerts fills a button on a page that already fills one');
-	assert.match(alerts, /class="btn btn-outline"\s+disabled=\{[^}]*\}\s+data-testid="course-alert-post"/);
+	assert.match(alerts, /class="btn btn-outline"\s+aria-disabled=\{[^}]*\}\s+data-testid="course-alert-post"/);
 
 	const tools = byPath.get('lib/components/RaceCourseTools.svelte');
 	assert.ok(tools && markup.includes('<RaceCourseTools'));
@@ -1054,9 +1054,9 @@ test("the route page fills one button whichever forms are open: the preview, els
 
 	for (const [file, submit] of [
 		['lib/components/SegmentsPanel.svelte', /<button class="btn btn-secondary btn-sm" type="submit"/],
-		['lib/components/RouteMarkerEditor.svelte', /<button type="submit" class="btn btn-secondary btn-sm" disabled=\{saving\}>/],
-		['lib/components/RoutePhotos.svelte', /<button class="btn btn-secondary btn-sm" type="button" onclick=\{uploadPending\}/],
-		['lib/components/RouteConditions.svelte', /<button type="submit" class="btn btn-secondary btn-sm" disabled=\{submitting\}>/],
+		['lib/components/RouteMarkerEditor.svelte', /<button type="submit" class="btn btn-secondary btn-sm" aria-disabled=\{saving\}>/],
+		['lib/components/RoutePhotos.svelte', /<button class="btn btn-secondary btn-sm" type="button" onclick=\{handsFocus\(uploadPending,/],
+		['lib/components/RouteConditions.svelte', /<button type="submit" class="btn btn-secondary btn-sm" aria-disabled=\{submitting\}>/],
 	] as const) {
 		assert.match(byPath.get(file) ?? '', submit, `${file}: the composer's submit is tonal, a step above its outlined Cancel`);
 	}

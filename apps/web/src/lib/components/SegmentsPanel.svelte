@@ -169,7 +169,7 @@
 
 	async function submitCreate() {
 		const name = draftName.trim();
-		if (!name) return;
+		if (!name || creating) return;
 		if (draftEnd <= draftStart) {
 			showToast(t('segments.endGreaterThanStart'), 'error');
 			return;
@@ -277,7 +277,7 @@
 					{/if}
 				</span>
 			</div>
-			<button class="btn btn-secondary btn-sm" type="submit" disabled={creating || !draftName.trim()}>
+			<button class="btn btn-secondary btn-sm" type="submit" aria-disabled={creating || !draftName.trim()}>
 				{creating ? t('segments.creating') : t('segments.create')}
 			</button>
 		</form>

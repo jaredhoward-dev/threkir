@@ -393,7 +393,7 @@
 				{m('runEditor.cancel')}
 			</button>
 		{/if}
-		<button type="submit" class="btn btn-primary" disabled={submitting}>
+		<button type="submit" class="btn btn-primary" aria-disabled={submitting}>
 			{submitting ? m('runEditor.saving') : m('runEditor.saveRun')}
 		</button>
 	</div>

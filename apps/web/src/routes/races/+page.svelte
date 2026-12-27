@@ -782,7 +782,7 @@
 				testid="races-near"
 				describedby="races-near-hint"
 			/>
-			<button type="button" class="chip near-locate" onclick={useMyLocation} disabled={locating} aria-busy={locating} data-testid="races-use-location">
+			<button type="button" class="chip near-locate" onclick={useMyLocation} aria-disabled={locating} aria-busy={locating} data-testid="races-use-location">
 				{m('discover.useMyLocation')}
 			</button>
 		</div>
@@ -1079,7 +1079,7 @@
 				<div class="filters" data-testid="races-any-time-near" bind:this={nearControls}>
 					<div class="active-filters">
 						{#if nearLabel}{@render nearChip()}{/if}
-						<button type="button" class="chip near-locate" onclick={useMyLocation} disabled={locating} aria-busy={locating} data-testid="races-use-location">
+						<button type="button" class="chip near-locate" onclick={useMyLocation} aria-disabled={locating} aria-busy={locating} data-testid="races-use-location">
 							{m('discover.useMyLocation')}
 						</button>
 					</div>
@@ -1456,7 +1456,7 @@
 		flex-shrink: 0;
 		white-space: nowrap;
 	}
-	.near-locate:disabled {
+	.near-locate[aria-disabled='true'] {
 		cursor: progress;
 		opacity: 0.6;
 	}

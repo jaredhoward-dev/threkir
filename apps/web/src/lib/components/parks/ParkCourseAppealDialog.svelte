@@ -78,7 +78,7 @@
 		<button type="button" class="btn btn-secondary" onclick={handleClose} disabled={busy}>
 			{m('common.cancel')}
 		</button>
-		<button type="button" class="btn btn-primary" onclick={handleSubmit} disabled={!canSubmit} data-testid="park-course-appeal-submit">
+		<button type="button" class="btn btn-primary" onclick={handleSubmit} aria-disabled={!canSubmit} data-testid="park-course-appeal-submit">
 			{m('runDetail.parkCourseAppealSubmit')}
 		</button>
 	</div>

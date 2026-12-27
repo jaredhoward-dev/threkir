@@ -946,8 +946,8 @@
 					<button
 						type="button"
 						class="btn btn-outline btn-sm"
-						onclick={() => avatarFileInput.click()}
-						disabled={avatarBusy}
+						onclick={() => (avatarBusy ? undefined : avatarFileInput.click())}
+						aria-disabled={avatarBusy}
 						data-testid="avatar-change"
 					>
 						{avatarBusy ? m('settingsAccount.avatarUploading') : m('settingsAccount.avatarChange')}

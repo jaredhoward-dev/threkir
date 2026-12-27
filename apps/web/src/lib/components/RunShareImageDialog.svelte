@@ -193,6 +193,11 @@
 	let look = $state<RunShareLook>(loadShareLook());
 	let photo = $state<ImageBitmap | null>(null);
 	let picking = $state(false);
+
+	function choosePhoto() {
+		if (busy || picking) return;
+		fileInput?.click();
+	}
 	let rendering = $state(false);
 	let busy = $state(false);
 	let preview = $state<{ url: string; blob: Blob; key: string } | null>(null);
@@ -732,7 +737,7 @@
 		{:else}
 		<div class="preview" class:checker={style === 'sticker'} aria-busy={rendering}>
 			{#if !hasImage}
-				<button type="button" class="btn btn-secondary" onclick={() => fileInput?.click()} disabled={picking}>
+				<button type="button" class="btn btn-secondary" onclick={choosePhoto} aria-disabled={picking}>
 					<span class="material-symbols" aria-hidden="true">add_photo_alternate</span>
 					{m('runShare.pickPhoto')}
 				</button>
@@ -820,7 +825,7 @@
 			{#if photo}
 				<p class="hint" id="share-placement-hint">{m('runShare.placementHint')}</p>
 				<div class="photo-actions">
-					<button type="button" class="btn btn-outline" onclick={() => fileInput?.click()} disabled={busy || picking}>
+					<button type="button" class="btn btn-outline" onclick={choosePhoto} aria-disabled={busy || picking}>
 						<span class="material-symbols" aria-hidden="true">swap_horiz</span>
 						{m('runShare.changePhoto')}
 					</button>

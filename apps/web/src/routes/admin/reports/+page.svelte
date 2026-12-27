@@ -866,7 +866,7 @@
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
-									disabled={holdBusy !== null}
+									aria-disabled={holdBusy !== null}
 									data-testid="admin-legal-hold-toggle"
 									onclick={() => (r.legal_hold ? (confirmLiftHold = r) : setHold(r, true))}
 								>{t(r.legal_hold ? 'admin.reports.liftHold' : 'admin.reports.placeHold')}</button>

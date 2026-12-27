@@ -109,8 +109,8 @@
 			<button
 				type="button"
 				class="btn btn-primary btn-sm"
-				onclick={confirm}
-				disabled={busy}
+				onclick={handsFocus(confirm)}
+				aria-disabled={busy}
 				data-testid="plan-link-confirm"
 			>
 				{m('planLink.confirm')}

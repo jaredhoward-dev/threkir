@@ -321,7 +321,7 @@
 		{/if}
 		<div class="modal-actions">
 			<button class="btn-secondary" type="button" onclick={() => (closing = null)}>{t('common.cancel')}</button>
-			<button class="btn-danger" type="submit" disabled={busy !== null} data-testid="park-alert-close-confirm">
+			<button class="btn-danger" type="submit" aria-disabled={busy !== null} data-testid="park-alert-close-confirm">
 				{t('admin.reports.course.close')}
 			</button>
 		</div>

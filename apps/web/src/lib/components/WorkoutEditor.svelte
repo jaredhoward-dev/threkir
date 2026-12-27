@@ -876,7 +876,7 @@
 			>
 				{wasSkipped ? t('workoutEditor.unskip') : t('workoutEditor.skip')}
 			</button>
-			<button class="btn btn-primary" onclick={save} disabled={busy}>
+			<button class="btn btn-primary" onclick={save} aria-disabled={busy}>
 				{busy ? t('workoutEditor.saving') : t('workoutEditor.save')}
 			</button>
 		</div>

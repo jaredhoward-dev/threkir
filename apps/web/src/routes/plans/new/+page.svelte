@@ -575,7 +575,7 @@
 				<button
 					class="btn btn-primary"
 					type="button"
-					disabled={!selectedTemplateId || !startDate || cloning}
+					aria-disabled={!selectedTemplateId || !startDate || cloning}
 					onclick={cloneSelected}
 				>
 					{#if cloning}

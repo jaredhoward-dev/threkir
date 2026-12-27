@@ -2287,7 +2287,7 @@
 							aria-label={visibilityChipAria}
 							aria-haspopup="dialog"
 							onclick={handleVisibilityChip}
-							disabled={shareBusy}
+							aria-disabled={shareBusy}
 							data-testid="run-visibility-chip"
 						>
 							<span class="material-symbols" aria-hidden="true">{visibilityIcon}</span>
@@ -2368,7 +2368,7 @@
 										? m('runDetail.shareLink')
 										: m('runDetail.makePublicCopyLink')}
 							onclick={handleShare}
-							disabled={shareBusy}
+							aria-disabled={shareBusy}
 							data-testid="run-share-btn"
 						>
 							<span class="material-symbols">share</span>
@@ -2614,8 +2614,8 @@
 					<button
 						type="button"
 						class="btn-outline match-status-action"
-						onclick={handleRematch}
-						disabled={rematchBusy}
+						onclick={handsFocus(handleRematch)}
+						aria-disabled={rematchBusy}
 						title={m('runDetail.rematchTitle')}
 						data-testid="run-rematch"
 					>
@@ -3794,7 +3794,7 @@
 		align-items: center;
 		gap: var(--space-xs);
 	}
-	.match-status-action:disabled {
+	.match-status-action[aria-disabled='true'] {
 		opacity: 0.55;
 		cursor: progress;
 	}
@@ -3977,11 +3977,11 @@
 		cursor: pointer;
 	}
 
-	.visibility-chip:hover:not(:disabled) {
+	.visibility-chip:hover:not([aria-disabled='true']) {
 		border-color: var(--color-primary);
 	}
 
-	.visibility-chip:disabled {
+	.visibility-chip[aria-disabled='true'] {
 		cursor: progress;
 		opacity: 0.6;
 	}
@@ -4612,7 +4612,7 @@
 		transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 	}
 
-	.icon-btn:hover:not(:disabled) {
+	.icon-btn:hover:not(:disabled):not([aria-disabled='true']) {
 		background: var(--color-bg-tertiary);
 		color: var(--color-primary);
 		border-color: var(--color-border);
@@ -4623,7 +4623,8 @@
 		outline-offset: 1px;
 	}
 
-	.icon-btn:disabled {
+	.icon-btn:disabled,
+	.icon-btn[aria-disabled='true'] {
 		opacity: 0.4;
 		cursor: not-allowed;
 	}

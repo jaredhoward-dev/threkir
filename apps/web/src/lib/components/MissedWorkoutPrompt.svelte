@@ -52,6 +52,7 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { parseISO } from '#lib/training/training.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 
@@ -154,8 +155,8 @@
 					<button
 						type="button"
 						class="btn btn-primary btn-sm"
-						disabled={busy}
-						onclick={() => prompt && onmakeup?.(prompt)}
+						aria-disabled={busy}
+						onclick={() => (busy ? undefined : prompt && onmakeup?.(prompt))}
 						data-testid="missed-prompt-make-up"
 					>
 						{m('missedPrompt.makeUp')}
@@ -166,8 +167,8 @@
 			<button
 				type="button"
 				class="btn btn-sm {recommendMakeUp ? 'btn-secondary' : 'btn-primary'}"
-				disabled={busy}
-				onclick={letGo}
+				aria-disabled={busy}
+				onclick={handsFocus(letGo)}
 				data-testid="missed-prompt-let-go"
 			>
 				{m('missedPrompt.letGo')}
