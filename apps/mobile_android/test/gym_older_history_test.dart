@@ -412,6 +412,64 @@ void main() {
     expect(find.text('No history for this exercise yet.'), findsNothing);
   });
 
+  group('first launch after an update: synced workouts and no mark file', () {
+    File mark() => File('${dir.path}/older_history.mark');
+
+    Future<void> seedUnmarked(WidgetTester tester) async {
+      await seed(tester, count: 3);
+      await tester.runAsync(() async {
+        mark().deleteSync();
+        store = LocalGymStore();
+        await store.init(overrideDirectory: dir);
+      });
+    }
+
+    testWidgets('offline, records say they could not be checked and offer '
+        'Retry', (tester) async {
+      await seedUnmarked(tester);
+      api.fail = true;
+      await show(tester, GymRecordsScreen(api: api, store: store));
+      expect(find.text(_failed), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.textContaining('sessions'), findsNothing);
+      expect(find.textContaining('110'), findsNothing);
+    });
+
+    testWidgets('offline, an exercise lists its sessions under the notice, '
+        'with no headline', (tester) async {
+      await seedUnmarked(tester);
+      api.fail = true;
+      await show(tester,
+          GymExerciseScreen(api: api, store: store, exerciseName: 'Bench'));
+      expect(find.text(_failed), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.textContaining('× 5'), findsWidgets);
+      expect(find.text('Heaviest'), findsNothing);
+      expect(find.textContaining('sessions'), findsNothing);
+    });
+
+    testWidgets('online, one older read brings the records, and writes no mark',
+        (tester) async {
+      await seedUnmarked(tester);
+      await show(tester, GymRecordsScreen(api: api, store: store));
+      expect(api.reads, 1);
+      expect(api.upTo,
+          DateTime.utc(2026, 6, 1).subtract(const Duration(days: 2)));
+      expect(find.text(_failed), findsNothing);
+      expect(find.byType(ListSkeleton), findsNothing);
+      expect(find.textContaining('140'), findsWidgets);
+
+      // Only an unwindowed refresh settles it: the next launch asks again.
+      expect(mark().existsSync(), isFalse);
+      late LocalGymStore next;
+      await tester.runAsync(() async {
+        next = LocalGymStore();
+        await next.init(overrideDirectory: dir);
+      });
+      expect(next.olderSetsMissing, isTrue);
+    });
+  });
+
   testWidgets('a workout keeps the record it can check', (tester) async {
     await seed(tester, count: 3);
     await show(

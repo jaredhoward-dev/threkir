@@ -658,6 +658,42 @@ Deno.test('a new activity whose refresh failed for now is asked for again, not a
 	}
 });
 
+Deno.test('a refresh that gets no answer is failed for now: the refused read is asked for again', async () => {
+	// The connection to the token endpoint failed, or dropped before the tokens
+	// arrived. Neither says the grant is dead, and neither may escape the
+	// webhook as an error.
+	const noAnswers: Array<() => Promise<Response>> = [
+		() => Promise.reject(new TypeError('network')),
+		() => Promise.resolve(new Response('{"access_token":"fre', { status: 200 })),
+	];
+	for (const tokenEndpoint of noAnswers) {
+		const unwarn = silenceWarn();
+		const original = globalThis.fetch;
+		const bearers: Array<string | null> = [];
+		globalThis.fetch = ((url: string | URL | Request, init?: RequestInit) => {
+			if (String(url).endsWith('/oauth/token')) return tokenEndpoint();
+			bearers.push(new Headers(init?.headers).get('Authorization'));
+			return Promise.resolve(new Response('no', { status: 401 }));
+		}) as typeof fetch;
+		const client = {
+			...heldRun(null).client,
+			rpc: () => {
+				throw new Error('no token write without tokens');
+			},
+		};
+		try {
+			assertEquals(await fetchStravaActivityWithGrant(client, 'u', EXPIRED, 5), {
+				accessToken: 'old',
+				result: { status: 'rate_limited' },
+			});
+		} finally {
+			globalThis.fetch = original;
+			unwarn();
+		}
+		assertEquals(bearers, ['Bearer old']);
+	}
+});
+
 Deno.test('gzipBytes — the bytes round-trip through a real gunzip', async () => {
 	// Stated as a round trip rather than as a byte count: an implementation
 	// that returned its input unchanged, or that dropped every chunk after the

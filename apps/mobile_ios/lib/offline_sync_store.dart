@@ -1111,9 +1111,18 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     await _serialised(_rewriteAll);
   }
 
+  /// Whether the last [rewriteAll] put every row it held on disk. False while
+  /// one runs, so one that threw reads as not landed. For a write queued
+  /// straight behind it that claims something about all of them.
+  @protected
+  bool get lastRewriteLanded => _lastRewriteLanded;
+  bool _lastRewriteLanded = true;
+
   Future<void> _rewriteAll() async {
     final d = dir!;
     final keep = <String>{};
+    _lastRewriteLanded = false;
+    var landed = true;
     for (final stored in rowsById.values) {
       final file = File('${d.path}/${stored.id}.json');
       keep.add(file.path); // keep regardless of whether we rewrite below
@@ -1129,8 +1138,10 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         rewriteAtomicWrites++;
       } catch (e) {
         debugPrint('$debugLabel: rewrite write failed ${file.path}: $e');
+        landed = false;
       }
     }
+    _lastRewriteLanded = landed;
     for (final entity in d.listSync()) {
       if (entity is! File || !entity.path.endsWith('.json')) continue;
       if (entity.path.endsWith(_indexFilename)) continue;
