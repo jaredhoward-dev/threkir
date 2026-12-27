@@ -1667,7 +1667,7 @@
 		if (!event || !seriesIcs) return;
 		downloadBlob(
 			new Blob([seriesIcs], { type: 'text/calendar;charset=utf-8' }),
-			icsFilename(`${event.title}-series`)
+			icsFilename(event.title, { series: true })
 		);
 	}
 

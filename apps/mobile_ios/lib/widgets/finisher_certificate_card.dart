@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ui_kit/ui_kit.dart' show SheetScaffold;
 
+import '../file_name.dart';
 import '../finisher_certificate.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -84,9 +85,7 @@ class _CertificateSheetState extends State<_CertificateSheet> {
       final bytes = await captureShareCanvas(_cardKey,
           canvasSize: kFinisherCertificateCanvas, widthPx: 1400);
 
-      final safe = widget.eventTitle
-          .replaceAll(RegExp('[^A-Za-z0-9]+'), '-')
-          .toLowerCase();
+      final safe = safeFileStem(widget.eventTitle, 'event');
       final tmp = await getTemporaryDirectory();
       final file = File('${tmp.path}/threkir-certificate-$safe.png');
       await file.writeAsBytes(bytes);

@@ -20,8 +20,6 @@ const _listed = <String, int>{
   'lib/help_guides.dart': 1,
   // Keyword matching on imported labels.
   'lib/route_marker_import.dart': 1,
-  // A file name, still to move to safeFileStem.
-  'lib/widgets/finisher_certificate_card.dart': 1,
 };
 
 final _asciiOnly =
@@ -37,6 +35,12 @@ void main() {
     expect(_count(r"name.replaceAll(RegExp(r'[^a-zA-Z0-9-_ ]'), '')"), 1);
     expect(_count(r"name.replaceAll(RegExp(r'[^\w-]+'), '-')"), 1);
     expect(_count(r"name.replaceAll(RegExp(r'[^\p{L}\p{N}]+'), '-')"), 0);
+  });
+
+  test('the finisher certificate is named through safeFileStem', () {
+    final source = File('lib/widgets/finisher_certificate_card.dart')
+        .readAsStringSync();
+    expect(source, contains("safeFileStem(widget.eventTitle, 'event')"));
   });
 
   test('no ASCII-only strip is left unlisted, and no listing is stale', () {

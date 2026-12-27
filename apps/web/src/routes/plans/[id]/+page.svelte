@@ -136,7 +136,7 @@
 	} from '#lib/training/plan_progress.ts';
 	import { planToMarkdown, planToJson, type ExportPlan } from '#lib/training/plan_serialize.ts';
 	import { nextRace, planRaces, raceCountdownDate } from '#lib/training/plan_races.ts';
-	import { planSlug } from '#lib/training/plan_slug.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import { workoutKindLabel, planPhaseLabel, planWeekNote } from '#lib/training/workout_labels.ts';
 	import { planWorkoutAriaLabel, planWorkoutStatusOf } from '#lib/training/plan_workout_view.ts';
 	import { planWorkoutStatusLook } from '#lib/training/plan_workout_status_style.ts';
@@ -288,18 +288,18 @@
 		} catch {
 			// Clipboard blocked (insecure context / permission) — fall back
 			// to a download so the export is never a dead end.
-			downloadFile(planToMarkdown(e), `${planSlug(plan?.name)}.md`, 'text/markdown');
+			downloadFile(planToMarkdown(e), `${safeFileStem(plan?.name ?? '', 'plan')}.md`, 'text/markdown');
 		}
 	}
 
 	function downloadMarkdown(): void {
 		const e = buildExport();
-		if (e) downloadFile(planToMarkdown(e), `${planSlug(plan?.name)}.md`, 'text/markdown');
+		if (e) downloadFile(planToMarkdown(e), `${safeFileStem(plan?.name ?? '', 'plan')}.md`, 'text/markdown');
 	}
 
 	function downloadJson(): void {
 		const e = buildExport();
-		if (e) downloadFile(planToJson(e), `${planSlug(plan?.name)}.json`, 'application/json');
+		if (e) downloadFile(planToJson(e), `${safeFileStem(plan?.name ?? '', 'plan')}.json`, 'application/json');
 	}
 
 	// ─── Bulk editor ops (owner-only) ───

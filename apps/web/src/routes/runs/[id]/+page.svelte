@@ -99,6 +99,7 @@
 	import { ageFromDob } from '#lib/nutrition/nutrition_targets.ts';
 	import type { PlanWorkout } from '#lib/types.ts';
 	import { toRunGpx, downloadFile } from '#lib/routes/gpx.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
 	import { pickShareCourse, shareCoursePlaces } from '#lib/parks/park_courses.ts';
@@ -1412,9 +1413,7 @@
 					`Run ${new Date(run.started_at).toISOString().slice(0, 10)}`
 			: '',
 	);
-	let shareImageFileBase = $derived(
-		shareImageTitle.replace(/[^a-z0-9\-_. ]/gi, '_').replace(/\s+/g, '_'),
-	);
+	let shareImageFileBase = $derived(safeFileStem(shareImageTitle, 'run'));
 
 	/// Owner-only: force a fresh map-match against the current track.
 	/// Resets run_matched_tracks to pending and queues a `map_match`
@@ -1484,8 +1483,7 @@
 			})),
 			run.id,
 		);
-		const safeName = title.replace(/[^a-z0-9\-_. ]/gi, '_').replace(/\s+/g, '_');
-		downloadFile(gpx, `${safeName}.gpx`, 'application/gpx+xml');
+		downloadFile(gpx, `${safeFileStem(title, 'run')}.gpx`, 'application/gpx+xml');
 		showToast(m('runDetail.downloadGpxNote'), 'info', 8000);
 	}
 
