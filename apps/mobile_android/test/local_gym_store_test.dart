@@ -1733,11 +1733,11 @@ void main() {
         final reloaded = await restarted();
         expect(reloaded.olderSetsMissing, isTrue);
 
-        // With no bound to go by, the oldest workout held.
+        // With no bound to go by, everything up to now (decisions § 3454).
         final api = _OlderSetsApi();
+        final asked = DateTime.now();
         await (await restarted()).ensureOlderSets(api);
-        expect(api.upTo,
-            DateTime.utc(2026, 6, 1).subtract(const Duration(days: 2)));
+        expect(api.upTo!.isBefore(asked), isFalse);
 
         await reloaded.replaceFromServer(_page(3),
             fetchLimit: kGymFetchLimit);
