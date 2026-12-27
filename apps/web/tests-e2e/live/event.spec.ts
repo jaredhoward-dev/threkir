@@ -468,3 +468,76 @@ test.describe('/live/event/[id]/[instance] — MapTiler consent gate', () => {
 		}
 	});
 });
+
+test.describe('/live/event/[id]/[instance] — no realtime', () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+
+	test('the board asks on its own, says when it cannot, and recovers', async ({ page, mockRoute }) => {
+		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+		const eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e live-event no-realtime ${Date.now()}`,
+			starts_at: startsAt
+		});
+		let fail = false;
+		let asked = 0;
+
+		try {
+			await insertRaceSession({
+				event_id: eventId,
+				instance_start: startsAt,
+				status: 'running',
+				started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+				started_by: USER_A.id
+			});
+			await page.clock.install();
+			await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
+			await mockRoute(page, '**/rest/v1/rpc/latest_race_pings*', async (route) => {
+				asked++;
+				if (fail) await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+				else await route.fallback();
+			});
+
+			await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
+			await expect(page.getByText(/No live position data yet/)).toBeVisible({ timeout: 10_000 });
+
+			await insertRacePings({
+				event_id: eventId,
+				instance_start: startsAt,
+				runners: [
+					{
+						user_id: USER_B.id,
+						points: [{ lat: OUT_OF_ZONE_LAT, lng: OUT_OF_ZONE_LNG, distance_m: 3_500, elapsed_s: 600 }]
+					}
+				]
+			});
+			await page.clock.runFor(40_000);
+			const runners = page.locator('.leaderboard .runner');
+			await expect(runners).toHaveCount(1, { timeout: 10_000 });
+
+			fail = true;
+			await page.clock.runFor(40_000);
+			const stale = page.getByTestId('live-event-stale');
+			await expect(stale).toBeVisible({ timeout: 10_000 });
+			await expect(runners).toHaveCount(1);
+
+			fail = false;
+			await page.clock.runFor(80_000);
+			await expect(stale).toHaveCount(0, { timeout: 10_000 });
+
+			await getAdminClient()
+				.from('race_sessions')
+				.update({ status: 'finished', finished_at: new Date().toISOString() })
+				.eq('event_id', eventId)
+				.eq('instance_start', startsAt);
+			await page.clock.runFor(40_000);
+			await expect(page.locator('.status-dot.status-finished')).toBeVisible({ timeout: 10_000 });
+			const before = asked;
+			await page.clock.runFor(200_000);
+			expect(asked).toBe(before);
+		} finally {
+			await deleteRaceState(eventId, startsAt);
+		}
+	});
+});

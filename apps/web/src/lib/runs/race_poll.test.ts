@@ -1,0 +1,185 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { LIVE_STALE_AFTER_MS } from './live_freshness';
+import {
+	LIVE_BOARD_POLL_MS,
+	RACE_POLL_LIMIT_MS,
+	racePollDelay,
+	startRacePoll,
+	type RacePollDeps
+} from './race_poll';
+
+const settle = () => new Promise((r) => setImmediate(r));
+
+function harness(opts: { hidden?: boolean; freshAt?: () => number } = {}) {
+	let now = 1_000_000;
+	let id = 0;
+	const timers = new Map<number, { at: number; fn: () => void }>();
+	const listeners = new Set<() => void>();
+	const doc = {
+		visibilityState: opts.hidden ? 'hidden' : 'visible',
+		addEventListener: (_: 'visibilitychange', fn: () => void) => listeners.add(fn),
+		removeEventListener: (_: 'visibilitychange', fn: () => void) => listeners.delete(fn)
+	};
+	const deps: RacePollDeps = {
+		setTimeout: (fn, ms) => {
+			timers.set(++id, { at: now + ms, fn });
+			return id;
+		},
+		clearTimeout: (h) => timers.delete(h as number),
+		now: () => now,
+		random: () => 0,
+		doc
+	};
+	const asks: { resolve: (v: string) => void; reject: (e: unknown) => void }[] = [];
+	const applied: string[] = [];
+	const failed: number[] = [];
+	const stop = startRacePoll<string>(
+		{
+			baseMs: 1_000,
+			capMs: 4_000,
+			freshAt: opts.freshAt,
+			ask: () => new Promise((resolve, reject) => asks.push({ resolve, reject })),
+			apply: (v) => applied.push(v),
+			onFail: (n) => failed.push(n)
+		},
+		deps
+	);
+	return {
+		asks,
+		applied,
+		failed,
+		timers,
+		listeners,
+		stop,
+		now: () => now,
+		advance(ms: number) {
+			const end = now + ms;
+			for (;;) {
+				const due = [...timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+				if (!due) break;
+				timers.delete(due[0]);
+				now = due[1].at;
+				due[1].fn();
+			}
+			now = end;
+		},
+		show(state: 'visible' | 'hidden') {
+			doc.visibilityState = state;
+			listeners.forEach((fn) => fn());
+		}
+	};
+}
+
+test('the delay doubles with each failure up to the cap, and spreads viewers by up to a quarter', () => {
+	assert.deepEqual([0, 1, 2, 9].map((n) => racePollDelay(30_000, 120_000, n, 0)), [30_000, 60_000, 120_000, 120_000]);
+	assert.equal(racePollDelay(30_000, 120_000, 0, 1), 37_500);
+});
+
+test('a board read on the slowest beat is not yet old enough to mark a runner delayed', () => {
+	assert.ok(racePollDelay(LIVE_BOARD_POLL_MS, LIVE_BOARD_POLL_MS, 0, 1) < LIVE_STALE_AFTER_MS / 2);
+});
+
+test('it asks one question at a time, and again one period after the answer', async () => {
+	const h = harness();
+	h.advance(1_000);
+	assert.equal(h.asks.length, 1);
+	h.advance(5_000);
+	assert.equal(h.asks.length, 1, 'no second ask over one still open');
+	h.asks[0].resolve('a');
+	await settle();
+	assert.deepEqual(h.applied, ['a']);
+	h.advance(999);
+	assert.equal(h.asks.length, 1);
+	h.advance(1);
+	assert.equal(h.asks.length, 2);
+});
+
+test('failures back off and are counted, and one good answer resets both', async () => {
+	const h = harness();
+	h.advance(1_000);
+	h.asks[0].reject(new Error('x'));
+	await settle();
+	h.advance(1_999);
+	assert.equal(h.asks.length, 1);
+	h.advance(1);
+	h.asks[1].reject(new Error('x'));
+	await settle();
+	assert.deepEqual(h.failed, [1, 2]);
+	h.advance(4_000);
+	h.asks[2].resolve('back');
+	await settle();
+	h.advance(1_000);
+	h.asks[3].reject(new Error('x'));
+	await settle();
+	assert.deepEqual(h.failed, [1, 2, 1]);
+});
+
+test('an ask that never settles is a failure, and its answer cannot land over a later one', async () => {
+	const h = harness();
+	h.advance(1_000);
+	h.advance(RACE_POLL_LIMIT_MS);
+	assert.deepEqual(h.failed, [1]);
+	h.advance(2_000);
+	assert.equal(h.asks.length, 2);
+	h.asks[1].resolve('new');
+	await settle();
+	h.asks[0].resolve('old');
+	await settle();
+	assert.deepEqual(h.applied, ['new']);
+});
+
+test('an answer past the limit still counts while nothing newer was asked, and fails once', async () => {
+	const h = harness();
+	h.advance(1_000);
+	h.advance(RACE_POLL_LIMIT_MS);
+	h.asks[0].resolve('late');
+	await settle();
+	assert.deepEqual(h.applied, ['late']);
+	h.advance(1_000);
+	h.advance(RACE_POLL_LIMIT_MS);
+	h.asks[1].reject(new Error('late too'));
+	await settle();
+	assert.deepEqual(h.failed, [1, 1]);
+});
+
+test('a hidden tab asks nothing and catches up at once when shown', async () => {
+	const h = harness({ hidden: true });
+	h.advance(60_000);
+	assert.equal(h.asks.length, 0);
+	h.show('visible');
+	assert.equal(h.asks.length, 1);
+	h.show('hidden');
+	h.show('visible');
+	assert.equal(h.asks.length, 1, 'the open ask is the catch-up');
+	h.show('hidden');
+	h.asks[0].resolve('a');
+	await settle();
+	assert.deepEqual(h.applied, ['a']);
+	assert.equal(h.timers.size, 0);
+});
+
+test('a board another path just read is left alone until it is a period old', () => {
+	let read = 0;
+	const h = harness({ freshAt: () => read });
+	read = h.now() + 700;
+	h.advance(1_000);
+	assert.equal(h.asks.length, 0);
+	h.advance(699);
+	assert.equal(h.asks.length, 0);
+	h.advance(1);
+	assert.equal(h.asks.length, 1);
+});
+
+test('after teardown nothing is asked, applied or told', async () => {
+	const h = harness();
+	h.advance(1_000);
+	h.stop();
+	h.asks[0].resolve('a');
+	await settle();
+	h.advance(60_000);
+	assert.equal(h.asks.length, 1);
+	assert.deepEqual([h.applied, h.failed], [[], []]);
+	assert.equal(h.timers.size + h.listeners.size, 0);
+});

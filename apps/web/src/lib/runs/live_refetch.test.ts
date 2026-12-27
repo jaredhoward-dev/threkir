@@ -40,7 +40,7 @@ test('a burst of N triggers coalesces to a single fetch', async () => {
 	});
 
 	for (let i = 0; i < 100; i++) r.trigger();
-	// Each trigger cleared the prior timer, so exactly one is scheduled.
+	// Only the first trigger opened a window, so exactly one is scheduled.
 	assert.equal(t.pendingCount(), 1, 'a burst leaves one trailing timer');
 
 	t.flushTimers();
@@ -152,4 +152,38 @@ test('a stale rejection is swallowed; only the newest fetch reports an error', a
 
 test('the default debounce matches the ~5s ping cadence budget', () => {
 	assert.equal(DEFAULT_REFETCH_DEBOUNCE_MS, 750);
+});
+
+test('a stream that never pauses still fetches: a later trigger does not move the window', async () => {
+	const t = fakeTimers();
+	let scheduled = 0;
+	const r = new CoalescingRefetcher<number>({
+		fetch: async () => 1,
+		apply: () => {},
+		setTimeoutFn: (fn, ms) => {
+			scheduled++;
+			return t.setTimeoutFn(fn, ms);
+		},
+		clearTimeoutFn: t.clearTimeoutFn
+	});
+	for (let i = 0; i < 10; i++) r.trigger();
+	assert.equal(scheduled, 1);
+});
+
+test('a trigger that lands during runNow is fetched after it, not dropped', async () => {
+	const t = fakeTimers();
+	const gates: Array<() => void> = [];
+	const r = new CoalescingRefetcher<void>({
+		fetch: () => new Promise((resolve) => gates.push(resolve)),
+		apply: () => {},
+		setTimeoutFn: t.setTimeoutFn,
+		clearTimeoutFn: t.clearTimeoutFn
+	});
+	void r.runNow();
+	r.trigger();
+	t.flushTimers();
+	assert.equal(gates.length, 1);
+	gates[0]();
+	await tick();
+	assert.equal(gates.length, 2);
 });

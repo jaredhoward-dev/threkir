@@ -335,4 +335,21 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await page.getByTestId('club-event-instance-retry').click();
 		await expect(page.getByTestId('race-arm')).toBeVisible({ timeout: 10_000 });
 	});
+
+	test('the event page says so once its race poll has failed for a while', async ({ page, mockRoute }) => {
+		let fail = false;
+		await mockRoute(page, '**/rest/v1/race_sessions_redacted*', (route) =>
+			fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.fallback()
+		);
+		await openEvent(page, 'run');
+		await expect(page.getByTestId('race-arm')).toBeVisible({ timeout: 10_000 });
+
+		fail = true;
+		const stale = page.getByTestId('race-stale');
+		await expect(stale).toBeVisible({ timeout: 30_000 });
+		await expect(page.getByTestId('race-arm')).toBeVisible();
+
+		fail = false;
+		await expect(stale).toHaveCount(0, { timeout: 30_000 });
+	});
 });
