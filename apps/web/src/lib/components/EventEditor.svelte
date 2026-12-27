@@ -12,7 +12,7 @@
 		setEventPricing,
 		fetchSessionPlans,
 		setEventSessionPlan,
-		fetchClubGymRoutineTemplates,
+		fetchClubGymRoutineTemplatesWithError,
 		setEventGymRoutine,
 		type GymRoutineSummary,
 		fetchEventCourses,
@@ -115,7 +115,8 @@
 	let sessionPlanId = $state<string>('');
 	// Or one of this club's gym routine templates for a strength / HIIT class
 	// (decisions § 1869). A class carries one or the other, never both.
-	let gymRoutines = $state<GymRoutineSummary[]>([]);
+	let gymRoutines = $state<GymRoutineSummary[] | null>(null);
+	let gymRoutinesFailed = $state(false);
 	let gymRoutineId = $state<string>('');
 	let title = $state(untrack(() => existing?.title ?? ''));
 	let description = $state(untrack(() => existing?.description ?? ''));
@@ -359,6 +360,12 @@
 		}
 	}
 
+	async function loadGymRoutines() {
+		const read = await fetchClubGymRoutineTemplatesWithError(clubId);
+		gymRoutinesFailed = read.error !== null;
+		if (!read.error) gymRoutines = read.routines;
+	}
+
 	onMount(async () => {
 		await loadPickerRoutes();
 		// Pricing + session-plan controls are create-only (edit hides them, each
@@ -370,7 +377,7 @@
 			} catch (e) {
 				console.error('fetchSessionPlans failed', e);
 			}
-			gymRoutines = await fetchClubGymRoutineTemplates(clubId);
+			await loadGymRoutines();
 		} else if (isAthleticCategory(existing.category)) {
 			try {
 				const loaded = await fetchEventCourses(existing.id);
@@ -885,13 +892,24 @@
 						aria-describedby="event-gym-routine-hint"
 					>
 						<option value="">{m('eventEditor.gymRoutineNone')}</option>
-						{#each gymRoutines as r (r.id)}
+						{#each gymRoutines ?? [] as r (r.id)}
 							<option value={r.id}>{r.title}</option>
 						{/each}
 					</select>
 				</label>
 				<span class="hint" id="event-gym-routine-hint">{m('eventEditor.gymRoutineHint')}</span>
-				{#if gymRoutines.length === 0}
+				{#if gymRoutinesFailed}
+					<p class="hint" role="alert" data-testid="gym-routine-error">
+						{m('clubHome.templatesLoadFailed')}
+						<button
+							type="button"
+							class="btn btn-outline btn-sm"
+							onclick={handsFocus(loadGymRoutines, ['[data-testid="gym-routine-error"] button', '[data-testid="gym-routine-picker"]'])}
+						>
+							{m('eventEditor.routesRetry')}
+						</button>
+					</p>
+				{:else if gymRoutines?.length === 0}
 					<span class="hint">{m('eventEditor.gymRoutineEmptyHint')}</span>
 				{/if}
 			</div>

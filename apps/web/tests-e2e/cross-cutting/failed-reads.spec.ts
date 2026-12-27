@@ -3,8 +3,18 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { browserDate } from '../fixtures/dates';
+import { acceptCookieConsent } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
-import { deleteEvent, deleteRaceListing, insertEvent, insertRaceListing } from '../fixtures/simulate';
+import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
+import {
+	deleteEvent,
+	deleteRaceListing,
+	deleteRun,
+	insertEvent,
+	insertKudos,
+	insertRaceListing,
+	insertRun
+} from '../fixtures/simulate';
 import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
 
 /**
@@ -626,4 +636,248 @@ test.describe('a coach whose plans could not be read', () => {
 		await error.getByRole('button', { name: 'Retry' }).click();
 		await expect(error).toHaveCount(0, { timeout: 10_000 });
 	});
+});
+
+// Reads whose failure was a definite, wrong answer (decisions § 3460).
+
+const ADMIN_PAGES = [
+	{ path: '/admin/reports', refused: 'admin-not-authorized' },
+	{ path: '/admin/earnings', refused: 'earnings-not-authorized' },
+	{ path: '/admin/home-metrics', refused: 'home-metrics-not-authorized' },
+	{ path: '/admin/signal-quality', refused: 'signal-quality-not-authorized' },
+	{ path: '/admin/club-verification', refused: 'club-verification-not-authorized' },
+	{ path: '/admin/park-alerts', refused: 'park-alerts-not-authorized' },
+	{ path: '/admin/park-alerts/activity', refused: 'park-activity-not-authorized' }
+];
+
+test.describe('an admin page whose admin check failed', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	for (const { path, refused } of ADMIN_PAGES) {
+		test(`${path} says so, shows nothing of the page, and Retry opens it`, async ({ page, mockRoute }) => {
+			const adminReads: string[] = [];
+			page.on('request', (r) => {
+				if (/\/rpc\/(admin_|fetch_pending|club_verification_queue|platform_fee)/.test(r.url())) adminReads.push(r.url());
+			});
+			const release = await failUntilReleased(mockRoute, page, 'rpc/am_i_admin');
+			await page.goto(path);
+			const error = page.getByTestId('admin-access-error');
+			await expect(error).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByTestId(refused)).toHaveCount(0);
+			await expect(page.locator('.page button')).toHaveCount(1);
+			expect(adminReads).toEqual([]);
+
+			release();
+			await page.getByTestId('admin-access-retry').click();
+			await expect(error).toHaveCount(0, { timeout: 15_000 });
+			await expect(page.getByTestId(refused)).toHaveCount(0);
+			await expect(page.locator('.page h1')).toBeVisible();
+		});
+	}
+});
+
+test.describe('club reads that failed', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	const events: string[] = [];
+	test.afterEach(async () => {
+		for (const id of events.splice(0)) await deleteEvent(id).catch(() => {});
+	});
+
+	async function addEvent(category: 'class' | 'run'): Promise<string> {
+		const id = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-wrong-answer ${Date.now()}`,
+			category,
+			starts_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
+		});
+		events.push(id);
+		return id;
+	}
+
+	test('a club opened by id is not "not found"', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'clubs', 'select=slug&');
+		await page.goto(`/clubs/${RICHMOND_CLUB_ID}`);
+		const error = page.getByTestId('club-load-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+
+		release();
+		await error.getByRole('button').click();
+		await expect(page).toHaveURL(/\/clubs\/richmond-run-club$/, { timeout: 15_000 });
+	});
+
+	test('the new-event form does not say the club has no routines', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'gym_routines', `club_id=eq.${RICHMOND_CLUB_ID}`);
+		await page.goto('/clubs/richmond-run-club/events/new');
+		await page.getByRole('radio', { name: 'Class', exact: true }).click();
+		const error = page.getByTestId('gym-routine-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/^This club has no routine templates yet/)).toHaveCount(0);
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.getByTestId('gym-routine-picker')).toBeFocused();
+	});
+
+	test('the event page opens no routine picker over an unread list', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'gym_routines', `club_id=eq.${RICHMOND_CLUB_ID}`);
+		await page.goto(`/clubs/richmond-run-club/events/${await addEvent('class')}`);
+		const attach = page.getByRole('button', { name: 'Attach a routine' });
+		await attach.click();
+		await expect(page.locator('.toast-error')).toContainText('Couldn’t load this club’s templates.');
+		await expect(page.getByTestId('attach-routine-select')).toHaveCount(0);
+
+		release();
+		await attach.click();
+		await expect(page.getByTestId('attach-routine-select')).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('an unread course pick is not "Pick a course"', async ({ page, mockRoute }) => {
+		const id = await addEvent('run');
+		const admin = getAdminClient();
+		const { data: courses, error } = await admin
+			.from('event_courses')
+			.insert([
+				{ event_id: id, name: '10K', distance_m: 10000, sort_order: 0 },
+				{ event_id: id, name: '5K', distance_m: 5000, sort_order: 1 }
+			])
+			.select('id, name');
+		if (error) throw error;
+		const fiveK = courses.find((c) => c.name === '5K')!.id;
+		const { data: event, error: eventError } = await admin.from('events').select('starts_at').eq('id', id).single();
+		if (eventError) throw eventError;
+		const { error: rsvpError } = await admin
+			.from('event_attendees')
+			.insert({ event_id: id, user_id: USER_A.id, status: 'going', instance_start: event.starts_at, course_id: fiveK });
+		if (rsvpError) throw rsvpError;
+
+		const release = await failUntilReleased(mockRoute, page, 'event_attendees', 'select=course_id&');
+		await page.goto(`/clubs/richmond-run-club/events/${id}`);
+		const select = page.getByTestId('rsvp-course-select');
+		await expect(select.locator('option:checked')).toHaveText("Couldn't load the course you picked", { timeout: 15_000 });
+
+		release();
+		await page.getByTestId('club-event-instance-retry').click();
+		await expect(select).toHaveValue(fiveK, { timeout: 10_000 });
+	});
+});
+
+test.describe('a block that could not be checked', () => {
+	let users: SagaUser[] = [];
+	test.beforeAll(async () => {
+		const stamp = Date.now().toString(36);
+		users = await createSagaUsers(2, { displayNames: [`Viewer ${stamp}`, `Blocked ${stamp}`] });
+		const admin = getAdminClient();
+		const { error: messageError } = await admin
+			.from('direct_messages')
+			.insert({ sender_id: users[0].id, recipient_id: users[1].id, body: `hello ${stamp}` });
+		if (messageError) throw messageError;
+		const { error } = await admin.from('user_blocks').insert({ blocker_id: users[0].id, blocked_id: users[1].id });
+		if (error) throw error;
+	});
+	test.afterAll(async () => {
+		if (users.length > 0) await deleteSagaUsers(users);
+	});
+
+	for (const surface of [
+		{ name: 'profile', path: '/u', unknown: 'profile-block-unknown', toggle: 'profile-block-toggle' },
+		{ name: 'conversation', path: '/messages', unknown: 'dm-block-unknown', toggle: 'dm-block-toggle' }
+	]) {
+		test(`the ${surface.name} claims no state, and Retry reads it`, async ({ browser, mockRoute }) => {
+			const ctx = await browser.newContext({ storageState: users[0].storageStatePath });
+			await acceptCookieConsent(ctx);
+			const page = await ctx.newPage();
+			try {
+				const release = await failUntilReleased(mockRoute, page, 'user_blocks', 'select=blocker_id&');
+				await page.goto(`${surface.path}/${users[1].id}`);
+				const unknown = page.getByTestId(surface.unknown);
+				await expect(unknown).toBeVisible({ timeout: 15_000 });
+				const toggle = page.getByTestId(surface.toggle);
+				expect(await toggle.getAttribute('aria-pressed')).toBeNull();
+
+				release();
+				await unknown.getByRole('button', { name: 'Retry' }).click();
+				await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+				await expect(unknown).toHaveCount(0);
+			} finally {
+				await ctx.close();
+			}
+		});
+	}
+});
+
+test.describe('the feed when its side reads fail', () => {
+	test.use({ storageState: USER_B.storageStatePath });
+
+	let runId: string | null = null;
+	test.beforeEach(async () => {
+		const { error } = await getAdminClient()
+			.from('user_follows')
+			.upsert({ follower_id: USER_B.id, followee_id: USER_A.id }, { onConflict: 'follower_id,followee_id' });
+		if (error) throw error;
+	});
+	test.afterEach(async () => {
+		if (runId) await deleteRun(runId).catch(() => {});
+		runId = null;
+	});
+
+	test('unread kudos are not 0, and a press keeps kudos already given', async ({ page, mockRoute }) => {
+		const title = `E2E feed-unread-kudos ${Date.now()}`;
+		runId = await insertRun({
+			user_id: USER_A.id,
+			started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+			distance_m: 5_000,
+			duration_s: 1_500,
+			is_public: true,
+			metadata: { activity_type: 'run', title }
+		});
+		await insertKudos(runId, USER_B.id);
+		const release = await failUntilReleased(mockRoute, page, 'run_kudos', `user_id=eq.${USER_B.id}`);
+		await page.goto('/social?tab=feed');
+		await expect(page.getByTestId('feed-engagement-error')).toBeVisible({ timeout: 15_000 });
+		const pill = page.locator('article.entry').filter({ hasText: title }).locator('.kudos-pill');
+		await expect(pill).toContainText('—');
+		await expect(pill).not.toHaveClass(/given/);
+
+		release();
+		await pill.click();
+		await expect(pill).toHaveClass(/given/, { timeout: 10_000 });
+		await expect(pill).toContainText('1');
+		const { count, error } = await getAdminClient()
+			.from('run_kudos')
+			.select('*', { count: 'exact', head: true })
+			.eq('run_id', runId)
+			.eq('user_id', USER_B.id);
+		if (error) throw error;
+		expect(count).toBe(1);
+	});
+});
+
+test('an empty feed does not say it follows nobody when the follows could not be counted', async ({
+	browser,
+	mockRoute
+}) => {
+	const users = await createSagaUsers(1, { displayNames: [`Unfollowing ${Date.now().toString(36)}`] });
+	const ctx = await browser.newContext({ storageState: users[0].storageStatePath });
+	try {
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/user_follows*', (route) =>
+			fail && route.request().method() === 'HEAD' ? route.fulfill({ status: 500 }) : route.fallback()
+		);
+		await page.goto('/social?tab=feed');
+		const error = page.getByTestId('feed-following-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('feed-empty')).toHaveCount(0);
+
+		fail = false;
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByTestId('feed-empty')).toBeVisible({ timeout: 10_000 });
+	} finally {
+		await ctx.close();
+		await deleteSagaUsers(users);
+	}
 });

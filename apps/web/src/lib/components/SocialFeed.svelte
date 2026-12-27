@@ -57,14 +57,18 @@
 	let engagement = $state<
 		Map<string, { kudos_count: number; viewer_has_kudos: boolean; comment_count: number }>
 	>(new Map());
+	let engagementFailed = $state(false);
+	// A run that is not in `engagement` has not been read: its card says so
+	// with a dash, never as 0 and "not given".
+	let engagementUnread = $derived(engagementFailed && runIds(entries).some((id) => !engagement.has(id)));
 	let loading = $state(false);
 	let loaded = $state(false);
 	let exhausted = $state(false);
 	let loadingMore = $state(false);
 	let kudosBusy = $state<Set<string>>(new Set());
 	let activityFilter = $state<string>('all');
-	let followingCount = $state(0);
-	let followsAnyone = $derived(followingCount > 0);
+	let followingCount = $state<number | null>(null);
+	let followingFailed = $state(false);
 	// Badge awards from people you follow are rows in the feed, one per person
 	// per day, placed by time (feed_highlights.ts). Their stream pages on its
 	// own cursor and is read only as far back as the activity has loaded.
@@ -159,13 +163,20 @@
 			followingCount = 0;
 			return;
 		}
-		const { count } = await (
-			await import('#lib/core/supabase.ts')
-		).supabase
-			.from('user_follows')
-			.select('followee_id', { count: 'exact', head: true })
-			.eq('follower_id', viewerId);
-		followingCount = count ?? 0;
+		try {
+			const { count, error } = await (
+				await import('#lib/core/supabase.ts')
+			).supabase
+				.from('user_follows')
+				.select('followee_id', { count: 'exact', head: true })
+				.eq('follower_id', viewerId);
+			if (error) throw error;
+			followingCount = count ?? 0;
+			followingFailed = false;
+		} catch (e) {
+			console.error('[feed] follow count read failed', e);
+			followingFailed = true;
+		}
 	}
 
 	// Engagement (kudos / comments) only exists for runs — run_kudos /
@@ -174,12 +185,26 @@
 		return es.filter((e) => e.kind === 'run').map((e) => e.id);
 	}
 
+	async function readEngagement() {
+		const unread = runIds(entries).filter((id) => !engagement.has(id));
+		try {
+			const read = await fetchEngagementSummaries(unread);
+			// What the reader has pressed since the read went out stands.
+			engagement = new Map([...read, ...engagement]);
+			engagementFailed = false;
+		} catch (e) {
+			console.error('[feed] engagement read failed', e);
+			engagementFailed = true;
+		}
+	}
+
 	async function load() {
 		loading = true;
 		try {
 			entries = await fetchFollowingActivityFeed({ limit: 20, activityType: activityFilter });
 			exhausted = entries.length < 20;
-			engagement = await fetchEngagementSummaries(runIds(entries));
+			engagement = new Map();
+			await readEngagement();
 			await topUpBadgeAwards();
 		} catch (e) {
 			showToast(m('socialFeed.loadFeedError', { error: errorCopy(e, m, 'socialFeed.loadFeedError') }), 'error');
@@ -217,10 +242,7 @@
 			});
 			entries = [...entries, ...more];
 			exhausted = more.length < 20;
-			const moreEng = await fetchEngagementSummaries(runIds(more));
-			const merged = new Map(engagement);
-			for (const [k, v] of moreEng) merged.set(k, v);
-			engagement = merged;
+			await readEngagement();
 			await topUpBadgeAwards();
 		} catch (e) {
 			// Without this catch, a network error on the explicit "load
@@ -235,14 +257,15 @@
 
 	async function toggleKudos(runId: string) {
 		if (kudosBusy.has(runId)) return;
-		const current = engagement.get(runId) ?? {
-			kudos_count: 0,
-			viewer_has_kudos: false,
-			comment_count: 0,
-		};
+		const shown = engagement.get(runId);
 		kudosBusy = new Set([...kudosBusy, runId]);
 		try {
-			if (current.viewer_has_kudos) {
+			const current = shown ?? (await fetchEngagementSummaries([runId])).get(runId);
+			if (!current) return;
+			if (!shown && current.viewer_has_kudos) {
+				// The button offered to give. Kudos already given stays given.
+				engagement = new Map(engagement).set(runId, current);
+			} else if (current.viewer_has_kudos) {
 				const removed = await rescindKudos(runId);
 				engagement = new Map(engagement).set(runId, {
 					...current,
@@ -312,7 +335,14 @@
 		</p>
 	{/if}
 
-	{#if loading && !loaded}
+	{#if engagementUnread}
+		<p class="badge-strip-error" role="status" data-testid="feed-engagement-error">
+			<span>{m('socialFeed.engagementLoadFailed')}</span>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(readEngagement, ['[data-testid="feed-engagement-error"] button', ACTIVE_FILTER])}>{m('runs.retry')}</button>
+		</p>
+	{/if}
+
+	{#if (loading && !loaded) || (rows.length === 0 && followingCount === null && !followingFailed)}
 		<div class="feed" aria-hidden="true">
 			{#each Array(4) as _, i (i)}
 				<div class="skel-card">
@@ -326,7 +356,7 @@
 		</div>
 		<p class="visually-hidden" role="status">{m('socialFeed.loadingFeed')}</p>
 	{:else if rows.length === 0}
-		{#if !followsAnyone}
+		{#if followingCount === 0}
 			<div class="feed-empty">
 				<EmptyState
 					icon="dynamic_feed"
@@ -357,6 +387,24 @@
 						onclick={handsFocus(() => (activityFilter = 'all'), ACTIVE_FILTER)}
 					>
 						{m('socialFeed.clearFilters')}
+					</button>
+				{/snippet}
+			</EmptyState>
+		{:else if followingCount === null}
+			<EmptyState
+				icon="error"
+				tone="danger"
+				title={m('socialFeed.followingLoadFailed')}
+				role="alert"
+				data-testid="feed-following-error"
+			>
+				{#snippet actions()}
+					<button
+						class="btn btn-outline"
+						type="button"
+						onclick={handsFocus(refreshFollowingCount, ['[data-testid="feed-following-error"] button', ACTIVE_FILTER])}
+					>
+						{m('runs.retry')}
 					</button>
 				{/snippet}
 			</EmptyState>
@@ -430,7 +478,7 @@
 							</div>
 						</a>
 					{:else}
-						{@const eng = engagement.get(entry.id) ?? { kudos_count: 0, viewer_has_kudos: false, comment_count: 0 }}
+						{@const eng = engagement.get(entry.id)}
 						<!-- /runs/[id] reads owner-scoped (fetchRunById filters on the
 						     viewer's user_id), so a followed runner's entry would open
 						     a "Run not found" page. The public share page is the run
@@ -471,20 +519,20 @@
 						<footer class="entry-foot">
 							<button
 								class="kudos-pill"
-								class:given={eng.viewer_has_kudos}
+								class:given={eng?.viewer_has_kudos}
 								type="button"
 								aria-disabled={kudosBusy.has(entry.id)}
 								onclick={() => toggleKudos(entry.id)}
-								aria-label={eng.viewer_has_kudos ? m('socialFeed.rescindKudos') : m('socialFeed.giveKudos')}
+								aria-label={eng?.viewer_has_kudos ? m('socialFeed.rescindKudos') : m('socialFeed.giveKudos')}
 							>
 								<span class="material-symbols" aria-hidden="true">
-									{eng.viewer_has_kudos ? 'favorite' : 'favorite_border'}
+									{eng?.viewer_has_kudos ? 'favorite' : 'favorite_border'}
 								</span>
-								<span>{eng.kudos_count}</span>
+								<span>{eng ? eng.kudos_count : '—'}</span>
 							</button>
 							<a class="comment-pill" href="/runs/{entry.id}" aria-label={m('socialFeed.viewComments')}>
 								<span class="material-symbols" aria-hidden="true">chat_bubble_outline</span>
-								<span>{eng.comment_count}</span>
+								<span>{eng ? eng.comment_count : '—'}</span>
 							</a>
 						</footer>
 					{/if}

@@ -4295,7 +4295,8 @@ export async function fetchClubNames(ids: string[]): Promise<Record<string, stri
 /// club by id and `/clubs/[slug]` forwards to the canonical URL from here.
 export async function fetchClubSlugById(id: string): Promise<string | null> {
 	if (!isEntityId(id)) return null;
-	const { data } = await supabase.from('clubs').select('slug').eq('id', id).maybeSingle();
+	const { data, error } = await supabase.from('clubs').select('slug').eq('id', id).maybeSingle();
+	if (error) throw dbError(error);
 	return (data as { slug: string } | null)?.slug ?? null;
 }
 
@@ -6943,13 +6944,14 @@ export async function fetchMyEventCourse(
 ): Promise<string | null> {
 	const userId = auth.user?.id;
 	if (!userId) return null;
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from(TABLES.event_attendees)
 		.select('course_id')
 		.eq('event_id', eventId)
 		.eq('instance_start', instanceStart)
 		.eq('user_id', userId)
 		.maybeSingle();
+	if (error) throw dbError(error);
 	return data?.course_id ?? null;
 }
 
@@ -8784,12 +8786,13 @@ export async function isBlockedByViewer(targetUserId: string): Promise<boolean> 
 	const { data: sessionData } = await supabase.auth.getSession();
 	const userId = sessionData.session?.user?.id;
 	if (!userId) return false;
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from(TABLES.user_blocks)
 		.select('blocker_id')
 		.eq('blocker_id', userId)
 		.eq('blocked_id', targetUserId)
 		.maybeSingle();
+	if (error) throw dbError(error);
 	return data != null;
 }
 
@@ -9582,7 +9585,8 @@ export interface RunCommentWithAuthor {
 
 /// Batch kudos + comment counts for a list of runs — used on the
 /// feed where mounting a full RunSocial per card would be wasteful.
-/// Returns a map keyed by run id.
+/// Returns a map holding every id asked for. Throws when either read fails:
+/// "no kudos, not given" is an answer.
 export async function fetchEngagementSummaries(
 	runIds: string[]
 ): Promise<Map<string, { kudos_count: number; viewer_has_kudos: boolean; comment_count: number }>> {
@@ -9607,8 +9611,10 @@ export async function fetchEngagementSummaries(
 						.eq('user_id', viewerId)
 						.in('run_id', part)
 				)
-			: Promise.resolve({ data: [] as { run_id: string }[] }),
+			: Promise.resolve({ data: [] as { run_id: string }[], error: null }),
 	]);
+	if (counts.error) throw dbError(counts.error);
+	if (viewerKudos.error) throw dbError(viewerKudos.error);
 
 	for (const id of runIds) out.set(id, { kudos_count: 0, viewer_has_kudos: false, comment_count: 0 });
 	for (const row of (counts.data ?? []) as {
@@ -17158,10 +17164,11 @@ export interface TargetReport {
 }
 
 /** Whether the current user is a moderator. Chrome gate only — the RPCs
- *  below are the real boundary. */
+ *  below are the real boundary. Throws when it could not be read, which a
+ *  caller must never draw as yes. */
 export async function amIAdmin(): Promise<boolean> {
 	const { data, error } = await supabase.rpc('am_i_admin', undefined, { get: true });
-	if (error) return false;
+	if (error) throw dbError(error);
 	return data === true;
 }
 
@@ -18001,14 +18008,6 @@ export async function cloneSessionTemplate(templateId: string): Promise<string> 
 
 /** Club-owned gym routines published as templates (gym_routines.club_id set).
  *  RLS exposes these to club members via private.is_club_member. */
-export async function fetchClubGymRoutineTemplates(
-	clubId: string,
-): Promise<(GymRoutineSummary & OfficialFlag)[]> {
-	return (await fetchClubGymRoutineTemplatesWithError(clubId)).routines;
-}
-
-/// `fetchClubGymRoutineTemplates` with the failure alongside the rows (issue
-/// #1374 FS-3).
 export async function fetchClubGymRoutineTemplatesWithError(
 	clubId: string,
 ): Promise<{ routines: (GymRoutineSummary & OfficialFlag)[]; error: Error | null }> {
@@ -18018,7 +18017,7 @@ export async function fetchClubGymRoutineTemplatesWithError(
 		.eq('club_id', clubId)
 		.order('last_modified_at', { ascending: false });
 	if (error) {
-		console.error('fetchClubGymRoutineTemplates failed', error);
+		console.error('fetchClubGymRoutineTemplatesWithError failed', error);
 		return { routines: [], error: dbError(error) };
 	}
 	return { routines: data ?? [], error: null };
