@@ -126,11 +126,6 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
   String? _nameError;
   String? _error;
 
-  /// The location could not be looked up, so the organiser is asked whether to
-  /// try again or save the club off the map.
-  bool _placeOutage = false;
-  final _placeOutageKey = GlobalKey();
-
   bool get _isEdit => widget.existing != null;
 
   late final String _initialSnapshot;
@@ -183,15 +178,36 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
     }
   }
 
-  void _askAboutPlace() {
-    setState(() {
-      _busy = false;
-      _placeOutage = true;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final notice = _placeOutageKey.currentContext;
-      if (notice != null) Scrollable.ensureVisible(notice);
-    });
+  /// The location could not be looked up: try again, save the club off the
+  /// map, or go back to the form.
+  Future<void> _askAboutPlace() async {
+    final l10n = AppLocalizations.of(context);
+    final withoutPlace = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        content: Text(_isEdit
+            ? l10n.clubFormPlaceUnavailableEdit
+            : l10n.clubFormPlaceUnavailable),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+                _isEdit ? l10n.clubFormSaveAnyway : l10n.clubFormCreateAnyway),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.placeSearchRetry),
+          ),
+        ],
+      ),
+    );
+    if (withoutPlace == null || !mounted) return;
+    await _submit(withoutPlace: withoutPlace);
   }
 
   Future<void> _submit({bool withoutPlace = false}) async {
@@ -232,7 +248,6 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
     setState(() {
       _busy = true;
       _error = null;
-      _placeOutage = false;
     });
     try {
       final existing = widget.existing;
@@ -249,7 +264,8 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
       );
       if (!mounted) return;
       if (answer is ClubPlaceUnavailable) {
-        _askAboutPlace();
+        setState(() => _busy = false);
+        await _askAboutPlace();
         return;
       }
       final place = answer is ClubPlaceSet ? answer.place : null;
@@ -399,9 +415,6 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                     labelText: l10n.clubFormLocationLabel,
                     hintText: l10n.clubFormLocationHint,
                   ),
-                  onChanged: (_) {
-                    if (_placeOutage) setState(() => _placeOutage = false);
-                  },
                 ),
                 _LinkField(controller: _website, label: l10n.clubEditorWebsite, hint: 'https://example.com'),
                 _LinkField(controller: _instagram, label: l10n.clubEditorInstagram, hint: 'https://instagram.com/yourclub'),
@@ -460,45 +473,6 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                         onSelected: (_) =>
                             setState(() => _joinPolicy = 'invite'),
                       ),
-                  ],
-                ),
-              ],
-              if (_placeOutage) ...[
-                const SizedBox(height: 12),
-                Column(
-                  key: _placeOutageKey,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        _isEdit
-                            ? l10n.clubFormPlaceUnavailableEdit
-                            : l10n.clubFormPlaceUnavailable,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.error,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton(
-                          key: const ValueKey('club-place-retry'),
-                          onPressed: _submit,
-                          child: Text(l10n.placeSearchRetry),
-                        ),
-                        OutlinedButton(
-                          key: const ValueKey('club-place-skip'),
-                          onPressed: () => _submit(withoutPlace: true),
-                          child: Text(_isEdit
-                              ? l10n.clubFormSaveAnyway
-                              : l10n.clubFormCreateAnyway),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ],

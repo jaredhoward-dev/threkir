@@ -140,7 +140,8 @@ not at all:
 
 - **Location set or changed:** its name is looked up. No match saves the name
   with no point and says nothing. A lookup that fails asks first: **Try again**,
-  or **Create anyway** / **Save anyway**, which saves the name off the map.
+  or **Create anyway** / **Save anyway**, which saves the name off the map. Web asks in the
+  form, the phone in a dialog that can also be cancelled.
 - **Location cleared:** both columns become null, with no lookup.
 - **Location left alone:** neither column is written and nothing is looked up,
   unless the club has no point; then that save tries for one and says nothing if

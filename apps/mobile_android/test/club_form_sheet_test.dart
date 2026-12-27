@@ -739,16 +739,17 @@ void main() {
       expect(find.textContaining("couldn't be looked up on the map"),
           findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('club-place-retry')));
+      await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(lookups, hasLength(2));
       expect(social.createCalled, isFalse);
 
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(social.createCalled, isFalse);
       await type(tester, 'Location (optional)', 'Leeds, UK');
-      expect(find.byKey(const ValueKey('club-place-skip')), findsNothing);
       await save(tester, 'Create');
-      expect(find.text('Create anyway'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('club-place-skip')));
+      await tester.tap(find.text('Create anyway'));
       await tester.pumpAndSettle();
       expect(lookups, hasLength(3));
       expect(social.capturedLocation, 'Leeds, UK');
