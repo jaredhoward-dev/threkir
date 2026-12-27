@@ -353,13 +353,15 @@ class WatchIngestQueue {
         // (which carries `id`/`started_at`/...). Legacy files from
         // before the envelope shipped land in the bare branch and
         // drain unconditionally (untagged → adoption rule).
+        final link = raw[_linkKey] as Map<String, dynamic>?;
         final Map<String, dynamic> payload;
         final String? intendedOwner;
         if (raw['payload'] is Map) {
           intendedOwner = raw['intended_owner_user_id'] as String?;
           payload = Map<String, dynamic>.from(raw['payload'] as Map);
         } else {
-          intendedOwner = null;
+          intendedOwner =
+              link == null ? null : raw['intended_owner_user_id'] as String?;
           payload = raw;
         }
         if (intendedOwner != null && intendedOwner != currentUserId) {
@@ -369,7 +371,7 @@ class WatchIngestQueue {
           );
           continue;
         }
-        if (raw[_linkKey] case final Map<dynamic, dynamic> link) {
+        if (link != null) {
           await _makeLink(api, file, link['run_id'] as String,
               link['route_id'] as String);
           continue;

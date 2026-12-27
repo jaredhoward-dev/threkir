@@ -411,6 +411,7 @@ void main() {
       await watch.drain(server);
       expect(server.runs['w']!.routeId, isNull,
           reason: 'the row is there, the phone has not heard');
+      server.refusedRoutes.clear();
       await watchCycle();
       await watchCycle();
       expect(server.runs['w']!.routeId, _watched);
