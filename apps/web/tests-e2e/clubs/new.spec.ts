@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
-import { geocoderFindsNothing, geocoderIsDown } from '../fixtures/geocoder';
+import { countLookups, geocoderFindsNothing, geocoderIsDown } from '../fixtures/geocoder';
 import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRow } from '../fixtures/db-read';
@@ -349,7 +349,8 @@ test.describe('/clubs/new', () => {
 	}) => {
 		const admin = getAdminClient();
 		const name = uniqueName('e2e-outage');
-		const tried = await geocoderIsDown(page);
+		await geocoderIsDown(page);
+		const tried = countLookups(page);
 
 		await page.goto('/clubs/new');
 		await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);

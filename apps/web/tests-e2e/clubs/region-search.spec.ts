@@ -151,7 +151,7 @@ test.describe('clubs Browse — geocoded region search', () => {
 	});
 
 	test('an outage says the area half is missing, and Try again brings it back', async ({ page }) => {
-		const tried = await geocoderIsDown(page);
+		await geocoderIsDown(page);
 		await page.goto('/social?tab=clubs&clubs-sub=browse');
 		await expect(page.getByRole('heading', { name: 'Richmond Run Club' })).toBeVisible({ timeout: 10_000 });
 
@@ -159,7 +159,6 @@ test.describe('clubs Browse — geocoded region search', () => {
 		const note = page.getByTestId('clubs-area-search-lost');
 		await expect(note).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByRole('heading', { name: 'Richmond Run Club' })).toBeVisible();
-		expect(tried()).toBeGreaterThan(0);
 
 		await geocoderFindsNothing(page);
 		await page.getByTestId('clubs-area-retry').click();

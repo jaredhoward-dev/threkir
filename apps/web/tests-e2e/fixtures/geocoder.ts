@@ -16,13 +16,17 @@ export async function geocoderFindsNothing(page: Page): Promise<void> {
 	);
 }
 
-/// The geocoder is down. Returns how many lookups were tried.
-export async function geocoderIsDown(page: Page): Promise<() => number> {
-	let tried = 0;
+/// The geocoder is down.
+export async function geocoderIsDown(page: Page): Promise<void> {
 	await page.unroute(GEOCODER);
-	await page.route(GEOCODER, (route) => {
-		tried += 1;
-		return route.fulfill({ status: 503, body: 'down' });
+	await page.route(GEOCODER, (route) => route.fulfill({ status: 503, body: 'down' }));
+}
+
+/// How many place lookups the page has sent since this was called.
+export function countLookups(page: Page): () => number {
+	let sent = 0;
+	page.on('request', (request) => {
+		if (GEOCODER.test(request.url())) sent += 1;
 	});
-	return () => tried;
+	return () => sent;
 }

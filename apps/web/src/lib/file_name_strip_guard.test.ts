@@ -11,6 +11,8 @@ import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { stripComments, stripSvelteComments } from './core/strip_comments';
+
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ASCII_ONLY = /\[\^[^\]\n]*(?:a-z|\\w)[^\]\n]*\]/gi;
 
@@ -27,8 +29,8 @@ const LISTED: Record<string, { count: number; why: string }> = {
 	'routes/runs/[id]/+page.svelte': { count: 2, why: 'download names, still to move to safeFileStem' },
 };
 
-function asciiOnlyCount(source: string): number {
-	const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+function asciiOnlyCount(source: string, file = 'x.ts'): number {
+	const code = file.endsWith('.svelte') ? stripSvelteComments(source) : stripComments(source);
 	return code.match(ASCII_ONLY)?.length ?? 0;
 }
 
@@ -42,7 +44,7 @@ test('no ASCII-only strip is left unlisted, and no listing is stale', () => {
 	const found: Record<string, number> = {};
 	for (const file of readdirSync(SRC, { recursive: true, encoding: 'utf8' })) {
 		if (!/\.(ts|svelte)$/.test(file) || file.endsWith('.test.ts')) continue;
-		const count = asciiOnlyCount(readFileSync(join(SRC, file), 'utf8'));
+		const count = asciiOnlyCount(readFileSync(join(SRC, file), 'utf8'), file);
 		if (count > 0) found[relative(SRC, join(SRC, file))] = count;
 	}
 	assert.deepEqual(
