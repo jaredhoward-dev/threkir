@@ -19619,8 +19619,73 @@ class AppLocalizationsJa extends AppLocalizations {
       locale: localeName,
       other: '$count件',
     );
-    return 'キャンセルしましたが、$_temp0の返金を開始できませんでした。Webのイベントページから再度お試しください。';
+    return 'キャンセルしましたが、$_temp0の返金を開始できませんでした。このページの「今すぐ返金」から再度お試しください。';
   }
+
+  @override
+  String get eventRefundsTitle => '返金';
+
+  @override
+  String eventRefundsOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count名',
+    );
+    return '$_temp0の登録者にまだ返金されていません。';
+  }
+
+  @override
+  String eventRefundsInFlight(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件',
+    );
+    return '$_temp0の返金を処理中です。';
+  }
+
+  @override
+  String eventRefundsReturned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件',
+    );
+    return '$_temp0の返金が銀行から差し戻されました。別の方法で返金する必要があります。';
+  }
+
+  @override
+  String eventRefundsDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count名',
+    );
+    return '$_temp0の登録者が、スケジュールから外れたこの日程の料金を支払い済みで、まだ返金されていません。日程を元に戻すか、返金についてお問い合わせください。';
+  }
+
+  @override
+  String eventRefundsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件',
+    );
+    return '$_temp0の返金が完了しました。';
+  }
+
+  @override
+  String get eventRefundsAuto => '1時間ごとに自動で再試行します。';
+
+  @override
+  String get eventRefundsRetry => '今すぐ返金';
+
+  @override
+  String get eventRefundsRetrying => '返金中…';
+
+  @override
+  String get eventRefundsLoadFailed => 'このイベントの返金状況を確認できませんでした。';
 
   @override
   String get eventCancelledToast => 'キャンセルしました。';

@@ -358,7 +358,16 @@ export const PAIRS = [
 	},
 	{
 		tableColumn: 'event_orders.status',
-		clients: [{ file: TS_TYPES, decl: 'OrderStatus', shape: 'union' }],
+		clients: [
+			{ file: TS_TYPES, decl: 'OrderStatus', shape: 'union' },
+			{
+				file: 'apps/mobile_android/lib/event_host_cancel.dart',
+				decl: 'refundOrderStatuses',
+				shape: 'strings',
+				// Neither ever held money, so neither has a refund to list (decisions § 3462).
+				allowMissing: ['failed', 'canceled'],
+			},
+		],
 	},
 	{
 		tableColumn: 'event_pricing.modality',

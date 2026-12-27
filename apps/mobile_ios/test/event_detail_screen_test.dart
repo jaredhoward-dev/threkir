@@ -14,6 +14,7 @@ import '../lib/backend_timeout.dart' show kBackendLoadTimeout;
 import '../lib/course_gates.dart' show CourseGate, GateSource;
 import '../lib/event_category.dart';
 import '../lib/event_gym_template.dart';
+import '../lib/event_host_cancel.dart' show RefundableOrder;
 import '../lib/event_park_course.dart';
 import '../lib/gym_routine.dart' show PlannedExercise, PlannedRoutine, PlannedSet;
 import '../lib/l10n/gen/app_localizations.dart';
@@ -213,6 +214,10 @@ class _EventSocial extends SocialService {
     if (payGates.isNotEmpty) await payGates.removeAt(0).future;
     return returnedFails ? throw const SocketException('offline') : returned;
   }
+
+  @override
+  Future<List<RefundableOrder>> fetchRefundOrders(String eventId) async =>
+      const [];
 
   /// The next payment checks wait here, in turn.
   final payGates = <Completer<void>>[];

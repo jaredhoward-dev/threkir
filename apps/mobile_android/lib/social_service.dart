@@ -2703,15 +2703,52 @@ class SocialService extends ChangeNotifier {
     } on PostgrestException catch (e) {
       if (e.message != paidOccurrenceRefusal) rethrow;
     }
+    return _refundOccurrence(eventId, instance,
+        (trimmed == null || trimmed.isEmpty) ? null : trimmed);
+  }
+
+  /// Refund whoever is still owed for an occurrence that is already called off:
+  /// the same request as web's "Refund now" (`cancelPaidEventInstance`). Each
+  /// refund is keyed by its order, so a second run resumes the ones that failed
+  /// and sends no other twice. It calls the date off, so it is never for one
+  /// that is on.
+  Future<OccurrenceRefundSummary> retryOccurrenceRefunds(
+          String eventId, DateTime instance) =>
+      _refundOccurrence(eventId, instance, null);
+
+  Future<OccurrenceRefundSummary> _refundOccurrence(
+      String eventId, DateTime instance, String? reason) async {
     final body = await _invokeEventsCancel({
       'event_id': eventId,
       'instance_start': instanceStartKey(instance),
       'scope': 'occurrence',
-      'reason': (trimmed == null || trimmed.isEmpty) ? null : trimmed,
+      'reason': reason,
     });
     final refunds = parseOccurrenceRefundSummary(body['refunds']);
     if (refunds == null) throw const EventCancelRefused('cancel_failed');
     return refunds;
+  }
+
+  /// The orders of an event that say something about a refund, for its
+  /// organisers: web's `fetchOccurrenceRefunds` read. RLS on `event_orders` is
+  /// what lets an organiser who is not the host see them. Throws on a failed
+  /// read, which must not pass for "nothing owed".
+  Future<List<RefundableOrder>> fetchRefundOrders(String eventId) async {
+    const byId = KeysetKey('id', ascending: true, nullsFirst: false);
+    final rows = await walkKeyset([byId], (after, limit) async {
+      var q = _c
+          .from('event_orders')
+          .select('id, instance_start, status, refund_owed_at, '
+              'refund_initiated_at, date_dropped_at')
+          .eq('event_id', eventId)
+          .inFilter('status', refundOrderStatuses);
+      if (after != null) q = q.or(after);
+      return await q
+          .order(byId.column,
+              ascending: byId.ascending, nullsFirst: byId.nullsFirst)
+          .limit(limit);
+    });
+    return [for (final row in rows) ?RefundableOrder.fromRow(row)];
   }
 
   /// End a recurring series now and call off every remaining occurrence anyone

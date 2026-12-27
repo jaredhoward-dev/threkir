@@ -20961,11 +20961,82 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count refunds couldn\'t be started. Retry them',
-      one: '1 refund couldn\'t be started. Retry it',
+      other: '$count refunds',
+      one: '1 refund',
     );
-    return 'Cancelled, but $_temp0 from the event on the web.';
+    return 'Cancelled, but $_temp0 couldn\'t be started. Use Refund now on this page to try again.';
   }
+
+  @override
+  String get eventRefundsTitle => 'Refunds';
+
+  @override
+  String eventRefundsOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registrants haven\'t',
+      one: '$count registrant hasn\'t',
+    );
+    return '$_temp0 been refunded yet.';
+  }
+
+  @override
+  String eventRefundsInFlight(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count refunds are',
+      one: '$count refund is',
+    );
+    return '$_temp0 in progress.';
+  }
+
+  @override
+  String eventRefundsReturned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count refunds were',
+      one: '$count refund was',
+    );
+    return '$_temp0 sent back by the bank and still need to be returned another way.';
+  }
+
+  @override
+  String eventRefundsDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registrants',
+      one: '$count registrant',
+    );
+    return '$_temp0 paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or contact us to refund them.';
+  }
+
+  @override
+  String eventRefundsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count refunds are',
+      one: '$count refund is',
+    );
+    return '$_temp0 done.';
+  }
+
+  @override
+  String get eventRefundsAuto => 'We try again every hour.';
+
+  @override
+  String get eventRefundsRetry => 'Refund now';
+
+  @override
+  String get eventRefundsRetrying => 'Refunding…';
+
+  @override
+  String get eventRefundsLoadFailed =>
+      'Couldn\'t check the refunds for this event.';
 
   @override
   String get eventCancelledToast => 'Cancelled.';

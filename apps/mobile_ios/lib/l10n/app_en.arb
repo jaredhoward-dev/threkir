@@ -26714,7 +26714,7 @@
       }
     }
   },
-  "eventCancelRefundsIncomplete": "Cancelled, but {count, plural, one{1 refund couldn't be started. Retry it} other{{count} refunds couldn't be started. Retry them}} from the event on the web.",
+  "eventCancelRefundsIncomplete": "Cancelled, but {count, plural, one{1 refund} other{{count} refunds}} couldn't be started. Use Refund now on this page to try again.",
   "@eventCancelRefundsIncomplete": {
     "description": "Banner after a host cancel where some refunds could not be started",
     "placeholders": {
@@ -26722,6 +26722,71 @@
         "type": "int"
       }
     }
+  },
+  "eventRefundsTitle": "Refunds",
+  "@eventRefundsTitle": {
+    "description": "Heading of the organiser-only refunds list on the event page"
+  },
+  "eventRefundsOwed": "{count, plural, one{{count} registrant hasn't} other{{count} registrants haven't}} been refunded yet.",
+  "@eventRefundsOwed": {
+    "description": "Refunds list: people whose money has not started on its way back",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsInFlight": "{count, plural, one{{count} refund is} other{{count} refunds are}} in progress.",
+  "@eventRefundsInFlight": {
+    "description": "Refunds list: refunds sent and not confirmed yet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsReturned": "{count, plural, one{{count} refund was} other{{count} refunds were}} sent back by the bank and still need to be returned another way.",
+  "@eventRefundsReturned": {
+    "description": "Refunds list: refunds the bank sent back",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsDropped": "{count, plural, one{{count} registrant} other{{count} registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or contact us to refund them.",
+  "@eventRefundsDropped": {
+    "description": "Refunds list: people who paid for a date an edit took off the schedule",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsDone": "{count, plural, one{{count} refund is} other{{count} refunds are}} done.",
+  "@eventRefundsDone": {
+    "description": "Refunds list: refunds that arrived",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsAuto": "We try again every hour.",
+  "@eventRefundsAuto": {
+    "description": "Refunds list, under a date that is still on: owed refunds are retried by the server"
+  },
+  "eventRefundsRetry": "Refund now",
+  "@eventRefundsRetry": {
+    "description": "Button on a cancelled date with refunds still owed"
+  },
+  "eventRefundsRetrying": "Refunding…",
+  "@eventRefundsRetrying": {
+    "description": "The same button while the refunds are being sent"
+  },
+  "eventRefundsLoadFailed": "Couldn't check the refunds for this event.",
+  "@eventRefundsLoadFailed": {
+    "description": "In place of the refunds list when it could not be read; Retry follows"
   },
   "eventCancelledToast": "Cancelled.",
   "@eventCancelledToast": {

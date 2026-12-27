@@ -21179,8 +21179,80 @@ class AppLocalizationsDe extends AppLocalizations {
       other: '$count Erstattungen konnten',
       one: '$count Erstattung konnte',
     );
-    return 'Abgesagt, aber $_temp0 nicht gestartet werden. Versuche es auf der Event-Seite im Web erneut.';
+    return 'Abgesagt, aber $_temp0 nicht gestartet werden. Nutze „Jetzt erstatten“ auf dieser Seite, um es erneut zu versuchen.';
   }
+
+  @override
+  String get eventRefundsTitle => 'Erstattungen';
+
+  @override
+  String eventRefundsOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count angemeldete Personen haben',
+      one: '$count angemeldete Person hat',
+    );
+    return '$_temp0 noch keine Erstattung erhalten.';
+  }
+
+  @override
+  String eventRefundsInFlight(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Erstattungen laufen',
+      one: '$count Erstattung läuft',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String eventRefundsReturned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Erstattungen wurden von der Bank zurückgeschickt und müssen',
+      one: '$count Erstattung wurde von der Bank zurückgeschickt und muss',
+    );
+    return '$_temp0 noch auf anderem Weg ausgezahlt werden.';
+  }
+
+  @override
+  String eventRefundsDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count angemeldete Personen haben',
+      one: '$count angemeldete Person hat',
+    );
+    return '$_temp0 für diesen Termin bezahlt, der nicht mehr im Plan steht, und keine Erstattung erhalten. Setze den Termin wieder an oder kontaktiere uns wegen der Erstattung.';
+  }
+
+  @override
+  String eventRefundsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Erstattungen sind',
+      one: '$count Erstattung ist',
+    );
+    return '$_temp0 abgeschlossen.';
+  }
+
+  @override
+  String get eventRefundsAuto => 'Wir versuchen es jede Stunde erneut.';
+
+  @override
+  String get eventRefundsRetry => 'Jetzt erstatten';
+
+  @override
+  String get eventRefundsRetrying => 'Wird erstattet…';
+
+  @override
+  String get eventRefundsLoadFailed =>
+      'Die Erstattungen für dieses Event konnten nicht geprüft werden.';
 
   @override
   String get eventCancelledToast => 'Abgesagt.';

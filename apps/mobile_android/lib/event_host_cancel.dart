@@ -3,6 +3,9 @@
 /// § Refunds & cancellation coupling, decisions § 1818 and § 1868). The
 /// refunds themselves run in the `events-cancel` Edge Function; this file reads
 /// what it answers.
+library;
+
+import 'package:core_models/core_models.dart' show parseIsoStrictValue;
 
 /// The per-order summary `events-cancel` returns for a host cancel
 /// (`summarizeOccurrenceRefunds` in `events-cancel/lib.ts`). Decoded with the
@@ -98,3 +101,118 @@ String eventCancelErrorCode(Object? details) {
 /// The message `guard_paid_occurrence_cancel` (20270723000003) raises when a
 /// client calls off an occurrence that still holds money.
 const paidOccurrenceRefusal = 'paid_occurrence_requires_refund';
+
+/// The `event_orders` statuses the organiser's Refunds list reads, as web's
+/// `fetchOccurrenceRefunds`: `canceled` and `failed` never held money.
+const refundOrderStatuses = [
+  'pending',
+  'paid',
+  'partially_refunded',
+  'refund_failed',
+  'refunded',
+];
+
+/// The part of an `event_orders` row that says where its refund stands.
+class RefundableOrder {
+  final DateTime instanceStart;
+  final String status;
+  final bool refundOwed;
+  final bool refundInitiated;
+  final bool dateDropped;
+
+  const RefundableOrder({
+    required this.instanceStart,
+    required this.status,
+    this.refundOwed = false,
+    this.refundInitiated = false,
+    this.dateDropped = false,
+  });
+
+  /// Null for a row whose date cannot be read, as web skips it.
+  static RefundableOrder? fromRow(Map<String, dynamic> row) {
+    final at = parseIsoStrictValue(row['instance_start']);
+    final status = row['status'];
+    if (at == null || status is! String) return null;
+    return RefundableOrder(
+      instanceStart: at.toUtc(),
+      status: status,
+      refundOwed: row['refund_owed_at'] != null,
+      refundInitiated: row['refund_initiated_at'] != null,
+      dateDropped: row['date_dropped_at'] != null,
+    );
+  }
+}
+
+/// Where the refunds of one occurrence stand, for its organisers. Dart twin of
+/// web's `OccurrenceRefundState` (`social/paid_registration.ts`), which says
+/// what each count means.
+typedef OccurrenceRefundState = ({
+  int owed,
+  int inFlight,
+  int returned,
+  int dropped,
+  int done,
+});
+
+OccurrenceRefundState occurrenceRefundState(
+  Iterable<RefundableOrder> orders, {
+  required bool cancelled,
+}) {
+  var owed = 0, inFlight = 0, returned = 0, dropped = 0, done = 0;
+  for (final o in orders) {
+    switch (o.status) {
+      case 'refunded':
+        done++;
+      case 'refund_failed':
+        returned++;
+      case 'pending':
+        if (cancelled) owed++;
+      case 'paid' || 'partially_refunded':
+        if (o.refundInitiated) {
+          inFlight++;
+        } else if (cancelled || o.refundOwed) {
+          owed++;
+        } else if (o.dateDropped) {
+          dropped++;
+        }
+    }
+  }
+  return (
+    owed: owed,
+    inFlight: inFlight,
+    returned: returned,
+    dropped: dropped,
+    done: done,
+  );
+}
+
+typedef OccurrenceRefunds = ({
+  DateTime instanceStart,
+  bool cancelled,
+  OccurrenceRefundState state,
+});
+
+/// One entry per occurrence with anything to say about its refunds, in date
+/// order. [cancelled] holds UTC instants.
+List<OccurrenceRefunds> occurrenceRefunds(
+  Iterable<RefundableOrder> orders,
+  Set<DateTime> cancelled,
+) {
+  final byInstant = <DateTime, List<RefundableOrder>>{};
+  for (final o in orders) {
+    (byInstant[o.instanceStart.toUtc()] ??= []).add(o);
+  }
+  return [
+    for (final at in byInstant.keys.toList()..sort())
+      if (occurrenceRefundState(byInstant[at]!,
+              cancelled: cancelled.contains(at))
+          case final state
+          when state.owed +
+                  state.inFlight +
+                  state.returned +
+                  state.dropped +
+                  state.done >
+              0)
+        (instanceStart: at, cancelled: cancelled.contains(at), state: state),
+  ];
+}
