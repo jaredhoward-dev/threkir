@@ -53,21 +53,21 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		for (const id of created.splice(0)) await deleteEvent(id).catch(() => {});
 	});
 
-	async function addEvent(): Promise<{ id: string; title: string }> {
+	async function addEvent(category: 'class' | 'run' = 'class'): Promise<{ id: string; title: string }> {
 		const title = `e2e-failed-read ${Date.now()}-${created.length}`;
 		const id = await insertEvent({
 			club_id: RICHMOND_CLUB_ID,
 			author_id: USER_A.id,
 			title,
-			category: 'class',
+			category,
 			starts_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
 		});
 		created.push(id);
 		return { id, title };
 	}
 
-	async function openEvent(page: Page): Promise<{ id: string; title: string }> {
-		const event = await addEvent();
+	async function openEvent(page: Page, category?: 'run'): Promise<{ id: string; title: string }> {
+		const event = await addEvent(category);
 		await page.goto(`/clubs/richmond-run-club/events/${event.id}`);
 		await expect(page.getByRole('heading', { level: 1, name: event.title })).toBeVisible({ timeout: 15_000 });
 		return event;
@@ -150,7 +150,8 @@ test.describe('failed reads are told, not drawn as empty', () => {
 
 	test('event results that could not be read leave RSVP working', async ({ page, mockRoute }) => {
 		const release = await failUntilReleased(mockRoute, page, 'event_results_redacted');
-		await openEvent(page);
+		// A class keeps no results, so it draws no results section.
+		await openEvent(page, 'run');
 		await expect(page.getByText("Couldn't load the results.")).toBeVisible();
 		await expect(page.getByRole('group', { name: /RSVP/i })).toBeVisible();
 
