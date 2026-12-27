@@ -36,14 +36,16 @@ class _FakeSocial extends SocialService {
       feed;
 }
 
-FundraiserView _fundraiser({String title = 'Charity run'}) => FundraiserView(
+FundraiserView _fundraiser(
+        {String title = 'Charity run', String currency = 'usd'}) =>
+    FundraiserView(
       id: 'f1',
       title: title,
       charityName: 'Charity',
       charityUrl: null,
       story: null,
       goalCents: 100000,
-      currency: 'usd',
+      currency: currency,
       status: 'active',
     );
 
@@ -150,6 +152,23 @@ void main() {
       // test on one). The over-goal badge row must survive too.
       expect(find.text(longName), findsOneWidget);
       expect(find.text('Over goal!'), findsOneWidget);
+    });
+
+    testWidgets('a yen goal keeps every digit and names its currency',
+        (tester) async {
+      final social = _FakeSocial(
+        fundraiser: _fundraiser(currency: 'jpy'),
+        totals: const FundraiserTotalsView(
+          raisedCents: 50000,
+          donorCount: 3,
+          goalCents: 100000,
+          currency: 'jpy',
+        ),
+        feed: const [],
+      );
+      await _pump(tester, social: social);
+      expect(find.textContaining('50000 JPY'), findsWidgets);
+      expect(find.textContaining('500.00'), findsNothing);
     });
   });
 }

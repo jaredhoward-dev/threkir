@@ -222,6 +222,16 @@ void main() {
     expect(find.textContaining('18.00'), findsNothing);
   });
 
+  testWidgets('a yen price is not divided by a hundred', (tester) async {
+    final api = _FakeApi([_ev(priceCents: 1500, currency: 'jpy')]);
+    await tester.pumpWidget(_wrap(
+      DiscoverScreen(api: api, social: SocialService()),
+    ));
+    await _settle(tester);
+    expect(find.textContaining('1,500'), findsOneWidget);
+    expect(find.textContaining('15.00'), findsNothing);
+  });
+
   testWidgets('the search clear button carries a tooltip once a query is typed',
       (tester) async {
     final api = _FakeApi(const []);
