@@ -810,14 +810,14 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     final wipesBefore = wipes;
     await serialiseStoreWrite(dir!.path, () async {
       if (wipesBefore != wipes) return;
-      await _replaceFromServer(
+      await _takePage(
           serverWorkouts, windowStart, windowEnd, fetchLimit);
       notifyListeners();
       await rereadPeers();
     });
   }
 
-  Future<void> _replaceFromServer(
+  Future<void> _takePage(
     List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>
         serverWorkouts,
     DateTime? windowStart,
