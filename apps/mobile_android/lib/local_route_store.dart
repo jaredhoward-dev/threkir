@@ -203,6 +203,47 @@ class LocalRouteStore extends ChangeNotifier {
   static const _doneMovesKept = 2000;
   File get _movesFile => File('${_dir!.path}/$_movesFilename');
 
+  /// Ids no run may be sent with, as `<owner>/<id>`: a route deleted before it
+  /// was sent, and the old id of a deleted one that had been given a new id.
+  /// The server may hold another account's route under either, and accept it.
+  /// Kept for good, since a run saved on the phone can name one at any time.
+  final Set<String> _deletedUnsent = {};
+  final Set<String> _deletedUnsentCleared = {};
+  static const _deletedUnsentFilename = 'deleted_unsent_route_ids.json';
+  File get _deletedUnsentFile => File('${_dir!.path}/$_deletedUnsentFilename');
+
+  Future<void> _persistDeletedUnsent() => _persistIdSetSidecar(
+        filename: _deletedUnsentFilename,
+        file: _deletedUnsentFile,
+        live: _deletedUnsent,
+        cleared: _deletedUnsentCleared,
+        readDisk: () => _readIdSet(_deletedUnsentFile),
+        pruneMissing: false,
+      );
+
+  /// Call before [routeIds] go, while it is still known what was sent.
+  Future<void> _noteDeletedUnsent(Set<String> routeIds) async {
+    final gone = <String>{
+      for (final id in routeIds)
+        if (_neverPushed(id))
+          '${ownerTag(id).isEmpty ? _activeOwner ?? '' : ownerTag(id)}/$id',
+    };
+    final ids = {...routeIds};
+    for (final m in _moves.reversed) {
+      if (ids.contains(m.to) && ids.add(m.from)) gone.add('${m.owner}/${m.from}');
+    }
+    if (_deletedUnsent.containsAll(gone)) return;
+    _deletedUnsent.addAll(gone);
+    await _persistDeletedUnsent();
+  }
+
+  /// Whether the signed-in account deleted [routeId] here without the server
+  /// having had it under that id, so a row there is not the runner's.
+  bool deletedUnsent(String routeId) =>
+      (_deletedUnsent.contains('/$routeId') ||
+          _deletedUnsent.contains('$_activeOwner/$routeId')) &&
+      !(_holds(routeId) && _visibleToActiveOwner(routeId));
+
   /// The folder's own files, which no route's id may name.
   static const _notRoutes = {
     _syncedIdsFilename,
@@ -213,6 +254,7 @@ class LocalRouteStore extends ChangeNotifier {
     _ownerTagsFilename,
     _pendingRemoteDeletesFilename,
     _movesFilename,
+    _deletedUnsentFilename,
   };
 
   static RowFiles _filesIn(Directory dir) => RowFiles(dir, taken: _notRoutes);
@@ -477,6 +519,9 @@ class LocalRouteStore extends ChangeNotifier {
       final migrated = await _rekeyLegacyFiles(dir);
       await _loadAll();
       await _loadMoves();
+      _deletedUnsent
+        ..clear()
+        ..addAll(await _readIdSet(_deletedUnsentFile) ?? const <String>{});
       await _loadSyncedIds(neverPushed: {
         ...migrated.keys,
         for (final m in _moves)
@@ -895,7 +940,10 @@ class LocalRouteStore extends ChangeNotifier {
     // and the cold-start would falsely promote the new route to
     // synced via the upgrade-safety default.
     await _persistSyncedIds();
-    if (!markSynced) await _noteChoiceKnown([route.id]);
+    if (!markSynced) {
+      await _noteChoiceKnown([route.id]);
+      await _cancelDeletes([route.id]);
+    }
     _stampOwner(route.id);
     await _persistOwnerTags();
     notifyListeners();
@@ -1051,7 +1099,10 @@ class LocalRouteStore extends ChangeNotifier {
       _syncedIdsCleared.addAll(list.map((r) => r.id));
     }
     await _persistSyncedIds();
-    if (!markSynced) await _noteChoiceKnown(list.map((r) => r.id));
+    if (!markSynced) {
+      await _noteChoiceKnown(list.map((r) => r.id));
+      await _cancelDeletes(list.map((r) => r.id));
+    }
     for (final route in list) {
       _stampOwner(route.id);
     }
@@ -1264,6 +1315,7 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> delete(String routeId) => _serialised(() => _delete(routeId));
 
   Future<void> _delete(String routeId) async {
+    await _noteDeletedUnsent({routeId});
     await _dropReplacedBy({routeId});
     await _deleteRouteFile(await _ensureDir(), routeId);
     _routes.removeWhere((r) => r.id == routeId);
@@ -1306,6 +1358,7 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> _deleteMany(Iterable<String> routeIds) async {
     if (routeIds.isEmpty) return;
     final ids = routeIds.toSet();
+    await _noteDeletedUnsent(ids);
     await _dropReplacedBy(ids);
     final dir = await _ensureDir();
     for (final id in ids) {
@@ -1336,14 +1389,17 @@ class LocalRouteStore extends ChangeNotifier {
   /// Delete the routes the runner asked to, under the ids they have now, and
   /// return those. One not known to be on the server is also queued for
   /// [ownerUserId]'s next sync to delete there, in case its push had landed.
+  /// So is each of [notAsked], the ones the caller did not ask the server to
+  /// delete because they had not been sent: they may have been since.
   Future<Set<String>> deleteAsked(Iterable<String> routeIds,
-          {String? ownerUserId}) =>
+          {String? ownerUserId, Set<String> notAsked = const {}}) =>
       _serialised(() async {
         final asked = routeIds.toSet();
         final ids = {for (final id in asked) currentRouteId(id)};
         final unsure = {
           for (final id in ids)
             if (_neverPushed(id) || !asked.contains(id)) id,
+          for (final id in asked.intersection(notAsked)) currentRouteId(id),
         };
         if (ownerUserId != null && unsure.isNotEmpty) {
           await _markManyPendingRemoteDelete(unsure, ownerUserId);
@@ -1467,6 +1523,15 @@ class LocalRouteStore extends ChangeNotifier {
             complete = false;
           }
         }
+        final gone = {
+          for (final e in _deletedUnsent)
+            if (e.startsWith('$userId/')) e,
+        };
+        if (gone.isNotEmpty) {
+          _deletedUnsent.removeAll(gone);
+          _deletedUnsentCleared.addAll(gone);
+          await _persistDeletedUnsent();
+        }
         final queued = {
           for (final e in _pendingRemoteDeletes.entries)
             if (e.value == userId) e.key,
@@ -1496,6 +1561,31 @@ class LocalRouteStore extends ChangeNotifier {
     await _persistPendingRemoteDeletes();
     notifyListeners();
   }
+
+  /// The runner saved these again, so a delete still queued must not take them.
+  /// Another account's stays: the row it is for is its own.
+  Future<void> _cancelDeletes(Iterable<String> routeIds) async {
+    for (final id in routeIds) {
+      final owner = _pendingRemoteDeletes[id];
+      if (owner == null || owner == _activeOwner) {
+        await _clearPendingRemoteDelete(id);
+      }
+    }
+  }
+
+  /// [_cancelDeletes] for a route saved again signed out, when it was not yet
+  /// known whose it is. One noted as deleted unsent and held here all the same
+  /// was saved after its delete.
+  Future<void> cancelDeletesOfSavedAgain(String? userId) =>
+      _serialised(() async {
+        for (final id in pendingRemoteDeletesForUser(userId)) {
+          if (_neverPushed(id) &&
+              ownerTag(id).isEmpty &&
+              _deletedUnsent.contains('$userId/$id')) {
+            await _clearPendingRemoteDelete(id);
+          }
+        }
+      });
 
   /// Ids this process has cleared from [_pendingRemoteDeletes] since its
   /// last successful sidecar write. Needed because the merge can't read a
@@ -1597,6 +1687,7 @@ class LocalRouteStore extends ChangeNotifier {
         .where((f) => !f.path.endsWith(_pendingMarkersFilename))
         .where((f) => !f.path.endsWith(_choiceKnownFilename))
         .where((f) => !f.path.endsWith(_movesFilename))
+        .where((f) => !f.path.endsWith(_deletedUnsentFilename))
         .where((f) => !isLegacyRouteId(_idOfFile(f)))
         .toList();
     files.addAll([

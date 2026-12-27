@@ -182,6 +182,16 @@ void main() {
     ]);
   });
 
+  test('a check that throws costs the link, never the run', () async {
+    ApiClient.runRouteLinkWaits = (_) => throw StateError('store');
+
+    await api.saveRun(_run('one', routeId: _liveRoute));
+
+    expect(fake.landed.single['id'], 'one');
+    expect(fake.landed.single.containsKey('route_id'), isFalse);
+    expect(dropped, [('one', _liveRoute)]);
+  });
+
   test('a batch loses only the dead links, and every run lands once',
       () async {
     final outcome = await api.saveRunsBatch([

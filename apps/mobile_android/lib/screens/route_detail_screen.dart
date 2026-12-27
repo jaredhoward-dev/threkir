@@ -1648,17 +1648,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   OutlinedButton.icon(
                     onPressed: _displayWaypoints.length < 2
                         ? null
-                        : () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                settings: ScreenName.roadbook.settings,
-                                builder: (_) => RoadbookScreen(
-                                  route: _shownRoute,
-                                  waypoints: _shownLine,
-                                  api: widget.apiClient,
-                                  preferences: widget.preferences,
-                                ),
-                              ),
-                            ),
+                        : _openRoadbook,
                     icon: const Icon(Icons.table_chart_outlined, size: 18),
                     label:
                         Text(AppLocalizations.of(context).roadbookCrewSheet),
@@ -1818,6 +1808,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               // they ran flush to the screen's edges under sections that
               // were inset.
               RoutePhotos(
+                key: ValueKey('route-photos-${_route.id}'),
                 api: widget.apiClient!,
                 routeId: _route.id,
                 routeOwnerId: _route.userId,
@@ -1828,6 +1819,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: _sectionInset),
                 child: RouteConditions(
+                  key: ValueKey('route-conditions-${_route.id}'),
                   api: widget.apiClient!,
                   routeId: _route.id,
                   routeOwnerId: _route.userId,
@@ -2453,6 +2445,37 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
+  /// The sheet stays open over this page while a sync gives the route a new id.
+  void _openRoadbook() {
+    final (:apiClient, :preferences, :routeStore) = (
+      apiClient: widget.apiClient,
+      preferences: widget.preferences,
+      routeStore: widget.routeStore,
+    );
+    var route = _shownRoute;
+    var line = _shownLine;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: ScreenName.roadbook.settings,
+        builder: (_) => ListenableBuilder(
+          listenable: routeStore,
+          builder: (_, _) {
+            if (mounted) {
+              route = _shownRoute;
+              line = _shownLine;
+            }
+            return RoadbookScreen(
+              route: route,
+              waypoints: line,
+              api: apiClient,
+              preferences: preferences,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _runDelete(BuildContext context) async {
     final api = widget.apiClient;
     final signedIn = api != null && api.userId != null;
@@ -2488,7 +2511,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // ApiClient isn't available (signed-out / no-Supabase build).
     // One not sent yet has no row to delete; its push may be in the air, so
     // [LocalRouteStore.deleteAsked] has the next sync delete what landed.
-    if (signedIn && !_neverPushed) {
+    final notSent = _neverPushed;
+    if (signedIn && !notSent) {
       try {
         await api.deleteRoute(_route.id);
       } on RouteDeleteRefusedException {
@@ -2503,8 +2527,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         return;
       }
     }
-    final deleted = await widget.routeStore
-        .deleteAsked([_route.id], ownerUserId: signedIn ? api.userId : null);
+    final id = _route.id;
+    final deleted = await widget.routeStore.deleteAsked([id],
+        ownerUserId: signedIn ? api.userId : null,
+        notAsked: {if (notSent) id});
     for (final id in deleted) {
       unawaited(_tilePacks.deletePack(id));
     }

@@ -605,7 +605,8 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     }
     final ok2 = ids.difference(failedIds).difference(refusedIds);
     if (ok2.isNotEmpty) {
-      await store.deleteAsked(ok2, ownerUserId: api?.userId);
+      await store.deleteAsked(ok2,
+          ownerUserId: api?.userId, notAsked: unsent);
     }
     if (failedIds.isNotEmpty) {
       // Queue the failed ids for retry so a partial-delete failure

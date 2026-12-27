@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
@@ -119,6 +120,18 @@ class _SwitchApi extends _SignedInApi {
   void become(String? id) {
     _user = id;
     _changes.add(id);
+  }
+}
+
+/// Each delete waits for [gate], so a sync can run while it is out.
+class _DeletingApi extends _SignedInApi {
+  final List<String> deleted = [];
+  final gate = Completer<void>();
+
+  @override
+  Future<void> deleteRoute(String routeId) async {
+    deleted.add(routeId);
+    await gate.future;
   }
 }
 
@@ -860,6 +873,43 @@ void main() {
       expect(routeStore.routes, hasLength(3));
       expect(find.text('Delete 2 routes?'), findsNothing);
     });
+  });
+
+  testWidgets('a route sent while others are being deleted is deleted there too',
+      (tester) async {
+    final prefs = await _makePrefs();
+    final dir = Directory.systemTemp.createTempSync('routes_delete_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = LocalRouteStore();
+    final all = _makeRoutes(2);
+    await tester.runAsync(() async {
+      await store.init(overrideDirectory: dir);
+      await store.save(all[0], markSynced: true);
+      await store.save(all[1]);
+    });
+    final api = _DeletingApi();
+    await _pump(tester, prefs: prefs, api: api, routeStore: store);
+    await tester.pump();
+    await tester.longPress(find.text('Route 0'));
+    await tester.pump();
+    await tester.tap(find.text('Route 1'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await pumpUntil(tester, () => api.deleted.isNotEmpty,
+        describe: 'the delete to reach the server');
+    expect(api.deleted, [all[0].id]);
+
+    await tester.runAsync(() => store.markRouteSynced(all[1].id));
+    api.gate.complete();
+    await pumpUntil(tester, () => find.text('Route 1').evaluate().isEmpty,
+        describe: 'the routes to go');
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(store.routes, isEmpty);
+    expect(store.pendingRemoteDeletesForUser('u'), {all[1].id});
   });
 
   // Field report (Android, 1080x2340 at ~1.3x OS text): "Routes heatmap" cut
