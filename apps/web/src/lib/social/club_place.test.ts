@@ -46,6 +46,6 @@ test('ClubEditor offers another try and a way to create the club anyway', () => 
 
 test('the club list says when its search lost the area half', () => {
 	const src = read('../components/SocialClubs.svelte');
-	assert.match(src, /areaSearchLost = 'areaSearchLost' in result && result\.areaSearchLost/);
+	assert.match(src, /areaSearchLost = result\.areaSearchLost/);
 	assert.match(src, /m\('socialClubs\.areaSearchLost'\)/);
 });

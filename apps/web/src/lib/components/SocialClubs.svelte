@@ -6,7 +6,6 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import {
-		browseClubsWithError,
 		fetchClublessGroupRunsEnabled,
 		fetchMyClubsWithError,
 		searchClubsWithError
@@ -63,13 +62,11 @@
 		// clubs in Virginia even when their label is "Richmond, VA")
 		// and falls back to plain ILIKE when the geocode doesn't
 		// resolve. Empty / blank query → plain "most recent 60".
-		const result = search.trim()
-			? await searchClubsWithError(search)
-			: await browseClubsWithError();
+		const result = await searchClubsWithError(search);
 		if (gen !== browseGen) return;
 		browseResults = result.clubs;
 		browseError = result.error;
-		areaSearchLost = 'areaSearchLost' in result && result.areaSearchLost;
+		areaSearchLost = result.areaSearchLost;
 		loading = false;
 	}
 
