@@ -81,6 +81,17 @@ test('live/event: a poll stands behind the channel until the race is over', () =
 	assert.match(LIVE_EVENT, /if \(turn !== raceTurn\) return;\s*race = row;/);
 });
 
+// A scheduled race starts by the clock and writes no row, so a board kept fresh
+// by pings must not put off reading the race.
+test('live/event: a board kept fresh by pings does not put off the race', () => {
+	assert.match(LIVE_EVENT, /freshAt: \(\) => \(missedRows \? 0 : Math\.min\(boardReadAt, raceReadAt\)\)/);
+	assert.match(LIVE_EVENT, /raceFailed = false;\s*raceReadAt = Date\.now\(\);/);
+});
+
+test('live/event: a hidden tab reads nothing per ping while the poll will catch it up', () => {
+	assert.match(handlerFor(LIVE_EVENT, 'race_pings'), /if \(document\.hidden && !raceOver\) missedRows = true;/);
+});
+
 test('live/event: both refetchers are disposed on destroy', () => {
 	const at = LIVE_EVENT.indexOf('onDestroy(');
 	assert.notEqual(at, -1, 'the page must tear its subscriptions down');

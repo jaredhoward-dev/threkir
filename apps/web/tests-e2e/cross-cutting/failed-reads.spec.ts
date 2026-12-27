@@ -339,6 +339,8 @@ test.describe('failed reads are told, not drawn as empty', () => {
 	});
 
 	test('the event page says so once its race poll has failed for a while', async ({ page, mockRoute }) => {
+		// Three failures, each waited out twice as long as the last.
+		test.setTimeout(90_000);
 		let fail = false;
 		await mockRoute(page, '**/rest/v1/race_sessions_redacted*', (route) =>
 			fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.fallback()
@@ -348,7 +350,7 @@ test.describe('failed reads are told, not drawn as empty', () => {
 
 		fail = true;
 		const stale = page.getByTestId('race-stale');
-		await expect(stale).toBeVisible({ timeout: 30_000 });
+		await expect(stale).toBeVisible({ timeout: 45_000 });
 		await expect(page.getByTestId('race-arm')).toBeVisible();
 
 		fail = false;

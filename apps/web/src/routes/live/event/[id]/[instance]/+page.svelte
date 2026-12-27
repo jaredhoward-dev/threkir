@@ -105,6 +105,10 @@
 	let listening = $state(false);
 	let retries = $state(0);
 	let boardReadAt = 0;
+	let trailsReadAt = 0;
+	// Apart from the board's: pings refresh the board and say nothing about a
+	// race the clock has started, which writes no row to hear of.
+	let raceReadAt = 0;
 	// The channel joined or dropped: rows written around it never arrive, so
 	// the next beat asks even over a board a ping has just refreshed.
 	let missedRows = false;
@@ -257,6 +261,7 @@
 			if (turn !== raceTurn) return;
 			race = row;
 			raceFailed = false;
+			raceReadAt = Date.now();
 			if (missed) await readCourseLines();
 		} catch (e) {
 			if (turn !== raceTurn) return;
@@ -269,7 +274,9 @@
 	// them: a failed read keeps the lines already there and is not announced.
 	async function readTrails(): Promise<RacePingRow[]> {
 		try {
-			return await fetchRecentRacePings(eventId, instance);
+			const rows = await fetchRecentRacePings(eventId, instance);
+			trailsReadAt = Date.now();
+			return rows;
 		} catch (e) {
 			console.warn('live/event: trails read failed', e);
 			return recentPings;
@@ -402,6 +409,8 @@
 		return map;
 	}
 
+	const age = (readAt: number) => Date.now() - readAt;
+
 	function subscribe() {
 		pingRefetcher = new CoalescingRefetcher({
 			// Every spectator hears the same ping at the same moment.
@@ -410,7 +419,8 @@
 				// A runner who RSVPs after the page loaded joins their course
 				// board on their first ping, not on a reload.
 				const [ps, lp, byUser] = await Promise.all([
-					readTrails(),
+					// Up to a thousand rows behind the runners' own positions.
+					age(trailsReadAt) < LIVE_BOARD_POLL_MS ? recentPings : readTrails(),
 					fetchLatestRacePings(eventId, instance),
 					readCourseByUser()
 				]);
@@ -442,6 +452,7 @@
 		});
 
 		resultsRefetcher = new CoalescingRefetcher({
+			debounceMs: 1000 + Math.random() * 3000,
 			fetch: async () => {
 				const rows = await fetchEventResults(eventId, instance);
 				return { rows, profiles: await buildProfiles(leaderPings, rows) };
@@ -478,7 +489,12 @@
 					table: 'race_pings',
 					filter: `event_id=eq.${eventId}`
 				},
-				() => pingRefetcher?.trigger()
+				() => {
+					// Nobody is looking: the poll asks when the tab comes back. It has
+					// stopped once the race is over, so then the rows are read.
+					if (document.hidden && !raceOver) missedRows = true;
+					else pingRefetcher?.trigger();
+				}
 			)
 			.on(
 				'postgres_changes',
@@ -507,11 +523,12 @@
 	// Results after the board: each builds the names from the other's rows.
 	async function askAll() {
 		if (loading) return;
+		const boardIsFresh = !missedRows && age(boardReadAt) < LIVE_BOARD_POLL_MS;
 		missedRows = false;
 		await Promise.all([
 			eventFailed ? readEvent() : null,
 			readRace(),
-			pingRefetcher?.runNow().then(() => resultsRefetcher?.runNow())
+			boardIsFresh ? null : pingRefetcher?.runNow().then(() => resultsRefetcher?.runNow())
 		]);
 		if (eventFailed || raceFailed || pingsFailed || resultsFailed) throw new Error('a read failed');
 	}
@@ -523,13 +540,13 @@
 		return startRacePoll({
 			baseMs: LIVE_BOARD_POLL_MS,
 			capMs: LIVE_BOARD_POLL_CAP_MS,
-			freshAt: () => (missedRows ? 0 : boardReadAt),
+			freshAt: () => (missedRows ? 0 : Math.min(boardReadAt, raceReadAt)),
 			ask: askAll,
 			apply: () => {},
 			onFail: (_, err) => {
 				console.warn('live/event: board poll failed', err);
 				missedRows = true;
-				if (Date.now() - boardReadAt >= LIVE_BOARD_POLL_MS) pingsFailed = true;
+				if (age(boardReadAt) >= LIVE_BOARD_POLL_MS) pingsFailed = true;
 			}
 		});
 	});

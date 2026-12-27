@@ -354,7 +354,7 @@ test('/races/[id] closes the import dialog of the race that was left', async () 
 		fetchRaceListing: (async (id: string) => race(id)) as Answer,
 		fetchRaceListingPhotos: async () => [],
 		fetchMyRunsAtRace: async () => [],
-		fetchMyPlans: async () => [],
+		fetchMyPlansWithError: async () => ({ plans: [], error: null }),
 	});
 	await press('[data-testid="race-detail-import"]');
 	assert.equal(find('.importing').textContent, 'Race one');

@@ -472,6 +472,47 @@ test.describe('/live/event/[id]/[instance] — MapTiler consent gate', () => {
 test.describe('/live/event/[id]/[instance] — no realtime', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
+	test('a ping reaches the board through realtime, before the poll would ask', async ({ page }) => {
+		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+		const eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e live-event realtime ${Date.now()}`,
+			starts_at: startsAt
+		});
+		try {
+			await insertRaceSession({
+				event_id: eventId,
+				instance_start: startsAt,
+				status: 'running',
+				started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+				started_by: USER_A.id
+			});
+			const joined = page.waitForEvent('websocket').then((ws) =>
+				ws.waitForEvent('framereceived', {
+					predicate: ({ payload }) => String(payload).includes('Subscribed to PostgreSQL')
+				})
+			);
+			await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
+			await expect(page.getByText(/No live position data yet/)).toBeVisible({ timeout: 10_000 });
+			await joined;
+
+			await insertRacePings({
+				event_id: eventId,
+				instance_start: startsAt,
+				runners: [
+					{
+						user_id: USER_B.id,
+						points: [{ lat: OUT_OF_ZONE_LAT, lng: OUT_OF_ZONE_LNG, distance_m: 3_500, elapsed_s: 600 }]
+					}
+				]
+			});
+			await expect(page.locator('.leaderboard .runner')).toHaveCount(1, { timeout: 14_000 });
+		} finally {
+			await deleteRaceState(eventId, startsAt);
+		}
+	});
+
 	test('the board asks on its own, says when it cannot, and recovers', async ({ page, mockRoute }) => {
 		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 		const eventId = await insertEvent({
@@ -512,7 +553,9 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 					}
 				]
 			});
+			const results = page.waitForResponse((r) => r.url().includes('/event_results'));
 			await page.clock.runFor(40_000);
+			await results;
 			const runners = page.locator('.leaderboard .runner');
 			await expect(runners).toHaveCount(1, { timeout: 10_000 });
 
