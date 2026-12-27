@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { createClub, updateClub } from '#lib/core/data.ts';
+	import { clubLacksPoint, createClub, updateClub } from '#lib/core/data.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { geocodePlace } from '#lib/routes/geocoding.ts';
 	import type { Club, JoinPolicy } from '#lib/types.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { joinPolicyLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import { TEXT_LIMITS } from '#lib/core/text_limits.ts';
 	import { clubNameNamesSomething } from '#lib/social/club_slug.ts';
-	import { clubPointFrom } from '#lib/social/club_place.ts';
+	import { clubPlaceFields } from '#lib/social/club_place.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 
@@ -39,8 +39,12 @@
 	let facebookUrl = $state(untrack(() => existing?.facebook_url ?? ''));
 	let busy = $state(false);
 	// The location could not be looked up, so the organiser is asked whether to
-	// try again or create the club off the map.
+	// try again or save the club off the map.
 	let placeOutage = $state(false);
+
+	// Closing the form during the lookup must not save it afterwards.
+	let closed = false;
+	onDestroy(() => (closed = true));
 
 	const dirty = trackDirty(() => ({
 		name,
@@ -83,11 +87,26 @@
 		busy = true;
 		placeOutage = false;
 		try {
+			// The location goes to the geocoder so the club is searchable by
+			// region (see `searchClubs` + migration 20260905_001).
+			const place = await clubPlaceFields({
+				typed: location,
+				saved: existing?.location_label,
+				withoutPlace,
+				lacksPoint: async () =>
+					!!existing?.location_label && clubLacksPoint(existing.id, existing.location_label),
+				lookup: geocodePlace
+			});
+			if (closed) return;
+			if (place === 'unavailable') {
+				placeOutage = true;
+				return;
+			}
 			if (existing) {
 				await updateClub(existing.id, {
 					name: name.trim(),
 					description: description.trim() || null,
-					location_label: location.trim() || null,
+					...place,
 					is_public: visibility === 'public',
 					website_url: websiteUrl,
 					instagram_url: instagramUrl,
@@ -98,25 +117,10 @@
 				onsaved?.();
 				return;
 			}
-			// Geocode the location string so the new club is searchable
-			// by region (see `searchClubs` + migration 20260905_001).
-			// No such place is fine: the club still appears via the ILIKE
-			// branch. A lookup that failed is the organiser's to decide on,
-			// because nothing looks the place up again later.
-			let locationPointWkt: string | undefined;
-			if (location.trim() && !withoutPlace) {
-				const point = clubPointFrom(await geocodePlace(location.trim()));
-				if (point === 'unavailable') {
-					placeOutage = true;
-					return;
-				}
-				locationPointWkt = point;
-			}
 			const club = await createClub({
 				name: name.trim(),
 				description: description.trim() || undefined,
-				location_label: location.trim() || undefined,
-				location_point_wkt: locationPointWkt,
+				...place,
 				is_public: visibility === 'public',
 				join_policy: joinPolicy,
 				requires_activity_waiver: requireWaiver,
@@ -306,13 +310,13 @@
 
 	{#if placeOutage}
 		<div class="place-outage" role="alert" data-testid="club-place-outage">
-			<p>{m('clubEditor.placeUnavailable')}</p>
+			<p>{m(existing ? 'clubEditor.placeUnavailableEdit' : 'clubEditor.placeUnavailable')}</p>
 			<div class="place-outage-actions">
 				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => submit(), AFTER_PLACE)} data-testid="club-place-retry">
 					{m('placeSearch.retry')}
 				</button>
 				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => submit(undefined, true), AFTER_PLACE)} data-testid="club-place-skip">
-					{m('clubEditor.createAnyway')}
+					{m(existing ? 'clubEditor.saveAnyway' : 'clubEditor.createAnyway')}
 				</button>
 			</div>
 		</div>

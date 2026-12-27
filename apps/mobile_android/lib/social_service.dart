@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'challenge_list.dart';
 import 'challenge_progress.dart';
+import 'club_place.dart' show ClubPlace;
 import 'course_gates.dart' show CourseGate, GateWhich, courseGate;
 import 'course_group_runs.dart';
 import 'event_category.dart';
@@ -1192,6 +1193,7 @@ class SocialService extends ChangeNotifier {
     required String slug,
     String? description,
     String? locationLabel,
+    String? locationPoint,
     bool isPublic = true,
     String joinPolicy = 'open',
     String? websiteUrl,
@@ -1211,6 +1213,7 @@ class SocialService extends ChangeNotifier {
         slug: candidate,
         description: description,
         locationLabel: locationLabel,
+        locationPoint: locationPoint,
         isPublic: isPublic,
         joinPolicy: joinPolicy,
         inviteToken: inviteToken,
@@ -1249,6 +1252,7 @@ class SocialService extends ChangeNotifier {
     required String slug,
     String? description,
     String? locationLabel,
+    String? locationPoint,
     required bool isPublic,
     required String joinPolicy,
     String? inviteToken,
@@ -1267,6 +1271,7 @@ class SocialService extends ChangeNotifier {
       'slug': slug,
       'description': trimToNull(description),
       'location_label': trimToNull(locationLabel),
+      'location_point': locationPoint,
       'is_public': isPublic,
       'join_policy': joinPolicy,
       'invite_token': inviteToken,
@@ -1288,12 +1293,13 @@ class SocialService extends ChangeNotifier {
   }
 
   /// Update a club's editable fields (admin-gated by RLS). Links are
-  /// normalised the same way as on create.
+  /// normalised the same way as on create. [place] is null to leave the
+  /// location alone; otherwise its name and point are written together.
   Future<void> updateClub(
     String id, {
     String? name,
     String? description,
-    String? locationLabel,
+    ClubPlace? place,
     bool? isPublic,
     String? websiteUrl,
     String? instagramUrl,
@@ -1305,9 +1311,9 @@ class SocialService extends ChangeNotifier {
     if (description != null) {
       patch['description'] = description.trim().isEmpty ? null : description.trim();
     }
-    if (locationLabel != null) {
-      patch['location_label'] =
-          locationLabel.trim().isEmpty ? null : locationLabel.trim();
+    if (place != null) {
+      patch['location_label'] = place.label;
+      patch['location_point'] = place.point;
     }
     if (isPublic != null) patch['is_public'] = isPublic;
     if (websiteUrl != null) patch['website_url'] = normaliseClubLink(websiteUrl);
@@ -1317,6 +1323,24 @@ class SocialService extends ChangeNotifier {
     if (patch.isEmpty) return;
     await _c.from('clubs').update(patch).eq('id', id);
     notifyListeners();
+  }
+
+  /// Whether the club still has this place name and no map point. A failed
+  /// read is a no: the save it is asked for goes ahead without a lookup.
+  Future<bool> clubLacksPoint(String id, String label) async {
+    try {
+      final row = await _c
+          .from('clubs')
+          .select('id')
+          .eq('id', id)
+          .eq('location_label', label)
+          .isFilter('location_point', null)
+          .maybeSingle();
+      return row != null;
+    } catch (e) {
+      debugPrint('SocialService.clubLacksPoint failed: ${safeErrorLabel(e)}');
+      return false;
+    }
   }
 
   /// Upload a club logo and point `clubs.avatar_url` at it. Mirrors web

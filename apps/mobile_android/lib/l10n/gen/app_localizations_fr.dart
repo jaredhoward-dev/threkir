@@ -13525,6 +13525,20 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de joindre le serveur pour le moment. Vérifiez votre connexion ou connectez-vous, puis réessayez.';
 
   @override
+  String get clubFormPlaceUnavailable =>
+      'Le lieu n\'a pas pu être recherché sur la carte pour le moment. Vous pouvez quand même créer le club : on le trouvera par son nom ou par le lieu saisi, mais pas en cherchant par région.';
+
+  @override
+  String get clubFormPlaceUnavailableEdit =>
+      'Le lieu n\'a pas pu être recherché sur la carte pour le moment. Vous pouvez quand même enregistrer le club : on le trouvera par son nom ou par le lieu saisi, mais pas en cherchant par région.';
+
+  @override
+  String get clubFormCreateAnyway => 'Créer quand même';
+
+  @override
+  String get clubFormSaveAnyway => 'Enregistrer quand même';
+
+  @override
   String get reportReasonSpam => 'Spam';
 
   @override

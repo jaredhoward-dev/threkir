@@ -20348,6 +20348,30 @@ abstract class AppLocalizations {
   /// **'Can\'t reach the server right now. Check your connection or sign in, then try again.'**
   String get clubFormErrUnreachable;
 
+  /// New club form: the location could not be looked up because the place service failed
+  ///
+  /// In en, this message translates to:
+  /// **'The location couldn\'t be looked up on the map right now. You can create the club anyway: runners will find it by its name or the location you typed, but not when they search by area.'**
+  String get clubFormPlaceUnavailable;
+
+  /// Edit club form: the changed location could not be looked up because the place service failed
+  ///
+  /// In en, this message translates to:
+  /// **'The location couldn\'t be looked up on the map right now. You can save the club anyway: runners will find it by its name or the location you typed, but not when they search by area.'**
+  String get clubFormPlaceUnavailableEdit;
+
+  /// New club form: create the club without a place on the map after a failed lookup
+  ///
+  /// In en, this message translates to:
+  /// **'Create anyway'**
+  String get clubFormCreateAnyway;
+
+  /// Edit club form: save the club without a place on the map after a failed lookup
+  ///
+  /// In en, this message translates to:
+  /// **'Save anyway'**
+  String get clubFormSaveAnyway;
+
   /// Report reason label: spam
   ///
   /// In en, this message translates to:

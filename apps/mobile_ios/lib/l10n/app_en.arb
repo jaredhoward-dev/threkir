@@ -17379,6 +17379,22 @@
   "@clubFormErrUnreachable": {
     "description": "Error when the server can't be reached during create"
   },
+  "clubFormPlaceUnavailable": "The location couldn't be looked up on the map right now. You can create the club anyway: runners will find it by its name or the location you typed, but not when they search by area.",
+  "@clubFormPlaceUnavailable": {
+    "description": "New club form: the location could not be looked up because the place service failed"
+  },
+  "clubFormPlaceUnavailableEdit": "The location couldn't be looked up on the map right now. You can save the club anyway: runners will find it by its name or the location you typed, but not when they search by area.",
+  "@clubFormPlaceUnavailableEdit": {
+    "description": "Edit club form: the changed location could not be looked up because the place service failed"
+  },
+  "clubFormCreateAnyway": "Create anyway",
+  "@clubFormCreateAnyway": {
+    "description": "New club form: create the club without a place on the map after a failed lookup"
+  },
+  "clubFormSaveAnyway": "Save anyway",
+  "@clubFormSaveAnyway": {
+    "description": "Edit club form: save the club without a place on the map after a failed lookup"
+  },
   "reportReasonSpam": "Spam",
   "@reportReasonSpam": {
     "description": "Report reason label: spam"

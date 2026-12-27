@@ -13339,6 +13339,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Can\'t reach the server right now. Check your connection or sign in, then try again.';
 
   @override
+  String get clubFormPlaceUnavailable =>
+      'The location couldn\'t be looked up on the map right now. You can create the club anyway: runners will find it by its name or the location you typed, but not when they search by area.';
+
+  @override
+  String get clubFormPlaceUnavailableEdit =>
+      'The location couldn\'t be looked up on the map right now. You can save the club anyway: runners will find it by its name or the location you typed, but not when they search by area.';
+
+  @override
+  String get clubFormCreateAnyway => 'Create anyway';
+
+  @override
+  String get clubFormSaveAnyway => 'Save anyway';
+
+  @override
   String get reportReasonSpam => 'Spam';
 
   @override

@@ -5858,6 +5858,11 @@ void main() {
       // nothing else, cancelling leaves the runner exactly where they were,
       // and the account screen's withdrawal control reverses either way.
       'widgets/ai_disclosure_notice.dart::l10n.coachConsentHeadline': 1,
+      // The club's location could not be looked up: try again, save without a
+      // map point, or go back to the form with everything typed still there. A
+      // club with no point is looked up again on its next save (decisions
+      // § 3445).
+      'widgets/club_form_sheet.dart::(no title)': 1,
       // An agreement, not a confirm: accepting joins the club and declining
       // leaves the caller where it was, so neither button can lose data.
       'widgets/activity_waiver_dialog.dart::l10n.clubWaiverTitle': 1,

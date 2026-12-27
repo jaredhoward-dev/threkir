@@ -133,11 +133,23 @@ columns are explicitly `grant select`-ed (the `clubs` SELECT lockdown,
 dual-mode), rendered in the club header on web `/clubs/[slug]` + mobile
 `club_detail_screen`.
 
-Web's create form looks the location up once, for `clubs.location_point`. A
-place with no match is a club with no point, and says nothing. A lookup that
-fails asks first: **Try again**, or **Create anyway**, which saves the club off
-the map (`clubPointFrom`, decisions § 3434). The phone's form never looks the
-location up, and neither client does when a club is edited.
+The club form keeps `clubs.location_point` true to `location_label`, on web and
+on the phone, on create and on edit (`clubPlaceFields` in `social/club_place.ts`
+and `club_place.dart`, decisions § 3445). The two columns are written together or
+not at all:
+
+- **Location set or changed:** its name is looked up. No match saves the name
+  with no point and says nothing. A lookup that fails asks first: **Try again**,
+  or **Create anyway** / **Save anyway**, which saves the name off the map. Web asks in the
+  form, the phone in a dialog that can also be cancelled.
+- **Location cleared:** both columns become null, with no lookup.
+- **Location left alone:** neither column is written and nothing is looked up,
+  unless the club has no point; then that save tries for one and says nothing if
+  it gets none.
+
+The geocoder is sent the typed location and nothing else. Any owner or admin of
+the club may write the point (the `clubs` update policy). A host club ignores
+every client update, so its point still follows its run's meeting point.
 
 `clubs.strava_url` is a free-text link the admin types; it is separate from
 `clubs.strava_club_id`, the verified link to a Strava club described in
