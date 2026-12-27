@@ -89,15 +89,14 @@ class WatchIngest {
       return false;
     }
     try {
-      await api.saveRun(
-        runFromWatchPayload(
-          payload,
-          sentRouteIds: await WatchSentRoutes.load(),
-        ),
-        isPublic: isPublicFromWatchPayload(payload),
+      final run = runFromWatchPayload(
+        payload,
+        sentRouteIds: await WatchSentRoutes.load(),
       );
+      final link = await WatchIngestQueue.send(api, run,
+          isPublic: isPublicFromWatchPayload(payload));
       queue.landed.fire();
-      return true;
+      return link == null || await queue.keepRouteLink(run.id, link, owner);
     } catch (e) {
       debugPrint('Watch ingest direct save failed: $e');
       return false;

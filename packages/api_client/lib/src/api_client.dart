@@ -1440,6 +1440,20 @@ class ApiClient {
     return _runFromRow(rows.first);
   }
 
+  /// Link a run that landed without its route, now that the server has the
+  /// route. A run that names one by now, or is gone, is left as it is. Throws
+  /// when the server has no such route ([isDeadRunRouteLink]).
+  Future<void> linkRunToLandedRoute(String runId, String routeId) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    await _client
+        .from(RunRow.table)
+        .update({RunRow.colRouteId: routeId})
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .isFilter(RunRow.colRouteId, null);
+  }
+
   /// Mark a run as publicly visible so it can be viewed at
   /// `/share/run/{id}` without authentication.
   Future<void> makeRunPublic(String runId) async {
@@ -2623,7 +2637,17 @@ class ApiClient {
   /// [RouteDeleteRefusedException]; one they cannot see is already gone and
   /// the delete is done. Throws on network failure so the caller can surface
   /// it and keep the local copy for a retry.
-  Future<void> deleteRoute(String routeId) async {
+  Future<void> deleteRoute(String routeId) =>
+      _deleteRoute(routeId, ownRowOnly: false);
+
+  /// [deleteRoute] for a route the caller deleted before it was known to be on
+  /// the server: only a row of their own goes. The id can be another account's
+  /// there, in a club the caller runs, where [deleteRoute] would take it
+  /// (decisions § 3438). Returns whether there was a row of the caller's.
+  Future<bool> deleteOwnRoute(String routeId) =>
+      _deleteRoute(routeId, ownRowOnly: true);
+
+  Future<bool> _deleteRoute(String routeId, {required bool ownRowOnly}) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     // The path read only feeds the photo sweep, so its failure costs the
@@ -2646,12 +2670,13 @@ class ApiClient {
       debugPrint('deleteRoute: photo path read failed: ${safeErrorLabel(e)}');
     }
 
-    final deleted = await _client
-        .from(RouteRow.table)
-        .delete()
-        .eq(RouteRow.colId, routeId)
-        .select(RouteRow.colId);
+    final delete =
+        _client.from(RouteRow.table).delete().eq(RouteRow.colId, routeId);
+    final deleted =
+        await (ownRowOnly ? delete.eq(RouteRow.colUserId, userId) : delete)
+            .select(RouteRow.colId);
     if (deleted.isEmpty) {
+      if (ownRowOnly) return false;
       final still = await _client
           .from(RouteRow.table)
           .select(RouteRow.colId)
@@ -2667,6 +2692,7 @@ class ApiClient {
         debugPrint('deleteRoute: photo cleanup failed: ${safeErrorLabel(e)}');
       }
     }
+    return true;
   }
 
   /// What deleting [routeId] takes with it or detaches, for the confirm the

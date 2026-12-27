@@ -113,6 +113,22 @@ class LocalRouteStore extends ChangeNotifier {
   static const _syncedIdsFilename = 'synced_route_ids.json';
   File get _syncedIdsFile => File('${_dir!.path}/$_syncedIdsFilename');
 
+  /// False when that list was there at launch and could not be read, so every
+  /// route held then was presumed synced.
+  bool get syncedListRead => _syncedListRead;
+  bool _syncedListRead = true;
+  bool _presumptionSettled = true;
+
+  /// Routes called synced only because the list could not be read. Kept on disk
+  /// once the list has been written again from that, or the next launch would
+  /// take it for the truth (decisions § 3438).
+  final Set<String> _presumedSynced = {};
+  static const _presumedSyncedFilename = 'presumed_synced_route_ids.json';
+  File get _presumedSyncedFile =>
+      File('${_dir!.path}/$_presumedSyncedFilename');
+
+  bool syncedOnlyPresumed(String routeId) => _presumedSynced.contains(routeId);
+
   /// Ids this process has deliberately dropped from [_syncedIds] (or
   /// [_offlinePinnedIds]) since its last successful sidecar write. The merge
   /// can't read a removal out of absence — absence equally means "the other
@@ -196,6 +212,15 @@ class LocalRouteStore extends ChangeNotifier {
   static const _pendingRemoteDeletesFilename =
       'pending_remote_route_deletes.json';
 
+  /// The queued deletes of routes that were not known to be on the server. The
+  /// id can be another member's there, in a club this account runs, so only a
+  /// row of the account's own may go (decisions § 3438).
+  final Set<String> _ownRowDeletes = {};
+
+  bool deletesOwnRowOnly(String routeId) =>
+      _pendingRemoteDeletes.containsKey(routeId) &&
+      _ownRowDeletes.contains(routeId);
+
   /// Every new id given by [giveNewId], oldest first. One not done is written
   /// before anything else changes, so a stop part way is found and finished.
   List<_RouteMove> _moves = [];
@@ -255,6 +280,7 @@ class LocalRouteStore extends ChangeNotifier {
     _pendingRemoteDeletesFilename,
     _movesFilename,
     _deletedUnsentFilename,
+    _presumedSyncedFilename,
   };
 
   static RowFiles _filesIn(Directory dir) => RowFiles(dir, taken: _notRoutes);
@@ -926,6 +952,7 @@ class LocalRouteStore extends ChangeNotifier {
     _deletedIds.remove(route.id);
     if (markSynced) {
       _syncedIds.add(route.id);
+      _presumedSynced.remove(route.id);
       _syncedIdsCleared.remove(route.id);
     } else {
       // User-created route, so any synced flag is stale. A change to a route
@@ -1093,6 +1120,7 @@ class LocalRouteStore extends ChangeNotifier {
     }
     if (markSynced) {
       _syncedIds.addAll(list.map((r) => r.id));
+      _presumedSynced.removeAll(list.map((r) => r.id));
       _syncedIdsCleared.removeAll(list.map((r) => r.id));
     } else {
       _syncedIds.removeAll(list.map((r) => r.id));
@@ -1282,6 +1310,7 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> _markManyRoutesSynced(Iterable<String> routeIds) async {
     final added = <String>[];
     for (final id in routeIds) {
+      _presumedSynced.remove(id);
       if (_syncedIds.add(id)) added.add(id);
     }
     if (added.isEmpty) return;
@@ -1402,7 +1431,8 @@ class LocalRouteStore extends ChangeNotifier {
           for (final id in asked.intersection(notAsked)) currentRouteId(id),
         };
         if (ownerUserId != null && unsure.isNotEmpty) {
-          await _markManyPendingRemoteDelete(unsure, ownerUserId);
+          await _markManyPendingRemoteDelete(unsure, ownerUserId,
+              ownRow: true);
         }
         await _deleteMany(ids);
         return ids;
@@ -1450,8 +1480,13 @@ class LocalRouteStore extends ChangeNotifier {
       String routeId, String? ownerUserId) async {
     final existed = _pendingRemoteDeletes.containsKey(routeId);
     final prevOwner = existed ? _pendingRemoteDeletes[routeId] : null;
-    if (existed && prevOwner == ownerUserId) return;
+    if (existed &&
+        prevOwner == ownerUserId &&
+        !_ownRowDeletes.contains(routeId)) {
+      return;
+    }
     _pendingRemoteDeletes[routeId] = ownerUserId;
+    _ownRowDeletes.remove(routeId);
     _clearedRemoteDeletes.remove(routeId);
     await _persistPendingRemoteDeletes();
     notifyListeners();
@@ -1466,13 +1501,17 @@ class LocalRouteStore extends ChangeNotifier {
       _serialised(() => _markManyPendingRemoteDelete(routeIds, ownerUserId));
 
   Future<void> _markManyPendingRemoteDelete(
-      Iterable<String> routeIds, String? ownerUserId) async {
+      Iterable<String> routeIds, String? ownerUserId,
+      {bool ownRow = false}) async {
     var changed = false;
     for (final id in routeIds) {
       final existed = _pendingRemoteDeletes.containsKey(id);
       final prevOwner = existed ? _pendingRemoteDeletes[id] : null;
-      if (!existed || prevOwner != ownerUserId) {
+      if (!existed ||
+          prevOwner != ownerUserId ||
+          _ownRowDeletes.contains(id) != ownRow) {
         _pendingRemoteDeletes[id] = ownerUserId;
+        ownRow ? _ownRowDeletes.add(id) : _ownRowDeletes.remove(id);
         _clearedRemoteDeletes.remove(id);
         changed = true;
       }
@@ -1522,6 +1561,10 @@ class LocalRouteStore extends ChangeNotifier {
             debugPrint('Account erasure: moved route ids not removed: $e');
             complete = false;
           }
+        }
+        if (_presumedSynced.any(ids.contains)) {
+          _presumedSynced.removeAll(ids);
+          await _persistPresumedSynced(cleared: {...ids});
         }
         final gone = {
           for (final e in _deletedUnsent)
@@ -1607,12 +1650,19 @@ class LocalRouteStore extends ChangeNotifier {
   /// this" from "the other instance queued this while I was running".
   Future<void> _persistPendingRemoteDeletes() async {
     await _serialised(() async {
-      final disk =
-          await _readPendingRemoteDeletes() ?? const <String, String?>{};
+      final disk = await _readPendingRemoteDeletes();
       final merged = <String, String?>{
-        for (final e in disk.entries)
+        for (final e in (disk?.owners ?? const <String, String?>{}).entries)
           if (!_clearedRemoteDeletes.contains(e.key)) e.key: e.value,
       }..addAll(_pendingRemoteDeletes);
+      final ownRow = [
+        for (final id in merged.keys)
+          if ((_pendingRemoteDeletes.containsKey(id)
+                  ? _ownRowDeletes
+                  : disk!.ownRow)
+              .contains(id))
+            id,
+      ];
       try {
         if (merged.isEmpty) {
           if (_pendingRemoteDeletesFile.existsSync()) {
@@ -1624,6 +1674,7 @@ class LocalRouteStore extends ChangeNotifier {
         await writeJsonAtomic(_pendingRemoteDeletesFile, {
           kLocalStoreVersionKey: kLocalStoreSchemaVersion,
           'deletes': merged,
+          if (ownRow.isNotEmpty) 'own_row_only': ownRow,
         });
         _clearedRemoteDeletes.clear();
       } catch (e) {
@@ -1635,12 +1686,16 @@ class LocalRouteStore extends ChangeNotifier {
 
   Future<void> _loadPendingRemoteDeletes() async {
     _pendingRemoteDeletes.clear();
+    _ownRowDeletes.clear();
     _clearedRemoteDeletes.clear();
     final loaded = await _readPendingRemoteDeletes();
-    if (loaded != null) _pendingRemoteDeletes.addAll(loaded);
+    if (loaded == null) return;
+    _pendingRemoteDeletes.addAll(loaded.owners);
+    _ownRowDeletes.addAll(loaded.ownRow);
   }
 
-  Future<Map<String, String?>?> _readPendingRemoteDeletes() async {
+  Future<({Map<String, String?> owners, Set<String> ownRow})?>
+      _readPendingRemoteDeletes() async {
     final file = _pendingRemoteDeletesFile;
     if (!file.existsSync()) return null;
     try {
@@ -1653,7 +1708,15 @@ class LocalRouteStore extends ChangeNotifier {
           final value = entry.value;
           out[key] = value is String ? value : null;
         }
-        return out;
+        final ownRow = data['own_row_only'];
+        return (
+          owners: out,
+          ownRow: {
+            if (ownRow is List)
+              for (final id in ownRow)
+                if (id is String) canonicalRouteId(id),
+          },
+        );
       }
       return null;
     } catch (e) {
@@ -1688,6 +1751,7 @@ class LocalRouteStore extends ChangeNotifier {
         .where((f) => !f.path.endsWith(_choiceKnownFilename))
         .where((f) => !f.path.endsWith(_movesFilename))
         .where((f) => !f.path.endsWith(_deletedUnsentFilename))
+        .where((f) => !f.path.endsWith(_presumedSyncedFilename))
         .where((f) => !isLegacyRouteId(_idOfFile(f)))
         .toList();
     files.addAll([
@@ -1756,6 +1820,11 @@ class LocalRouteStore extends ChangeNotifier {
     final dir = _dir;
     if (dir == null) return;
     _syncedIds.clear();
+    _syncedListRead = true;
+    _presumptionSettled = true;
+    _presumedSynced
+      ..clear()
+      ..addAll(await _readIdSet(_presumedSyncedFile) ?? const <String>{});
     final file = _syncedIdsFile;
     if (!file.existsSync()) {
       // Pre-existing routes count as synced for the upgrade path.
@@ -1783,7 +1852,37 @@ class LocalRouteStore extends ChangeNotifier {
       ..addAll(_routes.map((r) => r.id))
       ..removeAll(neverPushed)
       ..removeAll(_unmigratedFiles.keys);
+    _syncedListRead = false;
+    _presumptionSettled = false;
+    _presumedSynced.addAll(_syncedIds);
   }
+
+  /// Before the first write of the list since it could not be read. When it can
+  /// be read after all, what it says stands; otherwise what was presumed is
+  /// noted beside it.
+  Future<void> _settlePresumption() async {
+    if (_presumptionSettled) return;
+    final disk = await _readSyncedIdsFromDisk();
+    if (disk != null) {
+      _syncedIds.removeAll(_presumedSynced.difference(disk));
+      // What the other isolate had to presume, in the list or not.
+      _presumedSynced.retainAll(
+          await _readIdSet(_presumedSyncedFile) ?? const <String>{});
+    } else {
+      await _persistPresumedSynced();
+    }
+    _presumptionSettled = true;
+  }
+
+  Future<void> _persistPresumedSynced({Set<String>? cleared}) =>
+      _persistIdSetSidecar(
+        filename: _presumedSyncedFilename,
+        file: _presumedSyncedFile,
+        live: _presumedSynced,
+        cleared: cleared ?? {},
+        readDisk: () => _readIdSet(_presumedSyncedFile),
+        pruneMissing: true,
+      );
 
   /// Parse half of [_loadSyncedIds]: the ids the sidecar actually records, or
   /// null when the file is absent / unreadable / malformed. Deliberately
@@ -1900,14 +1999,17 @@ class LocalRouteStore extends ChangeNotifier {
     });
   }
 
-  Future<void> _persistSyncedIds() => _persistIdSetSidecar(
-        filename: _syncedIdsFilename,
-        file: _syncedIdsFile,
-        live: _syncedIds,
-        cleared: _syncedIdsCleared,
-        readDisk: _readSyncedIdsFromDisk,
-        pruneMissing: true,
-      );
+  Future<void> _persistSyncedIds() async {
+    await _settlePresumption();
+    await _persistIdSetSidecar(
+      filename: _syncedIdsFilename,
+      file: _syncedIdsFile,
+      live: _syncedIds,
+      cleared: _syncedIdsCleared,
+      readDisk: _readSyncedIdsFromDisk,
+      pruneMissing: true,
+    );
+  }
 
   Future<void> _loadOfflinePinnedIds() async {
     if (_dir == null) return;

@@ -267,6 +267,21 @@ void main() {
       expect(store.routes, isEmpty);
     });
 
+    testWidgets('keeps the new id when the route is removed elsewhere',
+        (tester) async {
+      await open(tester);
+      await tester.drag(find.byType(SectionScrollView), const Offset(0, -900));
+      await tester.pump();
+      await move(tester);
+      api.read.clear();
+      await tester.runAsync(() => store.deleteMany([_new]));
+      await tester.pump();
+      expect(api.read.values, isNot(contains('old')));
+      expect(find.byKey(const ValueKey('route-photos-old')), findsNothing);
+      expect(find.byKey(ValueKey('route-photos-$_new')), findsOneWidget);
+      expect(find.byKey(ValueKey('route-conditions-$_new')), findsOneWidget);
+    });
+
     testWidgets('leaves a delete to the next sync while the push may be out',
         (tester) async {
       await open(tester);

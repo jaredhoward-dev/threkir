@@ -1277,6 +1277,42 @@ void main() {
       expect((await restarted()).olderSetsMissing, isFalse);
     });
 
+    group('markRestoredHistoryComplete (decisions § 3438)', () {
+      Map<String, dynamic> archived(String id) => {
+            'row': {'id': id, 'started_at': '2026-06-01T07:00:00Z'},
+            'sets': const <Object>[],
+          };
+
+      test('stands after the workouts are sent and the app restarts',
+          () async {
+        await store.restoreFromBackup([archived('a'), archived('b')]);
+        await store.markRestoredHistoryComplete({'a', 'b'});
+        await store.syncWithServer(_FakeGymApi());
+        expect(store.rowsById.values.map((w) => w.syncState),
+            everyElement(GymSyncState.synced));
+        expect((await restarted()).olderSetsMissing, isFalse);
+      });
+
+      test('is refused when a workout is missing, or one here was sent',
+          () async {
+        await store.restoreFromBackup([archived('a')]);
+        await store.markRestoredHistoryComplete({'a', 'b'});
+        expect(mark().existsSync(), isFalse);
+        await store.syncWithServer(_FakeGymApi());
+        await store.markRestoredHistoryComplete({'a'});
+        expect(mark().existsSync(), isFalse);
+        expect((await restarted()).olderSetsMissing, isTrue);
+      });
+
+      test('is refused once a sign-out has emptied the store', () async {
+        await store.restoreFromBackup([archived('a')]);
+        final wipe = store.clear();
+        await store.markRestoredHistoryComplete({'a'});
+        await wipe;
+        expect(mark().existsSync(), isFalse);
+      });
+    });
+
     test('a full page is remembered across a restart with fewer than a page '
         'left', () async {
       await store.replaceFromServer(_page(kGymFetchLimit),

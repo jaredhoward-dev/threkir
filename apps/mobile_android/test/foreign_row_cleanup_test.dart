@@ -247,6 +247,48 @@ void main() {
       expect(routes.routes.map((r) => r.id), ['club-route']);
     });
 
+    group('when the list of synced routes cannot be read (decisions § 3438)',
+        () {
+      File list() => File('${routeDir.path}/synced_route_ids.json');
+
+      Future<void> relaunch() async {
+        routes = LocalRouteStore()..currentUserIdProvider = () => api.userId;
+        await routes.init(overrideDirectory: routeDir);
+      }
+
+      test('an unsent route under another owner is never judged', () async {
+        await routes.save(_route('unsent', userId: _clubMate));
+        list().writeAsStringSync('{');
+        await relaunch();
+        expect(await cleanup().runOnce(api), isFalse);
+        expect(routes.routes.map((r) => r.id), ['unsent']);
+
+        // Writes the list again, from what was presumed.
+        await routes.saveBatch([_route('my-route')]);
+        api.ownedRoutes = {'my-route'};
+        await relaunch();
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(routes.routes.map((r) => r.id), contains('unsent'));
+      });
+
+      test('a list that can be read again is believed', () async {
+        await routes.saveBatch([_route('club-route', userId: _clubMate)]);
+        await routes.save(_route('unsent', userId: _clubMate));
+        final good = list().readAsStringSync();
+        list().writeAsStringSync('{');
+        await relaunch();
+        expect(await cleanup().runOnce(api), isFalse);
+        list().writeAsStringSync(good);
+        await routes.saveBatch([_route('my-route')]);
+        expect(routes.unsyncedRoutes.map((r) => r.id), ['unsent']);
+
+        await relaunch();
+        api.ownedRoutes = {'my-route'};
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(routes.routes.map((r) => r.id).toSet(), {'my-route', 'unsent'});
+      });
+    });
+
     test('a route edited or pinned while the server is read stays', () async {
       await routes.saveBatch([
         _route('edited', userId: _clubMate),

@@ -12,6 +12,7 @@ import 'package:test/test.dart';
 class _Fake extends http.BaseClient {
   final requests = <http.BaseRequest>[];
   final bool photoReadFails;
+  bool holdsRoute = true;
   _Fake({required this.photoReadFails});
 
   @override
@@ -31,7 +32,7 @@ class _Fake extends http.BaseClient {
       }
     } else if (path.endsWith('/rest/v1/routes') && request.method == 'DELETE') {
       body = [
-        {'id': 'r1'},
+        if (holdsRoute) {'id': 'r1'},
       ];
     }
     return http.StreamedResponse(
@@ -84,6 +85,32 @@ void main() {
       isEmpty,
       reason: 'with no paths read there is nothing to sweep',
     );
+  });
+
+  test('deleteOwnRoute asks for the caller\'s own row, and leaves the photos '
+      'when there is none', () async {
+    final (api, fake, client) = await _signedIn(photoReadFails: false);
+    addTearDown(client.dispose);
+    fake.holdsRoute = false;
+    expect(await api.deleteOwnRoute('r1'), isFalse);
+    final sent = fake.requests.singleWhere(_isRouteDelete).url.queryParameters;
+    expect(sent['id'], 'eq.r1');
+    expect(sent['user_id'], 'eq.u1');
+    expect(fake.requests.where(_isStorage), isEmpty);
+
+    fake.holdsRoute = true;
+    fake.requests.clear();
+    expect(await api.deleteOwnRoute('r1'), isTrue);
+  });
+
+  test('deleteRoute names no owner, so a club admin\'s goes through',
+      () async {
+    final (api, fake, client) = await _signedIn(photoReadFails: false);
+    addTearDown(client.dispose);
+    await api.deleteRoute('r1');
+    expect(
+        fake.requests.singleWhere(_isRouteDelete).url.queryParameters.keys,
+        isNot(contains('user_id')));
   });
 
   test('read paths are swept after the row delete', () async {

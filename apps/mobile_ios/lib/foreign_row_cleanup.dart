@@ -126,14 +126,22 @@ class ForeignRowCleanup {
     // The caller's own route is not foreign however absent it is: a route an
     // older build called synced may exist only here. What its absence means is
     // `reconcileServerRoutes`' question.
+    // Nor one only presumed sent, which this phone may hold the one copy of
+    // (decisions § 3438).
     bool sent(String id) =>
         routes.isSynced(id) &&
+        !routes.syncedOnlyPresumed(id) &&
         !routes.hasPendingEdit(id) &&
         routes.pendingMarkersFor(id).isEmpty;
-    final synced = {
+    final others = {
       for (final r in routes.routes)
-        if (sent(r.id) && r.userId.isNotEmpty && r.userId != userId) r.id,
+        if (r.userId.isNotEmpty && r.userId != userId) r.id,
     };
+    if (others.isEmpty) return;
+    if (!routes.syncedListRead) {
+      throw StateError('which routes were sent could not be read');
+    }
+    final synced = others.where(sent).toSet();
     if (synced.isEmpty) return;
     final owned = await api.fetchOwnedRouteIds();
     final saved = await api.fetchSavedRouteIds();

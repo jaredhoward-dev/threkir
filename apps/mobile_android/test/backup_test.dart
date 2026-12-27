@@ -1338,6 +1338,81 @@ void main() {
       expect(dstFood.hasPending, isTrue);
     });
 
+    group('the older-history mark after a restore (decisions § 3438)', () {
+      File mark() => File('${tempDir.path}/dst_gym/older_history.mark');
+
+      Future<File> archiveOf(int workouts, {Object? complete}) async {
+        final rows = [
+          for (var i = 0; i < workouts; i++)
+            {'id': 'w$i', 'started_at': '2026-06-0${i + 1}T07:00:00Z'},
+        ];
+        final archive = Archive();
+        void add(String name, Object body) {
+          final bytes = utf8.encode(jsonEncode(body));
+          archive.addFile(ArchiveFile(name, bytes.length, bytes));
+        }
+
+        add('manifest.json', {
+          'format': 'run-app-backup',
+          'version': 1,
+          'gym_history_complete': ?complete,
+        });
+        add('gym_workouts.json', rows);
+        return File('${tempDir.path}/said.zip')
+          ..writeAsBytesSync(ZipEncoder().encode(archive));
+      }
+
+      Future<void> restore(File zip, {bool generateNewIds = false}) =>
+          BackupService(api: _OfflineApi()).restore(
+              zipFile: zip, gymStore: dstGym, generateNewIds: generateNewIds);
+
+      test('a complete history on a fresh install is marked', () async {
+        await restore(await archiveOf(3, complete: true));
+        expect(dstGym.workouts, hasLength(3));
+        expect(jsonDecode(mark().readAsStringSync()),
+            containsPair('older_bound', null));
+      });
+
+      test('a backup says so only when it is known', () async {
+        for (final known in [true, false]) {
+          final out = File('${tempDir.path}/known_$known.zip');
+          await BackupService.writeBackupZipStreaming(
+            outputFile: out,
+            runsOut: const [],
+            routesOut: const [],
+            profile: null,
+            settingsPrefs: const {},
+            userId: 'uid',
+            exportedFrom: 'test',
+            runsWithTracks: const [],
+            gymHistoryComplete: known,
+            fetchTrackBytes: (_) async => Uint8List(0),
+          );
+          final manifest = jsonDecode(utf8.decode(ZipDecoder()
+              .decodeBytes(out.readAsBytesSync())
+              .findFile('manifest.json')!
+              .content as List<int>)) as Map<String, dynamic>;
+          expect(manifest['gym_history_complete'], known ? true : null);
+        }
+      });
+
+      test('an archive that does not say so leaves none', () async {
+        await restore(await archiveOf(3));
+        await restore(await archiveOf(3, complete: false));
+        expect(mark().existsSync(), isFalse);
+      });
+
+      test('nor does a restore under new ids, or one short of a workout',
+          () async {
+        await restore(await archiveOf(3, complete: true), generateNewIds: true);
+        expect(mark().existsSync(), isFalse);
+        Directory('${tempDir.path}/dst_gym/w1.json').createSync();
+        await restore(await archiveOf(3, complete: true));
+        expect(dstGym.byId('w1'), isNull);
+        expect(mark().existsSync(), isFalse);
+      });
+    });
+
     test('restore of gym/food is idempotent — re-running keeps the local copy',
         () async {
       await srcGym.createLocal(

@@ -262,6 +262,13 @@ phone lays its unsent changes over the server's rows. Phone backups made before
 2026-12-17 wrapped each entry as the phone's own store does (`{row, sets,
 sync_state}`); both readers take either.
 
+`"gym_history_complete": true` in the manifest says the archive holds every gym
+workout the account and the phone had. Only the phone's own backup writes it, and
+only when both files were read whole; no key means not known. A signed-out
+restore on the phone then marks its gym store as holding the whole history, once
+every workout is stored and as long as none held there had been sent
+(decisions § 3438). An online restore writes to the account, not the store.
+
 A food entry's catalogue product is `product_ref`. Files made before migration
 `20280304100000` hold it in `external_id`, and it moves across on restore, so a
 product logged since does not block the old rows.

@@ -38,6 +38,7 @@ class _FakeApiClient extends ApiClient {
   final List<String> saved = [];
   Object? failWith;
   Completer<void>? gate;
+  bool leaveOffRoute = false;
 
   @override
   String? get userId => fakeUserId;
@@ -49,6 +50,7 @@ class _FakeApiClient extends ApiClient {
     final error = failWith;
     if (error != null) throw error;
     saved.add(run.id);
+    if (leaveOffRoute) WatchIngestQueue.noteRouteLeftOff(run.id, 'route');
   }
 }
 
@@ -200,6 +202,15 @@ void main() {
       final api = _FakeApiClient(fakeUserId: 'user-a');
       expect(await WatchIngest.handle(_payload('r1'), queue: queue, api: api),
           isTrue);
+      expect(api.saved, ['r1']);
+    });
+
+    test('disk write failed and the route link could not be kept: false',
+        () async {
+      breakTheDisk();
+      final api = _FakeApiClient(fakeUserId: 'user-a')..leaveOffRoute = true;
+      expect(await WatchIngest.handle(_payload('r1'), queue: queue, api: api),
+          isFalse);
       expect(api.saved, ['r1']);
     });
 
