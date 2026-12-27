@@ -8703,7 +8703,7 @@ export const messages = {
 	"deleteAccount.s4AuditLabel": "Un registro mínimo de la eliminación",
 	"deleteAccount.s4AuditBody": ": un identificador con hash irreversible y el recuento de lo eliminado, que guardamos para poder demostrar que la eliminación se hizo. No sirve para identificarte ni para recuperar ningún dato.",
 	"deleteAccount.s4PaymentsLabel": "Registros de transacciones de pago",
-	"deleteAccount.s4PaymentsBody": ": los conservan los procesadores de pago (Stripe, las tiendas de apps) según sus propias obligaciones legales; nosotros no guardamos datos de tarjetas. De un pago por un evento o una donación conservamos su identificador y su importe, sin tu nombre ni tu cuenta, durante 180 días desde la eliminación o el último reembolso, por si tu banco devuelve un reembolso; más tiempo solo mientras se te deba dinero.",
+	"deleteAccount.s4PaymentsBody": ": los conservan los procesadores de pago (Stripe, las tiendas de apps) según sus propias obligaciones legales; nosotros no guardamos datos de tarjetas. De un pago por un evento o una donación conservamos su identificador, el del registro eliminado, el importe y qué reembolsos fallaron, sin tu nombre ni tu cuenta, durante 180 días desde la eliminación o el último reembolso, por si tu banco devuelve un reembolso; más tiempo solo mientras se te deba dinero.",
 	"deleteAccount.s4MessagesLabel": "Mensajes que otras personas te enviaron",
 	"deleteAccount.s4MessagesBody": ": permanecen en la conversación de quien te los envió, donde tu cuenta aparece como eliminada, hasta que se borran al cumplirse nuestro límite de dos años para los mensajes directos. Los mensajes que enviaste se eliminan con tu cuenta.",
 	"deleteAccount.s4ReportsLabel": "Denuncias",

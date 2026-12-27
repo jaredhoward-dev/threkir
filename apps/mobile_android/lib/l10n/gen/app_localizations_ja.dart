@@ -19705,7 +19705,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventFormChargeNeedsPayout => 'イベントを有料にするには、Webで受け取りを設定してください。';
 
   @override
-  String get eventFormPayoutLoadFailed => '受け取り口座を読み込めませんでした。';
+  String get eventFormPayoutLoadFailed => '受け取りアカウントを読み込めませんでした。';
 
   @override
   String get eventFormPrice => '価格';

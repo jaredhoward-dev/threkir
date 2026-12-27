@@ -8702,7 +8702,7 @@ export const messages = {
 	"deleteAccount.s4AuditLabel": "Um registro mínimo da exclusão",
 	"deleteAccount.s4AuditBody": ": um identificador com hash irreversível e a contagem do que foi excluído, guardados para podermos comprovar que a exclusão aconteceu. Ele não pode ser usado para identificar você nem para recuperar nenhum dado.",
 	"deleteAccount.s4PaymentsLabel": "Registros de transações de pagamento",
-	"deleteAccount.s4PaymentsBody": ": mantidos pelos processadores de pagamento (Stripe, as lojas de apps) por suas próprias obrigações legais; nós não guardamos dados de cartão. De um pagamento de evento ou de uma doação guardamos o identificador e o valor, sem seu nome nem sua conta, por 180 dias após a exclusão ou o último reembolso, caso seu banco devolva um reembolso; por mais tempo somente enquanto houver dinheiro devido a você.",
+	"deleteAccount.s4PaymentsBody": ": mantidos pelos processadores de pagamento (Stripe, as lojas de apps) por suas próprias obrigações legais; nós não guardamos dados de cartão. De um pagamento de evento ou de uma doação guardamos o identificador, o identificador do registro excluído, o valor e quais reembolsos falharam, sem seu nome nem sua conta, por 180 dias após a exclusão ou o último reembolso, para o caso de seu banco devolver um reembolso; por mais tempo somente enquanto houver dinheiro devido a você.",
 	"deleteAccount.s4MessagesLabel": "Mensagens que outras pessoas enviaram para você",
 	"deleteAccount.s4MessagesBody": ": permanecem na conversa de quem as enviou, com sua conta exibida como excluída, até que nosso limite de dois anos para mensagens diretas as remova. As mensagens que você enviou são excluídas junto com sua conta.",
 	"deleteAccount.s4ReportsLabel": "Denúncias",

@@ -5678,7 +5678,7 @@
   "eventFormCharge": "このイベントを有料にする",
   "eventFormChargeHint": "参加登録時に参加費を受け取ります。お金はクラブではなく自分の受け取りアカウントに入金されます。参加費を設定できるのは対面イベントだけです。",
   "eventFormChargeNeedsPayout": "イベントを有料にするには、Webで受け取りを設定してください。",
-  "eventFormPayoutLoadFailed": "受け取り口座を読み込めませんでした。",
+  "eventFormPayoutLoadFailed": "受け取りアカウントを読み込めませんでした。",
   "eventFormPrice": "価格",
   "eventFormCurrency": "通貨",
   "eventFormErrPrice": "0.50以上の価格を入力してください。",
