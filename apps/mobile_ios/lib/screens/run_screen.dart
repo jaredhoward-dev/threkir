@@ -2416,7 +2416,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   }
 
   /// The paces of [wo]'s plan, or null when they could not be read. A failed
-  /// read is answered from the plan this page already holds when that plan has
+  /// read is answered from the plan this phone already holds when that plan has
   /// the workout. Bounded by [_startCheckWait], because a Start waits on it:
   /// the paces are a hint on the run, never a reason to hold it back
   /// (decisions § 3452).
@@ -2429,7 +2429,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     } catch (e) {
       debugPrint('fetchPlanForWorkout failed for ${wo.id}: $e');
     }
-    final held = _planOverview;
+    var held = _planOverview;
+    try {
+      held ??= await widget.training
+          .savedActiveOverview()
+          .timeout(const Duration(seconds: 1));
+    } catch (e) {
+      debugPrint('saved plan read failed: $e');
+    }
     return held != null && held.weeks.any((w) => w.id == wo.weekId)
         ? planPaceBag(held.plan)
         : null;

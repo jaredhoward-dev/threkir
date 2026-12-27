@@ -223,7 +223,7 @@ The phone surfaces a runner reads without opening the app ([decisions § 2140](.
 - **Over 64 steps**: the phone runs them all. The watches hold 64, so `stepsForWatch` sends the first that fit, ending on a rep, with the full count in `total_steps`; the watch's pre-run line and the phone's workout page both say it is shortened.
 - **Broken stored steps**: ignored, and the workout's plain targets run instead (decisions § 3111).
 - **Empty workout structure**: expansion produces zero steps. The runner treats this as an instant `isComplete` and the band doesn't mount. No null-deref.
-- **Plan paces missing**: symbolic paces resolve to defaults (`easy = 360 s/km`, `jog = 420`) with a `debugPrint`. Better than crashing.
+- **Plan paces missing**: symbolic paces resolve to defaults (`easy = 360 s/km`, `jog = 420`) with a `debugPrint`. Better than crashing. When it is the plan's read that failed, the plan the phone already holds answers if it has the workout; otherwise a banner says some steps use a standard pace. A Start waits four seconds at most for the read (decisions § 3452).
 
 ## Testing
 
