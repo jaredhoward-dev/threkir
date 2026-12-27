@@ -9489,6 +9489,14 @@
   "@eventNoResults": {
     "description": "Empty results state"
   },
+  "eventResultsLoadFailed": "Couldn't load the results.",
+  "@eventResultsLoadFailed": {
+    "description": "Event page: the results of a race could not be read again, so the list may be old; a Retry button follows"
+  },
+  "eventResultsCheckEnded": "This page has stopped checking for new results. The list may be out of date.",
+  "@eventResultsCheckEnded": {
+    "description": "Event page, two hours after a race finished: the page no longer looks for new results; a Retry button follows"
+  },
   "eventResultRunner": "Runner",
   "@eventResultRunner": {
     "description": "Fallback name in a result row"

@@ -16,6 +16,9 @@
 		RACE_ROW_POLL_CAP_MS,
 		RACE_ROW_POLL_MS,
 		RACE_ROW_TELL_AFTER,
+		RACE_RESULTS_POLL_CAP_MS,
+		RACE_RESULTS_POLL_FOR_MS,
+		RACE_RESULTS_POLL_MS,
 		startRacePoll
 	} from '#lib/runs/race_poll.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
@@ -239,6 +242,10 @@
 	// and does not hold back registration the way `instanceError` does.
 	let detailsError = $state<string | null>(null);
 	let resultsFailed = $state(false);
+	// The poll behind the results failed, or has run its time: the list on
+	// screen may be missing some.
+	let resultsStale = $state<'failed' | 'ended' | null>(null);
+	let resultsReadAt = 0;
 	let detailsFor: string | null = null;
 	let busy = $state(false);
 	let error = $state<string | null>(null);
@@ -921,7 +928,11 @@
 			);
 		}
 		resultsFailed = resultRows === null;
-		if (resultRows) results = resultRows.value;
+		if (resultRows) {
+			results = resultRows.value;
+			resultsReadAt = Date.now();
+			if (resultsStale === 'failed') resultsStale = null;
+		}
 		tellDetails();
 		if (session) {
 			raceSession = session.value;
@@ -1841,6 +1852,69 @@
 			}
 		});
 	});
+
+	/**
+	 * Re-reads the results behind realtime while the race runs and, for two
+	 * hours, after it finishes, with the race row, which the poll above has
+	 * left by then (decisions § 3459).
+	 */
+	let resultsChecks = $state(0);
+	let raceStatusNow = $derived(raceSession?.effective_status ?? raceSession?.status ?? null);
+	let resultsPollFor = $derived(
+		racePolling && event && raceKnown && (raceStatusNow === 'running' || raceStatusNow === 'finished')
+			? event.id
+			: null
+	);
+	let raceFinished = $derived(raceStatusNow === 'finished');
+	$effect(() => {
+		const id = resultsPollFor;
+		const instance = activeInstance;
+		const finished = raceFinished;
+		void resultsChecks;
+		resultsStale = null;
+		if (!id || !instance) return;
+		return startRacePoll({
+			baseMs: RACE_RESULTS_POLL_MS,
+			capMs: RACE_RESULTS_POLL_CAP_MS,
+			lastMs: finished ? RACE_RESULTS_POLL_FOR_MS : undefined,
+			freshAt: () => resultsReadAt,
+			ask: async () => {
+				const heldRows = results;
+				const heldRace = raceSession;
+				const [rows, race] = await Promise.all([
+					fetchEventResults(id, instance),
+					finished
+						? fetchRaceSession(id, instance).catch((e: unknown) => {
+								console.warn('finished race re-read failed', e);
+								return heldRace;
+							})
+						: heldRace
+				]);
+				return { heldRows, heldRace, rows, race };
+			},
+			apply: ({ heldRows, heldRace, rows, race }) => {
+				resultsStale = null;
+				// An action or a reload wrote them while this was out.
+				if (results === heldRows) {
+					results = rows;
+					resultsReadAt = Date.now();
+					resultsFailed = false;
+				}
+				if (raceSession === heldRace) raceSession = race;
+			},
+			onFail: (_, e) => {
+				console.warn('event results poll failed', e);
+				resultsStale = 'failed';
+			},
+			onEnd: () => (resultsStale = 'ended')
+		});
+	});
+
+	async function checkResultsAgain() {
+		resultsChecks++;
+		await reloadInstance();
+		if (resultsFailed) resultsStale = 'failed';
+	}
 
 	/**
 	 * Event page realtime: watch attendee rows for this event so the "going"
@@ -3267,8 +3341,16 @@
 					{/if}
 				</div>
 			</div>
+			{#if resultsStale}
+				<div class="results-stale" role={resultsStale === 'failed' ? 'alert' : 'status'} data-testid="event-results-stale">
+					<span>{resultsStale === 'failed' ? m('clubEvent.resultsLoadFailed') : m('clubEvent.resultsCheckEnded')}</span>
+					<button type="button" class="btn-link" onclick={handsFocus(checkResultsAgain, ['[data-testid="event-results-stale"] button', '#event-results-title'])}>{m('clubEvent.retry')}</button>
+				</div>
+			{/if}
 			{#if results.length === 0}
-				<p class="muted">{resultsFailed ? m('clubEvent.resultsLoadFailed') : m('clubEvent.noResultsYet')}</p>
+				{#if resultsStale !== 'failed'}
+					<p class="muted">{resultsFailed ? m('clubEvent.resultsLoadFailed') : m('clubEvent.noResultsYet')}</p>
+				{/if}
 			{:else}
 				{#each resultBoards as board (board.course?.id ?? 'none')}
 				{#if resultBoards.length > 1}
@@ -5185,6 +5267,15 @@
 		flex-wrap: wrap;
 		gap: 0.4rem;
 		margin-top: var(--space-md);
+	}
+	.results-stale {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-xs) var(--space-md);
+		margin-bottom: var(--space-sm);
+		color: var(--color-text-secondary);
 	}
 	.results-actions {
 		display: flex;

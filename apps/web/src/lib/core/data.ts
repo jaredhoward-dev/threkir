@@ -111,6 +111,7 @@ import {
 } from '../social/event_courses';
 import type { CourseGateColumns, GateWhich, SessionStartMode } from '../races/course_gates';
 import { parseStartMode } from '../races/race_start_modes';
+import { RaceSessionAsks } from '../races/race_session_ask';
 import { raceOccurrenceForRun, type RetimeCandidate, type RetimeCourse, type RetimeCurrent } from '../races/race_retime';
 import type { Gate } from '../geo/gate_crossing';
 import type { RaceCourseLines } from '../integrations/race_match';
@@ -6527,19 +6528,21 @@ export interface RaceSessionRow {
 /// Create the session of a scheduled or self-timed occurrence that is due
 /// within a day (`ensure_race_session`), so the event page's first read finds
 /// it. False for a Host GO event, a cancelled occurrence, one not yet due or
-/// an event the caller cannot see. A failure is logged and reads as false:
-/// the page then shows the race as not yet open, which the next poll fixes.
+/// an event the caller cannot see. A failure is logged, reads as false and is
+/// remembered: `fetchRaceSession` then asks again if it finds no row, and fails
+/// if that does (decisions § 3459).
 export async function ensureRaceSession(eventId: string, instanceStart: string): Promise<boolean> {
-	const { data, error } = await supabase.rpc('ensure_race_session', {
-		p_event_id: eventId,
-		p_instance_start: instanceStart,
-	});
-	if (error) {
-		console.warn('ensureRaceSession failed', error);
+	try {
+		return await raceSessionAsks.ask(eventId, instanceStart);
+	} catch (e) {
+		console.warn('ensureRaceSession failed', e);
 		return false;
 	}
-	return data === true;
 }
+
+const raceSessionAsks = new RaceSessionAsks((eventId, instanceStart) =>
+	supabase.rpc('ensure_race_session', { p_event_id: eventId, p_instance_start: instanceStart })
+);
 
 /// The server clock minus this device's, in ms (`server_now`), halving the
 /// round trip. Null when the call fails: callers then count down on the
@@ -6616,7 +6619,11 @@ export async function fetchRaceSession(
 		.eq('instance_start', instanceStart)
 		.maybeSingle();
 	if (error) throw dbError(error);
-	return (data as RaceSessionRow | null) ?? null;
+	if (data) return data as RaceSessionRow;
+	if (await raceSessionAsks.askIfOwed(eventId, instanceStart)) {
+		return fetchRaceSession(eventId, instanceStart);
+	}
+	return null;
 }
 
 export async function armRace(

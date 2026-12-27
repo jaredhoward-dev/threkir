@@ -338,6 +338,33 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await expect(page.getByTestId('race-arm')).toBeVisible({ timeout: 10_000 });
 	});
 
+	test('a scheduled race that could not be asked for is not "not open yet"', async ({ page, mockRoute }) => {
+		// Due within a day, and past the half hour the per-minute job creates in.
+		const id = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-failed-read scheduled ${Date.now()}`,
+			starts_at: new Date(Date.now() + 3 * 3600 * 1000).toISOString(),
+			timezone: 'UTC',
+			race_start_mode: 'scheduled',
+			race_scheduled_offset_s: 0,
+			race_window_length_s: 3600
+		});
+		created.push(id);
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/ensure_race_session*', (route) =>
+			fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.fallback()
+		);
+		await page.goto(`/clubs/richmond-run-club/events/${id}`);
+		await expect(page.getByTestId('club-event-instance-error')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('race-mode-panel')).toHaveCount(0);
+
+		fail = false;
+		await page.getByTestId('club-event-instance-retry').click();
+		await expect(page.getByTestId('race-mode-panel')).toHaveAttribute('data-race-status', 'armed', { timeout: 15_000 });
+		await expect(page.getByTestId('club-event-instance-error')).toHaveCount(0);
+	});
+
 	test('the event page says so once its race poll has failed for a while', async ({ page, mockRoute }) => {
 		// Three failures, each waited out twice as long as the last.
 		test.setTimeout(90_000);
