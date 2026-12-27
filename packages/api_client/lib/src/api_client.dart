@@ -1504,12 +1504,13 @@ class ApiClient {
     int rowChunkSize = 100,
     void Function(int saved)? onProgress,
   }) async {
+    final userId = _signedInUserId();
     final imports = [for (final r in runs) if (runIsImport(r)) r];
     var check = const _ImportCheck();
     final waiting = <String>{};
     if (imports.isNotEmpty) {
       try {
-        check = await _checkImports(imports);
+        check = await _checkImports(userId, imports);
       } catch (e) {
         debugPrint('saveRunsBatch: ${imports.length} imports wait, the '
             'account could not be read: $e');
@@ -1527,11 +1528,14 @@ class ApiClient {
     ];
     RunPushOutcome outcome;
     try {
-      outcome = await _saveRuns(send,
+      outcome = await _saveRuns(userId, send,
           uploadConcurrency: uploadConcurrency,
           rowChunkSize: rowChunkSize,
           onProgress: onProgress,
-          asked: _AskedImports(check.fresh));
+          asked: _AskedImports(check.fresh, runs));
+      _sameAccount(userId);
+    } on _AccountChanged {
+      rethrow;
     } catch (e) {
       // What the comparison found stands whether or not the rest landed.
       if (check.storedAs.isEmpty) rethrow;
@@ -1539,10 +1543,10 @@ class ApiClient {
       outcome = RunPushOutcome(
           retryable: {for (final r in send) r.id}, interruptedBy: e);
     }
-    _noteDroppedRoutes(runs, check.routes, outcome.failedIds);
+    _noteDroppedRoutes(runs, check.routes,
+        {...outcome.failedIds, ...outcome.alreadyStored.keys});
     // The account got these from elsewhere after an earlier try here had sent
     // the map and not the row. The copy here is given up, and its map with it.
-    final userId = _client.auth.currentUser?.id;
     await removeFilesWithoutRun([
       for (final id in check.storedAs.keys)
         if (_storedTracks.containsKey('$userId/$id.json.gz')) id,
@@ -1672,9 +1676,8 @@ class ApiClient {
 
   /// What the account already holds of [imports]. One held under its own id is
   /// an ordinary update and is not compared, however near another run it is.
-  Future<_ImportCheck> _checkImports(List<Run> all) async {
+  Future<_ImportCheck> _checkImports(String userId, List<Run> all) async {
     var imports = all;
-    final userId = _signedInUserId();
     const restoredAt = MetadataKeys.restoredAt;
     final trashed = await trashedRuns();
     final exported = await _checkExportedIds(userId, imports, trashed);
@@ -1923,11 +1926,19 @@ class ApiClient {
     MetadataKeys.perceivedEffort,
   ];
 
+  /// A heart rate at all, and one along the run. A row says the second only by
+  /// naming a series: whether its map carries one is not known without the
+  /// file, so a copy whose own does is kept (decisions § 3448).
+  static const _heartRate = MetadataKeys.avgBpm;
+  static const _heartRateSeries = RunRow.colHrSeriesUrl;
+
   static final _storedRunColumns = [
     RunRow.colId,
     RunRow.colTrackUrl,
     RunRow.colRouteId,
-    for (final key in _ownWordsKeys) '$key:${RunRow.colMetadata}->>$key',
+    _heartRateSeries,
+    for (final key in [..._ownWordsKeys, _heartRate])
+      '$key:${RunRow.colMetadata}->>$key',
   ].join(', ');
 
   static bool _present(Object? value) =>
@@ -1938,6 +1949,11 @@ class ApiClient {
         if (_present(run.routeId)) RunRow.colRouteId,
         for (final key in _ownWordsKeys)
           if (_present(run.metadata?[key])) key,
+        if (_present(run.metadata?[_heartRate])) _heartRate,
+        if (run.track.any((p) => p.bpm != null)) ...{
+          _heartRate,
+          _heartRateSeries,
+        },
       };
 
   static _StoredRun _storedRunFrom(Map<String, dynamic> row) => (
@@ -1946,9 +1962,12 @@ class ApiClient {
           for (final key in [
             RunRow.colTrackUrl,
             RunRow.colRouteId,
+            _heartRateSeries,
             ..._ownWordsKeys,
           ])
             if (_present(row[key])) key,
+          if (_present(row[_heartRate]) || _present(row[_heartRateSeries]))
+            _heartRate,
         },
       );
 
@@ -2029,14 +2048,15 @@ class ApiClient {
           }),
     ];
     final outcome =
-        await _saveRuns(send,
+        await _saveRuns(userId, send,
             insertOnly: true,
             onProgress: onProgress,
-            asked: _AskedImports({for (final r in send) r.id}));
+            asked: _AskedImports({for (final r in send) r.id}, runs));
+    _sameAccount(userId);
     _noteDroppedRoutes([
       for (final r in fresh)
         if (near[r.id] == null && !inTrash.contains(r.id)) r,
-    ], routes, outcome.failedIds);
+    ], routes, {...outcome.failedIds, ...outcome.alreadyStored.keys});
     return _noteTrashed(
         [for (final r in send) if (!outcome.alreadyStored.containsKey(r.id)) r],
         outcome.copyWith(
@@ -2061,30 +2081,29 @@ class ApiClient {
       () => _client
           .from(RunRow.table)
           .select('$_storedRunColumns, ${RunRow.colStartedAt}, '
-              '${RunRow.colDistanceM}')
+              '${RunRow.colDistanceM}, ${RunRow.colDurationS}, '
+              '${RunRow.colSource}')
           .eq(RunRow.colUserId, userId)
           .gte(RunRow.colStartedAt,
               starts.first.subtract(kCrossSourceTimeWindow).toIso8601String())
           .lte(RunRow.colStartedAt,
               starts.last.add(kCrossSourceTimeWindow).toIso8601String()),
     );
-    final held = [
-      for (final row in rows)
-        (
-          run: _storedRunFrom(row),
-          startedAt: parseIsoStrictRequired(
-              row[RunRow.colStartedAt], RunRow.colStartedAt),
-          distanceMetres: (row[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
-        ),
-    ];
-    final ownIds = {for (final h in held) h.run.id};
+    final ownIds = {for (final row in rows) row[RunRow.colId]};
     return {
       for (final r in runs)
         if (!ownIds.contains(r.id))
-          for (final h in held)
-            if (isSameEffort(
-                r.startedAt, r.distanceMetres, h.startedAt, h.distanceMetres))
-              r.id: h.run,
+          if (_closestCopy(
+                (
+                  startedAt: r.startedAt,
+                  metres: r.distanceMetres,
+                  lasted: r.duration,
+                  source: r.source.name,
+                ),
+                rows,
+              )
+              case final row?)
+            r.id: _storedRunFrom(row),
     };
   }
 
@@ -2198,7 +2217,14 @@ class ApiClient {
     throw StateError('run $runId kept changing');
   }
 
+  /// Refuse to go on with a push begun for [userId] once another account, or
+  /// none, is signed in: the runs were compared with that account's.
+  void _sameAccount(String userId) {
+    if (_client.auth.currentUser?.id != userId) throw _AccountChanged();
+  }
+
   Future<RunPushOutcome> _saveRuns(
+    String userId,
     List<Run> runs, {
     int uploadConcurrency = 8,
     int rowChunkSize = 100,
@@ -2206,8 +2232,7 @@ class ApiClient {
     bool insertOnly = false,
     required _AskedImports asked,
   }) async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) throw Exception('Not authenticated');
+    _sameAccount(userId);
     if (runs.isEmpty) return const RunPushOutcome();
     // Postgres refuses the whole statement when two of its rows share an
     // external id, so the second waits: the account is compared with it once
@@ -2218,7 +2243,7 @@ class ApiClient {
         if (_present(r.externalId) && !externalIds.add(r.externalId!)) r.id,
     };
     if (again.isNotEmpty) {
-      final first = await _saveRuns(
+      final first = await _saveRuns(userId,
           [for (final r in runs) if (!again.contains(r.id)) r],
           uploadConcurrency: uploadConcurrency,
           rowChunkSize: rowChunkSize,
@@ -2231,6 +2256,7 @@ class ApiClient {
       );
     }
     runs = [for (final r in runs) await _runAsConsented(r)];
+    _sameAccount(userId);
 
     // Upload tracks in parallel groups. A failure on ANY single
     // upload used to bubble through `Future.wait` and poison the
@@ -2311,6 +2337,7 @@ class ApiClient {
     final probe = _RefusalProbe();
     int saved = 0;
     for (var i = 0; i < rows.length; i += rowChunkSize) {
+      _sameAccount(userId);
       final chunk = rows.skip(i).take(rowChunkSize).toList();
       // Split each chunk by whether a row carries an external_id.
       // Rows with an external_id upsert on that column so re-imports
@@ -2419,7 +2446,7 @@ class ApiClient {
     ]);
     return (
       storedAs: {for (final e in stored.entries) e.key: e.value.id},
-      holdsMore: _holdingMore(runs, stored),
+      holdsMore: _holdingMore(asked.originals, stored),
       waiting: {
         ...asked.unsettled,
         for (final id in asked.storedAs.keys)
@@ -2450,6 +2477,7 @@ class ApiClient {
             insertOnly: insertOnly, asked: asked);
       }
     } on PostgrestException catch (e) {
+      _sameAccount(rows.first[RunRow.colUserId] as String);
       if (!_isRunRowRefusal(e)) rethrow;
       if (rows.length == 1) {
         final id = rows.single[RunRow.colId] as String;
@@ -2603,11 +2631,10 @@ class ApiClient {
           case 'held':
             asked.storedAs[id] = there;
           default:
-            final copy = about
-                .where((near) =>
-                    !asked.ids.contains(near[RunRow.colId]) &&
-                    _isStoredCopy(r, near))
-                .firstOrNull;
+            final copy = _closestCopy(_effortOf(r), [
+              for (final near in about)
+                if (!asked.ids.contains(near[RunRow.colId])) near,
+            ]);
             if (copy != null) {
               asked.storedAs[id] = copy[RunRow.colId] as String;
             } else {
@@ -2623,26 +2650,54 @@ class ApiClient {
     return own;
   }
 
-  /// Whether [stored], a run the account names, is the import in [row]. One
-  /// from the same source must also have been under way at the same moment, so
-  /// a repeat of a track session is kept. Web twin: `NEAR_RUN_RULE`
-  /// (`strava_other_upload.ts`).
-  static bool _isStoredCopy(
-      Map<String, dynamic> row, Map<String, dynamic> stored) {
-    ({DateTime at, double metres, Duration lasted}) effort(
-            Map<String, dynamic> r) =>
-        (
-          at: parseIsoStrictRequired(
-              r[RunRow.colStartedAt], RunRow.colStartedAt),
-          metres: (r[RunRow.colDistanceM] as num).toDouble(),
-          lasted: Duration(seconds: (r[RunRow.colDurationS] as num).toInt()),
-        );
-    final a = effort(row);
-    final b = effort(stored);
-    if (!isSameEffort(a.at, a.metres, b.at, b.metres)) return false;
-    if (row[RunRow.colSource] != stored[RunRow.colSource]) return true;
-    final (first, second) = a.at.isBefore(b.at) ? (a, b) : (b, a);
-    return second.at.isBefore(first.at.add(first.lasted));
+  /// The one of the account's runs [held] that is [run]: the closest start,
+  /// then the closest distance, among those that could be. The first or the
+  /// last of them can be another lap of the same session, and what the copy
+  /// here holds would go to that one.
+  static Map<String, dynamic>? _closestCopy(
+      _Effort run, Iterable<Map<String, dynamic>> held) {
+    Map<String, dynamic>? closest;
+    late Duration closestStart;
+    late double closestMetres;
+    for (final row in held) {
+      final stored = _effortOf(row);
+      if (!_isStoredCopy(run, stored)) continue;
+      final start = run.startedAt.difference(stored.startedAt).abs();
+      final metres = (run.metres - stored.metres).abs();
+      if (closest == null ||
+          start < closestStart ||
+          (start == closestStart && metres < closestMetres)) {
+        closest = row;
+        closestStart = start;
+        closestMetres = metres;
+      }
+    }
+    return closest;
+  }
+
+  static _Effort _effortOf(Map<String, dynamic> row) => (
+        startedAt: parseIsoStrictRequired(
+            row[RunRow.colStartedAt], RunRow.colStartedAt),
+        metres: (row[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
+        lasted: Duration(
+            seconds: (row[RunRow.colDurationS] as num?)?.toInt() ?? 0),
+        source: row[RunRow.colSource] as String?,
+      );
+
+  /// Whether [stored], a run of the account's, is the import [run]. One from
+  /// the same source must also have been under way at the same moment, so a
+  /// repeat of a track session is kept. Web twin: `isStoredCopy`
+  /// (`garmin_dedupe.ts`).
+  static bool _isStoredCopy(_Effort run, _Effort stored) {
+    if (!isSameEffort(
+        run.startedAt, run.metres, stored.startedAt, stored.metres)) {
+      return false;
+    }
+    if (run.source != stored.source) return true;
+    final (first, second) = run.startedAt.isBefore(stored.startedAt)
+        ? (run, stored)
+        : (stored, run);
+    return second.startedAt.isBefore(first.startedAt.add(first.lasted));
   }
 
   static bool _isDeadRunEventStamp(PostgrestException e) =>
@@ -14995,6 +15050,13 @@ Map<String, dynamic> _runUpsertBody(Map<String, dynamic> json) {
 /// fourteen each; without a bound, a hundred bad rows cost two hundred.
 const int kMaxRefusalProbes = 64;
 
+typedef _Effort = ({
+  DateTime startedAt,
+  double metres,
+  Duration lasted,
+  String? source,
+});
+
 /// A run the account holds, and which of the things a copy could add it has.
 typedef _StoredRun = ({String id, Set<String> has});
 
@@ -15035,9 +15097,13 @@ class _ImportCheck {
 
 /// The new imports of one push, and what the account answered about them.
 class _AskedImports {
-  _AskedImports(this.ids);
+  _AskedImports(this.ids, this.originals);
 
   final Set<String> ids;
+
+  /// The runs as this phone holds them. What is sent has lost a route the
+  /// account does not know, and heart rate it has no consent for.
+  final List<Run> originals;
   final Set<String> saved = {};
 
   /// Runs the account has as another row: the id here to the id there.
@@ -15054,6 +15120,10 @@ class _AskedImports {
   bool unknownToServer = false;
 
   Set<String> get notSaved => {...storedAs.keys, ...skipped, ...unsettled};
+}
+
+class _AccountChanged extends StateError {
+  _AccountChanged() : super('the account changed');
 }
 
 class _RefusalProbe {
