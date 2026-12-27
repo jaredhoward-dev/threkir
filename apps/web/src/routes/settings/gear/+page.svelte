@@ -32,6 +32,7 @@
 	import type { Run } from '#lib/types.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { gearWear } from '#lib/gear/gear_wear.ts';
+	import { withSavedWearLogs } from '#lib/gear/wear_log_list.ts';
 	import { rotationPick } from '#lib/gear/rotation_pick.ts';
 	import { gearBackfillCandidates, gearPurchaseSince } from '#lib/gear/gear_backfill.ts';
 	import GearBackfillModal from '#lib/components/GearBackfillModal.svelte';
@@ -47,20 +48,33 @@
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 
+	type GearPatch = Pick<
+		Gear,
+		'name' | 'brand' | 'model' | 'purchased_at' | 'target_distance_m' | 'notes'
+	>;
+
 	let gear = $state<GearWithDistance[]>([]);
 	let loading = $state(true);
 	// A failed first read is an error with Retry, never "No shoes yet"; a failed
 	// refresh keeps the rows and says so (decisions § 3436).
 	let gearLoaded = false;
 	let gearFailed = $state(false);
+	let gearReads = 0;
+	let gearDrawn = 0;
 
 	async function reloadGear() {
+		const read = ++gearReads;
 		try {
-			gear = await fetchMyGear();
+			const rows = await fetchMyGear();
+			// Two saves can reload at once; an older answer never replaces a newer.
+			if (read < gearDrawn) return;
+			gearDrawn = read;
+			gear = rows;
 			gearLoaded = true;
 			gearFailed = false;
 		} catch (e) {
 			console.error('settings/gear: gear read failed', e);
+			if (read < gearDrawn) return;
 			if (gearLoaded) showToast(t('settingsGear.stale'), 'error');
 			else gearFailed = true;
 		}
@@ -78,7 +92,14 @@
 	let formPurchased = $state('');
 	let formTargetDisplay = $state('');
 	let formNotes = $state('');
-	let saving = $state(false);
+	/// The dialog's saves still out, by the pair they were sent for ('new' for
+	/// one being added), each with what was sent. A dialog can be closed and
+	/// another pair's opened meanwhile, so an answer belongs to its pair, never
+	/// to whatever is on screen when it lands (decisions § 3465).
+	let savesOut = $state<Record<string, GearPatch>>({});
+	const saving = $derived((editingId ?? 'new') in savesOut);
+	/// Bumped each time the dialog is opened, emptied or closed.
+	let formTurn = 0;
 
 	// Wear log — loaded lazily when the edit modal opens for an existing item.
 	let wearLogs = $state<GearWearLog[]>([]);
@@ -99,7 +120,11 @@
 	let wearLogFailed = $state(false);
 	let wearNote = $state('');
 	let wearArea = $state<GearWearArea | ''>('');
-	let addingWear = $state(false);
+	let wearAddsOut = $state<string[]>([]);
+	const addingWear = $derived(editingId !== null && wearAddsOut.includes(editingId));
+	/// Every observation saved on this visit: a read sent before one landed
+	/// answers without it.
+	const savedWear: GearWearLog[] = [];
 
 	const WEAR_AREAS: GearWearArea[] = ['outsole', 'midsole', 'upper', 'other'];
 	function wearAreaLabel(area: GearWearArea): string {
@@ -113,10 +138,11 @@
 
 	async function loadWearLogs(gearId: string) {
 		wearLogLoading = true;
+		const savedBefore = savedWear.length;
 		try {
 			const logs = await fetchGearWearLogs(gearId);
 			if (editingId !== gearId) return;
-			setWearLogs(logs);
+			setWearLogs(withSavedWearLogs(gearId, logs, savedWear.slice(savedBefore)));
 			wearLogFailed = false;
 		} catch (e) {
 			console.error('settings/gear: wear log read failed', e);
@@ -127,23 +153,36 @@
 	}
 
 	async function handleAddWear() {
+		const gearId = editingId;
 		const note = wearNote.trim();
-		if (!editingId || !note || addingWear) return;
-		addingWear = true;
+		const area = wearArea;
+		if (!gearId || !note || addingWear) return;
+		const turn = formTurn;
+		const name = pairName(gearId);
+		wearAddsOut = [...wearAddsOut, gearId];
 		try {
-			const created = await addGearWearLog({
-				gearId: editingId,
-				note,
-				area: wearArea || null,
-			});
-			setWearLogs([created, ...wearLogs]);
-			wearNote = '';
-			wearArea = '';
+			const created = await addGearWearLog({ gearId, note, area: area || null });
+			savedWear.push(created);
+			if (editingId === gearId) setWearLogs(withSavedWearLogs(gearId, wearLogs, [created]));
+			// Only the note that was sent is done with: the field may hold one for
+			// another pair by now, or the next one for this pair.
+			if (turn === formTurn && wearNote.trim() === note) {
+				wearNote = '';
+				if (wearArea === area) wearArea = '';
+			}
 		} catch (e) {
-			showToast(t('settingsGear.wearLogAddFailed', { error: errorCopy(e, t, 'settingsGear.wearLogAddFailed') }), 'error');
+			const message = t('settingsGear.wearLogAddFailed', { error: errorCopy(e, t, 'settingsGear.wearLogAddFailed') });
+			showToast(turn === formTurn ? message : aboutPair(name, message), 'error');
 		} finally {
-			addingWear = false;
+			wearAddsOut = wearAddsOut.filter((id) => id !== gearId);
 		}
+	}
+
+	const pairName = (id: string) => gear.find((g) => g.id === id)?.name ?? '';
+
+	/// A failure told after its dialog has gone says which pair it was.
+	function aboutPair(name: string, message: string): string {
+		return name ? `${name}: ${message}` : message;
 	}
 
 	// An observation is one line the owner typed themselves, with nothing
@@ -197,15 +236,26 @@
 	// Member-assignment modal: the rotation being edited + the working set.
 	let managingRotation = $state<GearRotationWithMembers | null>(null);
 	let managingMemberIds = $state<Set<string>>(new Set());
-	let savingMembers = $state(false);
+	/// Member sets still being saved, by rotation.
+	let memberSavesOut = $state<Record<string, string[]>>({});
+	const savingMembers = $derived(managingRotation !== null && managingRotation.id in memberSavesOut);
+	let manageTurn = 0;
+	let renameTurn = 0;
+	let rotationReads = 0;
+	let rotationsDrawn = 0;
 
 	async function reloadRotations() {
+		const read = ++rotationReads;
 		try {
-			rotations = await fetchMyGearRotations();
+			const rows = await fetchMyGearRotations();
+			if (read < rotationsDrawn) return;
+			rotationsDrawn = read;
+			rotations = rows;
 			rotationsLoaded = true;
 			rotationsFailed = false;
 		} catch (e) {
 			console.error('settings/gear: rotations read failed', e);
+			if (read < rotationsDrawn) return;
 			if (rotationsLoaded) {
 				showToast(t('settingsGear.rotationsStale'), 'error');
 			} else {
@@ -235,7 +285,7 @@
 		creatingRotation = true;
 		try {
 			await createGearRotation(name);
-			newRotationName = '';
+			if (newRotationName.trim() === name) newRotationName = '';
 			await reloadRotations();
 		} catch (e) {
 			showToast(t('settingsGear.rotationSaveFailed', { error: errorCopy(e, t, 'settingsGear.rotationSaveFailed') }), 'error');
@@ -244,14 +294,23 @@
 		}
 	}
 
+	function openRename(r: GearRotationWithMembers) {
+		renameTurn += 1;
+		renamingRotation = r;
+		renameRotationName = r.name;
+	}
+
 	async function handleRenameRotation() {
 		const r = renamingRotation;
 		const name = renameRotationName.trim();
 		if (!r || !name) return;
+		const turn = renameTurn;
 		try {
 			await renameGearRotation(r.id, name);
-			renamingRotation = null;
-			renameRotationName = '';
+			if (turn === renameTurn && renameRotationName.trim() === name) {
+				renamingRotation = null;
+				renameRotationName = '';
+			}
 			await reloadRotations();
 		} catch (e) {
 			showToast(t('settingsGear.rotationSaveFailed', { error: errorCopy(e, t, 'settingsGear.rotationSaveFailed') }), 'error');
@@ -272,8 +331,10 @@
 	}
 
 	function openManageRotation(r: GearRotationWithMembers) {
+		manageTurn += 1;
 		managingRotation = r;
-		managingMemberIds = new Set(r.gear_ids);
+		// Saving replaces the whole set, so one still out is what this starts from.
+		managingMemberIds = new Set(memberSavesOut[r.id] ?? r.gear_ids);
 	}
 
 	function toggleMember(gearId: string) {
@@ -286,15 +347,19 @@
 	async function handleSaveMembers() {
 		const r = managingRotation;
 		if (!r || savingMembers) return;
-		savingMembers = true;
+		const turn = manageTurn;
+		const sent = managingMemberIds;
+		memberSavesOut = { ...memberSavesOut, [r.id]: [...sent] };
 		try {
-			await setGearRotationMembers(r.id, [...managingMemberIds]);
-			managingRotation = null;
+			await setGearRotationMembers(r.id, [...sent]);
+			// A tick changed meanwhile is a new set: the dialog stays open on it.
+			if (turn === manageTurn && managingMemberIds === sent) managingRotation = null;
 			await reloadRotations();
 		} catch (e) {
 			showToast(t('settingsGear.rotationSaveFailed', { error: errorCopy(e, t, 'settingsGear.rotationSaveFailed') }), 'error');
 		} finally {
-			savingMembers = false;
+			const { [r.id]: _, ...rest } = memberSavesOut;
+			memberSavesOut = rest;
 		}
 	}
 
@@ -384,6 +449,7 @@
 	const gearFormDirty = () => (showCreate || editingId !== null) && dirty.isDirty();
 
 	function resetForm() {
+		formTurn += 1;
 		formName = '';
 		formBrand = '';
 		formModel = '';
@@ -397,7 +463,11 @@
 		dirty.rebaseline();
 	}
 
-	function openEdit(g: GearWithDistance) {
+	function openEdit(row: GearWithDistance) {
+		// A save of this pair still out is what the form starts from: the list
+		// has the values from before it, and saving those would undo it.
+		const g = { ...row, ...savesOut[row.id] };
+		formTurn += 1;
 		editingId = g.id;
 		formName = g.name;
 		formBrand = g.brand ?? '';
@@ -459,9 +529,8 @@
 		}
 	}
 
-	async function handleBackfillAttached(count: number) {
-		const name = backfill?.gear.name ?? '';
-		backfill = null;
+	async function handleBackfillAttached(count: number, { id, name }: { id: string; name: string }) {
+		if (backfill?.gear.id === id) backfill = null;
 		if (count <= 0) return;
 		showToast(
 			t('settingsGear.backfillAttached', {
@@ -476,38 +545,34 @@
 
 	async function handleSave() {
 		if (!formName.trim() || saving) return;
-		saving = true;
+		const turn = formTurn;
+		const gearId = editingId;
+		const key = gearId ?? 'new';
+		const fields: GearPatch = {
+			name: formName.trim(),
+			brand: formBrand.trim() || null,
+			model: formModel.trim() || null,
+			purchased_at: formPurchased || null,
+			target_distance_m: targetDisplayToMetres(formTargetDisplay),
+			notes: formNotes.trim() || null,
+		};
+		savesOut = { ...savesOut, [key]: fields };
 		try {
-			const target = targetDisplayToMetres(formTargetDisplay);
 			let created: Gear | null = null;
-			if (editingId) {
-				await updateGear(editingId, {
-					name: formName.trim(),
-					brand: formBrand.trim() || null,
-					model: formModel.trim() || null,
-					purchased_at: formPurchased || null,
-					target_distance_m: target,
-					notes: formNotes.trim() || null,
-				});
-			} else {
-				created = await createGear({
-					kind: activeTab,
-					name: formName.trim(),
-					brand: formBrand.trim() || null,
-					model: formModel.trim() || null,
-					purchased_at: formPurchased || null,
-					target_distance_m: target,
-					notes: formNotes.trim() || null,
-				});
-			}
+			if (gearId) await updateGear(gearId, fields);
+			else created = await createGear({ kind: activeTab, ...fields });
 			await reloadGear();
-			resetForm();
-			showCreate = false;
+			if (turn === formTurn) {
+				resetForm();
+				showCreate = false;
+			}
 			if (created) await maybeOfferBackfill(created);
 		} catch (e) {
-			showToast(t('settingsGear.saveFailed', { error: errorCopy(e, t, 'settingsGear.saveFailed') }), 'error');
+			const message = t('settingsGear.saveFailed', { error: errorCopy(e, t, 'settingsGear.saveFailed') });
+			showToast(turn === formTurn ? message : aboutPair(fields.name, message), 'error');
 		} finally {
-			saving = false;
+			const { [key]: _, ...rest } = savesOut;
+			savesOut = rest;
 		}
 	}
 
@@ -824,10 +889,7 @@
 								</button>
 								<button
 									class="btn-outline btn-sm"
-									onclick={() => {
-										renamingRotation = r;
-										renameRotationName = r.name;
-									}}
+									onclick={() => openRename(r)}
 								>
 									{t('settingsGear.rotationRename')}
 								</button>

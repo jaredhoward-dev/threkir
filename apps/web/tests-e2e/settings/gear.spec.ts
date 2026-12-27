@@ -533,6 +533,60 @@ test.describe('/settings/gear — wear log', () => {
 		}
 	});
 
+	test('an observation saved for one pair stays out of the next pair opened', async ({ page, mockRoute }) => {
+		const admin = getAdminClient();
+		const stamp = Date.now();
+		const names = [`E2E Wear First ${stamp}`, `E2E Wear Second ${stamp}`];
+		const { data: pairs, error } = await admin
+			.from('gear')
+			.insert(names.map((name) => ({ owner_id: USER_A.id, kind: 'shoe', name })))
+			.select('id');
+		if (error) throw error;
+
+		try {
+			let release!: () => void;
+			const held = new Promise<void>((resolve) => (release = resolve));
+			await mockRoute(
+				page,
+				(url) => url.pathname.endsWith('/rest/v1/gear_wear_logs'),
+				async (route) => {
+					if (route.request().method() === 'POST') await held;
+					await route.continue();
+				}
+			);
+
+			await page.goto('/settings/gear');
+			const openPair = (name: string) =>
+				page.locator('.gear-row', { hasText: name }).locator('.gear-main').click();
+			const dialog = page.locator('.modal');
+			const wearLog = dialog.getByTestId('wear-log');
+			const noteField = wearLog.getByRole('textbox', { name: 'Observation' });
+
+			await openPair(names[0]);
+			await noteField.fill('first pair heel');
+			await wearLog.getByRole('button', { name: 'Add observation' }).click();
+			await dialog.getByRole('button', { name: 'Cancel' }).click();
+			await openPair(names[1]);
+			await expect(wearLog).toContainText('No wear observations yet.');
+			await noteField.fill('typing for the second');
+
+			const saved = page.waitForResponse(
+				(r) => r.url().includes('/rest/v1/gear_wear_logs') && r.request().method() === 'POST'
+			);
+			release();
+			await (await saved).finished();
+			await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50))));
+			await expect(wearLog.locator('.wear-item')).toHaveCount(0);
+			await expect(noteField).toHaveValue('typing for the second');
+
+			await dialog.getByRole('button', { name: 'Cancel' }).click();
+			await openPair(names[0]);
+			await expect(wearLog.locator('.wear-item', { hasText: 'first pair heel' })).toHaveCount(1);
+		} finally {
+			await admin.from('gear').delete().in('id', (pairs ?? []).map((g) => g.id));
+		}
+	});
+
 	// The reason round 11 reverted this very adoption: the affordance lives
 	// inside a Modal, whose Tab trap made the undo bar pointer-only. This
 	// spec drives the whole flow from the KEYBOARD — no click on the undo

@@ -23,8 +23,9 @@
 		/// Already filtered + newest-first by `gearBackfillCandidates`.
 		candidates: readonly BackfillCandidate[];
 		onclose: () => void;
-		/// Fired only after the write lands, with the number of runs attached.
-		onattached: (count: number) => void;
+		/// Fired only after the write lands, with the number of runs attached and
+		/// the gear they went to: the offer may have been closed meanwhile.
+		onattached: (count: number, gear: { id: string; name: string }) => void;
 	}
 
 	let { open, gearId, gearName, gearKind, candidates, onclose, onattached }: Props =
@@ -61,9 +62,11 @@
 			return;
 		}
 		saving = true;
+		const attached = onattached;
+		const to = { id: gearId, name: gearName };
 		try {
-			const n = await addGearToRuns(gearId, selectedIds);
-			onattached(n);
+			const n = await addGearToRuns(to.id, selectedIds);
+			attached(n, to);
 		} catch (e) {
 			// Stay open on failure so the offer isn't lost — it only ever
 			// appears once, right after the gear is created.
