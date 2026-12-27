@@ -341,6 +341,7 @@ const _workoutKeys = [
 void main() {
   late _FakeGeolocatorPlatform geolocator;
   late Directory runsDir;
+  late Directory routesDir;
   bool supabaseReady = false;
 
   TestDefaultBinaryMessenger messenger() =>
@@ -384,6 +385,7 @@ void main() {
     mock(const MethodChannel('step_count'), (call) async => null);
     mock(const MethodChannel('step_detection'), (call) async => null);
     runsDir = Directory.systemTemp.createTempSync('run_screen_idle_setup_');
+    routesDir = Directory.systemTemp.createTempSync('route_screen_idle_setup_');
   });
 
   tearDown(() async {
@@ -393,6 +395,7 @@ void main() {
     mocked.clear();
     await geolocator.dispose();
     if (runsDir.existsSync()) runsDir.deleteSync(recursive: true);
+    if (routesDir.existsSync()) routesDir.deleteSync(recursive: true);
   });
 
   late LocalRouteStore routeStore;
@@ -417,7 +420,7 @@ void main() {
     await runStore.init(overrideDirectory: runsDir);
     final social = SocialService();
     routeStore = LocalRouteStore()
-      ..debugSeed(routes, dir: runsDir, markSynced: false);
+      ..debugSeed(routes, dir: routesDir, markSynced: false);
     final home = RunStopDock(
       docked: true,
       child: RunScreen(
