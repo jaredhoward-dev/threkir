@@ -8329,6 +8329,10 @@
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
+  "profileNotifPaymentReturned": "A payment you made for an event is going back to you.",
+  "@profileNotifPaymentReturned": {
+    "description": "Inbox line: a payment for an event is being refunded. The event page says why"
+  },
   "profileNotifRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
   "@profileNotifRefundFailed": {
     "description": "Notification text for a refund the bank reversed, on an event order or a donation"
@@ -26630,6 +26634,33 @@
   "eventSeriesWasCancelled": "This series was cancelled.",
   "@eventSeriesWasCancelled": {
     "description": "Banner on a series its organiser cancelled"
+  },
+  "eventPaymentReturnedFull": "The event was full when you paid, so your {price} goes back to you. It can take a few days to arrive.",
+  "@eventPaymentReturnedFull": {
+    "description": "The viewer's payment for this event date came back because it was full; {price} is a formatted amount",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "eventPaymentReturnedCalledOff": "This event was called off, so your {price} goes back to you. It can take a few days to arrive.",
+  "@eventPaymentReturnedCalledOff": {
+    "description": "The viewer's payment for this event date came back because the organiser called it off",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "eventPaymentReturnedAlreadyPaid": "You had already paid for this event, so your second payment of {price} goes back to you. It can take a few days to arrive.",
+  "@eventPaymentReturnedAlreadyPaid": {
+    "description": "The viewer paid twice for the same event date and the second payment came back",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
   },
   "eventWaitlistOfferHeld": "A place is held for you until {time}. Pay to claim it, or it goes to the next person on the waitlist.",
   "@eventWaitlistOfferHeld": {

@@ -44,6 +44,7 @@ class _CancelSocial extends SocialService {
     this.attendees = const [],
     this.refunds,
     this.refuseWith,
+    this.returned,
   });
 
   final DateTime startsAt;
@@ -54,6 +55,7 @@ class _CancelSocial extends SocialService {
   final List<AttendeeView> attendees;
   final OccurrenceRefundSummary? refunds;
   final String? refuseWith;
+  final ReturnedPayment? returned;
 
   final List<DateTime> occurrenceCancels = [];
   int seriesCancels = 0;
@@ -102,6 +104,10 @@ class _CancelSocial extends SocialService {
   Future<({double lat, double lng})?> fetchEventMeetPoint(
           String eventId) async =>
       null;
+  @override
+  Future<ReturnedPayment?> fetchMyReturnedPayment(
+          String eventId, DateTime instance) async =>
+      returned;
   @override
   RealtimeChannel subscribeToEvent(
           String eventId, String clubId, void Function() onChange) =>
@@ -389,6 +395,48 @@ void main() {
           'https://preview.test/clubs/studio%20one/events/e1');
       expect(eventWebUrl('s', 'e1', webBase: ''),
           'https://threkir.com/clubs/s/events/e1');
+    });
+  });
+
+  group('EventDetailScreen — a payment that came back (decisions § 3422)', () {
+    for (final (reason, says) in [
+      ('full', 'The event was full when you paid'),
+      ('called_off', 'This event was called off'),
+      ('already_paid', 'You had already paid for this event'),
+    ]) {
+      realtimeWidgetTest('$reason says why and how much', (tester) async {
+        await pump(
+          tester,
+          _CancelSocial(
+            startsAt: aheadBy(7),
+            role: 'member',
+            returned: (reason: reason, amountCents: 2200, currency: 'usd'),
+          ),
+        );
+        final note = find.byKey(const Key('returned-payment'));
+        expect(find.descendant(of: note, matching: find.textContaining(says)),
+            findsOneWidget);
+        expect(
+            find.descendant(of: note, matching: find.textContaining(r'$22.00')),
+            findsOneWidget);
+      });
+    }
+
+    realtimeWidgetTest('a currency without cents is not divided by a hundred',
+        (tester) async {
+      await pump(
+        tester,
+        _CancelSocial(
+          startsAt: aheadBy(7),
+          returned: (reason: 'full', amountCents: 2200, currency: 'jpy'),
+        ),
+      );
+      expect(find.textContaining('¥2,200'), findsOneWidget);
+    });
+
+    realtimeWidgetTest('nothing came back, nothing is said', (tester) async {
+      await pump(tester, _CancelSocial(startsAt: aheadBy(7)));
+      expect(find.byKey(const Key('returned-payment')), findsNothing);
     });
   });
 }

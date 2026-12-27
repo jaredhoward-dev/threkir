@@ -233,6 +233,8 @@ class ClubPostView {
   });
 }
 
+typedef ReturnedPayment = ({String reason, int amountCents, String currency});
+
 class AttendeeView {
   final String userId;
   final String status;
@@ -863,6 +865,30 @@ class SocialService extends ChangeNotifier {
         .maybeSingle();
     if (row == null) return null;
     return _fundraiserFromRow(Map<String, dynamic>.from(row));
+  }
+
+  /// Why the viewer's payment for this occurrence came back, and how much
+  /// (decisions § 3422); null when none did.
+  Future<ReturnedPayment?> fetchMyReturnedPayment(
+    String eventId,
+    DateTime instanceStart,
+  ) async {
+    if (currentUserId == null) return null;
+    final raw = await _c.rpc(
+      'my_returned_payment',
+      params: {
+        'p_event_id': eventId,
+        'p_instance_start': instanceStart.toUtc().toIso8601String(),
+      },
+      get: true,
+    );
+    if (raw is! List || raw.isEmpty) return null;
+    final row = Map<String, dynamic>.from(raw.first as Map);
+    return (
+      reason: row['reason'] as String,
+      amountCents: (row['amount_cents'] as num).toInt(),
+      currency: row['currency'] as String,
+    );
   }
 
   Future<FundraiserTotalsView?> fetchFundraiserTotals(

@@ -304,6 +304,8 @@
 				return m('notificationsList.verbPolicyNotice');
 			case 'refund_failed':
 				return m('notificationsList.verbRefundFailed');
+			case 'payment_returned':
+				return m('notificationsList.verbPaymentReturned');
 			default:
 				return m('notificationsList.verbGeneric');
 		}

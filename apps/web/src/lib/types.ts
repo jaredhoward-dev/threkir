@@ -742,6 +742,7 @@ export type NotificationKind =
 	| 'data_export_expired'
 	| 'strava_run_removed'
 	| 'refund_failed'
+	| 'payment_returned'
 	| 'event_waitlist_slot'
 	| 'follow_request'
 	| 'reaction'

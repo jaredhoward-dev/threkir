@@ -61,6 +61,7 @@ import { gateAlreadyPaid, openCheckout } from './session.ts';
 import { gateBlock, gateOccurrence } from './occurrence.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
+import { stripeEnvironment } from '../_shared/stripe_environment.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 /// Every key of the hand-shaped params must be one Stripe declares.
@@ -363,6 +364,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
             instance_start: new Date(instanceStart).toISOString(),
             buyer_user_id: user.id,
             order_id: orderId,
+            env: stripeEnvironment(Deno.env.get('SUPABASE_URL')),
           },
           expiresAtUnix,
         }),

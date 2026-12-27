@@ -144,6 +144,8 @@ export type DonationCheckoutMetadata = {
   kind: 'donation';
   donation_id: string;
   fundraiser_id: string;
+  /// Which deployment took the payment (_shared/stripe_environment.ts).
+  env: string;
 };
 
 export interface BuildDonationSessionArgs {

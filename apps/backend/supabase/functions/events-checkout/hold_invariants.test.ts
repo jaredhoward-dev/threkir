@@ -56,6 +56,7 @@ function bodyFor(orderId: string, anchorMs: number) {
         instance_start: '2026-06-08T10:00:00Z',
         buyer_user_id: 'u1',
         order_id: orderId,
+        env: 'p.supabase.co',
       },
       expiresAtUnix: checkoutExpiresAtUnix(anchorMs),
     }),
@@ -205,6 +206,7 @@ Deno.test('buildCheckoutSessionParams — the order id reaches the metadata the 
   const params = bodyFor('ord_9', NOW).params;
   assertEquals(Object.keys(params.metadata).sort(), [
     'buyer_user_id',
+    'env',
     'event_id',
     'instance_start',
     'order_id',

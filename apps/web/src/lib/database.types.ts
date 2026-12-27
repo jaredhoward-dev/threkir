@@ -1819,7 +1819,7 @@ export type Database = {
           created_at: string
           currency: string
           event_id: string
-          host_user_id: string
+          host_user_id: string | null
           id: string
           instance_start: string
           paid_at: string | null
@@ -1829,9 +1829,11 @@ export type Database = {
           refund_owed_at: string | null
           refunded_at: string | null
           reserved_until: string | null
+          seated_at: string | null
           status: string
           stripe_checkout_session_id: string | null
           stripe_payment_intent_id: string | null
+          unseated_reason: string | null
         }
         Insert: {
           amount_cents: number
@@ -1839,7 +1841,7 @@ export type Database = {
           created_at?: string
           currency?: string
           event_id: string
-          host_user_id: string
+          host_user_id?: string | null
           id?: string
           instance_start: string
           paid_at?: string | null
@@ -1849,9 +1851,11 @@ export type Database = {
           refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
+          seated_at?: string | null
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
+          unseated_reason?: string | null
         }
         Update: {
           amount_cents?: number
@@ -1859,7 +1863,7 @@ export type Database = {
           created_at?: string
           currency?: string
           event_id?: string
-          host_user_id?: string
+          host_user_id?: string | null
           id?: string
           instance_start?: string
           paid_at?: string | null
@@ -1869,9 +1873,11 @@ export type Database = {
           refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
+          seated_at?: string | null
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
+          unseated_reason?: string | null
         }
         Relationships: [
           {
@@ -4490,6 +4496,27 @@ export type Database = {
           timezone?: string
           unit_name?: string | null
           website_url?: string | null
+        }
+        Relationships: []
+      }
+      payment_problem_settlements: {
+        Row: {
+          note: string
+          problem_id: string
+          reason: string
+          settled_at: string
+        }
+        Insert: {
+          note: string
+          problem_id: string
+          reason: string
+          settled_at?: string
+        }
+        Update: {
+          note?: string
+          problem_id?: string
+          reason?: string
+          settled_at?: string
         }
         Relationships: []
       }
@@ -7555,6 +7582,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      unmatched_payments: {
+        Row: {
+          amount_cents: number | null
+          created_at: string
+          currency: string | null
+          id: string
+          reason: string
+          record_id: string | null
+          state: string
+          state_changed_at: string
+          stripe_payment_intent_id: string
+        }
+        Insert: {
+          amount_cents?: number | null
+          created_at?: string
+          currency?: string | null
+          id?: string
+          reason: string
+          record_id?: string | null
+          state: string
+          state_changed_at?: string
+          stripe_payment_intent_id: string
+        }
+        Update: {
+          amount_cents?: number | null
+          created_at?: string
+          currency?: string | null
+          id?: string
+          reason?: string
+          record_id?: string | null
+          state?: string
+          state_changed_at?: string
+          stripe_payment_intent_id?: string
+        }
+        Relationships: []
       }
       us_zcta_points: {
         Row: {
@@ -10887,6 +10950,14 @@ export type Database = {
           window_opens_at: string
         }[]
       }
+      my_returned_payment: {
+        Args: { p_event_id: string; p_instance_start: string }
+        Returns: {
+          amount_cents: number
+          currency: string
+          reason: string
+        }[]
+      }
       my_share_ref: { Args: never; Returns: string }
       my_share_stats: {
         Args: never
@@ -11072,6 +11143,19 @@ export type Database = {
           park_id: string
         }[]
       }
+      payment_problems: {
+        Args: never
+        Returns: {
+          amount_cents: number
+          currency: string
+          problem_id: string
+          reason: string
+          since: string
+          stripe_checkout_session_id: string
+          stripe_payment_intent_id: string
+        }[]
+      }
+      payment_problems_summary: { Args: never; Returns: Json }
       personal_records: {
         Args: never
         Returns: {
@@ -12254,6 +12338,10 @@ export type Database = {
           would_reopen: number
         }[]
       }
+      settle_payment_problem: {
+        Args: { p_note: string; p_problem_id: string; p_reason: string }
+        Returns: undefined
+      }
       settle_strava_track: {
         Args: { p_bests?: Json; p_run_id: string; p_track_url: string }
         Returns: boolean
@@ -12415,6 +12503,13 @@ export type Database = {
       undo_change_request: { Args: { p_id: string }; Returns: string }
       undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       unlink_club_strava: { Args: { p_club_id: string }; Returns: boolean }
+      unmatched_refunds_due: {
+        Args: { p_limit: number }
+        Returns: {
+          record_id: string
+          stripe_payment_intent_id: string
+        }[]
+      }
       unsend_direct_message: {
         Args: { p_message_id: string }
         Returns: {

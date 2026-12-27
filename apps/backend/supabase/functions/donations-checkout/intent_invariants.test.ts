@@ -213,7 +213,7 @@ Deno.test('buildDonationSessionParams — the exact key set, and no expiry', () 
     ownerAccountId: 'acct_1',
     successUrl: 'https://threkir.com/ok',
     cancelUrl: 'https://threkir.com/no',
-    metadata: { kind: 'donation', donation_id: 'don_1', fundraiser_id: 'fr_1' },
+    metadata: { kind: 'donation', donation_id: 'don_1', fundraiser_id: 'fr_1', env: 'p.supabase.co' },
   });
   assertEquals(Object.keys(params).sort(), [
     'cancel_url',
@@ -244,7 +244,7 @@ Deno.test('buildDonationSessionParams — a resumed donation rebuilds byte-ident
     ownerAccountId: 'acct_1',
     successUrl: 'https://threkir.com/ok',
     cancelUrl: 'https://threkir.com/no',
-    metadata: { kind: 'donation' as const, donation_id: 'don_1', fundraiser_id: 'fr_1' },
+    metadata: { kind: 'donation' as const, donation_id: 'don_1', fundraiser_id: 'fr_1', env: 'p.supabase.co' },
   };
   const first = JSON.stringify(buildDonationSessionParams(args));
   const second = JSON.stringify(buildDonationSessionParams(args));

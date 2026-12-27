@@ -18,8 +18,7 @@ import {
   markRefundOwed,
   type RefundableOrder,
   refundOrder,
-  refundUnrecordedPayment,
-  type StripeRefunds,
+  type UnseatedReason,
 } from '../events-cancel/refund.ts';
 import {
   attendeeRowFromSession,
@@ -27,20 +26,13 @@ import {
   isPaymentSettled,
   orderStatusTransition,
 } from './lib.ts';
-
-/// How a paid order on a cancelled occurrence is refunded: the Stripe key
-/// (null when unset, which leaves the refund owed) and the transport built
-/// from it.
-export interface CancelledOccurrenceRefunds {
-  stripeSecretKey: string | null;
-  transport: (stripeSecretKey: string) => StripeRefunds;
-}
+import { type RefundDeps, returnUnmatchedPayment, takenElsewhere } from './unmatched.ts';
 
 export async function handleCompleted(
   service: DbClient,
   session: CheckoutSession,
   eventType: string,
-  refunds: CancelledOccurrenceRefunds,
+  refunds: RefundDeps,
 ): Promise<Response> {
   if (!isPaymentSettled(session.paymentStatus)) {
     // `checkout.session.completed` is not a payment. For a delayed-
@@ -55,6 +47,9 @@ export async function handleCompleted(
     );
     return Response.json({ ok: true, skipped: 'payment_not_settled' });
   }
+
+  const elsewhere = takenElsewhere(session.metadata, refunds.environment);
+  if (elsewhere) return elsewhere;
 
   const attendee = attendeeRowFromSession(session);
   if (!attendee) {
@@ -78,18 +73,24 @@ export async function handleCompleted(
   }
   if (!order) {
     // The buyer erased their account while paying, and the order went with it.
-    // Nobody can be seated, so the money goes back.
+    // Nobody can be seated, so the money goes back, if it was paid to us.
     if (session.paymentIntentId === null) {
       console.error('checkout.session.completed for unknown order, no payment');
       return Response.json({ ok: true, skipped: 'unknown_order' });
     }
-    return await returnUnrecordedPayment(attendee.order_id, session.paymentIntentId, refunds, 'unknown_order');
+    return await returnUnmatchedPayment(
+      service,
+      session,
+      { paymentIntent: session.paymentIntentId, subject: attendee.order_id },
+      refunds,
+      'unknown_order',
+    );
   }
 
   const paymentIntent = session.paymentIntentId;
-  if (isSecondPayment(order.stripe_payment_intent_id, paymentIntent)) {
-    return await returnUnrecordedPayment(order.id, paymentIntent, refunds, 'second_payment');
-  }
+  const secondPayment = (paid: string) =>
+    returnUnmatchedPayment(service, session, { paymentIntent: paid, subject: order.id }, refunds, 'second_payment');
+  if (isSecondPayment(order.stripe_payment_intent_id, paymentIntent)) return await secondPayment(paymentIntent);
 
   if (isSeatBearing(order.status)) {
     return await resumePaidOrder(service, order, paymentIntent, refunds);
@@ -144,9 +145,7 @@ export async function handleCompleted(
       return Response.json({ ok: false, error: 'order_read_failed' }, { status: 500 });
     }
     const kept = winner?.stripe_payment_intent_id ?? null;
-    if (isSecondPayment(kept, paymentIntent)) {
-      return await returnUnrecordedPayment(order.id, paymentIntent, refunds, 'second_payment');
-    }
+    if (isSecondPayment(kept, paymentIntent)) return await secondPayment(paymentIntent);
     // Another delivery of this same payment has it, and answers for it.
     if (kept !== null) return Response.json({ ok: true, skipped: 'cas_lost' });
     // It moved without a payment: its session's expiry landed in between. The
@@ -174,26 +173,6 @@ function isSeatBearing(status: string): boolean {
 
 function isSecondPayment(kept: string | null, arrived: string | null): arrived is string {
   return kept !== null && arrived !== null && kept !== arrived;
-}
-
-/// A payment with no order row of its own: the buyer paid two sessions of one
-/// order and the first payment is the order's, or the order is gone. It buys
-/// nothing, so it goes straight back. Nothing records it but this event, so
-/// anything short of done is a 500 and Stripe asks again.
-async function returnUnrecordedPayment(
-  orderId: string,
-  paymentIntent: string,
-  refunds: CancelledOccurrenceRefunds,
-  why: 'second_payment' | 'unknown_order',
-): Promise<Response> {
-  console.error(`UNRECORDED PAYMENT (${why}); refunding it. order:`, orderId);
-  const result = refunds.stripeSecretKey
-    ? await refundUnrecordedPayment(refunds.transport(refunds.stripeSecretKey), orderId, paymentIntent)
-    : null;
-  if (result === null || result.outcome === 'failed') {
-    return Response.json({ ok: false, error: `${why}_refund_failed` }, { status: 500 });
-  }
-  return Response.json({ ok: true, [why]: true, refund: result.outcome, order_id: orderId });
 }
 
 interface PaidOrder {
@@ -224,7 +203,7 @@ async function resumePaidOrder(
     refund_owed_at: string | null;
   },
   paymentIntentId: string | null,
-  refunds: CancelledOccurrenceRefunds,
+  refunds: RefundDeps,
 ): Promise<Response> {
   const { data: seat, error: seatErr } = await service
     .from('event_attendees')
@@ -239,6 +218,7 @@ async function resumePaidOrder(
     return Response.json({ ok: false, error: 'seat_read_failed' }, { status: 500 });
   }
   if (seat && seat.status !== 'waitlisted') {
+    await stampSeated(service, order.id);
     return Response.json({ ok: true, skipped: 'no_transition' });
   }
   const paid: PaidOrder = {
@@ -250,7 +230,7 @@ async function resumePaidOrder(
     paymentIntent: order.stripe_payment_intent_id ?? paymentIntentId,
   };
   if (order.refund_owed_at !== null) {
-    return await refundUnseated(service, refundable(paid), refunds, UNSEATABLE);
+    return await refundUnseated(service, refundable(paid), refunds, FULL);
   }
   if (order.refund_initiated_at !== null) return refundInFlight();
   return await seatPaidOrder(service, paid, refunds, false);
@@ -280,7 +260,7 @@ const SEAT_ATTEMPTS = 3;
 async function seatPaidOrder(
   service: DbClient,
   order: PaidOrder,
-  refunds: CancelledOccurrenceRefunds,
+  refunds: RefundDeps,
   knownCancelled: boolean,
 ): Promise<Response> {
   let instanceStart = order.instance_start;
@@ -313,8 +293,11 @@ async function seatPaidOrder(
 
     const outcome = await writeSeat(service, order, instanceStart);
     if (outcome instanceof Response) return outcome;
-    if (outcome === 'unseatable') {
-      return await refundUnseated(service, refundable(order), refunds, UNSEATABLE);
+    if (outcome === 'full' || outcome === 'already_paid') {
+      if (outcome === 'full' && !await leaveInQueue(service, order.id)) {
+        return Response.json({ ok: false, error: 'seat_failed' }, { status: 500 });
+      }
+      return await refundUnseated(service, refundable(order), refunds, outcome === 'full' ? FULL : ALREADY_PAID);
     }
 
     const { data: now, error: nowErr } = await service
@@ -339,13 +322,13 @@ async function seatPaidOrder(
 }
 
 /// One attempt at the seat: the response that ends the delivery, 'refused'
-/// when the database would not write the row, or 'unseatable' when no attempt
-/// can help: the class is full, or another paid order holds this buyer's seat.
+/// when the database would not write the row, or why no attempt can help: the
+/// class is full, or another paid order holds this buyer's seat.
 async function writeSeat(
   service: DbClient,
   order: PaidOrder,
   instanceStart: string,
-): Promise<Response | 'refused' | 'unseatable'> {
+): Promise<Response | 'refused' | 'full' | 'already_paid'> {
   // Confirm-time capacity recheck against the event's hard cap.
   const { data: event } = await service
     .from('events')
@@ -369,8 +352,22 @@ async function writeSeat(
     // below is the real never-oversell guard; this just shortcuts the obvious
     // already-full case.
     if (capacityDecision(goingCount ?? 0, 0, capacity) === 'full') {
-      return 'unseatable';
+      return 'full';
     }
+  }
+
+  // Whether the buyer was already in the queue: the upsert below takes their
+  // waitlist row over, and a buyer who then loses the seat keeps that place.
+  const { data: before, error: beforeErr } = await service
+    .from('event_attendees')
+    .select('status')
+    .eq('event_id', order.event_id)
+    .eq('instance_start', instanceStart)
+    .eq('user_id', order.buyer_user_id)
+    .maybeSingle();
+  if (beforeErr) {
+    console.error('waitlist place read failed (code):', beforeErr?.code ?? 'unknown');
+    return Response.json({ ok: false, error: 'seat_failed' }, { status: 500 });
   }
 
   // Seat the attendee (the paid order_id satisfies the
@@ -392,19 +389,22 @@ async function writeSeat(
     .select('status')
     .maybeSingle();
   if (seatErr) {
-    if (seatErr.message === 'event_seat_already_paid') return 'unseatable';
+    if (seatErr.message === 'event_seat_already_paid') return 'already_paid';
     console.error('attendee seat failed (code):', seatErr?.code ?? 'unknown');
     return 'refused';
   }
 
   // The buyer paid but the capacity trigger demoted them: they lost the last
-  // seat to a concurrent paid order the recheck couldn't see. Take the row back
-  // before the money goes, unless a place opened in between and the trigger has
-  // just given it to them.
+  // seat to a concurrent paid order the recheck couldn't see. Somebody who was
+  // on the waitlist stays on it, at the place they had (decisions § 3422).
+  // Anybody else never asked to queue, so the row is taken back. Either way a
+  // place that opened in between has been given to them by the trigger, and then
+  // neither write finds a waitlisted row.
   if (seated?.status === 'waitlisted') {
-    const { data: removed, error: removeErr } = await service
-      .from('event_attendees')
-      .delete()
+    const queued = before?.status === 'waitlisted';
+    const { data: removed, error: removeErr } = await (queued
+      ? service.from('event_attendees').update({ order_id: null })
+      : service.from('event_attendees').delete())
       .eq('order_id', order.id)
       .eq('status', 'waitlisted')
       .select('status');
@@ -412,7 +412,7 @@ async function writeSeat(
       console.error('demoted seat removal failed (code):', removeErr?.code ?? 'unknown');
       return Response.json({ ok: false, error: 'seat_failed' }, { status: 500 });
     }
-    if ((removed ?? []).length > 0) return 'unseatable';
+    if ((removed ?? []).length > 0) return 'full';
     const { data: held, error: heldErr } = await service
       .from('event_attendees')
       .select('status')
@@ -425,7 +425,34 @@ async function writeSeat(
     }
   }
 
+  await stampSeated(service, order.id);
   return Response.json({ ok: true, seated: true, order_id: order.id });
+}
+
+/// Take the order off a waitlisted row, so its refund cannot take the place
+/// with it (refunded.ts deletes the row an order paid for). Only a delivery that
+/// died between the demotion and its undoing leaves one.
+async function leaveInQueue(service: DbClient, orderId: string): Promise<boolean> {
+  const { error } = await service
+    .from('event_attendees')
+    .update({ order_id: null })
+    .eq('order_id', orderId)
+    .eq('status', 'waitlisted');
+  if (error) console.error('waitlist place keep failed (code):', error?.code ?? 'unknown', 'order:', orderId);
+  return !error;
+}
+
+/// Note that the order bought its seat. `payment_problems` lists a paid order
+/// with neither this nor a seat once Stripe has stopped retrying, so a buyer who
+/// later removes themselves from the event is not taken for one. A stamp that
+/// does not land costs at most one needless entry on that list.
+async function stampSeated(service: DbClient, orderId: string): Promise<void> {
+  const { error } = await service
+    .from('event_orders')
+    .update({ seated_at: new Date().toISOString() })
+    .eq('id', orderId)
+    .is('seated_at', null);
+  if (error) console.error('seated stamp failed (code):', error?.code ?? 'unknown', 'order:', orderId);
 }
 
 /// The post-CAS cancellation read (decisions § 1839). A read error answers
@@ -452,17 +479,22 @@ async function recheckOccurrenceCancelled(
   return data !== null;
 }
 
-interface UnseatedReason {
+interface Unseated {
+  /// Stored on the order: the buyer is told this one.
+  reason: UnseatedReason;
   log: string;
   body: Record<string, true>;
 }
 
-const CANCELLED: UnseatedReason = {
+const CANCELLED: Unseated = {
+  reason: 'called_off',
   log: 'CANCELLED OCCURRENCE',
   body: { occurrence_cancelled: true },
 };
 
-const UNSEATABLE: UnseatedReason = { log: 'OVERSOLD', body: { oversold: true } };
+const FULL: Unseated = { reason: 'full', log: 'OVERSOLD', body: { oversold: true } };
+
+const ALREADY_PAID: Unseated = { reason: 'already_paid', log: 'ALREADY PAID', body: { oversold: true } };
 
 /// Refund a paid order that gets no seat through the same `refundOrder` as
 /// `events-cancel`, over the SDK-free transport. A refund that fails is still a
@@ -473,22 +505,22 @@ const UNSEATABLE: UnseatedReason = { log: 'OVERSOLD', body: { oversold: true } }
 async function refundUnseated(
   service: DbClient,
   order: RefundableOrder,
-  refunds: CancelledOccurrenceRefunds,
-  reason: UnseatedReason,
+  refunds: RefundDeps,
+  reason: Unseated,
 ): Promise<Response> {
   const answer = (refund: string) =>
     Response.json({ ok: true, ...reason.body, refund, order_id: order.id });
   const unmarked = () => Response.json({ ok: false, error: 'order_update_failed' }, { status: 500 });
   const stripeSecretKey = refunds.stripeSecretKey;
   if (!stripeSecretKey) {
-    if (!await markRefundOwed(service, order.id)) return unmarked();
+    if (!await markRefundOwed(service, order.id, reason.reason)) return unmarked();
     console.error(
       `${reason.log}: paid order seats no slot and Stripe is unset; refund owed. order:`,
       order.id,
     );
     return answer('owed');
   }
-  const result = await refundOrder(refunds.transport(stripeSecretKey), service, order);
+  const result = await refundOrder(refunds.transport(stripeSecretKey), service, order, reason.reason);
   if (result.code === 'owed_mark_failed') return unmarked();
   if (result.outcome === 'failed') {
     console.error(

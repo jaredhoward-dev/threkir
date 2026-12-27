@@ -65,12 +65,14 @@ type StripesPaymentStatusIsKnown = AssertAssignable<StripesPaymentStatus, KnownP
 /// Exactly the Checkout Session fields this webhook reads, spelled with
 /// Stripe's own names and types. This is not an approximation of the SDK
 /// (decisions § 765 refused one of those for the whole 450-file surface):
-/// it is three fields, and the assertion under it is what makes the compiler
+/// it is five fields, and the assertion under it is what makes the compiler
 /// re-derive it from the SDK on every check.
 interface CheckoutSessionSource {
   metadata: Record<string, string> | null;
   payment_intent: string | { id: string } | null;
   payment_status: string;
+  amount_total: number | null;
+  currency: string | null;
 }
 type CheckoutSessionSourceIsStripes = AssertAssignable<
   Stripe.Checkout.Session,
@@ -200,6 +202,8 @@ export interface CheckoutSession {
   id: string | null;
   paymentIntentId: string | null;
   paymentStatus: KnownPaymentStatus | null;
+  amountCents: number | null;
+  currency: string | null;
   metadata: StripeMetadata;
 }
 
@@ -269,6 +273,8 @@ export function readCheckoutSession(object: Record<string, unknown>): CheckoutSe
     id: typeof object.id === 'string' ? object.id : null,
     paymentIntentId: referenceId(object.payment_intent),
     paymentStatus: PAYMENT_STATUSES.find((known) => known === status) ?? null,
+    amountCents: typeof object.amount_total === 'number' ? object.amount_total : null,
+    currency: typeof object.currency === 'string' ? object.currency : null,
     metadata: metadataOf(object.metadata),
   };
 }

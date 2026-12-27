@@ -9733,6 +9733,12 @@ abstract class AppLocalizations {
   /// **'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it'**
   String get profileNotifStravaRunRemoved;
 
+  /// Inbox line: a payment for an event is being refunded. The event page says why
+  ///
+  /// In en, this message translates to:
+  /// **'A payment you made for an event is going back to you.'**
+  String get profileNotifPaymentReturned;
+
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///
   /// In en, this message translates to:
@@ -32397,6 +32403,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This series was cancelled.'**
   String get eventSeriesWasCancelled;
+
+  /// The viewer's payment for this event date came back because it was full; {price} is a formatted amount
+  ///
+  /// In en, this message translates to:
+  /// **'The event was full when you paid, so your {price} goes back to you. It can take a few days to arrive.'**
+  String eventPaymentReturnedFull(String price);
+
+  /// The viewer's payment for this event date came back because the organiser called it off
+  ///
+  /// In en, this message translates to:
+  /// **'This event was called off, so your {price} goes back to you. It can take a few days to arrive.'**
+  String eventPaymentReturnedCalledOff(String price);
+
+  /// The viewer paid twice for the same event date and the second payment came back
+  ///
+  /// In en, this message translates to:
+  /// **'You had already paid for this event, so your second payment of {price} goes back to you. It can take a few days to arrive.'**
+  String eventPaymentReturnedAlreadyPaid(String price);
 
   /// A waitlist seat is held for the viewer until the given time
   ///

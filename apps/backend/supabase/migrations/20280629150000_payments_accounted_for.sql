@@ -1,0 +1,601 @@
+-- No payment is unknown to us, and a buyer is told why theirs came back
+-- (decisions § 3422). Follows 20280628100000 (§ 3406).
+--
+--   1. unmatched_payments. A second payment on one order, or one whose order or
+--      donation went with an erased account, has no ledger row. The webhook
+--      writes one here before it does anything else with it.
+--   2. event_orders.unseated_reason and seated_at. Why a payment bought no
+--      seat, and that one did.
+--   3. payment_problems(): every payment a person has to look at, from both
+--      ledgers and the table above. payment-problems-alert fails its run while
+--      the list is not empty, as every alert job does (§ 3114), and
+--      settle_payment_problem takes an entry off with a note.
+--   4. A host can erase their account. event_orders.host_user_id cascaded, so
+--      the erasure deleted the buyers' orders, which took the order off a paid
+--      seat, which enforce_paid_order_for_priced_event refuses: nobody who had
+--      sold a place at another person's club could be erased. It is now SET
+--      NULL, as events.host_user_id is, and the buyers keep order and seat.
+--   5. An order deleted while its money is owed back, or before its date has
+--      happened, leaves a row in unmatched_payments. That is what an erased
+--      club owner's events do to the people who paid for them.
+--   6. guard_paid_event_delete counts orders as fundraiser_took_money counts
+--      donations (§ 3407): a late payment can still make a given-up one `paid`.
+--   7. my_returned_payment(): what the event page tells the buyer, and one
+--      `payment_returned` notification when it happens.
+--
+-- ── Locks (docs/backend/migration_locks.md) ──
+-- Two nullable ADD COLUMNs on event_orders: catalogue only. The CHECK on
+-- unseated_reason scans event_orders once, a small table with no live payment in
+-- it; replacing its host foreign key scans it once more. notifications is a
+-- high-volume table, so its widened CHECK is NOT VALID
+-- here and validated alone in 20280629150100. The rest is new objects.
+
+set local lock_timeout = '5s';
+
+-- ─────────────── 1. payments no ledger describes ───────────────
+
+create table public.unmatched_payments (
+  id                       uuid primary key default gen_random_uuid(),
+  stripe_payment_intent_id text not null unique,
+  reason                   text not null
+    check (reason in ('second_payment', 'unknown_order', 'unknown_donation', 'record_deleted')),
+  state                    text not null
+    check (state in ('refund_due', 'needs_person', 'refunded', 'refund_failed')),
+  record_id               uuid,
+  amount_cents             integer check (amount_cents >= 0),
+  currency                 text check (length(currency) <= 10),
+  created_at               timestamptz not null default now(),
+  state_changed_at         timestamptz not null default now()
+);
+
+comment on table public.unmatched_payments is
+  'Stripe payments no event order or donation describes (decisions § 3422). '
+  'Written by stripe-events-webhook, and by the delete of an order or donation '
+  'whose money is still owed. Holds no user id: record_id is the '
+  'order or donation the payment named, which may be gone, so it has no FK.';
+
+alter table public.unmatched_payments enable row level security;
+revoke all on public.unmatched_payments from public, anon, authenticated;
+grant select, insert, update on public.unmatched_payments to service_role;
+
+create table public.payment_problem_settlements (
+  problem_id uuid not null,
+  reason     text not null check (length(reason) <= 40),
+  note       text not null check (length(btrim(note)) between 1 and 1000),
+  settled_at timestamptz not null default now(),
+  primary key (problem_id, reason)
+);
+
+comment on table public.payment_problem_settlements is
+  'Payment problems a person has dealt with, and how (decisions § 3422). Written '
+  'by settle_payment_problem only.';
+
+alter table public.payment_problem_settlements enable row level security;
+revoke all on public.payment_problem_settlements from public, anon, authenticated;
+grant select, insert, update on public.payment_problem_settlements to service_role;
+
+-- ─────────────── 2. what became of an order's payment ───────────────
+
+alter table public.event_orders
+  add column unseated_reason text
+    check (unseated_reason in ('full', 'called_off', 'already_paid')),
+  add column seated_at timestamptz;
+
+comment on column public.event_orders.unseated_reason is
+  'Why this order''s payment bought no seat and goes back. NULL for an order '
+  'that had its seat (decisions § 3422).';
+comment on column public.event_orders.seated_at is
+  'When the webhook wrote the seat. The seat row can be deleted by the buyer; '
+  'this stays (decisions § 3422).';
+
+-- ─────────────── 3. the list, its alert, and settling an entry ───────────────
+
+-- Three days is how long Stripe retries a delivery, and how long the hourly
+-- sweep gets before a refund counts as stuck. A bank debit can stay pending for
+-- up to 14 days and is not a problem until then.
+create function public.payment_problems()
+returns table (
+  problem_id uuid,
+  reason text,
+  stripe_payment_intent_id text,
+  stripe_checkout_session_id text,
+  amount_cents integer,
+  currency text,
+  since timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with found as (
+    select u.id,
+           case u.state
+             when 'needs_person' then 'origin_unknown'
+             when 'refund_failed' then 'refund_returned'
+             else 'refund_stuck'
+           end as reason,
+           u.stripe_payment_intent_id, null::text as session_id,
+           u.amount_cents, u.currency, u.state_changed_at as since
+      from public.unmatched_payments u
+     where u.state in ('needs_person', 'refund_failed')
+        or (u.state = 'refund_due' and u.created_at < now() - interval '3 days')
+    union all
+    select o.id,
+           case
+             when o.status = 'refund_failed' then 'refund_returned'
+             when o.status = 'pending' then 'no_outcome'
+             when o.refund_owed_at is not null or x.event_id is not null then 'refund_stuck'
+             else 'paid_without_seat'
+           end,
+           o.stripe_payment_intent_id, o.stripe_checkout_session_id,
+           o.amount_cents, o.currency,
+           case o.status
+             when 'pending' then o.created_at
+             when 'refund_failed' then coalesce(o.refunded_at, o.created_at)
+             else coalesce(o.refund_owed_at, x.cancelled_at, o.paid_at, o.created_at)
+           end
+      from public.event_orders o
+      left join public.event_exceptions x
+        on x.event_id = o.event_id and x.instance_start = o.instance_start
+     where o.status = 'refund_failed'
+        or (o.status = 'pending'
+            and o.stripe_checkout_session_id is not null
+            and o.created_at < now() - interval '14 days')
+        or (o.status in ('paid', 'partially_refunded')
+            and coalesce(o.refund_owed_at, x.cancelled_at) < now() - interval '3 days')
+        or (o.status in ('paid', 'partially_refunded')
+            and o.refund_owed_at is null
+            and x.event_id is null
+            and o.refund_initiated_at is null
+            and o.seated_at is null
+            and coalesce(o.paid_at, o.created_at) < now() - interval '3 days'
+            and not exists (
+              select 1 from public.event_attendees a
+               where a.order_id = o.id and a.status <> 'waitlisted'))
+    union all
+    select d.id,
+           case d.status when 'pending' then 'no_outcome' else 'refund_returned' end,
+           d.stripe_payment_intent_id, d.stripe_checkout_session_id,
+           d.amount_cents, d.currency,
+           case d.status when 'pending' then d.created_at else coalesce(d.refunded_at, d.created_at) end
+      from public.donations d
+     where d.status = 'refund_failed'
+        or (d.status = 'pending'
+            and d.stripe_checkout_session_id is not null
+            and d.created_at < now() - interval '14 days')
+  )
+  select f.id, f.reason, f.stripe_payment_intent_id, f.session_id, f.amount_cents, f.currency, f.since
+    from found f
+   where not exists (
+     select 1 from public.payment_problem_settlements s
+      where s.problem_id = f.id and s.reason = f.reason)
+   order by f.since
+$$;
+
+revoke execute on function public.payment_problems() from public, anon, authenticated;
+grant execute on function public.payment_problems() to service_role;
+
+comment on function public.payment_problems() is
+  'Every payment a person has to look at, oldest first (decisions § 3422): '
+  'origin_unknown, refund_stuck, refund_returned, paid_without_seat, no_outcome. '
+  'What to do for each is in club_events.md § Payments that need a person. '
+  'Service-role only.';
+
+create function public.payment_problems_summary()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with b as (
+    select p.reason, count(*) as n, min(p.since) as oldest
+      from public.payment_problems() p group by p.reason
+  )
+  select jsonb_build_object(
+    'alerting',      count(*) > 0,
+    'problem_count', coalesce(sum(b.n), 0),
+    'by_reason',     coalesce(jsonb_object_agg(b.reason, b.n), '{}'::jsonb),
+    'oldest_age_s',  coalesce(extract(epoch from now() - min(b.oldest))::bigint, 0),
+    'checked_at',    now()
+  )
+  from b;
+$$;
+
+revoke execute on function public.payment_problems_summary() from public, anon, authenticated;
+grant execute on function public.payment_problems_summary() to service_role;
+
+comment on function public.payment_problems_summary() is
+  'Counts of payment_problems() for the observability scraper: numbers and '
+  'reasons only. Route the scraper on alerting = true (decisions § 3422).';
+
+create function public.settle_payment_problem(p_problem_id uuid, p_reason text, p_note text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.payment_problems() p
+     where p.problem_id = p_problem_id and p.reason = p_reason
+  ) then
+    raise exception 'payment_problem_not_found' using errcode = 'P0002';
+  end if;
+  insert into public.payment_problem_settlements (problem_id, reason, note)
+  values (p_problem_id, p_reason, p_note);
+end;
+$$;
+
+revoke execute on function public.settle_payment_problem(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.settle_payment_problem(uuid, text, text) to service_role;
+
+comment on function public.settle_payment_problem(uuid, text, text) is
+  'Take one entry off payment_problems() with a note of what was done. The same '
+  'payment is listed again if a different problem follows (decisions § 3422).';
+
+select cron.schedule(
+  'payment-problems-alert',
+  '41 * * * *',
+  $$select private.raise_when_alerting('payment-problems-alert', s, (s ->> 'alerting')::boolean) from public.payment_problems_summary() s$$
+);
+
+-- What events-refund-sweep refunds besides event_orders_owed_refund.
+create function public.unmatched_refunds_due(p_limit integer)
+returns table (record_id uuid, stripe_payment_intent_id text)
+language sql
+volatile
+security definer
+set search_path = ''
+as $$
+  select coalesce(u.record_id, u.id), u.stripe_payment_intent_id
+    from public.unmatched_payments u
+   where u.state = 'refund_due'
+   order by random()
+   limit greatest(least(coalesce(p_limit, 0), 100), 0)
+$$;
+
+revoke execute on function public.unmatched_refunds_due(integer) from public, anon, authenticated;
+grant execute on function public.unmatched_refunds_due(integer) to service_role;
+
+comment on function public.unmatched_refunds_due(integer) is
+  'Payments with no order row that are still to be refunded, for '
+  'events-refund-sweep (decisions § 3422). Service-role only.';
+
+-- Body from 20270726000001 plus the unmatched payments.
+create or replace function public.invoke_event_refund_sweep()
+returns bigint
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_url text;
+  v_secret text;
+begin
+  select decrypted_secret into v_url
+  from vault.decrypted_secrets where name = 'event_refund_sweep_url';
+  select decrypted_secret into v_secret
+  from vault.decrypted_secrets where name = 'cron_secret';
+  if v_url is null or v_secret is null then
+    return null;
+  end if;
+
+  perform 1 from public.event_orders_owed_refund(1);
+  if not found then
+    perform 1 from public.unmatched_refunds_due(1);
+    if not found then
+      return null;
+    end if;
+  end if;
+
+  return net.http_post(
+    url := v_url,
+    body := '{}'::jsonb,
+    headers := jsonb_build_object(
+      'Authorization', 'Bearer ' || v_secret,
+      'Content-Type', 'application/json'
+    ),
+    timeout_milliseconds := 150000
+  );
+end;
+$$;
+
+-- ─────────────── 4. erasing an account ───────────────
+
+alter table public.event_orders alter column host_user_id drop not null;
+alter table public.event_orders drop constraint event_orders_host_user_id_fkey;
+alter table public.event_orders
+  add constraint event_orders_host_user_id_fkey
+  foreign key (host_user_id) references auth.users (id) on delete set null not valid;
+alter table public.event_orders validate constraint event_orders_host_user_id_fkey;
+
+comment on column public.event_orders.host_user_id is
+  'Who the ticket was sold for. NULL once that account is erased: the order is '
+  'the buyer''s record too (decisions § 3422).';
+
+-- Body from 20280628100000 plus the erasure of the host, whose foreign key takes
+-- the id off in GoTrue's own session.
+create or replace function public.lock_event_order_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text := coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'),
+    ''
+  );
+begin
+  if v_role = 'service_role'
+     or (v_role = '' and session_user in ('postgres', 'supabase_admin')) then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE'
+     and coalesce(current_setting('threkir.event_reschedule', true), '') = old.event_id::text
+     and to_jsonb(new) - 'instance_start' = to_jsonb(old) - 'instance_start' then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' and old.host_user_id is not null and new.host_user_id is null
+     and to_jsonb(new) - 'host_user_id' = to_jsonb(old) - 'host_user_id'
+     and not exists (select 1 from auth.users u where u.id = old.host_user_id) then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    raise exception 'event_orders is service-role-only (webhook is the sole writer)'
+      using errcode = '42501';
+  end if;
+
+  if old.status is distinct from new.status then
+    raise exception 'event_orders.status is read-only for non-service-role callers'
+      using errcode = '42501';
+  end if;
+
+  if to_jsonb(new) is distinct from to_jsonb(old) then
+    raise exception 'event_orders is service-role-only'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+-- An order goes only with its event or its buyer. Money already owed back stays
+-- owed either way. A place on a date that has not happened is owed back when the
+-- event is what went; a buyer who erases their own account is not refunded by
+-- that, as leaving the event is not.
+create function private.keep_owed_payment()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_buyer_stays boolean;
+begin
+  if old.stripe_payment_intent_id is null then
+    return old;
+  end if;
+  if tg_table_name = 'donations' then
+    if old.status = 'refund_failed' then
+      insert into public.unmatched_payments
+        (stripe_payment_intent_id, reason, state, record_id, amount_cents, currency)
+      values (old.stripe_payment_intent_id, 'record_deleted', 'refund_failed', old.id, old.amount_cents, old.currency)
+      on conflict (stripe_payment_intent_id) do nothing;
+    end if;
+    return old;
+  end if;
+
+  v_buyer_stays := exists (select 1 from auth.users u where u.id = old.buyer_user_id);
+  if old.status = 'refund_failed'
+     or (old.status in ('paid', 'partially_refunded')
+         and (old.refund_owed_at is not null
+              or old.refund_initiated_at is not null
+              or (v_buyer_stays and old.instance_start > now()))) then
+    insert into public.unmatched_payments
+      (stripe_payment_intent_id, reason, state, record_id, amount_cents, currency)
+    values (old.stripe_payment_intent_id, 'record_deleted',
+            case when old.status = 'refund_failed' then 'refund_failed' else 'refund_due' end,
+            old.id, old.amount_cents, old.currency)
+    on conflict (stripe_payment_intent_id) do nothing;
+    if found and v_buyer_stays and old.status <> 'refund_failed'
+       and old.unseated_reason is null then
+      insert into public.notifications (user_id, kind) values (old.buyer_user_id, 'payment_returned');
+    end if;
+  end if;
+  return old;
+end;
+$$;
+
+revoke execute on function private.keep_owed_payment() from public, anon, authenticated, service_role;
+
+create trigger event_orders_keep_owed_payment
+  before delete on public.event_orders
+  for each row execute function private.keep_owed_payment();
+
+create trigger donations_keep_owed_payment
+  before delete on public.donations
+  for each row execute function private.keep_owed_payment();
+
+-- Body from 20280628110000 with the orders counted as the donations are.
+create or replace function public.guard_paid_event_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text := coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'),
+    ''
+  );
+begin
+  if v_role = 'service_role'
+     or (v_role = '' and session_user in ('postgres', 'supabase_admin', 'supabase_auth_admin')) then
+    return old;
+  end if;
+
+  perform 1 from fundraisers f where f.event_id = old.id for update;
+  if exists (
+    select 1 from event_orders o
+    where o.event_id = old.id
+      and (o.created_at > now() - interval '30 days'
+           or (o.status not in ('failed', 'canceled')
+               and (o.status <> 'pending' or o.stripe_checkout_session_id is not null)))
+  ) or exists (
+    select 1 from fundraisers f
+    where f.event_id = old.id
+      and private.fundraiser_took_money(f.id)
+  ) then
+    raise exception 'paid_event_has_orders'
+      using errcode = 'P0001',
+            hint = 'An event that has taken payments keeps its records. Cancel it '
+                   'through the events-cancel function instead, which refunds '
+                   'its registrants.';
+  end if;
+  return old;
+end;
+$$;
+
+-- ─────────────── 5. telling the buyer ───────────────
+
+-- The buyer's latest payment for this date that bought no place, or whose date
+-- was called off. Nothing once they hold a place for the date, except a payment
+-- they made on top of it. A refund the bank sent back has its own message.
+create function public.my_returned_payment(p_event_id uuid, p_instance_start timestamptz)
+returns table (reason text, amount_cents integer, currency text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with mine as (
+    select o.*,
+           o.status in ('paid', 'partially_refunded')
+             and o.refund_owed_at is null and o.refund_initiated_at is null as live
+      from public.event_orders o
+     where o.buyer_user_id = (select auth.uid())
+       and o.event_id = p_event_id
+       and o.instance_start = p_instance_start
+  ),
+  returned as (
+    select coalesce(m.unseated_reason, 'called_off') as reason,
+           m.amount_cents, m.currency, m.refund_owed_at as at
+      from mine m
+     where m.refund_owed_at is not null
+       and m.status in ('paid', 'partially_refunded', 'refunded')
+       and (m.unseated_reason is not null
+            -- Refunded by the host's cancel, not by the buyer's own before it.
+            -- The function's clock and the database's can differ by a little.
+            or exists (
+              select 1 from public.event_exceptions x
+               where x.event_id = m.event_id
+                 and x.instance_start = m.instance_start
+                 and m.refund_owed_at >= x.cancelled_at - interval '1 minute'))
+    union all
+    select 'already_paid', u.amount_cents, u.currency, u.created_at
+      from public.unmatched_payments u
+      join mine m on m.id = u.record_id
+     where u.reason = 'second_payment'
+       and u.state in ('refund_due', 'refunded')
+       and u.amount_cents is not null and u.currency is not null
+  )
+  select r.reason, r.amount_cents, r.currency
+    from returned r
+   where r.reason = 'already_paid' or not exists (select 1 from mine m where m.live)
+   order by r.at desc
+   limit 1
+$$;
+
+revoke execute on function public.my_returned_payment(uuid, timestamptz) from public, anon;
+grant execute on function public.my_returned_payment(uuid, timestamptz) to authenticated, service_role;
+
+comment on function public.my_returned_payment(uuid, timestamptz) is
+  'Why the caller''s own payment for this date is going back, and how much: '
+  'full, called_off or already_paid. At most one row (decisions § 3422).';
+
+alter table public.notifications drop constraint notifications_kind_check;
+alter table public.notifications
+  add constraint notifications_kind_check
+  check (
+    kind in (
+      'kudos', 'comment', 'comment_reply', 'follow',
+      'event_rsvp', 'event_cancel', 'plan_update', 'message',
+      'club_post', 'run_completed', 'event_reminder', 'plan_assigned',
+      'achievement', 'challenge_complete', 'content_hidden',
+      'data_export_ready', 'refund_failed', 'event_waitlist_slot',
+      'follow_request',
+      'reaction', 'comment_like', 'mention',
+      'workout_reminder',
+      'plan_ai_edit',
+      'personal_record',
+      'club_join_request', 'club_join_approved', 'event_updated',
+      'plan_change_request', 'plan_change_decision',
+      'club_verification',
+      'race_starting_soon', 'race_start_moved',
+      'course_alert',
+      'organiser_dispute',
+      'park_course_report',
+      'group_invite',
+      'park_course_month_closed',
+      'effort_off_board', 'effort_back_on_board',
+      'data_export_failed',
+      'policy_notice',
+      'data_export_expired',
+      'strava_run_removed',
+      'payment_returned'
+    )
+  )
+  not valid;
+
+-- A called-off date already has its message: event_cancel with refunded = true,
+-- from notify_event_cancel or notify_event_cancel_late_payer.
+create function public.notify_payment_returned_order()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.notifications (user_id, kind, event_id, event_instance_start)
+  values (new.buyer_user_id, 'payment_returned', new.event_id, new.instance_start);
+  return null;
+end;
+$$;
+
+create trigger notify_payment_returned_order
+  after update of unseated_reason on public.event_orders
+  for each row
+  when (old.unseated_reason is null and new.unseated_reason in ('full', 'already_paid'))
+  execute function public.notify_payment_returned_order();
+
+-- Only a second payment we return names an order that still has a buyer.
+create function public.notify_payment_returned_unmatched()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.notifications (user_id, kind, event_id, event_instance_start)
+  select o.buyer_user_id, 'payment_returned', o.event_id, o.instance_start
+    from public.event_orders o
+   where o.id = new.record_id;
+  return null;
+end;
+$$;
+
+create trigger notify_payment_returned_unmatched
+  after insert on public.unmatched_payments
+  for each row
+  when (new.reason = 'second_payment' and new.state = 'refund_due')
+  execute function public.notify_payment_returned_unmatched();
+
+revoke execute on function public.notify_payment_returned_order() from public, anon, authenticated;
+revoke execute on function public.notify_payment_returned_unmatched() from public, anon, authenticated;

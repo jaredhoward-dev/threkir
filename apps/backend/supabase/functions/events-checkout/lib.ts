@@ -201,6 +201,8 @@ export type CheckoutSessionMetadata = {
   instance_start: string;
   buyer_user_id: string;
   order_id: string;
+  /// Which deployment took the payment (_shared/stripe_environment.ts).
+  env: string;
 };
 
 export interface BuildCheckoutSessionArgs {

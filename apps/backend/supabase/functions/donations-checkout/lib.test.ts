@@ -164,13 +164,13 @@ Deno.test('buildDonationSessionParams — destination charge with owner account 
     ownerAccountId: 'acct_owner_123',
     successUrl: 'https://app.example/fundraisers/f1?donated=1',
     cancelUrl: 'https://app.example/fundraisers/f1?donated=0',
-    metadata: { kind: 'donation', donation_id: 'd1', fundraiser_id: 'f1' },
+    metadata: { kind: 'donation', donation_id: 'd1', fundraiser_id: 'f1', env: 'p.supabase.co' },
   });
   assertStrictEquals(params.mode, 'payment');
   assertStrictEquals(params.line_items[0].price_data.unit_amount, 2500);
   assertStrictEquals(params.payment_intent_data.transfer_data.destination, 'acct_owner_123');
   assertStrictEquals(params.payment_intent_data.application_fee_amount, 0);
-  assertEquals(params.metadata, { kind: 'donation', donation_id: 'd1', fundraiser_id: 'f1' });
+  assertEquals(params.metadata, { kind: 'donation', donation_id: 'd1', fundraiser_id: 'f1', env: 'p.supabase.co' });
   // No reservation TTL on a donation (unlike a seat).
   assertStrictEquals('expires_at' in params, false);
 });

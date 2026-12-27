@@ -23,10 +23,11 @@ select throws_ok($$ select private.raise_when_alerting('probe',
 select is(
   (select count(*)::int from cron.job
     where jobname in ('jobs-stuck-alert', 'jobs-failed-alert', 'jobs-backlog-alert',
-                      'export-retention-overrun-alert', 'mcp-tool-failures-alert')
+                      'export-retention-overrun-alert', 'mcp-tool-failures-alert',
+                      'payment-problems-alert')
       and command like 'select private.raise_when_alerting(''' || jobname || ''', s, %'),
-  5,
-  'all five alert jobs run through the helper, under their own name');
+  6,
+  'all six alert jobs run through the helper, under their own name');
 select ok(
   not has_function_privilege('authenticated', 'private.raise_when_alerting(text, jsonb, boolean)', 'execute')
   and not has_function_privilege('anon', 'private.raise_when_alerting(text, jsonb, boolean)', 'execute'),
