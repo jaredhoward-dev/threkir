@@ -170,9 +170,10 @@ class ForeignRowCleanup {
 
   /// Find out what the routes only presumed sent are, and never delete one: this
   /// phone may hold the only copy. One the server has under the owner the copy
-  /// names was sent. One this account saved here, and the server does not have
-  /// like that, was not, or it would name them, so it is queued. Of any other
-  /// nothing is known: it stays, and throwing leaves the question for the next
+  /// names was sent. One built here and held for this account, which the server
+  /// does not have like that, was not, or it would name them, so it is queued. A
+  /// copy that came from the server is not: it can be another person's, pulled
+  /// after they saved it on this phone. Of any other nothing is known: it stays, and throwing leaves the question for the next
   /// launch.
   Future<void> _settlePresumed(
     ApiClient api,
@@ -186,8 +187,8 @@ class ForeignRowCleanup {
         routes.presumedForeignIds.intersection({...owned, ...saved}));
     final sent = <String>{};
     final unsent = <String>{};
-    for (final MapEntry(key: id, value: named)
-        in routes.presumedForeignOwners.entries) {
+    for (final route in routes.presumedForeign) {
+      final id = route.id;
       final String? holder;
       try {
         final found = await api.fetchRouteById(id).timeout(kBackendLoadTimeout);
@@ -200,10 +201,11 @@ class ForeignRowCleanup {
         continue;
       }
       _requireSameSession(api, userId);
-      if (holder != null && holder == named) {
+      if (holder != null && holder == route.userId) {
         sent.add(id);
       } else if (routes.savedHere(id) &&
           routes.ownerTag(id) == userId &&
+          !LocalRouteStore.isServerCopy(route) &&
           !routes.isOfflinePinned(id)) {
         unsent.add(id);
       }

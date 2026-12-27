@@ -163,14 +163,15 @@ class LocalRouteStore extends ChangeNotifier {
 
   /// The routes held for the signed-in account that name another owner and are
   /// only presumed sent. `ForeignRowCleanup` settles them.
-  Set<String> get presumedForeignIds => presumedForeignOwners.keys.toSet();
-
-  /// The same, with the owner each one names. [routes] does not list them.
-  Map<String, String> get presumedForeignOwners => {
-        for (final r in _routes)
-          if (_visibleToActiveOwner(r.id) && _presumedForeign(r))
-            r.id: r.userId,
+  Set<String> get presumedForeignIds => {
+        for (final r in presumedForeign) r.id,
       };
+
+  /// The same as routes. [routes] does not list all of them.
+  List<Route> get presumedForeign => [
+        for (final r in _routes)
+          if (_visibleToActiveOwner(r.id) && _presumedForeign(r)) r,
+      ];
 
   /// Not the runner's as far as can be told, so neither shown nor sent as
   /// theirs until that is settled.

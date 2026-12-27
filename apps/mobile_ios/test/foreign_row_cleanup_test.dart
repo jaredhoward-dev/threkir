@@ -92,10 +92,11 @@ Run _run(String id) => Run(
       source: RunSource.app,
     );
 
-Route _route(String id, {String userId = _me}) => Route(
+Route _route(String id, {String userId = _me, DateTime? createdAt}) => Route(
       id: id,
       userId: userId,
       name: 'Loop $id',
+      createdAt: createdAt,
       waypoints: const [
         Waypoint(lat: 47.37, lng: 8.54),
         Waypoint(lat: 47.371, lng: 8.541),
@@ -325,6 +326,21 @@ void main() {
         expect(await cleanup().runOnce(api), isTrue);
         expect(routes.unsyncedRoutes, isEmpty);
         expect(shown(), contains('theirs'));
+      });
+
+      test('one they saved here and this account pulled is not sent once it is '
+          'gone from the server', () async {
+        api.session = _clubMate;
+        await routes.save(_route('theirs', userId: _clubMate));
+        await routes.markRouteSynced('theirs');
+        api.session = _me;
+        await routes.saveBatch([
+          _route('theirs', userId: _clubMate, createdAt: DateTime.utc(2026)),
+        ]);
+        await presumeAll();
+        expect(routes.presumedForeignIds, {'theirs'});
+        expect(await cleanup().runOnce(api), isFalse);
+        expect(routes.unsyncedRoutes, isEmpty);
       });
 
       test('one whose id the server has under a third person stays', () async {
