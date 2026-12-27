@@ -61,12 +61,12 @@ class _RsvpFailSocial extends SocialService {
   /// What the RSVP write throws; a generic failure by default.
   final Object? failure;
 
-  /// The screen gates on the viewer id, so a fake must declare who is
-  /// looking rather than falling through to a real Supabase read.
   @override
   Future<FundraiserView?> fetchFundraiserForEvent(String eventId) async =>
       null;
 
+  /// The screen gates on the viewer id, so a fake must declare who is
+  /// looking rather than falling through to a real Supabase read.
   @override
   String? get currentUserId => 'u-viewer';
   @override
@@ -129,12 +129,12 @@ class _RsvpFailSocial extends SocialService {
 /// Configurable fake that drives the happy paths: a club (role configurable),
 /// an athletic event, a canned attendee list, and a recording RSVP write.
 class _EventSocial extends SocialService {
-  /// The screen gates on the viewer id, so a fake must declare who is
-  /// looking rather than falling through to a real Supabase read.
   @override
   Future<FundraiserView?> fetchFundraiserForEvent(String eventId) async =>
       null;
 
+  /// The screen gates on the viewer id, so a fake must declare who is
+  /// looking rather than falling through to a real Supabase read.
   @override
   String? get currentUserId => 'u-viewer';
 
