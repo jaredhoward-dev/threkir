@@ -71,7 +71,7 @@ select is(pg_temp.problem(pg_temp.ord(2)), null, 'a refund owed since yesterday 
 update event_orders set refund_owed_at = now() - interval '4 days' where id = pg_temp.ord(2);
 select is(pg_temp.problem(pg_temp.ord(2)), 'refund_stuck', 'after three days of sweeps it is a person''s');
 
-insert into unmatched_payments (id, stripe_payment_intent_id, reason, state, subject_id, amount_cents, currency) values
+insert into unmatched_payments (id, stripe_payment_intent_id, reason, state, record_id, amount_cents, currency) values
   (pg_temp.ord(90), 'pi_mt_90', 'unknown_order', 'needs_person', pg_temp.ord(99), 2000, 'usd'),
   (pg_temp.ord(91), 'pi_mt_91', 'unknown_donation', 'refund_due', pg_temp.ord(98), 5000, 'usd');
 select is(pg_temp.problem(pg_temp.ord(90)), 'origin_unknown', 'a payment nothing marks needs a person at once');
@@ -112,7 +112,7 @@ select is(
 select is(pg_temp.notices(4), 1, 'the buyer whose payment came back is told');
 update event_orders set refund_owed_at = now(), unseated_reason = 'full' where id = pg_temp.ord(2);
 select is(pg_temp.notices(4), 1, 'once, whatever a retry writes');
-insert into unmatched_payments (stripe_payment_intent_id, reason, state, subject_id, amount_cents, currency)
+insert into unmatched_payments (stripe_payment_intent_id, reason, state, record_id, amount_cents, currency)
 values ('pi_mt_92', 'second_payment', 'refund_due', pg_temp.ord(1), 2000, 'usd');
 select is(pg_temp.notices(3), 1, 'so is one who paid twice for one order');
 

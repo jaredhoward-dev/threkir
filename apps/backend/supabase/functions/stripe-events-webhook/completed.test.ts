@@ -536,7 +536,7 @@ Deno.test('a second payment on one order goes straight back, under a key of its 
     const t = recordingTransport();
     const { status, body, calls } = await run(script, t.deps('sk_test_x'));
     assertEquals(status, 200);
-    assertEquals(body, { ok: true, second_payment: true, refund: 'initiated', subject_id: 'order-1' });
+    assertEquals(body, { ok: true, second_payment: true, refund: 'initiated', record_id: 'order-1' });
     assertEquals(t.refunds, [{
       params: buildRefundParams('pi_live'),
       key: unrecordedPaymentRefundKey('order-1', 'pi_live'),
@@ -560,7 +560,7 @@ Deno.test('a payment for an order that is gone is refunded, not kept', async () 
   const t = recordingTransport();
   const { status, body, calls } = await run(gone, t.deps('sk_test_x'));
   assertEquals(status, 200);
-  assertEquals(body, { ok: true, unknown_order: true, refund: 'initiated', subject_id: 'order-1' });
+  assertEquals(body, { ok: true, unknown_order: true, refund: 'initiated', record_id: 'order-1' });
   assertEquals(t.refunds.map((r) => r.key), [unrecordedPaymentRefundKey('order-1', 'pi_live')]);
   assertEquals(tables(calls), ['event_orders:select', 'unmatched_payments:upsert', 'unmatched_payments:update']);
   assertEquals(payload(calls[1]).state, 'refund_due', 'listed before the refund is tried');

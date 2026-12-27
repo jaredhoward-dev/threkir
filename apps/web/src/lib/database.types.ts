@@ -7587,10 +7587,10 @@ export type Database = {
           currency: string | null
           id: string
           reason: string
+          record_id: string | null
           state: string
           state_changed_at: string
           stripe_payment_intent_id: string
-          subject_id: string | null
         }
         Insert: {
           amount_cents?: number | null
@@ -7598,10 +7598,10 @@ export type Database = {
           currency?: string | null
           id?: string
           reason: string
+          record_id?: string | null
           state: string
           state_changed_at?: string
           stripe_payment_intent_id: string
-          subject_id?: string | null
         }
         Update: {
           amount_cents?: number | null
@@ -7609,10 +7609,10 @@ export type Database = {
           currency?: string | null
           id?: string
           reason?: string
+          record_id?: string | null
           state?: string
           state_changed_at?: string
           stripe_payment_intent_id?: string
-          subject_id?: string | null
         }
         Relationships: []
       }
@@ -12481,8 +12481,8 @@ export type Database = {
       unmatched_refunds_due: {
         Args: { p_limit: number }
         Returns: {
+          record_id: string
           stripe_payment_intent_id: string
-          subject_id: string
         }[]
       }
       unsend_direct_message: {

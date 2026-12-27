@@ -86,7 +86,7 @@ export function makeRefundSweepHandler(
     // used for them.
     results.push(...await refundOwedOrders(
       (unmatched ?? []).map((u) => ({
-        id: u.subject_id,
+        id: u.record_id,
         status: 'paid',
         stripe_payment_intent_id: u.stripe_payment_intent_id,
       })),

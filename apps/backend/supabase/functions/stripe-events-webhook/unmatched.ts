@@ -52,7 +52,7 @@ export async function returnUnmatchedPayment(
     stripe_payment_intent_id: paymentIntent,
     reason,
     state: ours ? 'refund_due' : 'needs_person',
-    subject_id: isValidUuid(subject) ? subject : null,
+    record_id: isValidUuid(subject) ? subject : null,
     amount_cents: session.amountCents,
     currency: session.currency,
   }, { onConflict: 'stripe_payment_intent_id', ignoreDuplicates: true });
@@ -61,7 +61,7 @@ export async function returnUnmatchedPayment(
     return Response.json({ ok: false, error: 'unmatched_record_failed' }, { status: 500 });
   }
   if (!ours) {
-    return Response.json({ ok: true, [reason]: true, refund: 'needs_person', subject_id: subject });
+    return Response.json({ ok: true, [reason]: true, refund: 'needs_person', record_id: subject });
   }
 
   const result = deps.stripeSecretKey
@@ -71,7 +71,7 @@ export async function returnUnmatchedPayment(
     return Response.json({ ok: false, error: `${reason}_refund_failed` }, { status: 500 });
   }
   await markUnmatchedRefunded(service, paymentIntent);
-  return Response.json({ ok: true, [reason]: true, refund: result.outcome, subject_id: subject });
+  return Response.json({ ok: true, [reason]: true, refund: result.outcome, record_id: subject });
 }
 
 /// Stripe has taken the refund. A write that fails leaves a returned payment on

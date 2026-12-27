@@ -41,9 +41,9 @@ create table public.unmatched_payments (
     check (reason in ('second_payment', 'unknown_order', 'unknown_donation', 'record_deleted')),
   state                    text not null
     check (state in ('refund_due', 'needs_person', 'refunded', 'refund_failed')),
-  subject_id               uuid,
+  record_id               uuid,
   amount_cents             integer check (amount_cents >= 0),
-  currency                 text,
+  currency                 text check (length(currency) <= 10),
   created_at               timestamptz not null default now(),
   state_changed_at         timestamptz not null default now()
 );
@@ -51,7 +51,7 @@ create table public.unmatched_payments (
 comment on table public.unmatched_payments is
   'Stripe payments no event order or donation describes (decisions § 3422). '
   'Written by stripe-events-webhook, and by the delete of an order or donation '
-  'whose money is still owed. Holds no user id: subject_id is the '
+  'whose money is still owed. Holds no user id: record_id is the '
   'order or donation the payment named, which may be gone, so it has no FK.';
 
 alter table public.unmatched_payments enable row level security;
@@ -60,7 +60,7 @@ grant select, insert, update on public.unmatched_payments to service_role;
 
 create table public.payment_problem_settlements (
   problem_id uuid not null,
-  reason     text not null,
+  reason     text not null check (length(reason) <= 40),
   note       text not null check (length(btrim(note)) between 1 and 1000),
   settled_at timestamptz not null default now(),
   primary key (problem_id, reason)
@@ -243,13 +243,13 @@ select cron.schedule(
 
 -- What events-refund-sweep refunds besides event_orders_owed_refund.
 create function public.unmatched_refunds_due(p_limit integer)
-returns table (subject_id uuid, stripe_payment_intent_id text)
+returns table (record_id uuid, stripe_payment_intent_id text)
 language sql
 volatile
 security definer
 set search_path = ''
 as $$
-  select coalesce(u.subject_id, u.id), u.stripe_payment_intent_id
+  select coalesce(u.record_id, u.id), u.stripe_payment_intent_id
     from public.unmatched_payments u
    where u.state = 'refund_due'
    order by random()
@@ -384,7 +384,7 @@ begin
   if tg_table_name = 'donations' then
     if old.status = 'refund_failed' then
       insert into public.unmatched_payments
-        (stripe_payment_intent_id, reason, state, subject_id, amount_cents, currency)
+        (stripe_payment_intent_id, reason, state, record_id, amount_cents, currency)
       values (old.stripe_payment_intent_id, 'record_deleted', 'refund_failed', old.id, old.amount_cents, old.currency)
       on conflict (stripe_payment_intent_id) do nothing;
     end if;
@@ -398,7 +398,7 @@ begin
               or old.refund_initiated_at is not null
               or (v_buyer_stays and old.instance_start > now()))) then
     insert into public.unmatched_payments
-      (stripe_payment_intent_id, reason, state, subject_id, amount_cents, currency)
+      (stripe_payment_intent_id, reason, state, record_id, amount_cents, currency)
     values (old.stripe_payment_intent_id, 'record_deleted',
             case when old.status = 'refund_failed' then 'refund_failed' else 'refund_due' end,
             old.id, old.amount_cents, old.currency)
@@ -501,7 +501,7 @@ as $$
     union all
     select 'already_paid', u.amount_cents, u.currency, u.created_at
       from public.unmatched_payments u
-      join mine m on m.id = u.subject_id
+      join mine m on m.id = u.record_id
      where u.reason = 'second_payment'
        and u.state in ('refund_due', 'refunded')
        and u.amount_cents is not null and u.currency is not null
@@ -586,7 +586,7 @@ begin
   insert into public.notifications (user_id, kind, event_id, event_instance_start)
   select o.buyer_user_id, 'payment_returned', o.event_id, o.instance_start
     from public.event_orders o
-   where o.id = new.subject_id;
+   where o.id = new.record_id;
   return null;
 end;
 $$;

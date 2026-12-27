@@ -75,10 +75,10 @@ Deno.test('a donation whose page is gone goes back to the donor', async () => {
   const db = ledger();
   const { keys, refunds } = deps();
   const res = await complete(db.client, refunds, HERE);
-  assertEquals(await res.json(), { ok: true, unknown_donation: true, refund: 'initiated', subject_id: DONATION });
+  assertEquals(await res.json(), { ok: true, unknown_donation: true, refund: 'initiated', record_id: DONATION });
   assertEquals(keys, [unrecordedPaymentRefundKey(DONATION, 'pi_1')]);
   const [row] = db.rows;
-  assertEquals([row.reason, row.state, row.subject_id, row.amount_cents], ['unknown_donation', 'refunded', DONATION, 5000]);
+  assertEquals([row.reason, row.state, row.record_id, row.amount_cents], ['unknown_donation', 'refunded', DONATION, 5000]);
 });
 
 Deno.test('another deployment\'s donation is left alone, an unmarked one is listed', async () => {

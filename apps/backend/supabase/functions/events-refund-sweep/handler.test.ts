@@ -229,8 +229,8 @@ Deno.test('a payment with no order is refunded under the key the webhook used, a
       event_orders_owed_refund: NONE,
       unmatched_refunds_due: {
         data: [
-          { subject_id: 'gone-1', stripe_payment_intent_id: 'pi_1' },
-          { subject_id: 'gone-2', stripe_payment_intent_id: 'pi_2' },
+          { record_id: 'gone-1', stripe_payment_intent_id: 'pi_1' },
+          { record_id: 'gone-2', stripe_payment_intent_id: 'pi_2' },
         ],
         error: null,
       },
