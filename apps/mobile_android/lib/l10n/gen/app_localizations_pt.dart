@@ -846,6 +846,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnGymUnusableId(int index) {
+    return 'O treino de ginásio n.º $index da cópia de segurança não tem um ID que esta app possa usar e foi ignorado.';
+  }
+
+  @override
+  String importRestoreWarnFoodUnusableId(int index) {
+    return 'O registo alimentar n.º $index da cópia de segurança não tem um ID que esta app possa usar e foi ignorado.';
+  }
+
+  @override
   String importRestoreWarnGym(String error) {
     return 'Os treinos de ginásio não foram restaurados: $error';
   }
@@ -30002,6 +30012,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String importRestoreWarnRoute(String id, String error) {
     return 'A rota $id não foi restaurada: $error';
+  }
+
+  @override
+  String importRestoreWarnGymUnusableId(int index) {
+    return 'O treino de academia nº $index do backup não tem um ID que este app possa usar e foi ignorado.';
+  }
+
+  @override
+  String importRestoreWarnFoodUnusableId(int index) {
+    return 'O registro alimentar nº $index do backup não tem um ID que este app possa usar e foi ignorado.';
   }
 
   @override

@@ -311,9 +311,12 @@ segments are not folded: `Tracks/…` or `x/../tracks/…` is not the member, an
 the run restores without that file. Web reads names as written, so it does not
 find a `\`-named member yet (followups). A backup zipped inside one folder
 (`my-backup/manifest.json`) is refused as having no manifest on web and phone
-alike (also in followups). The phone skips a run or route whose id holds `/` or
-`\`, with a warning that the app can't use its id, because the id becomes a
-file name there ([decisions § 3267](../architecture/decisions.md), § 3417).
+alike (also in followups). The phone skips a run, route, gym
+workout or food entry whose id holds `/` or `\`, or is `.` or `..`, with a
+warning that the app can't use its id, because the id becomes a file name there
+([decisions § 3267](../architecture/decisions.md), § 3417). Its stores refuse
+such an id themselves too, whoever hands it to them, along with one that is the
+name of a file the store keeps for itself (`row_file.dart`, § 3421).
 
 ## `routes.json`, `goals.json`, `profile.json`
 
@@ -458,7 +461,8 @@ whole bag (decisions § 2542).
   (web and phone; decisions § 3417). An id becomes part of a file name, so one
   with a `/` or `\` in it gets its own warning, apart from a row that has no id
   at all. In another account's backup such a row used to be saved
-  under an id made from it.
+  under an id made from it. The phone does the same for a gym workout or food
+  entry, with one warning for an id that is missing or can't be used (§ 3421).
 - **A column this build's schema has no home for is dropped, not sent.** (web
   only so far — see the followup for the Dart half.) PostgREST refuses a
   payload naming a column the table does not have for the whole row, so an

@@ -995,6 +995,18 @@ abstract class AppLocalizations {
   /// **'Route {id} wasn\'t restored: {error}'**
   String importRestoreWarnRoute(String id, String error);
 
+  /// Backup-restore warning: a gym workout row's id is missing or not one the app can store. index is 1-based
+  ///
+  /// In en, this message translates to:
+  /// **'Gym workout #{index} in the backup has no ID this app can use and was skipped.'**
+  String importRestoreWarnGymUnusableId(int index);
+
+  /// Backup-restore warning: a food log row's id is missing or not one the app can store. index is 1-based
+  ///
+  /// In en, this message translates to:
+  /// **'Food entry #{index} in the backup has no ID this app can use and was skipped.'**
+  String importRestoreWarnFoodUnusableId(int index);
+
   /// Backup-restore warning: gym workouts failed to restore
   ///
   /// In en, this message translates to:

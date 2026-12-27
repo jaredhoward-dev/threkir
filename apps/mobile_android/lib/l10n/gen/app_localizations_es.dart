@@ -839,6 +839,16 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnGymUnusableId(int index) {
+    return 'El entrenamiento de gimnasio n.º $index de la copia no tiene un ID que esta app pueda usar y se omitió.';
+  }
+
+  @override
+  String importRestoreWarnFoodUnusableId(int index) {
+    return 'El registro de comida n.º $index de la copia no tiene un ID que esta app pueda usar y se omitió.';
+  }
+
+  @override
   String importRestoreWarnGym(String error) {
     return 'No se restauraron los entrenamientos de gimnasio: $error';
   }

@@ -167,6 +167,8 @@
   "importRestoreWarnHealthUnchecked": "このバックアップの健康データ（心拍数など）は復元されませんでした。保存への同意を確認できませんでした。同じファイルをもう一度復元すると元に戻せます。",
   "importRestoreWarnRun": "ラン {id} は復元されませんでした：{error}",
   "importRestoreWarnRoute": "ルート {id} は復元されませんでした：{error}",
+  "importRestoreWarnGymUnusableId": "バックアップ内のジムのワークアウト #{index} には、このアプリで使えるIDがないため、スキップしました。",
+  "importRestoreWarnFoodUnusableId": "バックアップ内の食事記録 #{index} には、このアプリで使えるIDがないため、スキップしました。",
   "importRestoreWarnGym": "ジムのワークアウトは復元されませんでした：{error}",
   "importRestoreWarnFood": "食事記録は復元されませんでした：{error}",
   "importRestoreWarnColumnsDropped": "このバージョンのアプリで使用しない項目をスキップしました：{names}",

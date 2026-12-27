@@ -57,6 +57,10 @@ enum RestoreWarningKind {
   /// The route row failed to save.
   route,
 
+  /// A gym workout or food entry whose id is missing or could not be stored.
+  gymUnusableId,
+  foodUnusableId,
+
   /// The gym workouts failed to hydrate into the local store.
   gym,
 
@@ -179,6 +183,10 @@ String restoreWarningText(AppLocalizations l10n, RestoreWarning w) {
       return l10n.importRestoreWarnRun(w.itemLabel, reason);
     case RestoreWarningKind.route:
       return l10n.importRestoreWarnRoute(w.itemLabel, reason);
+    case RestoreWarningKind.gymUnusableId:
+      return l10n.importRestoreWarnGymUnusableId((w.index ?? 0) + 1);
+    case RestoreWarningKind.foodUnusableId:
+      return l10n.importRestoreWarnFoodUnusableId((w.index ?? 0) + 1);
     case RestoreWarningKind.gym:
       return l10n.importRestoreWarnGym(reason);
     case RestoreWarningKind.food:

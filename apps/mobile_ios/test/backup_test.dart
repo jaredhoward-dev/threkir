@@ -1341,6 +1341,55 @@ void main() {
     });
   
 
+    for (final id in ['../runs/r1', r'..\runs\r1', '..', '', 7]) {
+      test('an offline restore leaves out a gym or food row with the id $id',
+          () async {
+        final run = File('${tempDir.path}/runs/r1.json')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('my run');
+        Map<String, dynamic> record(Object id) => {
+              'row': {
+                'id': id,
+                'started_at': '2026-06-05T07:00:00Z',
+                'item_name': 'Banana',
+              },
+              'sets': const <Object>[],
+              'sync_state': 'synced',
+              'last_modified_at': '2026-06-05T07:00:00Z',
+            };
+        final out = File('${tempDir.path}/crafted.zip');
+        await BackupService.writeBackupZipStreaming(
+          outputFile: out,
+          runsOut: const [],
+          routesOut: const [],
+          profile: null,
+          settingsPrefs: const {},
+          userId: 'uid',
+          exportedFrom: 'test',
+          runsWithTracks: const [],
+          gymWorkoutsOut: [record('good'), record(id)],
+          foodLogOut: [record('good'), record(id)],
+          fetchTrackBytes: (_) async => Uint8List(0),
+        );
+
+        final res = await BackupService(api: _OfflineApi())
+            .restore(zipFile: out, gymStore: dstGym, foodStore: dstFood);
+
+        expect(run.readAsStringSync(), 'my run');
+        expect(res.gymWorkoutsImported, 1);
+        expect(res.foodLogImported, 1);
+        expect(dstGym.workouts.single.id, 'good');
+        expect(dstFood.rows.single['id'], 'good');
+        expect([
+          for (final w in res.warnings)
+            if (w.index != null) (w.kind, w.index)
+        ], [
+          (RestoreWarningKind.gymUnusableId, 1),
+          (RestoreWarningKind.foodUnusableId, 1),
+        ]);
+      });
+    }
+
     test('generateNewIds re-keys gym + food rows so a foreign archive can land',
         () async {
       // The flag exists to restore SOMEONE ELSE's archive. It re-minted run

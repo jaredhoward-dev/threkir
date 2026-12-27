@@ -840,6 +840,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnGymUnusableId(int index) {
+    return 'La séance de musculation n° $index de la sauvegarde n\'a pas d\'identifiant utilisable par cette application et a été ignorée.';
+  }
+
+  @override
+  String importRestoreWarnFoodUnusableId(int index) {
+    return 'L\'entrée alimentaire n° $index de la sauvegarde n\'a pas d\'identifiant utilisable par cette application et a été ignorée.';
+  }
+
+  @override
   String importRestoreWarnGym(String error) {
     return 'Les séances de musculation n\'ont pas été restaurées : $error';
   }

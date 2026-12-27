@@ -976,6 +976,24 @@
       }
     }
   },
+  "importRestoreWarnGymUnusableId": "Gym workout #{index} in the backup has no ID this app can use and was skipped.",
+  "@importRestoreWarnGymUnusableId": {
+    "description": "Backup-restore warning: a gym workout row's id is missing or not one the app can store. index is 1-based",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "importRestoreWarnFoodUnusableId": "Food entry #{index} in the backup has no ID this app can use and was skipped.",
+  "@importRestoreWarnFoodUnusableId": {
+    "description": "Backup-restore warning: a food log row's id is missing or not one the app can store. index is 1-based",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "importRestoreWarnGym": "Gym workouts weren't restored: {error}",
   "@importRestoreWarnGym": {
     "description": "Backup-restore warning: gym workouts failed to restore",

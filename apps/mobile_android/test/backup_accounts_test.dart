@@ -664,6 +664,34 @@ void main() {
         isTrue);
   });
 
+  test('a gym or food row whose id names a path is not sent', () async {
+    final crafted = File('${dir.path}/crafted.zip');
+    Map<String, dynamic> row(String id) =>
+        {'id': id, 'started_at': '2026-06-01T06:00:00Z'};
+    await BackupService.writeBackupZipStreaming(
+      outputFile: crafted,
+      runsOut: const [],
+      routesOut: const [],
+      profile: null,
+      settingsPrefs: const {},
+      userId: _alice,
+      exportedFrom: 'test',
+      runsWithTracks: const [],
+      gymWorkoutsOut: [row(_workout), row('../runs/r1')],
+      foodLogOut: [row(_food), row('../runs/r1')],
+      fetchTrackBytes: (_) async => Uint8List(0),
+    );
+    final db = _Database();
+    final res = await BackupService(api: _Account(db, _alice))
+        .restore(zipFile: crafted);
+    expect(db.gym.keys, [_workout]);
+    expect(db.food.keys, [_food]);
+    expect([for (final w in res.warnings) (w.kind, w.index)], [
+      (RestoreWarningKind.gymUnusableId, 1),
+      (RestoreWarningKind.foodUnusableId, 1),
+    ]);
+  });
+
   test('before signing in, gym and food wait in the phone\'s own stores',
       () async {
     final runs = LocalRunStore();

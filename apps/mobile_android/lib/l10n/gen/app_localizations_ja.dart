@@ -743,6 +743,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnGymUnusableId(int index) {
+    return 'バックアップ内のジムのワークアウト #$index には、このアプリで使えるIDがないため、スキップしました。';
+  }
+
+  @override
+  String importRestoreWarnFoodUnusableId(int index) {
+    return 'バックアップ内の食事記録 #$index には、このアプリで使えるIDがないため、スキップしました。';
+  }
+
+  @override
   String importRestoreWarnGym(String error) {
     return 'ジムのワークアウトは復元されませんでした：$error';
   }
