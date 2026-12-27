@@ -3,6 +3,7 @@
 // server read's; this suite pins that Home asks for seven days, where the card
 // sits, and that a failed read leaves the rest of Home standing.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:core_models/core_models.dart';
@@ -22,8 +23,10 @@ import '../lib/widgets/upcoming_event_card.dart';
 import 'pump_until.dart';
 
 class _FakeSocial extends SocialService {
-  final EventView? event;
-  final bool fails;
+  EventView? event;
+  bool fails;
+  final gates = <Completer<EventView?>>[];
+  bool gated = false;
   final windows = <Duration>[];
   _FakeSocial({this.event, this.fails = false});
 
@@ -31,6 +34,7 @@ class _FakeSocial extends SocialService {
   Future<EventView?> fetchNextRsvpedEvent(
       {Duration window = const Duration(hours: 48)}) async {
     windows.add(window);
+    if (gated) return (gates..add(Completer())).last.future;
     if (fails) throw StateError('offline');
     return event;
   }
@@ -123,8 +127,17 @@ void main() {
     expect(_card, findsNothing);
   });
 
-  testWidgets('a failed read hides only the card', (tester) async {
-    final social = _FakeSocial(fails: true);
+  final error = find.byKey(const Key('dashboardUpcomingEventError'));
+  void resume(WidgetTester tester) {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
+
+  testWidgets('a failed read is said in the card\'s place, with the rest of '
+      'Home standing, and Retry reads it', (tester) async {
+    final social = _FakeSocial(
+        event: _event(DateTime.now().add(const Duration(days: 4))),
+        fails: true);
     await _mount(tester, social, until: _summary);
     await pumpUntil(tester, () => social.windows.isNotEmpty,
         describe: 'the event read to run');
@@ -132,5 +145,50 @@ void main() {
     expect(_card, findsNothing);
     expect(_summary, findsOneWidget);
     expect(tester.takeException(), isNull);
+    expect(error, findsOneWidget);
+    expect(find.text("Couldn't load your next event."), findsOneWidget);
+
+    social.fails = false;
+    await tester
+        .tap(find.descendant(of: error, matching: find.text('Retry')));
+    await tester.pump();
+    await tester.pump();
+    expect(error, findsNothing);
+    expect(_card, findsOneWidget);
+  });
+
+  testWidgets('a failed re-read keeps the card already shown', (tester) async {
+    final social =
+        _FakeSocial(event: _event(DateTime.now().add(const Duration(days: 4))));
+    await _mount(tester, social, until: _card);
+    social.fails = true;
+    final reads = social.windows.length;
+    resume(tester);
+    await pumpUntil(tester, () => social.windows.length > reads,
+        describe: 'the resume to read again');
+    await tester.pump();
+    expect(_card, findsOneWidget);
+    expect(error, findsNothing);
+  });
+
+  testWidgets('an older read that answers late does not replace a newer one',
+      (tester) async {
+    final social =
+        _FakeSocial(event: _event(DateTime.now().add(const Duration(days: 4))));
+    await _mount(tester, social, until: _card);
+    social.gated = true;
+    resume(tester);
+    await tester.pump();
+    resume(tester);
+    await pumpUntil(tester, () => social.gates.length >= 2,
+        describe: 'two reads in flight');
+    social.gates.last.complete(null);
+    await tester.pump();
+    await tester.pump();
+    expect(_card, findsNothing);
+    social.gates.first.complete(social.event);
+    await tester.pump();
+    await tester.pump();
+    expect(_card, findsNothing);
   });
 }

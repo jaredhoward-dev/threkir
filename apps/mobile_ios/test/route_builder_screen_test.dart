@@ -1399,6 +1399,7 @@ void main() {
       Size viewport = const Size(360, 700),
       List<RouteClubChoice> clubChoices = const [],
       String? initialClubId,
+      Future<List<RouteClubChoice>> Function()? loadClubs,
     }) async {
       late Future<SaveDialogResult?> resultFuture;
       await tester.pumpWidget(
@@ -1417,6 +1418,7 @@ void main() {
                         builder: (_) => SaveRouteDialog(
                           clubChoices: clubChoices,
                           initialClubId: initialClubId,
+                          loadClubs: loadClubs,
                         ),
                       );
                     },
@@ -1432,6 +1434,35 @@ void main() {
       await tester.pumpAndSettle();
       return resultFuture;
     }
+
+    testWidgets('clubs that could not be read are said, and Retry offers them '
+        'with the club the builder was opened for (decisions § 3452)',
+        (tester) async {
+      var fails = true;
+      final result = await openDialog(
+        tester,
+        initialClubId: 'c1',
+        loadClubs: () async => fails
+            ? throw Exception('offline')
+            : const [RouteClubChoice(id: 'c1', name: 'Track Club')],
+      );
+      final error = find.byKey(const Key('save-route-dialog-clubs-error'));
+      final picker = find.byKey(const Key('save-route-dialog-club-picker'));
+      expect(error, findsOneWidget);
+      expect(picker, findsNothing);
+
+      fails = false;
+      await tester
+          .tap(find.descendant(of: error, matching: find.text('Retry')));
+      await tester.pumpAndSettle();
+      expect(error, findsNothing);
+      expect(picker, findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'Club loop');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect((await result)?.clubId, 'c1');
+    });
 
     testWidgets('renders Name, Description, and Make public controls',
         (tester) async {

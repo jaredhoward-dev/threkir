@@ -57,9 +57,11 @@ Widget _app(LocalRoutineStore store, LocalGymStore gym, String id,
 
 class _FakeSocial extends SocialService {
   final List<ClubView> clubs;
+  bool fails = false;
   _FakeSocial(this.clubs);
   @override
-  Future<List<ClubView>> fetchMyClubs() async => clubs;
+  Future<List<ClubView>> fetchMyClubs() async =>
+      fails ? throw Exception('offline') : clubs;
 }
 
 class _HistoryApi extends ApiClient {
@@ -867,6 +869,34 @@ void main() {
       await tester.pump();
       expect(find.text('Routine not found.'), findsOneWidget);
       expect(find.text('Start session'), findsNothing);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('clubs that could not be read are said where Publish would be, '
+      'with Retry (decisions § 3452)', (tester) async {
+    final f = await _fixture('publish_failed');
+    try {
+      await tester.runAsync(() => f.store.replaceFromServer(
+          _seed(_row('r-1', 'Push day', authorId: 'me'))));
+      final social = _FakeSocial([_club('c-1', 'Track Club', 'admin')])
+        ..fails = true;
+      await tester.pumpWidget(
+          _app(f.store, f.gym, 'r-1', social: social, viewerId: 'me'));
+      await tester.pump();
+      await tester.pump();
+      final error = find.byKey(const Key('routine-clubs-error'));
+      expect(error, findsOneWidget);
+      expect(find.text('Publish to a club'), findsNothing);
+
+      social.fails = false;
+      await tester
+          .tap(find.descendant(of: error, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump();
+      expect(error, findsNothing);
+      expect(find.text('Publish to a club'), findsOneWidget);
     } finally {
       f.dir.deleteSync(recursive: true);
     }

@@ -1,13 +1,17 @@
+import 'package:api_client/api_client.dart' show safeErrorLabel;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSemanticColors, ListCard, ProgressBar;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../auth_error.dart' show AuthErrorKind, classifyAuthError;
+import '../backend_timeout.dart';
 import '../fundraiser_progress.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../minor_units.dart';
 import '../social_service.dart';
 import '../web_base_url.dart';
+import 'error_state.dart';
 
 /// Read-only charity-fundraiser card for run-detail / event-detail
 /// (fundraising.md). Mobile is read + web-handoff only: the thermometer + feed
@@ -36,7 +40,9 @@ class _FundraiserSectionState extends State<FundraiserSection> {
   bool _loading = true;
   FundraiserView? _fundraiser;
   FundraiserTotalsView? _totals;
-  List<DonationFeedEntry> _feed = const [];
+  List<DonationFeedEntry>? _feed;
+  bool _loadFailed = false;
+  bool _partFailed = false;
 
   @override
   void initState() {
@@ -44,33 +50,58 @@ class _FundraiserSectionState extends State<FundraiserSection> {
     _load();
   }
 
+  /// L4: no failure here breaks the detail screen. Each is said in its own
+  /// place, never drawn as no fundraiser, nothing raised or no supporters
+  /// (decisions § 3452), and what an earlier read answered is kept.
   Future<void> _load() async {
     if (!widget.social.isReady) {
       if (mounted) setState(() => _loading = false);
       return;
     }
+    if (_loadFailed || _partFailed) {
+      setState(() => _loadFailed = _partFailed = false);
+    }
+    final FundraiserView? f;
     try {
-      final f = widget.runId != null
-          ? await widget.social.fetchFundraiserForRun(widget.runId!)
-          : widget.eventId != null
-          ? await widget.social.fetchFundraiserForEvent(widget.eventId!)
-          : null;
-      FundraiserTotalsView? totals;
-      List<DonationFeedEntry> feed = const [];
-      if (f != null) {
-        totals = await widget.social.fetchFundraiserTotals(f.id);
-        feed = await widget.social.fetchFundraiserFeed(f.id);
-      }
+      f = await (widget.runId != null
+              ? widget.social.fetchFundraiserForRun(widget.runId!)
+              : widget.eventId != null
+              ? widget.social.fetchFundraiserForEvent(widget.eventId!)
+              : Future<FundraiserView?>.value())
+          .timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('fundraiser read failed: ${safeErrorLabel(e)}');
       if (!mounted) return;
       setState(() {
-        _fundraiser = f;
-        _totals = totals;
-        _feed = feed;
         _loading = false;
+        // A run opens from the phone's own copy, so with no connection this
+        // line would stand under every run of someone who has no fundraiser.
+        _loadFailed =
+            widget.runId == null || classifyAuthError(e) != AuthErrorKind.offline;
       });
-    } catch (_) {
-      // L4: a fundraiser read failure must not break the detail screen.
-      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    final totals = f == null
+        ? null
+        : await _part(widget.social.fetchFundraiserTotals(f.id));
+    final feed =
+        f == null ? null : await _part(widget.social.fetchFundraiserFeed(f.id));
+    if (!mounted) return;
+    setState(() {
+      _fundraiser = f;
+      _totals = totals ?? _totals;
+      _feed = feed ?? _feed;
+      _partFailed = f != null && (totals == null || feed == null);
+      _loading = false;
+    });
+  }
+
+  Future<T?> _part<T>(Future<T> read) async {
+    try {
+      return await read.timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('fundraiser part read failed: ${safeErrorLabel(e)}');
+      return null;
     }
   }
 
@@ -91,12 +122,20 @@ class _FundraiserSectionState extends State<FundraiserSection> {
   @override
   Widget build(BuildContext context) {
     final f = _fundraiser;
+    final l10n = AppLocalizations.of(context);
+    if (f == null && _loadFailed) {
+      return AppErrorState.inline(
+        key: const Key('fundraiser-error'),
+        message: l10n.fundraiserLoadFailed,
+        onRetry: _load,
+      );
+    }
     if (_loading || f == null) return const SizedBox.shrink();
 
-    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final raised = _totals?.raisedCents ?? 0;
     final goal = _totals?.goalCents ?? f.goalCents;
+    final feed = _feed;
     final donors = _totals?.donorCount ?? 0;
     final progress = fundraiserProgress(raised, goal);
     final raisedStr = _money(raised, f.currency);
@@ -115,47 +154,55 @@ class _FundraiserSectionState extends State<FundraiserSection> {
             ),
           ),
           const SizedBox(height: 12),
-          ProgressBar(
-            value: progress.fillPct / 100,
-            fill: progress.state == ThermometerState.exceeded
-                ? AppSemanticColors.of(context).success
-                : null,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.fundraiserRaisedOfGoal(raisedStr, goalStr),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+          if (_totals == null)
+            AppErrorState.inline(
+              key: const Key('fundraiser-totals-error'),
+              message: l10n.fundraiserTotalsFailed,
+              onRetry: _load,
+            )
+          else ...[
+            ProgressBar(
+              value: progress.fillPct / 100,
+              fill: progress.state == ThermometerState.exceeded
+                  ? AppSemanticColors.of(context).success
+                  : null,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.fundraiserRaisedOfGoal(raisedStr, goalStr),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-              Text('${progress.rawPct.round()}%'),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.fundraiserDonorCount(donors),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-              if (progress.state == ThermometerState.exceeded)
-                Text(
-                  l10n.fundraiserOverGoal,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppSemanticColors.of(context).success,
-                    fontWeight: FontWeight.w600,
+                Text('${progress.rawPct.round()}%'),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.fundraiserDonorCount(donors),
+                    style: theme.textTheme.bodySmall,
                   ),
                 ),
-            ],
-          ),
+                if (progress.state == ThermometerState.exceeded)
+                  Text(
+                    l10n.fundraiserOverGoal,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppSemanticColors.of(context).success,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          ],
           if (f.isClosed) ...[
             const SizedBox(height: 12),
             Text(
@@ -175,7 +222,13 @@ class _FundraiserSectionState extends State<FundraiserSection> {
           const SizedBox(height: 16),
           Text(l10n.fundraiserFeedTitle, style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
-          if (_feed.isEmpty)
+          if (feed == null)
+            AppErrorState.inline(
+              key: const Key('fundraiser-feed-error'),
+              message: l10n.fundraiserFeedFailed,
+              onRetry: _load,
+            )
+          else if (feed.isEmpty)
             Text(
               l10n.fundraiserFeedEmpty,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -183,7 +236,7 @@ class _FundraiserSectionState extends State<FundraiserSection> {
               ),
             )
           else
-            ..._feed.map((e) => _DonationRow(entry: e, money: _money)),
+            ...feed.map((e) => _DonationRow(entry: e, money: _money)),
         ],
       ),
     );

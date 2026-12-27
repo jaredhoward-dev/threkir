@@ -25,6 +25,7 @@ import '../preferences.dart';
 import '../routine_edit_conflict.dart';
 import '../routine_history.dart';
 import '../social_service.dart';
+import '../widgets/error_state.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/routine_builder_sheet.dart';
 import '../widgets/single_flight.dart';
@@ -90,6 +91,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   bool _resolving = false;
   bool _askingForDraft = false;
   List<ClubView> _adminClubs = const [];
+  bool _clubsFailed = false;
   String _publishingTo = '';
   bool _publishBusy = false;
   bool _publicBusy = false;
@@ -206,8 +208,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
 
   /// Mirrors web's publish gate: only the author of a personal (non-club)
   /// routine with at least one admin club sees the publish control, so fetch
-  /// the viewer's admin clubs up front. Best-effort — a failure leaves the
-  /// control hidden, never blocks the screen.
+  /// the viewer's admin clubs up front. A failure is said in the control's
+  /// place, never blocks the screen.
   Future<void> _loadAdminClubs() async {
     final social = widget.social;
     final r = widget.store.byId(widget.routineId);
@@ -215,14 +217,16 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     final uid = widget.viewerIdOverride ??
         Supabase.instance.client.auth.currentUser?.id;
     if (uid == null || r.row['author_id'] != uid) return;
+    if (_clubsFailed) setState(() => _clubsFailed = false);
     try {
-      final clubs = await social.fetchMyClubs();
+      final clubs = await social.fetchMyClubs().timeout(kBackendLoadTimeout);
       if (!mounted) return;
       setState(() {
         _adminClubs = clubs.where((c) => c.isAdmin).toList();
       });
-    } catch (_) {
-      // Leave the control hidden on failure.
+    } catch (e) {
+      debugPrint('routine clubs load failed: $e');
+      if (mounted) setState(() => _clubsFailed = true);
     }
   }
 
@@ -590,6 +594,13 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         ] else if (_adminClubs.isNotEmpty) ...[
           const SizedBox(height: 12),
           _publishRow(r, theme, l10n),
+        ] else if (_clubsFailed) ...[
+          const SizedBox(height: 12),
+          AppErrorState.inline(
+            key: const Key('routine-clubs-error'),
+            message: l10n.routeDetailClubsLoadFailed,
+            onRetry: _loadAdminClubs,
+          ),
         ],
         if (_isOwner && r.clubId == null) ...[
           const SizedBox(height: 12),

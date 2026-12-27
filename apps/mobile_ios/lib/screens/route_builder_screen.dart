@@ -36,6 +36,7 @@ import 'package:ui_kit/ui_kit.dart'
 import 'package:uuid/uuid.dart';
 
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../elevation.dart';
 import '../geocoding.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -58,6 +59,7 @@ import '../typed_decimal.dart';
 import '../widgets/app_bar_actions.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/confirm_discard.dart';
+import '../widgets/error_state.dart';
 import '../widgets/live_run_map.dart'
     show
         basemapTileLayer,
@@ -311,9 +313,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
 
   // Club picker state for the SaveRouteDialog. Loaded in initState so
   // by the time the user finishes building + taps Save the list is
-  // already there. Failure is silent — no clubs simply hides the
-  // picker, matching the no-SocialService case.
-  List<RouteClubChoice> _clubChoices = const [];
+  // already there. Null until a read has answered: the save dialog then
+  // reads them itself and says so if it can't.
+  List<RouteClubChoice>? _clubChoices;
 
   @override
   void initState() {
@@ -338,16 +340,16 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   }
 
   Future<void> _loadClubs() async {
-    final loader = widget.clubChoicesLoader ?? _defaultClubsLoader;
-    final social = widget.social;
-    if (loader == _defaultClubsLoader && social == null) return;
     try {
-      final choices = await loader();
-      if (!mounted || choices.isEmpty) return;
-      setState(() => _clubChoices = choices);
+      await _readClubs();
     } catch (e) {
       debugPrint('RouteBuilder._loadClubs failed: $e');
     }
+  }
+
+  Future<List<RouteClubChoice>> _readClubs() async {
+    final loader = widget.clubChoicesLoader ?? _defaultClubsLoader;
+    return _clubChoices = await loader().timeout(kBackendLoadTimeout);
   }
 
   Future<List<RouteClubChoice>> _defaultClubsLoader() async {
@@ -1136,7 +1138,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     final result = await showDialog<SaveDialogResult>(
       context: context,
       builder: (_) => SaveRouteDialog(
-        clubChoices: _clubChoices,
+        clubChoices: _clubChoices ?? const [],
+        loadClubs: _clubChoices == null ? _readClubs : null,
         initialClubId: widget.initialClubId,
       ),
     );
@@ -3287,6 +3290,11 @@ class SaveDialogResult {
 class SaveRouteDialog extends StatefulWidget {
   final List<RouteClubChoice> clubChoices;
 
+  /// Reads the clubs when the caller has no answer yet. A failure is said
+  /// in the picker's place with Retry: hidden, it would save a route meant
+  /// for a club as a personal one (decisions § 3452).
+  final Future<List<RouteClubChoice>> Function()? loadClubs;
+
   /// Pre-selected club id. Defaults to null (Personal). When the
   /// caller (e.g. the club-detail "Build route" CTA) wants the
   /// picker to open already pointing at a specific club, it passes
@@ -3296,6 +3304,7 @@ class SaveRouteDialog extends StatefulWidget {
   const SaveRouteDialog({
     super.key,
     this.clubChoices = const [],
+    this.loadClubs,
     this.initialClubId,
   });
   @override
@@ -3306,18 +3315,40 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   bool _isPublic = false;
-  late String? _clubId;
+  String? _clubId;
+  late List<RouteClubChoice> _clubs = widget.clubChoices;
+  bool _clubsFailed = false;
 
   @override
   void initState() {
     super.initState();
+    _seedClub();
+    if (widget.loadClubs != null) _loadClubs();
+  }
+
+  Future<void> _loadClubs() async {
+    if (_clubsFailed) setState(() => _clubsFailed = false);
+    try {
+      final clubs = await widget.loadClubs!();
+      if (!mounted) return;
+      setState(() {
+        _clubs = clubs;
+        _seedClub();
+      });
+    } catch (e) {
+      debugPrint('SaveRouteDialog: club read failed: $e');
+      if (mounted) setState(() => _clubsFailed = true);
+    }
+  }
+
+  void _seedClub() {
     // Seed the picker default from the caller's `initialClubId`, but
     // only if it matches one of the available choices — otherwise
     // fall back to Personal so a stale / wrong id can't put the
     // picker into a non-selectable state.
     final candidate = widget.initialClubId;
     final valid = candidate != null &&
-        widget.clubChoices.any((c) => c.id == candidate);
+        _clubs.any((c) => c.id == candidate);
     _clubId = valid ? candidate : null;
   }
 
@@ -3331,7 +3362,7 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final hasClubs = widget.clubChoices.isNotEmpty;
+    final hasClubs = _clubs.isNotEmpty;
     return AlertDialog(
       scrollable: true,
       title: Text(l10n.routeBuilderSaveDialogTitle),
@@ -3372,7 +3403,7 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
                       value: null,
                       child: Text(l10n.routeBuilderSaveToPersonal),
                     ),
-                    for (final c in widget.clubChoices)
+                    for (final c in _clubs)
                       DropdownMenuItem<String?>(
                         value: c.id,
                         child: Text(c.name),
@@ -3380,7 +3411,12 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
                   ],
                   onChanged: (v) => setState(() => _clubId = v),
                 ),
-              ],
+              ] else if (_clubsFailed)
+                AppErrorState.inline(
+                  key: const Key('save-route-dialog-clubs-error'),
+                  message: l10n.routeDetailClubsLoadFailed,
+                  onRetry: _loadClubs,
+                ),
             ]),
             const SizedBox(height: 8),
             SwitchListTile(

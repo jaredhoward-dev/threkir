@@ -98,8 +98,11 @@ class _FakeSocial extends SocialService {
 }
 
 class _ThrowingClubs extends _FakeSocial {
+  bool fails = true;
+  _ThrowingClubs({super.clubs});
   @override
-  Future<List<ClubView>> fetchMyClubs() async => throw Exception('offline');
+  Future<List<ClubView>> fetchMyClubs() async =>
+      fails ? throw Exception('offline') : clubs;
 }
 
 ClubView _club(String id, String name, {String role = 'owner'}) => ClubView(
@@ -542,6 +545,18 @@ void main() {
       await _open(tester,
           _FakeSocial(clubs: [_club('c2', 'Joined', role: 'member')]));
       expect(find.text('Club'), findsNothing);
+    });
+
+    testWidgets('a failed club read is said in the picker\'s place, and Retry '
+        'brings the picker', (tester) async {
+      final social = _ThrowingClubs(clubs: [_club('c1', 'Owned')]);
+      await _open(tester, social);
+      expect(find.text("Couldn't load your clubs."), findsOneWidget);
+
+      social.fails = false;
+      await _tap(tester, find.text('Retry'));
+      expect(find.text("Couldn't load your clubs."), findsNothing);
+      expect(find.text('Club'), findsOneWidget);
     });
 
     testWidgets('a failed club read leaves the form usable', (tester) async {
