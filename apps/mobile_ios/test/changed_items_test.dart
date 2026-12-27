@@ -209,9 +209,11 @@ class _Server extends ApiClient {
   }) async {
     final e = writeError;
     if (e != null) throw e;
-    updates.add('$id ${patch['title']}');
+    if (seen != null) updates.add('$id ${patch['title']}');
     return (
-      status: GymWorkoutSaveStatus.saved,
+      status: seen == null
+          ? GymWorkoutSaveStatus.changed
+          : GymWorkoutSaveStatus.saved,
       copy: GymWorkoutCopy(
         row: {...(workouts[id] ?? _row(id, 'Leg day')).toJson(), ...patch},
         sets: sets ?? const [],
