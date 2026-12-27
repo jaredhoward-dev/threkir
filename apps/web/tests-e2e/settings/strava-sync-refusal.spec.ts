@@ -69,7 +69,7 @@ test.describe('/settings/integrations — Strava sync refusals', () => {
 
 		const toast = page.locator('.toast').first();
 		await expect(toast).toBeVisible({ timeout: 10_000 });
-		await expect(toast).toContainText(/not configured/i);
+		await expect(toast).toContainText("Strava isn't set up on this server yet");
 		await expect(page.locator('.toast')).not.toContainText('strava_not_configured');
 		await expect(page.locator('.toast')).not.toContainText(/non-2xx|Edge Function/);
 	});
@@ -127,7 +127,7 @@ test.describe('/settings/integrations — Strava sync refusals', () => {
 
 		const toast = page.locator('.toast').first();
 		await expect(toast).toBeVisible({ timeout: 10_000 });
-		await expect(toast).toContainText(/not configured/i);
+		await expect(toast).toContainText("Strava isn't set up on this server yet");
 		await expect(page.locator('.toast')).not.toContainText('strava_not_configured');
 		await expect(page.locator('.toast')).not.toContainText(/non-2xx|Edge Function/);
 		// The card must still say connected: the refusal left the row alone.

@@ -253,7 +253,7 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		await expect(page.getByTestId('returned-payment')).toContainText(
-			/was full when you paid, so your \$22\.00 goes back to you/
+			/was full when you paid, so your (US)?\$22\.00 goes back to you/
 		);
 	});
 });

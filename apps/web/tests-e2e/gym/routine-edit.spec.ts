@@ -53,7 +53,7 @@ test.describe('/gym/routines/[id]/edit', () => {
 		return { id: routine.id, title, squat, row };
 	}
 
-	async function logged(r: Seeded, metadata: Record<string, unknown>) {
+	async function logged(r: Seeded, metadata: Record<string, unknown>, setCount = 2) {
 		const admin = getAdminClient();
 		const { data, error } = await admin
 			.from('gym_workouts')
@@ -71,7 +71,7 @@ test.describe('/gym/routines/[id]/edit', () => {
 		const { error: setError } = await admin.from('gym_sets').insert([
 			{ workout_id: data.id, set_index: 0, exercise_name: r.squat, reps: 5, weight_kg: 60 },
 			{ workout_id: data.id, set_index: 1, exercise_name: r.row, reps: 7, weight_kg: 40 },
-		]);
+		].slice(0, setCount));
 		if (setError) throw setError;
 		return data.id;
 	}
@@ -419,13 +419,13 @@ test.describe('/gym/routines/[id]/edit', () => {
 				target_reps_min: reps,
 				target_weight_kg: kg,
 			});
-			const workoutId = await logged(r, {
-				gym_session_draft: {
-					...oldDraft,
-					results: oldDraft.results.slice(0, 1),
-					steps: [step(r.squat, 5, 60), step(r.row, 8, 40)],
-				},
-			});
+			const gym_session_draft = {
+				...oldDraft,
+				results: oldDraft.results.slice(0, 1),
+				steps: [step(r.squat, 5, 60), step(r.row, 8, 40)],
+			};
+			// One set, as the draft has: a second would read as another device's, and be kept.
+			const workoutId = await logged(r, { gym_session_draft }, 1);
 			if (fate === 'edited') await swapExercises(page, r);
 			else {
 				const { error } = await getAdminClient().from('gym_routines').delete().eq('id', r.id);

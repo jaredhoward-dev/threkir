@@ -82,8 +82,7 @@ async function seatBuyer(
 			currency: 'usd',
 			platform_fee_cents: 110,
 			status: 'paid',
-			paid_at: new Date().toISOString(),
-			refund_initiated_at: refundInitiated ? new Date().toISOString() : null
+			paid_at: new Date().toISOString()
 		})
 		.select('id')
 		.single();
@@ -100,6 +99,14 @@ async function seatBuyer(
 		order_id: (order as { id: string }).id
 	});
 	if (attErr) throw new Error(`seatBuyer attendee upsert failed: ${attErr.message}`);
+	// After the seat, as in life: an order on its way back backs no new seat.
+	if (refundInitiated) {
+		const { error: refundErr } = await admin
+			.from('event_orders')
+			.update({ refund_initiated_at: new Date().toISOString() })
+			.eq('id', (order as { id: string }).id);
+		if (refundErr) throw new Error(`seatBuyer refund stamp failed: ${refundErr.message}`);
+	}
 	return async () => {
 		await admin.from('event_orders').delete().eq('event_id', eventId);
 		await admin

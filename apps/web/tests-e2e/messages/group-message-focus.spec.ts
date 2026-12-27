@@ -29,19 +29,20 @@ test.describe('/messages/group: focus after a control leaves', () => {
 	let users: SagaUser[] = [];
 	let owner: SagaUser;
 	let bea: SagaUser;
+	let cal: SagaUser;
 	let groupId = '';
 
 	test.beforeEach(async () => {
-		users = await createSagaUsers(2, { displayNames: [`Owner ${stamp}`, `Bea ${stamp}`] });
-		[owner, bea] = users;
+		users = await createSagaUsers(3, { displayNames: [`Owner ${stamp}`, `Bea ${stamp}`, `Cal ${stamp}`] });
+		[owner, bea, cal] = users;
 		const { error: followError } = await getAdminClient()
 			.from('user_follows')
-			.insert({ follower_id: owner.id, followee_id: bea.id });
+			.insert([bea, cal].map((u) => ({ follower_id: owner.id, followee_id: u.id })));
 		if (followError) throw new Error(`follow seed failed: ${followError.message}`);
 		const ownerClient = await getUserClient(owner);
 		const { data, error } = await ownerClient.rpc('create_group_conversation', {
 			p_title: `Focus crew ${stamp}`,
-			p_invitees: [bea.id],
+			p_invitees: [bea.id, cal.id],
 		});
 		if (error || typeof data !== 'string') throw new Error(`group seed failed: ${error?.message}`);
 		groupId = data;

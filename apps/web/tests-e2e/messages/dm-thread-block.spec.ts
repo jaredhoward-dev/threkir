@@ -89,7 +89,7 @@ test.describe('/messages — block from the conversation', () => {
 				{ timeout: 10_000 }
 			);
 			await expect(composer).toHaveCount(0);
-			await expect(page.getByRole('button', { name: 'Send' })).toHaveCount(0);
+			await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
 			await expect(toggle).toHaveText('Unblock');
 			await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 

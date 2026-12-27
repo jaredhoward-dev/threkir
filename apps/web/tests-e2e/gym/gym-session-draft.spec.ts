@@ -454,17 +454,14 @@ test.describe('/gym/session — draft and resume', () => {
 			expect(await trashed()).toBe(1);
 			expect(await draftRows(r.title)).toHaveLength(0);
 
-			// The late save finds the id free and stores a second row; the page
-			// takes that one out and leaves the copy the runner can restore.
+			// The id is in Recently deleted, so the database stores no second row
+			// under it (406: the insert returned nothing) and the copy the runner
+			// can restore stays the only one.
 			const late = page.waitForResponse(
 				(res) => res.request().method() === 'POST' && res.url().includes('/rest/v1/gym_workouts'),
 			);
-			const takenOut = page.waitForResponse(
-				(res) => res.request().method() === 'DELETE' && res.url().includes(`/rest/v1/gym_workouts?id=eq.${sessionId}`),
-			);
 			letGo();
-			expect((await late).status()).toBe(201);
-			expect((await takenOut).ok()).toBe(true);
+			expect((await late).status()).toBe(406);
 			expect(await draftRows(r.title)).toHaveLength(0);
 			expect(await trashed()).toBe(1);
 		} finally {

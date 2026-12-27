@@ -658,7 +658,7 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 		await mockRoute(page, '**/functions/v1/strava-import**', async (route) => {
 			sawConnect = true;
 			await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
-		});
+		}, { neverFires: 'a denied callback carries no code, so nothing may be exchanged' });
 
 		await page.goto('/settings/integrations?error=access_denied&state=e2e-denied-state');
 

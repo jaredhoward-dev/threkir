@@ -32,7 +32,7 @@ test.describe('/messages — direct messages', () => {
 		const composer = page.getByPlaceholder('Message…');
 		await expect(composer).toBeVisible({ timeout: 10_000 });
 		await composer.fill(body);
-		await page.getByRole('button', { name: 'Send' }).click();
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
 
 		// The sent message renders as a bubble in the conversation. Match the
 		// body EXACTLY: the thread-list preview also contains it as "You: <body>",

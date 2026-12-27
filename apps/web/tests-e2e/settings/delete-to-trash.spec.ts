@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test';
 import { noonOnBrowserDay } from '../fixtures/dates';
 import { readCount, readRows } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { runFilesListedForErase } from '../fixtures/run-files';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -304,14 +305,14 @@ test.describe('deletes in the app and Recently deleted', () => {
 		await expect(page.locator(`a[href$="/runs/${id}"]`).first()).toBeVisible();
 	});
 
-	test('run: Delete for good takes the row and its files', async () => {
+	test('run: Delete for good takes the row and lists its files to be erased', async () => {
 		const id = await plantRun('E2E gone run', 1);
 		const dialog = await askAboutRun(id);
 		await dialog.getByRole('button', { name: 'Delete for good', exact: true }).click();
 		await expect(page).toHaveURL(/\/runs$/);
 		await expect(toasts()).toContainText('E2E gone run is deleted for good.');
 		expect([await live('runs', id), await trashed(id)]).toEqual([0, 0]);
-		expect(await files(id)).toEqual([]);
+		expect(await runFilesListedForErase(id)).toEqual([`${user.id}/${id}.json.gz`]);
 	});
 
 	// The app itself sees a paid donation and stops. A refunded one is in no

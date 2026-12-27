@@ -89,10 +89,10 @@ test.describe('mileage chart: the bar the two-year window cuts', () => {
 			const months = card.getByRole('listitem');
 			await expect(months).toHaveCount(monthsShown);
 			await expect(card.locator('.bar-col.empty')).toHaveCount(monthsShown - 2);
-			await expect(months.nth(1)).toHaveAccessibleName(/ · 0\.00 km$/);
+			await expect(months.nth(1)).toHaveAccessibleName(/ · 0 m$/);
 			await expect(months.nth(1)).not.toHaveClass(/partial/);
 			await months.nth(1).hover();
-			await expect(card.getByTestId('mileage-readout')).toContainText('0.00 km');
+			await expect(card.getByTestId('mileage-readout')).toContainText(' · 0 m');
 			await expect(months.last()).toHaveAccessibleName(/ · 6\.00 km$/);
 
 			await card.getByRole('button', { name: 'Week', exact: true }).click();

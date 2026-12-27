@@ -76,7 +76,7 @@ test.describe('/messages — send throttle', () => {
 			await expect(composer).toBeVisible({ timeout: 10_000 });
 			const body = `e2e-throttled ${Date.now()}`;
 			await composer.fill(body);
-			await page.getByRole('button', { name: 'Send' }).click();
+			await page.getByRole('button', { name: 'Send', exact: true }).click();
 
 			const alert = page.locator('.send-error[role="alert"]');
 			await expect(alert).toBeVisible({ timeout: 10_000 });

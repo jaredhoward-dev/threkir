@@ -265,11 +265,10 @@ test.describe.serial('posting a group run without a club', () => {
 			const going = page.getByTestId('group-run-going');
 			await expect(going).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
 
-			// The run is read, and since that says nothing, asked for once more.
 			fail = true;
 			await going.click();
-			await expect.poll(() => refused).toBe(2);
-			await expect(going).toHaveAttribute('aria-disabled', 'false');
+			await expect.poll(() => refused).toBe(1);
+			await expect(page.getByTestId('group-run-rsvp-unknown')).toBeVisible();
 			await expect(page.getByTestId('group-run-heading')).toHaveText(`${title} edited`);
 			await expect(page.getByRole('heading', { name: 'Event not found' })).toHaveCount(0);
 
