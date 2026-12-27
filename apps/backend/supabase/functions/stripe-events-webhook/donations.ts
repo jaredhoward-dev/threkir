@@ -243,9 +243,10 @@ export async function handleDonationRefunded(
     return Response.json({ ok: false, error: 'donation_update_failed' }, { status: 500 });
   }
   if (!updated) {
-    // A completion of this payment landed in between: the retry records the
-    // refund on the paid row.
-    if (donation.stripe_payment_intent_id === null) {
+    // A completion of this payment landed in between, or the row was moved or
+    // erased under a full refund, whose total nothing on file can exceed: the
+    // retry records the refund where the payment is now.
+    if (donation.stripe_payment_intent_id === null || nextStatus === 'refunded') {
       return Response.json({ ok: false, error: 'donation_changed' }, { status: 500 });
     }
     // Either a concurrent delivery recorded it, or this one arrived out of
