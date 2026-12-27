@@ -726,7 +726,7 @@ class StravaArchiveReader {
             totalMetres: fit.sessionDistanceMetres,
             indoor: fit.indoor,
             heartRate: fit.heartRateSeries,
-            exportedRunId: null,
+            exportedRunId: fit.exportedRunId,
           );
       }
       return (file: file, unreadable: null);

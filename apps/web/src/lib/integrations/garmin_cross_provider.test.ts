@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+	isDeletedRun,
 	CROSS_PROVIDER_DISTANCE_FRACTION,
 	CROSS_PROVIDER_START_TOLERANCE_S,
 	isCrossProviderDuplicate,
@@ -65,4 +66,17 @@ test('isCrossProviderDuplicate — empty history + non-finite start never matche
 test('cross-provider tolerances match the Deno twin', () => {
 	assert.equal(CROSS_PROVIDER_START_TOLERANCE_S, 180);
 	assert.equal(CROSS_PROVIDER_DISTANCE_FRACTION, 0.05);
+});
+
+test('a deleted run is known by its second, or by its start and distance', () => {
+	const at = ms('2026-04-09T07:00:00Z');
+	const deleted = (laterMs: number, distanceM: number | null) =>
+		isDeletedRun(new Date(at).toISOString(), [5000], [{ itemDate: new Date(at + laterMs).toISOString(), distanceM }]);
+	assert.equal(deleted(900, 9000), true);
+	assert.equal(deleted(900, null), true);
+	assert.equal(deleted(1000, null), false);
+	assert.equal(deleted(180_000, 5200), true);
+	assert.equal(deleted(180_000, 5300), false);
+	assert.equal(deleted(181_000, 5000), false);
+	assert.equal(isDeletedRun(new Date(at).toISOString(), [5000], [{ itemDate: null, distanceM: 5000 }]), false);
 });

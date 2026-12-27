@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 
 import { fitTimestampIso, parseFitActivity, parseFitBuffer, garminExternalId } from './garmin-fit';
 
@@ -471,4 +472,15 @@ test('fitTimestampIso — a Date or an ISO string becomes ISO; anything unusable
 	for (const bad of [new Date(Number.NaN), 'not a date', 1_000_000_000, null, undefined, {}]) {
 		assert.equal(fitTimestampIso(bad), null, String(bad));
 	}
+});
+
+test("the phone's own FIT names its run, and any other names none", async () => {
+	const bytes = readFileSync(new URL('../../../../../fixtures/threkir_run.fit', import.meta.url));
+	const read = async (b: Buffer) => parseFitActivity(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
+	const own = await read(bytes);
+	assert.equal(own.exportedRunId, '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11');
+	assert.deepEqual([own.run, own.records.track.length], [null, 2]);
+	const other = Buffer.from(bytes);
+	other.write('another_run_id', other.indexOf('threkir_run_id'), 'ascii');
+	assert.equal((await read(other)).exportedRunId, null);
 });

@@ -1,5 +1,5 @@
 import 'dart:async' show unawaited;
-import 'dart:convert' show htmlEscape;
+import 'dart:convert' show ascii, htmlEscape, utf8;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:gal/gal.dart';
+import 'package:gpx_parser/gpx_parser.dart' show FitParser;
 import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
 import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
@@ -643,7 +644,7 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
           await file.writeAsString(runToTcx(run, title));
         case 'fit':
           file = File('${tmp.path}/run-${run.id}.fit');
-          await file.writeAsBytes(_runToFitBytes(run));
+          await file.writeAsBytes(runToFitBytes(run));
         default:
           file = File('${tmp.path}/run-${run.id}.gpx');
           await file.writeAsString(runToGpx(run, title));
@@ -1704,7 +1705,9 @@ String _runIdElement(Run r) =>
 /// The GPX, TCX and FIT exports carry the run's line ([trackLine]), as every
 /// server export does: off-track fixes are distance input, not path.
 ///
-/// Each names the run in [_runIdElement], so an import can tell it is this one.
+/// Each names the run, so an import can tell it is this one: GPX and TCX in
+/// [_runIdElement], FIT in a developer field (`FitParser.runIdField`), which
+/// the format has other readers skip.
 @visibleForTesting
 String runToGpx(Run r, String title) {
   String esc(String s) => s
@@ -1788,7 +1791,8 @@ String runToTcx(Run r, String title) {
   return buf.toString();
 }
 
-List<int> _runToFitBytes(Run r) {
+@visibleForTesting
+List<int> runToFitBytes(Run r) {
   // FIT epoch: 1989-12-31 00:00:00 UTC
   final fitEpoch = DateTime.utc(1989, 12, 31);
   int fitTimestamp(DateTime dt) => dt.difference(fitEpoch).inSeconds;
@@ -1814,8 +1818,11 @@ List<int> _runToFitBytes(Run r) {
     required int localType,
     required int globalMesgNum,
     required List<List<int>> fields,
+    List<List<int>> developerFields = const [],
   }) {
-    writeU8(0x40 | (localType & 0x0F)); // definition header
+    writeU8(0x40 |
+        (developerFields.isEmpty ? 0 : 0x20) |
+        (localType & 0x0F)); // definition header
     writeU8(0); // reserved
     writeU8(0); // little-endian
     writeU16LE(globalMesgNum);
@@ -1824,6 +1831,13 @@ List<int> _runToFitBytes(Run r) {
       writeU8(f[0]); // field num
       writeU8(f[1]); // size
       writeU8(f[2]); // base type
+    }
+    if (developerFields.isEmpty) return;
+    writeU8(developerFields.length);
+    for (final f in developerFields) {
+      writeU8(f[0]); // field num
+      writeU8(f[1]); // size
+      writeU8(f[2]); // developer data index
     }
   }
 
@@ -1848,6 +1862,35 @@ List<int> _runToFitBytes(Run r) {
   writeU32LE(12345); // serial
   writeU32LE(fitTimestamp(r.startedAt));
 
+  // -- The run's id --
+  // A developer data id (mesg 207) and a field description (mesg 206) come
+  // before the first use of the field, on the file creator (mesg 49).
+  final fieldName = [...ascii.encode(FitParser.runIdField), 0];
+  final runId = [...utf8.encode(r.id), 0];
+  writeDefinition(localType: 0, globalMesgNum: 207, fields: [
+    [1, 16, 13], // application_id: byte
+    [3, 1, 2],   // developer_data_index: uint8
+  ]);
+  writeDataHeader(0);
+  out.addAll(_fitApplicationId);
+  writeU8(0);
+  writeDefinition(localType: 0, globalMesgNum: 206, fields: [
+    [0, 1, 2], // developer_data_index: uint8
+    [1, 1, 2], // field_definition_number: uint8
+    [2, 1, 2], // fit_base_type_id: uint8 (7=string)
+    [3, fieldName.length, 7], // field_name: string
+  ]);
+  writeDataHeader(0);
+  out.addAll([0, 0, 7, ...fieldName]);
+  writeDefinition(localType: 0, globalMesgNum: 49, fields: [
+    [0, 2, 132], // software_version: uint16
+  ], developerFields: [
+    [0, runId.length, 0],
+  ]);
+  writeDataHeader(0);
+  writeU16LE(1);
+  out.addAll(runId);
+
   // -- Record messages (mesg 20) --
   writeDefinition(localType: 1, globalMesgNum: 20, fields: [
     [253, 4, 134], // timestamp: uint32
@@ -1867,7 +1910,7 @@ List<int> _runToFitBytes(Run r) {
   // -- Patch file header --
   final dataSize = out.length - 14;
   out[0] = 14; // header size
-  out[1] = 20; // protocol version (2.0)
+  out[1] = 0x20; // protocol version 2.0, the first with developer fields
   out[2] = 0x08; // profile version low
   out[3] = 0x08; // profile version high
   out[4] = dataSize & 0xFF;
@@ -1893,6 +1936,13 @@ List<int> _runToFitBytes(Run r) {
 
   return out;
 }
+
+/// Names this app as the one that defines the developer fields it writes. Any
+/// fixed 16 bytes will do; never change them.
+const _fitApplicationId = [
+  0x8f, 0x1d, 0x5a, 0x42, 0x6e, 0x0b, 0x4c, 0x37, //
+  0x9a, 0x64, 0x21, 0xd3, 0x7e, 0xb8, 0x05, 0xc6,
+];
 
 @visibleForTesting
 int fitCrc(int crc, int byte) {
