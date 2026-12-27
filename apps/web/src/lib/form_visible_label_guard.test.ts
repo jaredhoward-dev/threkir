@@ -298,7 +298,11 @@ export function unlabelledControls(source: string): string[] {
 		[...el.ancestors].reverse().find((a) => a.name === 'fieldset' || attr(a, 'role') === 'group');
 	const seenIds = new Set(
 		els
-			.filter((el) => !el.ancestors.some(hidden) && hasContent(el, src, els))
+			.filter(
+				(el) =>
+					!el.ancestors.some(hidden) &&
+					(el.name === 'SectionHeader' ? /\slabel=/.test(el.attrs) : hasContent(el, src, els))
+			)
 			.map((el) => attr(el, 'id'))
 			.filter((name) => name !== null && !name.includes('{'))
 	);
@@ -503,6 +507,8 @@ test('a control under a visible heading that names it passes, a hidden or missin
 	assert.equal(page(`<p id="roles" class="sr-only">{t('a')}</p>`), 1);
 	assert.equal(page(`<div class="sr-only"><p id="roles">{t('a')}</p></div>`), 1);
 	assert.equal(page(`<p id="other">{t('a')}</p>`), 1);
+	assert.equal(page(`<SectionHeader label={t('a')} id="roles" />`), 0, 'the shared heading draws its label');
+	assert.equal(page(`<div class="sr-only"><SectionHeader label={t('a')} id="roles" /></div>`), 1);
 });
 
 test('every toolbar filter awaiting the owner, and every composer, is on a registered form', () => {

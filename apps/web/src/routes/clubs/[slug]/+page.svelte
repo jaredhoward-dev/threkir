@@ -1999,7 +1999,7 @@
 			{:else}
 				{@const setsRoles = isAdmin && members.some((m) => m.role !== 'owner' && m.user_id !== club?.owner_id)}
 				{#if setsRoles}
-					<p class="section-label role-heading" id="member-role-heading">{tr('clubHome.changeRoleAria')}</p>
+					<SectionHeader label={tr('clubHome.changeRoleAria')} level={3} id="member-role-heading" class="role-heading" />
 				{/if}
 				<div class="member-list" class:one-column={setsRoles}>
 					{#each members as m (m.user_id)}
@@ -2763,11 +2763,11 @@
 		max-width: 40rem;
 	}
 
-	.role-heading {
+	:global(.role-heading) {
 		max-width: 40rem;
 		margin: 0 0 0.4rem;
 		padding-inline: 0.8rem;
-		text-align: end;
+		justify-content: flex-end;
 	}
 
 	.load-more {

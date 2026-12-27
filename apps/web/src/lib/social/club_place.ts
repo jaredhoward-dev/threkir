@@ -1,11 +1,12 @@
 import type { PlaceLookupOutcome } from '../routes/geocoding_math.ts';
 
 /// The point a club is stored at, or `'unavailable'` when the lookup
-/// itself failed and the organiser has to say what to do about it. A place
+/// itself failed or ran out of time (`aborted`: nothing else stops it) and the
+/// organiser has to say what to do about it. A place
 /// with no match, or too short to look up, is a club with no point: the label
 /// is free text and need not be on a map.
 export function clubPointFrom(outcome: PlaceLookupOutcome): string | undefined | 'unavailable' {
-	if (outcome.status === 'unavailable') return 'unavailable';
+	if (outcome.status === 'unavailable' || outcome.status === 'aborted') return 'unavailable';
 	const place = outcome.status === 'ok' ? outcome.place : null;
 	return place ? `SRID=4326;POINT(${place.center.lng} ${place.center.lat})` : undefined;
 }

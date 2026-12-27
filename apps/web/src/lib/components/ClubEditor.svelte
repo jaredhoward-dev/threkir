@@ -70,6 +70,9 @@
 		}
 	});
 
+	// A map service that never answers must not hold the save. The phone's is
+	// `kGeocodingTimeout`.
+	const PLACE_LOOKUP_MS = 5_000;
 	const AFTER_PLACE = ['[data-testid="club-place-retry"]', '.editor-form button[type="submit"]'];
 
 	async function submit(e?: Event, withoutPlace = false) {
@@ -95,7 +98,7 @@
 				withoutPlace,
 				lacksPoint: async () =>
 					!!existing?.location_label && clubLacksPoint(existing.id, existing.location_label),
-				lookup: geocodePlace
+				lookup: (label) => geocodePlace(label, AbortSignal.timeout(PLACE_LOOKUP_MS))
 			});
 			if (closed) return;
 			if (place === 'unavailable') {

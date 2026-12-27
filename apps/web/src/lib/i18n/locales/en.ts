@@ -2719,7 +2719,7 @@ export const en = {
 	"clubEditor.descriptionPlaceholder": "Who are you, where do you meet, what kind of pace?",
 	"clubEditor.location": "Location",
 	"clubEditor.locationPlaceholder": "e.g. Austin, TX",
-	"clubEditor.locationHint": "Looked up on the map once, when the club is created, so runners searching their own region find you. A town and country is enough.",
+	"clubEditor.locationHint": "Looked up on the map when you save, so runners searching their own region find you. A town and country is enough.",
 	"clubEditor.placeUnavailable": "The location couldn't be looked up on the map right now. You can create the club anyway: runners will find it by its name or the location you typed, but not when they search by area.",
 	"clubEditor.placeUnavailableEdit": "The location couldn't be looked up on the map right now. You can save the club anyway: runners will find it by its name or the location you typed, but not when they search by area.",
 	"clubEditor.createAnyway": "Create anyway",

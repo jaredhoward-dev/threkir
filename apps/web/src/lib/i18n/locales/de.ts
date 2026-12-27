@@ -2703,7 +2703,7 @@ export const messages = {
 	"clubEditor.descriptionPlaceholder": "Wer seid ihr, wo trefft ihr euch, welches Tempo?",
 	"clubEditor.location": "Ort",
 	"clubEditor.locationPlaceholder": "z. B. Austin, TX",
-	"clubEditor.locationHint": "Wird beim Anlegen einmal auf der Karte nachgeschlagen, damit Laufende bei der Suche in ihrer Region auf euch stoßen. Ort und Land genügen.",
+	"clubEditor.locationHint": "Wird beim Speichern auf der Karte nachgeschlagen, damit Laufende bei der Suche in ihrer Region auf euch stoßen. Ort und Land genügen.",
 	"clubEditor.placeUnavailable": "Der Ort konnte gerade nicht auf der Karte nachgeschlagen werden. Du kannst den Club trotzdem erstellen: Laufende finden ihn über den Namen oder den eingegebenen Ort, aber nicht bei der Suche nach einer Region.",
 	"clubEditor.placeUnavailableEdit": "Der Ort konnte gerade nicht auf der Karte nachgeschlagen werden. Du kannst den Club trotzdem speichern: Laufende finden ihn über den Namen oder den eingegebenen Ort, aber nicht bei der Suche nach einer Region.",
 	"clubEditor.createAnyway": "Trotzdem erstellen",

@@ -2703,7 +2703,7 @@ export const messages = {
 	"clubEditor.descriptionPlaceholder": "Qui êtes-vous, où vous retrouvez-vous, quel rythme ?",
 	"clubEditor.location": "Lieu",
 	"clubEditor.locationPlaceholder": "ex. Austin, TX",
-	"clubEditor.locationHint": "Recherché sur la carte une seule fois, à la création, pour que les coureurs qui cherchent dans leur région vous trouvent. La ville et le pays suffisent.",
+	"clubEditor.locationHint": "Recherché sur la carte à l'enregistrement, pour que les coureurs qui cherchent dans leur région vous trouvent. La ville et le pays suffisent.",
 	"clubEditor.placeUnavailable": "Le lieu n'a pas pu être recherché sur la carte pour le moment. Vous pouvez quand même créer le club : on le trouvera par son nom ou par le lieu saisi, mais pas en cherchant par région.",
 	"clubEditor.placeUnavailableEdit": "Le lieu n'a pas pu être recherché sur la carte pour le moment. Vous pouvez quand même enregistrer le club : on le trouvera par son nom ou par le lieu saisi, mais pas en cherchant par région.",
 	"clubEditor.createAnyway": "Créer quand même",

@@ -2702,7 +2702,7 @@ export const messages = {
 	"clubEditor.descriptionPlaceholder": "Quem são, onde se encontram, a que ritmo correm?",
 	"clubEditor.location": "Localização",
 	"clubEditor.locationPlaceholder": "ex.: Austin, TX",
-	"clubEditor.locationHint": "É consultado no mapa uma única vez, na criação do clube, para que quem procura pela própria região vos encontre. A cidade e o país bastam.",
+	"clubEditor.locationHint": "É consultado no mapa ao guardar, para que quem procura pela própria região vos encontre. A cidade e o país bastam.",
 	"clubEditor.placeUnavailable": "Não foi possível pesquisar o local no mapa neste momento. Pode criar o clube na mesma: será encontrado pelo nome ou pelo local que escreveu, mas não em pesquisas por região.",
 	"clubEditor.placeUnavailableEdit": "Não foi possível pesquisar o local no mapa neste momento. Pode guardar o clube na mesma: será encontrado pelo nome ou pelo local que escreveu, mas não em pesquisas por região.",
 	"clubEditor.createAnyway": "Criar na mesma",

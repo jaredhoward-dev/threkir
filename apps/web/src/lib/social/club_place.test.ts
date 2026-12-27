@@ -20,6 +20,7 @@ test('a new club is stored at the place found, longitude first', () => {
 
 test('an outage reads differently from no match when a club is created', () => {
 	assert.equal(clubPointFrom(outage), 'unavailable');
+	assert.equal(clubPointFrom({ status: 'aborted' }), 'unavailable', 'a lookup that ran out of time is not "no such place"');
 	assert.equal(clubPointFrom(noMatch), undefined);
 	assert.equal(clubPointFrom(tooShort), undefined);
 });

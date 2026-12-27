@@ -2698,7 +2698,7 @@ export const messages = {
 	"clubEditor.descriptionPlaceholder": "どんなクラブ？どこで集まる？ペースは？",
 	"clubEditor.location": "場所",
 	"clubEditor.locationPlaceholder": "例：Austin, TX",
-	"clubEditor.locationHint": "クラブ作成時に一度だけ地図で照合され、自分の地域で探している人に見つけてもらえるようになります。市区町村と国名で十分です。",
+	"clubEditor.locationHint": "保存時に地図で照合され、自分の地域で探している人に見つけてもらえるようになります。市区町村と国名で十分です。",
 	"clubEditor.placeUnavailable": "現在、場所を地図で照合できませんでした。このままクラブを作成することもできます。名前や入力した場所では見つけてもらえますが、地域での検索には表示されません。",
 	"clubEditor.placeUnavailableEdit": "現在、場所を地図で照合できませんでした。このままクラブを保存することもできます。名前や入力した場所では見つけてもらえますが、地域での検索には表示されません。",
 	"clubEditor.createAnyway": "このまま作成",
