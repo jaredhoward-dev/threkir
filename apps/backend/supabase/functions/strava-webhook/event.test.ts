@@ -69,7 +69,7 @@ class FakeDb {
 			r.user_id === p_run.user_id && !p_seen.includes(String(r.id)) &&
 			Math.abs(Date.parse(String(r.started_at)) - start) <= p_tolerance_s * 1000
 		);
-		if (unseen.length > 0) return { data: unseen.map((r) => ({ ...r, inserted: false })), error: null };
+		if (unseen.length > 0) return { data: unseen.map((r) => ({ ...r, id: String(r.id), inserted: false })), error: null };
 		const { row, error } = this.insert('runs', p_run);
 		return { data: error ? null : row ? [{ ...row, inserted: true }] : [], error };
 	}

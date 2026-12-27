@@ -34,7 +34,11 @@ function dbStub(opts: DbStubOptions = {}): DbClient {
 		then: (res: any, rej: any) => Promise.resolve(result).then(res, rej),
 	});
 	return {
-		rpc: () => Promise.resolve({ data: [], error: null }),
+		// No case here is about a saved run, so the insert is refused.
+		rpc: (name: string) =>
+			Promise.resolve(
+				name === 'insert_strava_run' ? { data: null, error: { code: '57014' } } : { data: [], error: null },
+			),
 		from(table: string) {
 			if (table === 'user_settings') return chain({ data: null, error: null });
 			if (table === 'runs') {
