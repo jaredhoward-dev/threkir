@@ -407,6 +407,33 @@ void main() {
       await drain;
     });
 
+    test('says so on a retry too, for a version left since the first attempt',
+        () async {
+      final app = await gear();
+      await _keep(app, 'Mine', SyncState.pendingCreate);
+      api.gate = Completer<void>();
+      final failing = app.syncWithServer(api);
+      await api.started.future;
+      api.gate!.completeError(const SocketException('offline'));
+      await failing;
+
+      final closing = await gear();
+      await _keep(closing, 'Left', SyncState.pendingCreate);
+      closing.dispose();
+      api
+        ..started = Completer<void>()
+        ..gate = Completer<void>();
+      final retry = app.syncWithServer(api);
+      await api.started.future;
+
+      final killed = await gear();
+      expect(named(killed.rowsById['g1']), 'Left');
+      expect(killed.isOnlyHere('g1'), isFalse);
+      killed.dispose();
+      api.gate!.complete();
+      await retry;
+    });
+
     test('is what a routine or a workout is then an edit of', () {
       final sentAt = _june.toIso8601String();
       Map<String, dynamic> record(String name) => {

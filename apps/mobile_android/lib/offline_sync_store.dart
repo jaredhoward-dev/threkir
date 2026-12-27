@@ -1078,14 +1078,16 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         }
         if (stored != null &&
             stored.syncState == SyncState.pendingCreate &&
-            _createSent.add(id) &&
             dir != null) {
+          final first = _createSent.add(id);
           try {
+            // Asked on a retry too: another store may have left a later
+            // version since the first attempt.
             final left = _leftUnsent(id);
-            if (left == null) {
-              await _writeRow(stored);
-            } else {
+            if (left != null) {
               await _markLeftSent(left, stored);
+            } else if (first) {
+              await _writeRow(stored);
             }
           } catch (e) {
             debugPrint('$debugLabel: could not mark $id as sent: $e');
