@@ -2506,8 +2506,6 @@ void main() {
     }) async {
       imageCache.clear();
       imageCache.clearLiveImages();
-      debugNetworkImageHttpClientProvider = _SilentHttpClient.new;
-      addTearDown(() => debugNetworkImageHttpClientProvider = null);
       await tester.pumpWidget(_app(MessageThreadScreen(
         api: api,
         partnerId: _partner,
@@ -2521,7 +2519,7 @@ void main() {
     }
 
     testWidgets('a photo with no caption is not drawn as an unsent message',
-        (tester) async {
+        _silentImages((tester) async {
       final api = _FakeApi()
         ..newest = [photoMsg('m1', 'img-1')]
         ..images['img-1'] = const DmImageView(status: 'pending');
@@ -2530,10 +2528,10 @@ void main() {
       expect(find.text(l10n.messagesUnsentPlaceholder), findsNothing);
       expect(find.byKey(const ValueKey('dm-photo-pending')), findsOneWidget);
       expect(find.text(l10n.messagesPhotoProcessing), findsOneWidget);
-    });
+    }));
 
     testWidgets('a pending photo is checked again until it is ready',
-        (tester) async {
+        _silentImages((tester) async {
       final api = _FakeApi()
         ..newest = [photoMsg('m1', 'img-1', body: 'from the summit')]
         ..images['img-1'] = const DmImageView(status: 'pending');
@@ -2554,10 +2552,10 @@ void main() {
       expect(api.imageReads, ['img-1', 'img-1']);
       expect(find.byKey(const ValueKey('dm-photo-pending')), findsNothing);
       expect(find.byKey(const ValueKey('dm-photo')), findsOneWidget);
-    });
+    }));
 
     testWidgets('a photo still preparing after the fast checks is checked '
-        'slowly, not left preparing', (tester) async {
+        'slowly, not left preparing', _silentImages((tester) async {
       final api = _FakeApi()
         ..newest = [photoMsg('m1', 'img-1')]
         ..images['img-1'] = const DmImageView(status: 'pending');
@@ -2573,10 +2571,10 @@ void main() {
       await tester.pump();
       expect(api.imageReads, hasLength(kDmImageFastChecks + 1));
       expect(find.text(l10n.messagesPhotoRejected), findsOneWidget);
-    });
+    }));
 
     testWidgets('a photo the server rejected, or one that cannot be read, '
-        'says so', (tester) async {
+        'says so', _silentImages((tester) async {
       final api = _FakeApi()
         ..newest = [photoMsg('m1', 'img-1'), photoMsg('m2', 'img-2')]
         ..images['img-1'] = const DmImageView(status: 'rejected')
@@ -2586,10 +2584,10 @@ void main() {
       expect(find.text(l10n.messagesPhotoRejected), findsOneWidget);
       expect(find.text(l10n.messagesPhotoUnavailableToView), findsOneWidget);
       expect(find.text(l10n.messagesUnsentPlaceholder), findsNothing);
-    });
+    }));
 
     testWidgets('a photo whose read keeps failing says so after the fast '
-        'checks and comes back when the read does', (tester) async {
+        'checks and comes back when the read does', _silentImages((tester) async {
       final api = _FakeApi()
         ..newest = [photoMsg('m1', 'img-1', body: 'from the summit')]
         ..imageError = Exception('network down');
@@ -2618,10 +2616,10 @@ void main() {
       await tester.pump();
       expect(api.imageReads, hasLength(kDmImageFastChecks + 1));
       expect(find.byKey(const ValueKey('dm-photo')), findsOneWidget);
-    });
+    }));
 
     testWidgets('a ready photo is signed again a minute before its URL '
-        'expires', (tester) async {
+        'expires', _silentImages((tester) async {
       final api = _FakeApi()
         ..newest = [photoMsg('m1', 'img-1')]
         ..images['img-1'] = const DmImageView(
@@ -2638,10 +2636,10 @@ void main() {
       expect(api.imageReads, ['img-1']);
       await tester.pump(const Duration(seconds: 1));
       expect(api.imageReads, ['img-1', 'img-1']);
-    });
+    }));
 
     testWidgets('a link shows its domain and opens only on a tap; markup '
-        'stays text', (tester) async {
+        'stays text', _silentImages((tester) async {
       final opened = <Uri>[];
       final api = _FakeApi()
         ..newest = [
@@ -2666,9 +2664,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('dm-link-0')));
       await tester.pump();
       expect(opened, [Uri.parse('https://www.example.com/route?id=1')]);
-    });
+    }));
 
-    testWidgets('a link that cannot open says so', (tester) async {
+    testWidgets('a link that cannot open says so', _silentImages((tester) async {
       final api = _FakeApi()..newest = [_msg('m1', body: 'https://a.example/x')];
       await pumpWith(tester, api, openLink: (_) async => false);
 
@@ -2676,7 +2674,7 @@ void main() {
       await tester.pump();
       expect(find.text(l10n.messagesLinkOpenFailed), findsOneWidget);
       await _drainBanner(tester);
-    });
+    }));
 
     Finder chip(String reaction) =>
         find.byKey(ValueKey('dm-reaction-chip-$reaction'));
@@ -2684,7 +2682,7 @@ void main() {
         find.descendant(of: chip(reaction), matching: find.text(count));
 
     testWidgets('a reaction chip toggles the viewer\'s own and rolls back on a '
-        'refusal', (tester) async {
+        'refusal', _silentImages((tester) async {
       final api = _FakeApi()
         ..newest = [_msg('m1', body: 'nice run')]
         ..reactions = [
@@ -2710,9 +2708,9 @@ void main() {
           reason: 'the refused clear puts the viewer\'s heart back');
       expect(find.text(l10n.messagesReactionRefused), findsOneWidget);
       await _drainBanner(tester);
-    });
+    }));
 
-    testWidgets('a poll re-reads the reactions on screen', (tester) async {
+    testWidgets('a poll re-reads the reactions on screen', _silentImages((tester) async {
       final api = _FakeApi()..newest = [_msg('m1', body: 'nice run')];
       await tester.pumpWidget(_app(MessageThreadScreen(
         api: api,
@@ -2729,9 +2727,9 @@ void main() {
       await tester.pump();
       expect(api.reactionReads.length, 2);
       expect(countIn('fire', '1'), findsOneWidget);
-    });
+    }));
 
-    testWidgets('React in the options picks one of the six', (tester) async {
+    testWidgets('React in the options picks one of the six', _silentImages((tester) async {
       final api = _FakeApi()..newest = [_msg('m1', body: 'nice run')];
       await pumpWith(tester, api);
 
@@ -2748,7 +2746,7 @@ void main() {
 
       expect(api.reactionSets, [('m1', 'fire')]);
       expect(countIn('fire', '1'), findsOneWidget);
-    });
+    }));
 
     for (final (label, setUp) in <(String, void Function(_FakeApi))>[
       (
@@ -2762,7 +2760,7 @@ void main() {
       ),
       ('a partner the viewer blocked', (api) => api.blocked = true),
     ]) {
-      testWidgets('no reacting in $label', (tester) async {
+      testWidgets('no reacting in $label', _silentImages((tester) async {
         final api = _FakeApi()
           ..newest = [_msg('m1', body: 'nice run')]
           ..reactions = [
@@ -2781,18 +2779,18 @@ void main() {
         expect(find.byKey(const ValueKey('message-action-react')), findsNothing);
         expect(
             find.byKey(const ValueKey('message-action-report')), findsOneWidget);
-      });
+      }));
     }
 
-    testWidgets('no attach button while the photo gate is off', (tester) async {
+    testWidgets('no attach button while the photo gate is off', _silentImages((tester) async {
       final api = _FakeApi()..newest = [_msg('m1')];
       await pumpWith(tester, api);
       expect(find.byKey(const ValueKey('message-composer')), findsOneWidget);
       expect(find.byKey(const ValueKey('dm-attach-photo')), findsNothing);
-    });
+    }));
 
     testWidgets('no attach button on a request even with the gate open',
-        (tester) async {
+        _silentImages((tester) async {
       final api = _FakeApi()
         ..imagesEnabled = true
         ..newest = [_msg('m1')]
@@ -2802,7 +2800,7 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('message-request-bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('dm-attach-photo')), findsNothing);
-    });
+    }));
 
     Uint8List geotaggedJpeg() {
       final src = img.Image(width: 64, height: 48)
@@ -2836,7 +2834,7 @@ void main() {
     }
 
     testWidgets('a photo is re-encoded without its metadata, uploaded, then '
-        'sent with its id and no caption', (tester) async {
+        'sent with its id and no caption', _silentImages((tester) async {
       final api = _FakeApi()
         ..imagesEnabled = true
         ..newest = [_msg('m1')];
@@ -2853,10 +2851,10 @@ void main() {
       expect(api.sentImages, ['img-up-1']);
       expect(find.byKey(const ValueKey('dm-photo-draft')), findsNothing);
       expect(find.text(l10n.messagesUnsentPlaceholder), findsNothing);
-    });
+    }));
 
     testWidgets('a refused photo send says the photo rule and keeps the photo',
-        (tester) async {
+        _silentImages((tester) async {
       final api = _FakeApi()
         ..imagesEnabled = true
         ..newest = [_msg('m1')]
@@ -2870,9 +2868,9 @@ void main() {
       expect(find.text(l10n.messagesPhotoSendNotAllowed), findsOneWidget);
       expect(find.byKey(const ValueKey('dm-photo-draft')), findsOneWidget);
       await _drainBanner(tester);
-    });
+    }));
 
-    testWidgets('the remove control drops the picked photo', (tester) async {
+    testWidgets('the remove control drops the picked photo', _silentImages((tester) async {
       final api = _FakeApi()
         ..imagesEnabled = true
         ..newest = [_msg('m1')];
@@ -2882,7 +2880,7 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('dm-photo-draft')), findsNothing);
       expect(_sendButton(tester).onPressed, isNull);
-    });
+    }));
   });
 
   group('inbox search and photo preview (issue #1216)', () {
@@ -3245,6 +3243,19 @@ void main() {
     });
   });
 }
+
+/// Leaves every image request unanswered for the length of [body]. Put back in
+/// the body, because the binding checks painting debug variables before it
+/// runs tear-downs.
+WidgetTesterCallback _silentImages(WidgetTesterCallback body) =>
+    (tester) async {
+      debugNetworkImageHttpClientProvider = _SilentHttpClient.new;
+      try {
+        await body(tester);
+      } finally {
+        debugNetworkImageHttpClientProvider = null;
+      }
+    };
 
 class _SilentHttpClient implements HttpClient {
   @override

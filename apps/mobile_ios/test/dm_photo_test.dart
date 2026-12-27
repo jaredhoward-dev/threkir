@@ -70,6 +70,19 @@ class _ScriptedHttpClient implements HttpClient {
 }
 
 /// A request that never answers, so the thumbnail neither paints nor fails.
+/// Leaves every image request unanswered for the length of [body]. Put back in
+/// the body, because the binding checks painting debug variables before it
+/// runs tear-downs.
+WidgetTesterCallback _silentImages(WidgetTesterCallback body) =>
+    (tester) async {
+      debugNetworkImageHttpClientProvider = _SilentHttpClient.new;
+      try {
+        await body(tester);
+      } finally {
+        debugNetworkImageHttpClientProvider = null;
+      }
+    };
+
 class _SilentHttpClient implements HttpClient {
   @override
   Future<HttpClientRequest> getUrl(Uri url) =>
@@ -130,9 +143,7 @@ void main() {
   });
 
   testWidgets('a renewal leaves the thumbnail on the URL it has, and the '
-      'viewer opens the newest', (tester) async {
-    debugNetworkImageHttpClientProvider = _SilentHttpClient.new;
-    addTearDown(() => debugNetworkImageHttpClientProvider = null);
+      'viewer opens the newest', _silentImages((tester) async {
     final api = _Api();
     await _pump(tester, api);
     expect(api.reads, 1);
@@ -153,7 +164,7 @@ void main() {
     );
 
     await tester.pumpWidget(const SizedBox());
-  });
+  }));
 
   testWidgets('a thumbnail that cannot be read is signed again at once, then '
       'on the recheck cadence', (tester) async {
@@ -180,9 +191,7 @@ void main() {
   });
 
   testWidgets('coming back to the app signs a shown photo again',
-      (tester) async {
-    debugNetworkImageHttpClientProvider = _SilentHttpClient.new;
-    addTearDown(() => debugNetworkImageHttpClientProvider = null);
+      _silentImages((tester) async {
     final api = _Api();
     await _pump(tester, api);
     expect(api.reads, 1);
@@ -194,12 +203,10 @@ void main() {
     expect(_thumbnailUrl(tester), endsWith('token=1'));
 
     await tester.pumpWidget(const SizedBox());
-  });
+  }));
 
   testWidgets('a hidden app signs nothing more until it is back',
-      (tester) async {
-    debugNetworkImageHttpClientProvider = _SilentHttpClient.new;
-    addTearDown(() => debugNetworkImageHttpClientProvider = null);
+      _silentImages((tester) async {
     final api = _Api();
     await _pump(tester, api);
     expect(api.reads, 1);
@@ -217,12 +224,10 @@ void main() {
     expect(api.reads, 3, reason: 'back in front, the renewal runs again');
 
     await tester.pumpWidget(const SizedBox());
-  });
+  }));
 
   testWidgets('a read that lands while the app is hidden starts no timer',
-      (tester) async {
-    debugNetworkImageHttpClientProvider = _SilentHttpClient.new;
-    addTearDown(() => debugNetworkImageHttpClientProvider = null);
+      _silentImages((tester) async {
     final api = _Api()..hold['img-1'] = Completer<void>();
     await _pump(tester, api);
     _lifecycle(tester, _away);
@@ -236,7 +241,7 @@ void main() {
     expect(api.reads, 1);
 
     await tester.pumpWidget(const SizedBox());
-  });
+  }));
 
   testWidgets('a fresh URL equal to the one that failed is checked again on '
       'the cadence, not left for the renewal', (tester) async {
@@ -260,10 +265,9 @@ void main() {
   });
 
   testWidgets('a photo that failed, held for a renewal and fails again is '
-      'signed again at once', (tester) async {
+      'signed again at once', _silentImages((tester) async {
     final http = _ScriptedHttpClient({'token=1'});
     debugNetworkImageHttpClientProvider = () => http;
-    addTearDown(() => debugNetworkImageHttpClientProvider = null);
     final api = _Api();
     await _pump(tester, api);
     for (var i = 0; i < 5; i++) {
@@ -285,12 +289,10 @@ void main() {
     expect(_thumbnailUrl(tester), endsWith('token=4'));
 
     await tester.pumpWidget(const SizedBox());
-  });
+  }));
 
   testWidgets('a widget given another photo does not draw the first one\'s '
-      'URL', (tester) async {
-    debugNetworkImageHttpClientProvider = _SilentHttpClient.new;
-    addTearDown(() => debugNetworkImageHttpClientProvider = null);
+      'URL', _silentImages((tester) async {
     final api = _Api();
     await _pump(tester, api);
     expect(_thumbnailUrl(tester), contains('img-1'));
@@ -306,5 +308,5 @@ void main() {
     expect(_thumbnailUrl(tester), contains('img-2'));
 
     await tester.pumpWidget(const SizedBox());
-  });
+  }));
 }
