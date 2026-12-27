@@ -634,37 +634,39 @@ void main() {
     await player.seconds(5);
   });
 
-  testWidgets('a held Enter on Skip skips one step (decisions § 3466)',
-      (tester) async {
-    SessionPlanItemRow reps(int i, String name) => SessionPlanItemRow(
-          id: 'i$i',
-          planId: 'p1',
-          position: i,
-          movementName: name,
-          kind: 'reps',
-          reps: 8,
-          perSide: false,
-          repeats: 1,
-          sideOrder: 'alternate',
-        );
-    final player = _Player(tester, gym);
-    await player.open(items: [
-      for (final (i, name) in ['Squat', 'Lunge', 'Bridge', 'Plank'].indexed)
-        reps(i, name),
-    ]);
-    String current() => player.spoken
-        .lastWhere((s) => RegExp('^(Squat|Lunge|Bridge|Plank)').hasMatch(s));
-    expect(current(), startsWith('Squat'));
+  for (final button in ['Skip', 'Done']) {
+    testWidgets('a held Enter on $button moves one step (decisions § 3466)',
+        (tester) async {
+      SessionPlanItemRow reps(int i, String name) => SessionPlanItemRow(
+            id: 'i$i',
+            planId: 'p1',
+            position: i,
+            movementName: name,
+            kind: 'reps',
+            reps: 8,
+            perSide: false,
+            repeats: 1,
+            sideOrder: 'alternate',
+          );
+      final player = _Player(tester, gym);
+      await player.open(items: [
+        for (final (i, name) in ['Squat', 'Lunge', 'Bridge', 'Plank'].indexed)
+          reps(i, name),
+      ]);
+      String current() => player.spoken
+          .lastWhere((s) => RegExp('^(Squat|Lunge|Bridge|Plank)').hasMatch(s));
+      expect(current(), startsWith('Squat'));
 
-    await player.jump(1);
-    await focusButton(tester, find.text('Skip'));
-    await holdKey(tester, LogicalKeyboardKey.enter,
-        between: () => player.jump(1));
-    expect(current(), startsWith('Lunge'));
+      await player.jump(1);
+      await focusButton(tester, find.text(button));
+      await holdKey(tester, LogicalKeyboardKey.enter,
+          between: () => player.jump(1));
+      expect(current(), startsWith('Lunge'));
 
-    await player.jump(1);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(current(), startsWith('Bridge'));
-  });
+      await player.jump(1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(current(), startsWith('Bridge'));
+    });
+  }
 }

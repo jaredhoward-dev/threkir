@@ -430,6 +430,15 @@ void main() {
             .editedSinceSent,
         isTrue,
       );
+      expect(
+        gym
+            .laidOverSent(
+                gym.entryFromJson({...record('Left'), 'restored': true}),
+                gym.entryFromJson(record('Mine')))
+            .restored,
+        isTrue,
+        reason: 'a restored workout must not bring removed sets back',
+      );
     });
   });
 }

@@ -124,7 +124,7 @@ class Database {
 				const held = this.gym.get(id);
 				if (held?.user_id !== uid || held.last_modified_at !== version || this.setsOf(id).length > 0) return false;
 				held.last_modified_at = '2027-01-01T00:00:00Z';
-				sets.forEach((s, i) => this.sets.set(`${id}/${i}`, { ...s, id: `${id}/${i}`, workout_id: id }));
+				sets.forEach((s, i) => this.sets.set(`${id}/${i}`, { ...s, id: `${id}/${i}`, workout_id: id, set_index: i }));
 				return true;
 			},
 			upsertFood: async (rows) => {
@@ -506,7 +506,7 @@ const AT = '2026-06-01T07:00:00.123456+00:00';
 const LATER = '2026-06-02T07:00:00+00:00';
 
 /// The export worker's shape: each workout carries its own sets.
-async function nestedGymBackup(over: JsonObject = {}): Promise<Uint8Array> {
+async function nestedGymBackup(over: Record<string, unknown> = {}, setsFile?: JsonObject[]): Promise<Uint8Array> {
 	const { ZipWriter, BlobWriter, TextReader } = await import('@zip.js/zip.js');
 	const zip = new ZipWriter(new BlobWriter());
 	const add = (name: string, body: unknown) => zip.add(name, new TextReader(JSON.stringify(body)));
@@ -525,6 +525,7 @@ async function nestedGymBackup(over: JsonObject = {}): Promise<Uint8Array> {
 			...over
 		}
 	]);
+	if (setsFile) await add('gym_sets.json', setsFile);
 	return new Uint8Array(await (await zip.close()).arrayBuffer());
 }
 
@@ -545,6 +546,23 @@ test('a workout an earlier restore left without sets gets them, and once only', 
 	const again = await restoreInto(db, ALICE, file);
 	assert.equal(again.gymWorkoutsImported, 0);
 	assert.equal(db.setsOf(WORKOUT).length, 2);
+});
+
+test('sets listed out of order in the file go back in their own order', async () => {
+	// Nested in each workout, and in a file of their own.
+	for (const separate of [false, true]) {
+		const db = heldWithoutSets();
+		const sets = [
+			{ id: 's2', workout_id: WORKOUT, set_index: 1, exercise_name: 'Bench', weight_kg: 60 },
+			{ id: 's1', workout_id: WORKOUT, set_index: 0, exercise_name: 'Squat', weight_kg: 100 }
+		];
+		const file = separate ? await nestedGymBackup({ sets: undefined }, sets) : await nestedGymBackup({ sets });
+		await restoreInto(db, ALICE, file);
+		assert.deepEqual(
+			db.setsOf(WORKOUT).sort((a, b) => Number(a.set_index) - Number(b.set_index)).map((s) => s.exercise_name),
+			['Squat', 'Bench']
+		);
+	}
 });
 
 test('sets the runner took away since the backup stay away', async () => {

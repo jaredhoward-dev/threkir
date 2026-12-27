@@ -1210,6 +1210,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             (sent.syncState == SyncState.synced ? sent.copy : sent.base),
         sent: left.sent,
         creates: left.creates.isEmpty ? sent.creates : left.creates,
+        restored: left.restored,
         notice: left.notice,
         lastModifiedAt: left.lastModifiedAt,
       );

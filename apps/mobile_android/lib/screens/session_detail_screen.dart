@@ -1937,11 +1937,13 @@ class _SessionExecutionBand extends StatelessWidget {
               if (state.canPause) ...[
                 const SizedBox(height: AppSpace.md),
                 Center(
-                  child: OutlinedButton(
-                    onPressed: onPause,
-                    child: Text(state.phase == PacingPhase.paused
-                        ? l10n.sessionRunResume
-                        : l10n.sessionRunPause),
+                  child: HeldKeyGuard(
+                    child: OutlinedButton(
+                      onPressed: onPause,
+                      child: Text(state.phase == PacingPhase.paused
+                          ? l10n.sessionRunResume
+                          : l10n.sessionRunPause),
+                    ),
                   ),
                 ),
               ],
@@ -2081,7 +2083,8 @@ class _PlayerControls extends StatelessWidget {
     final rest = state.step?.kind == SessionItemKind.rest;
     // Start is the one filled button while the step waits; a Done before it
     // has run would only record a skip.
-    final primary = FilledButton(
+    final primary = HeldKeyGuard(
+        child: FilledButton(
       key: Key(waiting ? 'session-start-step' : 'session-done'),
       onPressed: waiting ? onStart : onDone,
       style: FilledButton.styleFrom(minimumSize: const Size(0, 58)),
@@ -2095,7 +2098,7 @@ class _PlayerControls extends StatelessWidget {
                     : l10n.sessionRunDone,
         textAlign: TextAlign.center,
       ),
-    );
+    ));
     // Ending a rest and skipping it are the same thing.
     final skip = rest
         ? null
