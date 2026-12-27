@@ -4838,7 +4838,7 @@ jobs:
             echo "Fix apps/backend/scripts/check_pgtap_refusal_assertions.mjs (or its tests) first."
             exit 1
           fi
-          if ! node apps/backend/scripts/check_pgtap_refusal_assertions.mjs --validate-operators; then
+          if ! node apps/backend/scripts/check_pgtap_refusal_assertions.mjs --validate-operators --db-url postgresql://postgres:postgres@127.0.0.1:24322/postgres; then
             echo "::error::A pgtap refusal-assertion mutation operator is inert or over-wide, so the mutation run below would prove nothing."
             echo "Either a permissive replacement in apps/backend/scripts/pgtap_definer_neutralisers.mjs no longer reveals the subject its relation hides (the relation's own filter has moved), or it reveals a row this transaction never wrote (its subject scoping was dropped), or the end-to-end control stopped separating its known-good, known-bad and known-debris assertions, or a definer relation with no replacement is neither registered nor declared in UNREGISTERED_DEFINER_RELATIONS."
             exit 1
@@ -4846,7 +4846,7 @@ jobs:
       - name: Mutation-check the pgtap refusal assertions
         if: ${{ !cancelled() && steps.node.outcome == 'success' && steps.supabase_stack.outcome == 'success' }}
         run: |
-          if ! node apps/backend/scripts/check_pgtap_refusal_assertions.mjs; then
+          if ! node apps/backend/scripts/check_pgtap_refusal_assertions.mjs --db-url postgresql://postgres:postgres@127.0.0.1:24322/postgres; then
             echo "::error::A pgtap refusal assertion still passes with the access control it tests taken away, so it cannot tell a hidden row from a row that was never inserted."
             echo "The failure above names the file and line. Give the assertion a subject, register a permissive replacement for the relation it reads, or add it to EXPECTED_SURVIVORS with the reason its empty result is a real answer."
             exit 1

@@ -23,10 +23,6 @@ const LISTED: Record<string, { count: number; why: string }> = {
 	'lib/settings/settings_search.ts': { count: 1, why: 'element ids from setting keys' },
 	'lib/social/club_slug.ts': { count: 1, why: 'club web address' },
 	'lib/social/group_run.ts': { count: 2, why: 'matches an rpc error code, strips nothing' },
-	'lib/format/svg_raster.ts': { count: 1, why: 'download name, still to move to safeFileStem' },
-	'lib/social/event_ics.ts': { count: 1, why: 'download name, still to move to safeFileStem' },
-	'lib/training/plan_slug.ts': { count: 1, why: 'download name, still to move to safeFileStem' },
-	'routes/runs/[id]/+page.svelte': { count: 2, why: 'download names, still to move to safeFileStem' },
 };
 
 function asciiOnlyCount(source: string, file = 'x.ts'): number {
@@ -38,6 +34,25 @@ test('the pattern sees the strip this guard is about, and not a Unicode one', ()
 	assert.equal(asciiOnlyCount("name.replace(/[^a-zA-Z0-9-_ ]/g, '')"), 1);
 	assert.equal(asciiOnlyCount("name.replace(/[^\\w-]+/g, '-')"), 1);
 	assert.equal(asciiOnlyCount("name.replace(/[^\\p{L}\\p{N}]+/gu, '-')"), 0);
+});
+
+test('every download named after typed text goes through safeFileStem', () => {
+	const calls: Record<string, string[]> = {
+		'lib/format/svg_raster.ts': ["safeFileStem(title, 'event')"],
+		'lib/social/event_ics.ts': ["safeFileStem(title, 'event')"],
+		'routes/plans/[id]/+page.svelte': [
+			"`${safeFileStem(plan?.name ?? '', 'plan')}.md`",
+			"`${safeFileStem(plan?.name ?? '', 'plan')}.json`",
+		],
+		'routes/runs/[id]/+page.svelte': [
+			"safeFileStem(shareImageTitle, 'run')",
+			"`${safeFileStem(title, 'run')}.gpx`",
+		],
+	};
+	for (const [file, expected] of Object.entries(calls)) {
+		const source = readFileSync(join(SRC, file), 'utf8');
+		for (const call of expected) assert.ok(source.includes(call), `${file} must call ${call}`);
+	}
 });
 
 test('no ASCII-only strip is left unlisted, and no listing is stale', () => {

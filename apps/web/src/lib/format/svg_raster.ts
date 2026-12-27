@@ -1,3 +1,5 @@
+import { safeFileStem } from '../routes/file_name';
+
 /// Rasterise an SVG string to a PNG Blob via an offscreen canvas. Shared
 /// by the client-rendered share artefacts (recap card, finisher
 /// certificate) that are personal/private data with no public URL, so
@@ -35,9 +37,9 @@ export async function rasterizeSvgToPng(
 	}
 }
 
-/// A title reduced to the lowercase ASCII-and-hyphen run a download name can carry.
+/// An event title as the part of a download name that says which event it is.
 export function fileNamePart(title: string): string {
-	return title.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+	return safeFileStem(title, 'event');
 }
 
 /// Trigger a browser download of a Blob under `filename`.
