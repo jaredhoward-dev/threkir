@@ -22,18 +22,17 @@ function donationRefundHandler(): string {
 }
 
 function refundHandler(): string {
-  assert(/\?\? await handleOrderRefunded\(service, charge\)/.test(SRC), 'index.ts no longer dispatches the order refund');
+  assert(/\?\? await handleOrderRefunded\(service, charge, event\.createdAt\)/.test(SRC), 'index.ts no longer dispatches the order refund');
   const start = REFUNDED.indexOf('export async function handleOrderRefunded');
   assert(start !== -1, 'handleOrderRefunded is gone — has the refund arm moved?');
   return REFUNDED.slice(start);
 }
 
 function reversalHandlers(): string {
-  const start = SRC.indexOf('async function handleDonationRefundReversed');
-  assert(start !== -1, 'handleDonationRefundReversed is gone — has the reversal arm moved?');
-  const end = SRC.indexOf('async function handleNotPaid', start);
-  assert(end > start, 'could not find the end of the refund-reversal handlers');
-  return SRC.slice(start, end);
+  const donation = DONATIONS.indexOf('export async function handleDonationRefundReversed');
+  const order = REFUNDED.indexOf('export async function handleOrderRefundReversed');
+  assert(donation !== -1 && order !== -1, 'could not find the refund-reversal handlers');
+  return DONATIONS.slice(donation) + REFUNDED.slice(order);
 }
 
 Deno.test('the refund arm reads how much of the charge came back', () => {
@@ -499,7 +498,7 @@ const REFUND = await Deno.readTextFile(new URL('../events-cancel/refund.ts', imp
 
 Deno.test('the confirm arm is handed the real key and the tier\'s one refund transport', () => {
   assert(
-    /const refunds: RefundDeps = \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: stripeRestRefunds,\s*environment,\s*\};/
+    /const refunds: RefundDeps = \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: \(stripeSecretKey\) => stripeRestRefunds\(stripeSecretKey, environment\),\s*environment,\s*\};/
       .test(SRC) &&
       SRC.includes('handleCompleted(service, session, event.type, refunds)') &&
       SRC.includes('handleDonationCompleted(service, session, event.type, refunds)'),

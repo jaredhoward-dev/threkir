@@ -1,4 +1,5 @@
-/// `charge.refunded` on an event order: the status, then the seat.
+/// `charge.refunded` on an event order: the status, then the seat. And the refund
+/// the bank sends back.
 ///
 /// Its own module, like completed.ts, so a test can drive it with a fake
 /// database client.
@@ -7,10 +8,11 @@ import type { DbClient } from '../_shared/database.ts';
 import {
   type Charge,
   orderStatusTransition,
+  type Refund,
   refundScopeOfCharge,
   STRIPE_EVENT,
 } from './lib.ts';
-import { settleUnmatchedRefund } from './unmatched.ts';
+import { reopenUnmatchedRefund, settleUnmatchedRefund } from './unmatched.ts';
 
 /// Paid-event refund coupling (P2). A charge.refunded for a paid event order
 /// (resolved by payment intent): CAS the order paid->refunded, stamp
@@ -23,6 +25,7 @@ import { settleUnmatchedRefund } from './unmatched.ts';
 export async function handleOrderRefunded(
   service: DbClient,
   charge: Charge,
+  refundedAt: Date | null,
 ): Promise<Response> {
   const paymentIntent = charge.paymentIntentId;
   if (!paymentIntent) {
@@ -54,11 +57,16 @@ export async function handleOrderRefunded(
   // CAS on the status we READ, not a hardcoded 'paid' — a completing refund
   // transitions from 'partially_refunded', and matching only 'paid' would make
   // the seat unreleasable once any partial refund had landed.
+  const bounced = nextStatus === 'refunded' &&
+    await refundAlreadyBounced(service, 'event_order_id', order, refundedAt);
+  if (bounced === 'failed') {
+    return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
+  }
   const now = new Date().toISOString();
   const { data: updated, error: updErr } = await service
     .from('event_orders')
     .update({
-      status: nextStatus,
+      status: bounced ? 'refund_failed' : nextStatus,
       refunded_at: now,
       ...(recorded ? {} : { stripe_payment_intent_id: paymentIntent, paid_at: now }),
     })
@@ -89,9 +97,36 @@ export async function handleOrderRefunded(
   return await releaseSeat(service, order.id);
 }
 
+/// Whether the bank sent this refund back before we heard it was made. Stripe
+/// does not order its events, and a `charge.refunded` whose first delivery died
+/// is sent again for days: read late, it would call money returned that is not.
+/// The refund's own record says when the failure arrived. A refund made after
+/// that is a new one, paid back by a person, and counts.
+export async function refundAlreadyBounced(
+  service: DbClient,
+  parent: 'event_order_id' | 'donation_id',
+  row: { id: string; amount_cents: number },
+  refundedAt: Date | null,
+): Promise<boolean | 'failed'> {
+  const { data, error } = await service
+    .from('payment_refunds')
+    .select('status, amount_cents, updated_at')
+    .eq(parent, row.id);
+  if (error) {
+    console.error('refund record read failed (code):', error?.code ?? 'unknown');
+    return 'failed';
+  }
+  return (data ?? []).some((r) =>
+    (r.status === 'failed' || r.status === 'canceled') &&
+    r.amount_cents >= row.amount_cents &&
+    (refundedAt === null || Date.parse(r.updated_at) >= refundedAt.getTime())
+  );
+}
+
 interface RefundedOrder {
   id: string;
   status: string;
+  amount_cents: number;
   stripe_payment_intent_id: string | null;
 }
 
@@ -105,7 +140,7 @@ async function findOrder(
   paymentIntent: string,
   orderId: string | null,
 ): Promise<Response | { order: RefundedOrder; recorded: boolean } | null> {
-  const orders = () => service.from('event_orders').select('id, status, stripe_payment_intent_id');
+  const orders = () => service.from('event_orders').select('id, status, amount_cents, stripe_payment_intent_id');
   const failed = (code: string | undefined) => {
     console.error('order refund read failed (code):', code ?? 'unknown');
     return Response.json({ ok: false, error: 'order_read_failed' }, { status: 500 });
@@ -146,4 +181,86 @@ async function releaseSeat(service: DbClient, orderId: string): Promise<Response
     return Response.json({ ok: false, error: 'seat_release_failed' }, { status: 500 });
   }
   return Response.json({ ok: true, order_refunded: true, order_id: orderId });
+}
+
+/// A refund the bank sent back, on the event-order ledger.
+///
+/// The seat is deliberately left alone. `handleOrderRefunded` deleted the
+/// buyer's `going` row when the refund was created, and `promote_event_waitlist`
+/// may already have given the mat to the next person — so re-seating here would
+/// either oversell the class or take a seat back off someone who has since been
+/// told they are in. It would also be answering a question nobody asked: the
+/// buyer cancelled, they want their money, and Stripe's own guidance for a
+/// failed refund is to "arrange an alternative way to provide your customer
+/// with a refund". `refund_failed` is that worklist. decisions § 789.
+export async function handleOrderRefundReversed(
+  service: DbClient,
+  refund: Refund,
+): Promise<Response> {
+  const paymentIntent = refund.paymentIntentId;
+  if (!paymentIntent) {
+    return Response.json({ ok: true, skipped: 'missing_payment_intent' });
+  }
+  const { data: order, error: readErr } = await service
+    .from('event_orders')
+    .select('id, status, buyer_user_id')
+    .eq('stripe_payment_intent_id', paymentIntent)
+    .maybeSingle();
+  if (readErr) {
+    console.error('order refund-reversal read failed (code):', readErr?.code ?? 'unknown');
+    return Response.json({ ok: false, error: 'order_read_failed' }, { status: 500 });
+  }
+  if (!order) {
+    // A refund of a payment on the unmatched list, or of something else. 200
+    // so Stripe stops retrying.
+    return await reopenUnmatchedRefund(service, refund) ??
+      Response.json({ ok: true, skipped: 'no_order_for_refund' });
+  }
+
+  const nextStatus = orderStatusTransition(order.status, STRIPE_EVENT.refundFailed);
+  if (nextStatus === null) {
+    // A failed PARTIAL refund lands here. `partially_refunded` still backs the
+    // seat and still lets the buyer cancel (20270522_001), and this failure
+    // cost them neither — so the status stays and the money discrepancy is a
+    // reconciliation item.
+    console.error(
+      'refund reversal on an order that is not fully refunded; reconcile by hand. order:',
+      order.id,
+      'status:',
+      order.status,
+      'refund:',
+      refund.id ?? 'unknown',
+    );
+    return Response.json({ ok: true, skipped: 'no_transition' });
+  }
+
+  // CAS on the status we READ — a replayed delivery finds `refund_failed` and
+  // gets null from the table above, so this cannot double-apply.
+  const { data: updated, error: updErr } = await service
+    .from('event_orders')
+    .update({ status: nextStatus })
+    .eq('id', order.id)
+    .eq('status', order.status)
+    .select('id')
+    .maybeSingle();
+  if (updErr) {
+    console.error('order refund-reversal update failed (code):', updErr?.code ?? 'unknown');
+    return Response.json({ ok: false, error: 'order_update_failed' }, { status: 500 });
+  }
+  if (!updated) {
+    // It moved or was deleted since the read. The retry finds where it is now:
+    // failed already, or the record its deletion left.
+    return Response.json({ ok: false, error: 'order_changed' }, { status: 500 });
+  }
+  console.error(
+    'REFUND FAILED: buyer has neither the seat nor the money, and is owed a payout. order:',
+    order.id,
+    'buyer:',
+    order.buyer_user_id,
+    'refund:',
+    refund.id ?? 'unknown',
+    'reason:',
+    refund.failureReason ?? 'unknown',
+  );
+  return Response.json({ ok: true, order_refund_failed: true, order_id: order.id });
 }

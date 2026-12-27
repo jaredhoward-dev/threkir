@@ -445,6 +445,9 @@ export interface StripeEventEnvelope {
   /// and rejecting a delivery that omitted it would drop a real money event
   /// over a field no handler reads.
   apiVersion: string | null;
+  /// When it happened at Stripe, which is not when it is delivered. Null when
+  /// the envelope does not say.
+  createdAt: Date | null;
   data: { object: Record<string, unknown> };
 }
 
@@ -472,6 +475,7 @@ export function parseStripeEventEnvelope(rawBody: string): StripeEventEnvelope |
     id,
     type,
     apiVersion: typeof apiVersion === 'string' ? apiVersion : null,
+    createdAt: typeof obj.created === 'number' ? new Date(obj.created * 1000) : null,
     data: { object: dataObj as Record<string, unknown> },
   };
 }

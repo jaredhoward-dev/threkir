@@ -12,7 +12,7 @@
 import type { DbClient } from '../_shared/database.ts';
 import { isValidUuid } from '../_shared/input_validation.ts';
 import { paymentOrigin } from '../_shared/stripe_environment.ts';
-import { refundUnrecordedPayment, type StripeRefunds } from '../events-cancel/refund.ts';
+import { handSettlement, refundUnrecordedPayment, type StripeRefunds } from '../events-cancel/refund.ts';
 import type { Charge, CheckoutSession, Refund } from './lib.ts';
 
 /// What the refund arms need from outside: the Stripe key (null when unset,
@@ -64,6 +64,16 @@ export async function returnUnmatchedPayment(
     return Response.json({ ok: true, [reason]: true, refund: 'needs_person', record_id: subject });
   }
 
+  // The payment can have been on the list already, and further along than this
+  // delivery knows: sent back by the bank, or settled by a person.
+  const due = await unmatchedRefundDue(service, paymentIntent);
+  if (due === 'failed') {
+    return Response.json({ ok: false, error: 'unmatched_read_failed' }, { status: 500 });
+  }
+  if (due === 'not_due') {
+    return Response.json({ ok: true, [reason]: true, refund: 'not_due', record_id: subject });
+  }
+
   const result = deps.stripeSecretKey
     ? await refundUnrecordedPayment(deps.transport(deps.stripeSecretKey), subject, paymentIntent)
     : null;
@@ -72,6 +82,27 @@ export async function returnUnmatchedPayment(
   }
   await markUnmatchedRefunded(service, paymentIntent);
   return Response.json({ ok: true, [reason]: true, refund: result.outcome, record_id: subject });
+}
+
+/// Whether this payment may still be refunded by itself. Asked right before the
+/// refund, because a sweep's list can be minutes old by the time it gets here.
+export async function unmatchedRefundDue(
+  service: DbClient,
+  paymentIntent: string,
+): Promise<'due' | 'not_due' | 'failed'> {
+  const { data, error } = await service
+    .from('unmatched_payments')
+    .select('id, state')
+    .eq('stripe_payment_intent_id', paymentIntent)
+    .maybeSingle();
+  if (error || !data) {
+    console.error('unmatched payment read failed (code):', error?.code ?? 'absent');
+    return 'failed';
+  }
+  if (data.state !== 'refund_due') return 'not_due';
+  const settled = await handSettlement(service, data.id);
+  if (settled === 'failed') return 'failed';
+  return settled === 'none' ? 'due' : 'not_due';
 }
 
 /// Stripe has taken the refund. A write that fails leaves a returned payment on
@@ -88,13 +119,17 @@ export async function settleUnmatchedRefund(service: DbClient, charge: Charge): 
 }
 
 /// The bank sent the refund of an unmatched payment back, so it is owed again
-/// and a person has to return it another way.
+/// and a person has to return it another way. Stripe does not order its events,
+/// so this can come before the `charge.refunded` of the same refund, which then
+/// finds a state it does not touch. One already `refund_failed` is stamped again:
+/// what a person settled was the refund before this one.
 export async function reopenUnmatchedRefund(service: DbClient, refund: Refund): Promise<Response | null> {
   if (refund.paymentIntentId === null) return null;
-  return await answer(service, refund.paymentIntentId, ['refund_due', 'refunded'], 'refund_failed');
+  return await answer(service, refund.paymentIntentId, ANY_STATE, 'refund_failed');
 }
 
 type UnmatchedState = 'refund_due' | 'needs_person' | 'refunded' | 'refund_failed';
+const ANY_STATE: UnmatchedState[] = ['refund_due', 'needs_person', 'refunded', 'refund_failed'];
 
 async function answer(
   service: DbClient,

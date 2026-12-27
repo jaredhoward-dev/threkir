@@ -80,12 +80,12 @@ Deno.test('refundOwedOrders — an empty worklist sends nothing', async () => {
   assertEquals(calls, 0);
 });
 
-/// A supabase-js stand-in whose every awaited chain resolves `{ error: null }`.
+/// A supabase-js stand-in that marks every order and has settled none.
 function okService(): DbClient {
   const builder: Record<string, unknown> = {};
-  for (const name of ['select', 'update', 'eq', 'in', 'is']) builder[name] = () => builder;
-  builder.maybeSingle = () => Promise.resolve({ data: { refund_attempt: 0 }, error: null });
-  builder.then = (resolve: (v: { error: null }) => unknown) => Promise.resolve({ error: null }).then(resolve);
+  for (const name of ['select', 'update', 'eq', 'neq', 'in', 'is']) builder[name] = () => builder;
+  builder.maybeSingle = () => Promise.resolve({ data: { id: 'o', refund_attempt: 0 }, error: null });
+  builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
   return { from: () => builder } as unknown as DbClient;
 }
 
@@ -103,7 +103,7 @@ Deno.test('the sweep end to end: each owed order replays refundOrder under its o
     );
   }) as unknown as typeof fetch;
   const service = okService();
-  const refunds = stripeRestRefunds('sk_test_x', fetchImpl);
+  const refunds = stripeRestRefunds('sk_test_x', 'here.supabase.co', fetchImpl);
   const results = await refundOwedOrders(ORDERS, (order) => refundOrder(refunds, service, order));
   assertEquals(keys, ORDERS.map((o) => refundIdempotencyKey(o.id, 0)));
   assertEquals(results.map((r) => r.outcome), ['initiated', 'already_refunded', 'initiated']);
