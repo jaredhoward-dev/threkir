@@ -25,6 +25,8 @@ const world = {
 	consent: true,
 	withdraw: [] as (() => void)[],
 	sdkLoads: 0,
+	/// The SDK's chunk finishes downloading when this resolves.
+	arrival: Promise.resolve(),
 	inits: [] as FakeOptions[],
 	sent: [] as { error: unknown; url: string }[],
 	/// The address the SDK would read when it captures.
@@ -45,6 +47,7 @@ const STUBS: Record<string, string> = {
 	'$app/env/public': `export const PUBLIC_APP_RELEASE = 'web@9.9.9'; export const PUBLIC_SENTRY_DSN = 'https://k@example.test/1';`,
 	'@sentry/sveltekit': `${W}${CAPTURE}
 		w.sdkLoads++;
+		await w.arrival;
 		export const init = (options) => {
 			w.inits.push(options);
 			window.addEventListener('error', (e) => capture(e.error));
@@ -89,7 +92,7 @@ before(() => {
 beforeEach((t) => {
 	(t as unknown as { mock: typeof import('node:test').mock }).mock.method(console, 'error', () => {});
 	(globalThis as Record<string, unknown>).window = new EventTarget();
-	Object.assign(world, { consent: true, withdraw: [], sdkLoads: 0, inits: [], sent: [] });
+	Object.assign(world, { consent: true, withdraw: [], sdkLoads: 0, arrival: Promise.resolve(), inits: [], sent: [] });
 });
 
 test('without consent the SDK is never fetched and nothing is reported', async () => {
@@ -102,12 +105,16 @@ test('without consent the SDK is never fetched and nothing is reported', async (
 });
 
 test('with consent an error thrown before the SDK arrives is sent, scrubbed', async () => {
+	const download = Promise.withResolvers<void>();
+	world.arrival = download.promise;
 	const { handleError } = await loadPage();
 	const error = new Error('early');
 	assert.equal(handleError(thrown(error)), undefined);
 	const uncaught = Object.assign(new Event('error'), { error: new Error('uncaught') });
 	window.dispatchEvent(uncaught);
+	await settled();
 	assert.deepEqual(world.sent, []);
+	download.resolve();
 	await settled();
 	assert.equal(world.sdkLoads, 1);
 	assert.deepEqual(world.sent, [
