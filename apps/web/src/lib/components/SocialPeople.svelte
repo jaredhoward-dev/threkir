@@ -49,7 +49,7 @@
 	let hasQuery = $derived(query.trim().length > 0);
 	let visible = $derived(hasQuery ? results : suggestions);
 
-	// Neither list is drawn as "nobody" when its read failed (decisions § 3426).
+	// Neither list is drawn as "nobody" when its read failed (decisions § 3436).
 	let suggestionsFailed = $state(false);
 	let nearbyFailed = $state(false);
 

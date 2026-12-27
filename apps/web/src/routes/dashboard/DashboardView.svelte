@@ -270,7 +270,7 @@
 	const HOME_EVENT_WINDOW_HOURS = 7 * 24;
 	let fitnessHistory = $state<FitnessSnapshotRow[]>([]);
 	/// Three reads that each draw one card. One that fails is said in that
-	/// card's place, never drawn as none (decisions § 3426).
+	/// card's place, never drawn as none (decisions § 3436).
 	const cardReads = {
 		records: async () => {
 			personalRecords = await fetchPersonalRecords();

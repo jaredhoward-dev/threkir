@@ -65,7 +65,7 @@
 	let confirmAction = $state<PendingConfirm | null>(null);
 	let acting = $state(false);
 
-	// Each fails beside the page, not as it (decisions § 3426).
+	// Each fails beside the page, not as it (decisions § 3436).
 	async function loadPending() {
 		try {
 			pending = await fetchPendingCoachInvites();

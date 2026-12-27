@@ -50,7 +50,7 @@
 	let gear = $state<GearWithDistance[]>([]);
 	let loading = $state(true);
 	// A failed first read is an error with Retry, never "No shoes yet"; a failed
-	// refresh keeps the rows and says so (decisions § 3426).
+	// refresh keeps the rows and says so (decisions § 3436).
 	let gearLoaded = false;
 	let gearFailed = $state(false);
 

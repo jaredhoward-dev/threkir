@@ -150,7 +150,7 @@ test('the club page and the payouts page draw their failures', () => {
 	assert.match(read('routes/settings/integrations/+page.svelte'), /m\('settingsIntegrations\.stravaFirstImportReach'\)/);
 });
 
-// The owner's own pages (decisions § 3426).
+// The owner's own pages (decisions § 3436).
 
 /// Source order is branch order: the failure is asked about before the empty state.
 function before(page: string, failure: string, empty: string): void {

@@ -16394,7 +16394,7 @@ export async function logRecipe(
 }
 
 /// The user's most recent recorded weight, or null if none; a failed read
-/// throws, so it is never taken for none (decisions § 3426). Owner-only
+/// throws, so it is never taken for none (decisions § 3436). Owner-only
 /// (body_metrics has no public-read policy — special-category health data,
 /// migration 20261216_001).
 export async function fetchLatestWeightKg(): Promise<number | null> {

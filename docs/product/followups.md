@@ -2624,7 +2624,7 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 
 ## Failed reads, file ids, park colours, course times, gym merges, late erasure, refunds told, bulk turns, focus, Strava links (2026-12-26, decisions § 3416 to § 3425)
 
-- [ ] **Smaller web reads that still answer a failure with nothing (decisions § 3416, § 3426):** `fetchRecentRunsForPicker`, `fetchRaceListingPhotos`, `fetchRaceSession`, `fetchRecentRacePings`, `fetchLatestRacePings`, `fetchPlanOwnerId`, `fetchEventMeetPoint`. The first and last are used on the event page, and the three race reads on the live race and results pages; what each shows after a failure was not checked.
+- [ ] **Smaller web reads that still answer a failure with nothing (decisions § 3416, § 3436):** `fetchRecentRunsForPicker`, `fetchRaceListingPhotos`, `fetchRaceSession`, `fetchRecentRacePings`, `fetchLatestRacePings`, `fetchPlanOwnerId`, `fetchEventMeetPoint`. The first and last are used on the event page, and the three race reads on the live race and results pages; what each shows after a failure was not checked.
 - [ ] **`cross-cutting/failed-reads.spec.ts` has not been run (decisions § 3416).** Its first run is CI's.
 - [ ] **A club's Events tab shows no Going chip, and a going count of 0, when those two reads fail (decisions § 3416).** `enrichEvents` carries `viewer_rsvp_known`, which the club page does not draw, and ignores the counts error.
 - [ ] **The park strip and map key edge (decisions § 3418) has not been looked at on a screen.** Check the park page with a dark map in the light theme and a light map in the dark theme, web and phone.
@@ -2660,11 +2660,11 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **A run the runner had already erased here before Strava's deletion is not marked `gone_on_strava`**, so a phone's parked copy of it can still be kept.
 - [ ] **An account that later linked a different Strava athlete no longer names the first one**, so a deletion by the first athlete is not followed for the runs that link imported.
 
-## Failed reads, sibling addresses, focus, gym refreshes, payments listed, deleted runs, place outages, route ids (2026-12-27, decisions § 3426 to § 3435)
+## Failed reads, sibling addresses, focus, gym refreshes, payments listed, deleted runs, place outages, route ids (2026-12-27, decisions § 3436 to § 3435)
 
-- [ ] **The roadbook asks for a body weight when the weight read failed (decisions § 3426).** `routes/[id]/roadbook` shows `fuelPlan.weightUnavailable` whenever no weight is held; show `nutrition.bodyLoadFailed` with Retry, as `/nutrition/fuel` does. Seen only with the weight-based fluid flag on.
-- [ ] **Home's food rings go unfilled with no word when the profile read fails (decisions § 3426).** `fetchDashboardProfile` answers null for a failure, and Retry reuses that answer.
-- [ ] **`fetchRunAllTimeStats` answers 0 runs for a failed count (decisions § 3426).** Home no longer takes that for a new account when any run is loaded, but a runner whose runs are all older than the loaded window still would.
+- [ ] **The roadbook asks for a body weight when the weight read failed (decisions § 3436).** `routes/[id]/roadbook` shows `fuelPlan.weightUnavailable` whenever no weight is held; show `nutrition.bodyLoadFailed` with Retry, as `/nutrition/fuel` does. Seen only with the weight-based fluid flag on.
+- [ ] **Home's food rings go unfilled with no word when the profile read fails (decisions § 3436).** `fetchDashboardProfile` answers null for a failure, and Retry reuses that answer.
+- [ ] **`fetchRunAllTimeStats` answers 0 runs for a failed count (decisions § 3436).** Home no longer takes that for a new account when any run is loaded, but a runner whose runs are all older than the loaded window still would.
 - [ ] **The phone's Coach opens the no-plan conversation when the plans could not be read (decisions § 3427).** `_bootstrap` in `coach_screen.dart` logs a failed `fetchMyPlans` and goes on with no plan, so a runner with a plan sees another thread, "No plan" and no season. Tell it with Retry, as the conversation's own failure now is.
 - [ ] **The phone's event form offers no charge option when the payout read fails (decisions § 3427).** `fetchPayoutCapability` in `social_service.dart` answers null on an error, the same as a host who cannot take payments.
 - [ ] **Not looked at on a phone (decisions § 3427):** the Coach's three failure states, the class page's error rows and the how-to button beside a routine's movements.
