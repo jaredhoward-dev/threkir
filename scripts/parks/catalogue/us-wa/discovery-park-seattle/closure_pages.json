@@ -1,17 +1,46 @@
 {
   "pages": [
     {
-      "url": "https://www.seattle.gov/parks/allparks/discovery-park",
+      "url": "https://www.seattle.gov/parks/parks/discovery-park",
       "reader": "closure_lines/1",
-      "read_at": null,
+      "read_at": "2026-12-27",
       "etag": null,
       "last_modified": null,
-      "notices": [],
-      "not_checked": {
-        "reason": "moved",
-        "detail": "redirects to https://www.seattle.gov/parks/parks/discovery-park",
-        "since": "2026-12-24"
-      }
+      "notices": [
+        {
+          "sha": "4217a2530a2c5c7e",
+          "quote": "Winter Holiday Closures"
+        },
+        {
+          "sha": "8a4d55506e9bfe51",
+          "quote": "Many Seattle Parks and Recreation facilities and programs will close or operate on modified holiday schedules on Friday, December 25, and Friday, January 1. De…"
+        },
+        {
+          "sha": "96e7951e63a28169",
+          "quote": "Visitor Center closed, no beach parking permits"
+        },
+        {
+          "sha": "b20644d3b091f09c",
+          "quote": "Discovery Park Visitor Center is closed until Summer 2027. The rest of Discovery Park is open as usual."
+        },
+        {
+          "sha": "a3140d2b81d3bc78",
+          "quote": "We are unable to issue beach parking permits while the Visitor Center is closed. Parking at the beach level without a permit or ADA placard is not allowed and…"
+        },
+        {
+          "sha": "1e32492af2fa868a",
+          "quote": "East Lot (Discovery Park Blvd & 36th Ave W, next to the closed Visitor Center)"
+        },
+        {
+          "sha": "9ba9f9847932bc2b",
+          "quote": "Discovery Park Environmental Learning and Visitor Center (closed to the public)"
+        },
+        {
+          "sha": "5d2793c9c34058f1",
+          "quote": "The Discovery Park Visitor Center remains closed until summer 2027 due to significant flooding caused by a broken water main in early 2025. The flooding damage…"
+        }
+      ],
+      "not_checked": null
     }
   ]
 }

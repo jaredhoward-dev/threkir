@@ -1,30 +1,36 @@
 {
   "pages": [
     {
-      "url": "https://www.centralparknyc.org/activities/running",
+      "url": "https://www.centralparknyc.org/activities/guides/running",
       "reader": "closure_lines/1",
-      "read_at": null,
+      "read_at": "2026-12-27",
       "etag": null,
-      "last_modified": null,
-      "notices": [],
-      "not_checked": {
-        "reason": "moved",
-        "detail": "redirects to https://www.centralparknyc.org/activities/guides/running",
-        "since": "2026-12-24"
-      }
+      "last_modified": "Mon, 21 Dec 2026 21:07:00 GMT",
+      "notices": [
+        {
+          "sha": "d91d9b64c78f8ed8",
+          "quote": "Experience the excitement by watching from any of these areas: Fifth Avenue from 90th to 110th Streets; East Drive from 59th to 90th Streets; West Drive from 5…"
+        }
+      ],
+      "not_checked": null
     },
     {
-      "url": "https://www.centralparknyc.org/rules",
+      "url": "https://www.centralparknyc.org/rules-regulations-permits",
       "reader": "closure_lines/1",
-      "read_at": null,
+      "read_at": "2026-12-27",
       "etag": null,
-      "last_modified": null,
-      "notices": [],
-      "not_checked": {
-        "reason": "moved",
-        "detail": "redirects to https://www.centralparknyc.org/rules-regulations-permits",
-        "since": "2026-12-24"
-      }
+      "last_modified": "Mon, 21 Dec 2026 21:06:59 GMT",
+      "notices": [
+        {
+          "sha": "6621d3bac2dd24f5",
+          "quote": "To allow for scheduled maintenance and rest after wet weather, the Conservancy uses a red flag system to signal closures. If you see a red flag on a lawn or ba…"
+        },
+        {
+          "sha": "8ca29bd14663c072",
+          "quote": "Please respect signs, fences, and red flags that may indicate temporary closures due to restoration, maintenance, or weather conditions."
+        }
+      ],
+      "not_checked": null
     }
   ]
 }

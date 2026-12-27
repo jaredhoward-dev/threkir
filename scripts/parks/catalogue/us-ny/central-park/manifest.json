@@ -7,7 +7,7 @@
     "region_code": "US-NY",
     "country_code": "US",
     "timezone": "America/New_York",
-    "website_url": "https://www.centralparknyc.org/activities/running",
+    "website_url": "https://www.centralparknyc.org/activities/guides/running",
     "osm_boundary": "way/427818536"
   },
   "release": {
@@ -54,7 +54,7 @@
       "elevation_m": 0,
       "published_distance_m": 2543,
       "published_deviation_pct": -0.1,
-      "published_source": "https://www.centralparknyc.org/activities/running",
+      "published_source": "https://www.centralparknyc.org/activities/guides/running",
       "checkpoints": [
         {
           "lat": 40.788651,
@@ -139,7 +139,7 @@
       "elevation_m": 10,
       "published_distance_m": 2672,
       "published_deviation_pct": 0.9,
-      "published_source": "https://www.centralparknyc.org/activities/running",
+      "published_source": "https://www.centralparknyc.org/activities/guides/running",
       "checkpoints": [
         {
           "lat": 40.785234,

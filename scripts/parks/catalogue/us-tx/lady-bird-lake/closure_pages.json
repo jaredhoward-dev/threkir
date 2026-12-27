@@ -243,17 +243,18 @@
       "not_checked": null
     },
     {
-      "url": "https://www.austintexas.gov/department/ann-and-roy-butler-hike-and-bike-trail-and-boardwalk-lady-bird-lake",
+      "url": "https://www.austintexas.gov/parks/locations/ann-and-roy-butler-hike-and-bike-trail-and-boardwalk-lady-bird-lake",
       "reader": "closure_lines/1",
-      "read_at": null,
-      "etag": null,
-      "last_modified": null,
-      "notices": [],
-      "not_checked": {
-        "reason": "moved",
-        "detail": "redirects to https://www.austintexas.gov/parks/locations/ann-and-roy-butler-hike-and-bike-trail-and-boardwalk-lady-bird-lake",
-        "since": "2026-12-24"
-      }
+      "read_at": "2026-12-27",
+      "etag": "\"1798337371-gzip\"",
+      "last_modified": "Sun, 27 Dec 2026 02:09:31 GMT",
+      "notices": [
+        {
+          "sha": "b165be5449be4380",
+          "quote": "In the heart of Austin is the Ann and Roy Butler Hike-and-Bike Trail at Lady Bird Lake, a lush, urban path that meanders along the water’s edge and passes by s…"
+        }
+      ],
+      "not_checked": null
     }
   ]
 }
