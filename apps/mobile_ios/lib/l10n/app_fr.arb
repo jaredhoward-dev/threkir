@@ -2646,6 +2646,7 @@
   "recentlyDeletedRunInUse": "Impossible de supprimer cette course pour le moment. Elle est encore en cours d'enregistrement, ou sa collecte a reçu des dons.",
   "recentlyDeletedRunsInUse": "{count, plural, one{{count} course a été conservée, car elle est encore en cours d'enregistrement ou sa collecte a reçu des dons.} other{{count} courses ont été conservées, car elles sont encore en cours d'enregistrement ou leurs collectes ont reçu des dons.}}",
   "recentlyDeletedRunsNotAdded": "{count, plural, one{{count} course n'a pas été ajoutée, car vous l'avez supprimée. Vous pouvez la restaurer depuis Supprimés récemment.} other{{count} courses n'ont pas été ajoutées, car vous les avez supprimées. Vous pouvez les restaurer depuis Supprimés récemment.}}",
+  "restoreGoneOnStrava": "{count, plural, one{{count} course a été supprimée sur Strava, elle n'a donc pas été restaurée.} other{{count} courses ont été supprimées sur Strava, elles n'ont donc pas été restaurées.}}",
   "recentlyDeletedMoved": "Supprimé : {name}. Vous pouvez restaurer cet élément pendant 28 jours.",
   "recentlyDeletedNotDeleted": "{name} est de retour. Impossible de déplacer cet élément vers Supprimés récemment : il n'a donc pas été supprimé.",
   "recentlyDeletedRunsNotDeleted": "{count, plural, one{{count} course est de retour. Impossible de la déplacer vers Supprimés récemment : elle n'a donc pas été supprimée.} other{{count} courses sont de retour. Impossible de les déplacer vers Supprimés récemment : elles n'ont donc pas été supprimées.}}",

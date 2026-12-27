@@ -13293,6 +13293,15 @@
       }
     }
   },
+  "restoreGoneOnStrava": "{count, plural, one{{count} run was deleted on Strava, so it was not restored.} other{{count} runs were deleted on Strava, so they were not restored.}}",
+  "@restoreGoneOnStrava": {
+    "description": "Shown after restoring a backup: runs in it that were left out because their activity was deleted on Strava. They cannot be brought back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recentlyDeletedMoved": "{name} is deleted. You can restore it for 28 days.",
   "@recentlyDeletedMoved": {
     "description": "Banner after an item went to Recently deleted",

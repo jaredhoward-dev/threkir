@@ -939,8 +939,8 @@ class BackupService {
     // here has another id than the run in the file, so without this list the
     // run would come back as a second one. Web stops here too.
     final trashed = (runs ?? const []).isEmpty
-        ? const <String>{}
-        : await apiNonNull.trashedRunIds();
+        ? const <String, cm.DeletedRun>{}
+        : await apiNonNull.trashedRuns();
     String idFor(String original, Set<String> held) =>
         foreign && !held.contains(original)
             ? restoredCopyId(uid, original)
@@ -1007,12 +1007,20 @@ class BackupService {
       String runIdFor(String original) {
         if (owned.runIds.contains(original)) return original;
         final copy = restoredCopyId(uid, original);
-        return foreign || owned.runIds.contains(copy) || trashed.contains(copy)
+        return foreign || owned.runIds.contains(copy) || trashed.containsKey(copy)
             ? copy
             : original;
       }
 
       final restoredAt = DateTime.now().toUtc().toIso8601String();
+      final goneOnStrava = await _goneOnStrava(apiNonNull, [
+        for (final r in runs.whereType<Map>())
+          if (r['id'] case final String id
+              when r['source'] == cm.RunSource.strava.name &&
+                  isRowId(id) &&
+                  !owned.runIds.contains(runIdFor(id)))
+            runIdFor(id),
+      ]);
       for (final entry in runs) {
         onProgress?.call(RestoreProgress.runs(i, runs.length));
         if (entry is! Map) { i++; continue; }
@@ -1030,16 +1038,27 @@ class BackupService {
           continue;
         }
         final newId = runIdFor(origId);
-        if (trashed.contains(newId)) {
+        final holder = owned.runIdByExternalId[r['external_id']];
+        final here = owned.runIds.contains(newId);
+        // First: one still in Recently deleted is erased soon, restored or not.
+        if (!here && goneOnStrava.contains(newId)) {
+          result.runsGoneOnStrava++;
+          i++;
+          continue;
+        }
+        if (trashed.containsKey(newId)) {
           result.runsInTrash++;
           i++;
           continue;
         }
-        final holder = owned.runIdByExternalId[r['external_id']];
-        final here = owned.runIds.contains(newId);
         if ((holder != null && holder != newId) ||
             (!here && _heldFromAnotherSource(r, held))) {
           result.runsAlreadyHere++;
+          i++;
+          continue;
+        }
+        if (!here && _isDeleted(r, trashed.values)) {
+          result.runsInTrash++;
           i++;
           continue;
         }
@@ -1228,6 +1247,30 @@ class BackupService {
     } finally {
       await fileStream.close();
     }
+  }
+
+  /// Which of [ids] the account lost because Strava deleted the activity. The
+  /// database skips such a run whether or not this is known, so a failed read
+  /// costs only the reason given.
+  static Future<Set<String>> _goneOnStrava(
+      ApiClient api, List<String> ids) async {
+    if (ids.isEmpty) return const {};
+    try {
+      return await api.goneOnStravaRunIds(ids);
+    } catch (e) {
+      debugPrint('[restore] runs deleted on Strava not read: '
+          '${loggableMessage('$e')}');
+      return const {};
+    }
+  }
+
+  static bool _isDeleted(
+      Map<String, dynamic> archived, Iterable<cm.DeletedRun> deleted) {
+    final startedAt = cm.parseIsoStrictValue(archived['started_at']);
+    final metres = archived['distance_m'];
+    return startedAt != null &&
+        deleted.any((d) => cm.isDeletedEffort(
+            startedAt, metres is num ? metres.toDouble() : 0, d));
   }
 
   static bool _heldFromAnotherSource(
@@ -1850,6 +1893,10 @@ class RestoreResult {
   /// Runs left out because the runner deleted them and can still restore them
   /// from Recently deleted.
   int runsInTrash = 0;
+
+  /// Runs left out because their activity was deleted on Strava. Nothing here
+  /// brings them back.
+  int runsGoneOnStrava = 0;
 
   /// The archive came from another account, so its rows got new ids.
   bool copied = false;

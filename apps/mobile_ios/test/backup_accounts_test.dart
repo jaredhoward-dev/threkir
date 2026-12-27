@@ -37,6 +37,11 @@ class _Database {
   final trash = <String>{};
   final trashedExternalIds = <String>{};
   bool trashUnread = false;
+
+  /// The start and distance of those in [trash] the list gives one for.
+  final deleted = <String, cm.DeletedRun>{};
+  final goneOnStrava = <String>{};
+  bool goneUnread = false;
   final runs = <String, _Row>{};
   final routes = <String, _Row>{};
   final gym = <String, _Row>{};
@@ -151,8 +156,19 @@ class _Account extends ApiClient {
   }
 
   @override
-  Future<Set<String>> trashedRunIds() async =>
-      db.trashUnread ? throw const SocketException('offline') : db.trash;
+  Future<Map<String, cm.DeletedRun>> trashedRuns() async =>
+      db.trashUnread
+          ? throw const SocketException('offline')
+          : {
+              for (final id in db.trash)
+                id: db.deleted[id] ?? (startedAt: null, distanceMetres: null),
+            };
+
+  @override
+  Future<Set<String>> goneOnStravaRunIds(Iterable<String> ids) async =>
+      db.goneUnread
+          ? throw const SocketException('offline')
+          : ids.toSet().intersection(db.goneOnStrava);
 
   @override
   Future<void> upsertGymWorkoutRowRaw(_Row row) async =>
@@ -197,7 +213,7 @@ void main() {
     final runs = [
       run(1, {'route_id': _route, 'track_url': '$_alice/${_run(1)}.json.gz'}),
       run(2, {'hr_series_url': '$_alice/${_run(2)}.hr.json.gz'}),
-      run(3, {'external_id': 'strava:3'}),
+      run(3, {'external_id': 'strava:3', 'source': 'strava'}),
     ];
     final written = await BackupService.writeBackupZipStreaming(
       outputFile: zip,
@@ -422,6 +438,45 @@ void main() {
     final notes = restoreResultNotes(l10n, res);
     expect(notes, contains(l10n.recentlyDeletedRunsNotAdded(1)));
     expect(notes, isNot(contains(l10n.importStatusAlreadyHere(1))));
+  });
+
+  test('a run deleted on Strava is counted on its own line, before Recently '
+      'deleted, and nothing of it is sent', () async {
+    final db = _Database()
+      ..goneOnStrava.add(_run(3))
+      ..trash.add(_run(3));
+    final res = await into(db, _alice);
+    expect((res.runsGoneOnStrava, res.runsInTrash, res.runsImported), (1, 0, 2));
+    expect(res.warnings, isEmpty);
+    expect(db.files.where((f) => f.contains(_run(3))), isEmpty);
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final notes = restoreResultNotes(l10n, res);
+    expect(notes, contains(l10n.restoreGoneOnStrava(1)));
+    expect(notes, isNot(contains(l10n.recentlyDeletedRunsNotAdded(1))));
+  });
+
+  test('when that cannot be read the rest is restored, and the account still '
+      'skips the run', () async {
+    final db = _Database()
+      ..goneUnread = true
+      ..trashedExternalIds.add('strava:3');
+    final res = await into(db, _alice);
+    expect((res.runsGoneOnStrava, res.runsInTrash, res.runsImported), (0, 1, 2));
+  });
+
+  test('a second copy of a deleted run is left out by its start and distance',
+      () async {
+    for (final (metres, inTrash) in [(1040.0, 1), (1060.0, 0)]) {
+      final db = _Database()
+        ..trash.add('another-id')
+        ..deleted['another-id'] = (
+          startedAt: DateTime.utc(2026, 6, 1, 6, 2),
+          distanceMetres: metres,
+        );
+      final res = await into(db, _alice);
+      expect(res.runsInTrash, inTrash);
+      expect(res.runsImported, 3 - inTrash);
+    }
   });
 
   test('one the account skips is never called restored', () async {

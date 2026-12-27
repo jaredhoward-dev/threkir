@@ -174,7 +174,7 @@ class _CapturingOnlineApi extends ApiClient {
   Future<OwnedRows> fetchOwnedRows() async => const OwnedRows();
 
   @override
-  Future<Set<String>> trashedRunIds() async => const {};
+  Future<Map<String, cm.DeletedRun>> trashedRuns() async => const {};
 
   @override
   Future<bool> fetchHealthDataConsented() async => true;
@@ -715,6 +715,26 @@ void main() {
         routeStore.routes.map((r) => r.id),
         isNot(contains('orig-1')),
       );
+    });
+
+    test('a route id the store refuses is a warning, and never a sidecar file',
+        () async {
+      const refused = ['route_owner_tags', '..', 'a\u0007b'];
+      final result = await restoreFromBytes(buildBackupZip(routes: [
+        for (final id in refused) routeRow(id: id),
+        routeRow(id: 'rt-good'),
+      ]));
+
+      expect(result.routesImported, 1);
+      expect(routeStore.routes.map((r) => r.id), ['rt-good']);
+      expect([
+        for (final w in result.warnings)
+          if (w.kind == RestoreWarningKind.route) w.itemId,
+      ], refused);
+      final sidecar = File('${tempDir.path}/routes/route_owner_tags.json');
+      expect(
+          sidecar.existsSync() ? sidecar.readAsStringSync() : '',
+          isNot(contains('waypoints')));
     });
 
     test('non-Map waypoint entries inside a route are silently skipped',

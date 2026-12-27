@@ -15414,6 +15414,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} run was not added, because you deleted it. You can restore it from Recently deleted.} other{{count} runs were not added, because you deleted them. You can restore them from Recently deleted.}}'**
   String recentlyDeletedRunsNotAdded(int count);
 
+  /// Shown after restoring a backup: runs in it that were left out because their activity was deleted on Strava. They cannot be brought back.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was deleted on Strava, so it was not restored.} other{{count} runs were deleted on Strava, so they were not restored.}}'**
+  String restoreGoneOnStrava(int count);
+
   /// Banner after an item went to Recently deleted
   ///
   /// In en, this message translates to:

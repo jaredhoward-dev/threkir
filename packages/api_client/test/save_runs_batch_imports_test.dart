@@ -13,6 +13,9 @@ class _FakeServer extends http.BaseClient {
   final List<Map<String, dynamic>> held = [];
   final List<Map<String, dynamic>> sent = [];
   final Set<String> trash = {};
+
+  /// What the list says of a deleted run besides its id.
+  Map<String, Object?> deleted = const {};
   final Set<String> events = {};
   bool trashFails = false;
   bool readsFail = false;
@@ -39,6 +42,7 @@ class _FakeServer extends http.BaseClient {
             'item_kind': 'run',
             'item_id': id,
             'deleted_at': '2026-12-20T00:00:00Z',
+            ...deleted,
           },
       ], 200, request);
     }
@@ -381,6 +385,72 @@ void main() {
         expect(fake.sent, isEmpty);
       });
     }
+
+    for (final MapEntry(key: how, value: push) in pushes.entries) {
+      Run strava([Map<String, dynamic> more = const {}]) => _run('strava-run',
+          source: RunSource.strava,
+          externalId: 'strava:1',
+          metadata: {'exported_run_id': 'strava:1', ...more});
+
+      test('$how: a file that names no run is a deleted one by its start and '
+          'distance', () async {
+        fake.trash.add(original);
+        for (final (at, metres, same) in [
+          ('2026-04-09T07:02:59+00:00', 5200.0, true),
+          ('2026-04-09T07:02:59+00:00', 5300.0, false),
+          ('2026-04-09T07:03:01+00:00', 5000.0, false),
+          ('2026-04-09T07:00:00.4+00:00', 9000.0, true),
+          // A database that gives no distance.
+          ('2026-04-09T07:00:00.4+00:00', null, true),
+          ('2026-04-09T07:01:00+00:00', null, false),
+        ]) {
+          fake.sent.clear();
+          fake.deleted = {'item_date': at, 'distance_m': ?metres};
+          final outcome = await push([strava()]);
+          expect(outcome.inTrash, same ? {'strava-run'} : isEmpty,
+              reason: '$at $metres');
+          expect(fake.sent, hasLength(same ? 0 : 1), reason: '$at $metres');
+        }
+      });
+
+      test('$how: a near copy of a deleted run goes up when the account has the '
+          'run, or the runner asked', () async {
+        fake.trash.add(original);
+        fake.deleted = const {
+          'item_date': '2026-04-09T07:01:00+00:00',
+          'distance_m': 5000,
+        };
+        await push([strava(const {'upload_asked': true})]);
+        expect(fake.sent, hasLength(1));
+
+        fake.sent.clear();
+        fake.held.add(_row('kept'));
+        final held = await push([strava()]);
+        expect(held.alreadyStored, {'strava-run': 'kept'});
+        expect(held.inTrash, isEmpty);
+        expect(fake.sent, isEmpty);
+      });
+    }
+
+    test('an edited import deleted under its own id is still parked to keep or '
+        'delete', () async {
+      fake.trash.add('gone');
+      fake.deleted = const {
+        'item_date': '2026-04-09T07:00:00+00:00',
+        'distance_m': 5000,
+      };
+      final outcome = await api.saveRunsBatch([
+        _run('gone',
+            source: RunSource.strava,
+            externalId: 'strava:1',
+            metadata: const {
+              'exported_run_id': 'strava:1',
+              'edited_here': true,
+            }),
+      ]);
+      expect(outcome.blocked, {'gone': RunPushBlockReason.deletedElsewhere});
+      expect(outcome.inTrash, isEmpty);
+    });
 
     test('a copy already on the account is never written over', () async {
       fake.held.add(row(copy));

@@ -2646,6 +2646,7 @@
   "recentlyDeletedRunInUse": "Não é possível eliminar esta corrida agora. Ainda está a ser gravada, ou a angariação de fundos associada recebeu donativos.",
   "recentlyDeletedRunsInUse": "{count, plural, one{{count} corrida foi mantida, porque ainda está a ser gravada ou a angariação de fundos associada recebeu donativos.} other{{count} corridas foram mantidas, porque ainda estão a ser gravadas ou as angariações de fundos associadas receberam donativos.}}",
   "recentlyDeletedRunsNotAdded": "{count, plural, one{{count} corrida não foi adicionada porque a eliminou. Pode restaurá-la em Eliminados recentemente.} other{{count} corridas não foram adicionadas porque as eliminou. Pode restaurá-las em Eliminados recentemente.}}",
+  "restoreGoneOnStrava": "{count, plural, one{{count} corrida foi eliminada no Strava, por isso não foi restaurada.} other{{count} corridas foram eliminadas no Strava, por isso não foram restauradas.}}",
   "recentlyDeletedMoved": "{name}: item eliminado. Pode restaurá-lo durante 28 dias.",
   "recentlyDeletedNotDeleted": "{name} está de volta. Não foi possível mover este item para Eliminados recentemente, por isso não foi eliminado.",
   "recentlyDeletedRunsNotDeleted": "{count, plural, one{{count} corrida está de volta. Não foi possível movê-la para Eliminados recentemente, por isso não foi eliminada.} other{{count} corridas estão de volta. Não foi possível movê-las para Eliminados recentemente, por isso não foram eliminadas.}}",
