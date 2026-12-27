@@ -583,4 +583,53 @@ test('a foreign key to auth.users is swapped alone and NOT VALID, or flagged', (
   );
   assert.deepEqual(kinds(`alter table events drop constraint events_x; ${add}`), [], 'another table');
   assert.deepEqual(kinds('alter table orders add constraint o_fkey foreign key (host) references auth.users (id) not valid; select 1;'), []);
+
+  // The same names in quotes are the same names.
+  const quoted = (/** @type {string} */ sql) =>
+    sql.replace(/\b(orders|orders_host_fkey|orders_host_v2_fkey|host|auth|users|public)\b/g, '"$1"');
+  assert.match(quoted(add), /references "auth"\."users"/);
+  assert.deepEqual(kinds(quoted(drop + add)), renamed, 'quoted');
+  assert.deepEqual(kinds(quoted(swap(' not valid'))), [], 'quoted and alone');
+  assert.deepEqual(kinds(`${drop} alter table orders add column h uuid references "Auth"."users";`), [], 'another schema');
+});
+
+test('a key to auth.users an earlier migration made is dropped alone, or flagged', () => {
+  const made = `create table public.orders (
+      id uuid primary key,
+      host uuid references auth.users (id) on delete cascade,
+      note text default 'a, b references auth.users',
+      event uuid references events (id),
+      constraint orders_buyer_key foreign key (buyer) references "auth"."users" (id)
+    );
+    alter table orders add column seller uuid references auth.users;`;
+  const after = (/** @type {string[]} */ ...later) =>
+    auditMigrations([made, ...later].map((sql, i) => ({ filename: `2999010100000${i}_x.sql`, sql })), [])
+      .violations.map((v) => [v.filename.slice(0, 15), v.kind, v.constraint]);
+  const flagged = (/** @type {string} */ name, n = 1) => [[`2999010100000${n}_`.slice(0, 15), 'auth_users_lock', name]];
+  const beside = 'create table t (id uuid);';
+  assert.deepEqual(after(`alter table orders drop constraint orders_host_fkey; ${beside}`), flagged('orders_host_fkey'));
+  assert.deepEqual(after(`${beside} alter table "orders" drop constraint if exists "orders_buyer_key";`), flagged('orders_buyer_key'));
+  assert.deepEqual(after(`alter table orders drop constraint orders_seller_fkey; ${beside}`), flagged('orders_seller_fkey'));
+  assert.deepEqual(after(`alter table orders drop column if exists host; ${beside}`), flagged('orders_host_fkey'), 'with its column');
+  assert.deepEqual(after(`alter table orders drop host; ${beside}`), flagged('orders_host_fkey'), 'COLUMN is optional');
+  assert.deepEqual(after("set local lock_timeout = '3s'; alter table orders drop constraint orders_host_fkey;"), [], 'alone');
+  assert.deepEqual(after(`alter table orders drop constraint orders_event_fkey; ${beside}`), [], 'a key to another table');
+  assert.deepEqual(after(`alter table orders alter column host drop not null; ${beside}`), [], 'NOT NULL is not a key');
+  const alone = 'alter table orders drop constraint orders_host_fkey;';
+  assert.deepEqual(after(alone, `alter table orders drop constraint if exists orders_host_fkey; ${beside}`), [], 'gone already');
+  assert.deepEqual(
+    after(`alter table orders drop constraint orders_host_fkey, add constraint orders_host_fkey foreign key (host) references auth.users (id); ${beside}`),
+    flagged('orders_host_fkey'),
+    'a swap is reported once',
+  );
+});
+
+test('a quoted name is read by every rule, and one that needs its quotes by none', () => {
+  assert.equal(findOnlineSafetyViolations('alter table "public"."runs" add constraint "c" check (x > 0);')[0]?.constraint, 'c');
+  assert.deepEqual(findOnlineSafetyViolations('alter table "Runs" add constraint c check (x > 0);'), []);
+  assert.equal(findOnlineSafetyViolations('alter table runs add constraint c check ("not valid" > 0);').length, 1);
+  assert.deepEqual(
+    busyTablesLocked('create index on "runs" (id); alter table "storage"."objects" add column x int;').map((l) => l.table),
+    ['runs', 'storage.objects'],
+  );
 });
