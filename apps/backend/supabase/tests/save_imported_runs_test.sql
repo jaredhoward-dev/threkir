@@ -1,10 +1,10 @@
 -- Pins save_imported_runs (20280706100000, decisions § 3448): a signed-in
 -- runner's own imports are saved unless the account holds the run, or one near
 -- it that the caller has not compared, and nothing a plain insert refuses gets
--- in because the function is SECURITY DEFINER.
+-- in.
 
 begin;
-select plan(28);
+select plan(32);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -35,9 +35,9 @@ select ok(has_function_privilege('authenticated', 'public.save_imported_runs(jso
 select ok(not has_function_privilege('mcp_connector', 'public.save_imported_runs(jsonb, integer)', 'EXECUTE'),
   'a connected app may not');
 select ok(
-  (select prosecdef and proconfig = array['search_path=""']
+  (select not prosecdef and proconfig = array['search_path=""']
      from pg_proc where oid = 'public.save_imported_runs(jsonb, integer)'::regprocedure),
-  'it is SECURITY DEFINER with a fixed, empty search_path');
+  'it runs with the caller''s own rights and a fixed, empty search_path');
 select ok(
   (select strpos(prosrc, '''mcp_log_manual_run:''') between 1 and strpos(prosrc, '''achievements:''')
       and strpos(prosrc, '''achievements:''') < strpos(prosrc, 'from public.runs r')
@@ -135,6 +135,23 @@ select throws_ok(
   $$ select * from save_imported_runs(
        (select jsonb_agg(pg_temp.item('2026-06-01T10:00:00Z')) from generate_series(1, 201)), 180) $$,
   '22023', 'at most 200 runs at a time', 'a call is bounded');
+
+select results_eq(
+  $$ select id from save_imported_runs(jsonb_build_array(pg_temp.item('2026-05-11T10:03:02Z')), 180) $$,
+  $$ values ('6f000000-0000-4000-8000-000000000002'::uuid), ('6f000000-0000-4000-8000-000000000001') $$,
+  'the near runs come closest start first');
+select results_eq(
+  $$ select outcome from save_imported_runs(jsonb_build_array(
+       pg_temp.item('2026-05-28T10:00:00Z', '{"external_id":""}')), 180) $$,
+  $$ values ('saved') $$, 'an empty external id is saved');
+select results_eq(
+  $$ select outcome from save_imported_runs(jsonb_build_array(
+       pg_temp.item('2026-05-29T10:00:00Z', '{"external_id":""}')), 180) $$,
+  $$ values ('saved') $$, 'as none, so a second one is another run');
+select throws_ok(
+  $$ select * from save_imported_runs(jsonb_build_array(
+       pg_temp.item('2026-06-01T10:00:00Z', '{"id":"6f000000-0000-4000-8000-000000000003"}')), 180) $$,
+  '23505', null, 'another runner''s run id is refused, as by a plain insert');
 
 set local "request.jwt.claims" = '{"sub":"6f000000-0000-4000-8000-0000000000c3","role":"authenticated"}';
 select throws_ok(

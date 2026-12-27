@@ -18,13 +18,10 @@
 --   near   a run not compared yet; one row for each
 --   none   the database kept no row (Recently deleted, or a held activity)
 --
--- SECURITY DEFINER, so row-level security does not apply and is stated here
--- instead: every run must carry the caller's own user_id, which is only
--- checked, never trusted. It is what refuses a batch prepared for one account
--- and sent after a switch to another. Everything else holds as for a plain
--- insert. CHECKs, foreign keys and triggers run as they do there; the trigger
--- that keeps server-only metadata from a client asks auth.uid(), not the role
--- (20280629140000). updated_at, created_at, concluded_at, safety_audience and
+-- SECURITY INVOKER: a runner may already read and insert their own runs, so
+-- row-level security, grants, CHECKs, foreign keys and triggers all hold as for
+-- a plain insert. The user_id each run carries is checked as well, before the
+-- locks, so a batch stamped for another account is refused whole. updated_at, created_at, concluded_at, safety_audience and
 -- hr_series_url are no importer's to set, and any column not listed is refused
 -- rather than dropped.
 --
@@ -49,7 +46,7 @@ returns table (
 )
 language plpgsql
 volatile
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
@@ -96,6 +93,7 @@ begin
     end if;
     -- What the column defaults give a plain insert that leaves these out.
     v_run.id := coalesce(v_run.id, pg_catalog.gen_random_uuid());
+    v_run.external_id := nullif(v_run.external_id, '');
     v_run.activity_type := coalesce(v_run.activity_type, 'run');
     v_run.is_public := coalesce(v_run.is_public, false);
     v_run.followers_only := coalesce(v_run.followers_only, false);
@@ -135,7 +133,9 @@ begin
        where r.user_id = v_uid
          and r.started_at between v_run.started_at - pg_catalog.make_interval(secs => p_tolerance_s)
                               and v_run.started_at + pg_catalog.make_interval(secs => p_tolerance_s)
-         and r.id <> all (v_seen);
+         and r.id <> all (v_seen)
+       order by abs(extract(epoch from r.started_at - v_run.started_at)),
+                abs(r.distance_m - v_run.distance_m), r.id;
     if found then
       continue;
     end if;
