@@ -209,13 +209,20 @@ class _EventSocial extends SocialService {
   Future<ReturnedPayment?> fetchMyReturnedPayment(
     String eventId,
     DateTime instance,
-  ) async =>
-      returnedFails ? throw const SocketException('offline') : returned;
+  ) async {
+    if (payGates.isNotEmpty) await payGates.removeAt(0).future;
+    return returnedFails ? throw const SocketException('offline') : returned;
+  }
+
+  /// The next payment checks wait here, in turn.
+  final payGates = <Completer<void>>[];
 
   bool priced = false;
 
   @override
-  Future<bool> eventHasPrice(String eventId) async => priced;
+  Future<bool> eventHasPrice(String eventId) async =>
+      priceFails ? throw const SocketException('offline') : priced;
+  bool priceFails = false;
 
   /// Every write waits here, having reached the server.
   Completer<void>? holdWrites;
@@ -407,12 +414,10 @@ class _EventSocial extends SocialService {
   ) async {
     await raceHolds[instance]?.future;
     if (raceReadFails) throw const SocketException('offline');
+    // As the service does: no row for a race it is owed asks for it again.
+    if (raceStatus == null && startMode != 'host_go') await holdEnsure?.future;
     final status = raceStatus;
-    if (status == null) {
-      // As the service does: no row for a race it is owed asks for it again.
-      if (startMode != 'host_go') await holdEnsure?.future;
-      return null;
-    }
+    if (status == null) return null;
     final at = DateTime.utc(2026, 6, 20, 8);
     // A scheduled or self-timed start an hour ahead while armed, an hour
     // behind while running, on the real clock the panel reads.
@@ -4017,6 +4022,8 @@ void main() {
       expect(find.text(l10n.eventLoadError), findsNothing);
       expect(tester.widget<ChoiceChip>(find.byType(ChoiceChip).at(1)).selected,
           isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('race-session-error')), findsOneWidget);
     });
 
@@ -4087,6 +4094,101 @@ void main() {
       expect(find.textContaining('Race control failed'), findsOneWidget);
       expect(social.armCalls, 0);
       await clearBanner(tester);
+    });
+
+    _tallTest('an Arm failure that waited is dropped once a later Arm works',
+        (tester) async {
+      final social = _EventSocial(club: _club('owner'))
+        ..coursesReadFails = true
+        ..dropWrites = true;
+      await pumpEvent(tester, social);
+      await tester.tap(find.text(l10n.eventRsvpDeclined));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.ensureVisible(find.text(l10n.eventRaceArm));
+      await tester.tap(find.text(l10n.eventRaceArm));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      social
+        ..coursesReadFails = false
+        ..dropWrites = false;
+      await tester.tap(find.text(l10n.eventRaceArm));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.armCalls, 1);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Race control failed'), findsNothing);
+      await clearBanner(tester);
+    });
+
+    _tallTest('an older payment check that fails says nothing over a newer '
+        'answer', (tester) async {
+      final older = Completer<void>();
+      final social = _EventSocial(club: _club('member'))
+        ..priced = true
+        ..payGates.add(older);
+      await pumpEvent(tester, social);
+      await reread(tester, social);
+      older.completeError(const SocketException('offline'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('returned-payment-error')), findsNothing);
+    });
+
+    _tallTest('a price read as the page opened is known when the connection '
+        'has gone', (tester) async {
+      final social = _EventSocial(club: _club('member'))..priced = true;
+      await pumpEvent(tester, social);
+      await tester.pump();
+      social
+        ..priceFails = true
+        ..returnedFails = true;
+      await reread(tester, social);
+      expect(find.byKey(const Key('returned-payment-error')), findsOneWidget);
+    });
+
+    _tallTest('a slow page draws without its race, which is drawn when it '
+        'answers', (tester) async {
+      final head = Completer<void>();
+      final hold = Completer<void>();
+      final social = _EventSocial(club: _club('owner'), raceStatus: 'armed')
+        ..holdLoad = head
+        ..raceHolds[DateTime.utc(2026, 6, 20, 8)] = hold;
+      await pumpEvent(tester, social);
+      await tester.pump(const Duration(seconds: 12));
+      head.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Saturday Long Run'), findsWidgets);
+      expect(find.byKey(const Key('race-session-loading')), findsOneWidget);
+      expect(find.text(l10n.eventRaceArm), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('race-session-loading')), findsNothing);
+      expect(find.text(l10n.eventRaceArmed), findsOneWidget);
+    });
+
+    _tallTest('a club and event read of six seconds leave room for a race '
+        'whose session never answers', (tester) async {
+      final head = Completer<void>();
+      final social = _EventSocial(club: _club('owner'), startMode: 'scheduled')
+        ..holdLoad = head
+        ..holdEnsure = Completer<bool>();
+      await pumpEvent(tester, social);
+      await tester.pump(const Duration(seconds: 6));
+      head.complete();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Saturday Long Run'), findsWidgets);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 5));
+      }
+      expect(find.text(l10n.eventTimeoutError), findsNothing);
+      expect(find.byKey(const Key('race-session-error')), findsOneWidget);
     });
 
     _tallTest('a failed payment check is only said for an event with a price',
@@ -4177,6 +4279,8 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Saturday Long Run'), findsWidgets);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('race-session-error')), findsOneWidget);
     });
   });

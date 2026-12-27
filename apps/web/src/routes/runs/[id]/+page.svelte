@@ -615,7 +615,7 @@
 		// When set + positive, the table renders time on the plan +
 		// actual columns instead of km.
 		target_duration_s?: number;
-		target_pace_sec_per_km: number;
+		target_pace_sec_per_km?: number;
 		actual_pace_sec_per_km: number | null;
 		// Per-step pace tolerance the workout was authored with. The editor
 		// offers 0-60 s/km and the recorder stamps whatever was armed, so a
@@ -691,7 +691,7 @@
 
 
 	function paceDeltaLabel(s: WorkoutStepResult): string {
-		if (s.actual_pace_sec_per_km == null) return '—';
+		if (s.actual_pace_sec_per_km == null || s.target_pace_sec_per_km == null) return '—';
 		const dPerKm = s.actual_pace_sec_per_km - s.target_pace_sec_per_km;
 		if (Math.abs(dPerKm) < 1) return m('runDetail.onPace');
 		// The on/amber/off band in paceDeltaClass stays canonical sec/km: it
@@ -700,7 +700,7 @@
 	}
 
 	function paceDeltaClass(s: WorkoutStepResult): string {
-		if (s.actual_pace_sec_per_km == null) return 'neutral';
+		if (s.actual_pace_sec_per_km == null || s.target_pace_sec_per_km == null) return 'neutral';
 		const d = Math.abs(s.actual_pace_sec_per_km - s.target_pace_sec_per_km);
 		// The workout's OWN tolerance, which the recorder stamps on every step
 		// result. A coach who set 25 s/km on the plan workout had the phone
@@ -720,7 +720,7 @@
 		const tone = paceDeltaClass(s);
 		if (tone === 'neutral') return null;
 		if (tone === 'on') return 'on';
-		const faster = (s.actual_pace_sec_per_km ?? 0) < s.target_pace_sec_per_km;
+		const faster = (s.actual_pace_sec_per_km ?? 0) < (s.target_pace_sec_per_km ?? 0);
 		if (tone === 'amber') return faster ? 'ahead' : 'behind';
 		return faster ? 'wayAhead' : 'wayBehind';
 	}

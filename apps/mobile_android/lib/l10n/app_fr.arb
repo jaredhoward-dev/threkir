@@ -749,7 +749,7 @@
   "runRecoveryDiscardedBanner": "Enregistrement inachevé d'une session précédente supprimé ({distance}, {duration}).",
   "runWorkoutNoStructure": "Cette séance n'a aucune structure exécutable.",
   "runWorkoutPlanChanged": "Votre plan a changé. Vérifiez la séance du jour, puis recommencez.",
-  "runWorkoutPacesUnread": "Impossible de charger les allures de votre plan : certaines étapes utilisent une allure standard.",
+  "runWorkoutPacesUnread": "Impossible de charger les allures de votre plan : certaines étapes n'ont pas d'allure cible.",
   "runWorkoutLoaded": "Séance chargée · {count, plural, one{{count} étape} other{{count} étapes}}",
   "runWorkoutLoadedTitle": "Séance chargée : {title}",
   "runUnloadWorkoutTooltip": "Retirer la séance",

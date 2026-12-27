@@ -36,7 +36,8 @@ Waypoint? ghostPacerPosition({
 /// for it to follow. Every step of a walk-run session is unpaced
 /// ([WorkoutStep.paced] is false): its `targetPaceSecPerKm` is the plan's easy
 /// pace, kept only for the distance estimate, and a dot moving at it would
-/// pace a walk at a run. No walking pace is invented in its place, because
+/// pace a walk at a run. Nor has a step whose pace nobody could read one
+/// ([WorkoutStep.gradesPace]). No walking pace is invented in its place, because
 /// the plan prescribes the walk by time alone.
 Waypoint? workoutGhostPosition({
   required RouteLine line,
@@ -45,7 +46,7 @@ Waypoint? workoutGhostPosition({
   required Duration stepElapsed,
 }) {
   final fromM = anchor.fromM;
-  if (!step.paced || fromM == null) return null;
+  if (!step.gradesPace || fromM == null) return null;
   return ghostPacerPosition(
     line: line,
     fromM: fromM,

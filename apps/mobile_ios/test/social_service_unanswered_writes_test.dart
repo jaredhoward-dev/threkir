@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../lib/backend_timeout.dart' show kBackendLoadTimeout;
+import '../lib/event_host_cancel.dart';
 import '../lib/social_service.dart';
 
 class _FakeHttp extends http.BaseClient {
@@ -72,5 +73,15 @@ void main() {
     await tester.pump();
     expect(thrown, isA<TimeoutException>());
     expect(fake.asked, ['event_exceptions']);
+  });
+
+  test('a refunding cancel carries the status the function failed with',
+      () async {
+    fake.answers['events-cancel'] = (504, {'message': 'upstream'});
+    await expectLater(
+        social.cancelEventSeries('e1'),
+        throwsA(isA<EventCancelRefused>()
+            .having((e) => e.status, 'status', 504)
+            .having((e) => e.mayHaveLanded, 'mayHaveLanded', isTrue)));
   });
 }

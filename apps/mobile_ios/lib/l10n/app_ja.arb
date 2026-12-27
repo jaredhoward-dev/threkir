@@ -749,7 +749,7 @@
   "runRecoveryDiscardedBanner": "前回のセッションの未完了の記録を破棄しました（{distance}、{duration}）。",
   "runWorkoutNoStructure": "このワークアウトには実行可能な構成がありません。",
   "runWorkoutPlanChanged": "プランが変更されました。今日のワークアウトを確認してから、もう一度スタートしてください。",
-  "runWorkoutPacesUnread": "プランのペースを読み込めなかったため、一部のステップは標準ペースになっています。",
+  "runWorkoutPacesUnread": "プランのペースを読み込めなかったため、一部のステップには目標ペースがありません。",
   "runWorkoutLoaded": "ワークアウトを読み込みました · {count, plural, other{{count}ステップ}}",
   "runWorkoutLoadedTitle": "ワークアウトを読み込みました：{title}",
   "runUnloadWorkoutTooltip": "ワークアウトを外す",

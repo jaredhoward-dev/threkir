@@ -630,6 +630,31 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('a step on the plan\'s pace shows and saves none', (tester) async {
+      final wo = symbolic('wk-elsewhere');
+      await pumpRunScreen(tester,
+          workoutNow: (_) async => wo,
+          planRead: () async => throw const SocketException('offline'));
+      await start(tester, wo);
+      await countIn(tester);
+      expect(runRecordingActive.value, isTrue);
+      expect(find.textContaining('Warmup'), findsWidgets);
+      expect(find.textContaining('6:00'), findsNothing);
+      await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+
+      final store = await pumpRunScreen(tester,
+          initialWorkout: wo,
+          planRead: () async => throw const SocketException('offline'));
+      await recordAndFinish(tester, store);
+      final results = store.captured.single
+          .metadata![cm.MetadataKeys.workoutStepResults] as List;
+      expect(results, isNotEmpty);
+      expect((results.first as Map).containsKey('target_pace_sec_per_km'),
+          isFalse);
+      await unmount(tester);
+    });
+
     testWidgets('a plan the server has no row for is unread too',
         (tester) async {
       final elsewhere = symbolic('wk-elsewhere');

@@ -281,5 +281,25 @@ void main() {
         );
       }
     });
+
+    test('a step whose pace could not be read has no dot (§ 3452)', () {
+      Waypoint? dot({required bool unread}) => workoutGhostPosition(
+            line: straight,
+            step: WorkoutStep(
+              kind: WorkoutStepKind.steady,
+              targetDistanceMetres: 5000,
+              targetPaceSecPerKm: 360,
+              label: 'Steady',
+              paceUnread: unread,
+            ),
+            anchor: GhostAnchor()
+              ..note(
+                  step: 0, alongM: 0, reverse: false,
+                  stepElapsed: Duration.zero),
+            stepElapsed: const Duration(seconds: 45),
+          );
+      expect(dot(unread: false), isNotNull);
+      expect(dot(unread: true), isNull);
+    });
   });
 }

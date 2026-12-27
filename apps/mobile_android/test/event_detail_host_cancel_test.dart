@@ -486,6 +486,30 @@ void main() {
       });
     }
 
+    realtimeWidgetTest('a cancel the server failed part-way may have gone '
+        'through, one it refused has not', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _CancelSocial(startsAt: aheadBy(7))
+        ..cancelFails = const EventCancelRefused('cancel_failed');
+      await pump(tester, social);
+      await press(tester, 'cancel-occurrence');
+      social.cancelled = {aheadBy(7).toUtc()};
+      await yes(tester);
+      expect(find.textContaining('may have gone through'), findsOneWidget);
+      expect(find.text(l10n.eventCancelFailed), findsNothing);
+      await clearBanners(tester);
+
+      social
+        ..cancelled = {}
+        ..cancelFails = const EventCancelRefused('stripe_not_configured');
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, social);
+      await press(tester, 'cancel-occurrence');
+      await yes(tester);
+      expect(find.text(l10n.eventCancelNotConfigured), findsOneWidget);
+      await clearBanners(tester);
+    });
+
     realtimeWidgetTest('a date that cannot be read waits for an incomplete '
         'refund to be read', (tester) async {
       final social = _CancelSocial(

@@ -60,7 +60,26 @@ OccurrenceRefundSummary? parseOccurrenceRefundSummary(Object? raw) {
 /// screen can say which, rather than a generic failure.
 class EventCancelRefused implements Exception {
   final String code;
-  const EventCancelRefused(this.code);
+
+  /// The HTTP status it came with; null for an answer that could not be read.
+  final int? status;
+  const EventCancelRefused(this.code, {this.status});
+
+  /// The 5xx codes `events-cancel` only sends before it changes anything.
+  static const _nothingChanged = {
+    'stripe_not_configured',
+    'rate_limit_unavailable',
+  };
+
+  /// Whether the date may be off, and refunds sent, all the same: the function
+  /// failed part-way (`cancel_failed` covers reads before the first write and
+  /// after it), or something in front of it answered instead (decisions
+  /// § 3456). A 4xx is sent before anything changes.
+  bool get mayHaveLanded {
+    if (_nothingChanged.contains(code)) return false;
+    final status = this.status;
+    return status == null ? code == 'cancel_failed' : status >= 500;
+  }
 
   @override
   String toString() => 'EventCancelRefused($code)';

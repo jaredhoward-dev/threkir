@@ -749,7 +749,7 @@
   "runRecoveryDiscardedBanner": "Se descartó una grabación sin terminar de una sesión anterior ({distance}, {duration}).",
   "runWorkoutNoStructure": "Este entrenamiento no tiene una estructura ejecutable.",
   "runWorkoutPlanChanged": "Tu plan ha cambiado. Revisa el entrenamiento de hoy y vuelve a empezar.",
-  "runWorkoutPacesUnread": "No se pudieron cargar los ritmos de tu plan, así que algunos pasos usan un ritmo estándar.",
+  "runWorkoutPacesUnread": "No se pudieron cargar los ritmos de tu plan, así que algunos pasos no tienen ritmo objetivo.",
   "runWorkoutLoaded": "Entrenamiento cargado · {count, plural, one{{count} paso} other{{count} pasos}}",
   "runWorkoutLoadedTitle": "Entrenamiento cargado: {title}",
   "runUnloadWorkoutTooltip": "Quitar entrenamiento",

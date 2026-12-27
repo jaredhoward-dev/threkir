@@ -2934,7 +2934,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runWorkoutPacesUnread =>
-      'Couldn\'t load your plan\'s paces, so some steps use a standard pace.';
+      'Couldn\'t load your plan\'s paces, so some steps have no target pace.';
 
   @override
   String runWorkoutLoaded(int count) {
