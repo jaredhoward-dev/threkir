@@ -677,6 +677,111 @@ void main() {
     });
   });
 
+  group('when the list of synced routes cannot be read (decisions § 3438)',
+      () {
+    File presumed() => File('${routeDir.path}/presumed_synced_route_ids.json');
+    List<Object?> presumedOnDisk() =>
+        (jsonDecode(presumed().readAsStringSync()) as Map)['ids'] as List;
+
+    Future<void> loseList() async {
+      File('${routeDir.path}/synced_route_ids.json').writeAsStringSync('{');
+      await launch();
+    }
+
+    test('a route restored from a backup and never sent goes up', () async {
+      await routes.save(_route('r', createdAt: DateTime.utc(2026, 1, 1)));
+      await loseList();
+      expect(routes.syncedOnlyPresumed('r'), isTrue);
+      await cycle();
+      expect(server.routes.keys, ['r']);
+      expect(routes.routes.map((r) => r.id), ['r']);
+      await launch();
+      expect(routes.isSynced('r'), isTrue);
+      expect(routes.syncedOnlyPresumed('r'), isFalse);
+    });
+
+    test('so does one that had been given an id of its own', () async {
+      server.session = null;
+      await routes.save(_route('r', createdAt: DateTime.utc(2026, 1, 1)));
+      server.session = _me;
+      final copy = await routes.giveNewId('r', _me);
+      await routes.finishMove('r', _me);
+      await loseList();
+      await cycle();
+      expect(server.routes.keys, [copy!.id]);
+      expect(routes.routes.map((r) => r.id), [copy.id]);
+    });
+
+    test('one deleted elsewhere comes back, private', () async {
+      await routes.saveBatch([_pulled('r').copyWith(isPublic: true)]);
+      await loseList();
+      await cycle();
+      expect(server.routes['r']!.isPublic, isFalse);
+      expect(routes.routes.map((r) => r.id), ['r']);
+    });
+
+    test('a run\'s route the server lacks is queued, not let go', () async {
+      await routes.save(_route('r', createdAt: DateTime.utc(2026, 1, 1)));
+      await routes.tagRoutesOwner(['r'], _me);
+      await loseList();
+      expect(await routes.requeueUnlessOnServer('r'), isTrue);
+    });
+
+    test('one the server was seen to hold is no longer presumed', () async {
+      await routes.saveBatch([_pulled('r'), _pulled('gone')]);
+      server
+        ..addRoute(_pulled('r'))
+        ..refusedRoutes.add('gone');
+      await loseList();
+      await cycle();
+      await launch();
+      expect(routes.isSynced('r'), isTrue);
+      expect(routes.syncedOnlyPresumed('r'), isFalse);
+      expect(routes.unsyncedRoutes.map((r) => r.id), ['gone']);
+
+      server.routes.clear();
+      server.routeOwner.clear();
+      await cycle();
+      expect(routes.routes.map((r) => r.id), ['gone'],
+          reason: 'known to have been there, so it was deleted elsewhere');
+    });
+
+    test('a pull, a push and a delete each settle it on disk', () async {
+      await routes.saveBatch(
+          [for (final id in ['pulled', 'pushed', 'x', 'y', 'left']) _pulled(id)]);
+      await loseList();
+      await routes.saveBatch([_pulled('other')]);
+      expect(presumedOnDisk().toSet(), {'pulled', 'pushed', 'x', 'y', 'left'});
+      await routes.saveBatch([_pulled('pulled')]);
+      await routes.markRouteSynced('pushed');
+      await routes.delete('x');
+      await routes.deleteMany(['y']);
+      expect(presumedOnDisk(), ['left']);
+      await launch();
+      expect(routes.syncedOnlyPresumed('pulled'), isFalse);
+      expect(routes.syncedOnlyPresumed('left'), isTrue);
+    });
+
+    test('nothing is written beside the list while it reads fine', () async {
+      await routes.save(_route('r'));
+      await cycle();
+      await routes.delete('r');
+      expect(presumed().existsSync(), isFalse);
+    });
+
+    test('a delete takes only the runner\'s own row', () async {
+      await routes.save(_route('r'));
+      server
+        ..addRoute(_route('r', userId: 'b', clubId: 'club'), owner: 'user-b')
+        ..clubRoutes.add('r');
+      await loseList();
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      expect(routes.deletesOwnRowOnly('r'), isTrue);
+      await cycle();
+      expect(server.routes.keys, ['r']);
+    });
+  });
+
   group('runs stuck on an older build', () {
     void seedOldBuild({required bool savedOffline}) {
       File('${routeDir.path}/$_legacy.json')

@@ -912,6 +912,37 @@ void main() {
     expect(store.pendingRemoteDeletesForUser('u'), {all[1].id});
   });
 
+  testWidgets('routes that may never have been sent are not deleted under '
+      'their ids', (tester) async {
+    final prefs = await _makePrefs();
+    final dir = Directory.systemTemp.createTempSync('routes_delete_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = LocalRouteStore();
+    final route = _makeRoutes(1).single;
+    await tester.runAsync(() async {
+      final before = LocalRouteStore();
+      await before.init(overrideDirectory: dir);
+      await before.save(route);
+      File('${dir.path}/synced_route_ids.json').writeAsStringSync('{');
+      await store.init(overrideDirectory: dir);
+    });
+    final api = _DeletingApi()..gate.complete();
+    await _pump(tester, prefs: prefs, api: api, routeStore: store);
+    await tester.pump();
+    await tester.longPress(find.text('Route 0'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await pumpUntil(tester, () => find.text('Route 0').evaluate().isEmpty,
+        describe: 'the route to go');
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(api.deleted, isEmpty);
+    expect(store.deletesOwnRowOnly(route.id), isTrue);
+  });
+
   // Field report (Android, 1080x2340 at ~1.3x OS text): "Routes heatmap" cut
   // off by the sync button, "Any distance" cut off at the screen edge, titles
   // truncated to eight characters, "229" and "m ↑" on separate lines, and two

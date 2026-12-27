@@ -123,11 +123,61 @@ class LocalRouteStore extends ChangeNotifier {
   /// once the list has been written again from that, or the next launch would
   /// take it for the truth (decisions § 3438).
   final Set<String> _presumedSynced = {};
+  final Set<String> _presumedCleared = {};
   static const _presumedSyncedFilename = 'presumed_synced_route_ids.json';
   File get _presumedSyncedFile =>
       File('${_dir!.path}/$_presumedSyncedFilename');
 
-  bool syncedOnlyPresumed(String routeId) => _presumedSynced.contains(routeId);
+  bool syncedOnlyPresumed(String routeId) =>
+      _presumedSynced.contains(routeId) && _syncedIds.contains(routeId);
+
+  /// [routeIds] are known to be sent, unsent or gone. [_persistSyncedIds] says
+  /// so on disk. False when none was presumed.
+  bool _unpresume(Iterable<String> routeIds) {
+    final known = _presumedSynced.intersection(routeIds.toSet());
+    _presumedSynced.removeAll(known);
+    _presumedCleared.addAll(known);
+    return known.isNotEmpty;
+  }
+
+  /// The server was just seen to hold [routeIds], so what was presumed of them
+  /// is true.
+  Future<void> confirmPresumed(Iterable<String> routeIds) =>
+      _serialised(() async {
+        await _settlePresumption();
+        final ids = routeIds.where(syncedOnlyPresumed).toList();
+        if (!_unpresume(ids)) return;
+        await _persistSyncedIds();
+        notifyListeners();
+      });
+
+  /// Whether the runner saved [routeId] on this phone, rather than it being
+  /// pulled. An id since moved to one of the account's own can only be a pull.
+  bool savedHere(String routeId) =>
+      _choiceKnown.contains(routeId) &&
+      !_moves.any((m) => m.copied && m.from == routeId);
+
+  bool _presumedForeign(Route route) {
+    final me = _activeOwner;
+    return me != null &&
+        syncedOnlyPresumed(route.id) &&
+        route.userId.isNotEmpty &&
+        route.userId != me;
+  }
+
+  /// The routes held for the signed-in account that name another owner and are
+  /// only presumed sent. `ForeignRowCleanup` settles them.
+  Set<String> get presumedForeignIds => {
+        for (final r in _routes)
+          if (_visibleToActiveOwner(r.id) && _presumedForeign(r)) r.id,
+      };
+
+  /// Not the runner's as far as can be told, so neither shown nor sent as
+  /// theirs until that is settled.
+  bool _undecided(Route route) =>
+      _presumedForeign(route) &&
+      !savedHere(route.id) &&
+      !_offlinePinnedIds.contains(route.id);
 
   /// Ids this process has deliberately dropped from [_syncedIds] (or
   /// [_offlinePinnedIds]) since its last successful sidecar write. The merge
@@ -357,7 +407,8 @@ class LocalRouteStore extends ChangeNotifier {
   }
 
   List<Route> get routes => List.unmodifiable(
-        _routes.where((r) => _visibleToActiveOwner(r.id) && !_replaced(r.id)),
+        _routes.where((r) =>
+            _visibleToActiveOwner(r.id) && !_replaced(r.id) && !_undecided(r)),
       );
 
   /// Routes that need to be pushed to the cloud on the next sync
@@ -462,6 +513,7 @@ class LocalRouteStore extends ChangeNotifier {
         for (final r in _routes)
           if (_syncedIds.contains(r.id) &&
               _visibleToActiveOwner(r.id) &&
+              !_undecided(r) &&
               hasPendingEdit(r.id))
             (route: r, fields: _pendingFields(r.id)),
       ];
@@ -731,6 +783,7 @@ class LocalRouteStore extends ChangeNotifier {
       ..insert(at, copy)
       ..removeWhere((r) => r.id == copy.id && !identical(r, copy));
     _deletedIds.remove(copy.id);
+    _unpresume([copy.id]);
     _syncedIds.remove(copy.id);
     _syncedIdsCleared.add(copy.id);
     await _persistSyncedIds();
@@ -923,7 +976,9 @@ class LocalRouteStore extends ChangeNotifier {
   /// own routes ([unsyncedRoutes] says why others wait).
   Map<String, List<PendingRouteMarker>> get pushableMarkers => {
         for (final e in _pendingMarkers.entries)
-          if (_syncedIds.contains(e.key) && _visibleToActiveOwner(e.key))
+          if (_syncedIds.contains(e.key) &&
+              _visibleToActiveOwner(e.key) &&
+              !_routes.any((r) => r.id == e.key && _undecided(r)))
             e.key: e.value,
       };
 
@@ -950,9 +1005,9 @@ class LocalRouteStore extends ChangeNotifier {
     _routes.removeWhere((r) => r.id == route.id);
     _routes.insert(0, route);
     _deletedIds.remove(route.id);
+    _unpresume([route.id]);
     if (markSynced) {
       _syncedIds.add(route.id);
-      _presumedSynced.remove(route.id);
       _syncedIdsCleared.remove(route.id);
     } else {
       // User-created route, so any synced flag is stale. A change to a route
@@ -995,7 +1050,7 @@ class LocalRouteStore extends ChangeNotifier {
   Future<Route?> _editRoute(String routeId, bool? isPublic, bool? isStarred,
       List<String>? tags, bool pushed) async {
     final at = _routes.indexWhere((r) => r.id == routeId);
-    if (at < 0) return null;
+    if (at < 0 || _undecided(_routes[at])) return null;
     final dir = await _ensureDir();
     final edited = _routes[at]
         .copyWith(isPublic: isPublic, isStarred: isStarred, tags: tags);
@@ -1118,9 +1173,9 @@ class LocalRouteStore extends ChangeNotifier {
       _routes.insert(0, route);
       _deletedIds.remove(route.id);
     }
+    _unpresume(list.map((r) => r.id));
     if (markSynced) {
       _syncedIds.addAll(list.map((r) => r.id));
-      _presumedSynced.removeAll(list.map((r) => r.id));
       _syncedIdsCleared.removeAll(list.map((r) => r.id));
     } else {
       _syncedIds.removeAll(list.map((r) => r.id));
@@ -1282,6 +1337,7 @@ class LocalRouteStore extends ChangeNotifier {
     for (final id in ids) {
       await _keepPrivateCopy(id);
     }
+    _unpresume(ids);
     _syncedIds.removeAll(ids);
     _syncedIdsCleared.addAll(ids);
     await _persistSyncedIds();
@@ -1289,8 +1345,9 @@ class LocalRouteStore extends ChangeNotifier {
   }
 
   /// The server has just said it holds no [routeId]. When this account's own
-  /// copy is only called synced by an older build ([isServerCopy]), queue it
-  /// for its first push. Returns whether the route is now waiting to go up.
+  /// copy is only called synced by an older build ([isServerCopy]) or presumed
+  /// to be, queue it for its first push. Returns whether the route is now
+  /// waiting to go up.
   Future<bool> requeueUnlessOnServer(String routeId) =>
       _serialised(() => _requeueUnlessOnServer(routeId));
 
@@ -1301,19 +1358,19 @@ class LocalRouteStore extends ChangeNotifier {
         owner != null &&
         ownerTag(routeId) == owner &&
         (route.userId.isEmpty || route.userId == owner) &&
-        !isServerCopy(route)) {
+        (!isServerCopy(route) || syncedOnlyPresumed(routeId))) {
       await _markNeverPushed([routeId]);
     }
     return awaitsPush(routeId);
   }
 
   Future<void> _markManyRoutesSynced(Iterable<String> routeIds) async {
-    final added = <String>[];
-    for (final id in routeIds) {
-      _presumedSynced.remove(id);
-      if (_syncedIds.add(id)) added.add(id);
-    }
-    if (added.isEmpty) return;
+    final confirmed = _unpresume(routeIds);
+    final added = [
+      for (final id in routeIds)
+        if (_syncedIds.add(id)) id,
+    ];
+    if (added.isEmpty && !confirmed) return;
     _syncedIdsCleared.removeAll(added);
     await _persistSyncedIds();
     notifyListeners();
@@ -1352,6 +1409,7 @@ class LocalRouteStore extends ChangeNotifier {
     await _clearPendingEdits(
         {for (final f in _pendingFields(routeId)) '$routeId/$f'});
     await _settleMarkers([routeId]);
+    _unpresume([routeId]);
     if (_syncedIds.remove(routeId)) {
       _syncedIdsCleared.add(routeId);
       await _persistSyncedIds();
@@ -1403,13 +1461,14 @@ class LocalRouteStore extends ChangeNotifier {
     final touchedSynced = _syncedIds.intersection(ids).isNotEmpty;
     final touchedPinned = _offlinePinnedIds.intersection(ids).isNotEmpty;
     final touchedTags = ids.any(_ownerTags.containsKey);
+    final touchedPresumed = _unpresume(ids);
     _syncedIds.removeAll(ids);
     _offlinePinnedIds.removeAll(ids);
     _ownerTags.removeWhere((id, _) => ids.contains(id));
     _syncedIdsCleared.addAll(ids);
     _offlinePinnedCleared.addAll(ids);
     _ownerTagsTouched.addAll(ids);
-    if (touchedSynced) await _persistSyncedIds();
+    if (touchedSynced || touchedPresumed) await _persistSyncedIds();
     if (touchedPinned) await _persistOfflinePinnedIds();
     if (touchedTags) await _persistOwnerTags();
     notifyListeners();
@@ -1427,7 +1486,10 @@ class LocalRouteStore extends ChangeNotifier {
         final ids = {for (final id in asked) currentRouteId(id)};
         final unsure = {
           for (final id in ids)
-            if (_neverPushed(id) || !asked.contains(id)) id,
+            if (_neverPushed(id) ||
+                syncedOnlyPresumed(id) ||
+                !asked.contains(id))
+              id,
           for (final id in asked.intersection(notAsked)) currentRouteId(id),
         };
         if (ownerUserId != null && unsure.isNotEmpty) {
@@ -1561,10 +1623,6 @@ class LocalRouteStore extends ChangeNotifier {
             debugPrint('Account erasure: moved route ids not removed: $e');
             complete = false;
           }
-        }
-        if (_presumedSynced.any(ids.contains)) {
-          _presumedSynced.removeAll(ids);
-          await _persistPresumedSynced(cleared: {...ids});
         }
         final gone = {
           for (final e in _deletedUnsent)
@@ -1822,6 +1880,7 @@ class LocalRouteStore extends ChangeNotifier {
     _syncedIds.clear();
     _syncedListRead = true;
     _presumptionSettled = true;
+    _presumedCleared.clear();
     _presumedSynced
       ..clear()
       ..addAll(await _readIdSet(_presumedSyncedFile) ?? const <String>{});
@@ -1874,12 +1933,12 @@ class LocalRouteStore extends ChangeNotifier {
     _presumptionSettled = true;
   }
 
-  Future<void> _persistPresumedSynced({Set<String>? cleared}) =>
+  Future<void> _persistPresumedSynced() =>
       _persistIdSetSidecar(
         filename: _presumedSyncedFilename,
         file: _presumedSyncedFile,
         live: _presumedSynced,
-        cleared: cleared ?? {},
+        cleared: _presumedCleared,
         readDisk: () => _readIdSet(_presumedSyncedFile),
         pruneMissing: true,
       );
@@ -2009,6 +2068,11 @@ class LocalRouteStore extends ChangeNotifier {
       readDisk: _readSyncedIdsFromDisk,
       pruneMissing: true,
     );
+    // Only behind the list: until it has let go of an id on disk, what was
+    // presumed of it is all that says it may be unsent.
+    if (_presumedCleared.isNotEmpty && _syncedIdsCleared.isEmpty) {
+      await _persistPresumedSynced();
+    }
   }
 
   Future<void> _loadOfflinePinnedIds() async {

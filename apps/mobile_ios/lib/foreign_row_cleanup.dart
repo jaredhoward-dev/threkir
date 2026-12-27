@@ -58,12 +58,14 @@ class ForeignRowCleanup {
   Future<bool> runOnce(ApiClient api) async {
     final userId = api.userId;
     if (userId == null || userId.isEmpty) return false;
-    if (preferences.foreignRowCleanupDone(userId)) return true;
+    final done = preferences.foreignRowCleanupDone(userId);
+    // A list lost after the cleanup leaves routes to settle all the same.
+    if (done && (routeStore?.presumedForeignIds.isEmpty ?? true)) return true;
     if (!_attempted.add(userId)) return false;
 
     var ok = true;
     try {
-      await _reconcileRuns(api, userId);
+      if (!done) await _reconcileRuns(api, userId);
     } catch (e) {
       ok = false;
       debugPrint('ForeignRowCleanup: run store reconcile failed: $e');
@@ -71,13 +73,14 @@ class ForeignRowCleanup {
     final routes = routeStore;
     if (routes != null) {
       try {
-        await _reconcileRoutes(api, routes, userId);
+        await _reconcileRoutes(api, routes, userId, onlyPresumed: done);
       } catch (e) {
         ok = false;
         debugPrint('ForeignRowCleanup: route store reconcile failed: $e');
       }
     }
     if (!ok) return false;
+    if (done) return true;
     try {
       await preferences.markForeignRowCleanupDone(userId);
     } catch (e) {
@@ -121,13 +124,14 @@ class ForeignRowCleanup {
   Future<void> _reconcileRoutes(
     ApiClient api,
     LocalRouteStore routes,
-    String userId,
-  ) async {
+    String userId, {
+    required bool onlyPresumed,
+  }) async {
     // The caller's own route is not foreign however absent it is: a route an
     // older build called synced may exist only here. What its absence means is
     // `reconcileServerRoutes`' question.
     // Nor one only presumed sent, which this phone may hold the one copy of
-    // (decisions § 3438).
+    // (decisions § 3438): `_settlePresumed` looks at those.
     bool sent(String id) =>
         routes.isSynced(id) &&
         !routes.syncedOnlyPresumed(id) &&
@@ -137,12 +141,12 @@ class ForeignRowCleanup {
       for (final r in routes.routes)
         if (r.userId.isNotEmpty && r.userId != userId) r.id,
     };
-    if (others.isEmpty) return;
+    if (others.isEmpty && routes.presumedForeignIds.isEmpty) return;
     if (!routes.syncedListRead) {
       throw StateError('which routes were sent could not be read');
     }
-    final synced = others.where(sent).toSet();
-    if (synced.isEmpty) return;
+    final synced = onlyPresumed ? <String>{} : others.where(sent).toSet();
+    if (synced.isEmpty && routes.presumedForeignIds.isEmpty) return;
     final owned = await api.fetchOwnedRouteIds();
     final saved = await api.fetchSavedRouteIds();
     _requireSameSession(api, userId);
@@ -157,9 +161,56 @@ class ForeignRowCleanup {
       for (final id in foreign)
         if (sent(id) && !routes.isOfflinePinned(id)) id,
     };
-    if (drop.isEmpty) return;
-    debugPrint('ForeignRowCleanup: dropping ${drop.length} foreign routes');
-    await routes.deleteMany(drop);
+    if (drop.isNotEmpty) {
+      debugPrint('ForeignRowCleanup: dropping ${drop.length} foreign routes');
+      await routes.deleteMany(drop);
+    }
+    await _settlePresumed(api, routes, userId, owned: owned, saved: saved);
+  }
+
+  /// Find out what the routes only presumed sent are. One the runner saved here
+  /// was never sent, or it would name them, so it is queued. A pulled one the
+  /// server still has is somebody else's and goes, unless it is kept or has
+  /// work waiting. One the server does not show may exist only here: it stays,
+  /// and throwing leaves the question for the next launch.
+  Future<void> _settlePresumed(
+    ApiClient api,
+    LocalRouteStore routes,
+    String userId, {
+    required Set<String> owned,
+    required Set<String> saved,
+  }) async {
+    final sent = <String>{};
+    final unsent = <String>{};
+    final foreign = <String>{};
+    for (final id in routes.presumedForeignIds) {
+      if (owned.contains(id)) {
+        sent.add(id);
+      } else if (routes.savedHere(id)) {
+        unsent.add(id);
+      } else if (saved.contains(id)) {
+        sent.add(id);
+      } else if ((await api.fetchRouteById(id)).route != null) {
+        foreign.add(id);
+      }
+      _requireSameSession(api, userId);
+    }
+    final kept = {
+      for (final id in foreign)
+        if (routes.isOfflinePinned(id) ||
+            routes.hasPendingEdit(id) ||
+            routes.pendingMarkersFor(id).isNotEmpty)
+          id,
+    };
+    await routes.confirmPresumed({...sent, ...kept});
+    await routes.markNeverPushed(
+        unsent.where(routes.syncedOnlyPresumed).toList());
+    await routes.deleteMany(foreign
+        .difference(kept)
+        .where(routes.syncedOnlyPresumed)
+        .toList());
+    final left = routes.presumedForeignIds.length;
+    if (left > 0) throw StateError('$left routes may be unsent');
   }
 
   static void _requireSameSession(ApiClient api, String userId) {

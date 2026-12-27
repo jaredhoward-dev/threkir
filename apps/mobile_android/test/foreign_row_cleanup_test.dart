@@ -58,6 +58,18 @@ class _ServerApi extends ApiClient {
           if (runOwners.containsKey(id)) id: runOwners[id]!,
       };
 
+  int routeReads = 0;
+
+  @override
+  Future<({Route? route, String? ownerId})> fetchRouteById(
+      String routeId) async {
+    routeReads++;
+    final owner = routeOwners[routeId];
+    return owner == null
+        ? (route: null, ownerId: null)
+        : (route: _route(routeId, userId: owner), ownerId: owner);
+  }
+
   /// Run while the owned routes are being read.
   Future<void> Function()? duringRouteRead;
 
@@ -269,6 +281,85 @@ void main() {
         await relaunch();
         expect(await cleanup().runOnce(api), isTrue);
         expect(routes.routes.map((r) => r.id), contains('unsent'));
+        expect(routes.unsyncedRoutes.map((r) => r.id), ['unsent'],
+            reason: 'saved here and still naming its old owner: never sent');
+      });
+
+      Future<void> presumeAll() async {
+        list().writeAsStringSync('{');
+        await relaunch();
+        await routes.saveBatch([_route('my-route')]);
+        api.ownedRoutes = {'my-route'};
+        await relaunch();
+      }
+
+      Set<String> shown() => {for (final r in routes.routes) r.id};
+
+      test('a pulled one goes once the server is seen to hold it', () async {
+        await routes.saveBatch([
+          for (final id in ['club', 'saved', 'pinned', 'edited'])
+            _route(id, userId: _clubMate),
+        ]);
+        await routes.pinOffline('pinned');
+        await routes.editRoute('edited', isStarred: true, pushed: false);
+        await presumeAll();
+        api
+          ..savedRoutes = {'saved'}
+          ..routeOwners = {
+            for (final id in ['club', 'saved', 'pinned', 'edited'])
+              id: _clubMate,
+          };
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(shown(), {'my-route', 'saved', 'pinned', 'edited'});
+        await relaunch();
+        expect(shown(), {'my-route', 'saved', 'pinned', 'edited'});
+        expect(routes.presumedForeignIds, isEmpty);
+      });
+
+      test('one the server does not show stays, unseen, and is asked again',
+          () async {
+        await routes.saveBatch([_route('club', userId: _clubMate)]);
+        await routes.editRoute('club', isStarred: true, pushed: false);
+        await presumeAll();
+        for (var i = 0; i < 2; i++) {
+          expect(await cleanup().runOnce(api), isFalse);
+          expect(prefs.foreignRowCleanupDone(_me), isFalse);
+          expect(shown(), {'my-route'});
+          expect(routes.pendingEdits, isEmpty);
+          expect(await routes.editRoute('club', isStarred: false, pushed: false),
+              isNull);
+          await relaunch();
+        }
+        expect(File('${routeDir.path}/club.json').existsSync(), isTrue);
+
+        api.routeOwners = {'club': _clubMate};
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(shown(), {'my-route', 'club'}, reason: 'its edit still waits');
+      });
+
+      test('a list lost after the cleanup is settled too', () async {
+        await prefs.markForeignRowCleanupDone(_me);
+        await routes.saveBatch([_route('club', userId: _clubMate)]);
+        await presumeAll();
+        await routes.saveBatch([_route('late', userId: _clubMate)]);
+        api.routeOwners = {'club': _clubMate, 'late': _clubMate};
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(shown(), {'my-route', 'late'});
+        final reads = api.ownedReads;
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(api.ownedReads, reads);
+      });
+
+      test('a session that changes while they are asked about changes nothing',
+          () async {
+        await routes.saveBatch([_route('club', userId: _clubMate)]);
+        await presumeAll();
+        api
+          ..routeOwners = {'club': _clubMate}
+          ..duringRouteRead = () async => api.session = 'user-b';
+        expect(await cleanup().runOnce(api), isFalse);
+        api.session = _me;
+        expect(routes.presumedForeignIds, {'club'});
       });
 
       test('a list that can be read again is believed', () async {
