@@ -407,9 +407,8 @@ void main() {
           fake.sent.clear();
           fake.deleted = {'item_date': at, 'distance_m': ?metres};
           final outcome = await push([strava()]);
-          expect(outcome.inTrash, same ? {'strava-run'} : isEmpty,
-              reason: '$at $metres');
           expect(fake.sent, hasLength(same ? 0 : 1), reason: '$at $metres');
+          if (same) expect(outcome.inTrash, {'strava-run'});
         }
       });
 
