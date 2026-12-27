@@ -73,7 +73,9 @@ void main() {
     // upgrade page and the Strava connect fallback both did. Comments are
     // skipped; an inbound-link host check matches 'threkir.com' without a
     // scheme and is not an outbound link, so it never matches.
-    final origin = RegExp(r'https?://(www\.)?threkir\.com(?![\w.-])');
+    // An XML namespace is a name, the same in every build, and is never opened.
+    final origin =
+        RegExp(r'https?://(www\.)?threkir\.com(?![\w.-]|/xmlschemas/)');
     const allowed = {
       'lib/web_base_url.dart':
           'the production fallback itself, used only when no origin is set',
