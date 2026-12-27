@@ -8,11 +8,13 @@ import 'package:workmanager/workmanager.dart';
 
 import 'account_erasure_markers.dart';
 import 'backend_timeout.dart';
+import 'firebase_push_messaging.dart' show FirebasePushMessaging, initFirebaseForPush;
 import 'foreign_row_cleanup.dart';
 import 'import_queue_drain.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'preferences.dart';
+import 'push_token_debt.dart';
 import 'server_route_reconcile.dart';
 import 'sync_service.dart'
     show
@@ -33,6 +35,11 @@ void callbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
     try {
       WidgetsFlutterBinding.ensureInitialized();
+      // Before the session is looked at: it is owed by one that has ended.
+      if (await PushTokenDebt.owed()) {
+        await initFirebaseForPush();
+        await PushTokenDebt.settle(FirebasePushMessaging().deleteToken);
+      }
       await dotenv.load(fileName: '.env.development');
 
       final supabaseUrl = dotenv.env['SUPABASE_URL'];

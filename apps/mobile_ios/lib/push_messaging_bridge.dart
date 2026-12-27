@@ -5,6 +5,8 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'push_token_debt.dart';
+
 /// The device-led leg of the native-push channel (FCM / APNs). Registers this
 /// device's push token on sign-in, re-registers on rotation, and forgets it on
 /// sign-out so the next account on the device doesn't inherit pushes. The
@@ -64,8 +66,12 @@ abstract class PushMessaging {
   Future<PushOpenedMessage?> getInitialMessage();
 
   /// Delete the platform token (sign-out) so the device stops receiving pushes
-  /// for the previous account.
-  Future<void> deleteToken();
+  /// for the previous account. False when it is still there.
+  Future<bool> deleteToken();
+
+  /// Fires when a message arrives while the app is on screen. Neither platform
+  /// shows one then, and nor does the app.
+  Stream<void> get onForegroundMessage;
 }
 
 /// Wires device-token registration to auth state + a [PushMessaging] seam.
@@ -80,7 +86,9 @@ class PushMessagingBridge {
     required ApiClient api,
     void Function(PushOpenedMessage)? onOpenNotification,
     String? appVersion,
-  })  : _messaging = messaging,
+    Stream<void> Function()? reconnects,
+  })  : _reconnects = reconnects,
+        _messaging = messaging,
         _api = api,
         _onOpenNotification = onOpenNotification,
         _appVersion = appVersion;
@@ -95,10 +103,13 @@ class PushMessagingBridge {
   final ApiClient _api;
   final void Function(PushOpenedMessage)? _onOpenNotification;
   final String? _appVersion;
+  final Stream<void> Function()? _reconnects;
 
   StreamSubscription<AuthState>? _authSub;
   StreamSubscription<String>? _refreshSub;
   StreamSubscription<PushOpenedMessage>? _openedSub;
+  StreamSubscription<void>? _foregroundSub;
+  StreamSubscription<void>? _reconnectSub;
 
   /// The token registered for the currently signed-in user, so sign-out can
   /// forget exactly it. Null when nothing is registered.
@@ -120,11 +131,28 @@ class PushMessagingBridge {
     _authSub?.cancel();
     _refreshSub?.cancel();
     _openedSub?.cancel();
+    _foregroundSub?.cancel();
+    _reconnectSub?.cancel();
 
     // Re-register on platform token rotation.
     _refreshSub = _messaging.onTokenRefresh.listen((token) {
-      _registerToken(token);
+      _inTurn(() => _register(token));
     });
+
+    // Asked before the retry below can settle it: the tap that opened the app
+    // came first.
+    final owedAtLaunch = PushTokenDebt.owed();
+
+    // A token an offline sign-out left behind: now, on every reconnect, and
+    // when a message proves both that it still works and that there is a
+    // connection.
+    unawaited(_retryOwed());
+    void retry(void _) => unawaited(_retryOwed());
+    void failed(Object e) =>
+        debugPrint('PushMessagingBridge: retry stream error: $e');
+    _reconnectSub = _reconnects?.call().listen(retry, onError: failed);
+    _foregroundSub =
+        _messaging.onForegroundMessage.listen(retry, onError: failed);
 
     // Route a tap's deep link through the host.
     _openedSub = _messaging.onMessageOpenedApp.listen(_route);
@@ -133,8 +161,8 @@ class PushMessagingBridge {
     // platform holds it as the launch message and hands it over exactly once.
     // Without this, every push tapped from a terminated app opens the
     // dashboard and discards the target.
-    _messaging.getInitialMessage().then((msg) {
-      if (msg != null) _route(msg);
+    _messaging.getInitialMessage().then((msg) async {
+      if (msg != null && !await owedAtLaunch) await _route(msg);
     }).catchError((Object e) {
       debugPrint('PushMessagingBridge: getInitialMessage failed: $e');
     });
@@ -172,7 +200,10 @@ class PushMessagingBridge {
     }
   }
 
-  void _route(PushOpenedMessage msg) {
+  Future<void> _route(PushOpenedMessage msg) async {
+    // Nobody is registered while a deletion is owed, so this was sent to the
+    // account that signed out.
+    if (await PushTokenDebt.owed()) return;
     try {
       _onOpenNotification?.call(msg);
     } catch (e) {
@@ -187,7 +218,19 @@ class PushMessagingBridge {
     _refreshSub = null;
     _openedSub?.cancel();
     _openedSub = null;
+    _foregroundSub?.cancel();
+    _foregroundSub = null;
+    _reconnectSub?.cancel();
+    _reconnectSub = null;
   }
+
+  /// One at a time: a registration never overtakes the deletion of the token
+  /// the last account left.
+  Future<void> _turn = Future.value();
+  Future<void> _inTurn(Future<void> Function() step) =>
+      _turn = _turn.then((_) => step()).catchError((Object e) {
+        debugPrint('PushMessagingBridge: $e');
+      });
 
   Future<void> _onSignedIn() async {
     try {
@@ -196,50 +239,69 @@ class PushMessagingBridge {
       // is_notifications_enabled flag + the worker pref gate are the real
       // controls. A declined prompt simply means the OS won't display.
       await _messaging.requestPermission();
-      final token = await _messaging.getToken();
-      if (token == null || token.isEmpty) {
-        debugPrint('PushMessagingBridge: no FCM token available');
-        return;
-      }
-      await _registerToken(token);
     } catch (e) {
-      debugPrint('PushMessagingBridge: sign-in registration failed: $e');
+      debugPrint('PushMessagingBridge: permission not asked: $e');
     }
+    await _inTurn(_register);
   }
+
+  /// Register [offered], or the platform's current token. While the last
+  /// account's token is still to be deleted nothing is registered: it would
+  /// hand that token to this account and leave the other's messages coming.
+  Future<void> _register([String? offered]) async {
+    final owed = await PushTokenDebt.owed();
+    if (owed && !await PushTokenDebt.settle(_messaging.deleteToken)) return;
+    final token = owed || offered == null
+        ? await _messaging.getToken().timeout(_callTimeout)
+        : offered;
+    if (token == null || token.isEmpty) {
+      debugPrint('PushMessagingBridge: no FCM token available');
+      return;
+    }
+    await _registerToken(token);
+  }
+
+  static const _callTimeout = Duration(seconds: 20);
 
   Future<void> _registerToken(String token) async {
     try {
-      await _api.registerDeviceToken(
-        platform: Platform.isIOS ? 'ios' : 'android',
-        token: token,
-        appVersion: _appVersion,
-        locale: _deviceLocaleTag(),
-      );
+      await _api
+          .registerDeviceToken(
+            platform: Platform.isIOS ? 'ios' : 'android',
+            token: token,
+            appVersion: _appVersion,
+            locale: _deviceLocaleTag(),
+          )
+          .timeout(_callTimeout);
       _currentToken = token;
     } catch (e) {
       debugPrint('PushMessagingBridge: registerDeviceToken failed: $e');
     }
   }
 
+  /// Delete the last account's token if that is still owed, and register the
+  /// one who has signed in since.
+  Future<void> _retryOwed() => _inTurn(() async {
+        if (!await PushTokenDebt.owed()) return;
+        if (_api.userId != null) return _register();
+        await PushTokenDebt.settle(_messaging.deleteToken);
+      });
+
   @visibleForTesting
   Future<void> handleSignedOut() async {
-    final token = _currentToken;
-    _currentToken = null;
-    // Dropping the platform token is what stops this phone receiving the
-    // departing account's pushes. The row can only be removed while there is a
-    // session, which is usually over by now, so neither waits on the other;
-    // the worker drops a row whose token the platform no longer knows.
-    try {
-      await _messaging.deleteToken();
-    } catch (e) {
-      debugPrint('PushMessagingBridge: token not deleted: $e');
-    }
-    if (token == null) return;
-    try {
-      await _api.removeDeviceToken(token);
-    } catch (e) {
-      debugPrint('PushMessagingBridge: token row not removed: $e');
-    }
+    // Noted before anything can fail or the app be closed: with no connection
+    // the token stays, and so do the departing account's messages.
+    final noted = PushTokenDebt.owe();
+    await _inTurn(() async {
+      await noted;
+      final token = _currentToken;
+      _currentToken = null;
+      await PushTokenDebt.settle(_messaging.deleteToken);
+      if (token == null) return;
+      // Needs a session, which is usually over by now; the worker drops a row
+      // whose token the platform no longer knows.
+      await _api.removeDeviceToken(token).timeout(_callTimeout);
+    });
   }
 
   /// Mirror the user's `push_notifications` choice down to this device's

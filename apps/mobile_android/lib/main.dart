@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:api_client/api_client.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -763,6 +764,10 @@ void main() async {
       // this the seam existed but nothing consumed it, so every push tap
       // opened wherever the app already was and discarded the deep link.
       onOpenNotification: routePushOpen,
+      reconnects: () => Connectivity()
+          .onConnectivityChanged
+          .where((r) => r.any((c) => c != ConnectivityResult.none))
+          .map((_) {}),
     )..attach();
     final devEmail = dotenv.env['DEV_USER_EMAIL'];
     final devPassword = dotenv.env['DEV_USER_PASSWORD'];
