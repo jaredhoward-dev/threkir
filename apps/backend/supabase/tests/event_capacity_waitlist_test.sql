@@ -19,7 +19,7 @@
 
 begin;
 
-select plan(10);
+select plan(18);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -142,6 +142,112 @@ select is(
      and instance_start = '2026-06-27 09:00:00+00'
      and status = 'going'),
   1, 'the cancelled occurrence keeps the freed seat empty');
+
+-- ── Going again after the capacity was lowered (20280707100000) ──
+-- aa01 + aa02 going and aa03 waitlisted at capacity 2, which the host then
+-- lowers to 1. Both clients upsert, which fires the BEFORE INSERT trigger for a
+-- row already on file, so the upsert and the plain update are separate paths.
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'going', '2026-07-04 09:00:00+00'),
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02', 'going', '2026-07-04 09:00:00+00'),
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03', 'going', '2026-07-04 09:00:00+00');
+update events set capacity = 1 where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01';
+
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'going', '2026-07-04 09:00:00+00')
+  on conflict (event_id, user_id, instance_start) do update set status = excluded.status;
+select is(
+  (select status from event_attendees
+   where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+     and instance_start = '2026-07-04 09:00:00+00'
+     and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01'),
+  'going', 'going sent again as an upsert keeps the place after capacity was lowered');
+
+update event_attendees set status = 'going'
+  where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+    and instance_start = '2026-07-04 09:00:00+00'
+    and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02';
+select is(
+  (select status from event_attendees
+   where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+     and instance_start = '2026-07-04 09:00:00+00'
+     and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02'),
+  'going', 'going sent again as an update keeps the place after capacity was lowered');
+
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03', 'going', '2026-07-04 09:00:00+00')
+  on conflict (event_id, user_id, instance_start) do update set status = excluded.status;
+select is(
+  (select status from event_attendees
+   where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+     and instance_start = '2026-07-04 09:00:00+00'
+     and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03'),
+  'waitlisted', 'a waitlisted runner pressing going again stays waitlisted');
+
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa04', 'going', '2026-07-04 09:00:00+00')
+  on conflict (event_id, user_id, instance_start) do update set status = excluded.status;
+select is(
+  (select status from event_attendees
+   where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+     and instance_start = '2026-07-04 09:00:00+00'
+     and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa04'),
+  'waitlisted', 'a new runner is still waitlisted on the over-full occurrence');
+
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa05', 'maybe', '2026-07-04 09:00:00+00')
+  on conflict (event_id, user_id, instance_start) do update set status = excluded.status;
+update event_attendees set status = 'going'
+  where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+    and instance_start = '2026-07-04 09:00:00+00'
+    and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa05';
+select is(
+  (select status from event_attendees
+   where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+     and instance_start = '2026-07-04 09:00:00+00'
+     and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa05'),
+  'waitlisted', 'maybe to going is still counted on an update');
+
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa05', 'maybe', '2026-07-04 09:00:00+00')
+  on conflict (event_id, user_id, instance_start) do update set status = excluded.status;
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa05', 'going', '2026-07-04 09:00:00+00')
+  on conflict (event_id, user_id, instance_start) do update set status = excluded.status;
+select is(
+  (select status from event_attendees
+   where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+     and instance_start = '2026-07-04 09:00:00+00'
+     and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa05'),
+  'waitlisted', 'maybe to going is still counted on an upsert');
+
+-- aa02 gives the place up. aa01 alone fills the lowered capacity.
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02', 'maybe', '2026-07-04 09:00:00+00')
+  on conflict (event_id, user_id, instance_start) do update set status = excluded.status;
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02', 'going', '2026-07-04 09:00:00+00')
+  on conflict (event_id, user_id, instance_start) do update set status = excluded.status;
+select is(
+  (select status from event_attendees
+   where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+     and instance_start = '2026-07-04 09:00:00+00'
+     and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02'),
+  'waitlisted', 'a runner who gave the place up is counted like anyone else');
+
+-- A place on one occurrence is not a place on another.
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03', 'going', '2026-07-11 09:00:00+00');
+update event_attendees set status = 'going', instance_start = '2026-07-11 09:00:00+00'
+  where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+    and instance_start = '2026-07-04 09:00:00+00'
+    and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01';
+select is(
+  (select status from event_attendees
+   where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
+     and instance_start = '2026-07-11 09:00:00+00'
+     and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01'),
+  'waitlisted', 'going moved onto a full occurrence is counted there');
 
 select * from finish();
 
