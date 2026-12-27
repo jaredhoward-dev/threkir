@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -13,9 +13,11 @@
 	// so every email and push CTA links here, and this opens the race or the
 	// route the alert is on. Notices already sent carry this shape, so it has
 	// to keep resolving.
-	onMount(async () => {
+	async function resolveAlert(id: string) {
+		resolving = true;
 		try {
-			const target = await fetchCourseAlertTarget(data.id);
+			const target = await fetchCourseAlertTarget(id);
+			if (left || id !== data.id) return;
 			if (target?.listingId) {
 				await goto(`/races/${target.listingId}`, { replace: true });
 				return;
@@ -27,7 +29,15 @@
 		} catch (e) {
 			console.error('course alert resolve failed', e);
 		}
-		resolving = false;
+		if (id === data.id) resolving = false;
+	}
+
+	let left = false;
+	onDestroy(() => (left = true));
+
+	$effect(() => {
+		const id = data.id;
+		untrack(() => void resolveAlert(id));
 	});
 </script>
 

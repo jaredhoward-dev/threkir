@@ -230,7 +230,6 @@
 	async function onSavedAsNew(id: string) {
 		showEdit = false;
 		await goto(`/sessions/${id}`, { replaceState: true });
-		await load();
 	}
 
 	// The in-progress record (issue #1655): one per user, rewritten by the
