@@ -1464,6 +1464,45 @@ void main() {
       expect((await result)?.clubId, 'c1');
     });
 
+    testWidgets('a route for a club is not saved while the clubs are loading',
+        (tester) async {
+      final clubs = Completer<List<RouteClubChoice>>();
+      final result = await openDialog(tester,
+          initialClubId: 'c1', loadClubs: () => clubs.future);
+      final loading = find.byKey(const Key('save-route-dialog-clubs-loading'));
+      final save = find.widgetWithText(FilledButton, 'Save');
+      expect(loading, findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.enterText(find.byType(TextField).first, 'Club loop');
+      clubs.complete(const [RouteClubChoice(id: 'c1', name: 'Track Club')]);
+      await tester.pumpAndSettle();
+      expect(loading, findsNothing);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect((await result)?.clubId, 'c1');
+    });
+
+    testWidgets('clubs loading, then failing, hold a club route only until '
+        'they fail, and a personal one not at all', (tester) async {
+      final save = find.widgetWithText(FilledButton, 'Save');
+      final clubs = Completer<List<RouteClubChoice>>();
+      await openDialog(tester,
+          initialClubId: 'c1', loadClubs: () => clubs.future);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      clubs.completeError(Exception('offline'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('save-route-dialog-clubs-error')),
+          findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+
+      await tester.pumpWidget(const SizedBox());
+      await openDialog(tester,
+          loadClubs: () => Completer<List<RouteClubChoice>>().future);
+      expect(find.byKey(const Key('save-route-dialog-clubs-loading')),
+          findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    });
+
     testWidgets('renders Name, Description, and Make public controls',
         (tester) async {
       await openDialog(tester);
