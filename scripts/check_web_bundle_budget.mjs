@@ -652,8 +652,13 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // reads 301 KB. A Linux build of the branch reads 3026 KB across 752 files. Five
 // of those KB are the five new layouts, about 240 bytes each, since every file is
 // rounded up to 1 KB. The second half of the PR brought it
-// to 3030. CI has not built it yet: 3030 + the usual 6 KB of cover.
-export const MAX_CODE_KB = 3036;
+// to 3030, and a third 3034. Then failed-read notices on seven admin pages, the
+// club lists, the gear page and race control, live results polling, and the
+// lap check on restore: about 720 net lines in 47 files, five of them new. No
+// dependency change and the largest chunk still reads 301 KB. A Linux build reads
+// 3039 KB across 761 files. CI has not built it yet: 3039 + the usual 6 KB of
+// cover.
+export const MAX_CODE_KB = 3045;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each
