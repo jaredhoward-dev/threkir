@@ -415,6 +415,19 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     }
   }
 
+  /// The backup just restored said it holds every workout, [ids], and they are
+  /// all here: mark this phone as holding the whole history (decisions § 3438).
+  /// Only once each of them is stored, and only while nothing here has been
+  /// sent, since the server may then have more. Never throws.
+  Future<void> markRestoredHistoryComplete(Set<String> ids) =>
+      serialiseStoreWrite(dir!.path, () async {
+        _dropDepartedOlder();
+        if (_holdsSent || !ids.every(rowsById.containsKey)) return;
+        _takeOlderBound(null);
+        await _saveOlderMark(afterRows: true);
+        notifyListeners();
+      });
+
   void _removeOlderMark(File file) {
     try {
       if (file.existsSync()) file.deleteSync();

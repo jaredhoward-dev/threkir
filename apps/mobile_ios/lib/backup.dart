@@ -278,6 +278,9 @@ class BackupService {
 
   static const _format = 'run-app-backup';
 
+  /// Set in the manifest of a backup that holds every gym workout there is.
+  static const _gymCompleteKey = 'gym_history_complete';
+
   /// The manifest `format` of the GPX-only download the export worker builds:
   /// a GPX file per run and no copy to restore.
   static const _gpxDownloadFormat = 'threkir-gpx';
@@ -450,6 +453,9 @@ class BackupService {
       gymSetsOut: gymSets,
       foodLogOut: food,
       incompleteSections: incomplete,
+      gymHistoryComplete: gymStore != null &&
+          !incomplete.contains('gym_workouts') &&
+          !incomplete.contains('gym_sets'),
       fetchTrackBytes: (path) => api.downloadTrackBytes(path),
       concurrency: _kTrackDownloadConcurrency,
       onProgress: onProgress,
@@ -579,6 +585,7 @@ class BackupService {
     List<Map<String, dynamic>> foodLogOut = const [],
     /// Sections the caller already knows it could not read whole.
     List<String> incompleteSections = const [],
+    bool gymHistoryComplete = false,
     int concurrency = _kTrackDownloadConcurrency,
     void Function(BackupProgress)? onProgress,
   }) async {
@@ -748,6 +755,8 @@ class BackupService {
         },
         'complete': incomplete.isEmpty,
         'incomplete': incomplete,
+        // Said only when it is known; a reader takes its absence as unknown.
+        if (gymHistoryComplete) _gymCompleteKey: true,
       });
 
       onProgress?.call(const BackupProgress.stage('writing'));
@@ -850,6 +859,7 @@ class BackupService {
         gymStore: gymStore,
         foodStore: foodStore,
         generateNewIds: generateNewIds,
+        gymHistoryComplete: manifest[_gymCompleteKey] == true,
         onProgress: onProgress,
       );
       noteIncompleteArchive(manifest, offlineResult);
@@ -1521,16 +1531,26 @@ class BackupService {
     LocalFoodStore? foodStore,
     RestoreResult result,
     bool generateNewIds,
+    bool gymHistoryComplete,
   ) async {
     if (gymStore != null) {
-      final gym = _withUsableIds(archivedGymWorkouts(archive),
-          RestoreWarningKind.gymUnusableId, result);
+      final archived = archivedGymWorkouts(archive);
+      final gym = _withUsableIds(
+          archived, RestoreWarningKind.gymUnusableId, result);
       if (gym.isNotEmpty) {
         try {
           result.gymWorkoutsImported += await gymStore.restoreFromBackup(
             gym,
             generateNewIds: generateNewIds,
           );
+          // New ids are for somebody else's archive, not this runner's history.
+          if (gymHistoryComplete &&
+              !generateNewIds &&
+              gym.length == archived.length) {
+            await gymStore.markRestoredHistoryComplete({
+              for (final w in gym) (w['row'] as Map)['id'] as String,
+            });
+          }
         } catch (e) {
           result.warn(RestoreWarning(RestoreWarningKind.gym, error: e));
         }
@@ -1569,6 +1589,7 @@ class BackupService {
     required LocalGymStore? gymStore,
     required LocalFoodStore? foodStore,
     required bool generateNewIds,
+    required bool gymHistoryComplete,
     required void Function(RestoreProgress)? onProgress,
   }) async {
     final result = RestoreResult();
@@ -1742,7 +1763,8 @@ class BackupService {
       }
     }
 
-    await _restoreGymFood(archive, gymStore, foodStore, result, generateNewIds);
+    await _restoreGymFood(archive, gymStore, foodStore, result, generateNewIds,
+        gymHistoryComplete);
 
     onProgress?.call(const RestoreProgress.done());
     return result;
