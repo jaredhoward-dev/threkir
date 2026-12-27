@@ -15313,6 +15313,7 @@ export async function closeGymDraft(draft: GymWorkout): Promise<void> {
 		from: { row: draft, sets: [] },
 		local: { row: { ...draft, metadata: stripSessionDraft(draft.metadata) }, sets: [] },
 		seen: null,
+		trail: { out: null },
 		startedAt: draft.started_at,
 		bringBack: () => false,
 	});

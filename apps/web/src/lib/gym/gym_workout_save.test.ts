@@ -6,6 +6,7 @@ import { mergeGymWorkout, sameGymSets, type GymWorkoutCopy, type MergeSet } from
 import {
 	saveGymEdit,
 	sessionStillWanted,
+	type GymEdit,
 	type GymEditServer,
 	type StoredGymWorkout,
 } from './gym_workout_save';
@@ -27,6 +28,15 @@ class Account implements GymEditServer {
 	held: StoredGymWorkout | null = null;
 	saves: JsonObject[] = [];
 	loseAnswer = false;
+	/// A refused save's answer is lost too.
+	loseRefusal = false;
+	/// The save never arrives.
+	drop = false;
+	/// One of those turning up as the next is on its way.
+	late: (() => void) | null = null;
+	delayed = false;
+	/// How many reads still fail.
+	offline = 0;
 	#clock = 0;
 
 	put(c: GymWorkoutCopy): StoredGymWorkout {
@@ -34,13 +44,26 @@ class Account implements GymEditServer {
 		return (this.held = { row, sets: c.sets });
 	}
 	async save(_id: string, seen: StoredGymWorkout | null, patch: JsonObject, sets: readonly MergeSet[] | null) {
+		if (seen) {
+			this.late?.();
+			this.late = null;
+		}
 		const held = this.held;
+		if (!seen && this.saves.length > 0 && this.offline-- > 0) throw new Error('offline');
 		if (!held) return { status: 'gone' as const };
 		if (
 			seen?.row.last_modified_at !== held.row.last_modified_at ||
 			(sets && !sameGymSets(seen.sets, held.sets))
 		) {
+			if (this.loseRefusal && seen) throw new Error('answer lost');
 			return { status: 'changed' as const, copy: held };
+		}
+		if (this.drop) {
+			this.late = () => {
+				if (this.held === held) this.put({ row: { ...held.row, ...patch }, sets: sets ?? held.sets });
+			};
+			if (!this.delayed) this.late = null;
+			throw new Error('never arrived');
 		}
 		this.saves.push(patch);
 		const stored = this.put({ row: { ...held.row, ...patch }, sets: sets ?? held.sets });
@@ -54,12 +77,13 @@ class Account implements GymEditServer {
 	}
 }
 
-const edit = (from: GymWorkoutCopy, local: GymWorkoutCopy, seen: StoredGymWorkout | null) => ({
+const edit = (from: GymWorkoutCopy, local: GymWorkoutCopy, seen: StoredGymWorkout | null): GymEdit => ({
 	from,
 	local,
 	seen,
 	startedAt: 'when it began',
 	bringBack: () => true,
+	trail: { out: null },
 });
 
 test('an edit alone sends what it changed, over the version it was made on', async () => {
@@ -157,4 +181,127 @@ test('a discarded session is wanted again for a new set or a finish, not for an 
 	assert.equal(sessionStillWanted(from, copy([set('Squat', 5)], { metadata: OPEN })), false);
 	assert.equal(sessionStillWanted(from, copy([set('Squat', 5), set('Dip', 6)], { metadata: OPEN })), true);
 	assert.equal(sessionStillWanted(from, copy([set('Squat', 5)], { metadata: DONE })), true);
+});
+
+const squats = (...reps: number[]) => reps.map((r) => set('Squat', r));
+
+/// One edit here and one there, then the save sent again after `lost` answers.
+async function retried(base: number[], here: number[], there: number[], lost: number) {
+	const account = new Account();
+	const from = copy(squats(...base));
+	const e = edit(from, copy(squats(...here)), account.put(from));
+	account.put(copy(squats(...there)));
+	account.loseAnswer = lost > 0;
+	account.offline = lost - 1;
+	let saved = null;
+	while (!saved) saved = await saveGymEdit(account, 'w', e).catch(() => ((account.loseAnswer = false), null));
+	return { reps: account.held!.sets.map((s) => s.reps), keptBoth: saved.keptBoth };
+}
+
+test('lost answers change neither the sets nor the notice', async () => {
+	for (const [base, here, there, want, keptBoth] of [
+		[[5, 5, 5], [5, 5], [5, 5, 5, 5], [5, 5, 5], false],
+		[[5, 5, 5], [4, 5, 5], [6, 5, 5], [6, 4, 5, 5], true],
+		[[5, 5], [5, 5, 9], [5, 5, 5], [5, 5, 5, 9], false],
+	] as const) {
+		for (const lost of [0, 1, 2, 5]) {
+			assert.deepEqual(
+				await retried([...base], [...here], [...there], lost),
+				{ reps: want, keptBoth },
+				`${base} / ${here} / ${there}, ${lost} lost`,
+			);
+		}
+	}
+});
+
+test('a set corrected after its save was lost is one set, landed or not', async () => {
+	for (const lost of ['loseAnswer', 'drop'] as const) {
+		const account = new Account();
+		const from = copy(squats(5, 8));
+		const e = edit(from, copy(squats(5, 9)), account.put(from));
+		account[lost] = true;
+		await assert.rejects(saveGymEdit(account, 'w', e));
+		account[lost] = false;
+		await saveGymEdit(account, 'w', { ...e, local: copy(squats(5, 10)) });
+		assert.deepEqual(show(account.held!.sets), ['Squat 5', 'Squat 10'], lost);
+	}
+});
+
+test('deleted elsewhere after a lost answer, it comes back whole', async () => {
+	const account = new Account();
+	const from = copy([set('Squat', 5), set('Row', 8)]);
+	const e = edit(from, copy([set('Squat', 4), set('Dip', 6)]), account.put(from));
+	account.loseAnswer = true;
+	await assert.rejects(saveGymEdit(account, 'w', e));
+	account.loseAnswer = false;
+	account.held = null;
+	const saved = await saveGymEdit(account, 'w', e);
+	assert.deepEqual(show(account.held!.sets), ['Squat 4', 'Dip 6']);
+	assert.equal(saved?.broughtBack, true);
+	assert.equal(e.trail.out, null);
+});
+
+test('a name whose capitals alone were corrected is saved', async () => {
+	const account = new Account();
+	const from = copy([set('squat', 5)]);
+	await saveGymEdit(account, 'w', edit(from, copy([set('Squat', 5)]), account.put(from)));
+	assert.deepEqual(show(account.held!.sets), ['Squat 5']);
+});
+
+test('no set is lost and none multiplies, whatever answers are', async () => {
+	let seed = 11;
+	const rand = (n: number) => {
+		seed = (seed * 48271) % 2147483647;
+		return seed % n;
+	};
+	for (let round = 0; round < 3000; round++) {
+		const account = new Account();
+		const from = copy(squats(...Array.from({ length: 1 + rand(3) }, () => 5)));
+		let fives = from.sets.length;
+		let most = fives;
+		let fresh = 100;
+		const alive = new Set<number>();
+		const said: string[] = [];
+		const change = (who: string, sets: readonly MergeSet[]): MergeSet[] => {
+			const at = rand(sets.length + 1);
+			const was = sets[at]?.reps;
+			const kind = was == null ? 0 : rand(4);
+			const next = [...sets];
+			const reps = who === 'there' && kind === 0 && rand(2) ? 5 : ++fresh;
+			if (kind === 3) next.splice(at, 1);
+			else next.splice(at, kind ? 1 : 0, set('Squat', reps));
+			if (next.length === 0) return [...sets];
+			if (kind) {
+				if (was === 5) fives--;
+				else alive.delete(was!);
+			}
+			if (kind < 3) {
+				most++;
+				if (reps === 5) fives++;
+				else alive.add(reps);
+			}
+			said.push(`${who} ${next.map((s) => s.reps)}`);
+			return next;
+		};
+		const e = edit(from, from, account.put(from));
+		for (let i = 1 + rand(5); i > 0; i--) {
+			if (rand(3)) e.local = copy(change('here', e.local.sets));
+			if (rand(2)) account.put({ ...account.held!, sets: change('there', account.held!.sets) });
+			const fate = rand(4);
+			account.loseAnswer = account.loseRefusal = fate === 0;
+			account.drop = fate === 1 || fate === 3;
+			account.delayed = fate === 3;
+			said.push(['answer lost', 'never arrived', 'saved', 'late'][fate]);
+			const saved = await saveGymEdit(account, 'w', e).catch(() => null);
+			if (saved) Object.assign(e, { from: e.local, seen: saved.stored });
+			said.push(`account ${account.held!.sets.map((s) => s.reps)}`);
+		}
+		account.loseAnswer = account.loseRefusal = account.drop = false;
+		await saveGymEdit(account, 'w', e);
+		const reps = account.held!.sets.map((s) => s.reps!);
+		const why = `${round}: ${said.join(' | ')} gave ${reps}`;
+		for (const r of alive) assert.ok(reps.includes(r), `${r} lost, ${why}`);
+		assert.ok(reps.filter((r) => r === 5).length >= fives, `a five lost, ${why}`);
+		assert.ok(reps.length <= most, `too many, ${why}`);
+	}
 });

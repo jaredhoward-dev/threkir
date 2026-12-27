@@ -14,7 +14,7 @@
 		sameExerciseName as sameExercise,
 	} from '#lib/gym/gym_prs.ts';
 	import type { GymWorkoutCopy } from '#lib/gym/gym_workout_merge.ts';
-	import type { StoredGymWorkout } from '#lib/gym/gym_workout_save.ts';
+	import type { GymTrail, StoredGymWorkout } from '#lib/gym/gym_workout_save.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { parseWeight, weightInputValue, weightUnitLabel } from '#lib/format/units.svelte.ts';
@@ -274,6 +274,7 @@
 	const newId = crypto.randomUUID();
 	/// The first create sent, which may be stored though no answer came.
 	let sent: GymWorkoutCopy | null = null;
+	const trail: GymTrail = { out: null };
 	// What this form saves untouched: a weight shown in pounds comes back a
 	// little off the stored kilos, which is not an edit.
 	const opened = untrack(edited);
@@ -302,6 +303,7 @@
 					from: opened,
 					local: edited(),
 					seen: { row: existing.workout, sets: existing.sets } satisfies StoredGymWorkout,
+					trail,
 					startedAt: existing.workout.started_at,
 					bringBack: () => true,
 				});
@@ -331,6 +333,7 @@
 						from: before,
 						local,
 						seen: null,
+						trail,
 						startedAt: new Date().toISOString(),
 						bringBack: () => true,
 					});
