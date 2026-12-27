@@ -42,7 +42,7 @@ class _FakeApi extends ApiClient {
   /// What the overview re-read returns after an overlap refusal.
   final AthletePlanOverview? overviewAfterRefusal;
   DateTime? lastAssignedStart;
-  final Object? loadError;
+  Object? loadError;
   final bool mapEnabled;
 
   /// Thrown by every overview read after the first, i.e. the re-read that
@@ -741,7 +741,17 @@ void main() {
         findsOneWidget);
     expect(find.textContaining('SocketException'), findsNothing);
     expect(find.textContaining('Exception:'), findsNothing);
+    expect(find.text(l10n.coachingAthleteNoActivePlan), findsNothing,
+        reason: 'nothing was read, so nothing is said about the athlete');
+    expect(find.text(l10n.coachingAthleteAssignNoPlans), findsNothing);
 
+    api.loadError = null;
+    await tester.tap(find.text(l10n.errorStateRetry));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(l10n.coachingAthleteLoadError(l10n.authErrorOffline)),
+        findsNothing);
+    expect(find.text(l10n.coachingAthleteNoActivePlan), findsOneWidget);
   });
 
   group('CoachingAthleteScreen — the run-row lanes', () {
