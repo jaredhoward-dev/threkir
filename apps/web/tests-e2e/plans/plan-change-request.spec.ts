@@ -168,7 +168,31 @@ test.describe('athlete — send a change to the coach', () => {
 		await expect(box.getByTestId('ai-adjust-send')).toHaveCount(0);
 	});
 
-	test('the athlete withdraws a pending request from the conversation', async ({ page }) => {
+	test('with the coach unread, the change is not offered as a plain apply', async ({ page, mockRoute }) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/training_plans*', async (route) => {
+			const url = route.request().url();
+			if (!fail || !url.includes('select=assigned_by_coach_id')) return route.fallback();
+			await route.fulfill({
+				status: 500,
+				contentType: 'application/json',
+				body: JSON.stringify({ message: 'simulated training_plans failure' }),
+			});
+		});
+		const box = await suggest(page, mockRoute);
+		const note = box.getByTestId('ai-adjust-coach-unread');
+		await expect(note).toBeVisible({ timeout: 10_000 });
+		await expect(box.getByRole('button', { name: 'Apply AI-suggested changes' })).toHaveCount(0);
+		await expect(box.getByRole('button', { name: 'Apply anyway' })).toBeVisible();
+
+		fail = false;
+		await note.getByRole('button').click();
+		await expect(box.getByTestId('ai-adjust-send')).toBeVisible({ timeout: 10_000 });
+		await expect(note).toHaveCount(0);
+		expect((await readWorkout(easyId)).scheduled_date).toBe(browserDate(1));
+	});
+
+	test('the athlete withdraws a pending request from the conversation\', async ({ page }) => {
 		const id = await seedRequest();
 		await page.goto(`/messages/${USER_C_PRO.id}`);
 		const card = page.getByTestId('plan-change-request');

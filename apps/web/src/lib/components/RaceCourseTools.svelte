@@ -11,7 +11,6 @@
 	import {
 		claimRaceListing,
 		fetchClubRoutesWithError,
-		fetchMyClubs,
 		fetchMyPublicRoutes,
 		fetchMyRaceCourseSuggestion,
 		fetchRaceCourseSuggestionsForReview,
@@ -22,7 +21,6 @@
 		type RaceListingDetail
 	} from '#lib/core/data.ts';
 	import {
-		organiserClubsOf,
 		raceCourseAccess,
 		type OrganiserClubCandidate
 	} from '#lib/integrations/race_course_access.ts';
@@ -35,9 +33,9 @@
 		onchanged: () => void;
 		/// The review queue (decisions § 2396) offers claim and review only.
 		allowSuggest?: boolean;
-		/// The runner's organiser clubs, when the caller already read them, so a
-		/// page listing many races reads them once.
-		organiserClubs?: OrganiserClubCandidate[];
+		/// The runner's organiser clubs, read once by the page, which also says
+		/// when they could not be read.
+		organiserClubs: OrganiserClubCandidate[];
 		/// Hides the course on the page while its removal waits out the undo
 		/// window; returns the function that puts it back.
 		onhidecourse?: () => () => void;
@@ -56,7 +54,6 @@
 		placement = 'page'
 	}: Props = $props();
 
-	let myClubs = $state<OrganiserClubCandidate[]>([]);
 	let mySuggestionRouteId = $state<string | null>(null);
 	let suggestions = $state<RaceCourseSuggestion[]>([]);
 	let busy = $state(false);
@@ -65,7 +62,7 @@
 		raceCourseAccess({
 			signedIn,
 			organiserClubId: race.organiser?.id ?? null,
-			myOrganiserClubs: myClubs
+			myOrganiserClubs: organiserClubs
 		})
 	);
 	const access = $derived({ ...baseAccess, canSuggest: allowSuggest && baseAccess.canSuggest });
@@ -73,16 +70,6 @@
 	// Auxiliary: a failed read hides the tools, never breaks the race page.
 	async function loadContext(listingId: string) {
 		if (!signedIn) return;
-		if (organiserClubs) {
-			myClubs = organiserClubs;
-		} else {
-			try {
-				const clubs = await fetchMyClubs();
-				if (race.id === listingId) myClubs = organiserClubsOf(clubs);
-			} catch (e) {
-				console.error('race course tools: club read failed', e);
-			}
-		}
 		if (allowSuggest) {
 			try {
 				const mine = await fetchMyRaceCourseSuggestion(listingId);
@@ -105,7 +92,6 @@
 
 	$effect(() => {
 		const id = race.id;
-		myClubs = [];
 		mySuggestionRouteId = null;
 		suggestions = [];
 		void loadContext(id);
@@ -116,7 +102,7 @@
 	let claimClubId = $state<string | null>(null);
 
 	function openClaim() {
-		claimClubId = myClubs[0]?.id ?? null;
+		claimClubId = organiserClubs[0]?.id ?? null;
 		claimOpen = true;
 	}
 
@@ -387,7 +373,7 @@
 		<label>
 			<span>{m('raceCourse.claimClub')}</span>
 			<select bind:value={claimClubId} data-testid="race-course-claim-club">
-				{#each myClubs as c (c.id)}
+				{#each organiserClubs as c (c.id)}
 					<option value={c.id}>{c.name}</option>
 				{/each}
 			</select>

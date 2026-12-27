@@ -12,7 +12,6 @@
 	import { page } from '$app/state';
 	import {
 		fetchPlan,
-		fetchMyClubs,
 		fetchRuns,
 		fetchDisplayName,
 		fetchPlanStartedFrom,
@@ -93,6 +92,7 @@
 	import CurrentWeekStrip from '#lib/components/CurrentWeekStrip.svelte';
 	import RaceDayPanel from '#lib/components/RaceDayPanel.svelte';
 	import DisclosureSection from '#lib/components/DisclosureSection.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
 	import {
 		readDisclosureState,
 		writeDisclosureState,
@@ -164,7 +164,10 @@
 	let loadError = $state<string | null>(null);
 	let editing = $state<PlanWorkout | null>(null);
 
-	let adminClubs = $state<ClubWithMeta[]>([]);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const adminClubs = $derived(
+		(myClubs ?? []).filter((c) => c.viewer_role === 'owner' || c.viewer_role === 'admin'),
+	);
 	let publishingTo = $state('');
 	let editingPlanMeta = $state(false);
 	let recentRuns = $state<Run[]>([]);
@@ -1354,14 +1357,6 @@
 			} catch (_) {
 				/* default Monday */
 			}
-		}
-		// Only owners-of-this-plan see the publish-as-template control,
-		// and only when they have at least one club they admin.
-		if (auth.user?.id && plan?.user_id === auth.user.id) {
-			const clubs = await fetchMyClubs();
-			adminClubs = clubs.filter(
-				(c) => c.viewer_role === 'owner' || c.viewer_role === 'admin'
-			);
 		}
 	});
 
@@ -2619,6 +2614,11 @@
 				ontoggle={(o) => setDisclosure('share', o)}
 				sectionClass="publish-section"
 			>
+				<MyClubsRead
+					bind:clubs={myClubs}
+					message={m('myClubs.loadFailed')}
+					after="#plan-publish-club"
+				/>
 				{#if adminClubs.length > 0}
 					<div class="publish-row">
 						<label class="publish-label" for="plan-publish-club">{m('planDetail.publishLabel')}</label>

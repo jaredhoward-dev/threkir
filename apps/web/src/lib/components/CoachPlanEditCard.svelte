@@ -74,6 +74,7 @@
 	let confirmHarder = $state(false);
 	/// The coach this change goes to for approval, when the plan has one.
 	let reviewer = $state<{ coachId: string; name: string | null } | null>(null);
+	let coachRead = $state<'reading' | 'known' | 'failed'>('reading');
 	/// Set when Apply found the day had turned since the changes were worked
 	/// out: they were graded again against the new day and need a fresh look.
 	let dayChanged = $state(false);
@@ -97,6 +98,21 @@
 			return { text: m('coachChat.planEditNothing'), consent: false };
 		}
 		return { text: m('coachChat.planEditFailed'), consent: false };
+	}
+
+	/// Whether the plan has a coach to ask. Until it is known, Apply waits; when
+	/// the read failed, applying is offered as the runner's own choice beside a
+	/// Retry, never as if there were no coach (decisions § 3461).
+	async function loadReviewer(): Promise<void> {
+		coachRead = 'reading';
+		try {
+			reviewer = await fetchPlanReviewCoach(planId);
+			coachRead = 'known';
+		} catch (e) {
+			console.error('plan review coach read failed', { message: thrownMessage(e) });
+			reviewer = null;
+			coachRead = 'failed';
+		}
 	}
 
 	async function loadBlocks(): Promise<{
@@ -142,13 +158,12 @@
 		scope = 'plan';
 		today = todayISO();
 		try {
-			const [proposal, blocks, runs, coach] = await Promise.all([
+			const [proposal, blocks, runs] = await Promise.all([
 				requestPlanEdits(planId, request, today),
 				loadBlocks(),
 				fetchRuns({ limit: 50, throwOnError: true }),
-				fetchPlanReviewCoach(planId).catch(() => null),
+				loadReviewer(),
 			]);
-			reviewer = coach;
 			notes = proposal.notes;
 			dropped = proposal.dropped;
 			basis = { ops: proposal.ops, blocks, runs };
@@ -209,7 +224,7 @@
 	}
 
 	function onApplyClick(): void | Promise<void> {
-		if (!shown || shown.verdict === 'reject' || saving) return;
+		if (!shown || shown.verdict === 'reject' || saving || coachRead === 'reading') return;
 		if (dayTurned()) return;
 		if (shown.verdict === 'confirm') confirmHarder = true;
 		else return persist();
@@ -384,6 +399,20 @@
 		{#if reviewer && shown.verdict !== 'reject'}
 			<p class="note" data-testid="coach-plan-edit-coach-hint">{m('planChange.coachAssignedHint')}</p>
 		{/if}
+		{#if shown.verdict !== 'reject'}
+			{#if coachRead === 'failed'}
+				<div class="error" role="alert" data-testid="coach-plan-edit-coach-unread">
+					<p>{m('planChange.coachUnread')}</p>
+					<button
+						type="button"
+						class="btn btn-outline btn-sm"
+						onclick={handsFocus(loadReviewer, ['[data-testid="coach-plan-edit-coach-unread"] button', '[data-testid="coach-plan-edit-send"]', '[data-testid="coach-plan-edit-apply"]'])}
+					>
+						{m('planChange.retry')}
+					</button>
+				</div>
+			{/if}
+		{/if}
 		<div class="actions">
 			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(discard, () => card)} aria-disabled={saving}>
 				{m('coachChat.planEditDiscard')}
@@ -391,12 +420,13 @@
 			{#if shown.verdict !== 'reject'}
 				<button
 					type="button"
-					class="btn {reviewer ? 'btn-outline' : 'btn-primary'} btn-sm"
+					class="btn {reviewer || coachRead === 'failed' ? 'btn-outline' : 'btn-primary'} btn-sm"
 					onclick={handsFocus(onApplyClick, () => card)}
-					aria-disabled={saving}
-					aria-busy={saving}
+					aria-disabled={saving || coachRead === 'reading'}
+					aria-busy={saving || coachRead === 'reading'}
+					data-testid="coach-plan-edit-apply"
 				>
-					{reviewer ? m('planChange.applyAnyway') : m('coachChat.planEditApply')}
+					{reviewer || coachRead === 'failed' ? m('planChange.applyAnyway') : m('coachChat.planEditApply')}
 				</button>
 				{#if reviewer}
 					<button

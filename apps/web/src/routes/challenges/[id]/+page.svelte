@@ -7,7 +7,6 @@
 		joinChallenge,
 		leaveChallenge,
 		deleteChallenge,
-		fetchMyClubs,
 		fetchClubNames,
 		fetchParkCollections
 	} from '#lib/core/data.ts';
@@ -20,6 +19,8 @@
 	import ChallengeProgressBar from '#lib/components/ChallengeProgressBar.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import ChallengeLeaderboard from '#lib/components/ChallengeLeaderboard.svelte';
@@ -43,8 +44,13 @@
 	let notFound = $state(false);
 	let loadFailed = $state(false);
 	let board = $state<ChallengeLeaderboardRow[]>([]);
-	let clubNames = $state<Record<string, string>>({});
-	let myClubs = $state<ClubWithMeta[]>([]);
+	let boardClubNames = $state<Record<string, string>>({});
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const organiserClubs = $derived(organiserClubsOf(myClubs ?? []));
+	const clubNames = $derived({
+		...boardClubNames,
+		...Object.fromEntries((myClubs ?? []).map((c) => [c.id, c.name]))
+	});
 	let collection = $state<CollectionRef | null>(null);
 	let busy = $state(false);
 	let editing = $state(false);
@@ -59,13 +65,16 @@
 	// admin turnover doesn't orphan it. Mirror the club page's isAdmin derivation.
 	const isClubAdminForChallenge = $derived(
 		!!challenge?.club_id &&
-			myClubs.some(
+			(myClubs ?? []).some(
 				(c) =>
 					c.id === challenge!.club_id &&
 					(c.viewer_role === 'owner' || c.viewer_role === 'admin')
 			)
 	);
 	const canManageChallenge = $derived(isCreator || isClubAdminForChallenge);
+	const clubsMatter = $derived(
+		!!challenge && auth.loggedIn && !isCreator && (!!challenge.club_id || challenge.is_public)
+	);
 
 	// A challenge that isn't there and a challenge we couldn't read are
 	// different answers. Collapsing both into `notFound` told a creator
@@ -89,12 +98,8 @@
 					.catch(() => null);
 			}
 			board = await fetchChallengeLeaderboard(id, c.scope === 'club_vs_club');
-			if (c.scope === 'club_vs_club' || c.club_id) {
-				myClubs = await fetchMyClubs();
-				clubNames = Object.fromEntries(myClubs.map((cl) => [cl.id, cl.name]));
-			}
-			// A club-vs-club board is mostly clubs the viewer is NOT in, so
-			// fetchMyClubs resolves almost none of them — every rival team used to
+			// A club-vs-club board is mostly clubs the viewer is NOT in, so their
+			// own clubs name almost none of them — every rival team used to
 			// render as its raw uuid. Resolve the board's own ids in one read.
 			// Auxiliary to the challenge itself: a failure degrades the team column
 			// to its unresolved label, it must not fail the page.
@@ -103,7 +108,7 @@
 					const teamIds = board
 						.map((r) => r.team_club_id)
 						.filter((cid): cid is string => typeof cid === 'string' && cid.length > 0);
-					clubNames = { ...(await fetchClubNames(teamIds)), ...clubNames };
+					boardClubNames = await fetchClubNames(teamIds);
 				} catch (e) {
 					console.debug('challenge team name resolution failed', e);
 				}
@@ -231,6 +236,7 @@
 					targetId={challenge.id}
 					targetLabel={challenge.title}
 					targetClubId={challenge.club_id ?? null}
+					{organiserClubs}
 					ownerId={challenge.creator_id}
 				/>
 			{/if}
@@ -291,6 +297,8 @@
 				</button>
 			{/if}
 		</div>
+
+		<MyClubsRead bind:clubs={myClubs} wanted={clubsMatter} />
 
 		<ChallengeInviteLink
 			challengeId={challenge.id}

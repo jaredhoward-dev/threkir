@@ -452,6 +452,122 @@ test.describe('failed reads are told, not drawn as empty', () => {
 	});
 });
 
+// The marker is on the runner's own club list alone: `enrichClubs` and the
+// member pages read `club_members` without the embedded kind.
+const MY_CLUBS = 'clubs.kind=eq.club';
+
+test.describe('clubs that could not be read are told, not drawn as none', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	const cleanUps: (() => PromiseLike<unknown>)[] = [];
+	test.afterEach(async () => {
+		for (const undo of cleanUps.splice(0)) await undo();
+	});
+
+	test('the new challenge form says who can enter, and Retry brings the clubs', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'club_members', MY_CLUBS);
+		await page.goto('/challenges/new');
+		const note = page.getByTestId('my-clubs-unread');
+		await expect(note).toContainText('open to anyone', { timeout: 15_000 });
+		await expect(page.getByRole('option', { name: 'Open (anyone)' })).toHaveCount(0);
+
+		release();
+		await note.getByRole('button').click();
+		await expect(note).toHaveCount(0, { timeout: 10_000 });
+		const clubs = page.locator('select[aria-describedby="challenge-club-hint"]');
+		await expect(clubs.locator(`option[value="${RICHMOND_CLUB_ID}"]`)).toHaveCount(1);
+		await expect(clubs).toBeFocused();
+	});
+
+	test("a club admin's controls stay hidden on a challenge, and the page says why", async ({ page, mockRoute }) => {
+		const admin = getAdminClient();
+		const id = crypto.randomUUID();
+		cleanUps.push(() => admin.from('challenges').delete().eq('id', id));
+		const { error } = await admin.from('challenges').insert({
+			id,
+			creator_id: USER_B.id,
+			club_id: RICHMOND_CLUB_ID,
+			title: `e2e-failed-read ${id.slice(0, 8)}`,
+			metric: 'distance',
+			scope: 'individual',
+			goal_value: 100_000,
+			is_public: true,
+			starts_at: new Date(Date.now() - 86_400_000).toISOString(),
+			ends_at: new Date(Date.now() + 7 * 86_400_000).toISOString()
+		});
+		expect(error).toBeNull();
+
+		const release = await failUntilReleased(mockRoute, page, 'club_members', MY_CLUBS);
+		await page.goto(`/challenges/${id}`);
+		const note = page.getByTestId('my-clubs-unread');
+		await expect(note).toContainText('as a club admin', { timeout: 15_000 });
+		await expect(page.getByRole('button', { name: 'Delete challenge' })).toHaveCount(0);
+
+		release();
+		await note.getByRole('button').click();
+		await expect(page.getByRole('button', { name: 'Delete challenge' })).toBeVisible({ timeout: 10_000 });
+		await expect(note).toHaveCount(0);
+	});
+
+	test('the publish picker on a routine says the clubs could not be read', async ({ page, mockRoute }) => {
+		const admin = getAdminClient();
+		const { data, error } = await admin
+			.from('gym_routines')
+			.insert({ author_id: USER_A.id, title: `e2e-failed-read ${Date.now()}`, exercise_count: 0 })
+			.select('id')
+			.single();
+		if (error) throw error;
+		cleanUps.push(() => admin.from('gym_routines').delete().eq('id', data.id));
+
+		const release = await failUntilReleased(mockRoute, page, 'club_members', MY_CLUBS);
+		await page.goto(`/gym/routines/${data.id}`);
+		const note = page.getByTestId('my-clubs-unread');
+		await expect(note).toContainText("Couldn't load your clubs.", { timeout: 15_000 });
+		await expect(page.getByTestId('routine-publish')).toHaveCount(0);
+
+		release();
+		await note.getByRole('button').click();
+		await expect(page.getByTestId('routine-publish')).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('an unfinished session whose routine could not be read is told', async ({ page, mockRoute }) => {
+		const admin = getAdminClient();
+		const title = `e2e-failed-read ${Date.now()}`;
+		const { data, error } = await admin
+			.from('gym_routines')
+			.insert({ author_id: USER_A.id, title, exercise_count: 0 })
+			.select('id')
+			.single();
+		if (error) throw error;
+		cleanUps.push(() => admin.from('gym_routines').delete().eq('id', data.id));
+		// A draft from before drafts carried their own steps, and the newest
+		// workout, so it is the one the page picks.
+		const { data: draft, error: draftError } = await admin
+			.from('gym_workouts')
+			.insert({
+				user_id: USER_A.id,
+				title,
+				started_at: new Date().toISOString(),
+				metadata: { routine_id: data.id, gym_session_draft: { step_index: 0, results: [] } }
+			})
+			.select('id')
+			.single();
+		if (draftError) throw draftError;
+		cleanUps.push(() => admin.from('gym_workouts').delete().eq('id', draft.id));
+
+		const release = await failUntilReleased(mockRoute, page, 'gym_routines', `author_id=eq.${USER_A.id}`);
+		await page.goto('/gym');
+		const note = page.getByTestId('gym-draft-unread');
+		await expect(note).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('gym-session-draft-card')).toHaveCount(0);
+
+		release();
+		await note.getByRole('button').click();
+		await expect(page.getByTestId('gym-session-draft-card')).toContainText(title, { timeout: 10_000 });
+		await expect(note).toHaveCount(0);
+	});
+});
+
 test.describe('a coach whose plans could not be read', () => {
 	test.use({ storageState: USER_B.storageStatePath });
 

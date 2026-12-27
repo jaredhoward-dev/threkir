@@ -35,6 +35,8 @@
 	import { raceCourseSourceLabel, raceSourceLabel } from '#lib/integrations/race_source.ts';
 	import RaceCourseTools from '#lib/components/RaceCourseTools.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
+	import { organiserClubsOf } from '#lib/integrations/race_course_access.ts';
 	import ProvenanceBadge from '#lib/components/ProvenanceBadge.svelte';
 	import CourseAlerts from '#lib/components/CourseAlerts.svelte';
 	import { raceCourseProvenance, raceListingProvenance } from '#lib/social/provenance.ts';
@@ -47,7 +49,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { safeHref } from '#lib/util/html_escape.ts';
 	import { safeImageSrc } from '#lib/util/safe_image_src.ts';
-	import type { Route, RouteMarker } from '#lib/types.ts';
+	import type { ClubWithMeta, Route, RouteMarker } from '#lib/types.ts';
 	import CoursePreviewButton from '#lib/components/CoursePreviewButton.svelte';
 	import DriveCourseButton from '#lib/components/DriveCourseButton.svelte';
 	import CourseEndsBlock from '#lib/components/parks/CourseEndsBlock.svelte';
@@ -348,6 +350,8 @@
 	// title (issue #1631 rule 5).
 	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
 	let disputeAvailable = $state(false);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const organiserClubs = $derived(organiserClubsOf(myClubs ?? []));
 
 	const pageActions = $derived<ActionMenuItem[]>([
 		...(entryHref && entryHref !== '#'
@@ -570,14 +574,18 @@
 			</section>
 		{/if}
 
+		<MyClubsRead bind:clubs={myClubs} wanted={auth.user != null} />
+
 		<CourseAlerts
 			target={{ listingId: race.id }}
+			{organiserClubs}
 			clubId={race.organiserIsOfficial ? (race.organiser?.id ?? null) : null}
 			signedIn={auth.user != null}
 		/>
 
 		<RaceCourseTools
 			{race}
+			{organiserClubs}
 			signedIn={auth.user != null}
 			onchanged={() => void refreshRace()}
 			onhidecourse={hideCourse}
@@ -592,6 +600,7 @@
 				targetId={race.id}
 				targetLabel={race.name}
 				targetClubId={race.organiser.id}
+				{organiserClubs}
 			/>
 		{/if}
 

@@ -2,7 +2,6 @@
 	import {
 		createChallenge,
 		updateChallenge,
-		fetchMyClubs,
 		fetchParkCollections,
 		type ParkCollection
 	} from '#lib/core/data.ts';
@@ -30,6 +29,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { untrack } from 'svelte';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
+	import MyClubsRead from './MyClubsRead.svelte';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 
 	interface Props {
@@ -158,18 +158,16 @@
 		}
 	});
 
-	let adminClubs = $state<ClubWithMeta[]>([]);
-	$effect(() => {
-		fetchMyClubs()
-			.then((clubs) => {
-				adminClubs = clubs.filter(
-					(c) => c.viewer_role === 'owner' || c.viewer_role === 'admin'
-				);
-			})
-			.catch(() => {
-				adminClubs = [];
-			});
-	});
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	let clubsFailed = $state(false);
+	const adminClubs = $derived(
+		(myClubs ?? []).filter((c) => c.viewer_role === 'owner' || c.viewer_role === 'admin')
+	);
+	const asksForClub = $derived(scope !== 'club_vs_club' && !existing);
+	// The club is set once, at creation, so nothing is created while the list
+	// is still out: it would be open to anyone without the author having been
+	// offered their club. A failed read says that is what they will get.
+	const clubsPending = $derived(asksForClub && myClubs === null && !clubsFailed);
 
 	// The CHECK refuses a collection on any other metric, so the read is made
 	// once the first time a park metric is picked and the choice is dropped
@@ -206,7 +204,7 @@
 
 	async function submit(e: Event) {
 		e.preventDefault();
-		if (!title.trim() || busy) return;
+		if (!title.trim() || busy || clubsPending) return;
 
 		// Validate in one pass so every invalid field is flagged at once. Both
 		// rules mirror a CHECK that raises a 23514 naming neither the bound nor
@@ -383,8 +381,9 @@
 		</div>
 	</div>
 
-	{#if scope !== 'club_vs_club' && !existing}
+	{#if asksForClub}
 		<div class="field">
+			{#if myClubs !== null}
 			<label>
 				{m('challenges.clubLabel')}
 				<select bind:value={clubId} aria-describedby="challenge-club-hint">
@@ -395,6 +394,13 @@
 				</select>
 			</label>
 			<span class="field-hint" id="challenge-club-hint">{m('challenges.clubHint')}</span>
+			{/if}
+			<MyClubsRead
+				bind:clubs={myClubs}
+				bind:failed={clubsFailed}
+				message={m('challenges.clubsUnread')}
+				after={'[aria-describedby="challenge-club-hint"]'}
+			/>
 		</div>
 	{/if}
 
@@ -432,7 +438,7 @@
 		<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>
 			{m('challenges.cancel')}
 		</button>
-		<button type="submit" class="btn btn-primary" aria-disabled={busy || !title.trim()}>
+		<button type="submit" class="btn btn-primary" aria-disabled={busy || clubsPending || !title.trim()}>
 			{existing ? m('challenges.save') : m('challenges.create')}
 		</button>
 	</div>

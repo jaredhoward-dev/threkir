@@ -11,7 +11,6 @@
 	import {
 		fetchGymRoutineDetail,
 		deleteGymRoutine,
-		fetchMyClubs,
 		publishGymRoutineAsTemplate,
 		setGymRoutinePublic,
 		type GymRoutineDetail,
@@ -19,6 +18,7 @@
 	import type { ClubWithMeta } from '#lib/types.ts';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
+	import MyClubsRead from '#lib/components/MyClubsRead.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import GymRoutineHistory from '#lib/components/GymRoutineHistory.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -33,15 +33,20 @@
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let confirmingDelete = $state(false);
-	let adminClubs = $state<ClubWithMeta[]>([]);
+	let myClubs = $state<ClubWithMeta[] | null>(null);
+	const adminClubs = $derived(
+		(myClubs ?? []).filter((c) => c.viewer_role === 'owner' || c.viewer_role === 'admin')
+	);
 	let publishingTo = $state('');
 	let publishBusy = $state(false);
 	let publicBusy = $state(false);
 
 	const back = smartBack();
 	const routineId = $derived(page.params.id ?? '');
-	let viewerRunsClub = $state(false);
 	const isOwner = $derived(!!detail && !!auth.user && detail.routine.author_id === auth.user.id);
+	// The two people the delete policies admit are the author and an admin of
+	// the club that owns the template.
+	const viewerRunsClub = $derived(adminClubs.some((c) => c.id === detail?.routine.club_id));
 
 	async function load() {
 		// Retry re-enters the loading state: leaving `loading` false while
@@ -60,29 +65,6 @@
 			return;
 		} finally {
 			loading = false;
-		}
-		viewerRunsClub = false;
-		const clubId = detail?.routine.club_id;
-		if (clubId && detail?.routine.author_id !== auth.user?.id) {
-			// The two people the delete policies admit are the author and an admin
-			// of the club that owns the template.
-			try {
-				const club = (await fetchMyClubs()).find((c) => c.id === clubId);
-				viewerRunsClub = club?.viewer_role === 'owner' || club?.viewer_role === 'admin';
-			} catch (e) {
-				console.warn('club role for the delete control failed', e);
-			}
-		}
-		// Only the author of a personal (non-club) routine with at least one
-		// admin club sees the publish-as-template control.
-		if (detail && auth.user?.id && detail.routine.author_id === auth.user.id && !detail.routine.club_id) {
-			try {
-				const clubs = await fetchMyClubs();
-				adminClubs = clubs.filter((c) => c.viewer_role === 'owner' || c.viewer_role === 'admin');
-			} catch (e) {
-				console.debug('club list for publish control failed', e);
-				adminClubs = [];
-			}
 		}
 	}
 
@@ -247,6 +229,12 @@
 				</button>
 			</section>
 		{/if}
+		<MyClubsRead
+			bind:clubs={myClubs}
+			wanted={isOwner !== (detail.routine.club_id != null)}
+			message={isOwner ? t('myClubs.loadFailed') : t('myClubs.adminUnread')}
+			after={isOwner ? '#routine-publish-club' : '[data-testid="routine-delete"]'}
+		/>
 
 		{#if isOwner && !detail.routine.club_id}
 			<section class="public-row">

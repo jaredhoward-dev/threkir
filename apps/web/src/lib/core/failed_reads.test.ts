@@ -417,3 +417,87 @@ test('the bell, the run form and the club route picker say a read failed', () =>
 	const refused = transfer.search(/if \(read\.error\) \{[^}]*return;/);
 	assert.ok(refused > 0 && refused < transfer.indexOf('showTransferModal = true'));
 });
+
+// What a failed read used to hide without a word (decisions § 3461).
+
+const CLUBS_READ = 'lib/components/MyClubsRead.svelte';
+
+test('no reader hands a failed list of clubs or gym routines back as an empty one', () => {
+	for (const name of ['fetchMyClubs', 'fetchGymRoutines']) {
+		assert.doesNotMatch(source, new RegExp(`export async function ${name}\\(`), name);
+	}
+});
+
+test('clubs that could not be read stay unknown, and the page says so with Retry', () => {
+	const part = read(CLUBS_READ);
+	const fn = fnOf(part, 'read');
+	assert.match(fn, /if \(answer\.error\) throw answer\.error;\s*clubs = answer\.clubs;/);
+	assert.equal(fn.split('clubs = ').length - 1, 1, 'a failure must not write a list');
+	assert.match(fn, /catch \(e\) \{[^}]*failed = true;/);
+	assert.match(part, /\{#if wanted && failed\}\s*<div[^>]*role="alert"[\s\S]*?handsFocus\(read,/);
+});
+
+test('every page that shows something only to a club admin reads the clubs through the shared part', () => {
+	for (const path of [
+		'lib/components/ChallengeEditor.svelte',
+		'routes/challenges/[id]/+page.svelte',
+		'routes/clubs/[slug]/+page.svelte',
+		'routes/gym/routines/[id]/+page.svelte',
+		'routes/gym/routines/library/[id]/+page.svelte',
+		'routes/plans/[id]/+page.svelte',
+		'routes/plans/library/[id]/+page.svelte',
+		'routes/races/[id]/+page.svelte',
+		'routes/routes/[id]/+page.svelte',
+		'routes/sessions/[id]/+page.svelte',
+	]) {
+		const page = read(path);
+		assert.equal(page.split('<MyClubsRead').length - 1, 1, `${path}: one read, one message`);
+		assert.match(page, /let myClubs = \$state<ClubWithMeta\[\] \| null>\(null\);/, path);
+	}
+	// These take the answer from their page, so none can fail in silence again.
+	for (const name of ['CourseAlerts', 'RaceCourseTools', 'OrganiserDisputeAction']) {
+		assert.match(read(`lib/components/${name}.svelte`), /\n\t\torganiserClubs: OrganiserClubCandidate\[\];/, name);
+	}
+});
+
+test('a challenge is not created as open to anyone before the clubs were read or said to be unread', () => {
+	const form = read('lib/components/ChallengeEditor.svelte');
+	assert.match(form, /const clubsPending = \$derived\(asksForClub && myClubs === null && !clubsFailed\);/);
+	assert.match(fnOf(form, 'submit'), /if \(!title\.trim\(\) \|\| busy \|\| clubsPending\) return;/);
+	before(form, '{#if myClubs !== null}', "m('challenges.clubNone')");
+	assert.match(form, /message=\{m\('challenges\.clubsUnread'\)\}/);
+	// An edit neither shows the club nor writes it.
+	const update = form.slice(form.indexOf('await updateChallenge('), form.indexOf('dirty.rebaseline()'));
+	assert.doesNotMatch(update, /club_id/);
+});
+
+test('a plan edit is not offered as a plain Apply while its coach is unknown', () => {
+	const reader = body('fetchPlanReviewCoach');
+	assert.match(reader, /if \(!userId\) throw /);
+	assert.match(reader, /if \(error\) throw dbError\(error\);/);
+	assert.match(reader, /if \(linkError\) throw dbError\(linkError\);/);
+	for (const [name, id] of [
+		['PlanAiAdjust', 'ai-adjust'],
+		['CoachPlanEditCard', 'coach-plan-edit'],
+	]) {
+		const card = read(`lib/components/${name}.svelte`);
+		assert.match(fnOf(card, 'loadReviewer'), /catch \(e\) \{[^}]*\}\);\s*reviewer = null;\s*coachRead = 'failed';/, name);
+		const press = card.slice(card.indexOf('function onApplyClick('));
+		assert.match(press.slice(0, press.indexOf('\n\t}\n')), /\|\| coachRead === 'reading'\) return;/, name);
+		assert.match(card, /reviewer \|\| coachRead === 'failed' \? m\('planChange\.applyAnyway'\)/, name);
+		before(card, `data-testid="${id}-coach-unread"`, `data-testid="${id}-apply"`);
+		assert.equal(card.split('fetchPlanReviewCoach(').length - 1, 1, name);
+	}
+});
+
+test('an unfinished session whose routine could not be read is told, not dropped', () => {
+	const page = read('routes/gym/+page.svelte');
+	assert.match(fnOf(page, 'findResumable'), /if \(read\.error\) throw read\.error;/);
+	assert.match(fnOf(page, 'loadResumable'), /catch \(e\) \{[^}]*resumable = null;\s*resumeUnread = true;/);
+	assert.match(page, /\{#if resumeUnread\}[\s\S]*?handsFocus\(loadResumable,/);
+});
+
+test('the records link stays for a lifter whose weighted sets could not be counted', () => {
+	assert.match(body('fetchGymHasWeightedSets'), /if \(error\) throw dbError\(error\);/);
+	assert.match(read('routes/gym/+page.svelte'), /hasWeightedRecords = weighted \?\? w\.workouts\.length > 0;/);
+});
