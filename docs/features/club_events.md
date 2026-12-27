@@ -212,7 +212,7 @@ Extends the shipped cancel-occurrence (`event_exceptions`) + `notify_event_cance
 
 ### Payments that need a person
 
-`select * from payment_problems()` (service role, in the SQL editor) lists every payment that no code path will finish, and `payment-problems-alert` fails its hourly run while there is one ([decisions § 3422](../architecture/decisions.md)). Both checkouts put the project's own host in the Stripe metadata as `env`, so two projects on one Stripe account never act on each other's payments.
+`select * from payment_problems()` (service role, in the SQL editor) lists every payment that no code path will finish, and `payment-problems-alert` fails its hourly run while there is one ([decisions § 3422](../architecture/decisions.md)). Both checkouts put the project's own host in the Stripe metadata as `env`, so two projects on one Stripe account never act on each other's payments. After a move to a new Supabase project the old host goes in `STRIPE_FORMER_HOSTS` ([deployment.md § Real-incident playbook](../../apps/backend/deployment.md#real-incident-playbook)), or the payments from before it read as another project's.
 
 | `reason` | What happened | What to do |
 |---|---|---|
@@ -222,7 +222,7 @@ Extends the shipped cancel-occurrence (`event_exceptions`) + `notify_event_cance
 | `paid_without_seat` | Paid three days ago, never seated, not marked as owed back; Stripe has stopped retrying | Resend the event from the Stripe dashboard, or refund |
 | `no_outcome` | A checkout opened 14 days ago that Stripe never reported on | Look the session up; resend its last event, or settle it |
 
-Look at the payment in Stripe first: one whose earlier refund came back can have been refunded since. A refund made in Stripe takes the entry off by itself, through `charge.refunded`, except a `refund_returned` whose order is gone. That one, and anything done another way: `select settle_payment_problem(problem_id, reason, 'what was done')`. **Nothing refunds a settled payment by itself again**, not the sweep, a cancel or a webhook retry, so settle only what is dealt with. If the date of a settled `paid_without_seat` is called off later, the payment is listed again as `refund_stuck` for you to return.
+Look at the payment in Stripe first: one whose earlier refund came back can have been refunded since. A refund made in Stripe takes the entry off by itself, through `charge.refunded`. Anything done another way: `select settle_payment_problem(problem_id, reason, 'what was done')`. Settling covers every refund that failed before then; one that fails later is listed again. **Nothing refunds a settled payment by itself again**, not the sweep, a cancel or a webhook retry, so settle only what is dealt with. If the date of a settled `paid_without_seat` is called off later, the payment is listed again as `refund_stuck` for you to return.
 
 ### Pre-deploy sign-off checklist (money flow)
 

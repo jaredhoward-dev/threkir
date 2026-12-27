@@ -48,7 +48,7 @@ export async function handleCompleted(
     return Response.json({ ok: true, skipped: 'payment_not_settled' });
   }
 
-  const elsewhere = takenElsewhere(session.metadata, refunds.environment);
+  const elsewhere = takenElsewhere(session.metadata, refunds.environments);
   if (elsewhere) return elsewhere;
 
   const attendee = attendeeRowFromSession(session);

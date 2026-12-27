@@ -75,7 +75,7 @@ import {
   verifyStripeSignature,
 } from './lib.ts';
 import { secretKey } from '../_shared/api_keys.ts';
-import { stripeEnvironment } from '../_shared/stripe_environment.ts';
+import { ownEnvironments } from '../_shared/stripe_environment.ts';
 import { stripeRestRefunds } from '../events-cancel/refund.ts';
 import { handleCompleted } from './completed.ts';
 import { claimDelivery, finishDelivery, releaseDelivery } from './delivery.ts';
@@ -158,7 +158,7 @@ async function dispatchStripeEvent(
   event: StripeEventEnvelope,
 ): Promise<Response> {
   const obj = event.data.object;
-  const environment = stripeEnvironment(Deno.env.get('SUPABASE_URL'));
+  const environments = ownEnvironments(Deno.env.get('SUPABASE_URL'), Deno.env.get('STRIPE_FORMER_HOSTS'));
 
   if (
     event.type === STRIPE_EVENT.checkoutCompleted ||
@@ -172,8 +172,8 @@ async function dispatchStripeEvent(
     const session = readCheckoutSession(obj);
     const refunds: RefundDeps = {
       stripeSecretKey: Deno.env.get('STRIPE_SECRET_KEY') || null,
-      transport: (stripeSecretKey) => stripeRestRefunds(stripeSecretKey, environment),
-      environment,
+      transport: (stripeSecretKey) => stripeRestRefunds(stripeSecretKey, environments),
+      environments,
     };
     return isDonationSession(session)
       ? await handleDonationCompleted(service, session, event.type, refunds)
@@ -184,7 +184,7 @@ async function dispatchStripeEvent(
     event.type === STRIPE_EVENT.checkoutAsyncFailed
   ) {
     const session = readCheckoutSession(obj);
-    const elsewhere = takenElsewhere(session.metadata, environment);
+    const elsewhere = takenElsewhere(session.metadata, environments);
     if (elsewhere) return elsewhere;
     return isDonationSession(session)
       ? await handleDonationNotPaid(service, session, event.type)
@@ -200,7 +200,7 @@ async function dispatchStripeEvent(
     // releases the seat. Try the donation ledger first; null = "this charge is
     // not a donation" -> fall through to the event-order refund path.
     const charge = readCharge(obj);
-    const elsewhere = takenElsewhere(charge.metadata, environment);
+    const elsewhere = takenElsewhere(charge.metadata, environments);
     if (elsewhere) return elsewhere;
     const donationRes = await handleDonationRefunded(service, charge, event.createdAt);
     return donationRes ?? await handleOrderRefunded(service, charge, event.createdAt);
@@ -236,13 +236,13 @@ async function dispatchStripeEvent(
     // `refund_failed` status can represent (§ 789, § 823), and recording the
     // succeeded ones too is what lets an operator read one refund's whole
     // lifecycle instead of only its worst moment.
-    const recorded = await recordPaymentRefund(service, refund);
+    const recorded = await recordPaymentRefund(service, refund, event.createdAt);
     if (recorded !== null) return recorded;
     if (!refundReversed(refund)) {
       return Response.json({ ok: true, ignored: event.type, refund_status: refund.status });
     }
-    const donationRes = await handleDonationRefundReversed(service, refund);
-    return donationRes ?? await handleOrderRefundReversed(service, refund);
+    const donationRes = await handleDonationRefundReversed(service, refund, event.createdAt);
+    return donationRes ?? await handleOrderRefundReversed(service, refund, event.createdAt);
   }
 
   // Unhandled types — recorded (dedupe) but no side effect.
@@ -274,6 +274,7 @@ async function dispatchStripeEvent(
 async function recordPaymentRefund(
   service: DbClient,
   refund: Refund,
+  at: Date | null,
 ): Promise<Response | null> {
   const record = paymentRefundRecord(refund);
   if (record === null || refund.paymentIntentId === null) return null;
@@ -307,6 +308,7 @@ async function recordPaymentRefund(
     .from('payment_refunds')
     .upsert({
       ...record,
+      failed_at: refundReversed(refund) ? (at ?? new Date()).toISOString() : null,
       donation_id: donation?.id ?? null,
       event_order_id: orderId,
     }, { onConflict: 'stripe_refund_id' });

@@ -10,7 +10,7 @@
 
 begin;
 
-select plan(53);
+select plan(58);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab47a000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -99,7 +99,7 @@ select throws_ok(
 select lives_ok(
   format('select settle_payment_problem(%L, ''origin_unknown'', ''refunded by hand'')', pg_temp.ord(90)), 'a person settles one');
 select is(pg_temp.problem(pg_temp.ord(90)), null, 'it is off the list');
-update unmatched_payments set state = 'refund_failed' where id = pg_temp.ord(90);
+update unmatched_payments set state = 'refund_failed', state_changed_at = now() + interval '1 minute' where id = pg_temp.ord(90);
 select is(pg_temp.problem(pg_temp.ord(90)), 'refund_returned', 'a later, different problem with it is listed again');
 
 select is(
@@ -192,6 +192,15 @@ select pg_temp.ord(v.n), pg_temp.ev(1), '2031-04-05 10:00+00', pg_temp.person(v.
 insert into payment_refunds (stripe_refund_id, event_order_id, amount_cents, status)
 values ('re_mt_35', pg_temp.ord(35), 2000, 'failed');
 
+-- The bank's second word on a refund, weeks after the first.
+insert into payment_refunds (stripe_refund_id, event_order_id, amount_cents, status, failed_at)
+values ('re_mt_32', pg_temp.ord(32), 2000, 'failed', now() - interval '3 days');
+update payment_refunds set failed_at = now() + interval '1 day' where stripe_refund_id = 're_mt_32';
+update payment_refunds set failed_at = null where stripe_refund_id = 're_mt_32';
+select is(
+  (select failed_at from payment_refunds where stripe_refund_id = 're_mt_32'), now() - interval '3 days',
+  'a refund keeps the first time it failed');
+
 select ok(pg_temp.ord(33) in (select id from event_orders_owed_refund(100)), 'a stuck refund is still tried');
 select settle_payment_problem(pg_temp.ord(33), 'refund_stuck', 'bank transfer');
 select settle_payment_problem(pg_temp.ord(32), 'refund_returned', 'bank transfer');
@@ -206,6 +215,12 @@ select results_eq(
             ('pi_mt_33', 'refund_due', true), ('pi_mt_34', 'refund_due', true), ('pi_mt_35', 'refund_failed', true) $$,
   'a refund made is remembered for 180 days, a payment never seated goes back, a refund known to have failed says so');
 select is(pg_temp.problem(pg_temp.ord(32)), null, 'a returned refund settled before the erasure stays settled');
+select results_eq(
+  $$ select stripe_payment_intent_id, failed_refund_ids, state_changed_at from unmatched_payments
+      where stripe_payment_intent_id in ('pi_mt_30', 'pi_mt_32') order by 1 $$,
+  $$ values ('pi_mt_30'::text, '{}'::text[], now() - interval '5 days'),
+            ('pi_mt_32', '{re_mt_32}', now() - interval '3 days') $$,
+  'the record knows which refund failed, and when');
 update unmatched_payments set created_at = now() - interval '4 days' where id = pg_temp.ord(33);
 select is(pg_temp.problem(pg_temp.ord(33)), null, 'so does a stuck one');
 select results_eq(
@@ -222,7 +237,26 @@ insert into unmatched_payments (stripe_payment_intent_id, reason, state, state_c
   ('pi_mt_70', 'unknown_order', 'refunded', now() - interval '181 days'),
   ('pi_mt_71', 'unknown_order', 'refunded', now() - interval '179 days'),
   ('pi_mt_72', 'unknown_order', 'refund_failed', now() - interval '181 days');
-select is(purge_refunded_unmatched_payments(), 1, 'the purge takes a refund older than that');
+select is(purge_finished_unmatched_payments(), 1, 'the purge takes a refund older than that');
+insert into unmatched_payments (id, stripe_payment_intent_id, reason, state, created_at, state_changed_at)
+select pg_temp.ord(v.n), 'pi_mt_' || v.n, 'unknown_order', v.state, now() - interval '300 days', now() - v.changed::interval
+  from (values
+    (80, 'needs_person', '300 days'), (81, 'needs_person', '300 days'), (82, 'needs_person', '300 days'),
+    (83, 'refund_failed', '200 days'), (84, 'refund_failed', '100 days'),
+    (85, 'refund_due', '300 days'), (86, 'refund_due', '300 days')) as v(n, state, changed);
+insert into payment_problem_settlements (problem_id, reason, note, settled_at)
+select pg_temp.ord(v.n), v.reason, 'x', now() - v.settled::interval
+  from (values
+    (80, 'origin_unknown', '181 days'), (81, 'origin_unknown', '179 days'),
+    (83, 'refund_stuck', '190 days'), (84, 'refund_returned', '190 days'),
+    (85, 'refund_stuck', '190 days'), (86, 'paid_without_seat', '190 days')) as v(n, reason, settled);
+select is(pg_temp.problem(pg_temp.ord(83)), null, 'settling a debt settles a failure from before then, whatever it was listed as');
+select is(purge_finished_unmatched_payments(), 3, 'the purge takes what a person settled that long ago');
+select results_eq(
+  $$ select stripe_payment_intent_id from unmatched_payments where stripe_payment_intent_id like 'pi_mt_8_' order by 1 $$,
+  $$ values ('pi_mt_81'::text), ('pi_mt_82'), ('pi_mt_84'), ('pi_mt_86') $$,
+  'not one settled lately, never, before its last failure, or for something else');
+
 select results_eq(
   $$ select stripe_payment_intent_id from unmatched_payments where stripe_payment_intent_id like 'pi_mt_7_' order by 1 $$,
   $$ values ('pi_mt_71'::text), ('pi_mt_72') $$, 'and nothing newer or still owed');

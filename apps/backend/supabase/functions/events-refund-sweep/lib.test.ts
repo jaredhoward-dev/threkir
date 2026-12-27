@@ -103,7 +103,7 @@ Deno.test('the sweep end to end: each owed order replays refundOrder under its o
     );
   }) as unknown as typeof fetch;
   const service = okService();
-  const refunds = stripeRestRefunds('sk_test_x', 'here.supabase.co', fetchImpl);
+  const refunds = stripeRestRefunds('sk_test_x', ['here.supabase.co'], fetchImpl);
   const results = await refundOwedOrders(ORDERS, (order) => refundOrder(refunds, service, order));
   assertEquals(keys, ORDERS.map((o) => refundIdempotencyKey(o.id, 0)));
   assertEquals(results.map((r) => r.outcome), ['initiated', 'already_refunded', 'initiated']);

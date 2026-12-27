@@ -36,7 +36,7 @@ async function run(status: string, c: Charge, script: { cas?: unknown; releaseEr
         }
         if (verb === 'update') return { data: 'cas' in script ? script.cas : { id: 'o1' }, error: null };
         return {
-          data: { id: 'o1', status, amount_cents: 2000, event_id: 'e1', instance_start: 'x', buyer_user_id: 'b1' },
+          data: { id: 'o1', status, amount_cents: 2000, event_id: 'e1', instance_start: 'x', buyer_user_id: 'b1', refunded_at: null },
           error: null,
         };
       };
@@ -168,7 +168,8 @@ Deno.test('a refund whose failure we have already heard is recorded as failed, a
   ) {
     for (const status of ['paid', 'refund_failed']) {
       const r = await run(status, charge(), { refunds: [...refunds] });
-      assertEquals([r.set, r.released.length], [want, 1], status);
+      const known = status === 'refund_failed' && want === 'refund_failed';
+      assertEquals([r.set, r.released.length], [known ? null : want, 1], status);
     }
   }
 });

@@ -4526,6 +4526,7 @@ export type Database = {
           created_at: string
           donation_id: string | null
           event_order_id: string | null
+          failed_at: string | null
           failure_reason: string | null
           id: string
           status: string
@@ -4537,6 +4538,7 @@ export type Database = {
           created_at?: string
           donation_id?: string | null
           event_order_id?: string | null
+          failed_at?: string | null
           failure_reason?: string | null
           id?: string
           status: string
@@ -4548,6 +4550,7 @@ export type Database = {
           created_at?: string
           donation_id?: string | null
           event_order_id?: string | null
+          failed_at?: string | null
           failure_reason?: string | null
           id?: string
           status?: string
@@ -7588,9 +7591,11 @@ export type Database = {
           amount_cents: number | null
           created_at: string
           currency: string | null
+          failed_refund_ids: string[]
           id: string
           reason: string
           record_id: string | null
+          refunded_at: string | null
           state: string
           state_changed_at: string
           stripe_payment_intent_id: string
@@ -7599,9 +7604,11 @@ export type Database = {
           amount_cents?: number | null
           created_at?: string
           currency?: string | null
+          failed_refund_ids?: string[]
           id?: string
           reason: string
           record_id?: string | null
+          refunded_at?: string | null
           state: string
           state_changed_at?: string
           stripe_payment_intent_id: string
@@ -7610,9 +7617,11 @@ export type Database = {
           amount_cents?: number | null
           created_at?: string
           currency?: string | null
+          failed_refund_ids?: string[]
           id?: string
           reason?: string
           record_id?: string | null
+          refunded_at?: string | null
           state?: string
           state_changed_at?: string
           stripe_payment_intent_id?: string
@@ -11329,7 +11338,7 @@ export type Database = {
         Returns: string
       }
       publish_plan_to_library: { Args: { p_plan_id: string }; Returns: string }
-      purge_refunded_unmatched_payments: { Args: never; Returns: number }
+      purge_finished_unmatched_payments: { Args: never; Returns: number }
       purge_stale_mcp_tool_calls: { Args: never; Returns: number }
       purge_stale_plan_change_drafts: { Args: never; Returns: number }
       purge_stale_training_plan_drafts: { Args: never; Returns: number }

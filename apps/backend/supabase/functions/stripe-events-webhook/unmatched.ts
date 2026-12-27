@@ -17,11 +17,11 @@ import type { Charge, CheckoutSession, Refund } from './lib.ts';
 
 /// What the refund arms need from outside: the Stripe key (null when unset,
 /// which leaves the refund owed), the transport built from it, and this
-/// deployment's mark.
+/// deployment's marks.
 export interface RefundDeps {
   stripeSecretKey: string | null;
   transport: (stripeSecretKey: string) => StripeRefunds;
-  environment: string;
+  environments: readonly string[];
 }
 
 export type UnmatchedReason = 'second_payment' | 'unknown_order' | 'unknown_donation';
@@ -30,9 +30,9 @@ export type UnmatchedReason = 'second_payment' | 'unknown_order' | 'unknown_dona
 /// read, because a database restored from another deployment holds its orders.
 export function takenElsewhere(
   metadata: Readonly<Record<string, string | undefined>>,
-  environment: string,
+  environments: readonly string[],
 ): Response | null {
-  return paymentOrigin(metadata, environment) === 'other'
+  return paymentOrigin(metadata, environments) === 'other'
     ? Response.json({ ok: true, skipped: 'other_environment' })
     : null;
 }
@@ -45,7 +45,7 @@ export async function returnUnmatchedPayment(
   reason: UnmatchedReason,
 ): Promise<Response> {
   const { paymentIntent, subject } = ids;
-  const ours = paymentOrigin(session.metadata, deps.environment) === 'ours';
+  const ours = paymentOrigin(session.metadata, deps.environments) === 'ours';
   console.error(`UNMATCHED PAYMENT (${reason}); ${ours ? 'refunding it' : 'listed for a person'}. for:`, subject);
 
   const { error } = await service.from('unmatched_payments').upsert({
@@ -106,60 +106,120 @@ export async function unmatchedRefundDue(
 }
 
 /// Stripe has taken the refund. A write that fails leaves a returned payment on
-/// the list, which `charge.refunded` or the next sweep then clears.
+/// the list, which `charge.refunded` or the next sweep then clears. No
+/// `refunded_at`: Stripe also answers this way when it replays the answer it gave
+/// before the bank sent that refund back.
 export async function markUnmatchedRefunded(service: DbClient, paymentIntent: string): Promise<void> {
-  await moveUnmatched(service, paymentIntent, ['refund_due'], 'refunded');
+  const { error } = await service
+    .from('unmatched_payments')
+    .update({ state: 'refunded', state_changed_at: new Date().toISOString() })
+    .eq('stripe_payment_intent_id', paymentIntent)
+    .eq('state', 'refund_due')
+    .select('id')
+    .maybeSingle();
+  if (error) console.error('unmatched payment update failed (code):', error?.code ?? 'unknown');
 }
 
 /// `charge.refunded` for a payment no ledger holds: ours, or one a person
-/// refunded from the Stripe dashboard. Null when it is on no list either.
-export async function settleUnmatchedRefund(service: DbClient, charge: Charge): Promise<Response | null> {
+/// refunded from the Stripe dashboard. One made after the last refund failed
+/// closes a `refund_failed` payment too. Null when it is on no list either.
+export async function settleUnmatchedRefund(
+  service: DbClient,
+  charge: Charge,
+  refundedAt: Date | null,
+): Promise<Response | null> {
   if (charge.paymentIntentId === null || charge.refunded !== true) return null;
-  return await answer(service, charge.paymentIntentId, ['refund_due', 'needs_person'], 'refunded');
+  const row = await readUnmatched(service, charge.paymentIntentId);
+  if (row === null) return null;
+  if (row === 'failed') return updateFailed();
+  const at = refundedAt ?? new Date();
+  const lastRefund = row.refunded_at === null ? -Infinity : Date.parse(row.refunded_at);
+  if (
+    (row.state === 'refund_failed' && at.getTime() <= Date.parse(row.state_changed_at)) ||
+    (row.state === 'refunded' && at.getTime() <= lastRefund)
+  ) {
+    return Response.json({ ok: true, skipped: 'refund_known' });
+  }
+  const refunded = { state: 'refunded' as const, state_changed_at: at.toISOString(), refunded_at: at.toISOString() };
+  return await writeUnmatched(service, row, refunded)
+    ? Response.json({ ok: true, unmatched_payment: 'refunded' })
+    : updateFailed();
 }
 
 /// The bank sent the refund of an unmatched payment back, so it is owed again
 /// and a person has to return it another way. Stripe does not order its events,
-/// so this can come before the `charge.refunded` of the same refund, which then
-/// finds a state it does not touch. One already `refund_failed` is stamped again:
-/// what a person settled was the refund before this one.
-export async function reopenUnmatchedRefund(service: DbClient, refund: Refund): Promise<Response | null> {
+/// so this can come before the `charge.refunded` of the same refund.
+///
+/// One failed refund sends several events, for weeks. Only the first is news:
+/// a later one would list again what a person has settled, and pay twice.
+export async function reopenUnmatchedRefund(
+  service: DbClient,
+  refund: Refund,
+  failedAt: Date | null,
+): Promise<Response | null> {
   if (refund.paymentIntentId === null) return null;
-  return await answer(service, refund.paymentIntentId, ANY_STATE, 'refund_failed');
+  const row = await readUnmatched(service, refund.paymentIntentId);
+  if (row === null) return null;
+  if (row === 'failed') return updateFailed();
+  if (refund.id !== null && row.failed_refund_ids.includes(refund.id)) {
+    return Response.json({ ok: true, skipped: 'refund_failure_known' });
+  }
+  // A refund made after this one failed stands.
+  const replaced = row.state === 'refunded' && row.refunded_at !== null && failedAt !== null &&
+    failedAt.getTime() < Date.parse(row.refunded_at);
+  // The latest failure, in whatever order two of them are delivered.
+  const at = Math.max(
+    (failedAt ?? new Date()).getTime(),
+    row.state === 'refund_failed' ? Date.parse(row.state_changed_at) : 0,
+  );
+  const written = await writeUnmatched(service, row, {
+    ...(replaced ? {} : { state: 'refund_failed', state_changed_at: new Date(at).toISOString() }),
+    failed_refund_ids: [...row.failed_refund_ids, ...(refund.id === null ? [] : [refund.id])],
+  });
+  if (!written) return updateFailed();
+  return Response.json(replaced ? { ok: true, skipped: 'refund_replaced' } : { ok: true, unmatched_payment: 'refund_failed' });
 }
 
 type UnmatchedState = 'refund_due' | 'needs_person' | 'refunded' | 'refund_failed';
-const ANY_STATE: UnmatchedState[] = ['refund_due', 'needs_person', 'refunded', 'refund_failed'];
 
-async function answer(
-  service: DbClient,
-  paymentIntent: string,
-  from: UnmatchedState[],
-  to: UnmatchedState,
-): Promise<Response | null> {
-  const moved = await moveUnmatched(service, paymentIntent, from, to);
-  if (moved === 'failed') {
-    return Response.json({ ok: false, error: 'unmatched_update_failed' }, { status: 500 });
-  }
-  return moved === 'moved' ? Response.json({ ok: true, unmatched_payment: to }) : null;
+interface UnmatchedRow {
+  id: string;
+  state: string;
+  state_changed_at: string;
+  refunded_at: string | null;
+  failed_refund_ids: string[];
 }
 
-async function moveUnmatched(
-  service: DbClient,
-  paymentIntent: string,
-  from: UnmatchedState[],
-  to: UnmatchedState,
-): Promise<'moved' | 'none' | 'failed'> {
+const updateFailed = () => Response.json({ ok: false, error: 'unmatched_update_failed' }, { status: 500 });
+
+async function readUnmatched(service: DbClient, paymentIntent: string): Promise<UnmatchedRow | null | 'failed'> {
   const { data, error } = await service
     .from('unmatched_payments')
-    .update({ state: to, state_changed_at: new Date().toISOString() })
+    .select('id, state, state_changed_at, refunded_at, failed_refund_ids')
     .eq('stripe_payment_intent_id', paymentIntent)
-    .in('state', from)
-    .select('id')
     .maybeSingle();
   if (error) {
-    console.error('unmatched payment update failed (code):', error?.code ?? 'unknown');
+    console.error('unmatched payment read failed (code):', error?.code ?? 'unknown');
     return 'failed';
   }
-  return data ? 'moved' : 'none';
+  return data;
+}
+
+/// False when the write failed or the row moved since it was read: the retry
+/// reads it again.
+async function writeUnmatched(
+  service: DbClient,
+  read: UnmatchedRow,
+  set: Partial<UnmatchedRow> & { state?: UnmatchedState },
+): Promise<boolean> {
+  const { data, error } = await service
+    .from('unmatched_payments')
+    .update(set)
+    .eq('id', read.id)
+    .eq('state', read.state)
+    .eq('state_changed_at', read.state_changed_at)
+    .select('id')
+    .maybeSingle();
+  if (error || !data) console.error('unmatched payment update failed (code):', error?.code ?? 'moved');
+  return !error && data !== null;
 }

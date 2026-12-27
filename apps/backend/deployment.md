@@ -246,7 +246,17 @@ If production Postgres is corrupt / lost / wedged:
    redeploying web, and shipping new mobile builds through the stores. This is the main
    operational argument for buying the custom domain when upgrading to Pro.
 6. Edge Functions don't migrate automatically — re-run `supabase functions deploy` for each.
-7. Once the new project has been smoke-tested, archive the old one (don't delete for 7 days in case you need to grab additional data).
+7. **Payments taken before the move** carry the old project's host in Stripe, and the new
+   project refuses them as another project's until told otherwise. In this order: disable the
+   old project's endpoint in the Stripe dashboard (two projects must never both answer for one
+   payment); set the old host on the new project (hosts only, comma-separated if there was more
+   than one move; it is not a secret):
+   `supabase secrets set STRIPE_FORMER_HOSTS=<old-ref>.supabase.co --project-ref <new-ref>`;
+   only then add the new project's endpoint, and resend from the Stripe dashboard whatever failed
+   or was sent in between. An event answered with `skipped: other_environment` is a 200, so Stripe
+   does not send it again by itself. Keep the list for good. **Never set it on a drill, preview
+   or staging copy**: it would refund production's payments (decisions § 3422).
+8. Once the new project has been smoke-tested, archive the old one (don't delete for 7 days in case you need to grab additional data).
 
 **RTO ≤ 30 min** once DNS is the only client-side knob (Pro custom domain); on Free, web
 recovers in ~30 min (secret update + redeploy) but mobile clients wait on a store release.

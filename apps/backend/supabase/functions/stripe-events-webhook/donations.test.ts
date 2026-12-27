@@ -16,7 +16,7 @@ const NOW = new Date('2026-12-26T12:00:00Z');
 
 const DEPS: RefundDeps = {
   stripeSecretKey: null,
-  environment: 'here.supabase.co',
+  environments: ['here.supabase.co'],
   transport: () => {
     throw new Error('no refund expected');
   },
