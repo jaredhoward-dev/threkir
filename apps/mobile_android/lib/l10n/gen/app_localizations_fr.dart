@@ -17937,7 +17937,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get fundraiserTotalsFailed =>
-      'Impossible de charger le montant collecté. Ce n\'est pas le total de la collecte.';
+      'Impossible de charger le montant collecté.';
 
   @override
   String get fundraiserFeedFailed =>

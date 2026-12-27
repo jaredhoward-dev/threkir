@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show SocketException;
 
 import 'package:flutter/material.dart';
@@ -224,6 +225,16 @@ void main() {
       expect(error, findsNothing);
     });
 
+    testWidgets('a run whose server never answers stays quiet, an event does '
+        'not', (tester) async {
+      final late = TimeoutException('no answer', const Duration(seconds: 15));
+      await _pump(tester, social: social()..loadError = late);
+      expect(error, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, social: social()..loadError = late, event: true);
+      expect(error, findsOneWidget);
+    });
+
     testWidgets('an unread total is never nothing raised, nor an unread list '
         'nobody', (tester) async {
       final s = social()
@@ -232,7 +243,7 @@ void main() {
       await _pump(tester, social: s);
       await tester.pump();
       expect(find.text('Charity run'), findsOneWidget);
-      expect(find.textContaining(r'\$0'), findsNothing);
+      expect(find.textContaining(r'$0'), findsNothing);
       expect(find.text('0 supporters'), findsNothing);
       expect(find.byKey(const Key('fundraiser-totals-error')), findsOneWidget);
       expect(find.byKey(const Key('fundraiser-feed-error')), findsOneWidget);

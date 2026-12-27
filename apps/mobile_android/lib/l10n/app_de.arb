@@ -4750,7 +4750,7 @@
   "challengesTeamNoClub": "Kein Club",
   "challengesTeamPrivateClub": "Privater Club",
   "fundraiserLoadFailed": "Diese Spendenaktion konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
-  "fundraiserTotalsFailed": "Der gesammelte Betrag konnte nicht geladen werden. Das ist nicht die Summe der Aktion.",
+  "fundraiserTotalsFailed": "Der gesammelte Betrag konnte nicht geladen werden.",
   "fundraiserFeedFailed": "Die Liste der Unterstützer konnte nicht geladen werden.",
   "fundraiserRaisedOfGoal": "{raised} von {goal} gesammelt",
   "fundraiserDonorCount": "{count} Unterstützer",

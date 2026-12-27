@@ -17905,11 +17905,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get fundraiserLoadFailed =>
-      'Não foi possível carregar esta angariação. Verifique a sua ligação e tente novamente.';
+      'Não foi possível carregar esta angariação de fundos. Verifique a sua ligação e tente novamente.';
 
   @override
   String get fundraiserTotalsFailed =>
-      'Não foi possível carregar o valor angariado. Este não é o total da campanha.';
+      'Não foi possível carregar o valor angariado.';
 
   @override
   String get fundraiserFeedFailed =>
@@ -47215,7 +47215,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get fundraiserTotalsFailed =>
-      'Não foi possível carregar o valor arrecadado. Este não é o total da campanha.';
+      'Não foi possível carregar o valor arrecadado.';
 
   @override
   String get fundraiserFeedFailed =>

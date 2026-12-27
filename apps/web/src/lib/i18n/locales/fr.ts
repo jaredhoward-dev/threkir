@@ -8410,7 +8410,7 @@ export const messages = {
 	"fundraiser.notFound": "Cette collecte n'est pas disponible.",
 	"fundraiser.loadFailed": "Impossible de charger cette collecte. Vérifiez votre connexion et réessayez.",
 	"fundraiser.retry": "Réessayer",
-	"fundraiser.totalsFailed": "Impossible de charger le montant collecté. Ce n'est pas le total de la collecte.",
+	"fundraiser.totalsFailed": "Impossible de charger le montant collecté.",
 	"fundraiser.feedFailed": "Impossible de charger la liste des soutiens.",
 	"fundraiser.loading": "Chargement de la collecte…",
 	"fundraiser.donateOnWeb": "Faire un don sur le web",

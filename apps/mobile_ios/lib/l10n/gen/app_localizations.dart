@@ -27249,7 +27249,7 @@ abstract class AppLocalizations {
   /// In place of the raised amount when it could not be read; Retry sits beside it. Same text as web fundraiser.totalsFailed
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t load the amount raised. This isn’t the campaign’s total.'**
+  /// **'Couldn’t load the amount raised.'**
   String get fundraiserTotalsFailed;
 
   /// In place of the supporters list when it could not be read; Retry sits beside it. Same text as web fundraiser.feedFailed
