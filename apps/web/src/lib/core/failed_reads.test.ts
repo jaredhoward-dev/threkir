@@ -47,7 +47,7 @@ const THROWING = [
 for (const name of THROWING) {
 	test(`${name} throws a failed read and still answers an empty one`, () => {
 		const fn = body(name);
-		assert.match(fn, /if \(error\) throw dbError\(error\);/);
+		assert.match(fn, /if \((?:error|!walk\.complete)\) throw dbError\(/);
 		assert.doesNotMatch(fn, /if \(error \|\|/, 'a failure must not share the empty answer');
 	});
 }
@@ -140,4 +140,13 @@ test('connect cards wait for a read that answered', () => {
 	const page = read('routes/settings/integrations/+page.svelte');
 	assert.match(page, /\{#if accountsKnown && visibleConnect\.length > 0\}/);
 	assert.match(page, /\{#if accountsKnown && offersConnection/);
+});
+
+test('the club page and the payouts page draw their failures', () => {
+	const club = read('routes/clubs/[slug]/+page.svelte');
+	for (const name of ['feedError', 'eventsError', 'membersError']) {
+		assert.match(club, new RegExp(`\\{#if ${name} !== null\\}[\\s\\S]{0,400}\\b${name}\\b`), name);
+	}
+	assert.match(read('routes/settings/payouts/+page.svelte'), /\{(?:#if|:else if) accountFailed\}/);
+	assert.match(read('routes/settings/integrations/+page.svelte'), /m\('settingsIntegrations\.stravaFirstImportReach'\)/);
 });
