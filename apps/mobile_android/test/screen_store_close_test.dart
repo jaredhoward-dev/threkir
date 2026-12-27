@@ -123,10 +123,12 @@ void main() {
       () => folders.every((f) => notClosed(f).length == 1),
       describe: "the screen's own stores to open",
     );
+    // Held here, or one merely collected would pass for closed.
+    final own = [for (final f in folders) ...notClosed(f)];
     await tester.pumpWidget(const SizedBox());
     await pumpUntil(
       tester,
-      () => folders.every((f) => notClosed(f).isEmpty),
+      () => folders.every((f) => !notClosed(f).any(own.contains)),
       describe: "the screen's own stores to close",
     );
     expect(tester.takeException(), isNull);
@@ -192,7 +194,10 @@ void main() {
       () => api.stamps == 1 && notClosed('crossings').isEmpty,
       describe: 'the stamp to go and the store to close',
     );
-    final next = await given(tester, LocalCrossingsStore());
+    final next = LocalCrossingsStore();
+    var read = false;
+    unawaited(next.init().whenComplete(() => read = true));
+    await pumpUntil(tester, () => read, describe: 'the stamps to be read');
     expect(next.rowsById, hasLength(1));
     expect(next.hasPending, isFalse);
   });
