@@ -915,7 +915,7 @@ create table clubs (
   avatar_url    text,
   location_label text check (location_label is null              -- freeform "Austin, TX"
                              or char_length(location_label) <= 80),
-  location_point geography(Point, 4326),              -- ClubEditor geocodes location_label via MapTiler;
+  location_point geography(Point, 4326),              -- the club forms geocode location_label via MapTiler;
                                                       -- powers the `search_clubs` ST_DWithin branch so a
                                                       -- query like "Virginia" pulls clubs in VA even when
                                                       -- their label doesn't contain the state name.

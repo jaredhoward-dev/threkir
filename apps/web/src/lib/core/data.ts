@@ -4377,14 +4377,14 @@ async function enrichClubs(
 export async function createClub(input: {
 	name: string;
 	description?: string;
-	location_label?: string;
+	location_label?: string | null;
 	/// Optional WKT-style geography point (`SRID=4326;POINT(lng lat)`).
 	/// ClubEditor geocodes `location_label` via MapTiler and passes
 	/// this so the new row is immediately searchable by region (see
 	/// `searchClubs` + migration 20260905_001). Callers that lack a
-	/// geocoded point pass `undefined` and the column stays NULL —
+	/// geocoded point pass nothing and the column stays NULL —
 	/// the club is still findable via the ILIKE branch of search_clubs.
-	location_point_wkt?: string;
+	location_point?: string | null;
 	is_public: boolean;
 	join_policy: JoinPolicy;
 	requires_activity_waiver?: boolean;
@@ -4415,7 +4415,7 @@ export async function createClub(input: {
 				slug: candidate,
 				description: input.description?.trim() || null,
 				location_label: input.location_label?.trim() || null,
-				location_point: input.location_point_wkt ?? null,
+				location_point: input.location_point ?? null,
 				is_public: input.is_public,
 				join_policy: input.join_policy,
 				requires_activity_waiver: input.requires_activity_waiver ?? false,
@@ -4477,7 +4477,7 @@ export async function updateClub(
 			| 'strava_url'
 			| 'facebook_url'
 		>
-	>
+	> & { location_point?: string | null }
 ): Promise<void> {
 	// Fail closed on a non-http(s) link so a javascript:/data: URL never
 	// reaches the row (the DB CHECK is the backstop; this keeps the error
@@ -4486,8 +4486,23 @@ export async function updateClub(
 	for (const k of ['website_url', 'instagram_url', 'strava_url', 'facebook_url'] as const) {
 		if (k in clean) clean[k] = normaliseClubLink(clean[k]);
 	}
+	// A new place name without its point would leave the club at the old place.
+	if ('location_label' in clean) clean.location_point ??= null;
 	const { error } = await supabase.from('clubs').update(clean).eq('id', id);
 	if (error) throw dbError(error);
+}
+
+/// Whether the club still has this place name and no map point. A failed read
+/// is a no: the save it is asked for goes ahead without a lookup.
+export async function clubLacksPoint(id: string, label: string): Promise<boolean> {
+	const { data } = await supabase
+		.from('clubs')
+		.select('id')
+		.eq('id', id)
+		.eq('location_label', label)
+		.is('location_point', null)
+		.maybeSingle();
+	return data !== null;
 }
 
 /// Trim a club link, returning null for empty / non-http(s) input so a
