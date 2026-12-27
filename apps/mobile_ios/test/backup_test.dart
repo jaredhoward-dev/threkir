@@ -728,9 +728,16 @@ void main() {
       expect(result.routesImported, 1);
       expect(routeStore.routes.map((r) => r.id), ['rt-good']);
       expect([
-        for (final w in result.warnings)
-          if (w.kind == RestoreWarningKind.route) w.itemId,
-      ], refused);
+        for (final w in result.warnings) (w.kind, w.itemId),
+      ], containsAll([
+        // A name only the store knows is taken; the others never reach it.
+        (RestoreWarningKind.route, 'route_owner_tags'),
+        (RestoreWarningKind.routeUnusableId, null),
+      ]));
+      expect(
+          result.warnings
+              .where((w) => w.kind == RestoreWarningKind.routeUnusableId),
+          hasLength(2));
       final sidecar = File('${tempDir.path}/routes/route_owner_tags.json');
       expect(
           sidecar.existsSync() ? sidecar.readAsStringSync() : '',
