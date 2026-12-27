@@ -214,13 +214,6 @@ export const REGISTERED = [
 	{
 		kind: 'ops',
 		key:
-			'apps/web/src/lib/core/data.ts:fetchGymWorkoutWithSets|apps/web/src/lib/share/share_workout_lookup.ts:lookupSharedWorkout',
-		reason:
-			'Not a reimplementation. Two different reads of the same two tables — one as the owner through RLS, one as the anonymous share path through a lookup that must not widen. Sharing `eq(\'workout_id\')` and `order(\'set_index\')` is what querying the same table looks like. `core/data.ts` is another lane\'s tree this round in any case.',
-	},
-	{
-		kind: 'ops',
-		key:
 			'apps/web/src/lib/settings/settings.ts:detectPlatform|apps/web/src/routes/settings/devices/+page.svelte:platformIcon',
 		reason:
 			'False positive, and the one worth keeping written down. `detectPlatform` maps a USER AGENT to a platform token; `platformIcon` maps that token to an icon ligature. They share `includes(\'android\')` / `(\'mac\')` / `(\'windows\')` / `(\'linux\')` because they speak about the same vocabulary from opposite ends, not because either is a copy of the other.',

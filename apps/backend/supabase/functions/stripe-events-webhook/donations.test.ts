@@ -9,8 +9,17 @@ import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
 import { handleDonationCompleted, handleDonationNotPaid, handleDonationRefunded } from './donations.ts';
 import { type CheckoutSession, readCharge, STRIPE_EVENT } from './lib.ts';
+import type { RefundDeps } from './unmatched.ts';
 
 type Row = Record<string, unknown>;
+
+const DEPS: RefundDeps = {
+  stripeSecretKey: null,
+  environment: 'here.supabase.co',
+  transport: () => {
+    throw new Error('no refund expected');
+  },
+};
 
 /// `between` runs after a handler's read and before its write.
 function donationDb(over: Row = {}, between?: (row: Row) => void) {
@@ -51,12 +60,14 @@ const SESSION: CheckoutSession = {
   id: 'cs_1',
   paymentIntentId: 'pi_1',
   paymentStatus: 'paid',
+  amountCents: 5000,
+  currency: 'usd',
   metadata: { kind: 'donation', donation_id: 'd1' },
 };
 const refund = (cents: number, metadata: Row = { donation_id: 'd1' }) =>
   readCharge({ payment_intent: 'pi_1', amount: 5000, amount_refunded: cents, refunded: cents === 5000, metadata });
 
-const paid = (client: DbClient) => handleDonationCompleted(client, SESSION, STRIPE_EVENT.checkoutCompleted);
+const paid = (client: DbClient) => handleDonationCompleted(client, SESSION, STRIPE_EVENT.checkoutCompleted, DEPS);
 
 Deno.test('a donation paid after its session was marked expired or failed is recorded', async () => {
   for (const event of [STRIPE_EVENT.checkoutExpired, STRIPE_EVENT.checkoutAsyncFailed]) {

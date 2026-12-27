@@ -7,12 +7,13 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
-import { buildRefundParams, refundIdempotencyKey } from '../events-cancel/lib.ts';
+import { buildRefundParams, refundIdempotencyKey, unrecordedPaymentRefundKey } from '../events-cancel/lib.ts';
 import { StripeRefundError, type StripeRefunds } from '../events-cancel/refund.ts';
 import { makeRefundSweepHandler } from './handler.ts';
 import { SWEEP_BATCH_LIMIT } from './lib.ts';
 
 const SECRET = 'c'.repeat(40);
+const NONE: RpcResult = { data: [], error: null };
 
 interface Rpc {
   name: string;
@@ -153,16 +154,17 @@ Deno.test('a worklist read error is a 500 that refunds nothing', async () => {
   assertEquals(h.refunds, []);
 });
 
-Deno.test('the worklist is read once, at SWEEP_BATCH_LIMIT', async () => {
-  const h = harness({ rpcs: { event_orders_owed_refund: { data: [], error: null } } });
+Deno.test('each worklist is read once, at SWEEP_BATCH_LIMIT', async () => {
+  const h = harness({ rpcs: { event_orders_owed_refund: NONE, unmatched_refunds_due: NONE } });
   await h.handler(post(`Bearer ${SECRET}`));
   assertEquals(h.service.rpcCalls, [
     { name: 'event_orders_owed_refund', args: { p_limit: SWEEP_BATCH_LIMIT } },
+    { name: 'unmatched_refunds_due', args: { p_limit: SWEEP_BATCH_LIMIT } },
   ]);
 });
 
 Deno.test('an empty worklist is a 200 that sends nothing', async () => {
-  const h = harness({ rpcs: { event_orders_owed_refund: { data: [], error: null } } });
+  const h = harness({ rpcs: { event_orders_owed_refund: NONE, unmatched_refunds_due: NONE } });
   const res = await h.handler(post(`Bearer ${SECRET}`));
   assertEquals(res.status, 200);
   assertEquals(await res.json(), {
@@ -192,6 +194,7 @@ Deno.test('a run refunds each owed order under its own key and counts every outc
         ],
         error: null,
       },
+      unmatched_refunds_due: NONE,
     },
     failKeys: {
       [refundIdempotencyKey('o-done', 0)]: new StripeRefundError('already', 'charge_already_refunded', 400, true),
@@ -218,4 +221,38 @@ Deno.test('a run refunds each owed order under its own key and counts every outc
     { params: buildRefundParams('pi_done'), key: refundIdempotencyKey('o-done', 0) },
     { params: buildRefundParams('pi_refused'), key: refundIdempotencyKey('o-refused', 0) },
   ]);
+});
+
+Deno.test('a payment with no order is refunded under the key the webhook used, and only then leaves the list', async () => {
+  const h = harness({
+    rpcs: {
+      event_orders_owed_refund: NONE,
+      unmatched_refunds_due: {
+        data: [
+          { record_id: 'gone-1', stripe_payment_intent_id: 'pi_1' },
+          { record_id: 'gone-2', stripe_payment_intent_id: 'pi_2' },
+        ],
+        error: null,
+      },
+    },
+    failKeys: { [unrecordedPaymentRefundKey('gone-2', 'pi_2')]: new StripeRefundError('declined', 'card_declined', 402, true) },
+  });
+  const body = await (await h.handler(post(`Bearer ${SECRET}`))).json();
+  assertEquals([body.scanned, body.refunds.initiated, body.refunds.failed_order_ids], [2, 1, ['gone-2']]);
+  assertEquals(h.refunds.map((r) => r.key), [
+    unrecordedPaymentRefundKey('gone-1', 'pi_1'),
+    unrecordedPaymentRefundKey('gone-2', 'pi_2'),
+  ]);
+  assertEquals(h.service.writes, ['unmatched_payments'], 'the refused one stays listed');
+});
+
+Deno.test('an unread list of payments without an order is a 500 before any refund', async () => {
+  const h = harness({
+    rpcs: {
+      event_orders_owed_refund: { data: [{ id: 'o', status: 'paid', stripe_payment_intent_id: 'pi' }], error: null },
+      unmatched_refunds_due: { data: null, error: { code: '57014' } },
+    },
+  });
+  assertEquals((await h.handler(post(`Bearer ${SECRET}`))).status, 500);
+  assertEquals(h.refunds, []);
 });

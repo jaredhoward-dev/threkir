@@ -6016,6 +6016,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'Stravaでランを削除したため、ここからも削除されました。復元しても、2日以内に完全に消去されます';
 
   @override
+  String get profileNotifPaymentReturned => 'イベントのお支払いを返金しています。';
+
+  @override
   String get profileNotifRefundFailed =>
       '開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。';
 
@@ -19548,6 +19551,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventSeriesWasCancelled => 'このシリーズはキャンセルされました。';
+
+  @override
+  String eventPaymentReturnedFull(String price) {
+    return 'お支払いの時点でイベントが満員だったため、$priceを返金します。届くまでに数日かかることがあります。';
+  }
+
+  @override
+  String eventPaymentReturnedCalledOff(String price) {
+    return 'このイベントは中止になったため、$priceを返金します。届くまでに数日かかることがあります。';
+  }
+
+  @override
+  String eventPaymentReturnedAlreadyPaid(String price) {
+    return 'このイベントはすでにお支払い済みのため、2回目のお支払い$priceを返金します。届くまでに数日かかることがあります。';
+  }
 
   @override
   String eventWaitlistOfferHeld(String time) {

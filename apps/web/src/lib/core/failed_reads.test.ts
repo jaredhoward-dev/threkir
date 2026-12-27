@@ -27,6 +27,8 @@ const THROWING = [
 	'fetchEventById',
 	'fetchEventPricing',
 	'fetchMyOrder',
+	'fetchMyReturnedPayment',
+	'fetchOccurrenceRefunds',
 	'fetchPayoutAccount',
 	'fetchEventAttendees',
 	'fetchEventResults',
@@ -56,7 +58,7 @@ test('a paid event offers no free RSVP until the price of the date on screen has
 	const page = read(EVENT_PAGE);
 	// A date can carry its own price, so one date's answer is not another's.
 	assert.match(page, /let pricingKnown = \$derived\(pricingFor !== null && pricingFor === activeInstance\);/);
-	assert.match(page, /if \(price\) \{\s*pricing = price\.value;\s*pricingFor = instance;/);
+	assert.match(page, /if \(price\) \{[^}]*pricing = price\.value;\s*pricingFor = instance;/);
 	assert.match(page, /\{:else if !isPast && pricing && pricingKnown\}/);
 	assert.match(page, /\{:else if !isPast && auth\.user && pricingKnown\}/);
 });
@@ -86,6 +88,15 @@ test('an answer for a date the reader has left is dropped after every read', () 
 	assert.equal([...fn.matchAll(/activeInstance/g)].length, 1, 'read the date passed in, not the one on screen');
 	const waits = [...fn.matchAll(/^\t+(?:const .*= |refunds = )?\(?await /gm)].length;
 	assert.equal([...fn.matchAll(/if \(moved\(\)\) return;/g)].length, waits);
+});
+
+test('money sent back or owed is told as unread, and only under its own date', () => {
+	const page = read(EVENT_PAGE);
+	assert.match(page, /details\.read\(fetchMyReturnedPayment\(ev\.id, instance\)\)/);
+	assert.match(page, /details\.read\(\s*fetchOccurrenceRefunds\(/);
+	assert.match(page, /else if \(pricingFor !== instance\) returnedPayment = null;/);
+	assert.match(page, /\{#if returnedPayment && pricingKnown && !refundFailed\}/);
+	assert.match(page, /let refundFailed = \$derived\(pricingKnown && /);
 });
 
 test('a page that loads on mount is mounted again when its address changes', () => {

@@ -2161,12 +2161,14 @@ class EventOrderRow {
   static const String colRefundInitiatedAt = 'refund_initiated_at';
   static const String colRefundOwedAt = 'refund_owed_at';
   static const String colRefundAttempt = 'refund_attempt';
+  static const String colUnseatedReason = 'unseated_reason';
+  static const String colSeatedAt = 'seated_at';
 
   final String id;
   final String eventId;
   final DateTime instanceStart;
   final String buyerUserId;
-  final String hostUserId;
+  final String? hostUserId;
   final String? stripeCheckoutSessionId;
   final String? stripePaymentIntentId;
   final int amountCents;
@@ -2180,13 +2182,15 @@ class EventOrderRow {
   final DateTime? refundInitiatedAt;
   final DateTime? refundOwedAt;
   final int refundAttempt;
+  final String? unseatedReason;
+  final DateTime? seatedAt;
 
   const EventOrderRow({
     required this.id,
     required this.eventId,
     required this.instanceStart,
     required this.buyerUserId,
-    required this.hostUserId,
+    this.hostUserId,
     this.stripeCheckoutSessionId,
     this.stripePaymentIntentId,
     required this.amountCents,
@@ -2200,6 +2204,8 @@ class EventOrderRow {
     this.refundInitiatedAt,
     this.refundOwedAt,
     required this.refundAttempt,
+    this.unseatedReason,
+    this.seatedAt,
   });
 
   factory EventOrderRow.fromJson(Map<String, dynamic> json) => EventOrderRow(
@@ -2207,7 +2213,7 @@ class EventOrderRow {
     eventId: json['event_id'] as String,
     instanceStart: parseIsoStrictRequired(json['instance_start'], 'instance_start'),
     buyerUserId: json['buyer_user_id'] as String,
-    hostUserId: json['host_user_id'] as String,
+    hostUserId: json['host_user_id'] as String?,
     stripeCheckoutSessionId: json['stripe_checkout_session_id'] as String?,
     stripePaymentIntentId: json['stripe_payment_intent_id'] as String?,
     amountCents: (json['amount_cents'] as num).toInt(),
@@ -2221,6 +2227,8 @@ class EventOrderRow {
     refundInitiatedAt: parseIsoStrictValue(json['refund_initiated_at']),
     refundOwedAt: parseIsoStrictValue(json['refund_owed_at']),
     refundAttempt: (json['refund_attempt'] as num).toInt(),
+    unseatedReason: json['unseated_reason'] as String?,
+    seatedAt: parseIsoStrictValue(json['seated_at']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -2242,6 +2250,8 @@ class EventOrderRow {
     colRefundInitiatedAt: refundInitiatedAt?.toIso8601String(),
     colRefundOwedAt: refundOwedAt?.toIso8601String(),
     colRefundAttempt: refundAttempt,
+    colUnseatedReason: unseatedReason,
+    colSeatedAt: seatedAt?.toIso8601String(),
   };
 
   EventOrderRow copyWith({
@@ -2263,6 +2273,8 @@ class EventOrderRow {
     DateTime? refundInitiatedAt,
     DateTime? refundOwedAt,
     int? refundAttempt,
+    String? unseatedReason,
+    DateTime? seatedAt,
   }) => EventOrderRow(
     id: id ?? this.id,
     eventId: eventId ?? this.eventId,
@@ -2282,6 +2294,8 @@ class EventOrderRow {
     refundInitiatedAt: refundInitiatedAt ?? this.refundInitiatedAt,
     refundOwedAt: refundOwedAt ?? this.refundOwedAt,
     refundAttempt: refundAttempt ?? this.refundAttempt,
+    unseatedReason: unseatedReason ?? this.unseatedReason,
+    seatedAt: seatedAt ?? this.seatedAt,
   );
 }
 

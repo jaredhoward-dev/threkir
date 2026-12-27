@@ -150,7 +150,7 @@ reports purge. The reports purge and the route-photo orphan sweep each read a
 `private.feature_flags` gate; the reports one is on (`20271022000001`), and the
 route-photo sweep does nothing until its gate is. The park course month-close
 job also raises notices, and both its sweep and its notices wait on its
-`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other twenty-seven live schedules are not retention
+`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other 28 live schedules are not retention
 jobs and are excluded: `enqueue-token-refresh`, `advance-policy-notices`
 (sends a policy change notice an operator started), `build-direct-messages-body-trgm`
 (which builds the message-search index online and is a no-op once it exists), `enqueue-event-reminders`,
@@ -164,13 +164,14 @@ fails it — it updates and inserts jobs, and deletes nothing),
 `close-stalled-exports` (which marks a data export nobody has touched failed
 and tells its owner — it deletes nothing),
 `mcp-tool-failures-alert` (which fails its run when connector calls fail),
+`payment-problems-alert` (which fails its run while a payment needs a person),
 `export-retention-overrun-alert`, `deleted-items-overdue-alert` (which
 fails its run when Recently deleted, or a change a connected app asked
 for, holds anything past 29 days, or a purged run's files outlast it by a day),
 `expire-event-waitlist-offers` (which
 removes a lapsed paid-waitlist offer so the seat can be offered on — a state
 change on a live registration, not a retention window),
-`event-refund-sweep` (which refunds orders still owed after a host cancel —
+`event-refund-sweep` (which refunds payments still owed back —
 it moves money and stamps orders, and deletes nothing),
 `race-listings-sweep` (which pulls public RunSignUp races into the race
 calendar — it inserts and updates listings, and deletes nothing),

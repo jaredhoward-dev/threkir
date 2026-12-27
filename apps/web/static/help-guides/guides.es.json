@@ -1349,7 +1349,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "La ocurrencia queda cancelada aunque Stripe rechace un reembolso. Verás un mensaje que indica cuántos reembolsos no se pudieron iniciar, y la página de la clase muestra una tarjeta **Reembolsos de ocurrencias canceladas** que indica, por cada fecha cancelada, a quién no se ha reembolsado todavía, qué reembolsos están en curso y cuáles ha devuelto el banco."
+            "text": "La ocurrencia queda cancelada aunque Stripe rechace un reembolso. Verás un mensaje que indica cuántos reembolsos no se pudieron iniciar, y la página de la clase muestra una tarjeta **Reembolsos** que indica, por cada fecha, a cuántas personas no se ha reembolsado todavía, qué reembolsos están en curso o completados y cuáles ha devuelto el banco."
           },
           {
             "type": "list",

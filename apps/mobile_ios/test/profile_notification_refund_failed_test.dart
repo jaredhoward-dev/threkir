@@ -23,10 +23,13 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/profile_screen.dart';
 import 'supabase_test_init.dart';
 
-NotificationRow _refundFailed({String? eventId}) => NotificationRow(
+NotificationRow _refundFailed({
+  String? eventId,
+  String kind = 'refund_failed',
+}) => NotificationRow(
   id: 'n1',
   userId: 'me',
-  kind: 'refund_failed',
+  kind: kind,
   eventId: eventId,
   createdAt: DateTime.utc(2026, 8, 30, 9),
   refunded: false,
@@ -134,5 +137,20 @@ void main() {
       final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       expect(find.text(l10n.profileNotifRefundFailed), findsOneWidget);
     }
+  });
+
+  testWidgets('a payment on its way back has its own sentence', (tester) async {
+    await _pump(
+      tester,
+      _NotifApi([
+        NotificationView(
+          row: _refundFailed(eventId: 'e1', kind: 'payment_returned'),
+        ),
+      ]),
+    );
+    expect(
+      find.text('A payment you made for an event is going back to you.'),
+      findsOneWidget,
+    );
   });
 }

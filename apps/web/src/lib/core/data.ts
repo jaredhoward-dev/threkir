@@ -133,9 +133,10 @@ import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
 import { parseParkAlertActivity, type ParkAlertActivity } from '../parks/alert_activity';
 import { parseCoursePreview, type CoursePreview } from '../parks/park_map';
 import {
-	cancelledOccurrenceRefunds,
+	buyersOrder,
+	occurrenceRefunds,
 	parseOccurrenceRefundSummary,
-	type OccurrenceRefundState,
+	type OccurrenceRefunds,
 	type OccurrenceRefundSummary
 } from '../social/paid_registration';
 import { planHeadCopyFields, planWeekCopyRows, planWorkoutCopyRows } from './plan_copy';
@@ -5579,7 +5580,7 @@ export async function startEventCheckout(
 	return { url };
 }
 
-/// The signed-in buyer's most recent order for an event instance, used
+/// The signed-in buyer's order for an event instance (`buyersOrder`), used
 /// by the post-checkout success poll (?paid=1). Buyer-reads-own RLS scopes
 /// this to the caller's own orders.
 export async function fetchMyOrder(
@@ -5595,10 +5596,24 @@ export async function fetchMyOrder(
 		.eq('instance_start', instanceStart)
 		.eq('buyer_user_id', userId)
 		.order('created_at', { ascending: false })
-		.limit(1);
+		.limit(20);
 	if (error) throw dbError(error);
-	if (!data || data.length === 0) return null;
-	return data[0] as EventOrder;
+	if (!data) return null;
+	return buyersOrder(data as EventOrder[]);
+}
+
+/// Why the viewer's payment for this occurrence came back, and how much. Null
+/// when none did; a failed read throws.
+export async function fetchMyReturnedPayment(
+	eventId: string,
+	instanceStart: string
+): Promise<{ reason: string; amount_cents: number; currency: string } | null> {
+	const { data, error } = await supabase.rpc('my_returned_payment', {
+		p_event_id: eventId,
+		p_instance_start: instanceStart
+	}, { get: true });
+	if (error) throw dbError(error);
+	return data?.[0] ?? null;
 }
 
 /// The viewer's own attendee row for one occurrence, as far as the paid
@@ -5750,24 +5765,20 @@ export async function cancelEventSeries(
 	return { cancelledOccurrences: typeof n === 'number' && n >= 0 ? n : 0, refunds };
 }
 
-/// What is still owed on each cancelled occurrence of an event, for its
-/// organisers: one entry per occurrence with anything unsettled, in date
-/// order, past occurrences included (a class called off last week can still
-/// owe someone their money). Reads only the orders that are not settled; the
-/// organiser RLS policy on event_orders is what lets a non-host organiser see
-/// them.
-export async function fetchCancelledOccurrenceRefunds(
+/// The refunds of each occurrence of an event, for its organisers, past
+/// occurrences included. The organiser RLS policy on event_orders is what lets a
+/// non-host organiser see them.
+export async function fetchOccurrenceRefunds(
 	eventId: string,
 	cancelledInstanceStarts: readonly string[]
-): Promise<Array<{ instanceStart: string; state: OccurrenceRefundState }>> {
-	if (cancelledInstanceStarts.length === 0) return [];
+): Promise<OccurrenceRefunds[]> {
 	const { data, error } = await supabase
 		.from('event_orders')
-		.select('instance_start, status, refund_initiated_at')
+		.select('instance_start, status, refund_owed_at, refund_initiated_at')
 		.eq('event_id', eventId)
-		.in('status', ['pending', 'paid', 'partially_refunded', 'refund_failed']);
+		.in('status', ['pending', 'paid', 'partially_refunded', 'refund_failed', 'refunded']);
 	if (error) throw dbError(error);
-	return cancelledOccurrenceRefunds(data ?? [], cancelledInstanceStarts);
+	return occurrenceRefunds((data ?? []) as EventOrder[], cancelledInstanceStarts);
 }
 
 export async function reinstateEventInstance(
@@ -17647,7 +17658,8 @@ export async function fetchOrganiserDisputeHistory(
 // app_admins, a host included (decisions § 1817).
 
 export interface PlatformFeeHostRow {
-	host_user_id: string;
+	/// Null once the host's account is erased (decisions § 3422).
+	host_user_id: string | null;
 	host_display_name: string | null;
 	club_id: string | null;
 	club_name: string | null;

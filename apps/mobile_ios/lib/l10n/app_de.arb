@@ -1670,6 +1670,7 @@
   "@profileNotifStravaRunRemoved": {
     "description": "Notification line for a run moved to Recently deleted because its activity was deleted on Strava"
   },
+  "profileNotifPaymentReturned": "Eine Zahlung für ein Event geht an dich zurück.",
   "profileNotifRefundFailed": "Eine von uns gestartete Erstattung konnte nicht abgeschlossen werden. Das Geld liegt noch bei uns, und wir finden einen anderen Weg, es zurückzuzahlen.",
   "profileNotifPolicyNotice": "Wir ändern unsere Datenschutzerklärung zu KI-Assistenten, die du verbindest. Öffne dies, um zu lesen, was sich ändert.",
   "@profileNotifPolicyNotice": {
@@ -5638,6 +5639,9 @@
   "eventReinstateFailed": "Dieser Termin konnte nicht wiederhergestellt werden",
   "eventEventCancelled": "Dieses Event wurde abgesagt.",
   "eventSeriesWasCancelled": "Diese Serie wurde abgesagt.",
+  "eventPaymentReturnedFull": "Das Event war schon voll, als du bezahlt hast. Du bekommst deine {price} zurück. Es kann ein paar Tage dauern, bis das Geld ankommt.",
+  "eventPaymentReturnedCalledOff": "Dieses Event wurde abgesagt. Du bekommst deine {price} zurück. Es kann ein paar Tage dauern, bis das Geld ankommt.",
+  "eventPaymentReturnedAlreadyPaid": "Du hattest dieses Event schon bezahlt. Du bekommst deine zweite Zahlung von {price} zurück. Es kann ein paar Tage dauern, bis das Geld ankommt.",
   "eventWaitlistOfferHeld": "Ein Platz ist bis {time} für dich reserviert. Bezahle, um ihn zu sichern – sonst geht er an die nächste Person auf der Warteliste.",
   "eventWaitlistOfferClaimHint": "Bezahlt wird im Web.",
   "eventWaitlistOfferClaim": "Im Web sichern",

@@ -4,6 +4,7 @@ import 'package:api_client/api_client.dart'
     hide SessionPlanBlockInput, SessionPlanItemInput;
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -25,6 +26,7 @@ import '../event_waitlist_offer.dart';
 import '../finisher_certificate.dart';
 import '../gym_routine.dart' show PlannedExercise, PlannedRoutine, PlannedSet;
 import '../local_gym_store.dart';
+import '../minor_units.dart';
 import '../web_base_url.dart';
 import 'checkpoint_checkin_screen.dart';
 import 'session_detail_screen.dart';
@@ -178,6 +180,7 @@ class EventDetailScreen extends StatefulWidget {
 
 class _EventDetailScreenState extends State<EventDetailScreen> {
   EventView? _event;
+  ReturnedPayment? _returnedPayment;
   ClubView? _club;
   List<AttendeeView> _attendees = const [];
   String? _markingAttendance;
@@ -819,6 +822,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       unawaited(_loadFrozenCourses());
       unawaited(_loadCourseTimes());
       unawaited(_loadGoingStarted(event));
+      unawaited(_loadReturnedPayment());
       if (isAthleticEventCategory(event.row.category)) {
         unawaited(_loadCourses(event.row.id));
       }
@@ -1033,7 +1037,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   Future<void> _pickInstance(DateTime dt) async {
-    setState(() => _activeInstance = dt);
+    setState(() {
+      _activeInstance = dt;
+      _returnedPayment = null;
+    });
     final e = _event;
     if (e == null) return;
     final attendees = await widget.social.fetchAttendees(e.row.id, dt);
@@ -1050,6 +1057,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       });
       unawaited(_loadFrozenCourses());
       unawaited(_loadCourseTimes());
+      unawaited(_loadReturnedPayment());
     }
   }
 
@@ -1094,6 +1102,22 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// Whether the runner is going to the occurrence that has already started
   /// (issue #1627), for Run this course. An auxiliary read: a failure leaves
   /// the button off.
+  Future<void> _loadReturnedPayment() async {
+    final e = _event;
+    final at = _activeInstance;
+    if (e == null || at == null) return;
+    ReturnedPayment? returned;
+    try {
+      returned = await widget.social
+          .fetchMyReturnedPayment(e.row.id, at)
+          .timeout(kBackendLoadTimeout);
+    } catch (err) {
+      debugPrint('EventDetailScreen returned payment read failed: $err');
+    }
+    if (!mounted || _activeInstance != at) return;
+    setState(() => _returnedPayment = returned);
+  }
+
   Future<void> _loadGoingStarted(EventView e) async {
     if (e.parkCourse == null) return;
     final started =
@@ -1682,6 +1706,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   key: const Key('series-cancelled')),
               const SizedBox(height: 12),
             ],
+            if (_returnedPayment case final returned?) ...[
+              _returnedPaymentNote(theme, l10n, returned),
+              const SizedBox(height: 12),
+            ],
             if (_activeInstance != null &&
                 _cancelled.contains(_activeInstance!.toUtc()))
               // A cancelled occurrence reached by a direct link (the picker
@@ -1916,6 +1944,43 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ),
         ),
     ];
+  }
+
+  Widget _returnedPaymentNote(
+    ThemeData theme,
+    AppLocalizations l10n,
+    ReturnedPayment returned,
+  ) {
+    final price = NumberFormat.simpleCurrency(
+      locale: Localizations.localeOf(context).toString(),
+      name: returned.currency.toUpperCase(),
+    ).format(fromMinorUnits(returned.amountCents, returned.currency));
+    return Container(
+      key: const Key('returned-payment'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.payments_outlined,
+              size: 18, color: theme.colorScheme.onSecondaryContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              switch (returned.reason) {
+                'full' => l10n.eventPaymentReturnedFull(price),
+                'already_paid' => l10n.eventPaymentReturnedAlreadyPaid(price),
+                _ => l10n.eventPaymentReturnedCalledOff(price),
+              },
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.onSecondaryContainer),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _cancelledBanner(ThemeData theme, String text, {Key? key}) {

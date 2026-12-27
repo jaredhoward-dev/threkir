@@ -5,7 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppMotion, AppSemanticColors, ChartPalette, ReaderPlaceDot, reduceMotion;
+    show
+        AppMotion,
+        AppRadius,
+        AppSemanticColors,
+        ChartPalette,
+        ReaderPlaceDot,
+        reduceMotion;
 
 import '../course_gates.dart';
 import '../course_jump.dart';
@@ -797,7 +803,7 @@ class ParkCourseMapLegend extends StatelessWidget {
                 key: const ValueKey('park-course-legend-ground'),
                 decoration: BoxDecoration(
                   color: courseSwatchGround(darkBasemap: darkBasemap),
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
                   boxShadow: courseSwatchEdge(darkBasemap: darkBasemap),
                 ),
                 child: SizedBox.square(dimension: 22, child: mark),

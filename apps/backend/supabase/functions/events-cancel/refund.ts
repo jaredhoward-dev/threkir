@@ -46,15 +46,28 @@ export interface RefundableOrder {
   stripe_payment_intent_id: string | null;
 }
 
+/// `event_orders.unseated_reason`: why a payment bought no seat.
+export type UnseatedReason = 'full' | 'called_off' | 'already_paid';
+
 /// Put an order on the refund sweep's worklist (`event_orders_owed_refund`) and
 /// off every seat. Everything that decides an order's money goes back writes
 /// this before it tries, so whatever happens next (a refused refund, an unset
 /// key, a function killed half way, the host putting a called-off date back on)
 /// the order is still listed until the refund lands (decisions § 3406).
-export async function markRefundOwed(service: DbClient, orderId: string): Promise<boolean> {
+///
+/// `unseated` is why the payment bought no seat, for the buyer to be told
+/// (decisions § 3422); a refund of a seat they had carries none.
+export async function markRefundOwed(
+  service: DbClient,
+  orderId: string,
+  unseated?: UnseatedReason,
+): Promise<boolean> {
   const { error } = await service
     .from('event_orders')
-    .update({ refund_owed_at: new Date().toISOString() })
+    .update({
+      refund_owed_at: new Date().toISOString(),
+      ...(unseated ? { unseated_reason: unseated } : {}),
+    })
     .eq('id', orderId)
     .in('status', ['paid', 'partially_refunded'])
     .is('refund_owed_at', null);
@@ -80,8 +93,9 @@ export async function refundOrder(
   stripe: StripeRefunds,
   service: DbClient,
   order: RefundableOrder,
+  unseated?: UnseatedReason,
 ): Promise<OrderRefundResult> {
-  if (!await markRefundOwed(service, order.id)) {
+  if (!await markRefundOwed(service, order.id, unseated)) {
     return { orderId: order.id, outcome: 'failed', code: 'owed_mark_failed' };
   }
 

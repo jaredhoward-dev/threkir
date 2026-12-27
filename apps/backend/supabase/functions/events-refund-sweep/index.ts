@@ -12,7 +12,7 @@
 /// than making a second one.
 ///
 /// Invoked by pg_cron through `invoke_event_refund_sweep()` (migration
-/// 20270726000001; the worklist is in 20280628100000) with `Authorization: Bearer ${CRON_SECRET}`, and only when
+/// 20270726000001; the worklists are in 20280628100000 and 20280629150000) with `Authorization: Bearer ${CRON_SECRET}`, and only when
 /// an order is owed. Gates, each fail-closed, in this order: the cron bearer
 /// (503 when CRON_SECRET is unset or short, 403 otherwise), then Stripe (503
 /// `stripe_not_configured` before a row is read), then the worklist read (500).

@@ -63,7 +63,8 @@
 		cancelEventSeries,
 		cancelPaidEventInstance,
 		PAID_EVENT_DELETE_REFUSAL,
-		fetchCancelledOccurrenceRefunds,
+		fetchOccurrenceRefunds,
+		fetchMyReturnedPayment,
 		reinstateEventInstance,
 		fetchEventPhotos,
 		addRunPhoto,
@@ -132,7 +133,8 @@
 	import {
 		registrationOpen,
 		resolveRefundEligibility,
-		type OccurrenceRefundState,
+		holdsPlace,
+		type OccurrenceRefunds,
 		type OccurrenceRefundSummary
 	} from '#lib/social/paid_registration.ts';
 	import { waitlistOfferState } from '#lib/social/event_waitlist_offer.ts';
@@ -307,12 +309,8 @@
 	let cancelReason = $state('');
 	let showCancelSeries = $state(false);
 	let seriesCancelReason = $state('');
-	// What cancelled occurrences still owe their registrants (M8), for the
-	// event's organisers: one entry per cancelled occurrence with anything
-	// unsettled. Empty when nothing is owed, for a non-organiser, or unreadable.
-	let occurrenceRefunds = $state<Array<{ instanceStart: string; state: OccurrenceRefundState }>>(
-		[]
-	);
+	// For the event's organisers; empty for anyone else, or unreadable.
+	let occurrenceRefunds = $state<OccurrenceRefunds[]>([]);
 	let retryingRefundsFor = $state<string | null>(null);
 
 	// Paid registration (club_events.md slice P1). `pricing` is the
@@ -333,6 +331,11 @@
 	// reflect a refund that's already been initiated (refund_initiated_at set
 	// but the charge.refunded webhook not yet landed).
 	let myOrder = $state<EventOrder | null>(null);
+	const RETURNED_COPY: Record<string, 'clubEvent.returnedFull' | 'clubEvent.returnedAlreadyPaid'> = {
+		full: 'clubEvent.returnedFull',
+		already_paid: 'clubEvent.returnedAlreadyPaid'
+	};
+	let returnedPayment = $state<Awaited<ReturnType<typeof fetchMyReturnedPayment>>>(null);
 	let cancellingRegistration = $state(false);
 	let showCancelRegistration = $state(false);
 	// The viewer's own place on a paid occurrence's waitlist, and whether a
@@ -658,8 +661,7 @@
 	let viewerHasPaidSlot = $derived(
 		pricing != null &&
 			(viewerRsvpForActive === 'going' ||
-				(viewerRsvpForActive === 'waitlisted' &&
-					(myOrder?.status === 'paid' || myOrder?.status === 'partially_refunded')))
+				(viewerRsvpForActive === 'waitlisted' && myOrder != null && holdsPlace(myOrder)))
 	);
 
 	let offerState = $derived(waitlistOfferState(myPlace, nowTick));
@@ -717,7 +719,7 @@
 	// order state is rendered — never draws. This one has to stand outside it,
 	// and outside the `!isPast` gate too: money we still owe does not stop
 	// being owed once the event has happened.
-	let refundFailed = $derived(myOrder != null && myOrder.status === 'refund_failed');
+	let refundFailed = $derived(pricingKnown && myOrder != null && myOrder.status === 'refund_failed');
 
 	// Whether a self-cancel of the current paid slot would refund the buyer,
 	// per the event's refund_policy and the time remaining. Pure mirror of the
@@ -891,14 +893,15 @@
 		// surface can offer Cancel + reflect an in-flight refund (P2). Only
 		// meaningful on a priced event with a signed-in viewer.
 		const buyer = !!price?.value && myUserId !== null;
-		const [order, place] = await Promise.all([
+		const [order, place, returned] = await Promise.all([
 			buyer ? money.read(fetchMyOrder(ev.id, instance)) : null,
 			buyer
 				? fetchMyWaitlistPlace(ev.id, instance).catch((e: unknown) => {
 						console.error('waitlist place read failed:', e);
 						return 'failed' as const;
 					})
-				: null
+				: null,
+			buyer ? details.read(fetchMyReturnedPayment(ev.id, instance)) : { value: null }
 		]);
 		if (moved()) return;
 		// Set together, so no sale is drawn from one answer without the others.
@@ -907,6 +910,8 @@
 			summaryFor = instance;
 		}
 		if (price) {
+			if (returned) returnedPayment = returned.value;
+			else if (pricingFor !== instance) returnedPayment = null;
 			pricing = price.value;
 			pricingFor = instance;
 			myOrder = order?.value ?? null;
@@ -917,35 +922,28 @@
 			money.failure === null
 				? null
 				: errorCopy(money.failure, m, 'clubs/[slug]/events/[id]: instanceError');
-		// A cancelled occurrence can still owe registrants money (a refund that
-		// failed, or a buyer who paid in the moment before the cancel), so its
-		// organisers see what is left and can re-run the refunds. Read
-		// regardless of `pricing`: a price removed after people paid is still
-		// money owed. A failed read hides the panel rather than the page.
-		let refunds: typeof occurrenceRefunds = [];
-		try {
-			if (isEventOrganiser) {
-				refunds = await fetchCancelledOccurrenceRefunds(
-					ev.id,
-					exceptions.map((e) => e.instance_start)
-				);
-			}
-		} catch (e) {
-			console.error('cancelled occurrence refunds read failed:', e);
-		}
-		if (moved()) return;
-		occurrenceRefunds = refunds;
 		// Bib-result claims (persona #43): the viewer's own claim state for
 		// the pending-row affordance, and the organiser's adjudication queue.
-		const [mine, pending] = await Promise.all([
+		// The refunds are read regardless of `pricing`: a price removed after
+		// people paid is still money owed.
+		const [mine, pending, refunds] = await Promise.all([
 			myUserId ? details.read(fetchMyEventResultClaims(ev.id, instance)) : { value: new Map() },
 			isEventOrganiser
 				? details.read(fetchPendingEventResultClaims(ev.id, instance))
+				: { value: [] },
+			isEventOrganiser
+				? details.read(
+						fetchOccurrenceRefunds(
+							ev.id,
+							exceptions.map((e) => e.instance_start)
+						)
+					)
 				: { value: [] }
 		]);
 		if (moved()) return;
 		if (mine) myClaims = mine.value;
 		if (pending) pendingClaims = pending.value;
+		if (refunds) occurrenceRefunds = refunds.value;
 		tellDetails();
 	}
 
@@ -2094,7 +2092,13 @@
 		for (let i = 0; i < 10; i++) {
 			const order = await fetchMyOrder(id, instance).catch(() => null);
 			if (lifetime.aborted) return;
-			if (order?.status === 'paid') {
+			// The money arrived and bought no place: the reload says why.
+			if (order?.refund_owed_at) {
+				paymentState = 'idle';
+				await load();
+				return;
+			}
+			if (order?.status === 'paid' && order.seated_at) {
 				paymentState = 'confirmed';
 				showToast(m('clubEvent.paymentConfirmed'), 'success');
 				await load();
@@ -2545,6 +2549,16 @@
 						</div>
 					</div>
 				{/if}
+				{#if returnedPayment && pricingKnown && !refundFailed}
+					<div class="cancelled-banner" role="status" data-testid="returned-payment">
+						<span class="material-symbols" aria-hidden="true">payments</span>
+						<div>{m(RETURNED_COPY[returnedPayment.reason] ?? 'clubEvent.returnedCalledOff', {
+							price: formatPrice(fromMinorUnits(returnedPayment.amount_cents, returnedPayment.currency), {
+								currency: returnedPayment.currency.toUpperCase()
+							})
+						})}</div>
+					</div>
+				{/if}
 				{#if seriesCancelled && !activeException}
 					<div class="cancelled-banner" role="status" data-testid="series-cancelled">
 						<span class="material-symbols" aria-hidden="true">event_busy</span>
@@ -2948,7 +2962,12 @@
 							{#if row.state.returned > 0}
 								<p>{m('clubEvent.occurrenceRefundsReturned', { n: row.state.returned })}</p>
 							{/if}
-							{#if row.state.owed > 0}
+							{#if row.state.done > 0}
+								<p>{m('clubEvent.occurrenceRefundsDone', { n: row.state.done })}</p>
+							{/if}
+							{#if row.state.owed > 0 && !row.cancelled}
+								<p>{m('clubEvent.occurrenceRefundsAuto')}</p>
+							{:else if row.state.owed > 0}
 								<button
 									type="button"
 									class="btn btn-primary btn-sm"

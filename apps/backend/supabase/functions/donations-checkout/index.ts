@@ -54,6 +54,7 @@ import {
 } from './lib.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
+import { stripeEnvironment } from '../_shared/stripe_environment.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 /// Every key of the hand-shaped params must be one Stripe declares.
@@ -316,6 +317,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('donations-checkout', async
           kind: 'donation',
           donation_id: donationId,
           fundraiser_id: fundraiserId,
+          env: stripeEnvironment(Deno.env.get('SUPABASE_URL')),
         },
       }),
       { idempotencyKey: donationIdempotencyKey(donationId) },

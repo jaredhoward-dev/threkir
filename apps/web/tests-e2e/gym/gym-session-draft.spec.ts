@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
-import { readCount } from '../fixtures/db-read';
+import { readCount, readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
@@ -316,12 +316,11 @@ test.describe('/gym/session — draft and resume', () => {
 			await page.getByTestId('gym-leave-keep-draft').click();
 			await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`), { timeout: 15_000 });
 
-			const { data: sets } = await admin
-				.from('gym_sets')
-				.select('exercise_name')
-				.eq('workout_id', draft.id)
-				.order('set_index');
-			expect(sets?.map((s) => s.exercise_name).sort()).toEqual([r.press, r.press, 'Phone curl'].sort());
+			const sets = await readRows(
+				'the sets of the workout',
+				admin.from('gym_sets').select('exercise_name').eq('workout_id', draft.id).order('set_index')
+			);
+			expect(sets.map((s) => s.exercise_name).sort()).toEqual([r.press, r.press, 'Phone curl'].sort());
 			const [kept] = await draftRows(r.title);
 			expect(kept.metadata).toEqual({ routine_id: r.id, gym_adherence: 'partial' });
 		} finally {
@@ -358,11 +357,10 @@ test.describe('/gym/session — draft and resume', () => {
 			await reps.fill('6');
 			await page.getByRole('dialog').getByRole('button', { name: 'Save workout' }).click();
 			await expect(page.getByRole('dialog')).toHaveCount(0);
-			const { data: sets } = await admin
-				.from('gym_sets')
-				.select('exercise_name, reps')
-				.eq('workout_id', workout.id)
-				.order('set_index');
+			const sets = await readRows(
+				'the sets of the workout',
+				admin.from('gym_sets').select('exercise_name, reps').eq('workout_id', workout.id).order('set_index')
+			);
 			expect(sets).toEqual([
 				{ exercise_name: r.press, reps: 6 },
 				{ exercise_name: r.row, reps: 8 },

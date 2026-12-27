@@ -1349,7 +1349,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Der Termin bleibt abgesagt, auch wenn Stripe eine Erstattung ablehnt. Du siehst eine Meldung, wie viele Erstattungen nicht gestartet werden konnten, und die Kursseite bekommt eine Karte **Erstattungen für abgesagte Termine**, die pro abgesagtem Termin zeigt, wer noch nichts erstattet bekommen hat, welche Erstattungen laufen und welche die Bank zurückgeschickt hat."
+            "text": "Der Termin bleibt abgesagt, auch wenn Stripe eine Erstattung ablehnt. Du siehst eine Meldung, wie viele Erstattungen nicht gestartet werden konnten, und die Kursseite hat eine Karte **Erstattungen**, die pro Termin zeigt, wie viele Personen noch nichts erstattet bekommen haben, welche Erstattungen laufen oder abgeschlossen sind und welche die Bank zurückgeschickt hat."
           },
           {
             "type": "list",

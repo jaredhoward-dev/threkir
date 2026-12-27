@@ -7,8 +7,10 @@
 ///     'going' attendee with order_id. If the host cancelled the occurrence
 ///     while the buyer was paying, seat nothing and refund through the shared
 ///     `refundOrder` (events-cancel/refund.ts), and the same when the class
-///     filled or the buyer already holds a paid seat; a second payment on one
-///     order, or one whose order is gone, is refunded too (decisions § 3406).
+///     filled or the buyer already holds a paid seat. A second payment on one
+///     order, or one whose order or donation is gone, is listed in
+///     unmatched_payments and refunded when this deployment took it
+///     (unmatched.ts, decisions § 3406, § 3422).
 ///     completed.ts holds this arm, donations.ts the donation one.
 ///   checkout.session.async_payment_succeeded -> the same path, for the
 ///     delayed-notification methods whose money arrives days after the
@@ -73,11 +75,13 @@ import {
   verifyStripeSignature,
 } from './lib.ts';
 import { secretKey } from '../_shared/api_keys.ts';
+import { stripeEnvironment } from '../_shared/stripe_environment.ts';
 import { stripeRestRefunds } from '../events-cancel/refund.ts';
 import { handleCompleted } from './completed.ts';
 import { claimDelivery, finishDelivery, releaseDelivery } from './delivery.ts';
 import { handleDonationCompleted, handleDonationNotPaid, handleDonationRefunded } from './donations.ts';
 import { handleOrderRefunded } from './refunded.ts';
+import { type RefundDeps, reopenUnmatchedRefund, takenElsewhere } from './unmatched.ts';
 
 const WEBHOOK_PROVIDER = 'stripe';
 
@@ -149,6 +153,7 @@ async function dispatchStripeEvent(
   event: StripeEventEnvelope,
 ): Promise<Response> {
   const obj = event.data.object;
+  const environment = stripeEnvironment(Deno.env.get('SUPABASE_URL'));
 
   if (
     event.type === STRIPE_EVENT.checkoutCompleted ||
@@ -160,18 +165,22 @@ async function dispatchStripeEvent(
     // this Session's money has arrived — and `isPaymentSettled` is what
     // decides whether it has, not which of them delivered the news.
     const session = readCheckoutSession(obj);
+    const refunds: RefundDeps = {
+      stripeSecretKey: Deno.env.get('STRIPE_SECRET_KEY') || null,
+      transport: stripeRestRefunds,
+      environment,
+    };
     return isDonationSession(session)
-      ? await handleDonationCompleted(service, session, event.type)
-      : await handleCompleted(service, session, event.type, {
-        stripeSecretKey: Deno.env.get('STRIPE_SECRET_KEY') || null,
-        transport: stripeRestRefunds,
-      });
+      ? await handleDonationCompleted(service, session, event.type, refunds)
+      : await handleCompleted(service, session, event.type, refunds);
   }
   if (
     event.type === STRIPE_EVENT.checkoutExpired ||
     event.type === STRIPE_EVENT.checkoutAsyncFailed
   ) {
     const session = readCheckoutSession(obj);
+    const elsewhere = takenElsewhere(session.metadata, environment);
+    if (elsewhere) return elsewhere;
     return isDonationSession(session)
       ? await handleDonationNotPaid(service, session, event.type)
       : await handleNotPaid(service, session, event.type);
@@ -186,6 +195,8 @@ async function dispatchStripeEvent(
     // releases the seat. Try the donation ledger first; null = "this charge is
     // not a donation" -> fall through to the event-order refund path.
     const charge = readCharge(obj);
+    const elsewhere = takenElsewhere(charge.metadata, environment);
+    if (elsewhere) return elsewhere;
     const donationRes = await handleDonationRefunded(service, charge);
     return donationRes ?? await handleOrderRefunded(service, charge);
   }
@@ -409,9 +420,10 @@ async function handleOrderRefundReversed(
     return Response.json({ ok: false, error: 'order_read_failed' }, { status: 500 });
   }
   if (!order) {
-    // A refund on a charge neither ledger knows (a dashboard refund for
-    // something else). 200 so Stripe stops retrying.
-    return Response.json({ ok: true, skipped: 'no_order_for_refund' });
+    // A refund of a payment on the unmatched list, or of something else. 200
+    // so Stripe stops retrying.
+    return await reopenUnmatchedRefund(service, refund) ??
+      Response.json({ ok: true, skipped: 'no_order_for_refund' });
   }
 
   const nextStatus = orderStatusTransition(order.status, STRIPE_EVENT.refundFailed);

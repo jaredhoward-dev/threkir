@@ -51,7 +51,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'L\'occurrence reste annulée même si Stripe refuse un remboursement. Un message vous indique combien de remboursements n\'ont pas pu être lancés, et la page du cours affiche une carte **Remboursements des occurrences annulées** qui liste, pour chaque date annulée, qui n\'a pas encore été remboursé, quels remboursements sont en cours et ceux que la banque a renvoyés.',
+					text: 'L\'occurrence reste annulée même si Stripe refuse un remboursement. Un message vous indique combien de remboursements n\'ont pas pu être lancés, et la page du cours affiche une carte **Remboursements** qui indique, pour chaque date, combien de personnes n\'ont pas encore été remboursées, quels remboursements sont en cours ou terminés et ceux que la banque a renvoyés.',
 				},
 				{
 					type: 'list',
@@ -102,7 +102,7 @@ export const translation: GuideTranslation = {
 		's2.heading': '3fb0e8cd8d1ab1a9',
 		's2.b0': '7fa0c327762bc337',
 		's3.heading': '9ea612affe97dc23',
-		's3.b0': '734dd195583da93f',
+		's3.b0': '8c69190bdecbdb37',
 		's3.b1.i0': 'a63f61852a0c3de7',
 		's3.b1.i1': '7f81dbe53b5fa733',
 		's3.b1.i2': '17e04336cbe74225',

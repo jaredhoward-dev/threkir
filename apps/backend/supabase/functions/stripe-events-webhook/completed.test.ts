@@ -12,8 +12,11 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 import type { DbClient } from '../_shared/database.ts';
 import { buildRefundParams, refundIdempotencyKey, unrecordedPaymentRefundKey } from '../events-cancel/lib.ts';
 import { StripeRefundError, type StripeRefunds } from '../events-cancel/refund.ts';
-import { type CancelledOccurrenceRefunds, handleCompleted } from './completed.ts';
+import { handleCompleted } from './completed.ts';
 import { type CheckoutSession, STRIPE_EVENT } from './lib.ts';
+import type { RefundDeps } from './unmatched.ts';
+
+const HERE = 'here.supabase.co';
 
 type Op = [string, ...unknown[]];
 interface Call {
@@ -68,7 +71,10 @@ const SESSION: CheckoutSession = {
   id: 'cs_1',
   paymentIntentId: 'pi_live',
   paymentStatus: 'paid',
+  amountCents: 2200,
+  currency: 'usd',
   metadata: {
+    env: HERE,
     event_id: 'event-1',
     buyer_user_id: 'buyer-1',
     instance_start: '2026-07-01T18:00:00+00:00',
@@ -92,6 +98,10 @@ interface Script {
   removed?: Result;
   /// The `refund_owed_at` mark.
   mark?: Result;
+  /// The buyer's own row on this date before the seat is written.
+  before?: Result;
+  /// The write to `unmatched_payments`.
+  unmatched?: Result;
   going?: number;
   /// The order as re-read after a refused seat, or after a lost CAS.
   orderAfterSeat?: Result;
@@ -115,17 +125,19 @@ function scripted(script: Script) {
       const set = payload(call);
       if ('refund_owed_at' in set) return script.mark ?? { data: { id: 'order-1' } };
       if ('status' in set) return script.cas ?? { data: { ...ORDER_ROW, status: 'paid' } };
-      if ('refund_attempt' in set) return {};
+      if ('refund_attempt' in set || 'seated_at' in set) return {};
       return set.refund_initiated_at === null ? {} : (script.stamp ?? {});
     }
     if (call.table === 'events') return { data: { capacity: script.capacity ?? null } };
     if (call.table === 'event_attendees' && first(call) === 'select') {
-      return call.ops.some((op) => op[1] === 'order_id') ? script.held ?? { data: null } : { count: script.going ?? 0 };
+      if (call.ops.some((op) => op[1] === 'order_id')) return script.held ?? { data: null };
+      return call.ops.some((op) => op[0] === 'neq') ? { count: script.going ?? 0 } : script.before ?? { data: null };
     }
     if (call.table === 'event_attendees' && first(call) === 'upsert') {
       return seats.shift() ?? { data: { status: 'going' } };
     }
-    if (call.table === 'event_attendees' && first(call) === 'delete') {
+    if (call.table === 'unmatched_payments') return script.unmatched ?? {};
+    if (call.table === 'event_attendees' && (first(call) === 'delete' || first(call) === 'update')) {
       return script.removed ?? { data: [{ status: 'waitlisted' }] };
     }
     throw new Error(`unscripted call on ${call.table}: ${JSON.stringify(call.ops)}`);
@@ -135,8 +147,9 @@ function scripted(script: Script) {
 function recordingTransport(fail?: unknown, refunded = false) {
   const keys: string[] = [];
   const refunds: Array<{ params: unknown; key: string }> = [];
-  const deps = (stripeSecretKey: string | null): CancelledOccurrenceRefunds => ({
+  const deps = (stripeSecretKey: string | null): RefundDeps => ({
     stripeSecretKey,
+    environment: HERE,
     transport: (key: string): StripeRefunds => {
       keys.push(key);
       return {
@@ -159,7 +172,7 @@ const isStampWrite = (c: Call) =>
 const isMark = (c: Call) => c.table === 'event_orders' && first(c) === 'update' && 'refund_owed_at' in payload(c);
 const seated = (calls: Call[]) => calls.some((c) => c.table === 'event_attendees' && first(c) === 'upsert');
 
-async function run(script: Script, refunds: CancelledOccurrenceRefunds) {
+async function run(script: Script, refunds: RefundDeps) {
   const db = scripted(script);
   const res = await handleCompleted(db.client, SESSION, STRIPE_EVENT.checkoutCompleted, refunds);
   return { status: res.status, body: await res.json(), calls: db.calls };
@@ -523,7 +536,7 @@ Deno.test('a second payment on one order goes straight back, under a key of its 
     const t = recordingTransport();
     const { status, body, calls } = await run(script, t.deps('sk_test_x'));
     assertEquals(status, 200);
-    assertEquals(body, { ok: true, second_payment: true, refund: 'initiated', order_id: 'order-1' });
+    assertEquals(body, { ok: true, second_payment: true, refund: 'initiated', record_id: 'order-1' });
     assertEquals(t.refunds, [{
       params: buildRefundParams('pi_live'),
       key: unrecordedPaymentRefundKey('order-1', 'pi_live'),
@@ -547,9 +560,11 @@ Deno.test('a payment for an order that is gone is refunded, not kept', async () 
   const t = recordingTransport();
   const { status, body, calls } = await run(gone, t.deps('sk_test_x'));
   assertEquals(status, 200);
-  assertEquals(body, { ok: true, unknown_order: true, refund: 'initiated', order_id: 'order-1' });
+  assertEquals(body, { ok: true, unknown_order: true, refund: 'initiated', record_id: 'order-1' });
   assertEquals(t.refunds.map((r) => r.key), [unrecordedPaymentRefundKey('order-1', 'pi_live')]);
-  assertEquals(calls.length, 1, 'there is no row to write');
+  assertEquals(tables(calls), ['event_orders:select', 'unmatched_payments:upsert', 'unmatched_payments:update']);
+  assertEquals(payload(calls[1]).state, 'refund_due', 'listed before the refund is tried');
+  assertEquals(payload(calls[2]).state, 'refunded');
 
   const refused = recordingTransport(new StripeRefundError('oops', 'api_error', 500, true));
   assertEquals((await run(gone, refused.deps('sk_test_x'))).status, 500, 'only Stripe remembers it');
@@ -637,4 +652,95 @@ Deno.test('a retry of an order marked owed refunds it and never tries the seat',
   );
   assertEquals(body, { ok: true, oversold: true, refund: 'initiated', order_id: 'order-1' });
   assert(!seated(calls));
+});
+
+Deno.test('why a payment bought no seat is stored on the order, for the buyer to be told', async () => {
+  const cases: Array<[Script, string]> = [
+    [{ capacity: 1, going: 1 }, 'full'],
+    [{ seat: { data: { status: 'waitlisted' } } }, 'full'],
+    [{ seat: { error: { code: '23514', message: 'event_seat_already_paid' } } }, 'already_paid'],
+    [{ exceptionReads: [{ data: { event_id: 'event-1' } }] }, 'called_off'],
+  ];
+  for (const [script, reason] of cases) {
+    for (const key of ['sk_test_x', null]) {
+      const { calls } = await run(script, recordingTransport().deps(key));
+      assertEquals(payload(calls.find(isMark)!).unseated_reason, reason);
+    }
+  }
+});
+
+// ── The place in the queue (decisions § 3422) ───────────────────────────────
+
+Deno.test('a waitlister who pays and loses the seat keeps the place they had', async () => {
+  const t = recordingTransport();
+  const { body, calls } = await run(
+    { before: { data: { status: 'waitlisted' } }, seat: { data: { status: 'waitlisted' } } },
+    t.deps('sk_test_x'),
+  );
+  assertEquals(body, { ok: true, oversold: true, refund: 'initiated', order_id: 'order-1' });
+  const kept = calls.find((c) => c.table === 'event_attendees' && first(c) === 'update')!;
+  assertEquals(payload(kept), { order_id: null }, 'the row stays, without the order whose refund deletes its row');
+  assertEquals(kept.ops.filter((op) => op[0] === 'eq'), [
+    ['eq', 'order_id', 'order-1'],
+    ['eq', 'status', 'waitlisted'],
+  ]);
+  assert(!calls.some((c) => c.table === 'event_attendees' && first(c) === 'delete'));
+  assert(calls.indexOf(kept) < calls.findIndex(isMark));
+});
+
+Deno.test('a failed read of the waitlist place is a 500 before the seat is touched', async () => {
+  const { status, calls } = await run({ before: { error: { code: '57014' } } }, recordingTransport().deps('sk_test_x'));
+  assertEquals(status, 500);
+  assert(!seated(calls));
+});
+
+// ── Whose payment it is (decisions § 3422) ──────────────────────────────────
+
+const from = (env: string | undefined): CheckoutSession => ({ ...SESSION, metadata: { ...SESSION.metadata, env } });
+
+Deno.test('a payment another deployment took is never touched, even when this database holds its order', async () => {
+  for (const orderRead of [{ data: null }, { data: ORDER_ROW }, { data: { ...PAID, stripe_payment_intent_id: 'pi_first' } }]) {
+    const t = recordingTransport();
+    const db = scripted({ orderRead });
+    const res = await handleCompleted(db.client, from('other.supabase.co'), STRIPE_EVENT.checkoutCompleted, t.deps('sk_test_x'));
+    assertEquals([res.status, await res.json()], [200, { ok: true, skipped: 'other_environment' }]);
+    assertEquals([db.calls, t.keys], [[], []]);
+  }
+});
+
+Deno.test('a payment nothing marks is listed for a person and never refunded by itself', async () => {
+  for (const orderRead of [{ data: null }, { data: { ...PAID, stripe_payment_intent_id: 'pi_first' } }]) {
+    const t = recordingTransport();
+    const db = scripted({ orderRead });
+    const res = await handleCompleted(db.client, from(undefined), STRIPE_EVENT.checkoutCompleted, t.deps('sk_test_x'));
+    assertEquals(res.status, 200);
+    assertEquals((await res.json()).refund, 'needs_person');
+    assertEquals(t.keys, []);
+    const row = payload(db.calls.find((c) => c.table === 'unmatched_payments')!);
+    assertEquals(
+      [row.state, row.stripe_payment_intent_id, row.amount_cents, row.currency],
+      ['needs_person', 'pi_live', 2200, 'usd'],
+    );
+  }
+});
+
+Deno.test('a local stack never refunds an order it does not know: every local stack has the same mark', async () => {
+  const t = recordingTransport();
+  const db = scripted({ orderRead: { data: null } });
+  const deps = { ...t.deps('sk_test_x'), environment: 'local' };
+  const res = await handleCompleted(db.client, from('local'), STRIPE_EVENT.checkoutCompleted, deps);
+  assertEquals((await res.json()).refund, 'needs_person');
+  assertEquals(t.keys, []);
+});
+
+Deno.test('an unmarked payment for an order we hold still buys its seat', async () => {
+  const db = scripted({});
+  const res = await handleCompleted(db.client, from(undefined), STRIPE_EVENT.checkoutCompleted, recordingTransport().deps('sk_test_x'));
+  assertEquals((await res.json()).seated, true);
+});
+
+Deno.test('a payment that cannot be listed is a 500 with nothing refunded', async () => {
+  const t = recordingTransport();
+  const { status } = await run({ orderRead: { data: null }, unmatched: { error: { code: '57014' } } }, t.deps('sk_test_x'));
+  assertEquals([status, t.keys], [500, []]);
 });

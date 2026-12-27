@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../fundraiser_progress.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../minor_units.dart';
 import '../social_service.dart';
 import '../web_base_url.dart';
 
@@ -81,8 +82,10 @@ class _FundraiserSectionState extends State<FundraiserSection> {
   }
 
   String _money(int cents, String currency) {
-    final symbol = currency.toLowerCase() == 'usd' ? '\$' : '';
-    return '$symbol${(cents / 100).toStringAsFixed(2)}';
+    final amount = fromMinorUnits(cents, currency)
+        .toStringAsFixed(currencyFractionDigits(currency));
+    final code = currency.toUpperCase();
+    return code == 'USD' ? '\$$amount' : '$amount $code';
   }
 
   @override

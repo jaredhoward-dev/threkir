@@ -15,7 +15,8 @@ import type { DbClient } from '../_shared/database.ts';
 import { discardBody } from '../_shared/body_limit.ts';
 import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
 import { summarizeOccurrenceRefunds } from '../events-cancel/lib.ts';
-import { type StripeRefunds, refundOrder } from '../events-cancel/refund.ts';
+import { type StripeRefunds, refundOrder, refundUnrecordedPayment } from '../events-cancel/refund.ts';
+import { markUnmatchedRefunded } from '../stripe-events-webhook/unmatched.ts';
 import { cronGate, refundOwedOrders, SWEEP_BATCH_LIMIT } from './lib.ts';
 
 export interface RefundSweepDeps {
@@ -68,11 +69,33 @@ export function makeRefundSweepHandler(
       return Response.json({ error: 'sweep_read_failed' }, { status: 500 });
     }
 
+    const { data: unmatched, error: unmatchedErr } = await service.rpc('unmatched_refunds_due', {
+      p_limit: SWEEP_BATCH_LIMIT,
+    });
+    if (unmatchedErr) {
+      console.error('refund sweep: unmatched read failed (code):', unmatchedErr?.code ?? 'unknown');
+      return Response.json({ error: 'sweep_read_failed' }, { status: 500 });
+    }
+
     const refunds = deps.transport(stripeSecretKey);
     const results = await refundOwedOrders(
       owed ?? [],
       (order) => refundOrder(refunds, service, order),
     );
+    // Payments with no order row (decisions § 3422), under the key the webhook
+    // used for them.
+    results.push(...await refundOwedOrders(
+      (unmatched ?? []).map((u) => ({
+        id: u.record_id,
+        status: 'paid',
+        stripe_payment_intent_id: u.stripe_payment_intent_id,
+      })),
+      async ({ id, stripe_payment_intent_id: paymentIntent }) => {
+        const result = await refundUnrecordedPayment(refunds, id, paymentIntent!);
+        if (result.outcome !== 'failed') await markUnmatchedRefunded(service, paymentIntent!);
+        return result;
+      },
+    ));
     const summary = summarizeOccurrenceRefunds(results);
     if (summary.failed > 0) {
       console.error(

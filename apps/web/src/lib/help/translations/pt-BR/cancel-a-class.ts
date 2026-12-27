@@ -51,7 +51,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'A ocorrência continua cancelada mesmo que o Stripe recuse um reembolso. Você verá uma mensagem dizendo quantos reembolsos não puderam ser iniciados, e a página da aula passa a ter um cartão **Reembolsos de ocorrências canceladas** que lista, por data cancelada, quem ainda não foi reembolsado, quais reembolsos estão em andamento e quais o banco devolveu.',
+					text: 'A ocorrência continua cancelada mesmo que o Stripe recuse um reembolso. Você verá uma mensagem dizendo quantos reembolsos não puderam ser iniciados, e a página da aula tem um cartão **Reembolsos** que mostra, por data, quantas pessoas ainda não foram reembolsadas, quais reembolsos estão em andamento ou concluídos e quais o banco devolveu.',
 				},
 				{
 					type: 'list',
@@ -102,7 +102,7 @@ export const translation: GuideTranslation = {
 		's2.heading': '3fb0e8cd8d1ab1a9',
 		's2.b0': '7fa0c327762bc337',
 		's3.heading': '9ea612affe97dc23',
-		's3.b0': '734dd195583da93f',
+		's3.b0': '8c69190bdecbdb37',
 		's3.b1.i0': 'a63f61852a0c3de7',
 		's3.b1.i1': '7f81dbe53b5fa733',
 		's3.b1.i2': '17e04336cbe74225',
