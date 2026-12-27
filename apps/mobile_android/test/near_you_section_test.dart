@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 
-import '../lib/geocoding.dart' show GeocodedPlace;
+import '../lib/geocoding.dart' show GeocodedPlace, PlaceLookup;
 import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/club_detail_screen.dart';

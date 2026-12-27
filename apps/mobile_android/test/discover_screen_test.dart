@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show FilterBar;
 
-import '../lib/geocoding.dart' show GeocodedPlace;
+import '../lib/geocoding.dart' show GeocodedPlace, PlaceLookup;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/discover_screen.dart';
 import '../lib/social_service.dart';
