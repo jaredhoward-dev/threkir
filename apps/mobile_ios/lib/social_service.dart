@@ -2522,27 +2522,22 @@ class SocialService extends ChangeNotifier {
   /// payout account settles in. Mirrors web's `fetchPayoutAccount`: the
   /// own-row policy lets a host read their account, and only the capability
   /// columns are projected (the Stripe account id is column-revoked). Null when
-  /// there is no account or the read fails, which the form reads as "cannot
-  /// charge" — the `event_pricing` trigger refuses a price otherwise anyway.
+  /// there is no account; a failed read throws, so the form says so instead of
+  /// sending a host who can charge off to set up payouts (decisions § 3442).
   Future<({bool chargesEnabled, String? defaultCurrency})?>
       fetchPayoutCapability() async {
     final uid = _uid;
     if (uid == null) return null;
-    try {
-      final row = await _c
-          .from('instructor_payout_accounts')
-          .select('charges_enabled, default_currency')
-          .eq('user_id', uid)
-          .maybeSingle();
-      if (row == null) return null;
-      return (
-        chargesEnabled: row['charges_enabled'] == true,
-        defaultCurrency: row['default_currency'] as String?,
-      );
-    } catch (e) {
-      debugPrint('fetchPayoutCapability failed: $e');
-      return null;
-    }
+    final row = await _c
+        .from('instructor_payout_accounts')
+        .select('charges_enabled, default_currency')
+        .eq('user_id', uid)
+        .maybeSingle();
+    if (row == null) return null;
+    return (
+      chargesEnabled: row['charges_enabled'] == true,
+      defaultCurrency: row['default_currency'] as String?,
+    );
   }
 
   /// Session plans the host can attach to a class: their own plus those of a
@@ -3065,24 +3060,19 @@ class SocialService extends ChangeNotifier {
 
   /// Fetch the current race session for a specific event instance.
   /// Returns null when no session exists (the admin hasn't armed it
-  /// yet). Read-only — mutation methods below write.
+  /// yet) and throws on a failed read, which must not pass for "not armed"
+  /// (decisions § 3442). Read-only — mutation methods below write.
   Future<RaceSessionRow?> fetchRaceSession(
     String eventId,
     DateTime instance,
   ) async {
-    try {
-      final row = await _c
-          .from(RaceSessionRow.table)
-          .select()
-          .eq(RaceSessionRow.colEventId, eventId)
-          .eq(RaceSessionRow.colInstanceStart, instanceStartKey(instance))
-          .maybeSingle();
-      if (row == null) return null;
-      return RaceSessionRow.fromJson(row);
-    } catch (e) {
-      debugPrint('[SocialService.fetchRaceSession] $e');
-      return null;
-    }
+    final row = await _c
+        .from(RaceSessionRow.table)
+        .select()
+        .eq(RaceSessionRow.colEventId, eventId)
+        .eq(RaceSessionRow.colInstanceStart, instanceStartKey(instance))
+        .maybeSingle();
+    return row == null ? null : RaceSessionRow.fromJson(row);
   }
 
   /// Put the race session into the `armed` state. Upsert on the

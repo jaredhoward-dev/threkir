@@ -21278,6 +21278,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Configure os pagamentos na web para cobrar pelos eventos.';
 
   @override
+  String get eventFormPayoutLoadFailed =>
+      'Não foi possível carregar a sua conta de pagamentos.';
+
+  @override
   String get eventFormPrice => 'Preço';
 
   @override
@@ -50524,6 +50528,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get eventFormChargeNeedsPayout =>
       'Configure os repasses na web para cobrar pelos eventos.';
+
+  @override
+  String get eventFormPayoutLoadFailed =>
+      'Não foi possível carregar sua conta de repasses.';
 
   @override
   String get eventFormPrice => 'Preço';

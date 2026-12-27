@@ -914,8 +914,12 @@ class RaceController extends ChangeNotifier {
     if (hostEid != null && hostInst != null) {
       // Read the hosted session directly: the RSVP window below can age out
       // of a long race, and a race that left it must not read as ended.
-      final s = await _social.fetchRaceSession(hostEid, hostInst);
-      if (s != null) observeHostedSession(s.status, s.startedAt);
+      try {
+        final s = await _social.fetchRaceSession(hostEid, hostInst);
+        if (s != null) observeHostedSession(s.status, s.startedAt);
+      } catch (e) {
+        debugPrint('[RaceController] hosted session: ${safeErrorLabel(e)}');
+      }
     }
     // One call finds every race this runner is going to that is armed or
     // live by the server clock, in any start mode, and creates the sessions

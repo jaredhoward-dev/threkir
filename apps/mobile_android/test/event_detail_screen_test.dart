@@ -180,6 +180,12 @@ class _EventSocial extends SocialService {
   int armCalls = 0;
   /// The occurrence's race session status, or null for none.
   String? raceStatus;
+  bool raceReadFails = false;
+  bool coursesReadFails = false;
+
+  /// The occurrences whose attendees cannot be read.
+  final attendeesFailAt = <DateTime>{};
+  String? recurrenceFreq;
   /// What `race_pending_dnf_count` answers; null when it cannot be read.
   int? dnfCount;
   int dnfPreviewCalls = 0;
@@ -229,6 +235,7 @@ class _EventSocial extends SocialService {
       authorId: 'host',
       category: category,
       distanceM: 21097,
+      recurrenceFreq: recurrenceFreq,
       paceTargetSec: paceTargetSec,
       isPublic: true,
     ),
@@ -248,7 +255,10 @@ class _EventSocial extends SocialService {
   Future<List<AttendeeView>> fetchAttendees(
     String eventId,
     DateTime instance,
-  ) async => attendees;
+  ) async =>
+      attendeesFailAt.contains(instance)
+          ? throw const SocketException('offline')
+          : attendees;
   @override
   Future<List<EventResultView>> fetchEventResults(
     String eventId,
@@ -259,6 +269,7 @@ class _EventSocial extends SocialService {
     String eventId,
     DateTime instance,
   ) async {
+    if (raceReadFails) throw const SocketException('offline');
     final status = raceStatus;
     if (status == null) return null;
     final at = DateTime.utc(2026, 6, 20, 8);
@@ -367,7 +378,7 @@ class _EventSocial extends SocialService {
 
   @override
   Future<List<EventCourseView>> fetchEventCourses(String eventId) async =>
-      courses;
+      coursesReadFails ? throw const SocketException('offline') : courses;
 
   @override
   Future<void> clearRsvp(String eventId, DateTime instance) async {
@@ -2197,6 +2208,22 @@ void main() {
       expect(social.armCalls, 1);
     });
 
+    _tallTest('Arm is refused while no read of the courses has landed', (
+      tester,
+    ) async {
+      final social = _EventSocial(club: _club('owner'), courses: const [fiveK])
+        ..coursesReadFails = true;
+      await pumpCourses(tester, social);
+      await tester.ensureVisible(find.text('Arm race'));
+      await tester.tap(find.text('Arm race'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.armCalls, 0);
+      expect(find.textContaining('Race control failed'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
     _tallTest('the courses are listed under the RSVP row', (
       tester,
     ) async {
@@ -3132,6 +3159,92 @@ void main() {
       expect(social.planWrites, ['plan-core']);
       expect(social.sessionPlanId, 'plan-flow');
       expect(inCard('Cat-Cow · flow 30s'), findsOneWidget);
+    });
+  });
+
+  // Decisions § 3442.
+  group('EventDetailScreen — reads that fail', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final raceError = find.byKey(const Key('race-session-error'));
+
+    Future<void> pumpEvent(WidgetTester tester, SocialService social) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: EventDetailScreen(
+          social: social,
+          clubSlug: 'fake-slug',
+          eventId: 'e1',
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    _tallTest('a running race that could not be read is not "not armed", and '
+        'Retry brings End back', (tester) async {
+      final social = _EventSocial(club: _club('owner'), raceStatus: 'running')
+        ..raceReadFails = true;
+      await pumpEvent(tester, social);
+      expect(raceError, findsOneWidget);
+      expect(find.text(l10n.eventRaceNotArmed), findsNothing);
+      expect(find.byKey(const ValueKey('race-arm')), findsNothing);
+
+      social.raceReadFails = false;
+      final retry = find.descendant(
+          of: raceError, matching: find.text(l10n.errorStateRetry));
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pump();
+      await tester.pump();
+      expect(raceError, findsNothing);
+      expect(find.text(l10n.eventRaceEnd), findsOneWidget);
+    });
+
+    _tallTest('a scheduled race that could not be read offers no Arm early',
+        (tester) async {
+      final social = _EventSocial(
+          club: _club('owner'), raceStatus: 'running', startMode: 'scheduled')
+        ..raceReadFails = true;
+      await pumpEvent(tester, social);
+      expect(raceError, findsOneWidget);
+      expect(find.byKey(const ValueKey('race-arm-early')), findsNothing);
+    });
+
+    _tallTest('a member sees no race error', (tester) async {
+      final social = _EventSocial(club: _club('member'))..raceReadFails = true;
+      await pumpEvent(tester, social);
+      expect(find.text('Saturday Long Run'), findsWidgets);
+      expect(raceError, findsNothing);
+    });
+
+    _tallTest('a date that could not be read goes back to the one on screen, '
+        'and Retry opens it', (tester) async {
+      final start = DateTime.now().toUtc().add(const Duration(days: 2));
+      final social = _EventSocial(club: _club('member'))
+        ..startsAt = start
+        ..recurrenceFreq = 'weekly';
+      await pumpEvent(tester, social);
+      ChoiceChip chip(int i) =>
+          tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).elementAt(i);
+      expect(chip(0).selected, isTrue);
+
+      final second = start.add(const Duration(days: 7));
+      social.attendeesFailAt.add(second);
+      await tester.tap(find.byType(ChoiceChip).at(1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(chip(1).selected, isFalse);
+      expect(chip(0).selected, isTrue);
+      expect(find.text(l10n.eventLoadError), findsOneWidget);
+
+      social.attendeesFailAt.clear();
+      await tester.tap(find.text(l10n.errorStateRetry));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(chip(1).selected, isTrue);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pump(const Duration(milliseconds: 300));
     });
   });
 }

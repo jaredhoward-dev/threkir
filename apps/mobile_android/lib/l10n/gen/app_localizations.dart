@@ -32614,6 +32614,12 @@ abstract class AppLocalizations {
   /// **'Set up payouts on the web to charge for events.'**
   String get eventFormChargeNeedsPayout;
 
+  /// In place of the charge hint when the payout account could not be read; Retry sits beside it. Same text as web payouts.accountLoadFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your payout account.'**
+  String get eventFormPayoutLoadFailed;
+
   /// Event form price field label
   ///
   /// In en, this message translates to:

@@ -21040,6 +21040,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set up payouts on the web to charge for events.';
 
   @override
+  String get eventFormPayoutLoadFailed => 'Couldn\'t load your payout account.';
+
+  @override
   String get eventFormPrice => 'Price';
 
   @override
