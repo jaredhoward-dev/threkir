@@ -10,6 +10,21 @@ import { expect } from './test';
  * moved check runs before every click so it never reaches the next step.
  */
 export async function pressDone(runner: Locator): Promise<void> {
+	await pressUntilMoved(runner, 'session-done');
+}
+
+/**
+ * Presses Skip until the step moves on: a Skip within 0.3 s of the last tap is
+ * ignored as the second half of a double tap (decisions § 3447).
+ */
+export async function pressSkip(runner: Locator): Promise<void> {
+	await pressUntilMoved(runner, 'session-skip');
+}
+
+async function pressUntilMoved(
+	runner: Locator,
+	button: 'session-done' | 'session-skip'
+): Promise<void> {
 	const band = runner.getByTestId('session-execution-band');
 	const before = await band.getAttribute('data-step');
 	const moved = async (): Promise<boolean> => {
@@ -18,7 +33,7 @@ export async function pressDone(runner: Locator): Promise<void> {
 	};
 	await expect(async () => {
 		if (await moved()) return;
-		await band.getByTestId('session-done').click({ timeout: 1_000 });
+		await band.getByTestId(button).click({ timeout: 1_000 });
 		await expect.poll(moved, { timeout: 400 }).toBe(true);
 	}).toPass({ timeout: 10_000 });
 }

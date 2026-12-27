@@ -552,6 +552,7 @@ void main() {
     await tester.tap(find.text('Start session'));
     await tester.pumpAndSettle();
     for (var i = 0; i < 2; i++) {
+      monotonic += 800;
       await tester.tap(find.byKey(const Key('session-skip')));
       await tester.pump();
     }

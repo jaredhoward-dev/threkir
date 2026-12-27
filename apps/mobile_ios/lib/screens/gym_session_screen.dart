@@ -7,6 +7,7 @@ import 'package:run_recorder/run_recorder.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSpace, EditorPage;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../double_tap_gate.dart';
 import '../entry_field_fit.dart';
 import '../gym_adherence.dart';
 import '../gym_logged_history.dart';
@@ -138,6 +139,10 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   /// The reps, weight and RPE as [_seedInputs] left them, to tell a prefill from
   /// something the athlete typed.
   (String, String, String) _seeded = ('', '', '');
+
+  /// Complete and Skip only: Previous drops nothing, since the sets it goes
+  /// back over keep what was entered.
+  final _pressGate = DoubleTapGate();
 
   bool _saving = false;
   bool _confirmingLeave = false;
@@ -447,7 +452,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
 
   void _onComplete() {
     final step = _runner.currentStep;
-    if (step == null) return;
+    if (step == null || !_pressGate.accept()) return;
     final e = _entered();
     _enteredByStep[_runner.currentStepIndex] = e;
     _runner.completeSet(
@@ -460,6 +465,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   }
 
   void _onSkip() {
+    if (_runner.currentStep == null || !_pressGate.accept()) return;
     _enteredByStep.remove(_runner.currentStepIndex);
     _runner.skipStep();
   }

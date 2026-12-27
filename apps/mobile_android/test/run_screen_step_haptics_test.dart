@@ -15,6 +15,7 @@ import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interfac
 import '../lib/audio_cues.dart';
 import '../lib/ble_heart_rate.dart';
 import '../lib/ble_treadmill.dart';
+import '../lib/double_tap_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
@@ -290,6 +291,48 @@ void main() {
     await pumpUntil(tester, () => played.isNotEmpty,
         describe: 'the warm-up buzz with the voice off');
     expect(played, ['step_ease']);
+    await stop(tester);
+  });
+
+  testWidgets('a double tap skips, or rewinds, one step (decisions § 3447)',
+      (tester) async {
+    final realClock = doubleTapClock;
+    var now = 0;
+    doubleTapClock = () => now;
+    addTearDown(() => doubleTapClock = realClock);
+    WorkoutExecutionBand band() => tester
+        .widget<WorkoutExecutionBand>(find.byType(WorkoutExecutionBand));
+    int step() => band().state.value.currentIndex;
+    Future<void> press(Key key) async {
+      await tester.tap(find.byKey(key));
+      await tester.pump();
+    }
+
+    const skip = Key('workoutBandSkip');
+    const rewind = Key('workoutBandRewind');
+
+    await pumpRunScreen(tester);
+    await startRecording(tester);
+    expect(step(), 0);
+
+    await press(skip);
+    now += 100;
+    await press(skip);
+    expect(step(), 1);
+
+    now += 300;
+    await press(skip);
+    expect(step(), 2);
+
+    now += 300;
+    await press(rewind);
+    now += 100;
+    await press(rewind);
+    expect(step(), 1, reason: 'a rewound step loses what it measured');
+
+    now += 300;
+    await press(rewind);
+    expect(step(), 0);
     await stop(tester);
   });
 }

@@ -62,6 +62,7 @@ import '../course_timing_note.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
 import '../glance_courses.dart' show GlanceCourseSource;
 import '../gnss_location_bridge.dart';
+import '../double_tap_gate.dart';
 import '../embedded_bests.dart';
 import '../goal_time.dart';
 import '../guided_runs.dart';
@@ -6409,16 +6410,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _publishWorkoutBand();
   }
 
+  // Rewind too: it throws away what the step it goes back to measured.
+  final _workoutPressGate = DoubleTapGate();
+
   void _onSkipWorkoutStep() {
     final r = _workoutRunner;
-    if (r == null) return;
+    if (r == null || !_workoutPressGate.accept()) return;
     r.skipStep();
     _publishWorkoutBand();
   }
 
   void _onRewindWorkoutStep() {
     final r = _workoutRunner;
-    if (r == null) return;
+    if (r == null || !_workoutPressGate.accept()) return;
     if (r.rewindStep()) _publishWorkoutBand();
   }
 

@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
-import { pickRunnerAction, saveSession } from '../fixtures/session-runner';
+import { pickRunnerAction, pressSkip, saveSession } from '../fixtures/session-runner';
 
 /**
  * Session follow-along pacing (issue #1653). A plan that waits between steps
@@ -109,12 +109,12 @@ test.describe('/sessions/[id] — follow-along pacing', () => {
 		await pickRunnerAction(runner, 'session-back');
 		await expect(name).toContainText('Pigeon');
 		await expect(startStep).toBeVisible();
-		await band.getByTestId('session-skip').click();
+		await pressSkip(runner);
 		await expect(name).toHaveText('Child pose');
 		// Skip moves on, it does not start the next movement.
 		await expect(startStep).toBeVisible();
 		await expect(leadIn).toHaveCount(0);
-		await band.getByTestId('session-skip').click();
+		await pressSkip(runner);
 
 		await saveSession(runner);
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });

@@ -35,8 +35,10 @@
  *    that noticed it, so a late tick never shortens the next phase.
  *  - a Start, Pause/Resume, Back or Restart within doubleTapMs of the last
  *    accepted tap is ignored, so a double tap can't start and then pause, or
- *    land a Done's second tap on the next step's Pause. Skip is not guarded:
- *    it acts on the step it was pressed on.
+ *    land a Done's second tap on the next step's Pause.
+ *  - a Skip within skipDoubleTapMs of the last accepted tap is ignored, so a
+ *    double-tapped Skip can't skip the next step too. The window is short
+ *    because skipping several steps in a row on purpose is ordinary.
  *  - a Done within doubleTapMs of the current step becoming current is
  *    ignored, so a double-tapped Done can't record the next step completed.
  *  - Back restarts the current step when it has run at least
@@ -71,6 +73,7 @@ export interface PacingConfig {
 	leadInS: number;
 	switchS: number;
 	doubleTapMs: number;
+	skipDoubleTapMs: number;
 	backRestartThresholdMs: number;
 }
 
@@ -79,6 +82,7 @@ export const DEFAULT_PACING: PacingConfig = {
 	leadInS: 3,
 	switchS: SESSION_SWITCH_S,
 	doubleTapMs: 700,
+	skipDoubleTapMs: 300,
 	backRestartThresholdMs: 2000
 };
 
@@ -280,6 +284,9 @@ export function tapPacing(
 		s.lastTapMs !== null &&
 		nowMs - s.lastTapMs < config.doubleTapMs
 	) {
+		return s;
+	}
+	if (tap === 'skip' && s.lastTapMs !== null && nowMs - s.lastTapMs < config.skipDoubleTapMs) {
 		return s;
 	}
 	if (tap === 'done' && nowMs - s.stepStartMs < config.doubleTapMs) return s;
