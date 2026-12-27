@@ -1141,15 +1141,16 @@ void main() {
       expect(service.server['preferred_unit'], 'km');
     });
 
-    test('miles chosen on a build that kept no note of it survive', () async {
+    test('miles from a build that kept no note of a choice give way to the '
+        'account, which is not written to', () async {
       SharedPreferences.setMockInitialValues({'use_miles': true});
       prefs = Preferences();
       await prefs.init();
       column = () async => 'km';
       sync({});
       await svc.onSignedIn();
-      expect(prefs.useMiles, isTrue);
-      expect(service.server['preferred_unit'], 'mi');
+      expect(service.writes, isEmpty);
+      expect(prefs.useMiles, isFalse);
     });
 
     test('is not asked over a saved copy of the bags', () async {

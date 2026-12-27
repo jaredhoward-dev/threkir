@@ -163,20 +163,14 @@ class SettingsSyncService extends ChangeNotifier {
     await _applyProfileUnit(loaded, mayApply);
   }
 
-  /// A unit the runner chose before signing in, or that never reached the
-  /// account. An older build kept no note of that: there, miles this account's
-  /// settings had not named was a choice, since only those two set it.
-  bool _unitChosenHere(SettingsService loaded) =>
-      preferences.unitChosenHere ??
-      (preferences.useMiles &&
-          loaded.universalBeforeLoad?[SettingsKeys.preferredUnit] == null);
-
   /// The unit in the profile column, for an account whose bags name none, in
   /// the order web reads them (`effectivePreferredUnit`). Only against bags the
   /// server returned: a saved copy without the key does not say it is unset. A
   /// column that cannot be read changes nothing. A unit the runner chose on this
   /// phone comes first, and is saved to the account: every account's column has
-  /// a value, so it cannot say that somebody picked it.
+  /// a value, so it cannot say that somebody picked it. An older build kept no
+  /// note of a choice, and its miles can be a change since undone elsewhere
+  /// (decisions § 3330), so there the account's own answer stands.
   Future<void> _applyProfileUnit(
       SettingsService loaded, bool Function()? mayApply) async {
     final read = profileUnitReader;
@@ -185,7 +179,7 @@ class SettingsSyncService extends ChangeNotifier {
         loaded.device[SettingsKeys.preferredUnit] == null &&
         loaded.universal[SettingsKeys.preferredUnit] == null;
     if (!unset()) return;
-    if (_unitChosenHere(loaded)) {
+    if (preferences.unitChosenHere ?? false) {
       try {
         await pushPreferredUnit();
       } catch (e) {
