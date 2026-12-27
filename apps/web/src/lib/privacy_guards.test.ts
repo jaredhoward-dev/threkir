@@ -370,7 +370,7 @@ test('no client removes the files of a run it is deleting (decisions § 3408)', 
 	// row.
 	const web = read('src/lib/core/data.ts').match(/async function eraseRun\(id: string\)[\s\S]*?\n\}/)?.[0];
 	assert.ok(web, 'Could not locate eraseRun in data.ts');
-	assert.match(web, /await eraseRunRow\(id\);/);
+	assert.match(web, /=> eraseRunRow\(id\)\)/);
 	assert.doesNotMatch(web, /storage/);
 	const erase = read('src/lib/settings/recently_deleted_api.ts').match(/export async function eraseRunRow\([\s\S]*?\n\}/)?.[0];
 	assert.ok(erase, 'Could not locate eraseRunRow');
