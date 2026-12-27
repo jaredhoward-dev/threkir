@@ -68,6 +68,17 @@ class _Server extends ApiClient {
   }
 
   @override
+  Future<void> deleteRoute(String routeId) async {
+    log.add('delete route $routeId');
+    if (!routes.containsKey(routeId)) return;
+    if (routeOwner[routeId] != session) {
+      throw RouteDeleteRefusedException(routeId);
+    }
+    routes.remove(routeId);
+    routeOwner.remove(routeId);
+  }
+
+  @override
   Future<void> addRouteMarkers(
     String routeId,
     List<
@@ -177,6 +188,18 @@ class _Server extends ApiClient {
         fields.contains(RunEditField.routeId)
             ? route
             : runs[run.id]!.routeId);
+  }
+}
+
+class _HookPacks extends OfflineTilePackStore {
+  _HookPacks(Future<Directory> Function() root, this.onMove)
+      : super(root: root);
+  final Future<void> Function() onMove;
+
+  @override
+  Future<void> movePack(String oldRouteId, String newRouteId) async {
+    await super.movePack(oldRouteId, newRouteId);
+    await onMove();
   }
 }
 
@@ -945,6 +968,68 @@ void main() {
       expect(server.runs['unsent']!.routeId, own);
     });
 
+    Future<void> expectNeverNamed() async {
+      for (var i = 0; i < 2; i++) {
+        await cycle();
+        await runBackgroundSyncCycle(server, runs, routes);
+        await server.saveRunsBatch([stored('unsent'), stored('sent')]);
+        await cycle();
+        expect(server.runs.values.map((r) => r.routeId), everyElement(isNull));
+        expect(runs.pendingEditIds, isEmpty);
+        expect(server.routes.keys, ['taken']);
+        await launch();
+      }
+    }
+
+    test('deleted before it was sent, no run ever names it', () async {
+      await hold();
+      await runs.queueRouteLink('sent');
+      await routes.deleteAsked(['taken'], ownerUserId: _me);
+      RouteLinkKeeper(runs, routes).listen();
+      await pushPendingRunEdit(server, runs, 'sent');
+      expect(server.runs['sent']!.routeId, isNull);
+      await expectNeverNamed();
+    });
+
+    test('deleted before the runs had followed, no run ever names the old id',
+        () async {
+      await hold();
+      await runs.queueRouteLink('sent');
+      await routes.giveNewId('taken', _me);
+      await routes.deleteAsked([own], ownerUserId: _me);
+      await expectNeverNamed();
+    });
+
+    test('deleted after its move, a run still on its way up names neither id',
+        () async {
+      await hold();
+      final going = stored('unsent');
+      await cycle();
+      await routes.deleteAsked(['taken'], ownerUserId: _me);
+      await server.saveRunsBatch([going]);
+      expect(server.runs['unsent']!.routeId, isNull);
+    });
+
+    test('deleted while its runs follow, it is not sent', () async {
+      await hold();
+      sync.tilePacks = _HookPacks(() async => packDir,
+          () => routes.deleteAsked(['taken'], ownerUserId: _me));
+      await cycle();
+      expect(server.log, isNot(contains('insert route $own')));
+      await cycle();
+      expect(server.routes.keys, ['taken']);
+      expect(routes.routes, isEmpty);
+    });
+
+    test('another account can still link its runs to its own route', () async {
+      await hold();
+      await routes.deleteAsked(['taken'], ownerUserId: _me);
+      server.session = 'user-b';
+      await runs.save(_run('theirs', routeId: 'taken'));
+      await cycle();
+      expect(server.runs['theirs']!.routeId, 'taken');
+    });
+
     test('another account\'s runs on it are left alone', () async {
       await hold();
       server.session = 'user-b';
@@ -997,6 +1082,56 @@ void main() {
       expect(server.routes.keys.toSet(), {'taken', own});
       expect(server.routes[own]!.name, 'Restored');
       expect(routes.routes.single.name, 'Restored');
+    });
+  });
+
+  group('a delete of a route that was never sent', () {
+    test('made while another uploads keeps it from being sent', () async {
+      await routes.save(_route('b'));
+      await routes.save(_route('a'));
+      server.holdRoutePush = Completer();
+      final going = cycle();
+      while (server.log.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      final other = server.log.single.endsWith(' a') ? 'b' : 'a';
+      await routes.deleteAsked([other], ownerUserId: _me);
+      server.holdRoutePush!.complete();
+      await going;
+      expect(server.log, isNot(contains('insert route $other')));
+    });
+
+    for (final signedOut in [false, true]) {
+      test('does not take one restored since'
+          '${signedOut ? ', signed out' : ''}', () async {
+        await routes.save(_route('r'));
+        await routes.deleteAsked(['r'], ownerUserId: _me);
+        if (signedOut) server.session = null;
+        await routes.save(_route('r'));
+        server.session = _me;
+        await launch();
+        await cycle();
+        await cycle();
+        expect(server.routeOwner, {'r': _me});
+        expect(routes.routes.single.id, 'r');
+        expect(routes.isSynced('r'), isTrue);
+        expect(routes.pendingRemoteDeleteIds, isEmpty);
+      });
+    }
+
+    test('is kept for its account when another saves the same id', () async {
+      await routes.save(_route('r'));
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      server.session = 'user-b';
+      await routes.save(_route('r'));
+      expect(routes.pendingRemoteDeletesForUser(_me), {'r'});
+    });
+
+    test('is not undone by the server\'s copy coming back', () async {
+      await routes.save(_route('r'));
+      await routes.deleteAsked(['r'], ownerUserId: _me);
+      await routes.saveBatch([_pulled('r')]);
+      expect(routes.pendingRemoteDeletesForUser(_me), {'r'});
     });
   });
 

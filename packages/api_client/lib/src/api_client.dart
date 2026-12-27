@@ -271,6 +271,17 @@ class ApiClient {
   /// route the server does not have.
   static bool Function(String routeId)? runRouteLinkWaits;
 
+  /// [runRouteLinkWaits], and true when it cannot say: a link can follow later,
+  /// and a fault in the route store must not keep a run from going up.
+  static bool leavesOffRunRoute(String routeId) {
+    try {
+      return runRouteLinkWaits?.call(routeId) ?? false;
+    } catch (e) {
+      debugPrint('ApiClient.runRouteLinkWaits failed: $e');
+      return true;
+    }
+  }
+
   static void _notifyRunRouteLinkDropped(String runId, String routeId) {
     try {
       onRunRouteLinkDropped?.call(runId, routeId);
@@ -2415,7 +2426,7 @@ class ApiClient {
     final waiting = <String, String>{
       for (final row in rows)
         if (row[RunRow.colRouteId] case final String routeId
-            when runRouteLinkWaits?.call(routeId) ?? false)
+            when leavesOffRunRoute(routeId))
           row[RunRow.colId] as String: routeId,
     };
     final sent = [

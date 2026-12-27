@@ -713,8 +713,17 @@ Future<bool> _pushRunEdit(
       final rebased = await runStore.runById(runId);
       if (rebased == null) return true;
       final routeId = rebased.routeId;
+      if (routeId != null &&
+          edit.fields.contains(RunEditField.routeId) &&
+          (routeStore?.deletedUnsent(routeId) ?? false)) {
+        await runStore.dropPendingRouteLink(runId);
+        return _pushRunEdit(api, runStore, runId, routeStore,
+            holdLink: holdLink);
+      }
       final waits = holdLink ||
-          routeId != null && (routeStore?.awaitsPush(routeId) ?? false);
+          routeId != null &&
+              ((routeStore?.awaitsPush(routeId) ?? false) ||
+                  ApiClient.leavesOffRunRoute(routeId));
       final held = waits ? edit.fields.intersection(link) : const <String>{};
       final fields = edit.fields.difference(held);
       if (fields.isEmpty) return false;
@@ -780,13 +789,19 @@ class RouteLinkKeeper {
   final Set<String> _waited = {};
 
   /// A run saved before its route got a new id can still be on its way up
-  /// naming the old one, which is another account's.
+  /// naming the old one, which is another account's. One whose route was
+  /// deleted unsent goes without the link for good.
   bool _waits(String routeId) {
     final routes = routeStore;
-    if (routes == null ||
-        !routes.holdsUnsent(routeId) &&
-            routes.currentRouteId(routeId) == routeId) {
-      return false;
+    if (routes == null) return false;
+    try {
+      if (routes.deletedUnsent(routeId)) return true;
+      if (!routes.holdsUnsent(routeId) &&
+          routes.currentRouteId(routeId) == routeId) {
+        return false;
+      }
+    } catch (e) {
+      debugPrint('Sync: could not tell whether route $routeId waits: $e');
     }
     _waited.add(routeId);
     return true;
@@ -811,6 +826,7 @@ class RouteLinkKeeper {
     try {
       final routes = routeStore;
       if (routes == null) return;
+      if (routes.deletedUnsent(routeId)) return;
       if (!_waited.contains(routeId) &&
           !await routes.requeueUnlessOnServer(routeId)) {
         return;
@@ -937,6 +953,7 @@ Future<bool> drainUnsyncedRoutes(
   // synced — the routes counterpart of issue #675's run-side guard.
   // Filtered here (inside the shared drain) rather than at each call
   // site so the foreground and background paths can't drift.
+  await routeStore.cancelDeletesOfSavedAgain(api.userId);
   final pendingDeleteIds = routeStore.pendingRemoteDeletesForUser(api.userId);
   // One given a new id waits until all that named the old one has followed:
   // sent before that, a stop would leave runs naming another account's route.
@@ -961,6 +978,11 @@ Future<bool> drainUnsyncedRoutes(
     if (api.userId != userId) {
       failed++;
       break;
+    }
+    // Deleted while the ones before it were sent, or while its runs followed.
+    if (!routeStore.holdsUnsent(route.id) ||
+        routeStore.pendingRemoteDeletesForUser(userId).contains(route.id)) {
+      continue;
     }
     try {
       final sent = routeStore.copyToPush(route);
