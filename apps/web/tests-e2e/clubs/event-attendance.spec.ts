@@ -64,6 +64,7 @@ test.describe('/clubs/[slug]/events/[id] — attendance', () => {
 		await expect(attendedBtn).toBeVisible({ timeout: 10_000 });
 		await attendedBtn.click();
 		await expect(attendedBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+		await expect(attendedBtn).toBeFocused();
 
 		// Persisted: attendance set, RSVP status untouched.
 		await expect

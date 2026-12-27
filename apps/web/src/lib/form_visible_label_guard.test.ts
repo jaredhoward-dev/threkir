@@ -22,6 +22,9 @@
 //    `role="group"` a `field-label` with content). A lone field under a legend
 //    is an ordinary field and owes a label of its own.
 //
+// A control nobody sees (`type="hidden"`, or a file input with `hidden` whose
+// button opens it) owes nothing (decisions § 3429).
+//
 // FORMS is the boundary of what was swept, not the app's: add a form here and
 // the test names every control on it that owes a label.
 
@@ -39,6 +42,7 @@ const FORMS = [
 	'lib/components/ChallengeInviteLink.svelte',
 	'lib/components/CheckpointManager.svelte',
 	'lib/components/ClubVerificationCard.svelte',
+	'lib/components/ClubPhotos.svelte',
 	'lib/components/CoachPlanEditCard.svelte',
 	'lib/components/ConfirmDialog.svelte',
 	'lib/components/ConnectorLevelPicker.svelte',
@@ -62,9 +66,11 @@ const FORMS = [
 	'lib/components/ReportDialog.svelte',
 	'lib/components/RouteConditions.svelte',
 	'lib/components/RouteMarkerEditor.svelte',
+	'lib/components/RoutePhotos.svelte',
 	'lib/components/RoutineEditor.svelte',
 	'lib/components/RunEditor.svelte',
 	'lib/components/RunGearChips.svelte',
+	'lib/components/RunPhotos.svelte',
 	'lib/components/RunRaceResult.svelte',
 	'lib/components/SegmentsPanel.svelte',
 	'lib/components/SessionCheckinPrompt.svelte',
@@ -89,6 +95,7 @@ const FORMS = [
 	'routes/plans/[id]/+page.svelte',
 	'routes/plans/library/[id]/+page.svelte',
 	'routes/plans/new/+page.svelte',
+	'routes/routes/[id]/+page.svelte',
 	'routes/routes/[id]/roadbook/+page.svelte',
 	'routes/runs/[id]/+page.svelte',
 	'routes/safety/confirm/+page.svelte',
@@ -98,6 +105,7 @@ const FORMS = [
 	'routes/settings/display/+page.svelte',
 	'routes/settings/gear/+page.svelte',
 	'routes/settings/notifications/+page.svelte',
+	'routes/settings/privacy/+page.svelte',
 	'routes/settings/recording/+page.svelte',
 	'routes/settings/safety/+page.svelte',
 	'routes/settings/training/+page.svelte',
@@ -279,7 +287,7 @@ export function unlabelledControls(source: string): string[] {
 	const failures: string[] = [];
 	for (const el of els) {
 		if (!CONTROLS.has(el.name)) continue;
-		if (attr(el, 'type') === 'hidden') continue;
+		if (attr(el, 'type') === 'hidden' || /(?:^|\s)hidden(?=[\s/]|$)/.test(el.attrs)) continue;
 		if (
 			el.ancestors.some(
 				(a) =>
@@ -464,6 +472,8 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 		[],
 		'the two branches of one {#if} are one control'
 	);
+	assert.deepEqual(unlabelledControls(`<input type="file" accept="image/*" hidden onchange={pick} />`), []);
+	assert.equal(unlabelledControls(`<input class="hidden-until" aria-hidden="false" placeholder="a" />`).length, 1);
 	assert.deepEqual(unlabelledControls('<script>const a = "<input />";</script><p>hi</p>'), []);
 });
 

@@ -93,6 +93,7 @@
 	}
 
 	async function download() {
+		if (busy) return;
 		if (choice === 'list') await handleExportCsv();
 		else await requestExport('backup');
 	}
@@ -239,6 +240,7 @@
 	}
 
 	async function handleExportJson() {
+		if (busy) return;
 		exportingJson = true;
 		try {
 			const runs = (await fetchAllRunRows()).map(({ user_id: _uid, ...rest }) => rest);
@@ -251,6 +253,7 @@
 	}
 
 	async function handleBackup() {
+		if (busy) return;
 		backingUp = true;
 		backupProgress = null;
 		backupShortfall = null;
@@ -314,7 +317,7 @@
 			class:btn-primary={primary === 'download'}
 			class:btn-outline={primary !== 'download'}
 			onclick={download}
-			disabled={busy}
+			aria-disabled={busy}
 			data-testid="download-my-data-button"
 		>
 			<span class="material-symbols">download</span>
@@ -405,7 +408,7 @@
 		<p class="desc">{m('settingsAccount.backupDesc')}</p>
 		<p class="desc" data-testid="other-formats-restore">{m('dataDownload.otherFormatsRestore')}</p>
 		<div class="btn-row">
-			<button class="btn btn-outline" onclick={handleBackup} disabled={busy}>
+			<button class="btn btn-outline" onclick={handleBackup} aria-disabled={busy}>
 				<span class="material-symbols">archive</span>
 				{backingUp
 					? backupProgress
@@ -413,11 +416,11 @@
 						: m('settingsAccount.backingUp')
 					: m('settingsAccount.downloadBackup')}
 			</button>
-			<button class="btn btn-outline" onclick={handleExportJson} disabled={busy}>
+			<button class="btn btn-outline" onclick={handleExportJson} aria-disabled={busy}>
 				<span class="material-symbols">code</span>
 				{exportingJson ? m('settingsAccount.exporting') : m('settingsAccount.exportJson')}
 			</button>
-			<button class="btn btn-outline" onclick={() => requestExport('gpx')} disabled={busy} title={m('settingsAccount.cloudExportTitle')}>
+			<button class="btn btn-outline" onclick={() => (busy ? undefined : requestExport('gpx'))} aria-disabled={busy} title={m('settingsAccount.cloudExportTitle')}>
 				<span class="material-symbols">cloud_download</span>
 				{exportingGpx || (building && job?.format === 'gpx') ? m('settingsAccount.buildingZip') : m('settingsAccount.cloudExport')}
 			</button>

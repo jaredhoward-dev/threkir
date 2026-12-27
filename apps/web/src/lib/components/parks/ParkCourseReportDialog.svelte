@@ -154,7 +154,7 @@
 			type="button"
 			class="btn btn-primary"
 			onclick={handleSubmit}
-			disabled={!canSubmit}
+			aria-disabled={!canSubmit}
 			data-testid="park-course-report-submit"
 		>
 			{busy ? m('parks.report.submitting') : m('parks.report.submit')}

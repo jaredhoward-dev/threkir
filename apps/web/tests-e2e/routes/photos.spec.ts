@@ -83,6 +83,7 @@ test.describe('/routes/[id] — RoutePhotos upload + caption + delete', () => {
 		await expect(
 			page.locator('figcaption', { hasText: 'e2e route caption' })
 		).toBeVisible({ timeout: 5_000 });
+		await expect(page.getByRole('button', { name: /Add photo/ })).toBeFocused();
 
 		const admin = getAdminClient();
 		const rows = await readRows(

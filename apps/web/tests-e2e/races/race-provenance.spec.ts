@@ -157,6 +157,7 @@ test.describe('race provenance and course alerts (web)', () => {
 		await page.getByTestId('course-alert-message').fill('The river path is closed; the course stays on the road.');
 		await page.getByTestId('course-alert-post').click();
 		await expect(page.getByText('Course alert posted.')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('course-alert-post')).toBeFocused();
 		const alert = page.getByTestId('course-alert');
 		await expect(alert).toHaveCount(1);
 		await expect(alert).toHaveAttribute('data-kind', 'closure');

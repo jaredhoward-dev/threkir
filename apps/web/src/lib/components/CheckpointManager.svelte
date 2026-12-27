@@ -205,10 +205,10 @@
 						</span>
 					</div>
 					<div class="cp-actions">
-						<button type="button" class="icon-btn" onclick={() => move(i, -1)} disabled={busy || i === 0} aria-label={m('checkpoint.moveUp')}>
+						<button type="button" class="icon-btn" onclick={() => move(i, -1)} aria-disabled={busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
 							<span class="material-symbols" aria-hidden="true">arrow_upward</span>
 						</button>
-						<button type="button" class="icon-btn" onclick={() => move(i, 1)} disabled={busy || i === checkpoints.length - 1} aria-label={m('checkpoint.moveDown')}>
+						<button type="button" class="icon-btn" onclick={() => move(i, 1)} aria-disabled={busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
 							<span class="material-symbols" aria-hidden="true">arrow_downward</span>
 						</button>
 						<button type="button" class="btn-link" onclick={() => openEdit(cp)}>{m('checkpoint.edit')}</button>
@@ -355,11 +355,11 @@
 		cursor: pointer;
 		color: var(--color-text-tertiary);
 	}
-	.icon-btn:hover:not(:disabled) {
+	.icon-btn:hover:not([aria-disabled='true']) {
 		background: var(--color-bg-secondary);
 		color: var(--color-text);
 	}
-	.icon-btn:disabled {
+	.icon-btn[aria-disabled='true'] {
 		opacity: 0.35;
 		cursor: default;
 	}

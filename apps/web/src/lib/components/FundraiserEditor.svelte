@@ -180,7 +180,7 @@
 		<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>
 			{m('fundraiser.cancel')}
 		</button>
-		<button type="submit" class="btn btn-primary" disabled={!canSave || saving} data-testid="fundraiser-save">
+		<button type="submit" class="btn btn-primary" aria-disabled={!canSave || saving} data-testid="fundraiser-save">
 			{m('fundraiser.save')}
 		</button>
 	</div>

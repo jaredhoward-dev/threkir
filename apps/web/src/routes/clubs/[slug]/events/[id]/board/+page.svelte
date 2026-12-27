@@ -420,7 +420,7 @@
 			</label>
 			<div class="form-actions">
 				<button type="button" class="btn btn-secondary" onclick={() => (weighTarget = null)}>{m('checkpoint.cancel')}</button>
-				<button type="submit" class="btn btn-primary" disabled={busy !== null || !wConsent}>{m('checkpoint.recordWeighIn')}</button>
+				<button type="submit" class="btn btn-primary" aria-disabled={busy !== null || !wConsent}>{m('checkpoint.recordWeighIn')}</button>
 			</div>
 		</form>
 	</Modal>

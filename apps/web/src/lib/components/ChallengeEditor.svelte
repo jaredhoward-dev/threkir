@@ -432,7 +432,7 @@
 		<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>
 			{m('challenges.cancel')}
 		</button>
-		<button type="submit" class="btn btn-primary" disabled={busy || !title.trim()}>
+		<button type="submit" class="btn btn-primary" aria-disabled={busy || !title.trim()}>
 			{existing ? m('challenges.save') : m('challenges.create')}
 		</button>
 	</div>

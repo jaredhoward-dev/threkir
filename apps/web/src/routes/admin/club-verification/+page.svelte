@@ -336,7 +336,7 @@
 			<button
 				class={action?.kind === 'approve' ? 'btn-primary' : 'btn-danger'}
 				type="submit"
-				disabled={acting}
+				aria-disabled={acting}
 				data-testid="club-verification-action-confirm"
 			>
 				{action?.kind === 'approve'

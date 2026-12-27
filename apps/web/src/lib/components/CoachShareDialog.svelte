@@ -110,7 +110,7 @@
 				type="button"
 				class="btn btn-primary btn-sm"
 				data-testid="coach-share-send"
-				disabled={sending || picked.length === 0 || tooLong || !coachId}
+				aria-disabled={sending || picked.length === 0 || tooLong || !coachId}
 				onclick={() => void send()}
 			>
 				{sending ? tr('coachShare.sending') : tr('coachShare.send')}

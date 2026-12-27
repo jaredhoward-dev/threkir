@@ -197,8 +197,8 @@
 			<button
 				type="button"
 				class="btn publish-btn"
-				onclick={onpublish}
-				disabled={publishing}
+				onclick={() => (publishing ? undefined : onpublish?.())}
+				aria-disabled={publishing}
 			>
 				<span class="material-symbols">link</span>
 				{publishing ? t('recap.publishing') : t('recap.publishAndShare')}

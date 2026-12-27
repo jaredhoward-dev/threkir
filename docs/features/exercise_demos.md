@@ -266,7 +266,7 @@ no figure is drawn until it is used, so nothing animates in a list.
 | Routine editor, each exercise | `RoutineEditor.svelte` | the compose sheet above |
 | Your routine's page | `routes/gym/routines/[id]` | `routine_detail_screen.dart` |
 | Official and public routine preview | `routes/gym/routines/library/[id]` | `routine_public_library_screen.dart` |
-| A class event's page, each movement of its routine | not yet (#1692) | `event_detail_screen.dart` |
+| A class event's routine, each movement | `ClassRoutineSteps.svelte` on `routes/clubs/[slug]/events/[id]` | `event_detail_screen.dart` |
 
 Not offered, on purpose: a logged workout's page, one exercise's history, the
 records page and the dashboard (records of what was done, not a place a
@@ -346,8 +346,6 @@ limits of the 21, for whoever checks the form:
 On #1692: the form check by a qualified person, the three official routine
 movements with no file yet (Bulgarian Split Squat, Hip Thrust and Romanian
 Deadlift, which need a bench or a load), the rest of the catalogue,
-equipment (barbell, cable, machine), translation of the how-to text, the way
-to the how-to from a class event's page on web (the phone's lists the attached
-routine's exercises with it, decisions § 3427), and a first
+equipment (barbell, cable, machine), translation of the how-to text, and a first
 look at the figures moving in a browser and on a phone (none has been seen
 outside the contact sheets).

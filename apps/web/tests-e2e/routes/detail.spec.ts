@@ -294,7 +294,7 @@ test.describe('/routes/[id]', () => {
 
 		// Add tag — fill the .tag-add input and submit via Enter
 		// (the form submit handler calls addTag).
-		const tagInput = page.locator('.tag-add input[type="text"]');
+		const tagInput = page.getByLabel('add tag');
 		await tagInput.fill(tag);
 		await tagInput.press('Enter');
 		await expect(page.locator('.tag-chip', { hasText: tag })).toBeVisible({
@@ -402,6 +402,7 @@ test.describe('/routes/[id]', () => {
 			await expect(
 				page.locator('.review-card', { hasText: comment })
 			).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByTestId('route-review-toggle')).toBeFocused();
 
 			// Backend confirms the row.
 			const row = await readRow(

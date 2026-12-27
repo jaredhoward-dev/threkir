@@ -139,6 +139,7 @@
 	}
 
 	function onStartClick(card: Card): void {
+		if (busy) return;
 		if (card.draft.status === 'sent_to_coach') confirmingStart = card;
 		else if (needsYes(card)) confirmingStart = card;
 		else void start(card, false);
@@ -208,7 +209,7 @@
 					<button
 						type="button"
 						class="btn btn-primary btn-sm"
-						disabled={busy}
+						aria-disabled={busy}
 						aria-busy={busy}
 						onclick={() => onStartClick(card)}
 						data-testid="plan-draft-start"

@@ -192,6 +192,7 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		await expect(page.getByTestId('waitlist-waiting')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('join-waitlist')).toHaveCount(0);
 		await expect(page.getByTestId('leave-waitlist')).toBeVisible();
+		await expect(box.locator('.register-status').first()).toBeFocused();
 
 		const row = await readMaybeRow('viewer waitlist row', viewerRows(id).maybeSingle());
 		expect(row?.status).toBe('waitlisted');

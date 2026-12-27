@@ -106,7 +106,7 @@ test.describe('Near you on the first-run Home', () => {
 			await expect(rows.first()).toBeVisible({ timeout: 15_000 });
 			await expect(page.getByTestId('near-you-ask')).toHaveCount(0);
 			await expect(page.getByTestId('near-you-fallback')).toHaveCount(0);
-			await expect(section.getByRole('button', { name: 'Change' })).toBeVisible();
+			await expect(section.getByRole('button', { name: 'Change' })).toBeFocused();
 			expect(await locationAsks(page)).toBeGreaterThan(0);
 
 			const kinds = await rows.evaluateAll((els) =>

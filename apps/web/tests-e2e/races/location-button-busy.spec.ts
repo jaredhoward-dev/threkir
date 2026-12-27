@@ -62,6 +62,7 @@ test('Use my location on /races is busy until the fix answers', async ({ page })
 
 	await page.evaluate(() => window.__geoAnswer());
 	await expect(button).toBeEnabled();
+	await expect(button).toBeFocused();
 });
 
 test("the parks map's locate button reads busy until the fix answers", async ({ page }) => {

@@ -96,6 +96,7 @@ test.describe('/routes/[id] — condition reports (owner)', () => {
 		await expect(rows.first().locator('.chip')).toHaveText('Flooded');
 		await expect(rows.first().locator('.sev-tag')).toHaveText('Impassable');
 		await expect(rows.first().locator('.condition-note')).toHaveText('Creek over the bridge');
+		await expect(page.locator('.conditions-header button')).toBeFocused();
 	});
 
 	test('the report form takes focus when it opens and gives it back on Cancel', async ({ page }) => {

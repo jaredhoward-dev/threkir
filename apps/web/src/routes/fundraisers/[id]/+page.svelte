@@ -372,7 +372,7 @@
 					<button
 						type="submit"
 						class="btn btn-primary"
-						disabled={donating || amountMajor == null || amountMajor <= 0}
+						aria-disabled={donating || (amountMajor == null || amountMajor <= 0)}
 						data-testid="donate-submit"
 					>
 						{m('fundraiser.donateSubmit')}

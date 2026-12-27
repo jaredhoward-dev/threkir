@@ -1188,8 +1188,8 @@
 						<button
 							type="button"
 							class="describe-btn"
-							onclick={describe}
-							disabled={describing}
+							onclick={handsFocus(() => void describe(), '.route-description')}
+							aria-disabled={describing}
 						>
 							<span class="material-symbols">auto_awesome</span>
 							{describing ? m('routeDetail.describing') : m('routeDetail.describe')}
@@ -1210,11 +1210,11 @@
 							{/each}
 							{#if isOwner}
 								<form class="tag-add" onsubmit={(e) => { e.preventDefault(); addTag(); }}>
+									<label for="route-tag-input">{m('routeDetail.addTagPlaceholder')}</label>
 									<input
+										id="route-tag-input"
 										type="text"
 										bind:value={tagDraft}
-										placeholder={m('routeDetail.addTagPlaceholder')}
-										aria-label={m('routeDetail.addTagPlaceholder')}
 										maxlength="24"
 										readonly={tagsSaving}
 									/>
@@ -1266,7 +1266,8 @@
 
 			{#if shareLink}
 				<div class="share-bar">
-					<input type="text" readonly value={shareLink} aria-label={m('routeDetail.shareLinkLabel')} />
+					<label for="route-share-link">{m('routeDetail.shareLinkLabel')}</label>
+					<input id="route-share-link" type="text" readonly value={shareLink} />
 					<button class="btn btn-outline btn-sm" onclick={copyShareLink}>
 						{shareCopied ? m('routeDetail.copied') : m('routeDetail.copy')}
 					</button>
@@ -1435,7 +1436,7 @@
 					{/snippet}
 					{#snippet trailing()}
 						{#if auth.loggedIn}
-							<button class="btn btn-outline btn-sm" onclick={() => showReviewForm = !showReviewForm}>
+							<button class="btn btn-outline btn-sm" onclick={() => showReviewForm = !showReviewForm} data-testid="route-review-toggle">
 								{showReviewForm ? m('routeDetail.cancel') : m('routeDetail.rate')}
 							</button>
 						{/if}
@@ -1465,7 +1466,7 @@
 							class="review-textarea"
 							rows="2"
 						></textarea>
-						<button class="btn {editingDetails ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick={submitReview} disabled={reviewSubmitting} data-testid="route-review-submit">{m('routeDetail.submit')}</button>
+						<button class="btn {editingDetails ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick={handsFocus(submitReview, '[data-testid="route-review-toggle"]')} aria-disabled={reviewSubmitting} data-testid="route-review-submit">{m('routeDetail.submit')}</button>
 					</div>
 				{/if}
 
@@ -1977,11 +1978,11 @@
 		border-radius: var(--radius-sm, 6px);
 		cursor: pointer;
 	}
-	.describe-btn:hover:not(:disabled) {
+	.describe-btn:hover:not([aria-disabled='true']) {
 		color: var(--color-text);
 		border-color: var(--color-text-secondary);
 	}
-	.describe-btn:disabled {
+	.describe-btn[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: default;
 	}
@@ -2047,6 +2048,7 @@
 
 	.share-bar {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-sm);
 		margin-bottom: var(--space-xl);
 		padding: var(--space-md);
@@ -2054,8 +2056,15 @@
 		border-radius: var(--radius-md);
 	}
 
+	.share-bar label {
+		flex-basis: 100%;
+		font-size: 0.8rem;
+		color: var(--color-text-secondary);
+	}
+
 	.share-bar input {
 		flex: 1;
+		min-width: 0;
 		padding: var(--space-xs) var(--space-md);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -2220,6 +2229,15 @@
 	 * field — matches the dashed-chip pattern other apps use for
 	 * "add" actions. Foreground colour-tertiary so it doesn't
 	 * compete with the real chips when empty. */
+	.tag-add {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.tag-add label {
+		font-size: 0.78rem;
+		color: var(--color-text-secondary);
+	}
 	.tag-add input {
 		padding: 0.15rem 0.55rem;
 		border: 1px dashed var(--color-border);
@@ -2230,9 +2248,6 @@
 		min-width: 5rem;
 		width: 7rem;
 		transition: border-color var(--transition-fast);
-	}
-	.tag-add input::placeholder {
-		color: var(--color-text-tertiary);
 	}
 	.tag-add input:hover,
 	.tag-add input:focus {

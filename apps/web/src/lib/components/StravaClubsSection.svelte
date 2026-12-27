@@ -82,7 +82,7 @@
 					if (other !== club && other.linkedClub?.id === target.id) other.linkedClub = null;
 				}
 			}
-			pickerFor = null;
+			closePicker();
 			showToast(m('stravaClubs.linked', { name: target.name }), 'success');
 		} catch (e) {
 			const failure = e instanceof StravaClubLinkFailure ? e : new StravaClubLinkFailure('generic');
@@ -167,7 +167,7 @@
 										{/each}
 									</select>
 								</label>
-								<button class="btn btn-primary btn-sm" type="button" disabled={busy || !pickedClubId} onclick={() => link(club)}>
+								<button class="btn btn-primary btn-sm" type="button" aria-disabled={busy || !pickedClubId} onclick={() => link(club)}>
 									{m('stravaClubs.linkConfirm')}
 								</button>
 								<button class="btn btn-secondary btn-sm" type="button" disabled={busy} onclick={closePicker}>

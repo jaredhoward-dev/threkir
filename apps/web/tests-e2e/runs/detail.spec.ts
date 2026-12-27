@@ -1152,6 +1152,7 @@ test.describe('/runs/[id]', () => {
 			await expect(
 				page.locator('button:has(.material-symbols:text-is("share"))')
 			).toBeEnabled();
+			await expect(shareBtn).toBeFocused();
 			expect(patchCount).toBe(1);
 		} finally {
 			await deleteRun(planted);

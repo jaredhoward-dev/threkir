@@ -170,8 +170,9 @@ test.describe('placeholder-only text inputs now expose accessible names', () => 
 		const post = page.locator('article.post').filter({ hasText: /Big field expected/ }).first();
 		await expect(post).toBeVisible({ timeout: 10_000 });
 		await post.getByRole('button', { name: 'Reply' }).click();
-		await expect(post.getByRole('textbox', { name: 'Reply to post', exact: true })).toBeVisible({
+		await expect(post.getByLabel('Reply to post', { exact: true })).toBeVisible({
 			timeout: 5_000
 		});
+		await expect(post.locator('.reply-form label')).toBeVisible();
 	});
 });

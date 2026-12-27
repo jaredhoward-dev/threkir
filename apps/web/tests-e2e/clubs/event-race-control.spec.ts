@@ -108,6 +108,9 @@ test.describe('/clubs/[slug]/events/[id] — race control (admin + member multi-
 			await expect(
 				adminPage.getByRole('button', { name: 'GO', exact: true })
 			).toBeVisible({ timeout: 10_000 });
+			// Focus lands on the panel's heading, not on GO, so a held Enter
+			// cannot start the race (decisions § 3429).
+			await expect(adminPage.locator('#race-control-title')).toBeFocused();
 
 			// Member context picks it up via realtime — armed banner
 			// appears WITHOUT a reload. The banner copy is the

@@ -324,8 +324,8 @@
 					<button
 						type="button"
 						class="btn btn-outline"
-						onclick={markChecked}
-						disabled={busy}
+						onclick={handsFocus(markChecked, '[data-testid="race-course-link"]')}
+						aria-disabled={busy}
 						data-testid="race-course-mark-checked"
 					>
 						{m('raceCourse.markChecked')}
@@ -400,7 +400,7 @@
 				type="button"
 				class="btn btn-primary"
 				onclick={submitClaim}
-				disabled={busy || !claimClubId}
+				aria-disabled={busy || !claimClubId}
 				data-testid="race-course-claim-confirm"
 			>
 				{m('raceCourse.claimConfirm')}
@@ -534,7 +534,7 @@
 				type="button"
 				class="btn btn-primary"
 				onclick={submitSuggest}
-				disabled={busy || !suggestRouteId}
+				aria-disabled={busy || !suggestRouteId}
 				data-testid="race-course-suggest-confirm"
 			>
 				{m('raceCourse.suggestConfirm')}

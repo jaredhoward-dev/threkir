@@ -192,7 +192,7 @@
 				<button
 					type="submit"
 					class="btn btn-outline"
-					disabled={busy || message.trim().length === 0}
+					aria-disabled={busy || !message.trim()}
 					data-testid="course-alert-post"
 				>
 					{busy ? m('courseAlerts.posting') : m('courseAlerts.post')}

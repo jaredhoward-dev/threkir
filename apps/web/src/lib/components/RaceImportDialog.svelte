@@ -56,7 +56,7 @@
 	}
 
 	async function doProviderImport() {
-		if (!race || !importLeg || !importSpec) return;
+		if (!race || !importLeg || !importSpec || importBusy) return;
 		const scoped = scopeValue.trim() || undefined;
 		importBusy = true;
 		try {
@@ -97,7 +97,7 @@
 	}
 
 	async function doPasteImport() {
-		if (!race) return;
+		if (!race || importBusy) return;
 		importBusy = true;
 		try {
 			await importRaceResult({
@@ -137,7 +137,7 @@
 				<button
 					type="button"
 					class="btn btn-primary"
-					disabled={importBusy || (importSpec.scopeRequired && !scopeValue.trim())}
+					aria-disabled={importBusy || (importSpec.scopeRequired && !scopeValue.trim())}
 					onclick={doProviderImport}
 					data-testid={importSpec.submitTestId}
 				>
@@ -206,7 +206,7 @@
 					<button
 						type="submit"
 						class="btn btn-primary"
-						disabled={importBusy || (!pasteChip.trim() && !pasteGun.trim())}
+						aria-disabled={importBusy || (!pasteChip.trim() && !pasteGun.trim())}
 						data-testid="paste-save"
 					>
 						{m('races.matchConfirm')}

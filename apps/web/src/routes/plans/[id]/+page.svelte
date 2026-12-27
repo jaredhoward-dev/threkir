@@ -2636,7 +2636,7 @@
 						<button
 							class="btn btn-outline"
 							type="button"
-							disabled={!publishingTo || publishingBusy}
+							aria-disabled={!publishingTo || publishingBusy}
 							onclick={publishAsTemplate}
 						>
 							{m('planDetail.publish')}
@@ -2661,8 +2661,8 @@
 						<button
 							class="btn btn-outline"
 							type="button"
-							disabled={libraryBusy}
-							onclick={publishToLibrary}
+							aria-disabled={libraryBusy}
+							onclick={handsFocus(publishToLibrary, '[data-testid="plan-unpublish-library"]')}
 						>
 							{m('planDetail.publishLibrary')}
 						</button>
@@ -2715,7 +2715,7 @@
 						type="number"
 						bind:value={shiftDays}
 						step="1"
-						disabled={bulkBusy}
+						readonly={bulkBusy}
 					/>
 					<span class="shift-unit">{m('planDetail.days')}</span>
 					<button

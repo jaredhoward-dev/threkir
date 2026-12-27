@@ -281,7 +281,7 @@
 					{m('challenges.leave')}
 				</button>
 			{:else}
-				<button type="button" class="btn btn-primary" disabled={busy} onclick={doJoin}>
+				<button type="button" class="btn btn-primary" aria-disabled={busy} onclick={handsFocus(doJoin, '.cta-row button')}>
 					{m('challenges.join')}
 				</button>
 			{/if}

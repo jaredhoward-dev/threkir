@@ -226,6 +226,7 @@
 	}
 
 	async function toggle(item: IntegrationUI) {
+		if (item.loading) return;
 		if (item.connected) {
 			confirmingDisconnect = item.provider;
 			return;
@@ -314,6 +315,11 @@
 	let garminMaps = $state<MapReport | null>(null);
 	let garminFailures = $state<ImportFailureLog | null>(null);
 	let garminFileInput: HTMLInputElement | null = $state(null);
+
+	function chooseZip(input: HTMLInputElement | null) {
+		if (stravaImport.running || garminProgress !== null) return;
+		input?.click();
+	}
 
 	function garminDone(p: GarminZipProgress): number {
 		return p.imported + p.skipped + p.failed + (p.trashed ?? 0);
@@ -461,8 +467,8 @@
 			<button
 				type="button"
 				class="zip-btn"
-				disabled={stravaImport.running || garminProgress !== null}
-				onclick={() => zipFileInput?.click()}
+				aria-disabled={stravaImport.running || garminProgress !== null}
+				onclick={() => chooseZip(zipFileInput)}
 			>
 				{m('settingsIntegrations.chooseStravaZip')}
 			</button>
@@ -642,7 +648,7 @@
 							class="btn"
 							class:btn-disconnect={integration.connected}
 							class:btn-connect={!integration.connected}
-							disabled={integration.loading}
+							aria-disabled={integration.loading}
 							onclick={() => toggle(integration)}
 						>
 							{#if integration.loading}
@@ -685,8 +691,8 @@
 			<button
 				type="button"
 				class="zip-btn"
-				disabled={stravaImport.running || garminProgress !== null}
-				onclick={() => garminFileInput?.click()}
+				aria-disabled={stravaImport.running || garminProgress !== null}
+				onclick={() => chooseZip(garminFileInput)}
 			>
 				{m('settingsIntegrations.chooseGarminExport')}
 			</button>

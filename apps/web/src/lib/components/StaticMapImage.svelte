@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { handsFocusOnLeave, type FocusTarget } from '#lib/util/focus_handoff.ts';
 
 	/// Every static-map `<img>` on web renders through here. The picture is
 	/// decoration over a card that already works without it (an L3 map layer
@@ -13,7 +14,8 @@
 	///
 	/// `frame` wraps the image when it renders and is dropped with it, for a
 	/// caller whose image sits inside a link that would otherwise be left
-	/// behind empty.
+	/// behind empty. Such a link can hold focus when the image fails, so its
+	/// caller names in `returnFocus` what takes it (WCAG 2.4.3).
 	let {
 		src,
 		alt,
@@ -23,6 +25,7 @@
 		crossorigin,
 		fallback,
 		frame,
+		returnFocus,
 	}: {
 		src: string;
 		alt: string;
@@ -32,9 +35,15 @@
 		crossorigin?: 'anonymous';
 		fallback?: Snippet;
 		frame?: Snippet<[Snippet]>;
+		returnFocus?: FocusTarget;
 	} = $props();
 
 	let failedSrc = $state<string | null>(null);
+
+	function fail(e: Event) {
+		if (returnFocus) void handsFocusOnLeave([(e.currentTarget as HTMLElement).closest('a')], returnFocus);
+		failedSrc = src;
+	}
 </script>
 
 {#snippet image()}
@@ -46,7 +55,7 @@
 		decoding="async"
 		{crossorigin}
 		data-testid={testid}
-		onerror={() => (failedSrc = src)}
+		onerror={fail}
 	/>
 {/snippet}
 

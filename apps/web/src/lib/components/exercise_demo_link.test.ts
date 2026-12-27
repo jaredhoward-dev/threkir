@@ -34,6 +34,7 @@ const FIGURE = 'lib/components/ExerciseDemo.svelte';
 
 /** Every surface outside the session player, and how it hands the library to the link. */
 const SURFACES: { file: string; library: string }[] = [
+	{ file: 'lib/components/ClassRoutineSteps.svelte', library: 'demos.current' },
 	{ file: 'lib/components/ExerciseCataloguePicker.svelte', library: 'demos.current' },
 	{ file: 'lib/components/GymExecutionBand.svelte', library: 'demoLibrary' },
 	{ file: 'lib/components/GymEditor.svelte', library: 'demos.current' },

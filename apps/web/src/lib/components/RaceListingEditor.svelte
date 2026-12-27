@@ -131,7 +131,7 @@
 		<button type="button" class="btn btn-outline" onclick={() => oncancel?.()}>
 			{m('races.cancel')}
 		</button>
-		<button type="submit" class="btn btn-primary" disabled={!canSave} data-testid="race-save">
+		<button type="submit" class="btn btn-primary" aria-disabled={!canSave} data-testid="race-save">
 			{m('races.save')}
 		</button>
 	</div>

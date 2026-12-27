@@ -140,6 +140,7 @@ test.describe('Your Strava clubs — configured build', () => {
 			`/clubs/${RICHMOND.slug}`,
 		);
 		await expect(row.getByRole('button', { name: 'Unlink' })).toBeVisible();
+		await expect(row.locator('button').first()).toBeFocused();
 		await expect(page.getByText(`Linked to ${RICHMOND.name}.`)).toBeVisible();
 		expect(calls).toEqual([
 			{ action: 'list' },
