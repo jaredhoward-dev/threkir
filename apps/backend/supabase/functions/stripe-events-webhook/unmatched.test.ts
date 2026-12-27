@@ -222,3 +222,43 @@ Deno.test('a failure that is older than the debt, or of a part of it, leaves the
     assertEquals([db.rows[0].state, db.rows[0].failed_refund_ids], [want, [refund.id]]);
   }
 });
+
+Deno.test('a part refunded before we heard the order was gone keeps the record, and its failure is listed', async () => {
+  const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refunded' }]);
+  const part = readCharge({ payment_intent: 'pi_1', amount: 5000, amount_refunded: 700, refunded: false });
+  assertEquals((await (await handleOrderRefunded(db.client, part, NOW)).json()).unmatched_payment, 'part_refunded');
+  assertEquals([db.rows[0].state, db.rows[0].state_changed_at, db.rows[0].refunded_at], ['refunded', NOW.toISOString(), null]);
+  await handleOrderRefunded(db.client, part, minute(-5));
+  assertEquals(db.rows[0].state_changed_at, NOW.toISOString(), 'an older one does not shorten it');
+  await reopenUnmatchedRefund(db.client, readRefund({ id: 're_p', payment_intent: 'pi_1', status: 'failed', amount: 700 }), minute(1));
+  assertEquals([db.rows[0].state, db.rows[0].failed_refund_cents], ['refunded', [700]]);
+});
+
+Deno.test('a refund and a failure in the same second are told apart by Stripe, and only by a clear yes', async () => {
+  const at = NOW.toISOString();
+  const answers = { yes: () => Promise.resolve(true), no: () => Promise.resolve(false), none: () => Promise.reject(new Error('down')) };
+  const listed = { ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_failed', state_changed_at: at, failed_refund_ids: ['re_1'], failed_refund_at: [at], failed_refund_cents: [5000] };
+  for (const [answer, status, state] of [['yes', 200, 'refunded'], ['no', 200, 'refund_failed'], ['none', 500, 'refund_failed']] as const) {
+    const heardLast = ledger([{ ...listed }]);
+    assertEquals((await handleOrderRefunded(heardLast.client, paidBack, NOW, answers[answer])).status, status, answer);
+    assertEquals(heardLast.rows[0].state, state, answer);
+    const heardFirst = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refunded', refunded_at: at }]);
+    assertEquals((await reopenUnmatchedRefund(heardFirst.client, failure('re_1'), NOW, answers[answer]))!.status, status, answer);
+    assertEquals(heardFirst.rows[0].state, state, answer);
+    // The next word on either finds it settled, or asks again.
+    await handleOrderRefunded(heardLast.client, paidBack, NOW, answers.yes);
+    await reopenUnmatchedRefund(heardFirst.client, failure('re_1'), minute(5000), answers.yes);
+    assertEquals([heardLast.rows[0].state, heardFirst.rows[0].state], ['refunded', 'refunded'], answer);
+    // The refund that stood fails in that second too.
+    await reopenUnmatchedRefund(heardFirst.client, failure('re_2'), NOW, answers.no);
+    assertEquals([heardFirst.rows[0].state, heardFirst.rows[0].refunded_at], ['refund_failed', at], answer);
+  }
+});
+
+Deno.test('Stripe is not asked when the seconds already say', async () => {
+  const asked = () => Promise.reject(new Error('asked'));
+  const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_failed', state_changed_at: minute(1).toISOString() }]);
+  assertEquals((await handleOrderRefunded(db.client, paidBack, new Date(minute(1).getTime() + 1000), asked)).status, 200);
+  assertEquals((await reopenUnmatchedRefund(db.client, failure('re_1'), minute(1), asked))!.status, 200);
+  assertEquals(db.rows[0].state, 'refunded');
+});

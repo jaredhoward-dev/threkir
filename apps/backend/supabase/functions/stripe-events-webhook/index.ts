@@ -75,7 +75,7 @@ import {
 } from './lib.ts';
 import { secretKey } from '../_shared/api_keys.ts';
 import { ownEnvironments } from '../_shared/stripe_environment.ts';
-import { stripeRestRefunds } from '../events-cancel/refund.ts';
+import { stripeRefundCheck, stripeRestRefunds } from '../events-cancel/refund.ts';
 import { handleCompleted } from './completed.ts';
 import { claimDelivery, finishDelivery, releaseDelivery } from './delivery.ts';
 import {
@@ -158,6 +158,8 @@ async function dispatchStripeEvent(
 ): Promise<Response> {
   const obj = event.data.object;
   const environments = ownEnvironments(Deno.env.get('SUPABASE_URL'), Deno.env.get('STRIPE_FORMER_HOSTS'));
+  const stripeKey = Deno.env.get('STRIPE_SECRET_KEY') || null;
+  const check = stripeKey === null ? null : stripeRefundCheck(stripeKey, environments);
 
   if (
     event.type === STRIPE_EVENT.checkoutCompleted ||
@@ -170,7 +172,7 @@ async function dispatchStripeEvent(
     // decides whether it has, not which of them delivered the news.
     const session = readCheckoutSession(obj);
     const refunds: RefundDeps = {
-      stripeSecretKey: Deno.env.get('STRIPE_SECRET_KEY') || null,
+      stripeSecretKey: stripeKey,
       transport: (stripeSecretKey) => stripeRestRefunds(stripeSecretKey, environments),
       environments,
     };
@@ -201,8 +203,8 @@ async function dispatchStripeEvent(
     const charge = readCharge(obj);
     const elsewhere = takenElsewhere(charge.metadata, environments);
     if (elsewhere) return elsewhere;
-    const donationRes = await handleDonationRefunded(service, charge, event.createdAt);
-    return donationRes ?? await handleOrderRefunded(service, charge, event.createdAt);
+    const donationRes = await handleDonationRefunded(service, charge, event.createdAt, check);
+    return donationRes ?? await handleOrderRefunded(service, charge, event.createdAt, check);
   }
   if (isRefundLifecycleEvent(event.type)) {
     // Say, once per refund delivery, which era this endpoint is configured
@@ -240,8 +242,8 @@ async function dispatchStripeEvent(
     if (!refundReversed(refund)) {
       return Response.json({ ok: true, ignored: event.type, refund_status: refund.status });
     }
-    const donationRes = await handleDonationRefundReversed(service, refund, event.createdAt);
-    return donationRes ?? await handleOrderRefundReversed(service, refund, event.createdAt);
+    const donationRes = await handleDonationRefundReversed(service, refund, event.createdAt, check);
+    return donationRes ?? await handleOrderRefundReversed(service, refund, event.createdAt, check);
   }
 
   // Unhandled types — recorded (dedupe) but no side effect.

@@ -12,12 +12,12 @@
 ///
 /// The handlers are the real ones. The database here is a model: the delete
 /// trigger, the capacity trigger and the two worklists are written again from
-/// 20280629150000 and 20280701100000, whose own tests (payments_accounted_for_test.sql,
-/// payment_problems_partial_dropped_test.sql) pin them. Two orders are not modelled:
-/// a bank's `refund.failed` before the first delivery of the payment's own
-/// completion, which is days older; and an erasure in the seconds between a partial
-/// refund in the dashboard and Stripe telling us of it, which leaves nothing here to
-/// remember it by.
+/// 20280629150000, 20280701100000 and 20280705100000, whose own tests (payments_accounted_for_test.sql,
+/// payment_problems_partial_dropped_test.sql, standing_payment_outlives_order_test.sql)
+/// pin them. Refunds are also made after an erasure, or before it with us told
+/// after, and in the same second as a failure, where only Stripe can say which came
+/// first (decisions § 3440). One order is not modelled: a bank's `refund.failed`
+/// before the first delivery of the payment's own completion, which is days older.
 ///
 /// Run with `cd apps/backend && deno test --allow-read
 /// supabase/functions/stripe-events-webhook/payment_life.test.ts`. A failure
@@ -25,7 +25,7 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
-import { refundOrder, refundUnrecordedPayment, StripeRefundError, type StripeRefunds } from '../events-cancel/refund.ts';
+import { type RefundCheck, refundOrder, refundUnrecordedPayment, StripeRefundError, type StripeRefunds } from '../events-cancel/refund.ts';
 import { handleCompleted } from './completed.ts';
 import { handleDonationCompleted, handleDonationRefunded, handleDonationRefundReversed } from './donations.ts';
 import { readCharge, readCheckoutSession, readRefund, STRIPE_EVENT } from './lib.ts';
@@ -234,7 +234,7 @@ class Ledger {
       if (before || this.buyerThere || (!old.seated_at && !this.settled(old.id) && !this.seat())) state = 'refund_due';
       else if (this.dropUnsettled(old)) state = 'needs_person';
     }
-    if (state === null && charged && (old.status === 'partially_refunded' || this.returnedCents() > 0)) [state, standing] = ['refunded', true];
+    if (state === null && charged) [state, standing] = ['refunded', true];
     if (state === null || this.t.unmatched_payments.some((u) => u.stripe_payment_intent_id === old.stripe_payment_intent_id)) return;
     const failures = this.t.payment_refunds.filter((x) => state !== 'refunded' || standing || (x.failed_at as string) < (old.refunded_at as string));
     this.t.unmatched_payments.push({
@@ -339,7 +339,8 @@ interface Payment {
   refunds: Array<{ id: string; bounced: boolean }>;
   /// Refunds of a part, from the dashboard. `owed` while the bank has sent it back
   /// and nothing since has made up for it.
-  parts: Array<{ id: string; bounced: boolean; owed: boolean }>;
+  /// `short` while Stripe still has that part of the payment.
+  parts: Array<{ id: string; bounced: boolean; owed: boolean; short: boolean }>;
   byHand: number;
   /// A person looked and the buyer keeps the place.
   agreed: boolean;
@@ -364,7 +365,9 @@ async function life(seed: number): Promise<string> {
   const say = (s: string) => void log.push(s);
   const payments: Payment[] = ['pi_1', ...(!donation && r.chance(0.2) ? ['pi_2'] : [])]
     .map((pi) => ({ pi, env: r.chance(0.85) ? HERE : undefined, refunds: [], parts: [], byHand: 0, agreed: false }));
-  const now = () => new Date();
+  // Stripe's clock, which `atOnce` stops: its times are whole seconds.
+  let second: Date | null = null;
+  const now = () => second ?? new Date();
   const events: Event[] = payments.map((payment) => ({ type: 'completed', payment, at: now(), done: false }));
   let calm = false;
   let hadSeat = false;
@@ -417,7 +420,7 @@ async function life(seed: number): Promise<string> {
     if (standing(p) > 0) throw new StripeRefundError('already', 'charge_already_refunded', 400, true);
     const id = `re_${p.pi}_${p.refunds.length}`;
     p.refunds.push({ id, bounced: false });
-    for (const x of p.parts) x.owed = false;
+    for (const x of p.parts) x.owed = x.short = false;
     say(`refund ${id}`);
     events.push({ type: 'refunded', payment: p, refund: id, at: now(), done: false });
   };
@@ -451,6 +454,13 @@ async function life(seed: number): Promise<string> {
     transport: () => stripe,
   });
 
+  const check: RefundCheck = (pi) => {
+    if (!calm && r.chance(0.2)) return Promise.reject(new Error('timeout'));
+    const p = payments.find((x) => x.pi === pi)!;
+    say(`Stripe is asked about ${pi}`);
+    return Promise.resolve(standing(p) > 0 && !p.parts.some((x) => x.short));
+  };
+
   const handle = async (e: Event): Promise<Response> => {
     const id = donation ? { kind: 'donation', donation_id: RECORD } : { order_id: RECORD };
     const metadata = { ...id, event_id: 'e', buyer_user_id: 'buyer', instance_start: DATE, ...(e.payment.env ? { env: e.payment.env } : {}) };
@@ -461,17 +471,17 @@ async function life(seed: number): Promise<string> {
     }
     if (e.type === 'refunded') {
       const c = readCharge({ payment_intent: pi, amount: 2000, amount_refunded: 2000, refunded: true, metadata });
-      return await handleDonationRefunded(client, c, e.at) ?? await handleOrderRefunded(client, c, e.at);
+      return await handleDonationRefunded(client, c, e.at, check) ?? await handleOrderRefunded(client, c, e.at, check);
     }
     if (e.type === 'part') {
       const c = readCharge({ payment_intent: pi, amount: PRICE, amount_refunded: PART * (1 + e.payment.parts.findIndex((x) => x.id === e.refund)), refunded: false, metadata });
-      return await handleDonationRefunded(client, c, e.at) ?? await handleOrderRefunded(client, c, e.at);
+      return await handleDonationRefunded(client, c, e.at, check) ?? await handleOrderRefunded(client, c, e.at, check);
     }
     const amount = e.payment.parts.some((x) => x.id === e.refund) ? PART : PRICE;
     const parent = [...db.t.donations, ...db.t.event_orders].find((o) => o.stripe_payment_intent_id === pi);
     if (parent) db.recordFailure(e.refund!, amount, donation ? 'donation_id' : 'event_order_id', parent.id, e.at);
     const f = readRefund({ id: e.refund, payment_intent: pi, status: 'failed', amount });
-    return await handleDonationRefundReversed(client, f, e.at) ?? await handleOrderRefundReversed(client, f, e.at);
+    return await handleDonationRefundReversed(client, f, e.at, check) ?? await handleOrderRefundReversed(client, f, e.at, check);
   };
   const deliver = async (e: Event) => {
     try {
@@ -546,25 +556,33 @@ async function life(seed: number): Promise<string> {
     if (PART_SETTLED_BY.includes(p.reason)) { for (const x of payment.parts) x.owed = false; }
     settle();
   };
-  // Somebody gives a part back from the dashboard, and Stripe tells us at once.
-  const refundPart = async () => {
-    const row = db.order ?? db.t.donations[0];
-    const p = payments.find((x) => x.pi === row?.stripe_payment_intent_id);
-    if (!p || (row.status !== 'paid' && row.status !== 'partially_refunded') || standing(p) + p.byHand > 0 || p.parts.length === 2) return;
+  // A payment that stands, here or in what its erasure left.
+  const standingPayment = () => {
+    const live = (db.order ?? db.t.donations[0]) as Row | undefined;
+    const pi = live
+      ? (live.status === 'paid' || live.status === 'partially_refunded') && live.stripe_payment_intent_id
+      : db.t.unmatched_payments.find((u) => u.reason === 'record_deleted' && u.state === 'refunded' && u.refunded_at === null)?.stripe_payment_intent_id;
+    return payments.find((p) => p.pi === pi && standing(p) + p.byHand === 0);
+  };
+  // Somebody gives a part back from the dashboard, and Stripe tells us when it can.
+  const refundPart = () => {
+    const p = standingPayment();
+    if (!p || p.parts.length === 2) return;
     const id = `re_${p.pi}_part_${p.parts.length}`;
-    p.parts.push({ id, bounced: false, owed: false });
+    p.parts.push({ id, bounced: false, owed: false, short: false });
     say(`part ${id}`);
-    const told: Event = { type: 'part', payment: p, refund: id, at: now(), done: false };
-    events.push(told);
-    calm = true;
-    await deliver(told);
-    calm = false;
+    events.push({ type: 'part', payment: p, refund: id, at: now(), done: false });
+  };
+  // Or all of it.
+  const refundByHand = () => {
+    const p = standingPayment();
+    if (p) refundAtStripe(p);
   };
   const bouncePart = () => {
     const p = payments.find((x) => x.parts.some((y) => !y.bounced));
     if (!p) return;
     const part = p.parts.find((x) => !x.bounced)!;
-    part.bounced = part.owed = true;
+    part.bounced = part.owed = part.short = true;
     say(`bounce ${part.id}`);
     for (let i = 0; i < 2; i++) events.push({ type: 'failed', payment: p, refund: part.id, at: now(), done: false });
   };
@@ -576,6 +594,19 @@ async function life(seed: number): Promise<string> {
     say(`bounce ${refund.id}`);
     // refund.failed and charge.refund.updated, together.
     for (let i = 0; i < 2; i++) events.push({ type: 'failed', payment: p, refund: refund.id, at: now(), done: false });
+  };
+  // A refund and a failure in one second, in either order.
+  const atOnce = () => {
+    second = new Date();
+    const p = payments.find((x) => standing(x) > 0) ?? standingPayment();
+    const again = () => void (p && standing(p) + p.byHand === 0 && !p.agreed && refundAtStripe(p));
+    const first = r.pick(['bounce', 'part', 'refund'] as const);
+    if (first === 'bounce') bounce();
+    if (first === 'part') bouncePart();
+    again();
+    if (first === 'refund' || r.chance(0.3)) bounce();
+    if (r.chance(0.3)) again();
+    second = null;
   };
   // refund.updated and charge.refund.updated, for as long as Stripe has something
   // to add about a refund that failed. They can overtake the first event.
@@ -589,7 +620,7 @@ async function life(seed: number): Promise<string> {
 
   for (let step = 0; step < 16; step++) {
     clock += HOUR;
-    const what = r.pick(['deliver', 'deliver', 'deliver', 'deliver', 'replay', 'erase', 'cancel', 'leave', 'sweep', 'settle', 'settle', 'bounce', 'echo', 'part', 'bounce part', 'edit'] as const);
+    const what = r.pick(['deliver', 'deliver', 'deliver', 'deliver', 'replay', 'erase', 'cancel', 'leave', 'sweep', 'settle', 'settle', 'bounce', 'echo', 'part', 'bounce part', 'edit', 'refund', 'at once'] as const);
     if (what === 'deliver') {
       const open = events.filter((e) => !e.done);
       if (open.length > 0) await deliver(r.pick(open));
@@ -605,7 +636,9 @@ async function life(seed: number): Promise<string> {
     else if (what === 'settle' && r.chance(0.5)) person();
     else if (what === 'bounce' && r.chance(0.5)) bounce();
     else if (what === 'echo') echo();
-    else if (what === 'part' && r.chance(0.4)) await refundPart();
+    else if (what === 'part' && r.chance(0.4)) refundPart();
+    else if (what === 'refund' && r.chance(0.2)) refundByHand();
+    else if (what === 'at once' && r.chance(0.5)) atOnce();
     else if (what === 'bounce part') bouncePart();
     else if (what === 'edit' && !donation && db.t.events.length > 0 && r.chance(0.4)) {
       say(`the date is ${db.dropped ? 'back' : 'dropped'}`);
@@ -638,7 +671,7 @@ async function life(seed: number): Promise<string> {
     const partOwed = p.parts.some((x) => x.owed);
     const charged = row?.status === 'paid' || row?.status === 'partially_refunded';
     // What an erasure leaves of a payment that stood.
-    const stood = !unmatched || (unmatched.state === 'refunded' && unmatched.refunded_at === null) || p.agreed;
+    const stood = unmatched !== undefined && ((unmatched.state === 'refunded' && unmatched.refunded_at === null) || p.agreed);
     const kept = returned === 0 && !partOwed && (donation
       ? charged || (!row && stood)
       : row

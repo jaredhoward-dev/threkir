@@ -12,8 +12,9 @@
 import type { DbClient } from '../_shared/database.ts';
 import { isValidUuid } from '../_shared/input_validation.ts';
 import { paymentOrigin } from '../_shared/stripe_environment.ts';
-import { handSettlement, refundUnrecordedPayment, type StripeRefunds } from '../events-cancel/refund.ts';
+import { handSettlement, type RefundCheck, refundUnrecordedPayment, type StripeRefunds } from '../events-cancel/refund.ts';
 import type { Charge, CheckoutSession, Refund } from './lib.ts';
+import { afterFailures, askAgain, fullRefundStands, sameSecond, unproven } from './refund_timing.ts';
 
 /// What the refund arms need from outside: the Stripe key (null when unset,
 /// which leaves the refund owed), the transport built from it, and this
@@ -127,32 +128,52 @@ export async function settleUnmatchedRefund(
   service: DbClient,
   charge: Charge,
   refundedAt: Date | null,
+  check: RefundCheck | null = null,
 ): Promise<Response | null> {
-  if (charge.paymentIntentId === null || charge.refunded !== true) return null;
+  if (charge.paymentIntentId === null) return null;
   const row = await readUnmatched(service, charge.paymentIntentId);
   if (row === null) return null;
   if (row === 'failed') return updateFailed();
-  const at = (refundedAt ?? new Date()).toISOString();
-  const later = row.refunded_at === null || Date.parse(at) > Date.parse(row.refunded_at);
-  if (!later && (row.state === 'refund_failed' || row.state === 'refunded')) {
+  const made = (refundedAt ?? new Date()).getTime();
+  const at = new Date(made).toISOString();
+  if (charge.refunded !== true) {
+    // The bank can send this part back for as long as any other refund, so the
+    // record is kept from here (decisions § 3440).
+    if (row.state !== 'refunded' || made <= Date.parse(row.state_changed_at)) return null;
+    return await writeUnmatched(service, row, { state_changed_at: at })
+      ? Response.json({ ok: true, unmatched_payment: 'part_refunded' })
+      : updateFailed();
+  }
+  const failures = readFailures(row);
+  const listedAt = row.state === 'refund_failed' ? Date.parse(row.state_changed_at) : -Infinity;
+  const tied = [...[...failures.values()].map((f) => f.at), listedAt].filter((t) => sameSecond(t, made));
+  const known = refundTime(row);
+  // Heard already, unless Stripe has still to settle a tie.
+  const open = sameSecond(known, made) && tied.some((t) => t >= known);
+  if (made <= known && !open && (row.state === 'refund_failed' || row.state === 'refunded')) {
     return Response.json({ ok: true, skipped: 'refund_known' });
   }
   // A part that failed after this refund is listed by its own amount instead.
-  const lastFailure = Math.max(
-    lastWholeFailure(row, readFailures(row)),
-    row.state === 'refund_failed' ? Date.parse(row.state_changed_at) : -Infinity,
+  const lastFailure = Math.max(lastWholeFailure(row, failures), listedAt);
+  const tie = sameSecond(lastFailure, made);
+  const later = lastFailure > made && !tie;
+  const proof = tied.length > 0 && !later ? await fullRefundStands(check, charge.paymentIntentId) : null;
+  const failed = proof !== 'stands' && (later || tie);
+  const written = await writeUnmatched(
+    service,
+    row,
+    failed
+      // The time is kept: the failure can turn out to be older than it looks.
+      ? { state: 'refund_failed', state_changed_at: new Date(lastFailure).toISOString(), refunded_at: at }
+      : {
+        state: 'refunded',
+        state_changed_at: at,
+        refunded_at: proof === 'stands' ? afterFailures([...tied, made]).toISOString() : at,
+      },
   );
-  if (Date.parse(at) <= lastFailure) {
-    // The time is kept: the failure can turn out to be older than it looks.
-    const failed = { state: 'refund_failed' as const, state_changed_at: new Date(lastFailure).toISOString(), refunded_at: at };
-    return await writeUnmatched(service, row, failed)
-      ? Response.json({ ok: true, unmatched_payment: 'refund_failed' })
-      : updateFailed();
-  }
-  const refunded = { state: 'refunded' as const, state_changed_at: at, refunded_at: at };
-  return await writeUnmatched(service, row, refunded)
-    ? Response.json({ ok: true, unmatched_payment: 'refunded' })
-    : updateFailed();
+  if (!written) return updateFailed();
+  if (proof === 'no_answer') return askAgain();
+  return Response.json({ ok: true, unmatched_payment: failed ? 'refund_failed' : 'refunded' });
 }
 
 /// The bank sent the refund of an unmatched payment back, so it is owed again
@@ -167,48 +188,65 @@ export async function reopenUnmatchedRefund(
   service: DbClient,
   refund: Refund,
   failedAt: Date | null,
+  check: RefundCheck | null = null,
 ): Promise<Response | null> {
   if (refund.paymentIntentId === null) return null;
   const row = await readUnmatched(service, refund.paymentIntentId);
   if (row === null) return null;
   if (row === 'failed') return updateFailed();
-  const at = (failedAt ?? new Date()).getTime();
   const failures = readFailures(row);
   const known = failures.get(refund.id ?? '');
-  if (known !== undefined && known.at <= at) {
+  const refundedAt = refundTime(row);
+  const heard = (failedAt ?? new Date()).getTime();
+  // A tie nobody has settled is worth another question to Stripe.
+  const open = (t: number) => sameSecond(t, refundedAt) && t >= refundedAt;
+  if (known !== undefined && known.at <= heard && !open(known.at)) {
     return Response.json({ ok: true, skipped: 'refund_failure_known' });
   }
+  const at = Math.min(heard, known?.at ?? heard);
   if (refund.id !== null) failures.set(refund.id, { at, cents: refund.amountCents ?? row.amount_cents ?? 0 });
+  const times = [at, ...[...failures.values()].map((f) => f.at)];
+  const tied = sameSecond(at, refundedAt) || times.some(open);
+  const later = times.some((t) => t > refundedAt && !sameSecond(t, refundedAt));
+  const proof = tied && !later ? await fullRefundStands(check, refund.paymentIntentId) : null;
+  const stands = proof === 'stands';
   const kept = {
     failed_refund_ids: [...failures.keys()],
     failed_refund_at: [...failures.values()].map((f) => new Date(f.at).toISOString()),
     failed_refund_cents: [...failures.values()].map((f) => f.cents),
+    ...(stands
+      ? { refunded_at: afterFailures(times.filter((t) => sameSecond(t, refundedAt))).toISOString() }
+      : tied
+      ? { refunded_at: unproven(row.refunded_at!) }
+      : {}),
   };
+  const closed = row.state === 'refund_failed' ? { state: 'refunded' as const, state_changed_at: row.refunded_at! } : {};
   // payment_problems() lists a part from these. The rest of the payment is another
   // question, and `state` still answers it.
   if (refund.id !== null && !isWhole(row, refund.amountCents)) {
-    return await writeUnmatched(service, row, kept)
-      ? Response.json({ ok: true, unmatched_payment: 'part_refund_returned' })
-      : updateFailed();
+    if (!await writeUnmatched(service, row, { ...kept, ...(stands ? closed : {}) })) return updateFailed();
+    if (proof === 'no_answer') return askAgain();
+    return Response.json(stands ? { ok: true, skipped: 'refund_replaced' } : { ok: true, unmatched_payment: 'part_refund_returned' });
   }
   const last = Math.max(at, lastWholeFailure(row, failures));
-  const replaced = row.refunded_at !== null && last < Date.parse(row.refunded_at);
+  const replaced = stands || (last < refundedAt && !(tied && sameSecond(last, refundedAt)));
   const inDebt = row.state === 'refund_due' && await coveredByDebt(service, row, at);
   if (inDebt === 'failed') return updateFailed();
   const written = await writeUnmatched(service, row, {
     ...(inDebt
       ? {}
-      : !replaced
-      ? { state: 'refund_failed', state_changed_at: new Date(last).toISOString() }
-      : row.state === 'refund_failed'
-      ? { state: 'refunded', state_changed_at: row.refunded_at! }
-      : {}),
+      : replaced
+      ? closed
+      : { state: 'refund_failed', state_changed_at: new Date(last).toISOString() }),
     ...kept,
   });
   if (!written) return updateFailed();
+  if (proof === 'no_answer') return askAgain();
   if (inDebt) return Response.json({ ok: true, skipped: 'refund_due' });
   return Response.json(replaced ? { ok: true, skipped: 'refund_replaced' } : { ok: true, unmatched_payment: 'refund_failed' });
 }
+
+const refundTime = (row: UnmatchedRow) => row.refunded_at === null ? -Infinity : Date.parse(row.refunded_at);
 
 interface Failure {
   at: number;

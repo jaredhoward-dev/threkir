@@ -22,7 +22,7 @@ function donationRefundHandler(): string {
 }
 
 function refundHandler(): string {
-  assert(/\?\? await handleOrderRefunded\(service, charge, event\.createdAt\)/.test(SRC), 'index.ts no longer dispatches the order refund');
+  assert(/\?\? await handleOrderRefunded\(service, charge, event\.createdAt, check\)/.test(SRC), 'index.ts no longer dispatches the order refund');
   const start = REFUNDED.indexOf('export async function handleOrderRefunded');
   assert(start !== -1, 'handleOrderRefunded is gone — has the refund arm moved?');
   return REFUNDED.slice(start);
