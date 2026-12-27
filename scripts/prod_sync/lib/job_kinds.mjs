@@ -87,8 +87,25 @@ export function unhandledKinds(admitted, handled, exempt = KINDS_NOTHING_QUEUES)
 }
 
 /**
- * @typedef {{ event: string, head_branch: string | null, head_sha: string, status: string, conclusion: string | null, updated_at: string }} WorkflowRun
+ * @typedef {{ event: string, head_branch: string | null, head_sha: string, status: string, conclusion: string | null, run_started_at: string, updated_at: string }} WorkflowRun
  */
+
+/** The longest GitHub lets a run last, its wait for approval included. */
+const LONGEST_RUN_MS = 35 * 24 * 60 * 60 * 1000;
+
+/**
+ * When a completed run finished. GitHub gives no such field: `updated_at` is
+ * the finish until GitHub touches the run again about 100 days later, which
+ * made worker@1.0.0 read as the newest deploy (decisions § 3426). A touch
+ * later than a run can last is not a finish, so the start stands in for it.
+ *
+ * @param {WorkflowRun} run
+ */
+function finishedAt(run) {
+	const started = Date.parse(run.run_started_at);
+	const updated = Date.parse(run.updated_at);
+	return updated - started > LONGEST_RUN_MS ? started : updated;
+}
 
 /**
  * The release that is live for `app`: the release run that finished last with
@@ -103,7 +120,7 @@ export function unhandledKinds(admitted, handled, exempt = KINDS_NOTHING_QUEUES)
 export function deployedRelease(runs, app) {
 	const done = releaseRuns(runs, app)
 		.filter((r) => r.status === 'completed' && r.conclusion === 'success')
-		.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+		.sort((a, b) => finishedAt(b) - finishedAt(a));
 	return done.length > 0 ? { tag: String(done[0].head_branch), sha: done[0].head_sha } : null;
 }
 
