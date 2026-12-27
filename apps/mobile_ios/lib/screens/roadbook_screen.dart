@@ -99,7 +99,12 @@ class RoadbookPlan {
 /// Read this route's stored plan, or null when there is none to read. Anything
 /// unparseable reads as absent so the caller asks rather than schedules a race
 /// against a corrupted goal.
+/// `LocalRouteStore.currentRouteId`: a crew sheet stays open while a sync gives
+/// its route another id (decisions § 3435).
+String Function(String routeId)? currentRoadbookRouteId;
+
 Future<RoadbookPlan?> loadRoadbookPlan(String routeId) async {
+  routeId = currentRoadbookRouteId?.call(routeId) ?? routeId;
   String? raw;
   try {
     raw = (await SharedPreferences.getInstance())
@@ -128,6 +133,7 @@ Future<RoadbookPlan?> loadRoadbookPlan(String routeId) async {
 }
 
 Future<void> saveRoadbookPlan(String routeId, RoadbookPlan plan) async {
+  routeId = currentRoadbookRouteId?.call(routeId) ?? routeId;
   try {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(

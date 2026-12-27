@@ -52,6 +52,7 @@ import 'gym_routine_edit_gate.dart';
 import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/roadbook_screen.dart' show currentRoadbookRouteId;
 import 'screens/run_screen.dart' show runResumePending, runSessionBusy;
 import 'missing_run_pull.dart' show pullChangedRuns;
 import 'server_refresh.dart';
@@ -427,6 +428,7 @@ void main() async {
   routeStore.currentUserIdProvider = () => api?.userId;
   store.currentRouteIdProvider = routeStore.currentRouteId;
   WatchSentRoutes.currentRouteId = routeStore.currentRouteId;
+  currentRoadbookRouteId = routeStore.currentRouteId;
   GymComposeDraftStore.shared.currentUserIdProvider = () => api?.userId;
 
   // Before recovery and sync, neither of which may touch what is left of a

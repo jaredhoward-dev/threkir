@@ -614,6 +614,18 @@ class LocalRouteStore extends ChangeNotifier {
     return now;
   }
 
+  /// [route] under the id it has now.
+  Route currentRoute(Route route) {
+    final id = currentRouteId(route.id);
+    return id == route.id ? route : _withJson(route, {'id': id});
+  }
+
+  /// Whether the signed-in account's route [routeId] is held here and has not
+  /// been sent. A row the server has under that id can be somebody else's, so
+  /// no run may go up naming it yet.
+  bool holdsUnsent(String routeId) =>
+      _neverPushed(routeId) && _visibleToActiveOwner(routeId);
+
   /// Keep [owner]'s unsent route [routeId] under an id of the account's own,
   /// because the server holds [routeId] for somebody else and will never take
   /// it. Returns the route to send, or null when there is no such route.
@@ -1320,6 +1332,25 @@ class LocalRouteStore extends ChangeNotifier {
     if (touchedTags) await _persistOwnerTags();
     notifyListeners();
   }
+
+  /// Delete the routes the runner asked to, under the ids they have now, and
+  /// return those. One not known to be on the server is also queued for
+  /// [ownerUserId]'s next sync to delete there, in case its push had landed.
+  Future<Set<String>> deleteAsked(Iterable<String> routeIds,
+          {String? ownerUserId}) =>
+      _serialised(() async {
+        final asked = routeIds.toSet();
+        final ids = {for (final id in asked) currentRouteId(id)};
+        final unsure = {
+          for (final id in ids)
+            if (_neverPushed(id) || !asked.contains(id)) id,
+        };
+        if (ownerUserId != null && unsure.isNotEmpty) {
+          await _markManyPendingRemoteDelete(unsure, ownerUserId);
+        }
+        await _deleteMany(ids);
+        return ids;
+      });
 
   /// Mark a route as kept-on-device. The pin is local-only — never
   /// pushed to Supabase. Idempotent (re-pinning is a no-op).
