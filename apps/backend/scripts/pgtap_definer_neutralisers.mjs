@@ -3541,6 +3541,18 @@ $neutralised$;`,
 // hands them at merge time.
 export const UNREGISTERED_DEFINER_RELATIONS = [
   {
+    relation: 'payment_problems',
+    assertion: 'none of it is a problem',
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated) and names no caller; its WHERE says which payments need a person, so the zero is that rule under test, not a refusal a widened policy could reveal. The same file then moves the rows and reads them through payment_problems.",
+  },
+  {
+    relation: 'unmatched_refunds_due',
+    assertion: 'and nothing refunds it',
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated) and names no caller; its WHERE says which payments the sweep refunds, so the zero is that rule under test, not a refusal a widened policy could reveal. The same file then moves the rows and reads them through payment_problems.",
+  },
+  {
     relation: 'export_connected_apps',
     assertion: "and nobody else's",
     reason:
