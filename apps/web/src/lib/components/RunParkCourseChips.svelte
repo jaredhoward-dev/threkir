@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
@@ -62,9 +63,14 @@
 		}
 	}
 
+	// Derived, so the page re-reading the same run is not a change of run: the
+	// page asks for a re-read through `refresh`, once a re-score has landed.
+	const shownRunId = $derived(runId);
+
 	$effect(() => {
 		void refresh;
-		if (isOwner) void load();
+		void shownRunId;
+		if (isOwner) untrack(() => void load());
 	});
 
 	const groups = $derived(groupCourseTimes(times));
