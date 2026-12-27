@@ -15,12 +15,13 @@ import 'map_view_memory.dart';
 import 'offline_store_wipe.dart';
 import 'offline_sync_store.dart';
 import 'offline_tile_pack.dart';
-import 'screens/roadbook_screen.dart' show roadbookPlanPrefsKey;
+import 'screens/roadbook_screen.dart' show forgetRoadbookPlans;
 import 'settings_sync.dart';
 import 'strava_import_service.dart';
 import 'today_widget.dart';
 import 'watch_ingest_queue.dart';
 import 'watch_park_courses.dart';
+import 'watch_sent_routes.dart';
 import 'water_days.dart';
 
 /// Removes a deleted account from this phone (decisions § 3177).
@@ -221,9 +222,9 @@ class AccountErasure {
   /// What is kept beside a route rather than in its store. Before the routes:
   /// they are what says which.
   Future<bool> _eraseRouteExtras(String userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    for (final id in routeStore.routeIdsOwnedBy(userId)) {
-      await prefs.remove(roadbookPlanPrefsKey(id));
+    final ids = routeStore.routeIdsOwnedBy(userId);
+    await forgetRoadbookPlans(routeIds: ids);
+    for (final id in ids) {
       await _deleteOfflineMap(id);
     }
     return true;
@@ -264,6 +265,7 @@ Map<String, Future<void> Function(String userId)> settingsErasureSteps({
       'active plan': (_) => clearActivePlanCache(),
       'home-screen widget': (_) => TodayWidgetBridge().clear(),
       'watch park courses': (_) => WatchParkCourses().clear(),
+      'watch sent routes': (_) => WatchSentRoutes.clear(),
     };
 
 /// Remove [userId] from the preferences: every key that names the account or

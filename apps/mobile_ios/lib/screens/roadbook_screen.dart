@@ -42,7 +42,25 @@ const int kRoadbookDefaultSecPerKm = 390;
 /// Where a route's race plan is kept between visits. Device-local and per
 /// route: a plan is one runner's attempt at one course, not a property of the
 /// account or of the shared route row.
-String roadbookPlanPrefsKey(String routeId) => 'roadbook_plan.$routeId';
+const String _roadbookPlanPrefsPrefix = 'roadbook_plan.';
+
+String roadbookPlanPrefsKey(String routeId) =>
+    '$_roadbookPlanPrefsPrefix$routeId';
+
+/// Drop the stored plans of [routeIds], or of every route when it is null.
+/// The key names no account, so sign-out drops them all; an account deletion
+/// names the routes it owned, since it can finish under another account.
+Future<void> forgetRoadbookPlans({Iterable<String>? routeIds}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final keys = routeIds?.map(roadbookPlanPrefsKey).toList() ??
+      [
+        for (final key in prefs.getKeys())
+          if (key.startsWith(_roadbookPlanPrefsPrefix)) key,
+      ];
+  for (final key in keys) {
+    await prefs.remove(key);
+  }
+}
 
 /// The three inputs a race schedule cannot be honest without: the goal time it
 /// allocates, the wall-clock start a clock-only cut-off is resolved against,

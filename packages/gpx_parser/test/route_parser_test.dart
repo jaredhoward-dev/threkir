@@ -1454,7 +1454,181 @@ void main() {
     });
   });
 
+  // A compressed-timestamp header carries only the low 5 bits of the time;
+  // the rest comes from the last full timestamp (field 253 of any message).
+  group('FIT compressed timestamps', () {
+    const base = 1000000010; // low 5 bits = 10
+    DateTime at(int seconds) =>
+        DateTime.utc(1989, 12, 31).add(Duration(seconds: base + seconds));
+    const semicirclesPerDegree = (1 << 31) / 180.0;
+    final lat = _fitU32((51.5 * semicirclesPerDegree).round());
+    final lng = _fitU32((10.0 * semicirclesPerDegree).round());
+
+    // Local 0: record with a full timestamp and a position.
+    // Local 1: record with a position and heart rate, no timestamp field.
+    // Local 2: record with heart rate only.
+    // Local 3: event (21) with a full timestamp only.
+    final definitions = <int>[
+      0x40, 0x00, 0x00, 20, 0, 3, 253, 4, 0x86, 0, 4, 0x85, 1, 4, 0x85, //
+      0x41, 0x00, 0x00, 20, 0, 3, 0, 4, 0x85, 1, 4, 0x85, 3, 1, 0x02, //
+      0x42, 0x00, 0x00, 20, 0, 1, 3, 1, 0x02, //
+      0x43, 0x00, 0x00, 21, 0, 1, 253, 4, 0x86,
+    ];
+    List<int> full(int timestamp) => [0x00, ..._fitU32(timestamp), ...lat, ...lng];
+    List<int> point(int timeOffset, {int bpm = 0xFF}) =>
+        [_fitCompressedHeader(1, timeOffset), ...lat, ...lng, bpm];
+    List<int> beat(int timeOffset, int bpm) =>
+        [_fitCompressedHeader(2, timeOffset), bpm];
+    List<int> event(int timestamp) => [0x03, ..._fitU32(timestamp)];
+
+    List<DateTime?> waypointTimes(List<int> messages) =>
+        FitParser.parse(_fitFile([...definitions, ...messages]))
+            .waypoints
+            .map((w) => w.timestamp)
+            .toList();
+
+    test('records after a full timestamp take its high bits', () {
+      expect(
+        waypointTimes([...full(base), ...point(11), ...point(15), ...point(15)]),
+        [at(0), at(1), at(5), at(5)],
+      );
+    });
+
+    test('an offset below the last one has rolled over past 31 seconds', () {
+      expect(waypointTimes([...full(base), ...point(3)]), [at(0), at(25)]);
+    });
+
+    test('each rollover in a row adds another 32 seconds', () {
+      expect(
+        waypointTimes([
+          ...full(base),
+          ...point(30),
+          ...point(5),
+          ...point(20),
+          ...point(1),
+          ...point(12),
+          ...point(0),
+        ]),
+        [at(0), at(20), at(27), at(42), at(55), at(66), at(86)],
+      );
+    });
+
+    test('a later full timestamp replaces the reference', () {
+      expect(
+        waypointTimes([
+          ...full(base),
+          ...point(3),
+          ...full(base + 100), // low 5 bits = 14
+          ...point(15),
+          ...point(2),
+        ]),
+        [at(0), at(25), at(100), at(101), at(120)],
+      );
+    });
+
+    test('a compressed record before any full timestamp has no time', () {
+      final file = FitParser.parseActivity(_fitFile([
+        ...definitions,
+        ...point(7),
+        ...beat(9, 140),
+        ...full(base),
+        ...point(11),
+      ]));
+
+      expect(file.route.waypoints.map((w) => w.timestamp),
+          [null, at(0), at(1)]);
+      expect(file.heartRateSeries, [(bpm: 140, timestamp: null)]);
+    });
+
+    test('an invalid full timestamp is not a reference', () {
+      expect(
+        waypointTimes([...full(0xFFFFFFFF), ...point(7)]),
+        [null, null],
+      );
+    });
+
+    test('the heart rate series and the waypoints carry the rebuilt times',
+        () {
+      final file = FitParser.parseActivity(_fitFile([
+        ...definitions,
+        ...full(base),
+        ...beat(12, 150),
+        ...point(14, bpm: 152),
+        ...beat(1, 155),
+      ]));
+
+      expect(file.heartRateSeries, [
+        (bpm: 150, timestamp: at(2)),
+        (bpm: 155, timestamp: at(23)),
+      ]);
+      expect(file.route.waypoints.map((w) => (w.bpm, w.timestamp)),
+          [(null, at(0)), (152, at(4))]);
+    });
+
+    test('the timestamp of a message that is not a record is a reference',
+        () {
+      final file = FitParser.parseActivity(
+          _fitFile([...definitions, ...event(base), ...beat(13, 150)]));
+
+      expect(file.heartRateSeries, [(bpm: 150, timestamp: at(3))]);
+    });
+
+    test('a compressed message that is not a record moves the reference', () {
+      // Local 3 redefined as an event with one byte and no timestamp field.
+      final file = FitParser.parseActivity(_fitFile([
+        ...definitions,
+        ...full(base),
+        0x43, 0x00, 0x00, 21, 0, 1, 0, 1, 0x00, //
+        _fitCompressedHeader(3, 30), 0,
+        ...beat(20, 150),
+      ]));
+
+      expect(file.heartRateSeries, [(bpm: 150, timestamp: at(42))]);
+    });
+
+    test('a big-endian full timestamp is a reference', () {
+      // Local 3 redefined big-endian: global number and timestamp both
+      // most significant byte first.
+      final file = FitParser.parseActivity(_fitFile([
+        ...definitions,
+        0x43, 0x00, 0x01, 0, 21, 1, 253, 4, 0x86, //
+        0x03, ..._fitU32(base).reversed,
+        ...beat(13, 150),
+      ]));
+
+      expect(file.heartRateSeries, [(bpm: 150, timestamp: at(3))]);
+    });
+
+    test('the header time wins over a timestamp field in the same record',
+        () {
+      final file = FitParser.parseActivity(_fitFile([
+        ...definitions,
+        ...full(base),
+        _fitCompressedHeader(0, 12), ..._fitU32(base + 500), ...lat, ...lng,
+        ...beat(13, 150),
+      ]));
+
+      expect(file.route.waypoints.map((w) => w.timestamp), [at(0), at(2)]);
+      expect(file.heartRateSeries, [(bpm: 150, timestamp: at(3))]);
+    });
+
+    test('an invalid full timestamp leaves the earlier reference in place',
+        () {
+      expect(
+        waypointTimes([...full(base), ...full(0xFFFFFFFF), ...point(11)]),
+        [at(0), null, at(1)],
+      );
+    });
+  });
 }
+
+List<int> _fitU32(int v) =>
+    [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
+
+/// The one-byte header of a compressed-timestamp data message: bit 7 set,
+/// local message type (0-3) in bits 5-6, time offset (0-31 s) in bits 0-4.
+int _fitCompressedHeader(int localType, int timeOffset) =>
+    0x80 | (localType << 5) | timeOffset;
 
 /// Wrap a FIT data-record body in the 14-byte file header the parser
 /// validates (`.FIT` signature, little-endian declared data size).

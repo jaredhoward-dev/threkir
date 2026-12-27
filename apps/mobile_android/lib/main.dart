@@ -701,6 +701,8 @@ void main() async {
         // not tagged and would be adopted by whoever signs in next.
         wipeInProgressRecording(store);
         unawaited(wipeMapPositions());
+        // Race plans and the watch's sent-route ids name no account.
+        unawaited(wipeRouteLeftovers());
         // A finished backup holds the account's whole history and waits in
         // memory to be shared; its screen only drops it while it is open.
         FullBackupJob.instance.clear();
