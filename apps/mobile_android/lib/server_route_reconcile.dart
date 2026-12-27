@@ -26,7 +26,10 @@ class ServerRoutePlan {
 /// A route the server lacks was deleted elsewhere only if it is known to have
 /// been there ([LocalRouteStore.isServerCopy]). Without that, the mark came
 /// from an older build's "Save for offline", which called a route synced to
-/// stop its upload, and the phone may hold the only copy: it is pushed.
+/// stop its upload, and the phone may hold the only copy: it is pushed. So is
+/// one of [presumedIds], called synced because the list could not be read: a
+/// route deleted elsewhere may come back that way, and an unsent one is not
+/// lost (decisions § 3438).
 /// [pinnedIds] are never dropped, because the runner asked to keep them here.
 ///
 /// A null [ownedIds] is a read that did not finish, and plans nothing.
@@ -34,13 +37,15 @@ ServerRoutePlan planServerRoutes({
   required Iterable<Route> held,
   required Set<String>? ownedIds,
   Set<String> pinnedIds = const <String>{},
+  Set<String> presumedIds = const <String>{},
 }) {
   if (ownedIds == null) return const ServerRoutePlan();
   final drop = <String>{};
   final push = <String>{};
   for (final route in held) {
     if (ownedIds.contains(route.id)) continue;
-    if (!LocalRouteStore.isServerCopy(route)) {
+    if (!LocalRouteStore.isServerCopy(route) ||
+        presumedIds.contains(route.id)) {
       push.add(route.id);
     } else if (!pinnedIds.contains(route.id)) {
       drop.add(route.id);
@@ -83,14 +88,22 @@ Future<void> reconcileServerRoutes(
   if (held.isEmpty) return;
   final owned = await api.fetchOwnedRouteIds();
   if (api.userId != userId) return;
+  final now = [
+    for (final r in held)
+      if (settled(r)) r,
+  ];
+  final presumed = {
+    for (final r in now)
+      if (routes.syncedOnlyPresumed(r.id)) r.id,
+  };
   final plan = planServerRoutes(
-    held: [
-      for (final r in held)
-        if (settled(r)) r,
-    ],
+    held: now,
     ownedIds: owned,
     pinnedIds: routes.offlinePinnedIds,
+    presumedIds: presumed,
   );
+  final confirmed = presumed.intersection(owned);
+  if (confirmed.isNotEmpty) await routes.confirmPresumed(confirmed);
   if (plan.drop.isNotEmpty) {
     debugPrint('Routes: ${plan.drop.length} deleted on the server');
     await routes.deleteMany(plan.drop);

@@ -1108,15 +1108,22 @@ Future<bool> drainPendingRouteDeletes(
   );
   var ok = 0;
   var failed = 0;
+  final userId = api.userId;
+  // The other account on this phone can hold a route of its own under the id.
+  Future<void> deleteCopy(String id) async {
+    final tag = routeStore.ownerTag(id);
+    if (tag.isEmpty || tag == userId) await routeStore.delete(id);
+  }
+
   for (final id in ids) {
     try {
       if (routeStore.deletesOwnRowOnly(id)) {
         // A synced copy here is then somebody else's, pulled since.
         final deleted = await api.deleteOwnRoute(id);
-        if (deleted || !routeStore.isSynced(id)) await routeStore.delete(id);
+        if (deleted || !routeStore.isSynced(id)) await deleteCopy(id);
       } else {
         await api.deleteRoute(id);
-        await routeStore.delete(id);
+        await deleteCopy(id);
       }
       await routeStore.clearPendingRemoteDelete(id);
       ok++;

@@ -58,7 +58,11 @@ class _DeleteApi extends ApiClient {
 
 final _navKey = GlobalKey<NavigatorState>();
 
-Future<LocalRouteStore> _pump(WidgetTester tester, ApiClient api) async {
+Future<LocalRouteStore> _pump(
+  WidgetTester tester,
+  ApiClient api, {
+  bool lostList = false,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
   await prefs.init();
@@ -66,7 +70,18 @@ Future<LocalRouteStore> _pump(WidgetTester tester, ApiClient api) async {
     () => Directory.systemTemp.createTemp('route_delete_test'),
   ))!;
   addTearDown(() => dir.deleteSync(recursive: true));
-  final store = LocalRouteStore()..debugSeed([_route()], dir: dir);
+  final store = LocalRouteStore();
+  if (lostList) {
+    await tester.runAsync(() async {
+      final before = LocalRouteStore();
+      await before.init(overrideDirectory: dir);
+      await before.save(_route());
+      File('${dir.path}/synced_route_ids.json').writeAsStringSync('{');
+      await store.init(overrideDirectory: dir);
+    });
+  } else {
+    store.debugSeed([_route()], dir: dir);
+  }
 
   await tester.pumpWidget(
     MaterialApp(
@@ -211,6 +226,28 @@ void main() {
       expect(api.deleteCalls, 1);
       expect(store.routes.where((r) => r.id == 'r1'), isEmpty);
     });
+
+    testWidgets(
+      'a route that may never have been sent is not deleted under its id',
+      (tester) async {
+        final api = _DeleteApi();
+        final store = await _pump(tester, api, lostList: true);
+        await _openDelete(tester);
+        expect(_inDialog('2 other runners have saved it.'), findsNothing);
+
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+        await tester.pump();
+        await pumpUntil(
+          tester,
+          () => !_navKey.currentState!.canPop(),
+          describe: 'the screen to pop back to the list',
+        );
+        expect(api.deleteCalls, 0);
+        expect(store.routes, isEmpty);
+        expect(store.pendingRemoteDeletesForUser('owner'), {'r1'});
+        expect(store.deletesOwnRowOnly('r1'), isTrue);
+      },
+    );
 
     testWidgets('a failed count still opens the confirm and says so', (
       tester,

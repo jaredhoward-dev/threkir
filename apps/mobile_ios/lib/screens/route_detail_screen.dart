@@ -841,6 +841,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   bool get _neverPushed => widget.routeStore.unsyncedRoutes
       .any((r) => r.id == _route.id);
 
+  /// Whether the server may hold somebody else's route under this id, so a
+  /// delete must name the runner's own row (decisions § 3438).
+  bool get _mayBeUnsent =>
+      _neverPushed || widget.routeStore.syncedOnlyPresumed(_route.id);
+
   /// Put a change on the stored copy. Once the server has it, failing to write
   /// it here must not read as the change having failed.
   Future<void> _storeEdit({
@@ -2482,7 +2487,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final api = widget.apiClient;
     final signedIn = api != null && api.userId != null;
     RouteDeleteImpact? impact;
-    if (signedIn && !_neverPushed) {
+    if (signedIn && !_mayBeUnsent) {
       try {
         impact = await api.fetchRouteDeleteImpact(_route.id);
       } catch (e) {
@@ -2513,7 +2518,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // ApiClient isn't available (signed-out / no-Supabase build).
     // One not sent yet has no row to delete; its push may be in the air, so
     // [LocalRouteStore.deleteAsked] has the next sync delete what landed.
-    final notSent = _neverPushed;
+    final notSent = _mayBeUnsent;
     if (signedIn && !notSent) {
       try {
         await api.deleteRoute(_route.id);

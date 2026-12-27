@@ -585,7 +585,10 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     setState(() => _deleting = true);
     final store = widget.routeStore;
     final ids = {for (final id in _selected) store.currentRouteId(id)};
-    final unsent = ids.where(store.holdsUnsent).toSet();
+    final unsent = {
+      for (final id in ids)
+        if (store.holdsUnsent(id) || store.syncedOnlyPresumed(id)) id,
+    };
     final failedIds = <String>{};
     final refusedIds = <String>{};
     final api = widget.apiClient;
