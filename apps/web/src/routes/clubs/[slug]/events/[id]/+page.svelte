@@ -292,10 +292,8 @@
 	// claim decision / "this is me"), so a double-tap can't fire the write twice.
 	let resultActionBusy = $state<string | null>(null);
 	let raceSession = $state<RaceSessionRow | null>(null);
-	// The date `raceSession` was read for. Until this date's race has been read
-	// there is no race control: Arm over a running race takes its clock away.
+	// The date `raceSession` was read for.
 	let raceFor = $state<string | null>(null);
-	let raceKnown = $derived(raceFor !== null && raceFor === activeInstance);
 	// How this occurrence's race starts (#1306): the session's copy once it
 	// exists, the event's setting before.
 	let raceMode = $derived<SessionStartMode>(
@@ -359,6 +357,9 @@
 	 * stays equal to `event.starts_at`; for recurring events, the user can
 	 * pick any of the next N instances. */
 	let activeInstance = $state<string | null>(null);
+	// Until this date's race has been read there is no race control: Arm over a
+	// running race takes its clock away.
+	let raceKnown = $derived(raceFor !== null && raceFor === activeInstance);
 	let pricingKnown = $derived(pricingFor !== null && pricingFor === activeInstance);
 
 	let cameFromClub = $state(false);
