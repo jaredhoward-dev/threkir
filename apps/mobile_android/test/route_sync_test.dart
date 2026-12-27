@@ -364,7 +364,7 @@ void main() {
     tearDown(() => WatchSentRoutes.currentRouteId = null);
 
     Future<void> watchCycle() async {
-      sync.start();
+      RouteLinkKeeper(runs, routes).listen();
       await cycle();
       await watch.drain(server);
     }
@@ -404,7 +404,7 @@ void main() {
     test('is linked when the route lands while the run is going up', () async {
       await routes.save(_route(_watched));
       server.refusedRoutes.add(_watched);
-      sync.start();
+      RouteLinkKeeper(runs, routes).listen();
       await cycle();
       server.addRoute(_route(_watched));
       await deliver();
@@ -422,7 +422,7 @@ void main() {
       server.addRoute(_route(_watched, userId: 'b'), owner: 'user-b');
       await routes.save(_route(_watched));
       await deliver();
-      sync.start();
+      RouteLinkKeeper(runs, routes).listen();
       await watch.drain(server);
       expect(server.runs['w']!.routeId, isNull);
       await watchCycle();
@@ -493,7 +493,7 @@ void main() {
     test('an account erased while its run goes up leaves nothing behind',
         () async {
       await routes.save(_route(_watched));
-      sync.start();
+      RouteLinkKeeper(runs, routes).listen();
       await deliver();
       server.duringRunSave = () => watch.eraseOwner(_me);
       await watch.drain(server);
