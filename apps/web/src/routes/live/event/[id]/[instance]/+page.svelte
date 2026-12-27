@@ -50,7 +50,14 @@
 	import { runnerHandle, shouldRevealDisplayName } from '#lib/social/runner_handle.ts';
 	import { freshnessFor, type Freshness } from '#lib/runs/live_freshness.ts';
 	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
-	import { LIVE_BOARD_POLL_CAP_MS, LIVE_BOARD_POLL_MS, startRacePoll } from '#lib/runs/race_poll.ts';
+	import {
+		LIVE_BOARD_POLL_CAP_MS,
+		LIVE_BOARD_POLL_MS,
+		RACE_RESULTS_POLL_CAP_MS,
+		RACE_RESULTS_POLL_FOR_MS,
+		RACE_RESULTS_POLL_MS,
+		startRacePoll
+	} from '#lib/runs/race_poll.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { handsFocus, handsFocusToMap } from '#lib/util/focus_handoff.ts';
@@ -100,12 +107,15 @@
 	let eventFailed = $state(false);
 	let raceFailed = $state(false);
 	let pingsFailed = $state(false);
+	// The poll behind the results of a finished race has run its time.
+	let resultsPollEnded = $state(false);
 
 	let channel: RealtimeChannel | null = null;
 	let listening = $state(false);
 	let retries = $state(0);
 	let boardReadAt = 0;
 	let trailsReadAt = 0;
+	let resultsReadAt = 0;
 	// Apart from the board's: pings refresh the board and say nothing about a
 	// race the clock has started, which writes no row to hear of.
 	let raceReadAt = 0;
@@ -220,6 +230,7 @@
 			if (board) boardReadAt = Date.now();
 			resultsFailed = rr === null;
 			if (rr) results = rr.value;
+			if (rr) resultsReadAt = Date.now();
 			// Each failure is told beside what did load; only when nothing did is
 			// the page an error (decisions § 3441).
 			const held = leaderPings.length > 0;
@@ -460,6 +471,7 @@
 			apply: (v) => {
 				results = v.rows;
 				resultsFailed = false;
+				resultsReadAt = Date.now();
 				profiles = v.profiles;
 			},
 			onError: (err) => {
@@ -550,6 +562,44 @@
 			}
 		});
 	});
+
+	async function askFinished() {
+		if (loading) return;
+		missedRows = false;
+		await Promise.all([
+			eventFailed ? readEvent() : null,
+			readRace(),
+			(pingsFailed ? pingRefetcher?.runNow() : Promise.resolve())?.then(() => resultsRefetcher?.runNow())
+		]);
+		if (eventFailed || raceFailed || pingsFailed || resultsFailed) throw new Error('a read failed');
+	}
+
+	// Times are filed after the finish too: a phone that syncs late, a host's
+	// import. A cancelled race has none to wait for.
+	$effect(() => {
+		void retries;
+		resultsPollEnded = false;
+		if (!listening || raceStatus !== 'finished') return;
+		return startRacePoll({
+			baseMs: RACE_RESULTS_POLL_MS,
+			capMs: RACE_RESULTS_POLL_CAP_MS,
+			lastMs: RACE_RESULTS_POLL_FOR_MS,
+			freshAt: () => (missedRows ? 0 : resultsReadAt),
+			ask: askFinished,
+			apply: () => {},
+			onFail: (_, err) => {
+				console.warn('live/event: results poll failed', err);
+				missedRows = true;
+				if (Date.now() - resultsReadAt >= RACE_RESULTS_POLL_MS) resultsFailed = true;
+			},
+			onEnd: () => (resultsPollEnded = true)
+		});
+	});
+
+	async function checkResultsAgain() {
+		retries++;
+		await resultsRefetcher?.runNow();
+	}
 
 	const lifetime = componentLifetime();
 	onMount(async () => {
@@ -1071,6 +1121,11 @@
 				<div>{m('clubEvent.resultsLoadFailed')}</div>
 				<button class="btn btn-outline" onclick={handsFocus(() => resultsRefetcher?.runNow(), ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
 			</div>
+		{:else if resultsPollEnded}
+			<div class="results-ended" role="status" data-testid="live-event-results-ended">
+				<span>{m('clubEvent.resultsCheckEnded')}</span>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(checkResultsAgain, ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+			</div>
 		{/if}
 		{#if finishedResults.length > 0 || dnfResults.length > 0}
 			<section class="results">
@@ -1541,6 +1596,13 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
+	}
+	.results-ended {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-md);
+		color: var(--color-text-secondary);
 	}
 	.error-detail {
 		font-size: 0.78rem;

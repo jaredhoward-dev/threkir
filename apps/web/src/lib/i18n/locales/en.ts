@@ -2864,6 +2864,7 @@ export const en = {
 	"clubEvent.submitting": "Submitting…",
 	"clubEvent.submitMyTime": "Submit my time",
 	"clubEvent.resultsLoadFailed": "Couldn't load the results.",
+	"clubEvent.resultsCheckEnded": "This page has stopped checking for new results. The list may be out of date.",
 	"clubEvent.noResultsYet": "No results yet. Submit your time after the event and others will see it here.",
 	"clubEvent.youTag": "(you)",
 	"clubEvent.pendingTag": "PENDING",

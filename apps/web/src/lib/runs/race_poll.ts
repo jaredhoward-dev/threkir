@@ -14,6 +14,13 @@ export const LIVE_BOARD_POLL_CAP_MS = 120_000;
 /// The event page's race row.
 export const RACE_ROW_POLL_MS = 2_000;
 export const RACE_ROW_POLL_CAP_MS = 30_000;
+/// Results once the race has finished: they come in late and few, the read is
+/// the whole list, and the field's spectators are still there. Two hours of
+/// watching is at most sixty asks a tab; then the page says it has stopped
+/// (decisions § 3459).
+export const RACE_RESULTS_POLL_MS = 120_000;
+export const RACE_RESULTS_POLL_CAP_MS = 600_000;
+export const RACE_RESULTS_POLL_FOR_MS = 2 * 3_600_000;
 /// Failures in a row before the event page says its race is old: one dropped
 /// answer is not news.
 export const RACE_ROW_TELL_AFTER = 3;
@@ -31,6 +38,11 @@ export interface RacePollOptions<T> {
 	/// When the answer on screen was last read by any path. Younger than
 	/// `baseMs`, and the poll waits out the rest instead of asking.
 	freshAt?: () => number;
+	/// Ends the poll with the first ask answered or failed this long after it
+	/// began, so a tab shown again later still asks once.
+	lastMs?: number;
+	/// Called after that ask's own `apply` or `onFail`.
+	onEnd?: () => void;
 	ask: () => Promise<T>;
 	/// Never called with an answer older than a later ask, or after teardown.
 	apply: (value: T) => void;
@@ -59,6 +71,7 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 	let ended = false;
 	let failures = 0;
 	let turn = 0;
+	const startedAt = deps.now();
 
 	const visible = () => deps.doc === null || deps.doc.visibilityState === 'visible';
 	const clear = () => {
@@ -73,12 +86,20 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 		clear();
 		if (!ended && visible()) timer = deps.setTimeout(beat, ms);
 	};
-	const next = () => wait(racePollDelay(o.baseMs, o.capMs, failures, deps.random()));
+	const next = () => {
+		if (o.lastMs !== undefined && deps.now() - startedAt >= o.lastMs) {
+			stop();
+			return true;
+		}
+		wait(racePollDelay(o.baseMs, o.capMs, failures, deps.random()));
+		return false;
+	};
 	const fail = (err: unknown) => {
 		clearLimit();
 		failures++;
-		next();
+		const over = next();
 		o.onFail(failures, err);
+		if (over) o.onEnd?.();
 	};
 
 	function beat() {
@@ -100,8 +121,9 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 				if (ended || mine !== turn) return;
 				clearLimit();
 				failures = 0;
-				next();
+				const over = next();
 				o.apply(value);
+				if (over) o.onEnd?.();
 			},
 			(err) => {
 				if (!ended && mine === turn && !late) fail(err);
@@ -114,12 +136,14 @@ export function startRacePoll<T>(o: RacePollOptions<T>, deps: RacePollDeps = bro
 		else if (timer === null && limit === null) beat();
 	};
 
-	next();
-	deps.doc?.addEventListener('visibilitychange', onVisibility);
-	return () => {
+	function stop() {
 		ended = true;
 		clear();
 		clearLimit();
 		deps.doc?.removeEventListener('visibilitychange', onVisibility);
-	};
+	}
+
+	next();
+	deps.doc?.addEventListener('visibilitychange', onVisibility);
+	return stop;
 }

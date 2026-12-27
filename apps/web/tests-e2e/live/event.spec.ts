@@ -583,4 +583,66 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 			await deleteRaceState(eventId, startsAt);
 		}
 	});
+
+	test('a result filed after the finish appears, a failed read is said, and so is the end', async ({
+		page,
+		mockRoute
+	}) => {
+		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+		const eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e live-event late result ${Date.now()}`,
+			starts_at: startsAt
+		});
+		let fail = false;
+		try {
+			await insertRaceSession({
+				event_id: eventId,
+				instance_start: startsAt,
+				status: 'finished',
+				started_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+				finished_at: new Date(Date.now() - 60 * 1000).toISOString(),
+				started_by: USER_A.id
+			});
+			await page.clock.install();
+			await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
+			await mockRoute(page, '**/rest/v1/event_results_redacted*', (route) =>
+				fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.fallback()
+			);
+			await page.goto(`/live/event/${eventId}/${encodeURIComponent(startsAt)}`);
+			await expect(page.locator('.status-dot.status-finished')).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByText(/No live position data yet/)).toBeVisible({ timeout: 10_000 });
+			await expect(page.locator('.results .runner')).toHaveCount(0);
+
+			const { error } = await getAdminClient().from('event_results').insert({
+				id: crypto.randomUUID(),
+				event_id: eventId,
+				instance_start: startsAt,
+				user_id: USER_B.id,
+				duration_s: 1_500,
+				distance_m: 5_000,
+				finisher_status: 'finished'
+			});
+			expect(error).toBeNull();
+			await page.clock.fastForward(155_000);
+			await expect(page.locator('.results .runner')).toHaveCount(1, { timeout: 10_000 });
+
+			fail = true;
+			await page.clock.fastForward(155_000);
+			const error500 = page.getByTestId('live-event-results-error');
+			await expect(error500).toBeVisible({ timeout: 10_000 });
+			await expect(page.locator('.results .runner')).toHaveCount(1);
+
+			fail = false;
+			await page.clock.fastForward(2 * 3_600_000);
+			const ended = page.getByTestId('live-event-results-ended');
+			await expect(ended).toBeVisible({ timeout: 10_000 });
+			await expect(error500).toHaveCount(0);
+			await ended.getByRole('button', { name: 'Retry' }).click();
+			await expect(ended).toHaveCount(0);
+		} finally {
+			await deleteRaceState(eventId, startsAt);
+		}
+	});
 });

@@ -12,7 +12,7 @@ import {
 
 const settle = () => new Promise((r) => setImmediate(r));
 
-function harness(opts: { hidden?: boolean; freshAt?: () => number } = {}) {
+function harness(opts: { hidden?: boolean; freshAt?: () => number; lastMs?: number } = {}) {
 	let now = 1_000_000;
 	let id = 0;
 	const timers = new Map<number, { at: number; fn: () => void }>();
@@ -35,11 +35,14 @@ function harness(opts: { hidden?: boolean; freshAt?: () => number } = {}) {
 	const asks: { resolve: (v: string) => void; reject: (e: unknown) => void }[] = [];
 	const applied: string[] = [];
 	const failed: number[] = [];
+	const ends: number[] = [];
 	const stop = startRacePoll<string>(
 		{
 			baseMs: 1_000,
 			capMs: 4_000,
 			freshAt: opts.freshAt,
+			lastMs: opts.lastMs,
+			onEnd: () => ends.push(applied.length + failed.length),
 			ask: () => new Promise((resolve, reject) => asks.push({ resolve, reject })),
 			apply: (v) => applied.push(v),
 			onFail: (n) => failed.push(n)
@@ -50,6 +53,7 @@ function harness(opts: { hidden?: boolean; freshAt?: () => number } = {}) {
 		asks,
 		applied,
 		failed,
+		ends,
 		timers,
 		listeners,
 		stop,
@@ -170,6 +174,45 @@ test('a board another path just read is left alone until it is a period old', ()
 	assert.equal(h.asks.length, 0);
 	h.advance(1);
 	assert.equal(h.asks.length, 1);
+});
+
+test('a bounded poll ends with the first answer past its limit, and says so once', async () => {
+	const h = harness({ lastMs: 2_500 });
+	for (const [i, answer] of ['a', 'b', 'c'].entries()) {
+		h.advance(1_000);
+		h.asks[i].resolve(answer);
+		await settle();
+	}
+	assert.deepEqual(h.applied, ['a', 'b', 'c'], 'the last answer still counts');
+	assert.deepEqual(h.ends, [3], 'told after the answer is drawn');
+	h.show('hidden');
+	h.show('visible');
+	h.advance(60_000);
+	assert.equal(h.asks.length, 3);
+	assert.equal(h.ends.length, 1);
+	assert.equal(h.timers.size + h.listeners.size, 0);
+});
+
+test('a bounded poll whose last ask fails tells the failure and the end', async () => {
+	const h = harness({ lastMs: 500 });
+	h.advance(1_000);
+	h.asks[0].reject(new Error('x'));
+	await settle();
+	assert.deepEqual(h.failed, [1]);
+	assert.deepEqual(h.ends, [1]);
+	assert.equal(h.timers.size, 0);
+});
+
+test('a tab shown again after the limit asks once before the poll ends', async () => {
+	const h = harness({ hidden: true, lastMs: 500 });
+	h.advance(60_000);
+	assert.equal(h.ends.length, 0);
+	h.show('visible');
+	assert.equal(h.asks.length, 1);
+	h.asks[0].resolve('a');
+	await settle();
+	assert.deepEqual(h.applied, ['a']);
+	assert.equal(h.ends.length, 1);
 });
 
 test('after teardown nothing is asked, applied or told', async () => {

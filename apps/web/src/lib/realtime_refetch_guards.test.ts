@@ -81,6 +81,25 @@ test('live/event: a poll stands behind the channel until the race is over', () =
 	assert.match(LIVE_EVENT, /if \(turn !== raceTurn\) return;\s*race = row;/);
 });
 
+// Times are filed after the finish, so a finished race is still read, more
+// slowly and for a bounded time (decisions § 3459).
+test('a finished race still reads its results, for a time, and says when it has stopped', () => {
+	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	assert.match(
+		LIVE_EVENT,
+		/if \(!listening \|\| raceStatus !== 'finished'\) return;\s*return startRacePoll\(\{\s*baseMs: RACE_RESULTS_POLL_MS,\s*capMs: RACE_RESULTS_POLL_CAP_MS,\s*lastMs: RACE_RESULTS_POLL_FOR_MS,/,
+	);
+	const ask = LIVE_EVENT.slice(LIVE_EVENT.indexOf('async function askFinished()'));
+	assert.match(ask.slice(0, 500), /readRace\(\),[\s\S]*resultsRefetcher\?\.runNow\(\)/);
+	assert.match(LIVE_EVENT, /onEnd: \(\) => \(resultsPollEnded = true\)/);
+	assert.match(LIVE_EVENT, /\{:else if resultsPollEnded\}/);
+	assert.match(eventPage, /raceStatusNow === 'running' \|\| raceStatusNow === 'finished'/);
+	assert.match(eventPage, /lastMs: finished \? RACE_RESULTS_POLL_FOR_MS : undefined,/);
+	assert.match(eventPage, /if \(results === heldRows\) \{\s*results = rows;/);
+	assert.match(eventPage, /onEnd: \(\) => \(resultsStale = 'ended'\)/);
+	assert.match(eventPage, /data-testid="event-results-stale"/);
+});
+
 // A scheduled race starts by the clock and writes no row, so a board kept fresh
 // by pings must not put off reading the race.
 test('live/event: a board kept fresh by pings does not put off the race', () => {

@@ -2848,6 +2848,7 @@ export const messages = {
 	"clubEvent.submitting": "Envoi…",
 	"clubEvent.submitMyTime": "Soumettre mon temps",
 	"clubEvent.resultsLoadFailed": "Impossible de charger les résultats.",
+	"clubEvent.resultsCheckEnded": "Cette page ne recherche plus de nouveaux résultats. La liste est peut-être obsolète.",
 	"clubEvent.noResultsYet": "Pas encore de résultats. Soumettez votre temps après l'événement et les autres le verront ici.",
 	"clubEvent.youTag": "(vous)",
 	"clubEvent.pendingTag": "EN ATTENTE",
