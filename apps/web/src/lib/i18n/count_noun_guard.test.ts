@@ -36,6 +36,9 @@ const NEVER_ONE: Record<string, string> = {
 	'runEditor.durationTooLong hours': 'MAX_RUN_DURATION_S / 3600, 240',
 	'workoutEditor.raceGoalInvalid max': 'RACE_GOAL_MAX_HOURS, 999',
 	'features.aiCoach.description free': 'TIER_LIMITS.free.dailyLimit, 2',
+	'clubEvent.returnedFull price': 'a formatted amount of money, not a count',
+	'clubEvent.returnedCalledOff price': 'a formatted amount of money, not a count',
+	'clubEvent.returnedAlreadyPaid price': 'a formatted amount of money, not a count',
 };
 
 // The span and variable of every plural / select block in `s`. Inside one,
