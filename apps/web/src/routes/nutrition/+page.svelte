@@ -720,17 +720,21 @@
 		}
 	}
 
+	/// Where a confirmed delete leaves focus: the dialog hands it on, since the
+	/// button that opened it goes with its row.
+	let focusAfterDelete = '';
+	const afterDelete = () => document.getElementById(focusAfterDelete);
+
 	async function removeTemplate() {
 		const t = confirmDeleteTemplate;
 		if (!t || deletingTemplate) return;
 		deletingTemplate = true;
 		try {
 			await deleteMealTemplate(t.id);
-			const next = focusAfterRemoving(templates, t.id, 'delete-template');
+			focusAfterDelete = focusAfterRemoving(templates, t.id, 'delete-template');
 			templates = templates.filter((x) => x.id !== t.id);
 			confirmDeleteTemplate = null;
 			showToast(m('nutrition.entryRemoved', { item: t.name }), 'success');
-			void keepFocus(next);
 		} catch (e) {
 			showToast(m('nutrition.deleteTemplateFailed', { error: errorCopy(e, m, 'nutrition.deleteTemplateFailed') }), 'error');
 		} finally {
@@ -798,11 +802,10 @@
 		deletingRecipe = true;
 		try {
 			await deleteRecipe(r.id);
-			const next = focusAfterRemoving(recipes, r.id, 'delete-recipe');
+			focusAfterDelete = focusAfterRemoving(recipes, r.id, 'delete-recipe');
 			recipes = recipes.filter((x) => x.id !== r.id);
 			confirmDeleteRecipe = null;
 			showToast(m('nutrition.entryRemoved', { item: r.name }), 'success');
-			void keepFocus(next);
 		} catch (e) {
 			showToast(m('nutrition.deleteRecipeFailed', { error: errorCopy(e, m, 'nutrition.deleteRecipeFailed') }), 'error');
 		} finally {
@@ -1668,6 +1671,7 @@
 	confirmLabel={m('nutrition.deleteTemplate')}
 	onconfirm={removeTemplate}
 	oncancel={() => (confirmDeleteTemplate = null)}
+	returnFocus={afterDelete}
 	danger
 />
 
@@ -1716,6 +1720,7 @@
 	confirmLabel={m('nutrition.deleteRecipe')}
 	onconfirm={removeRecipe}
 	oncancel={() => (confirmDeleteRecipe = null)}
+	returnFocus={afterDelete}
 	danger
 />
 
