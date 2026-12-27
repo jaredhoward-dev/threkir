@@ -316,6 +316,9 @@
 	/// and a session has no exercise count. Either way the page says so.
 	let gymWorkoutsFailed = $state(false);
 	let gymSetsFailed = $state(false);
+	// Floored on the window for the reason § 1658 gives: the all-time count
+	// degrades to zero on a failed read.
+	let hasRuns = $derived(Math.max(allTimeStats.totalRuns, runs.length) > 0);
 	// A brand-new account — no run ever logged (all-time, not the dashboard's
 	// 90-day window) and no gym session. Every card below this point derives
 	// from one or the other, so without this branch the first screen after
@@ -324,10 +327,7 @@
 	// Deliberately not gated on nutrition: `todaysFood` only ever holds the
 	// current calendar day, so it cannot answer "has this account done
 	// anything yet".
-	let isNewAccount = $derived(allTimeStats.totalRuns === 0 && gymWorkouts.length === 0 && !gymWorkoutsFailed);
-	// Floored on the window for the reason § 1658 gives: the all-time count
-	// degrades to zero on a failed read.
-	let hasRuns = $derived(Math.max(allTimeStats.totalRuns, runs.length) > 0);
+	let isNewAccount = $derived(!hasRuns && gymWorkouts.length === 0 && !gymWorkoutsFailed);
 	let lifts = $derived(liftsFromSetHistory(gymHistory));
 	// Today's nutrition — the "today's modality" rings card (multi_modal.md §
 	// Home), mirroring the mobile NutritionRingsCard + the today's-lift card

@@ -153,3 +153,9 @@ test('dashboard: a failed gym or food read is said on screen, not drawn as nothi
 	// An exercise count needs the sets.
 	assert.equal(count(/\{#if !gymSetsFailed\}/), 2);
 });
+
+test('dashboard: a failed run count does not turn a runner with runs into a new account', () => {
+	// `fetchRunAllTimeStats` answers 0 for a failed count (decisions § 3426).
+	assert.match(SRC, /let hasRuns = \$derived\(Math\.max\(allTimeStats\.totalRuns, runs\.length\) > 0\)/);
+	assert.match(SRC, /let isNewAccount = \$derived\(!hasRuns && /);
+});
