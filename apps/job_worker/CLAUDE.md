@@ -504,7 +504,9 @@ The worker reports back to the queue on every job:
 `strava_event` is the exception in timing and in what it retries: its attempts
 wait 1 minute to 6 hours, about 32 hours in all, and any request without a
 complete answer, or missing Strava credentials, counts as transient
-(`handleStravaEvent`, decisions § 3171).
+(`handleStravaEvent`, decisions § 3171). A deletion whose read Strava refuses
+with 401 or 403 is paced differently: asked again when the refused access token
+has run out, until the event is 48 hours old (decisions § 3433).
 
 The classifier lives in `isTransient` in `worker.go`. It branches on
 `HTTPError.StatusCode` first (typed error from `supabase.go`), then

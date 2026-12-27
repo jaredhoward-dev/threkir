@@ -59,6 +59,35 @@ func (w *Worker) askAboutStravaDeletion(ctx context.Context, p *StravaEventPaylo
 	return holders, notHereYet, nil
 }
 
+// stravaDeletionDue is how soon Strava's API Policy § 6.3 wants a deletion
+// reflected, and so how long a refused read of it is worth asking again.
+const stravaDeletionDue = 48 * time.Hour
+
+// stravaTokenLife is how long Strava's access tokens last.
+const stravaTokenLife = 6 * time.Hour
+
+// askAgainAboutStravaDeletion ends an attempt whose read was refused on a grant
+// that still refreshes (decisions § 3433). The same access token would get the
+// same answer, so the next attempt waits until that token has run out, when the
+// sweep or the attempt itself has a new one. If the grant turns out to be dead
+// by then, the deletion is handled as one with nobody to ask.
+func (w *Worker) askAgainAboutStravaDeletion(p *StravaEventPayload, accessTokenEnds *time.Time) error {
+	wait := stravaTokenLife
+	if accessTokenEnds != nil {
+		wait = min(max(time.Until(*accessTokenEnds), time.Minute), stravaTokenLife)
+	}
+	if time.Since(time.Unix(p.EventTime, 0))+wait > stravaDeletionDue {
+		w.Log.Error("strava_event: deletion never confirmed, Strava refused every read; run kept", "activity_id", p.ObjectID)
+		return nil
+	}
+	w.Log.Warn("strava_event: deletion not confirmed, the read was refused; asked again with the next token",
+		"activity_id", p.ObjectID, "wait", wait)
+	return &RetryAfterError{
+		Err:   &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "strava refused the read of a deleted activity; asked again with the next token"},
+		After: wait,
+	}
+}
+
 // removeRunsWithNobodyToAsk acts on a deletion no grant is left to confirm.
 // The event is taken at its word only where a delete can mean nothing else.
 func (w *Worker) removeRunsWithNobodyToAsk(ctx context.Context, holders []StravaLink, p *StravaEventPayload) error {

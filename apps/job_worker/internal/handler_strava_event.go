@@ -35,7 +35,9 @@ import (
 //   - An activity `delete` for such a run → once Strava answers that the
 //     activity is gone, the run goes to Recently deleted
 //     (handler_strava_edits.go). A link that has ended counts here too
-//     (decisions § 3425).
+//     (decisions § 3425). A read refused with 401 or 403 answers neither
+//     way, so it is asked again with each new access token until the event
+//     is 48 hours old (decisions § 3433).
 //   - Any other aspect → finish_job(done).
 //   - Integration row missing (user disconnected since the webhook
 //     fired) → finish_job(done). Strava would retry forever on
@@ -70,6 +72,10 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	}
 	if p.ImportedRunID != remembered {
 		w.rememberStravaRun(ctx, job, p.ImportedRunID)
+	}
+	var paced *RetryAfterError
+	if errors.As(err, &paced) {
+		return err
 	}
 	throttled := false
 	var hErr *HTTPError
@@ -238,6 +244,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 	}
 
 	accessToken := tokens.AccessToken
+	accessTokenEnds := tokens.TokenExpiry
 	// Proactive refresh: if the token expires within 5 minutes of now,
 	// rotate it before the activity fetch. Webhooks can fire hours
 	// after the user last touched the app, so the "live" access token
@@ -248,6 +255,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 		if refreshErr == nil && fresh != nil && fresh.AccessToken != "" {
 			accessToken = fresh.AccessToken
 			expiry := time.Unix(fresh.ExpiresAt, 0).UTC()
+			accessTokenEnds = &expiry
 			// Compare-and-set, as every refresh: it never replaces a newer pair,
 			// and it takes back an end the sweep wrote when it lost this race
 			// (decisions § 3366).
@@ -266,7 +274,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 				newer, readErr := w.stravaTokenStoredSince(ctx, userID, tokens.RefreshToken, firstAttempt)
 				refreshFailedForNow = readErr
 				if newer != "" {
-					accessToken = newer
+					accessToken, accessTokenEnds = newer, nil
 				} else if deleted && readErr == nil {
 					return errors.Join(w.removeRunsWithNobodyToAsk(ctx, holders, p), notHereYet)
 				}
@@ -317,8 +325,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, 
 		}
 		if deleted {
 			if !result.Gone {
-				w.Log.Warn("strava_event: deletion not confirmed, the grant was refused; run kept", "activity_id", p.ObjectID)
-				return nil
+				return w.askAgainAboutStravaDeletion(p, accessTokenEnds)
 			}
 			return errors.Join(w.removeRunsDeletedOnStrava(ctx, holders, p), notHereYet)
 		}
