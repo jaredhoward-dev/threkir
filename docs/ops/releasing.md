@@ -846,6 +846,13 @@ and install from there.
   ([decisions § 3406, § 3407](../architecture/decisions.md)): the migrations run
   before the functions, which need their columns for every refund. Arm
   `events-refund-sweep` when payments go live, not before.
+- **Gym edits, late account deletions and returned payments need `backend@*`
+  before `web@*` and the phones** ([decisions § 3420 to § 3422](../architecture/decisions.md)).
+  On an older backend: `save_gym_workout_edit` and `restore_gym_workout_row`
+  (migration `20280629110000`) are missing, so a gym edit or a restored workout
+  fails; the `deletion-status` function is missing, so a phone gets no ticket and
+  can ask after a deletion only while its session lasts; `my_returned_payment`
+  (`20280629150000`) is missing, so the event page reports a failed read.
 - **The stray run file sweep is armed after the backend release**, once its
   dry-run counts have been read ([decisions § 3408](../architecture/decisions.md)).
 - **Strava edits and deletions need `backend@*` before `worker@*`**
