@@ -416,6 +416,14 @@ The device-led leg — token registration + foreground/background display:
     push to it is refused. Notifications already shown are cleared
     (`delivered_notifications.dart`), except one belonging to a running service
     (decisions § 3421).
+  - Deleting the token needs a connection. `push_token_debt.dart` notes on disk
+    that it is owed before trying, and clears the note only once the token is
+    gone. The bridge tries again when it attaches, on every reconnect, when a
+    message arrives in the foreground, and before any registration; the
+    background task tries too. While it is owed no token is registered and a
+    tapped notification opens nothing, because both would be the last
+    account's. A sign-out the app was closed in is noted at the next start
+    (`finishSignOut`).
   - Foreground display + tap-to-deep-link (`onMessage` / `onMessageOpenedApp` →
     route to the notification's target, reusing the existing in-app
     notification-target routing; `/feed` deep links already exist per

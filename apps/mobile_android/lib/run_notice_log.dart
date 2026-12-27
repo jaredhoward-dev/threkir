@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'row_file.dart';
+
 /// What a sync did with a run that the runner has not been told yet.
 enum RunNotice {
   /// It is back: Recently deleted could not take it as they were promised.
@@ -27,7 +29,7 @@ class RunNoticeLog {
   final Directory dir;
 
   void add(RunNotice notice, Iterable<String> ids, String owner) {
-    for (final id in ids) {
+    for (final id in ids.where(isRowId)) {
       dir.createSync(recursive: true);
       File('${dir.path}/${notice.name}~$id~$owner').createSync();
     }
@@ -39,7 +41,7 @@ class RunNoticeLog {
       };
 
   void remove(RunNotice notice, Iterable<String> ids, String owner) {
-    for (final id in ids) {
+    for (final id in ids.where(isRowId)) {
       final file = File('${dir.path}/${notice.name}~$id~$owner');
       if (file.existsSync()) file.deleteSync();
     }

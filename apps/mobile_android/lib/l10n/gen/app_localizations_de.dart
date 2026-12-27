@@ -837,6 +837,16 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnGymUnusableId(int index) {
+    return 'Krafttraining #$index im Backup hat keine ID, die diese App verwenden kann, und wurde übersprungen.';
+  }
+
+  @override
+  String importRestoreWarnFoodUnusableId(int index) {
+    return 'Ernährungseintrag #$index im Backup hat keine ID, die diese App verwenden kann, und wurde übersprungen.';
+  }
+
+  @override
   String importRestoreWarnGym(String error) {
     return 'Krafttrainings wurden nicht wiederhergestellt: $error';
   }

@@ -15,6 +15,7 @@ import 'map_view_memory.dart';
 import 'offline_sync_store.dart';
 import 'orphaned_recording.dart';
 import 'parkrun_barcode_cache.dart';
+import 'push_token_debt.dart';
 import 'race_controller.dart' show clearPendingRaceResults;
 import 'session_resume_store.dart';
 
@@ -123,6 +124,8 @@ Future<void> finishSignOut({
   final cut = markers.signOutUnfinished;
   // A client that failed to start looks the same as a sign-out.
   if (cut == null || !clientStarted) return;
+  // The app may have been closed before the push bridge heard of it.
+  await PushTokenDebt.owe();
   await wipeMapPositions();
   await wipeListFilters();
   if (cut.userId case final userId?) {

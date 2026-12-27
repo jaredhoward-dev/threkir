@@ -167,6 +167,8 @@
   "importRestoreWarnHealthUnchecked": "Die Gesundheitsdaten in diesem Backup, etwa die Herzfrequenz, wurden nicht wiederhergestellt: Wir konnten deine Einwilligung zum Speichern nicht prüfen. Stelle dieselbe Datei noch einmal wieder her, um sie zurückzuholen.",
   "importRestoreWarnRun": "Lauf {id} wurde nicht wiederhergestellt: {error}",
   "importRestoreWarnRoute": "Route {id} wurde nicht wiederhergestellt: {error}",
+  "importRestoreWarnGymUnusableId": "Krafttraining #{index} im Backup hat keine ID, die diese App verwenden kann, und wurde übersprungen.",
+  "importRestoreWarnFoodUnusableId": "Ernährungseintrag #{index} im Backup hat keine ID, die diese App verwenden kann, und wurde übersprungen.",
   "importRestoreWarnGym": "Krafttrainings wurden nicht wiederhergestellt: {error}",
   "importRestoreWarnFood": "Das Ernährungsprotokoll wurde nicht wiederhergestellt: {error}",
   "importRestoreWarnColumnsDropped": "Übersprungene Felder, die diese App-Version nicht verwendet: {names}",

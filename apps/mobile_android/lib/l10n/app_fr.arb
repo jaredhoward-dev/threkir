@@ -167,6 +167,8 @@
   "importRestoreWarnHealthUnchecked": "Les données de santé de cette sauvegarde, comme la fréquence cardiaque, n'ont pas été restaurées : nous n'avons pas pu vérifier votre consentement à leur conservation. Restaurez à nouveau le même fichier pour les récupérer.",
   "importRestoreWarnRun": "La course {id} n'a pas été restaurée : {error}",
   "importRestoreWarnRoute": "L'itinéraire {id} n'a pas été restauré : {error}",
+  "importRestoreWarnGymUnusableId": "La séance de musculation n° {index} de la sauvegarde n'a pas d'identifiant utilisable par cette application et a été ignorée.",
+  "importRestoreWarnFoodUnusableId": "L'entrée alimentaire n° {index} de la sauvegarde n'a pas d'identifiant utilisable par cette application et a été ignorée.",
   "importRestoreWarnGym": "Les séances de musculation n'ont pas été restaurées : {error}",
   "importRestoreWarnFood": "Le journal alimentaire n'a pas été restauré : {error}",
   "importRestoreWarnColumnsDropped": "Champs ignorés, inutilisés par cette version de l'application : {names}",

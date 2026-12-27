@@ -167,6 +167,8 @@
   "importRestoreWarnHealthUnchecked": "No se restauraron los datos de salud de esta copia, como la frecuencia cardíaca: no pudimos comprobar tu consentimiento para guardarlos. Vuelve a restaurar el mismo archivo para recuperarlos.",
   "importRestoreWarnRun": "No se restauró la carrera {id}: {error}",
   "importRestoreWarnRoute": "No se restauró la ruta {id}: {error}",
+  "importRestoreWarnGymUnusableId": "El entrenamiento de gimnasio n.º {index} de la copia no tiene un ID que esta app pueda usar y se omitió.",
+  "importRestoreWarnFoodUnusableId": "El registro de comida n.º {index} de la copia no tiene un ID que esta app pueda usar y se omitió.",
   "importRestoreWarnGym": "No se restauraron los entrenamientos de gimnasio: {error}",
   "importRestoreWarnFood": "No se restauró el registro de comidas: {error}",
   "importRestoreWarnColumnsDropped": "Se omitieron campos que esta versión de la app no usa: {names}",

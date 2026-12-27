@@ -12,6 +12,7 @@ import '../lib/local_run_store.dart';
 import '../lib/map_view_memory.dart';
 import '../lib/offline_store_wipe.dart';
 import '../lib/orphaned_recording.dart';
+import '../lib/push_token_debt.dart';
 import 'source_scan.dart';
 
 /// Pins the issue #228 fix: sign-out must wipe EVERY OfflineSyncStore-backed
@@ -186,7 +187,10 @@ void main() {
         'theme_mode': 'dark',
       });
     });
-    tearDown(() => root.deleteSync(recursive: true));
+    tearDown(() {
+      PushTokenDebt.forgetForTest();
+      root.deleteSync(recursive: true);
+    });
 
     Future<List<String>> finish({String? signedIn, bool started = true}) async {
       final emptied = <String>[];
@@ -205,7 +209,9 @@ void main() {
     test('is finished at the next start, once', () async {
       markers.noteSignOut('a');
       expect(await finish(), ['a']);
-      expect((await SharedPreferences.getInstance()).getKeys(), {'theme_mode'});
+      expect((await SharedPreferences.getInstance()).getKeys(),
+          {'theme_mode', PushTokenDebt.prefsKey},
+          reason: 'nobody told the push bridge, so its token is still owed');
       expect(await finish(), isEmpty);
     });
 
@@ -225,7 +231,7 @@ void main() {
       markers.noteSignOut('a');
       expect(await finish(signedIn: 'b'), isEmpty);
       expect((await SharedPreferences.getInstance()).getKeys(),
-          {'theme_mode', 'race_active_cache'});
+          {'theme_mode', 'race_active_cache', PushTokenDebt.prefsKey});
       expect(markers.signOutUnfinished, isNull);
     });
 

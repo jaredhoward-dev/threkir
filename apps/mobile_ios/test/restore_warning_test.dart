@@ -85,6 +85,17 @@ void main() {
     }
   });
 
+  test('a gym workout or food entry with no usable id is named by position', () {
+    expect(
+        restoreWarningText(l10n,
+            const RestoreWarning(RestoreWarningKind.gymUnusableId, index: 2)),
+        l10n.importRestoreWarnGymUnusableId(3));
+    expect(
+        restoreWarningText(l10n,
+            const RestoreWarning(RestoreWarningKind.foodUnusableId, index: 2)),
+        l10n.importRestoreWarnFoodUnusableId(3));
+  });
+
   test('the log line carries no archive-written text', () {
     // Reason: debugPrint output becomes a Sentry breadcrumb once the reader
     // consents, and the archive is a user-supplied file, so its row ids and

@@ -103,12 +103,25 @@ class FirebasePushMessaging implements PushMessaging {
   }
 
   @override
-  Future<void> deleteToken() async {
-    if (!_firebaseReady) return;
+  Future<bool> deleteToken() async {
+    if (!_firebaseReady) return false;
     try {
       await FirebaseMessaging.instance.deleteToken();
+      return true;
     } catch (e) {
       debugPrint('FirebasePushMessaging: deleteToken failed: $e');
+      return false;
+    }
+  }
+
+  @override
+  Stream<void> get onForegroundMessage {
+    if (!_firebaseReady) return const Stream.empty();
+    try {
+      return FirebaseMessaging.onMessage.map((_) {});
+    } catch (e) {
+      debugPrint('FirebasePushMessaging: onMessage failed: $e');
+      return const Stream.empty();
     }
   }
 }

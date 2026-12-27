@@ -167,6 +167,8 @@
   "importRestoreWarnHealthUnchecked": "Os dados de saúde deste backup, como a frequência cardíaca, não foram restaurados: não foi possível verificar seu consentimento para salvá-los. Restaure o mesmo arquivo novamente para recuperá-los.",
   "importRestoreWarnRun": "A corrida {id} não foi restaurada: {error}",
   "importRestoreWarnRoute": "A rota {id} não foi restaurada: {error}",
+  "importRestoreWarnGymUnusableId": "O treino de academia nº {index} do backup não tem um ID que este app possa usar e foi ignorado.",
+  "importRestoreWarnFoodUnusableId": "O registro alimentar nº {index} do backup não tem um ID que este app possa usar e foi ignorado.",
   "importRestoreWarnGym": "Os treinos de academia não foram restaurados: {error}",
   "importRestoreWarnFood": "O registro alimentar não foi restaurado: {error}",
   "importRestoreWarnColumnsDropped": "Campos ignorados que esta versão do app não usa: {names}",

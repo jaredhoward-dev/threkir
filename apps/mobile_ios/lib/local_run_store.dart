@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'deleted_items.dart' show DeletePromise;
 import 'imported_run_id.dart';
 import 'legacy_route_id.dart';
+import 'row_file.dart';
 import 'run_delete_log.dart';
 import 'run_notice_log.dart';
 import 'run_upload_signal.dart';
@@ -493,7 +494,7 @@ class LocalRunStore extends ChangeNotifier {
       if (r.id == id) return r;
     }
     if (!_summaries.any((s) => s.id == id)) return null;
-    final loaded = await _readRunFile(File('${_dir.path}/$id.json'));
+    final loaded = await _readRunOf(id);
     return loaded?.run;
   }
 
@@ -511,7 +512,7 @@ class LocalRunStore extends ChangeNotifier {
         .toList();
     if (missing.isEmpty) return 0;
     final loaded = await Future.wait(
-      missing.map((id) => _readRunFile(File('${_dir.path}/$id.json'))),
+      missing.map((id) => _readRunOf(id)),
       eagerError: false,
     );
     var added = 0;
@@ -664,7 +665,7 @@ class LocalRunStore extends ChangeNotifier {
     if (ownerId != null && ownerId.isNotEmpty) {
       stamped = _withCreatedByUserId(stamped, ownerId);
     }
-    final file = File('${_dir.path}/${stamped.id}.json');
+    final file = _files.of(stamped.id);
     final data = {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': stamped.toJson(),
@@ -822,7 +823,7 @@ class LocalRunStore extends ChangeNotifier {
       final id = _moved[old]!;
       Run? moved;
       if (!hasRun(id) && _hasRunFile(id)) {
-        moved = (await _readRunFile(File('${_dir.path}/$id.json')))?.run;
+        moved = (await _readRunOf(id))?.run;
         if (moved == null) continue;
       }
       _runs.removeWhere((r) => r.id == old);
@@ -1058,7 +1059,7 @@ class LocalRunStore extends ChangeNotifier {
     if (result == null) return;
     final merged = result.merged;
     _unbury([merged.id]);
-    final file = File('${_dir.path}/${merged.id}.json');
+    final file = _files.of(merged.id);
     final data = {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': merged.toJson(),
@@ -1223,7 +1224,7 @@ class LocalRunStore extends ChangeNotifier {
     if (toWrite.isEmpty) return false;
     _unbury(toWrite.map((r) => r.id));
     await Future.wait(toWrite.map((merged) {
-      final file = File('${_dir.path}/${merged.id}.json');
+      final file = _files.of(merged.id);
       final data = {
         kLocalStoreVersionKey: kLocalStoreSchemaVersion,
         'run': merged.toJson(),
@@ -1274,7 +1275,7 @@ class LocalRunStore extends ChangeNotifier {
           key: ?now.metadata?[key],
       });
     }
-    final file = File('${_dir.path}/${updated.id}.json');
+    final file = _files.of(updated.id);
 
     final previous = await _runByIdRaw(updated.id);
     // A copy that cannot be read cannot say what changed, so it takes the
@@ -1564,7 +1565,7 @@ class LocalRunStore extends ChangeNotifier {
           : server;
     }
     final merged = _withLastModified(adopted, DateTime.now());
-    await writeJsonAtomic(File('${_dir.path}/$id.json'), {
+    await writeJsonAtomic(_files.of(id), {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': merged.toJson(),
       'synced': true,
@@ -1608,7 +1609,7 @@ class LocalRunStore extends ChangeNotifier {
       final merged = <String, PendingRunEdit>{
         for (final e in disk.entries)
           if (!_clearedPendingEdits.contains(e.key) &&
-              File('${_dir.path}/${e.key}.json').existsSync())
+              _hasRunFile(e.key))
             e.key: e.value,
       };
       _pendingEdits.forEach((id, edit) {
@@ -1662,10 +1663,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> delete(String runId) => _serialised(() => _delete(runId));
 
   Future<void> _delete(String runId) async {
-    final file = File('${_dir.path}/$runId.json');
-    if (file.existsSync()) {
-      await file.delete();
-    }
+    await _files.existing(runId)?.delete();
     _deleteImportedHeartRate([runId]);
     _runs.removeWhere((r) => r.id == runId);
     _summaries.removeWhere((s) => s.id == runId);
@@ -1696,8 +1694,8 @@ class LocalRunStore extends ChangeNotifier {
     final ids = runIds.toSet();
     if (ids.isEmpty) return;
     for (final id in [...ids]) {
-      final file = File('${_dir.path}/$id.json');
-      if (!file.existsSync()) continue;
+      final file = _files.existing(id);
+      if (file == null) continue;
       try {
         await removeRunFile(file);
       } catch (e) {
@@ -1900,7 +1898,7 @@ class LocalRunStore extends ChangeNotifier {
     // Parked before it is unsynced: a crash between the two leaves a parked
     // run, never an unsynced one the next cycle would push.
     await _markBlocked({runId: RunPushBlockReason.deletedElsewhere});
-    await writeJsonAtomic(File('${_dir.path}/$runId.json'), {
+    await writeJsonAtomic(_files.of(runId), {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': run.toJson(),
       'synced': false,
@@ -2200,8 +2198,9 @@ class LocalRunStore extends ChangeNotifier {
   Directory get _importedHeartRateDir =>
       Directory('${_dir.path}/$_importedHeartRateDirname');
 
-  File _importedHeartRateFile(String runId) =>
-      File('${_importedHeartRateDir.path}/$runId$_importedHeartRateSuffix');
+  File _importedHeartRateFile(String runId) => isRowId(runId)
+      ? File('${_importedHeartRateDir.path}/$runId$_importedHeartRateSuffix')
+      : throw const UnusableRowId();
 
   Iterable<String> _importedHeartRateIds() {
     if (_dirOrNull == null || !_importedHeartRateDir.existsSync()) {
@@ -2452,6 +2451,7 @@ class LocalRunStore extends ChangeNotifier {
       });
 
   Future<Uint8List?> readImportedHeartRate(String runId) async {
+    if (!isRowId(runId)) return null;
     final own = _importedHeartRateFile(runId);
     final file =
         own.existsSync() ? own : _handedOverHeartRate()[runId]?.file;
@@ -2658,7 +2658,7 @@ class LocalRunStore extends ChangeNotifier {
           !_summaryVisible(s)) {
         continue;
       }
-      final loaded = await _readRunFile(File('${_dir.path}/${s.id}.json'));
+      final loaded = await _readRunOf(s.id);
       if (loaded != null) out.add(loaded.run);
     }
     return out;
@@ -2707,7 +2707,7 @@ class LocalRunStore extends ChangeNotifier {
       ...(await _readImportQueue()).difference(_clearedQueued),
       ..._importQueue,
     }..removeWhere((id) =>
-        !unwritten.contains(id) && !File('${_dir.path}/$id.json').existsSync());
+        !unwritten.contains(id) && !_hasRunFile(id));
     try {
       if (merged.isEmpty) {
         if (_importQueueFile.existsSync()) await _importQueueFile.delete();
@@ -2836,7 +2836,7 @@ class LocalRunStore extends ChangeNotifier {
         // whose run was deleted server-side. The run FILE is the
         // process-independent test — `_summaries` is only this process's view,
         // so pruning against it would delete the other's work.
-        if (File('${_dir.path}/$id.json').existsSync()) merged.add(id);
+        if (_hasRunFile(id)) merged.add(id);
       }
       try {
         await writeJsonAtomic(_syncedIdsFile, {
@@ -2955,13 +2955,13 @@ class LocalRunStore extends ChangeNotifier {
       final disk = await _readBlockedRuns() ?? const <String, RunPushBlockReason>{};
       final merged = <String, RunPushBlockReason>{
         for (final e in disk.entries)
-          if (!_clearedBlocked.contains(e.key) && File('${_dir.path}/${e.key}.json').existsSync())
+          if (!_clearedBlocked.contains(e.key) && _hasRunFile(e.key))
             e.key: e.value,
       }..addAll(_blocked);
       final refused = <String, RunRefusal>{
         for (final e in (await _readRefusedRuns()).entries)
           if (!_clearedBlocked.contains(e.key) &&
-              File('${_dir.path}/${e.key}.json').existsSync())
+              _hasRunFile(e.key))
             e.key: e.value,
       }..addAll(_refused);
       try {
@@ -3116,7 +3116,7 @@ class LocalRunStore extends ChangeNotifier {
       }
       // The run FILE is the process-independent liveness test — pruning
       // against `_summaries` would delete the other process's rows.
-      merged.removeWhere((id, _) => !File('${_dir.path}/$id.json').existsSync());
+      merged.removeWhere((id, _) => !_hasRunFile(id));
       final out = merged.values.toList()
         ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
       try {
@@ -3311,7 +3311,21 @@ class LocalRunStore extends ChangeNotifier {
         }
       });
 
-  bool _hasRunFile(String id) => File('${_dir.path}/$id.json').existsSync();
+  /// The folder's own files, which no run's id may name.
+  static const _notRuns = {
+    _inProgressFilename,
+    _inProgressRouteFilename,
+    _syncedIdsFilename,
+    _pendingRemoteDeletesFilename,
+    _blockedRunsFilename,
+    _importQueueFilename,
+    _pendingEditsFilename,
+    _indexFilename,
+  };
+
+  RowFiles get _files => RowFiles(_dir, taken: _notRuns);
+
+  bool _hasRunFile(String id) => _files.existing(id) != null;
 
   Timer? _keptRunsDue;
 
@@ -3685,6 +3699,11 @@ class LocalRunStore extends ChangeNotifier {
     }
     _syncedIdsSidecarDamaged = true;
     return null;
+  }
+
+  Future<_LoadedRun?> _readRunOf(String id) async {
+    final file = _files.existing(id);
+    return file == null ? null : _readRunFile(file);
   }
 
   Future<_LoadedRun?> _readRunFile(File file) async {

@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'legacy_route_id.dart';
 import 'local_route_store.dart' show LocalRouteStore;
+import 'row_file.dart';
 import 'tile_pack.dart';
 
 const _kOfflinePacksDirName = 'offline_packs';
@@ -128,8 +129,10 @@ class OfflineTilePackStore extends ChangeNotifier {
   static String _nameOf(FileSystemEntity entity) =>
       entity.path.split(Platform.pathSeparator).last;
 
-  Future<Directory> _packDir(String routeId) async =>
-      Directory('${(await _root()).path}/$routeId');
+  /// Deleted whole, so an id that names another folder is refused.
+  Future<Directory> _packDir(String routeId) async => isRowId(routeId)
+      ? Directory('${(await _root()).path}/$routeId')
+      : throw const UnusableRowId();
 
   /// Move a route's pack to [newRouteId], for a route whose id was replaced
   /// (`legacy_route_id.dart`). Best-effort: a pack can be downloaded again.
@@ -138,6 +141,7 @@ class OfflineTilePackStore extends ChangeNotifier {
     String newRouteId, {
     Directory? root,
   }) async {
+    if (!isRowId(oldRouteId) || !isRowId(newRouteId)) return;
     try {
       final base = (root ?? await packsRoot()).path;
       final from = Directory('$base/$oldRouteId');

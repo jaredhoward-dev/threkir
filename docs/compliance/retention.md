@@ -247,7 +247,7 @@ A phone that got no ticket (an older server, or no connection just before the re
 
 Sign-out writes `sign_out_unfinished` first and removes it when everything above is done, so one the app was killed in is finished at the next start. With somebody signed in by then, only what is older than the sign-out goes. A gym form or race plan left open closes when another account signs in, and is not saved after the sign-out by its timer.
 
-Nothing is scheduled with the phone's notification service, so there is nothing to cancel there. The server's row for a deleted push token is removed the next time a push to it is refused.
+Nothing is scheduled with the phone's notification service, so there is nothing to cancel there. Deleting the push token needs a connection: signed out without one, the phone notes that it is owed and tries again at the next start, on reconnecting and before it registers another account. Until then the phone's system can still show a message sent to the account that left. The server's row for a deleted push token is removed the next time a push to it is refused.
 
 On the web the browser keeps no runs. After a confirmed deletion every `localStorage` key holding the account's id is removed (`apps/web/src/lib/core/forget_account.ts`).
 

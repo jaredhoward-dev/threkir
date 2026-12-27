@@ -22,6 +22,7 @@ import 'local_run_store.dart';
 import 'offline_sync_store.dart' show SyncState, SyncStateWire;
 import 'restore_columns.dart';
 import 'restore_warning.dart';
+import 'row_file.dart';
 
 export 'restore_warning.dart' show RestoreWarning, RestoreWarningKind;
 
@@ -104,10 +105,6 @@ Map<String, dynamic> restorablePrefs(
 /// but some Windows tools write `\\` when a backup is unpacked and zipped
 /// again, which turns `tracks/<id>.json.gz` into one flat name no lookup finds.
 String _slashed(String name) => name.replaceAll('\\', '/');
-
-/// Whether [id], read from an archive, would leave the folder of a file or
-/// stored object named after it. Such a row is skipped.
-bool _namesAPath(String id) => id.contains('/') || id.contains('\\');
 
 final _membersBySlashedName = Expando<Map<String, ArchiveFile>>();
 
@@ -927,7 +924,7 @@ class BackupService {
         // toast with no RestoreResult and no way to tell how far it got, and a
         // re-run died at the same row forever.
         final origId = r['id'];
-        if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
+        if (origId is! String || !isRowId(origId)) {
           result.warn(RestoreWarning.unusableId(origId, isRun: true, index: i));
           i++;
           continue;
@@ -1289,8 +1286,9 @@ class BackupService {
     for (final (i, record) in gym.indexed) {
       final row = Map<String, dynamic>.from(record['row'] as Map);
       final origId = row['id'];
-      if (origId is! String || origId.isEmpty) {
-        result.warn(RestoreWarning(RestoreWarningKind.gym, index: i));
+      if (origId is! String || !isRowId(origId)) {
+        result.warn(
+            RestoreWarning(RestoreWarningKind.gymUnusableId, index: i));
         continue;
       }
       final id = idFor(origId, owned.gymWorkoutIds);
@@ -1321,11 +1319,13 @@ class BackupService {
     }
 
     final foodRows = <Map<String, dynamic>>[];
-    for (final record in consented ? food : const <Map<String, dynamic>>[]) {
+    for (final (i, record)
+        in (consented ? food : const <Map<String, dynamic>>[]).indexed) {
       final row = Map<String, dynamic>.from(record['row'] as Map);
       final origId = row['id'];
-      if (origId is! String || origId.isEmpty) {
-        result.warn(const RestoreWarning(RestoreWarningKind.food));
+      if (origId is! String || !isRowId(origId)) {
+        result.warn(
+            RestoreWarning(RestoreWarningKind.foodUnusableId, index: i));
         continue;
       }
       final id = idFor(origId, owned.foodIds);
@@ -1349,6 +1349,26 @@ class BackupService {
 
   static const _kLogChunk = 200;
 
+  /// [records] without those whose id is missing or could name a file outside
+  /// its store, each left out with a warning of [kind] for its position.
+  static List<Map<String, dynamic>> _withUsableIds(
+    List<Map<String, dynamic>> records,
+    RestoreWarningKind kind,
+    RestoreResult result,
+  ) {
+    final usable = <Map<String, dynamic>>[];
+    for (final (i, record) in records.indexed) {
+      final row = record['row'];
+      final id = row is Map ? row['id'] : null;
+      if (id is String && isRowId(id)) {
+        usable.add(record);
+      } else {
+        result.warn(RestoreWarning(kind, index: i));
+      }
+    }
+    return usable;
+  }
+
   /// Hydrate the local gym + food stores from `gym_workouts.json` /
   /// `food_log.json`, for a restore made before signing in. They go up with
   /// the next sync.
@@ -1360,7 +1380,8 @@ class BackupService {
     bool generateNewIds,
   ) async {
     if (gymStore != null) {
-      final gym = archivedGymWorkouts(archive);
+      final gym = _withUsableIds(archivedGymWorkouts(archive),
+          RestoreWarningKind.gymUnusableId, result);
       if (gym.isNotEmpty) {
         try {
           result.gymWorkoutsImported += await gymStore.restoreFromBackup(
@@ -1373,7 +1394,8 @@ class BackupService {
       }
     }
     if (foodStore != null) {
-      final food = archivedFoodLog(archive);
+      final food = _withUsableIds(archivedFoodLog(archive),
+          RestoreWarningKind.foodUnusableId, result);
       if (food.isNotEmpty) {
         try {
           result.foodLogImported += await foodStore.restoreFromBackup(
@@ -1424,7 +1446,7 @@ class BackupService {
           if (entry is! Map) { i++; continue; }
           final r = Map<String, dynamic>.from(entry);
           final origId = r['id'];
-          if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
+          if (origId is! String || !isRowId(origId)) {
             result.warn(RestoreWarning.unusableId(origId, isRun: true, index: i));
             i++;
             continue;
@@ -1521,7 +1543,7 @@ class BackupService {
           if (entry is! Map) { i++; continue; }
           final r = Map<String, dynamic>.from(entry);
           final origId = r['id'];
-          if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
+          if (origId is! String || !isRowId(origId)) {
             result.warn(RestoreWarning.unusableId(origId, isRun: false, index: i));
             i++;
             continue;

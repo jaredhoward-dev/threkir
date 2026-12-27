@@ -832,6 +832,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnGymUnusableId(int index) {
+    return 'Gym workout #$index in the backup has no ID this app can use and was skipped.';
+  }
+
+  @override
+  String importRestoreWarnFoodUnusableId(int index) {
+    return 'Food entry #$index in the backup has no ID this app can use and was skipped.';
+  }
+
+  @override
   String importRestoreWarnGym(String error) {
     return 'Gym workouts weren\'t restored: $error';
   }
