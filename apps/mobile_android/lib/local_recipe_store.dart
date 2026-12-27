@@ -274,10 +274,7 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
         );
       }
     }
-    rowsById
-      ..clear()
-      ..addAll(next)
-      ..addAll(preserved);
+    installAnswer(next, preserved);
     await rewriteAll();
     notifyListeners();
   }

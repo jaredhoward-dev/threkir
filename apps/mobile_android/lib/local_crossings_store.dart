@@ -260,10 +260,7 @@ class LocalCrossingsStore extends OfflineSyncStore<StoredCrossing> {
       if (_beyondRetention(row['recorded_at'], now)) continue;
       next[id] = StoredCrossing(row: row, syncState: SyncState.synced);
     }
-    rowsById
-      ..clear()
-      ..addAll(next)
-      ..addAll(preserved);
+    installAnswer(next, preserved);
     await rewriteAll();
     notifyListeners();
   }
