@@ -9,6 +9,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import {
 		fetchGymRoutineDetail,
 		fetchPublicGymRoutineLibrary,
@@ -20,6 +21,8 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+
+	const lifetime = componentLifetime();
 
 	const routineId = $derived(page.params.id ?? '');
 
@@ -75,7 +78,7 @@
 		try {
 			const newId = await cloneGymRoutineTemplate(detail.routine.id);
 			showToast(t('gymLibrary.adoptSuccess'));
-			await goto(`/gym/routines/${newId}`);
+			if (!lifetime.aborted) await goto(`/gym/routines/${newId}`);
 		} catch (e) {
 			console.error('adopt public gym routine failed', e);
 			showToast(t('gymLibrary.adoptFailed'), 'error');

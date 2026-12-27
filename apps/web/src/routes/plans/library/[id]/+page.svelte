@@ -8,6 +8,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { formatISO } from '#lib/training/training.ts';
 	import {
 		fetchPlan,
@@ -29,6 +30,8 @@
 	import { goalEventLabel, planLengthLabel } from '#lib/training/goal_event_label.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { TrainingPlan, PlanWeek, PlanWorkout } from '#lib/types.ts';
+
+	const lifetime = componentLifetime();
 
 	const planId = page.params.id ?? '';
 	// The ref a creator's link carried here, through sign-up if need be; a
@@ -159,7 +162,7 @@
 			}
 			if (arrivedRef) await attributeShareStart('plan', outcome.value, arrivedRef);
 			showToast(m('planLibrary.cloneSuccess'));
-			await goto(`/plans/${outcome.value}`);
+			if (!lifetime.aborted) await goto(`/plans/${outcome.value}`);
 		} catch (e) {
 			showToast(m('planLibrary.cloneFailed', { error: errorCopy(e, m, 'planLibrary.cloneFailed') }), 'error');
 		} finally {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import {
 		isPlanOverlapError,
 		isPlanRestartBeforeTodayError,
@@ -150,6 +151,8 @@
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
 	import type { WeekStart } from '#lib/format/calendar.ts';
 	import type { TrainingPlan, PlanWeek, PlanWorkout, ClubWithMeta } from '#lib/types.ts';
+
+	const lifetime = componentLifetime();
 
 	type PlanName = Pick<TrainingPlan, 'id' | 'name' | 'start_date' | 'end_date'>;
 
@@ -1481,7 +1484,7 @@
 			const newId = await restartTrainingPlan(plan.id, restartStart);
 			restartOpen = false;
 			showToast(m('planDetail.restartDone'));
-			await goto(`/plans/${newId}`);
+			if (!lifetime.aborted) await goto(`/plans/${newId}`);
 		} catch (e) {
 			showToast(
 				isPlanRestartRaceAheadError(e)

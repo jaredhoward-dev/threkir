@@ -286,6 +286,9 @@ test('a request the old page left out does not move the new one', () => {
 	const MOVES: [route: string, fn: string, move: RegExp][] = [
 		['routes/[id]', 'confirmDelete', /goto\(/],
 		['fundraisers/[id]', 'submitDonation', /window\.location\.href = /],
+		['plans/[id]', 'doRestartPlan', /goto\(/],
+		['plans/library/[id]', 'clone', /goto\(/],
+		['gym/routines/library/[id]', 'adopt', /goto\(/],
 	];
 	for (const [route, fn, move] of MOVES) {
 		const source = stripComments(readFileSync(resolve(ROUTES, route, '+page.svelte'), 'utf-8'));
