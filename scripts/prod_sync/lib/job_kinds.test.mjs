@@ -105,6 +105,7 @@ const run = (over) => ({
 	head_sha: 'sha20',
 	status: 'completed',
 	conclusion: 'success',
+	run_started_at: '2026-12-19T18:11:36Z',
 	updated_at: '2026-12-19T20:48:31Z',
 	...over,
 });
@@ -121,8 +122,19 @@ test('the deployed worker is the last release run to succeed, not the newest rel
 });
 
 test('a rollback, an older tag run again, is the deployed worker', () => {
-	const rolledBack = run({ head_branch: 'worker@1.0.19', head_sha: 'sha19', updated_at: '2026-12-22T04:00:00Z' });
+	const rolledBack = run({ head_branch: 'worker@1.0.19', head_sha: 'sha19', run_started_at: '2026-12-22T03:50:00Z', updated_at: '2026-12-22T04:00:00Z' });
 	assert.deepEqual(deployedRelease([run({}), rolledBack], 'worker'), { tag: 'worker@1.0.19', sha: 'sha19' });
+});
+
+test('an older run GitHub touches months later is not the deployed worker', () => {
+	const touched = run({ head_branch: 'worker@1.0.0', head_sha: 'sha0', run_started_at: '2026-09-18T00:09:55Z', updated_at: '2026-12-26T08:13:15Z' });
+	assert.deepEqual(deployedRelease([touched, run({})], 'worker'), { tag: 'worker@1.0.20', sha: 'sha20' });
+	assert.deepEqual(deployedRelease([touched], 'worker'), { tag: 'worker@1.0.0', sha: 'sha0' });
+});
+
+test('a release approved weeks after it was published counts from its approval', () => {
+	const late = run({ head_branch: 'worker@1.0.19', head_sha: 'sha19', run_started_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-20T00:00:00Z' });
+	assert.deepEqual(deployedRelease([run({}), late], 'worker'), { tag: 'worker@1.0.19', sha: 'sha19' });
 });
 
 test('the refusal names the kinds, both releases and the order, on one line', () => {
