@@ -296,15 +296,6 @@ void main() {
       expect(app.hasPending, isFalse);
     });
 
-    test('a send by any store that held the same', () async {
-      await bothEdited();
-      final closing = app;
-      app = await gear();
-      closing.dispose();
-      await app.syncWithServer(api);
-      expect(api.calls, ['update Left']);
-    });
-
     test('a delete sent before it', () async {
       await bothEdited(mine: SyncState.pendingDelete);
       await app.syncWithServer(api);

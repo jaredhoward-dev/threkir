@@ -150,7 +150,11 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
   /// been pushed yet — the next sync replays the full insert with the
   /// merged values.
   Future<void> updateLocal(String id, Map<String, dynamic> changes) async {
+    final before = wipes;
     await changeRow(id, (existing) {
+      if (before != wipes) {
+        throw StateError('$debugLabel: the store was cleared before this edit');
+      }
       if (existing == null) return null;
       return StoredGear(
         row: {...existing.row, ...changes},
