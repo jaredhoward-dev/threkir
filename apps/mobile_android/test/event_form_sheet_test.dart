@@ -27,6 +27,10 @@ class _CapturingSocialService extends SocialService {
   final bool athleticData;
   Map<String, Object?>? capturedUpdate;
   int athleticDataReads = 0;
+  bool failPlans = false;
+  bool failRoutines = false;
+  int optionReads = 0;
+  int contentWrites = 0;
 
   @override
   Future<void> updateEvent(
@@ -93,8 +97,11 @@ class _CapturingSocialService extends SocialService {
           (chargesEnabled: chargesEnabled, defaultCurrency: 'eur');
 
   @override
-  Future<List<({String id, String title})>> fetchSessionPlanOptions() async =>
-      plans;
+  Future<List<({String id, String title})>> fetchSessionPlanOptions() async {
+    optionReads++;
+    if (failPlans) throw Exception('down');
+    return plans;
+  }
 
   @override
   Future<void> setEventPricing({
@@ -116,6 +123,7 @@ class _CapturingSocialService extends SocialService {
 
   @override
   Future<void> setEventSessionPlan(String eventId, String? sessionPlanId) async {
+    contentWrites++;
     capturedSessionPlanId = sessionPlanId;
   }
 
@@ -123,12 +131,15 @@ class _CapturingSocialService extends SocialService {
   Future<List<({String id, String title})>> fetchClubGymRoutineOptions(
     String clubId,
   ) async {
+    optionReads++;
     routinesRequestedFor = clubId;
+    if (failRoutines) throw Exception('down');
     return routines;
   }
 
   @override
   Future<void> setEventGymRoutine(String eventId, String? gymRoutineId) async {
+    contentWrites++;
     capturedGymRoutineId = gymRoutineId;
   }
 
@@ -751,6 +762,52 @@ void main() {
       expect(fake.capturedSessionPlanId, isNull);
     });
 
+    testWidgets('session plans that could not be read say so with Retry, '
+        'beside a routine picker that still works', (tester) async {
+      final fake = _CapturingSocialService(
+        chargesEnabled: true,
+        plans: const [(id: 'plan-1', title: 'Hip openers')],
+        routines: const [(id: 'routine-1', title: 'Lower Body')],
+      )..failPlans = true;
+      await _openSheet(tester, social: fake);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Class'));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't load your session plans."), findsOneWidget);
+      expect(find.text('No session plans yet. Build one on the web.'),
+          findsNothing);
+      expect(find.byKey(const Key('event-form-session-plan')), findsNothing);
+      expect(find.byKey(const Key('event-form-gym-routine')), findsOneWidget);
+
+      fake.failPlans = false;
+      final retry = find.widgetWithText(TextButton, 'Retry');
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't load your session plans."), findsNothing);
+      await pick(tester, const Key('event-form-session-plan'), 'Hip openers');
+    });
+
+    testWidgets('gym routines that could not be read say so with Retry',
+        (tester) async {
+      final fake = _CapturingSocialService(
+        routines: const [(id: 'routine-1', title: 'Lower Body')],
+      )..failRoutines = true;
+      await _openSheet(tester, social: fake);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Class'));
+      await tester.pumpAndSettle();
+      expect(
+          find.text("Couldn't load this club's gym routines."), findsOneWidget);
+      expect(find.byKey(const Key('event-form-gym-routine')), findsNothing);
+      expect(find.byKey(const Key('event-form-session-plan')), findsOneWidget);
+
+      fake.failRoutines = false;
+      final retry = find.widgetWithText(TextButton, 'Retry');
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      await pick(tester, const Key('event-form-gym-routine'), 'Lower Body');
+    });
+
     testWidgets('a club with no routine templates says so under the picker',
         (tester) async {
       await _openSheet(tester, social: _CapturingSocialService());
@@ -825,6 +882,21 @@ void main() {
       expect(fake.createCalled, isFalse);
       expect(fake.athleticDataReads, 0);
       expect(find.text('result=ok'), findsOneWidget);
+    });
+
+    testWidgets('editing a class leaves its attached plan alone while the '
+        'options cannot be read', (tester) async {
+      final fake = _CapturingSocialService()
+        ..failPlans = true
+        ..failRoutines = true;
+      await _openSheet(tester,
+          social: fake, existing: existingRun(category: 'class'));
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Saturday 5k'), 'Sunday flow');
+      await tapSave(tester);
+      expect(fake.capturedUpdate!['title'], 'Sunday flow');
+      expect(fake.optionReads, 0);
+      expect(fake.contentWrites, 0);
     });
 
     testWidgets('clearing the course saves the event with none',

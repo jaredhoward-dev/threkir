@@ -13705,6 +13705,12 @@ abstract class AppLocalizations {
   /// **'Tap to view'**
   String get coachArchiveTapToView;
 
+  /// In the Coach's chat history drawer, beside a Retry button, when the past conversations could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your past conversations.'**
+  String get coachHistoryLoadFailed;
+
   /// Tooltip for the overflow menu on an archived coach conversation row
   ///
   /// In en, this message translates to:
@@ -13818,6 +13824,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} message left today} other{{count} messages left today}}'**
   String coachMessagesLeft(int count);
+
+  /// In the Coach's strip, beside a Retry button, when whether the runner has Pro could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether you have Pro.'**
+  String get coachTierLoadFailed;
+
+  /// In the Coach's strip, beside a Retry button, when today's message count could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check how many messages you have left today.'**
+  String get coachUsageLoadFailed;
 
   /// Empty-chat prompt when a plan is active
   ///
@@ -24080,6 +24098,12 @@ abstract class AppLocalizations {
   /// **'Not set'**
   String get nutritionTargetsUnset;
 
+  /// Stands in for today's eat-to total and the workouts row when the day's workouts could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get nutritionTargetsUnknown;
+
   /// Title of the no-targets-yet state on the targets screen
   ///
   /// In en, this message translates to:
@@ -32548,6 +32572,12 @@ abstract class AppLocalizations {
   /// **'No session plans yet. Build one on the web.'**
   String get eventFormSessionPlanEmpty;
 
+  /// In place of the session plan picker, beside a Retry button, when the host's session plans could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your session plans.'**
+  String get eventFormSessionPlansLoadFailed;
+
   /// Event form toggle to charge for the event
   ///
   /// In en, this message translates to:
@@ -32668,6 +32698,12 @@ abstract class AppLocalizations {
   /// **'This club has no routine templates yet. Publish a routine to the club first.'**
   String get eventFormGymRoutineEmpty;
 
+  /// In place of the gym routine picker, beside a Retry button, when the club's routine templates could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this club\'s gym routines.'**
+  String get eventFormGymRoutinesLoadFailed;
+
   /// Banner when the event was created but its gym routine was not attached
   ///
   /// In en, this message translates to:
@@ -32691,6 +32727,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No routine attached.'**
   String get clubEventGymRoutineNone;
+
+  /// On a class's page, beside a Retry button, when its attached gym routine could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the class routine.'**
+  String get clubEventGymRoutineLoadFailed;
+
+  /// Picker entry for the session plan or gym routine a class already carries, when its title could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'The one attached now'**
+  String get clubEventAttachedUnnamed;
 
   /// Planned set count beside an exercise on the class routine card
   ///

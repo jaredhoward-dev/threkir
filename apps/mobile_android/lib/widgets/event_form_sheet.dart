@@ -19,6 +19,7 @@ import '../recurrence.dart'
 import '../social_service.dart';
 import '../typed_decimal.dart';
 import 'event_park_course_picker.dart';
+import 'error_state.dart';
 import 'full_screen_form.dart';
 import 'gym_routine_picker.dart';
 import 'session_plan_picker.dart';
@@ -108,10 +109,12 @@ class _EventFormState extends State<_EventForm> {
   DateTime? _until;
   String? _sessionPlanId;
   List<({String id, String title})> _sessionPlans = const [];
+  bool _sessionPlansFailed = false;
   // Or one of the club's gym routine templates (decisions § 1869). A class
   // carries one or the other, never both.
   String? _gymRoutineId;
   List<({String id, String title})> _gymRoutines = const [];
+  bool _gymRoutinesFailed = false;
   bool _chargesEnabled = false;
   bool _charge = false;
   String _refundPolicy = kDefaultEventRefundPolicy;
@@ -144,7 +147,11 @@ class _EventFormState extends State<_EventForm> {
     final e = widget.existing;
     if (e != null) _prefill(e);
     _initialSnapshot = _snapshot();
-    if (e == null) _loadOptions();
+    if (e == null) {
+      _loadPayoutCapability();
+      _loadSessionPlans();
+      _loadGymRoutines();
+    }
   }
 
   void _prefill(EventRow e) {
@@ -178,32 +185,50 @@ class _EventFormState extends State<_EventForm> {
         e.timezone);
   }
 
-  /// The host's payout capability, their session plans and the club's gym
-  /// routine templates. Best-effort: a failure leaves the form usable without
-  /// a price, a plan or a routine (L4).
-  Future<void> _loadOptions() async {
+  /// The three option reads run apart, so one that fails leaves the others and
+  /// the form usable (L4).
+  Future<void> _loadPayoutCapability() async {
     try {
-      final results = await Future.wait([
-        widget.social.fetchPayoutCapability(),
-        widget.social.fetchSessionPlanOptions(),
-        widget.social.fetchClubGymRoutineOptions(widget.clubId),
-      ]);
+      final payout = await widget.social.fetchPayoutCapability();
       if (!mounted) return;
-      final payout =
-          results[0] as ({bool chargesEnabled, String? defaultCurrency})?;
-      final plans = results[1] as List<({String id, String title})>;
-      final routines = results[2] as List<({String id, String title})>;
       final wasDirty = isDirty;
       setState(() {
         _chargesEnabled = payout?.chargesEnabled ?? false;
         final seeded = payout?.defaultCurrency;
         if (seeded != null && seeded.isNotEmpty) _currency.text = seeded;
-        _sessionPlans = plans;
-        _gymRoutines = routines;
       });
       if (!wasDirty) _initialSnapshot = _snapshot();
     } catch (e) {
-      debugPrint('event form options load failed: $e');
+      debugPrint('event form payout capability load failed: $e');
+    }
+  }
+
+  Future<void> _loadSessionPlans() async {
+    try {
+      final plans = await widget.social.fetchSessionPlanOptions();
+      if (!mounted) return;
+      setState(() {
+        _sessionPlans = plans;
+        _sessionPlansFailed = false;
+      });
+    } catch (e) {
+      debugPrint('event form session plans load failed: $e');
+      if (mounted) setState(() => _sessionPlansFailed = true);
+    }
+  }
+
+  Future<void> _loadGymRoutines() async {
+    try {
+      final routines =
+          await widget.social.fetchClubGymRoutineOptions(widget.clubId);
+      if (!mounted) return;
+      setState(() {
+        _gymRoutines = routines;
+        _gymRoutinesFailed = false;
+      });
+    } catch (e) {
+      debugPrint('event form gym routines load failed: $e');
+      if (mounted) setState(() => _gymRoutinesFailed = true);
     }
   }
 
@@ -595,6 +620,13 @@ class _EventFormState extends State<_EventForm> {
                   ),
                 ),
                 if (!editing) ...[
+                if (_sessionPlansFailed)
+                  AppErrorState.inline(
+                    key: const Key('event-form-session-plan-error'),
+                    message: l10n.eventFormSessionPlansLoadFailed,
+                    onRetry: _loadSessionPlans,
+                  )
+                else
                 SessionPlanPicker(
                   fieldKey: const Key('event-form-session-plan'),
                   value: _sessionPlanId,
@@ -604,6 +636,13 @@ class _EventFormState extends State<_EventForm> {
                     if (v != null) _gymRoutineId = null;
                   }),
                 ),
+                if (_gymRoutinesFailed)
+                  AppErrorState.inline(
+                    key: const Key('event-form-gym-routine-error'),
+                    message: l10n.eventFormGymRoutinesLoadFailed,
+                    onRetry: _loadGymRoutines,
+                  )
+                else
                 GymRoutinePicker(
                   fieldKey: const Key('event-form-gym-routine'),
                   value: _gymRoutineId,

@@ -2527,32 +2527,27 @@ class SocialService extends ChangeNotifier {
 
   /// Session plans the host can attach to a class: their own plus those of a
   /// club they belong to, as web's `fetchSessionPlans` scopes it (a stranger's
-  /// public plan is not "mine"). Empty on a failed read, which leaves the
-  /// picker showing only "no plan".
+  /// public plan is not "mine"). Throws on a failed read, so the picker says so
+  /// rather than offering only "no plan" (decisions § 3427).
   Future<List<({String id, String title})>> fetchSessionPlanOptions() async {
     final uid = _uid;
     if (uid == null) return const [];
-    try {
-      final memberships =
-          await _c.from('club_members').select('club_id').eq('user_id', uid);
-      final clubIds = [
-        for (final m in memberships as List)
-          if ((m as Map)['club_id'] is String) m['club_id'] as String,
-      ];
-      final query = _c.from('session_plans').select('id, title');
-      final rows = await (clubIds.isEmpty
-              ? query.eq('author_id', uid)
-              : query.or('author_id.eq.$uid,club_id.in.(${clubIds.join(',')})'))
-          .order('updated_at', ascending: false);
-      return [
-        for (final r in rows as List)
-          if ((r as Map)['id'] is String && r['title'] is String)
-            (id: r['id'] as String, title: r['title'] as String),
-      ];
-    } catch (e) {
-      debugPrint('fetchSessionPlanOptions failed: $e');
-      return const [];
-    }
+    final memberships =
+        await _c.from('club_members').select('club_id').eq('user_id', uid);
+    final clubIds = [
+      for (final m in memberships as List)
+        if ((m as Map)['club_id'] is String) m['club_id'] as String,
+    ];
+    final query = _c.from('session_plans').select('id, title');
+    final rows = await (clubIds.isEmpty
+            ? query.eq('author_id', uid)
+            : query.or('author_id.eq.$uid,club_id.in.(${clubIds.join(',')})'))
+        .order('updated_at', ascending: false);
+    return [
+      for (final r in rows as List)
+        if ((r as Map)['id'] is String && r['title'] is String)
+          (id: r['id'] as String, title: r['title'] as String),
+    ];
   }
 
   /// The series price of a paid event, in the currency's minor units. Mirrors
@@ -2592,26 +2587,21 @@ class SocialService extends ChangeNotifier {
 
   /// The gym routine templates a class in [clubId] can attach: the club's own
   /// (`gym_routines.club_id`), which its members can read. Mirrors web's
-  /// `fetchClubGymRoutineTemplates` as the editor uses it. Empty on a failed
-  /// read, which leaves the picker showing only "none".
+  /// `fetchClubGymRoutineTemplates` as the editor uses it. Throws on a failed
+  /// read, as [fetchSessionPlanOptions] does.
   Future<List<({String id, String title})>> fetchClubGymRoutineOptions(
     String clubId,
   ) async {
-    try {
-      final rows = await _c
-          .from('gym_routines')
-          .select('id, title')
-          .eq('club_id', clubId)
-          .order('last_modified_at', ascending: false);
-      return [
-        for (final r in rows as List)
-          if ((r as Map)['id'] is String && r['title'] is String)
-            (id: r['id'] as String, title: r['title'] as String),
-      ];
-    } catch (e) {
-      debugPrint('fetchClubGymRoutineOptions failed: $e');
-      return const [];
-    }
+    final rows = await _c
+        .from('gym_routines')
+        .select('id, title')
+        .eq('club_id', clubId)
+        .order('last_modified_at', ascending: false);
+    return [
+      for (final r in rows as List)
+        if ((r as Map)['id'] is String && r['title'] is String)
+          (id: r['id'] as String, title: r['title'] as String),
+    ];
   }
 
   /// Attach (or with null, detach) a gym routine to a class (decisions

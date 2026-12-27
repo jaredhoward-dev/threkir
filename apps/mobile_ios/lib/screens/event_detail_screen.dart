@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../column_limits.dart';
+import '../exercise_demonstration.dart' show ExerciseHowToEntry;
 import '../course_gates.dart'
     show CourseGate, PreflightCourse, SessionStartMode, racePreflight;
 import '../activity_type_labels.dart';
@@ -178,6 +179,8 @@ class EventDetailScreen extends StatefulWidget {
   State<EventDetailScreen> createState() => _EventDetailScreenState();
 }
 
+enum _ContentRead { loading, loaded, missing, failed }
+
 class _EventDetailScreenState extends State<EventDetailScreen> {
   EventView? _event;
   ReturnedPayment? _returnedPayment;
@@ -258,6 +261,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// template, read and never cloned: it only seeds the attendee's own log.
   PlannedRoutine? _gymRoutine;
 
+  /// How the read of each attached item ended, so a failed one is told apart
+  /// from nothing attached and from one the viewer cannot read (§ 3427).
+  _ContentRead _sessionPlanRead = _ContentRead.loading;
+  _ContentRead _gymRoutineRead = _ContentRead.loading;
+
   /// Set while an organiser's routine or session-plan attach / change / clear
   /// is in flight. One flag for both: each write clears the other column
   /// (decisions § 1884), so two in flight at once would race on the same row.
@@ -332,7 +340,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final routineId =
         event.row.category == 'class' ? event.row.gymRoutineId : null;
     if (routineId == null) {
-      if (mounted && _gymRoutine != null) setState(() => _gymRoutine = null);
+      if (mounted) _clearGymRoutine(_ContentRead.loading);
       return;
     }
     try {
@@ -340,10 +348,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       // An organiser may have changed the routine while this read was out.
       if (!mounted || _event?.row.gymRoutineId != routineId) return;
       if (data == null) {
-        setState(() => _gymRoutine = null);
+        _clearGymRoutine(_ContentRead.missing);
         return;
       }
       setState(() {
+        _gymRoutineRead = _ContentRead.loaded;
         _gymRoutine = PlannedRoutine(
           title: data.routine.title,
           exercises: [
@@ -370,8 +379,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       });
     } catch (e) {
       debugPrint('EventDetailScreen gym-routine load failed: $e');
+      if (mounted && _event?.row.gymRoutineId == routineId) {
+        _clearGymRoutine(_ContentRead.failed);
+      }
     }
   }
+
+  void _clearGymRoutine(_ContentRead read) => setState(() {
+        _gymRoutine = null;
+        _gymRoutineRead = read;
+      });
 
   /// Best-effort load + expand the class's attached session plan so
   /// [_logAsWorkout] can seed the composer from the class content. Mirrors
@@ -383,7 +400,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (planId == null) {
       // Attaching a routine detaches the plan (decisions § 1884), so a stale
       // expansion must not keep seeding Log-as-workout.
-      if (mounted) _clearSessionPlan();
+      if (mounted) _clearSessionPlan(_ContentRead.loading);
       return;
     }
     try {
@@ -391,7 +408,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       // An organiser may have changed the plan while this read was out.
       if (!mounted || _event?.row.sessionPlanId != planId) return;
       if (data == null) {
-        _clearSessionPlan();
+        _clearSessionPlan(_ContentRead.missing);
         return;
       }
       final input = SessionPlanInput(
@@ -426,21 +443,66 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         ],
       );
       setState(() {
+        _sessionPlanRead = _ContentRead.loaded;
         _sessionExpansion = expandSessionSteps(input);
         _sessionPlanTitle = data.plan.title;
       });
     } catch (e) {
       debugPrint('EventDetailScreen session-plan load failed: $e');
-      if (mounted && _event?.row.sessionPlanId == planId) _clearSessionPlan();
+      if (mounted && _event?.row.sessionPlanId == planId) {
+        _clearSessionPlan(_ContentRead.failed);
+      }
     }
   }
 
-  void _clearSessionPlan() {
-    if (_sessionExpansion == null && _sessionPlanTitle == null) return;
-    setState(() {
-      _sessionExpansion = null;
-      _sessionPlanTitle = null;
-    });
+  void _clearSessionPlan(_ContentRead read) => setState(() {
+        _sessionExpansion = null;
+        _sessionPlanTitle = null;
+        _sessionPlanRead = read;
+      });
+
+  /// The attach sheet's options, or null after saying they could not be read.
+  /// The sheet then stays shut: a list without the attached item would show
+  /// "none", and saving that detaches it.
+  Future<List<({String id, String title})>?> _readAttachOptions(
+    Future<List<({String id, String title})>> Function() read, {
+    required String? current,
+    required String? currentTitle,
+    required String failed,
+    required void Function(EventView e) retry,
+  }) async {
+    setState(() => _contentBusy = true);
+    try {
+      final options = [...await read()];
+      if (!mounted) return null;
+      // The options are narrower than what may be attached, and the attached
+      // item's own read may have failed; it stays selectable either way.
+      if (current != null && !options.any((o) => o.id == current)) {
+        options.insert(0, (
+          id: current,
+          title: currentTitle ??
+              AppLocalizations.of(context).clubEventAttachedUnnamed,
+        ));
+      }
+      return options;
+    } catch (err) {
+      debugPrint('EventDetailScreen attach options load failed: $err');
+      if (mounted) {
+        showTopBanner(
+          context,
+          failed,
+          duration: const Duration(seconds: 6),
+          actionLabel: AppLocalizations.of(context).errorStateRetry,
+          onAction: () {
+            final now = _event;
+            if (mounted && now != null) retry(now);
+          },
+        );
+      }
+      return null;
+    } finally {
+      if (mounted) setState(() => _contentBusy = false);
+    }
   }
 
   /// Attach, change or clear the class's gym routine after creation, web's
@@ -450,21 +512,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _editGymRoutine(EventView e) async {
     if (_contentBusy) return;
     final l10n = AppLocalizations.of(context);
-    setState(() => _contentBusy = true);
-    final options = [
-      ...await widget.social.fetchClubGymRoutineOptions(e.row.clubId),
-    ];
-    // The attached routine may not be in a failed or narrowed options read; it
-    // stays selectable so opening the sheet never reads as "none".
     final current = e.row.gymRoutineId;
-    final title = _gymRoutine?.title;
-    if (current != null &&
-        title != null &&
-        !options.any((o) => o.id == current)) {
-      options.insert(0, (id: current, title: title));
-    }
-    if (!mounted) return;
-    setState(() => _contentBusy = false);
+    final options = await _readAttachOptions(
+      () => widget.social.fetchClubGymRoutineOptions(e.row.clubId),
+      current: current,
+      currentTitle: _gymRoutine?.title,
+      failed: l10n.eventFormGymRoutinesLoadFailed,
+      retry: _editGymRoutine,
+    );
+    if (options == null || !mounted) return;
     // single-flight: _contentBusy is set before the read and drops a second tap.
     final picked = await showModalBottomSheet<({String? id})>(
       context: context,
@@ -524,19 +580,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _editSessionPlan(EventView e) async {
     if (_contentBusy) return;
     final l10n = AppLocalizations.of(context);
-    setState(() => _contentBusy = true);
-    final options = [...await widget.social.fetchSessionPlanOptions()];
-    // The attached plan may not be in a failed or narrowed options read; it
-    // stays selectable so opening the sheet never reads as "none".
     final current = e.row.sessionPlanId;
-    final title = _sessionPlanTitle;
-    if (current != null &&
-        title != null &&
-        !options.any((o) => o.id == current)) {
-      options.insert(0, (id: current, title: title));
-    }
-    if (!mounted) return;
-    setState(() => _contentBusy = false);
+    final options = await _readAttachOptions(
+      widget.social.fetchSessionPlanOptions,
+      current: current,
+      currentTitle: _sessionPlanTitle,
+      failed: l10n.eventFormSessionPlansLoadFailed,
+      retry: _editSessionPlan,
+    );
+    if (options == null || !mounted) return;
     // single-flight: _contentBusy is set before the read and drops a second tap.
     final picked = await showModalBottomSheet<({String? id})>(
       context: context,
@@ -647,8 +699,21 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   ),
                 ),
             ],
-          ] else
-            Text(l10n.eventFormSessionPlanNone, style: muted),
+          ] else if (planId == null)
+            Text(l10n.eventFormSessionPlanNone, style: muted)
+          else if (_sessionPlanRead == _ContentRead.failed)
+            AppErrorState.inline(
+              key: const Key('session-sequence-error'),
+              message: l10n.sessionDetailLoadError,
+              onRetry: () => _maybeLoadSessionPlan(e),
+            )
+          else
+            Text(
+              _sessionPlanRead == _ContentRead.missing
+                  ? l10n.sessionNotFound
+                  : l10n.commonLoading,
+              style: muted,
+            ),
         ],
       ),
     );
@@ -717,7 +782,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 4, right: 8),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${i + 1}. ', style: theme.textTheme.bodyMedium),
                     Expanded(
@@ -726,6 +790,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         style: theme.textTheme.bodyMedium,
                       ),
                     ),
+                    ExerciseHowToEntry(name: ex.exerciseName),
                     const SizedBox(width: 8),
                     Text(
                       l10n.clubEventGymRoutineSets(ex.sets.length),
@@ -734,8 +799,21 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   ],
                 ),
               ),
-          ] else
-            Text(l10n.clubEventGymRoutineNone, style: muted),
+          ] else if (e.row.gymRoutineId == null)
+            Text(l10n.clubEventGymRoutineNone, style: muted)
+          else if (_gymRoutineRead == _ContentRead.failed)
+            AppErrorState.inline(
+              key: const Key('class-routine-error'),
+              message: l10n.clubEventGymRoutineLoadFailed,
+              onRetry: () => _maybeLoadGymRoutine(e),
+            )
+          else
+            Text(
+              _gymRoutineRead == _ContentRead.missing
+                  ? l10n.gymRoutineNotFound
+                  : l10n.commonLoading,
+              style: muted,
+            ),
         ],
       ),
     );
@@ -1649,7 +1727,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               ),
             ],
             if (e.row.category == 'class' &&
-                (_gymRoutine != null || _club?.isEventOrganiser == true)) ...[
+                (_gymRoutine != null ||
+                    _gymRoutineRead == _ContentRead.failed ||
+                    _club?.isEventOrganiser == true)) ...[
               const SizedBox(height: 12),
               _buildGymRoutineCard(
                 theme,
@@ -1660,6 +1740,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             ],
             if (e.row.category == 'class' &&
                 (_sessionExpansion != null ||
+                    _sessionPlanRead == _ContentRead.failed ||
                     _club?.isEventOrganiser == true)) ...[
               const SizedBox(height: 12),
               _buildSessionPlanCard(

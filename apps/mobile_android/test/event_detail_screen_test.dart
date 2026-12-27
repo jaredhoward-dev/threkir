@@ -21,6 +21,7 @@ import '../lib/social_service.dart';
 import '../lib/widgets/course_lines_map.dart';
 import '../lib/widgets/loading_skeletons.dart';
 import '../lib/widgets/option_dialog.dart';
+import 'exercise_demo_gate_on.dart';
 import 'pump_until.dart';
 import 'realtime_drain.dart';
 import 'screen_rules.dart';
@@ -443,15 +444,19 @@ class _ClassRoutineSocial extends _EventSocial {
   String? sessionPlanId;
   bool failWrite = false;
   bool failPlanWrite = false;
+  bool failOptions = false;
+  bool narrowOptions = false;
   final List<String?> routineWrites = [];
   final List<String?> planWrites = [];
 
   @override
-  Future<List<({String id, String title})>> fetchSessionPlanOptions() async =>
-      const [
-        (id: 'plan-flow', title: 'Morning Flow'),
-        (id: 'plan-core', title: 'Core Pilates'),
-      ];
+  Future<List<({String id, String title})>> fetchSessionPlanOptions() async {
+    if (failOptions) throw Exception('down');
+    return [
+      if (!narrowOptions) (id: 'plan-flow', title: 'Morning Flow'),
+      (id: 'plan-core', title: 'Core Pilates'),
+    ];
+  }
 
   @override
   Future<void> setEventSessionPlan(String eventId, String? id) async {
@@ -484,10 +489,13 @@ class _ClassRoutineSocial extends _EventSocial {
   @override
   Future<List<({String id, String title})>> fetchClubGymRoutineOptions(
     String clubId,
-  ) async => const [
-    (id: 'r-lower', title: 'Lower Body'),
-    (id: 'r-upper', title: 'Upper Body'),
-  ];
+  ) async {
+    if (failOptions) throw Exception('down');
+    return [
+      if (!narrowOptions) (id: 'r-lower', title: 'Lower Body'),
+      (id: 'r-upper', title: 'Upper Body'),
+    ];
+  }
 
   @override
   Future<void> setEventGymRoutine(String eventId, String? id) async {
@@ -509,6 +517,8 @@ class _RoutineApi extends ApiClient {
 
   /// Session plans this viewer can read, as [readable] is for routines.
   final Set<String> readablePlans;
+
+  bool failReads = false;
 
   static final _at = DateTime.utc(2026, 6, 1);
 
@@ -540,6 +550,7 @@ class _RoutineApi extends ApiClient {
     GymRoutineRow routine,
     List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})> exercises,
   })?> fetchGymRoutineDetail(String id) async {
+    if (failReads) throw Exception('down');
     if (!readable.contains(id)) return null;
     final lower = id == 'r-lower';
     final plan = lower
@@ -574,6 +585,7 @@ class _RoutineApi extends ApiClient {
     List<SessionPlanItemRow> items,
     bool isOfficial,
   })?> fetchSessionPlan(String id) async {
+    if (failReads) throw Exception('down');
     if (!readablePlans.contains(id)) return null;
     final flow = id == 'plan-flow';
     return (
@@ -2564,6 +2576,129 @@ void main() {
       expect(find.byKey(const Key('class-routine-attach')), findsNothing);
     });
 
+    _tallTest('a movement with a how-to offers it beside its name', (
+      tester,
+    ) async {
+      exerciseDemosOnFor(['Back Squat']);
+      await pumpClass(
+        tester,
+        _ClassRoutineSocial(club: _club('member'), gymRoutineId: 'r-lower'),
+      );
+      await pumpUntil(
+        tester,
+        () => find.text('Back Squat').evaluate().isNotEmpty,
+        describe: 'the routine card',
+      );
+      // Only the squat has a drawing; the deadlift offers nothing.
+      expect(exerciseHowToEntry, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('Back Squat'),
+            matching: find.byType(Row),
+          ).first,
+          matching: exerciseHowToEntry,
+        ),
+        findsOneWidget,
+      );
+    });
+
+    _tallTest('a routine that could not be read says so, and Retry reads it', (
+      tester,
+    ) async {
+      final api = _RoutineApi()..failReads = true;
+      await pumpClass(
+        tester,
+        _ClassRoutineSocial(club: _club('member'), gymRoutineId: 'r-lower'),
+        api: api,
+      );
+      await pumpUntil(
+        tester,
+        () => find.text("Couldn't load the class routine.").evaluate().isNotEmpty,
+        describe: 'the routine error',
+      );
+      expect(find.text('No routine attached.'), findsNothing);
+      api.failReads = false;
+      await tester.tap(find.text('Retry'));
+      await pumpUntil(
+        tester,
+        () => find.text('Back Squat').evaluate().isNotEmpty,
+        describe: 'the routine after Retry',
+      );
+      expect(find.byKey(const Key('class-routine-error')), findsNothing);
+    });
+
+    _tallTest('an organiser is told a routine they cannot read is not found, '
+        'not that none is attached', (tester) async {
+      await pumpClass(
+        tester,
+        _ClassRoutineSocial(
+          club: _club('event_organiser'),
+          gymRoutineId: 'r-lower',
+        ),
+        api: _RoutineApi(readable: const {}),
+      );
+      await pumpUntil(
+        tester,
+        () => find.text('Routine not found.').evaluate().isNotEmpty,
+        describe: 'the not-found line',
+      );
+      expect(find.text('No routine attached.'), findsNothing);
+      expect(find.text("Couldn't load the class routine."), findsNothing);
+    });
+
+    _tallTest('options that could not be read open no sheet and keep the '
+        'attached routine', (tester) async {
+      final social = _ClassRoutineSocial(
+        club: _club('event_organiser'),
+        gymRoutineId: 'r-lower',
+      )..failOptions = true;
+      await pumpClass(tester, social, api: _RoutineApi()..failReads = true);
+      await tester.tap(find.byKey(const Key('class-routine-attach')));
+      await pumpUntil(
+        tester,
+        () => find
+            .text("Couldn't load this club's gym routines.")
+            .evaluate()
+            .isNotEmpty,
+        describe: 'the options failure',
+      );
+      expect(find.byKey(const Key('class-routine-save')), findsNothing);
+      expect(social.routineWrites, isEmpty);
+      expect(social.gymRoutineId, 'r-lower');
+
+      social.failOptions = false;
+      await tester.tap(find.text('Retry').last);
+      await pumpUntil(
+        tester,
+        () => find.byKey(const Key('class-routine-save')).evaluate().isNotEmpty,
+        describe: 'the attach sheet after Retry',
+      );
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    _tallTest('saving the sheet untouched keeps a routine whose title and '
+        'option are both missing', (tester) async {
+      final social = _ClassRoutineSocial(
+        club: _club('event_organiser'),
+        gymRoutineId: 'r-lower',
+      )..narrowOptions = true;
+      await pumpClass(tester, social, api: _RoutineApi()..failReads = true);
+      await tester.tap(find.byKey(const Key('class-routine-attach')));
+      await pumpUntil(
+        tester,
+        () => find.byKey(const Key('class-routine-save')).evaluate().isNotEmpty,
+        describe: 'the attach sheet',
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('The one attached now'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('class-routine-save')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(social.routineWrites, ['r-lower']);
+      expect(social.gymRoutineId, 'r-lower');
+      await tester.pump(const Duration(seconds: 4));
+    });
+
     _tallTest('a viewer who cannot read the routine sees no card', (
       tester,
     ) async {
@@ -2685,6 +2820,7 @@ void main() {
       WidgetTester tester,
       _ClassRoutineSocial social, {
       Set<String> readablePlans = plans,
+      _RoutineApi? api,
     }) async {
       // Tall enough that the session card, below the routine card, is built
       // by the lazy ListView without a scroll.
@@ -2699,7 +2835,7 @@ void main() {
             social: social,
             clubSlug: 'club-1',
             eventId: 'e1',
-            api: _RoutineApi(readablePlans: readablePlans),
+            api: api ?? _RoutineApi(readablePlans: readablePlans),
           ),
         ),
       );
@@ -2780,6 +2916,96 @@ void main() {
       expect(y(inCard('Round 1 of 2')), lessThan(y(steps.first)));
       expect(y(steps.first), lessThan(y(inCard('Round 2 of 2'))));
       expect(y(inCard('Round 2 of 2')), lessThan(y(steps.last)));
+    });
+
+    _tallTest('a plan that could not be read says so, and Retry reads it', (
+      tester,
+    ) async {
+      final api = _RoutineApi(readablePlans: plans)..failReads = true;
+      await pumpClass(
+        tester,
+        _ClassRoutineSocial(club: _club('member'), sessionPlanId: 'plan-flow'),
+        api: api,
+      );
+      await pumpUntil(
+        tester,
+        () => inCard("Couldn't load this session plan.").evaluate().isNotEmpty,
+        describe: 'the plan error',
+      );
+      expect(inCard('None'), findsNothing);
+      expect(inCard('Session plan not found.'), findsNothing);
+      api.failReads = false;
+      await tester.tap(inCard('Retry'));
+      await pumpUntil(
+        tester,
+        () => inCard('Cat-Cow · flow 30s').evaluate().isNotEmpty,
+        describe: 'the plan after Retry',
+      );
+      expect(find.byKey(const Key('session-sequence-error')), findsNothing);
+    });
+
+    _tallTest('an organiser is told a plan they cannot read is not found', (
+      tester,
+    ) async {
+      await pumpClass(
+        tester,
+        _ClassRoutineSocial(
+          club: _club('event_organiser'),
+          sessionPlanId: 'plan-flow',
+        ),
+        readablePlans: const {},
+      );
+      await pumpUntil(
+        tester,
+        () => inCard('Session plan not found.').evaluate().isNotEmpty,
+        describe: 'the not-found line',
+      );
+      expect(inCard('None'), findsNothing);
+      expect(inCard("Couldn't load this session plan."), findsNothing);
+    });
+
+    _tallTest('options that could not be read open no sheet and keep the '
+        'attached plan', (tester) async {
+      final social = _ClassRoutineSocial(
+        club: _club('event_organiser'),
+        sessionPlanId: 'plan-flow',
+      )..failOptions = true;
+      await pumpClass(tester, social);
+      await tester.tap(find.byKey(const Key('session-sequence-attach')));
+      await pumpUntil(
+        tester,
+        () => find
+            .text("Couldn't load your session plans.")
+            .evaluate()
+            .isNotEmpty,
+        describe: 'the options failure',
+      );
+      expect(find.byKey(const Key('session-sequence-save')), findsNothing);
+      expect(social.planWrites, isEmpty);
+      expect(social.sessionPlanId, 'plan-flow');
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    _tallTest('saving the sheet untouched keeps a plan whose title and option '
+        'are both missing', (tester) async {
+      final social = _ClassRoutineSocial(
+        club: _club('event_organiser'),
+        sessionPlanId: 'plan-flow',
+      )..narrowOptions = true;
+      await pumpClass(tester, social, api: _RoutineApi()..failReads = true);
+      await tester.tap(find.byKey(const Key('session-sequence-attach')));
+      await pumpUntil(
+        tester,
+        () =>
+            find.byKey(const Key('session-sequence-save')).evaluate().isNotEmpty,
+        describe: 'the attach sheet',
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const Key('session-sequence-save')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(social.planWrites, ['plan-flow']);
+      expect(social.sessionPlanId, 'plan-flow');
+      await tester.pump(const Duration(seconds: 4));
     });
 
     _tallTest('a viewer who cannot read the plan sees no card', (

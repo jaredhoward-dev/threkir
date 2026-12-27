@@ -1069,7 +1069,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   [session_planner.md](session_planner.md)). On mobile, when the day's
   workouts cannot be read, `readDayExercise` (`exercise_day.dart`) answers
   null rather than 0, and Nutrition and its Targets page say under the goal
-  that the calorie and water goals leave them out, with Retry. The phone's
+  that the calorie and water goals leave them out, with Retry; the Targets
+  page's total and workouts row read Unknown, as web's do. The phone's
   own run and gym stores are not used instead: they do not hold a workout
   logged elsewhere and not pulled yet, so their sum could be short too.
   On web the two day reads go through `fetchRunsWithError` and

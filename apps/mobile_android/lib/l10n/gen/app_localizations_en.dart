@@ -9049,6 +9049,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coachArchiveTapToView => 'Tap to view';
 
   @override
+  String get coachHistoryLoadFailed =>
+      'Couldn\'t load your past conversations.';
+
+  @override
   String get coachArchiveActions => 'Conversation actions';
 
   @override
@@ -9129,6 +9133,13 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get coachTierLoadFailed => 'Couldn\'t check whether you have Pro.';
+
+  @override
+  String get coachUsageLoadFailed =>
+      'Couldn\'t check how many messages you have left today.';
 
   @override
   String get coachEmptyPromptPlan =>
@@ -15703,6 +15714,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionTargetsUnset => 'Not set';
 
   @override
+  String get nutritionTargetsUnknown => 'Unknown';
+
+  @override
   String get nutritionTargetsEmptyTitle => 'No targets yet';
 
   @override
@@ -20985,6 +20999,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No session plans yet. Build one on the web.';
 
   @override
+  String get eventFormSessionPlansLoadFailed =>
+      'Couldn\'t load your session plans.';
+
+  @override
   String get eventFormCharge => 'Charge for this event';
 
   @override
@@ -21054,6 +21072,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This club has no routine templates yet. Publish a routine to the club first.';
 
   @override
+  String get eventFormGymRoutinesLoadFailed =>
+      'Couldn\'t load this club\'s gym routines.';
+
+  @override
   String get eventFormGymRoutineFailed =>
       'Event created, but the routine couldn\'t be attached. Attach it from the event page.';
 
@@ -21065,6 +21087,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clubEventGymRoutineNone => 'No routine attached.';
+
+  @override
+  String get clubEventGymRoutineLoadFailed =>
+      'Couldn\'t load the class routine.';
+
+  @override
+  String get clubEventAttachedUnnamed => 'The one attached now';
 
   @override
   String clubEventGymRoutineSets(int count) {

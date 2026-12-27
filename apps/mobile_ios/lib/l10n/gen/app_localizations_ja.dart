@@ -8434,6 +8434,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coachArchiveTapToView => 'タップで表示';
 
   @override
+  String get coachHistoryLoadFailed => '過去の会話を読み込めませんでした。';
+
+  @override
   String get coachArchiveActions => '会話の操作';
 
   @override
@@ -8510,6 +8513,12 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get coachTierLoadFailed => 'Proに加入しているか確認できませんでした。';
+
+  @override
+  String get coachUsageLoadFailed => '本日の残りメッセージ数を確認できませんでした。';
 
   @override
   String get coachEmptyPromptPlan => '今日のワークアウト、ペース、最近のランと計画の比較について質問してください。';
@@ -14659,6 +14668,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionTargetsUnset => '未設定';
 
   @override
+  String get nutritionTargetsUnknown => '不明';
+
+  @override
   String get nutritionTargetsEmptyTitle => 'まだ目標がありません';
 
   @override
@@ -19642,6 +19654,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventFormSessionPlanEmpty => 'セッションプランはまだありません。Webで作成してください。';
 
   @override
+  String get eventFormSessionPlansLoadFailed => 'セッションプランを読み込めませんでした。';
+
+  @override
   String get eventFormCharge => 'このイベントを有料にする';
 
   @override
@@ -19708,6 +19723,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'このクラブにはまだルーティンテンプレートがありません。先にルーティンをクラブに公開しましょう。';
 
   @override
+  String get eventFormGymRoutinesLoadFailed => 'このクラブのジムルーティンを読み込めませんでした。';
+
+  @override
   String get eventFormGymRoutineFailed =>
       'イベントは作成されましたが、ルーティンを添付できませんでした。イベントページから添付してください。';
 
@@ -19719,6 +19737,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get clubEventGymRoutineNone => 'ルーティンは添付されていません。';
+
+  @override
+  String get clubEventGymRoutineLoadFailed => 'クラスのルーティンを読み込めませんでした。';
+
+  @override
+  String get clubEventAttachedUnnamed => '現在添付されているもの';
 
   @override
   String clubEventGymRoutineSets(int count) {

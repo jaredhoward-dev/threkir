@@ -50,6 +50,7 @@ import '../widgets/ai_tag.dart';
 import '../widgets/app_bar_actions.dart';
 import '../widgets/chat_stick_to_bottom.dart';
 import '../widgets/coach_share_sheet.dart';
+import '../widgets/error_state.dart';
 import '../widgets/pro_upsell_link.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/sign_in_required_state.dart';
@@ -297,7 +298,8 @@ class _ContextSummary {
   /// The Coach reads the season, so the plan chip names it instead of a plan.
   final bool season;
   final int? planWeeks;
-  final int runCount;
+  /// Null when it could not be read, which is not "no runs".
+  final int? runCount;
   final bool hrZonesLoaded;
   final int? weeklyGoalMetres;
   const _ContextSummary({
@@ -328,6 +330,8 @@ class _CoachScreenState extends State<CoachScreen> {
   // load while a previous one may still be in flight; a stale response
   // landing after the user moved on shouldn't clobber the fresh result.
   int _ctxGen = 0;
+  // The same for the conversation, which a plan switch or Retry reloads.
+  int _threadGen = 0;
 
   List<TrainingPlanRow> _plans = const [];
   String? _planId;
@@ -350,9 +354,11 @@ class _CoachScreenState extends State<CoachScreen> {
 
   List<_Msg> _messages = [];
   bool _threadLoaded = false;
+  bool _threadFailed = false;
   bool _busy = false;
 
   List<DateTime> _archives = const [];
+  bool _archivesFailed = false;
   DateTime? _viewingArchiveAt;
   String? _editingId;
   int _runsLimit = 20;
@@ -360,7 +366,17 @@ class _CoachScreenState extends State<CoachScreen> {
   String _tier = 'free';
   int _dailyLimit = _freeDailyLimit;
   int _usedToday = 0;
-  bool get _limitReached => _usedToday >= _dailyLimit;
+
+  /// Until the tier and today's count have both been read, [_dailyLimit] and
+  /// [_usedToday] are seeds: they are not quoted, and they do not take the
+  /// composer away. The server checks both on every message.
+  bool _allowanceRead = false;
+  bool _tierKnown = false;
+  bool _usageKnown = false;
+  bool get _allowanceKnown => _tierKnown && _usageKnown;
+  bool get _allowanceFailed => _allowanceRead && !_allowanceKnown;
+  bool get _showsUsage => _allowanceKnown && _remaining <= 3;
+  bool get _limitReached => _allowanceKnown && _usedToday >= _dailyLimit;
   int get _remaining => (_dailyLimit - _usedToday).clamp(0, _dailyLimit);
 
   _ContextSummary? _ctx;
@@ -539,34 +555,73 @@ class _CoachScreenState extends State<CoachScreen> {
   }
 
   Future<void> _reloadAll() async {
+    final gen = ++_threadGen;
     setState(() {
       _threadLoaded = false;
       _viewingArchiveAt = null;
     });
-    final results = await Future.wait<dynamic>([
-      widget.api.fetchCoachMessages(planId: _planId).catchError((_) => <CoachMessageRow>[]),
-      widget.api.listCoachArchives(planId: _planId).catchError((_) => <DateTime>[]),
-      widget.api.getCoachUsage().catchError((_) => 0),
-      widget.api.isPro().catchError((_) => false),
-    ]);
-    final rows = results[0] as List<CoachMessageRow>;
-    final archives = results[1] as List<DateTime>;
-    final used = results[2] as int;
-    final pro = results[3] as bool;
-    if (!mounted) return;
-    setState(() {
-      _messages = rows
-          .map((r) =>
-              _Msg(id: r.id, role: r.role, content: r.content, reaction: r.reaction))
-          .toList();
-      _archives = archives;
-      _usedToday = used;
-      _tier = pro ? 'pro' : 'free';
-      _dailyLimit = pro ? _proDailyLimit : _freeDailyLimit;
-      _threadLoaded = true;
-    });
+    await Future.wait([_loadThread(gen), _loadArchives(), _loadAllowance()]);
+    if (!mounted || gen != _threadGen) return;
     await _loadContext();
     _scrollToBottom(force: true);
+  }
+
+  /// Null when [read] failed: each caller shows that, never an empty answer
+  /// (decisions § 3427).
+  Future<T?> _tryRead<T extends Object>(
+      String what, Future<T> Function() read) async {
+    try {
+      return await read();
+    } catch (e) {
+      debugPrint('coach_screen: $what read failed: $e');
+      return null;
+    }
+  }
+
+  Future<void> _loadThread(int gen) async {
+    final planId = _planId;
+    final rows = await _tryRead(
+        'thread', () => widget.api.fetchCoachMessages(planId: planId));
+    if (!mounted || gen != _threadGen) return;
+    setState(() {
+      _messages = [
+        for (final r in rows ?? const <CoachMessageRow>[])
+          _Msg(id: r.id, role: r.role, content: r.content, reaction: r.reaction),
+      ];
+      _threadFailed = rows == null;
+      _threadLoaded = true;
+    });
+  }
+
+  Future<void> _loadArchives() async {
+    final planId = _planId;
+    final archives = await _tryRead(
+        'archives', () => widget.api.listCoachArchives(planId: planId));
+    if (!mounted || planId != _planId) return;
+    setState(() {
+      _archivesFailed = archives == null;
+      if (archives != null) _archives = archives;
+    });
+  }
+
+  Future<void> _loadAllowance() async {
+    final (used, pro) = await (
+      _tryRead('usage', widget.api.getCoachUsage),
+      _tryRead('tier', widget.api.isPro),
+    ).wait;
+    if (!mounted) return;
+    setState(() {
+      _allowanceRead = true;
+      if (used != null) {
+        _usedToday = used;
+        _usageKnown = true;
+      }
+      if (pro != null) {
+        _tier = pro ? 'pro' : 'free';
+        _dailyLimit = pro ? _proDailyLimit : _freeDailyLimit;
+        _tierKnown = true;
+      }
+    });
   }
 
   Future<void> _loadContext() async {
@@ -577,7 +632,7 @@ class _CoachScreenState extends State<CoachScreen> {
     String? planName;
     var isSeason = false;
     int? planWeeks;
-    int runCount = 0;
+    int? runCount;
     bool hrZonesLoaded = false;
     int? weeklyGoalMetres;
     try {
@@ -828,8 +883,10 @@ class _CoachScreenState extends State<CoachScreen> {
           if (mounted) {
             setState(() {
               _usedToday = used;
+              _usageKnown = true;
               if (j['tier'] is String) {
                 _tier = j['tier'] as String;
+                _tierKnown = true;
               }
               if (j['limit'] is num) {
                 _dailyLimit = (j['limit'] as num).toInt();
@@ -876,13 +933,7 @@ class _CoachScreenState extends State<CoachScreen> {
       if (mounted) {
         setState(() => _busy = false);
       }
-      try {
-        final archives =
-            await widget.api.listCoachArchives(planId: _planId);
-        if (mounted) setState(() => _archives = archives);
-      } catch (e) {
-        debugPrint('coach_screen: archive refresh failed: $e');
-      }
+      if (mounted) await _loadArchives();
     }
   }
 
@@ -972,7 +1023,10 @@ class _CoachScreenState extends State<CoachScreen> {
         }
       }
       if (data['tier'] is String) {
-        setState(() => _tier = data['tier'] as String);
+        setState(() {
+          _tier = data['tier'] as String;
+          _tierKnown = true;
+        });
       }
       final limits = data['limits'];
       if (limits is Map && limits['daily_limit'] is num) {
@@ -1030,10 +1084,10 @@ class _CoachScreenState extends State<CoachScreen> {
       if (!mounted) return;
       setState(() {
         _messages = [];
+        _threadFailed = false;
         _viewingArchiveAt = null;
       });
-      final archives = await widget.api.listCoachArchives(planId: _planId);
-      if (mounted) setState(() => _archives = archives);
+      await _loadArchives();
     } catch (e) {
       debugPrint('New conversation failed: $e');
       if (!mounted) return;
@@ -1215,6 +1269,7 @@ class _CoachScreenState extends State<CoachScreen> {
 
   void _onPlanChanged(String? next) {
     setState(() {
+      _archives = const [];
       if (next == kCoachSeasonOption) {
         // The season thread is kept under its first plan.
         _planScope = 'season';
@@ -1239,7 +1294,9 @@ class _CoachScreenState extends State<CoachScreen> {
     for (final m in _messages) {
       if (m.role == 'user') return coachTitleFromMessage(m.content.value);
     }
-    return l10n.coachNewConversation;
+    return _threadFailed
+        ? l10n.messagesThreadLoadError
+        : l10n.coachNewConversation;
   }
 
   @override
@@ -1364,7 +1421,7 @@ class _CoachScreenState extends State<CoachScreen> {
               children: [
                 ?contextRow,
                 _buildComposer(l10n),
-                if (_remaining <= 3)
+                if (_showsUsage)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                     child: Align(
@@ -1573,6 +1630,15 @@ class _CoachScreenState extends State<CoachScreen> {
                       }
                     },
                   ),
+                  if (_archivesFailed)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: AppErrorState.inline(
+                        key: const Key('coach-archives-error'),
+                        message: l10n.coachHistoryLoadFailed,
+                        onRetry: _loadArchives,
+                      ),
+                    ),
                   for (final t in _archives)
                     ListTile(
                       key: ValueKey(t.toIso8601String()),
@@ -1639,7 +1705,7 @@ class _CoachScreenState extends State<CoachScreen> {
               icon: Icons.calendar_month, label: planLabel, muted: true));
       if (c != null) _addContextChips(items, theme, l10n, c);
     }
-    if (items.isEmpty) return null;
+    if (items.isEmpty && !_allowanceFailed) return null;
     // Wrapped, not scrolled sideways: a horizontal scroller clipped the runs
     // window at the right edge on a 360 dp phone, with nothing saying more
     // of the row was off screen. Capped and scrolled downwards instead, with
@@ -1651,7 +1717,7 @@ class _CoachScreenState extends State<CoachScreen> {
     // The allowance under the composer (§ 2996) comes out of the same
     // quarter, so the footer stands no taller than when it ended this row.
     final usageStyle = theme.textTheme.bodySmall;
-    final usageHeight = _remaining <= 3
+    final usageHeight = _showsUsage
         ? MediaQuery.textScalerOf(context).scale(usageStyle?.fontSize ?? 12) *
                 (usageStyle?.height ?? 1.4) +
             6 * 2 +
@@ -1668,10 +1734,24 @@ class _CoachScreenState extends State<CoachScreen> {
           thumbVisibility: true,
           child: SingleChildScrollView(
             controller: _contextRowScroll,
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              children: items,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_allowanceFailed)
+                  AppErrorState.inline(
+                    key: const Key('coach-allowance-error'),
+                    message: _tierKnown
+                        ? l10n.coachUsageLoadFailed
+                        : l10n.coachTierLoadFailed,
+                    onRetry: _loadAllowance,
+                  ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: items,
+                ),
+              ],
             ),
           ),
         ),
@@ -1917,6 +1997,16 @@ class _CoachScreenState extends State<CoachScreen> {
   }
 
   Widget _buildScroll(ThemeData theme, AppLocalizations l10n, bool hasPlan) {
+    final failed = _threadFailed && _viewingArchiveAt == null;
+    // A reload replaces the list a reply is being written into.
+    void retry() {
+      if (!_busy) _reloadAll();
+    }
+
+    if (failed && _messages.isEmpty) {
+      return AppErrorState(
+          message: l10n.messagesThreadLoadError, onRetry: retry);
+    }
     if (_messages.isEmpty && _viewingArchiveAt == null) {
       final isNewRunner = _ctx?.runCount == 0;
       // With the plan assistant live, a plan-building prompt replaces the
@@ -1982,8 +2072,13 @@ class _CoachScreenState extends State<CoachScreen> {
         ListView.builder(
           controller: _scrollCtrl,
           padding: const EdgeInsets.all(16),
-          itemCount: _messages.length,
-          itemBuilder: (context, i) => _buildBubble(theme, l10n, _messages[i]),
+          itemCount: _messages.length + (failed ? 1 : 0),
+          itemBuilder: (context, i) {
+            if (!failed) return _buildBubble(theme, l10n, _messages[i]);
+            if (i > 0) return _buildBubble(theme, l10n, _messages[i - 1]);
+            return AppErrorState.inline(
+                message: l10n.messagesThreadLoadError, onRetry: retry);
+          },
         ),
         Positioned(
           left: 0,
