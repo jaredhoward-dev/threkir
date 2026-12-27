@@ -218,6 +218,18 @@ export const REGISTERED = [
 		reason:
 			'Not a copy. What they share is how a browser spells "tell me when the tab comes back": `addEventListener(\'visibilitychange\')` and its removal. `startLocalDayTicker` arms one timeout for the next local midnight and re-checks the date on visibility, `focus` and `pageshow`, never polling. `startVisiblePoll` runs a fixed-period interval that stops while the tab is hidden and ticks at once when it returns. A shared helper would own one listener pair and the two call sites would each still carry their own timer and their own idea of what "visible" should trigger. `visible_poll.ts` already reuses the ticker\'s `VisibilitySource` type, which is the part that is genuinely common.',
 	},
+	{
+		kind: 'ops',
+		key: 'apps/web/src/lib/core/visible_poll.ts:startVisiblePoll|apps/web/src/lib/runs/race_poll.ts:startRacePoll',
+		reason:
+			'Not a copy. Both stop while the tab is hidden and share only how a browser says so. `startVisiblePoll` ticks on a fixed interval for a page one person reads and does not know whether the answer came. `startRacePoll` is for a page thousands may have open: one ask at a time, a time limit, a doubling wait on failure, jitter, and a skip while another path has just read (decisions § 3450).',
+	},
+	{
+		kind: 'ops',
+		key: 'apps/web/src/lib/format/local_day_ticker.ts:startLocalDayTicker|apps/web/src/lib/runs/race_poll.ts:startRacePoll',
+		reason:
+			'Not a copy, for the reason the ticker is not one of `startVisiblePoll`: it arms one timeout for the next local midnight and never polls. `race_poll.ts` reuses its `VisibilitySource` type, the part that is common.',
+	},
 ];
 
 const ID_START = /[\p{L}_$]/u;

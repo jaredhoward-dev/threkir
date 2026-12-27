@@ -59,7 +59,7 @@ test.describe('/settings/account', () => {
 		await expect(google).toHaveText('Linking Google…');
 		await expect(google).toBeFocused();
 		await page.keyboard.press('Enter');
-		await page.locator('.btn-apple').click({ force: true });
+		await page.locator('.btn-apple').dispatchEvent('click');
 
 		answer();
 		await expect(google).toHaveText('Link Google');
