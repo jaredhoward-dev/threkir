@@ -35,6 +35,18 @@
     ],
     "refused": {},
     "fords": [],
+    "seasonal_closures": [
+      {
+        "trails": "The whole park",
+        "closure": "Closed on Christmas Day every year: the park page says under both entrances' hours \"The park is closed on Christmas Day. The park is open during all other holidays\", and its alert says all state parks reopen the day after Christmas (checked 2026-12-26).",
+        "source_urls": [
+          "https://www.ncparks.gov/state-parks/william-b-umstead-state-park"
+        ],
+        "courses": "all",
+        "closed_from": "12-25",
+        "reopens_on": "12-26"
+      }
+    ],
     "access_notes": [
       "Both entrances (Crabtree Creek, 8801 Glenwood Ave., and Reedy Creek, 2100 N. Harrison Ave.) open at 8 a.m. and close at 6 p.m. in November to February, 8 p.m. in March, April, September and October, and 9 p.m. in May to August; the park is closed on Christmas Day (https://www.ncparks.gov/state-parks/william-b-umstead-state-park, checked 2026-12-03).",
       "The Company Mill Trail is a 5.8-mile hiking-only trail (orange squares) on NC State Parks trail table and park map dated 08/26; bikes and horses keep to the red-circle multiuse trails, which the Company Mill loop crosses twice (https://www.ncparks.gov/state-parks/william-b-umstead-state-park/trails and https://www.ncparks.gov/maps/william-b-umstead-state-park-map/open, checked 2026-12-03).",
