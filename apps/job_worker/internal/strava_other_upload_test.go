@@ -153,11 +153,11 @@ func TestFetchRunsNear_SplitsStravaFromTheRest(t *testing.T) {
 		selected = r.URL.Query().Get("select")
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`[
-			{"started_at":"2026-05-11T10:00:00Z","distance_m":400,"duration_s":90,"source":"strava"},
-			{"started_at":"2026-05-11T10:01:00Z","distance_m":5000,"duration_s":null,"source":"strava"},
-			{"started_at":"2026-05-11T10:02:00Z","distance_m":5000,"duration_s":1800,"source":"garmin"},
-			{"started_at":"2026-05-11T10:03:00Z","distance_m":null,"duration_s":600,"source":null},
-			{"started_at":"not a time","distance_m":5000,"duration_s":600,"source":"strava"}
+			{"id":"r1","started_at":"2026-05-11T10:00:00Z","distance_m":400,"duration_s":90,"source":"strava"},
+			{"id":"r2","started_at":"2026-05-11T10:01:00Z","distance_m":5000,"duration_s":null,"source":"strava"},
+			{"id":"r3","started_at":"2026-05-11T10:02:00Z","distance_m":5000,"duration_s":1800,"source":"garmin"},
+			{"id":"r4","started_at":"2026-05-11T10:03:00Z","distance_m":null,"duration_s":600,"source":null},
+			{"id":"r5","started_at":"not a time","distance_m":5000,"duration_s":600,"source":"strava"}
 		]`))
 	}))
 	defer srv.Close()
@@ -167,7 +167,7 @@ func TestFetchRunsNear_SplitsStravaFromTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	if selected != "started_at,distance_m,duration_s,source" {
+	if selected != "id,started_at,distance_m,duration_s,source" {
 		t.Errorf("select=%q", selected)
 	}
 	want := HeldRuns{
@@ -179,6 +179,8 @@ func TestFetchRunsNear_SplitsStravaFromTheRest(t *testing.T) {
 			{StartedAtMs: ms("2026-05-11T10:02:00Z"), DistanceM: 5000},
 			{StartedAtMs: ms("2026-05-11T10:03:00Z"), DistanceM: 0},
 		},
+		// The unreadable one too, or the insert would name it for ever.
+		IDs: []string{"r1", "r2", "r3", "r4", "r5"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)

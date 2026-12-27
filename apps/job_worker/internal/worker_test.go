@@ -1243,7 +1243,7 @@ func (f *fakeBackend) FetchRunsNear(_ context.Context, _ string, _ int64, _ int)
 	return HeldRuns{FromElsewhere: f.nearIdentities, FromStrava: f.nearStrava}, nil
 }
 
-func (f *fakeBackend) InsertStravaRun(_ context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error) {
+func (f *fakeBackend) InsertStravaRun(_ context.Context, userID string, act *StravaActivity, _ []string) (*IngestedRunInfo, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.insertStravaRunErr != nil {

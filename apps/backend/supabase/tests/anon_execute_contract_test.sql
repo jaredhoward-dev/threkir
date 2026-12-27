@@ -229,6 +229,7 @@ insert into server_only (fn, keeps_service_role) values
   ('finish_policy_notice_email', true),
   ('follows_strava_activity', true),
   ('get_apple_refresh_token', true),
+  ('insert_strava_run', true),
   ('invoke_club_verification_recheck', true),
   ('invoke_event_refund_sweep', true),
   ('invoke_park_closures_sweep', true),

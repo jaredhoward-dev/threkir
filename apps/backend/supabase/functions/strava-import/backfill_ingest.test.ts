@@ -39,6 +39,8 @@ interface StubOptions {
   stravaIds?: string[];
   existingRuns?: Array<{ id: string; started_at: string | null; distance_m: number | null } & Record<string, unknown>>;
   rpc?: (name: string, args: Record<string, unknown>) => { data: unknown; error: unknown } | undefined;
+  /// Runs near the activity that another writer saved after the history read.
+  arrivedSince?: Array<{ id: string; started_at: string; distance_m: number; duration_s: number; source: string }>;
   failInsertFor?: (row: Record<string, unknown>) => boolean;
   /// Inserts the database takes and keeps no row for: a run in the trash.
   notKept?: (row: Record<string, unknown>) => boolean;
@@ -63,6 +65,19 @@ function dbStub(opts: StubOptions = {}): Stub {
   const heldReads = { count: 0 };
   const runPatches: Array<Record<string, unknown>> = [];
   let insertSeq = 0;
+  // What insert_strava_run does for the cases here: runs that turned up since
+  // the walk's read are returned once, then the row is taken.
+  const insertStravaRun = (args: Record<string, unknown>) => {
+    const row = args.p_run as Record<string, unknown>;
+    const unseen = (opts.arrivedSince ?? []).filter((r) => !(args.p_seen as string[]).includes(r.id));
+    if (unseen.length > 0) return { data: unseen.map((r) => ({ ...r, inserted: false })), error: null };
+    inserted.push(row);
+    if (opts.failInsertFor?.(row) === true) {
+      return { data: null, error: { code: '23505', message: 'duplicate' } };
+    }
+    if (opts.notKept?.(row) === true) return { data: [], error: null };
+    return { data: [{ id: `run_${++insertSeq}`, inserted: true }], error: null };
+  };
   // deno-lint-ignore no-explicit-any
   const chain = (result: unknown): any => ({
     select: () => chain(result),
@@ -83,6 +98,7 @@ function dbStub(opts: StubOptions = {}): Stub {
   const client = {
     rpc: (name: string, args: Record<string, unknown>) => {
       rpcs.push({ name, args });
+      if (name === 'insert_strava_run') return Promise.resolve(insertStravaRun(args));
       return Promise.resolve(opts.rpc?.(name, args) ?? { data: name === 'strava_tracks_owed' ? [] : null, error: null });
     },
     storage: { from: () => ({ upload: () => Promise.resolve({ error: null }) }) },
@@ -120,17 +136,6 @@ function dbStub(opts: StubOptions = {}): Stub {
                 : [],
               error: null,
             });
-          },
-          insert: (row: Record<string, unknown>) => {
-            inserted.push(row);
-            const fails = opts.failInsertFor?.(row) === true;
-            return chain(
-              fails
-                ? { data: null, error: { code: '23505', message: 'duplicate' } }
-                : opts.notKept?.(row) === true
-                ? { data: null, error: null }
-                : { data: { id: `run_${++insertSeq}` }, error: null },
-            );
           },
           update: (patch: Record<string, unknown>) => {
             runPatches.push(patch);
@@ -316,6 +321,25 @@ Deno.test('a run already here from Strava under another id is not added again', 
     assertEquals(r.imported, 0);
     assertEquals(r.skipped, 1);
   });
+});
+
+Deno.test('a run saved by another writer since the history was read is compared before the insert', async () => {
+  // The webhook, or another provider's import, saved it while this sync was
+  // walking: the database names it instead of taking a second copy.
+  const near = { id: 'late', started_at: iso(0), distance_m: 5000, duration_s: 1800 };
+  const upload = activity({ id: 2, start_date: iso(20_000), distance: 5040, moving_time: 1790 });
+  for (const source of ['strava', 'garmin']) {
+    const stub = dbStub({ arrivedSince: [{ ...near, source }] });
+    await walk(stub, [upload], (r) => assertEquals([r.imported, r.skipped, r.failed], [0, 1, 0], source));
+    assertEquals(stub.inserted.length, 0, source);
+  }
+  const other = dbStub({ arrivedSince: [{ ...near, distance_m: 9000, source: 'garmin' }] });
+  await walk(other, [upload], (r) => assertEquals([r.imported, r.skipped, r.failed], [1, 0, 0]));
+  assertEquals(
+    other.rpcs.filter((r) => r.name === 'insert_strava_run').map((r) => [r.args.p_seen, r.args.p_tolerance_s]),
+    [[[], 180], [['late'], 180]],
+    'the run compared is named on the second ask',
+  );
 });
 
 Deno.test('back-to-back repeats of a track session are all added', async () => {

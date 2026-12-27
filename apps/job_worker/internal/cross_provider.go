@@ -70,6 +70,9 @@ type StravaEffort struct {
 type HeldRuns struct {
 	FromElsewhere []RunIdentity
 	FromStrava    []StravaEffort
+	// IDs names every run the read returned. The insert is refused while a run
+	// not among them starts in the same window (decisions § 3439).
+	IDs []string
 }
 
 // IsOtherStravaUpload reports whether candidate is one of held uploaded to

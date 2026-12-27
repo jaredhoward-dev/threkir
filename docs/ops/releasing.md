@@ -1000,6 +1000,11 @@ and install from there.
   Rolling the worker back later is safe for the same reason; rolling the
   `segment-match` function back is not, as its 400 is final, and needs
   `private.enqueue_route_coverage_backfill()` run again by a new ops task.
+- **`insert_strava_run` ships `backend@*`, then `worker@*`** (migration
+  `20280704100000`, [decisions § 3439](../architecture/decisions.md)). A new
+  worker on the old database saves no Strava activity: each event waits and is
+  tried again until the function is there, for up to about 32 hours. An old
+  worker on the new database saves them as before, without the lock.
 - **The import changes of issue #1638 ship `worker@*`, then `backend@*`**
   (migrations `20280217100000`–`…150000`, [decisions
   § 3018](../architecture/decisions.md)). It is the order route coverage

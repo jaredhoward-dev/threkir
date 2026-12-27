@@ -1136,13 +1136,15 @@ func (c *SupabaseClient) FindStravaRun(ctx context.Context, userID string, strav
 // PostgREST 1000-row cap concern, and one cheap index range read per webhook
 // event rather than pulling the whole run history into memory.
 func (c *SupabaseClient) FetchRunsNear(ctx context.Context, userID string, aroundMs int64, toleranceS int) (HeldRuns, error) {
-	lo := time.UnixMilli(aroundMs - int64(toleranceS)*1000).UTC().Format(time.RFC3339)
-	hi := time.UnixMilli(aroundMs + int64(toleranceS)*1000).UTC().Format(time.RFC3339)
+	// To the fraction: insert_strava_run checks the same window, and a run only
+	// it can see would be asked about for ever.
+	lo := time.UnixMilli(aroundMs - int64(toleranceS)*1000).UTC().Format(time.RFC3339Nano)
+	hi := time.UnixMilli(aroundMs + int64(toleranceS)*1000).UTC().Format(time.RFC3339Nano)
 	q := url.Values{}
 	q.Set("user_id", "eq."+userID)
 	q.Set("started_at", "gte."+lo)
 	q.Add("started_at", "lte."+hi)
-	q.Set("select", "started_at,distance_m,duration_s,source")
+	q.Set("select", "id,started_at,distance_m,duration_s,source")
 	u := c.BaseURL + "/rest/v1/" + schema.TableRuns + "?" + q.Encode()
 	var out HeldRuns
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -1154,6 +1156,7 @@ func (c *SupabaseClient) FetchRunsNear(ctx context.Context, userID string, aroun
 		return out, err
 	}
 	var rows []struct {
+		ID        string   `json:"id"`
 		StartedAt string   `json:"started_at"`
 		DistanceM *float64 `json:"distance_m"`
 		DurationS *int     `json:"duration_s"`
@@ -1163,6 +1166,7 @@ func (c *SupabaseClient) FetchRunsNear(ctx context.Context, userID string, aroun
 		return out, err
 	}
 	for _, r := range rows {
+		out.IDs = append(out.IDs, r.ID)
 		t, perr := time.Parse(time.RFC3339, r.StartedAt)
 		if perr != nil {
 			continue
@@ -1219,9 +1223,13 @@ func (c *SupabaseClient) privacyDefaultAudience(ctx context.Context, userID stri
 // writers see one consistent shape. is_public / followers_only honour the
 // user's privacy_default (persona #27), fail-closed to owner-only.
 //
+// The insert goes through insert_strava_run, which checks under the runner's
+// lock that no run outside `seen` starts near this one; if one does, nothing
+// is saved and the answer is ErrStravaRunAppeared (decisions § 3439).
+//
 // Returns the inserted row's id (so the caller can subsequently
 // upload the gzipped track + PATCH track_url).
-func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error) {
+func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act *StravaActivity, seen []string) (*IngestedRunInfo, error) {
 	activityType, leftOut := classifyStravaActivity(stravaSport(act))
 	if activityType == "" {
 		return nil, fmt.Errorf("strava run insert: %s is not a run, walk or hike", leftOut)
@@ -1283,29 +1291,25 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	if act.TotalElevationGain != nil {
 		row["elevation_gain_m"] = int(math.Round(*act.TotalElevationGain))
 	}
-	payload, err := json.Marshal(row)
-	if err != nil {
-		return nil, err
+	if seen == nil {
+		seen = []string{}
 	}
-	u := c.BaseURL + "/rest/v1/" + schema.TableRuns
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(payload))
-	if err != nil {
-		return nil, err
+	var rows []struct {
+		ID       string `json:"id"`
+		Inserted bool   `json:"inserted"`
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Prefer", "return=representation")
-	body, err := c.do(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	var rows []IngestedRunInfo
-	if err := json.Unmarshal(body, &rows); err != nil {
+	if err := c.rpc(ctx, "insert_strava_run", map[string]any{
+		"p_run": row, "p_tolerance_s": CrossProviderStartToleranceS, "p_seen": seen,
+	}, &rows); err != nil {
 		return nil, err
 	}
 	if len(rows) == 0 {
 		return nil, ErrStravaRunNotKept
 	}
-	return &rows[0], nil
+	if !rows[0].Inserted {
+		return nil, ErrStravaRunAppeared
+	}
+	return &IngestedRunInfo{ID: rows[0].ID, UserID: userID}, nil
 }
 
 // SettleStravaTrack calls settle_strava_track (migration 20280217140000):

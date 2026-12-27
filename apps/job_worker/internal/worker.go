@@ -72,7 +72,9 @@ type Backend interface {
 	// present under another provider or under another Strava id: the
 	// near-duplicate guard the per-source strava_id key misses.
 	FetchRunsNear(ctx context.Context, userID string, aroundMs int64, toleranceS int) (HeldRuns, error)
-	InsertStravaRun(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error)
+	// InsertStravaRun saves the activity unless a run that is not in `seen`
+	// has started near it since: ErrStravaRunAppeared, with nothing saved.
+	InsertStravaRun(ctx context.Context, userID string, act *StravaActivity, seen []string) (*IngestedRunInfo, error)
 	// SettleStravaTrack points a run at its stored track with the bests inside
 	// it, or, with an empty trackURL, records that Strava has no track.
 	SettleStravaTrack(ctx context.Context, runID, trackURL string, bests map[string]*int) error
