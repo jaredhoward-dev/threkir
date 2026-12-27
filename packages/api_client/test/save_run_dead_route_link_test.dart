@@ -186,7 +186,7 @@ void main() {
 
   test('a link made later goes only to the caller\'s run that has none',
       () async {
-    await api.linkRunToRoute('run-1', _liveRoute);
+    await api.linkRunToLandedRoute('run-1', _liveRoute);
 
     final sent = fake.patches.single;
     expect(jsonDecode(sent.body), {'route_id': _liveRoute});

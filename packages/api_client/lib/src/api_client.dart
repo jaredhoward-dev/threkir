@@ -1443,7 +1443,7 @@ class ApiClient {
   /// Link a run that landed without its route, now that the server has the
   /// route. A run that names one by now, or is gone, is left as it is. Throws
   /// when the server has no such route ([isDeadRunRouteLink]).
-  Future<void> linkRunToRoute(String runId, String routeId) async {
+  Future<void> linkRunToLandedRoute(String runId, String routeId) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     await _client

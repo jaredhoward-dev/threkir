@@ -451,7 +451,7 @@ class WatchIngestQueue {
         if (!await waits()) await _done(file);
         return;
       }
-      await api.linkRunToRoute(runId, now);
+      await api.linkRunToLandedRoute(runId, now);
       await _done(file);
       landed.fire();
     } catch (e) {

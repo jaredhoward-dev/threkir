@@ -112,7 +112,7 @@ class _Server extends ApiClient {
   }
 
   @override
-  Future<void> linkRunToRoute(String runId, String routeId) async {
+  Future<void> linkRunToLandedRoute(String runId, String routeId) async {
     log.add('link run $runId $routeId');
     if (failRunLink) throw const SocketException('offline');
     final run = runs[runId];
