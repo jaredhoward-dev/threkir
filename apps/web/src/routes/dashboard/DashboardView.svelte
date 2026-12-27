@@ -49,6 +49,7 @@
 	import { fetchGymSetHistoryWithError, fetchGymWorkoutsWithError } from '#lib/core/data.ts';
 	import { fetchFoodLogWithError, fetchLatestWeightKg, type FoodEntry } from '#lib/core/data.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import type { GymWorkout, GymSetWithDate, DashboardRun, PlanOverviewRead } from '#lib/core/data.ts';
 	import { liftsFromSetHistory } from '#lib/gym/lift_load.ts';
 	import { distinctExerciseCount } from '#lib/gym/gym_prs.ts';
@@ -279,7 +280,7 @@
 		},
 		profile: async () => {
 			const { data, error } = await supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle();
-			if (error) throw error;
+			if (error) throw dbError(error);
 			viewerProfile = data as DashboardProfile | null;
 		},
 		records: async () => {

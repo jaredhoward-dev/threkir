@@ -163,7 +163,7 @@ test('dashboard: a failed run count does not turn a runner with runs into a new 
 });
 
 test('dashboard: a failed profile read is told under the food rings, and Retry reads it again', () => {
-	assert.match(SRC, /rpc\('get_my_profile'[^;]*;\s*if \(error\) throw error;/);
+	assert.match(SRC, /rpc\('get_my_profile'[^;]*;\s*if \(error\) throw dbError\(error\);/);
 	assert.match(SRC, /if \(cardFailed\.profile\) \{\s*nutritionTargets = null;\s*return;/);
 	assert.match(
 		SRC,
