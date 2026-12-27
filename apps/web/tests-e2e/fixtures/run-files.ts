@@ -10,5 +10,6 @@ import { getAdminClient } from './local-supabase';
 export async function runFilesListedForErase(runId: string): Promise<string[]> {
 	const { data, error } = await getAdminClient().rpc('run_file_erase_paths', { p_limit: 500 });
 	if (error) throw new Error(`run_file_erase_paths failed: ${error.message}`);
-	return (data ?? []).filter((f) => f.bucket === 'runs' && f.path.includes(runId)).map((f) => f.path);
+	const listed: { bucket: string; path: string }[] = data ?? [];
+	return listed.filter((f) => f.bucket === 'runs' && f.path.includes(runId)).map((f) => f.path);
 }
