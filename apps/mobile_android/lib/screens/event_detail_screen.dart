@@ -222,9 +222,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// picked date's own read does not bring.
   int _eventLandedSeq = 0;
 
-  /// Goes up when a race write starts and when it lands. A race read that began
-  /// before the latest of those may be older than the write.
-  int _raceWrites = 0;
+  /// Race reads and writes are numbered together as they start, and a write once
+  /// more as it lands. A read older than the last one drawn or written is not
+  /// drawn.
+  int _raceSeq = 0;
+  int _raceLandedSeq = 0;
   int _pickSeq = 0;
 
   /// The occurrence's courses as frozen when its race session was created
@@ -905,7 +907,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             .timeout(kBackendLoadTimeout, onTimeout: () => null);
         if (offset != null) _serverOffset = offset;
       }
-      final writes = _raceWrites;
+      final raceSeq = ++_raceSeq;
       final bodyResults = await Future.wait([
         widget.social.fetchAttendees(event.row.id, at),
         widget.social.fetchEventResults(event.row.id, at),
@@ -915,20 +917,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       ]).timeout(kBackendLoadTimeout);
       if (!mounted || seq < _eventLandedSeq) return;
       _eventLandedSeq = seq;
-      final dateIsNewest = seq >= _landedSeq;
-      if (dateIsNewest) _landedSeq = seq;
       var raceKept = false;
       setState(() {
         _event = event;
         _club = club;
         // Another date picked during these reads draws its own answers.
-        if (dateIsNewest && _activeInstance == from) {
+        if (seq >= _landedSeq && _activeInstance == from) {
+          _landedSeq = seq;
           _activeInstance = at;
           _dateDropped = false;
           _attendees = bodyResults[0] as List<AttendeeView>;
           _results = bodyResults[1] as List<EventResultView>;
           raceKept = _takeRaceSession(
-              bodyResults[2] as _RaceSessionRead, at, writes);
+              bodyResults[2] as _RaceSessionRead, at, raceSeq);
           _shownInstance = at;
         }
         _meetPoint = bodyResults[3] as ({double lat, double lng})?;
@@ -1016,16 +1017,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// A failed re-read of the same date keeps a race last seen armed or
   /// running, so End stays; the server refuses what no longer applies. Any
   /// other failed read is an error, so Arm is never offered on a guess.
-  /// True when the race was kept. A read that began before a write to the same
-  /// date ([writes] is [_raceWrites] at its start) says nothing at all.
-  bool _takeRaceSession(_RaceSessionRead read, DateTime at, int writes) {
-    if (at == _shownInstance && writes != _raceWrites) return false;
+  /// True when the race was kept. A read numbered [seq] that began before
+  /// what is on screen for the same date says nothing at all.
+  bool _takeRaceSession(_RaceSessionRead read, DateTime at, int seq) {
+    if (at == _shownInstance && seq < _raceLandedSeq) return false;
     final held = _raceSession?.status;
     if (read.failed &&
         at == _shownInstance &&
         (held == 'armed' || held == 'running')) {
       return true;
     }
+    _raceLandedSeq = seq;
     _raceSession = read.row;
     _raceSessionFailed = read.failed;
     return false;
@@ -1048,13 +1050,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final e = _event;
     final at = _shownInstance;
     if (!mounted || e == null || at == null) return;
-    final landed = _landedSeq;
-    final writes = _raceWrites;
+    final raceSeq = ++_raceSeq;
     final read = await _readRaceSession(e.row.id, at)
         .timeout(kBackendLoadTimeout, onTimeout: () => (row: null, failed: true));
-    if (!mounted || _shownInstance != at || _landedSeq != landed) return;
+    if (!mounted || _shownInstance != at) return;
     var kept = false;
-    setState(() => kept = _takeRaceSession(read, at, writes));
+    setState(() => kept = _takeRaceSession(read, at, raceSeq));
     if (kept && !quiet) _sayRaceKept();
     unawaited(_loadFrozenCourses());
   }
@@ -1272,7 +1273,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     });
     final e = _event;
     if (e == null) return;
-    final writes = _raceWrites;
+    final raceSeq = ++_raceSeq;
     final List<AttendeeView> attendees;
     final List<EventResultView> results;
     final _RaceSessionRead race;
@@ -1311,7 +1312,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     setState(() {
       _attendees = attendees;
       _results = results;
-      raceKept = _takeRaceSession(race, dt, writes);
+      raceKept = _takeRaceSession(race, dt, raceSeq);
       _shownInstance = dt;
     });
     if (raceKept) _sayRaceKept();
@@ -1535,7 +1536,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final e = _event;
     if (e == null || !_dateRead || inst != _shownInstance || _raceBusy) return;
     setState(() => _raceBusy = true);
-    _raceWrites++;
+    _raceLandedSeq = ++_raceSeq;
     try {
       final social = widget.social;
       final row = await (switch (action) {
@@ -1578,7 +1579,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   void _takeRaceWrite(RaceSessionRow row, DateTime inst) {
-    _raceWrites++;
+    _raceLandedSeq = ++_raceSeq;
     if (!mounted || inst != _shownInstance) return;
     setState(() {
       _raceSession = row;
@@ -3048,7 +3049,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       Future<RaceSessionRow> Function() write, DateTime inst) async {
     if (inst != _shownInstance) return;
     setState(() => _raceBusy = true);
-    _raceWrites++;
+    _raceLandedSeq = ++_raceSeq;
     try {
       final row = await write().timeout(kBackendLoadTimeout);
       _takeRaceWrite(row, inst);

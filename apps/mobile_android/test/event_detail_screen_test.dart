@@ -746,6 +746,28 @@ void _tallTest(String description, WidgetTesterCallback body) =>
       await body(tester);
     });
 
+class _RefusedEndSocial extends _EventSocial {
+  _RefusedEndSocial() : super(club: _club('owner'), raceStatus: 'running');
+
+  int reads = 0;
+  final holds = <int, Completer<void>>{};
+
+  @override
+  Future<RaceSessionRow?> fetchRaceSession(
+      String eventId, DateTime instance) async {
+    await holds[++reads]?.future;
+    return super.fetchRaceSession(eventId, instance);
+  }
+
+  @override
+  Future<RaceSessionRow> endRace({
+    required String eventId,
+    required DateTime instance,
+    String status = 'finished',
+  }) async =>
+      throw const SocketException('refused');
+}
+
 void main() {
   setUpAll(_ensureSupabase);
 
@@ -3410,6 +3432,30 @@ void main() {
       expect(find.text('CHECKIN'), findsOneWidget);
       expect(find.text(l10n.eventLoadError), findsNothing);
     });
+
+    for (final crossing in [false, true]) {
+      _tallTest('a refused End on a race another director ended shows it '
+          'finished (a reload crosses it: $crossing)', (tester) async {
+        final social = _RefusedEndSocial();
+        await pumpEvent(tester, social);
+        final reload = Completer<void>();
+        final after = Completer<void>();
+        final next = social.reads + 1;
+        if (crossing) social.holds[next] = reload;
+        social.holds[crossing ? next + 1 : next] = after;
+        social.raceStatus = 'finished';
+        if (crossing) await reread(tester, social);
+        await endRace(tester);
+        await tester.pump(const Duration(milliseconds: 100));
+        for (final hold in [reload, after]) {
+          hold.complete();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        expect(find.text(l10n.eventRaceFinished), findsOneWidget);
+        await clearBanner(tester);
+      });
+    }
 
     _tallTest('an End nobody answers can be pressed again', (tester) async {
       final social = _EventSocial(club: _club('owner'), raceStatus: 'running')
