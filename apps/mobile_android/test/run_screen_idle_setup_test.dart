@@ -229,6 +229,12 @@ class _IdleTraining extends TrainingService {
   Future<cm.TrainingPlanRow?> fetchPlanForWorkout(cm.PlanWorkoutRow wo) async =>
       planRead?.call();
 
+  Future<ActivePlanOverview?> Function()? saved;
+
+  @override
+  Future<ActivePlanOverview?> savedActiveOverview() =>
+      saved?.call() ?? super.savedActiveOverview();
+
   @override
   Future<ActivePlanOverview?> fetchActiveOverview() async {
     _overviewReads++;
@@ -412,6 +418,7 @@ void main() {
     Locale? worstCaseLocale,
     Future<cm.PlanWorkoutRow?> Function(String id)? workoutNow,
     Future<cm.TrainingPlanRow?> Function()? planRead,
+    Future<ActivePlanOverview?> Function()? savedPlan,
   }) async {
     _overviewReads = 0;
     SharedPreferences.setMockInitialValues({});
@@ -434,7 +441,8 @@ void main() {
         social: social,
         raceController: RaceController(social),
         training: _IdleTraining(
-            today: todayWorkout, workoutNow: workoutNow, planRead: planRead),
+            today: todayWorkout, workoutNow: workoutNow, planRead: planRead)
+          ..saved = savedPlan,
         heartRate: BleHeartRate(),
         treadmill: BleTreadmill(),
         initialWorkout: initialWorkout,
@@ -619,6 +627,53 @@ void main() {
       expect(unread, findsNothing);
       expect(find.textContaining('Workout loaded'), findsWidgets);
       await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+    });
+
+    testWidgets('a plan the server has no row for is unread too',
+        (tester) async {
+      final elsewhere = symbolic('wk-elsewhere');
+      await pumpRunScreen(tester,
+          workoutNow: (_) async => elsewhere, planRead: () async => null);
+      await start(tester, elsewhere);
+      expect(unread, findsOneWidget);
+      await countIn(tester);
+      expect(runRecordingActive.value, isTrue);
+      await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+    });
+
+    testWidgets('and is answered from the plan the page holds',
+        (tester) async {
+      final wo = symbolic('wk-1');
+      await pumpRunScreen(tester,
+          todayWorkout: wo,
+          workoutNow: (_) async => wo,
+          planRead: () async => null);
+      await tester.pump();
+      await start(tester, wo);
+      expect(unread, findsNothing);
+      expect(find.textContaining('Workout loaded'), findsWidgets);
+      await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+    });
+
+    testWidgets('a saved plan that never answers is inside the four seconds',
+        (tester) async {
+      final wo = symbolic('wk-elsewhere');
+      await pumpRunScreen(tester,
+          workoutNow: (_) async => wo,
+          planRead: () => Completer<cm.TrainingPlanRow?>().future,
+          savedPlan: () => Completer<ActivePlanOverview?>().future);
+      await start(tester, wo);
+      expect(unread, findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(unread, findsOneWidget);
+      await countIn(tester);
+      expect(runRecordingActive.value, isTrue);
+      await tester.pump(const Duration(seconds: 15));
       await unmount(tester);
     });
 
