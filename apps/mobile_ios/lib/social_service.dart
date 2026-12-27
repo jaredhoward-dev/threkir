@@ -873,6 +873,17 @@ class SocialService extends ChangeNotifier {
     return _fundraiserFromRow(Map<String, dynamic>.from(row));
   }
 
+  /// Whether any occurrence of the event costs something. Throws on a failed
+  /// read.
+  Future<bool> eventHasPrice(String eventId) async {
+    final rows = await _c
+        .from('event_pricing')
+        .select('event_id')
+        .eq('event_id', eventId)
+        .limit(1);
+    return rows.isNotEmpty;
+  }
+
   /// Why the viewer's payment for this occurrence came back, and how much
   /// (decisions § 3422); null when none did.
   Future<ReturnedPayment?> fetchMyReturnedPayment(
