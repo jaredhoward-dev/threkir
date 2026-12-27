@@ -18,25 +18,31 @@ Future<void> rereadStore(OfflineSyncStore store) async {
 Future<bool> readSavedMeals(ApiClient api, LocalMealTemplateStore store,
     bool Function() leftAccount) async {
   try {
-    final summaries = await api.fetchMealTemplates();
-    final detailed = <({
-      Map<String, dynamic> template,
-      List<StoredMealTemplateItem> items
-    })>[];
-    for (final t in summaries) {
-      final d = await api.fetchMealTemplateDetail(t.id);
-      if (d == null) continue;
-      detailed.add((
-        template: d.template.toJson(),
-        items: [
-          for (final it in d.items) StoredMealTemplateItem.fromRow(it),
-        ],
-      ));
-    }
-    if (leftAccount()) return false;
-    await rereadStore(store);
-    if (leftAccount()) return false;
-    await store.replaceFromServer(detailed);
+    var taken = false;
+    await store.refreshWith(() async {
+      final summaries = await api.fetchMealTemplates();
+      final detailed = <({
+        Map<String, dynamic> template,
+        List<StoredMealTemplateItem> items
+      })>[];
+      for (final t in summaries) {
+        final d = await api.fetchMealTemplateDetail(t.id);
+        if (d == null) continue;
+        detailed.add((
+          template: d.template.toJson(),
+          items: [
+            for (final it in d.items) StoredMealTemplateItem.fromRow(it),
+          ],
+        ));
+      }
+      return detailed;
+    }, (detailed) async {
+      if (leftAccount()) return;
+      await rereadStore(store);
+      await store.replaceFromServer(detailed);
+      taken = true;
+    });
+    if (!taken) return false;
     if (store.hasPending) await store.syncWithServer(api);
     return true;
   } catch (e) {
@@ -49,25 +55,31 @@ Future<bool> readSavedMeals(ApiClient api, LocalMealTemplateStore store,
 Future<bool> readSavedRecipes(ApiClient api, LocalRecipeStore store,
     bool Function() leftAccount) async {
   try {
-    final summaries = await api.fetchRecipes();
-    final detailed = <({
-      Map<String, dynamic> recipe,
-      List<StoredRecipeIngredient> ingredients
-    })>[];
-    for (final r in summaries) {
-      final d = await api.fetchRecipeDetail(r.id);
-      if (d == null) continue;
-      detailed.add((
-        recipe: d.recipe.toJson(),
-        ingredients: [
-          for (final it in d.ingredients) StoredRecipeIngredient.fromRow(it),
-        ],
-      ));
-    }
-    if (leftAccount()) return false;
-    await rereadStore(store);
-    if (leftAccount()) return false;
-    await store.replaceFromServer(detailed);
+    var taken = false;
+    await store.refreshWith(() async {
+      final summaries = await api.fetchRecipes();
+      final detailed = <({
+        Map<String, dynamic> recipe,
+        List<StoredRecipeIngredient> ingredients
+      })>[];
+      for (final r in summaries) {
+        final d = await api.fetchRecipeDetail(r.id);
+        if (d == null) continue;
+        detailed.add((
+          recipe: d.recipe.toJson(),
+          ingredients: [
+            for (final it in d.ingredients) StoredRecipeIngredient.fromRow(it),
+          ],
+        ));
+      }
+      return detailed;
+    }, (detailed) async {
+      if (leftAccount()) return;
+      await rereadStore(store);
+      await store.replaceFromServer(detailed);
+      taken = true;
+    });
+    if (!taken) return false;
     if (store.hasPending) await store.syncWithServer(api);
     return true;
   } catch (e) {

@@ -373,10 +373,12 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
   /// the web or Claude, so a window of days would leave an older one out. The
   /// limit is the timeline's own cap: a meal past it cannot show there.
   Future<void> refreshRecent(ApiClient api) async {
-    final fresh = await api.fetchRecentFoodLog(limit: kActivityTimelineLimit);
-    await replaceFromServer(
-      [for (final r in fresh) r.toJson()],
-      fetchLimit: kActivityTimelineLimit,
+    await refreshWith(
+      () => api.fetchRecentFoodLog(limit: kActivityTimelineLimit),
+      (fresh) => replaceFromServer(
+        [for (final r in fresh) r.toJson()],
+        fetchLimit: kActivityTimelineLimit,
+      ),
     );
   }
 

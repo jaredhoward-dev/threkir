@@ -310,6 +310,29 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// typed text from before a change belongs to an account that has left.
   int get wipes => _wipes;
 
+  /// Reads from the server and hands the answer to [take] in one turn of the
+  /// write chain, unless [clear] emptied the store since [read] began: the
+  /// answer is then the departed account's, and nothing is written (decisions
+  /// § 3430). The one way a screen fills this store, because a check left to
+  /// each caller is one a caller forgets. Answers what was read, or null when
+  /// it was not taken.
+  Future<T?> refreshWith<T>(
+    Future<T> Function() read,
+    Future<void> Function(T answer) take,
+  ) async {
+    requireInitialised('refreshWith');
+    final before = _wipes;
+    final answer = await read();
+    return _serialised(() async {
+      if (before != _wipes) {
+        debugPrint('$debugLabel: an answer from before a sign-out was dropped');
+        return null;
+      }
+      await take(answer);
+      return answer;
+    });
+  }
+
   int _revision = 0;
 
   /// Monotonic counter bumped on every mutation (every [notifyListeners]).
@@ -743,7 +766,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// included, is newer than the restore and stays.
   Future<void> installRestored(S restored) async {
     requireInitialised('installRestored');
+    final before = _wipes;
     await _serialised(() async {
+      if (before != _wipes) return;
       for (final store in [..._peers, this]) {
         final held = store.rowsById[restored.id];
         if (held != null && held.syncState != SyncState.synced) continue;
@@ -1124,7 +1149,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     final keep = <String>{};
     _lastRewriteLanded = false;
     var landed = true;
-    for (final stored in rowsById.values) {
+    // A copy: a store that refreshes outside the chain changes the rows while
+    // this waits for a write.
+    for (final stored in rowsById.values.toList()) {
       final File file;
       try {
         file = _files.of(stored.id);
@@ -1148,7 +1175,6 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         landed = false;
       }
     }
-    _lastRewriteLanded = landed;
     for (final entity in d.listSync()) {
       if (entity is! File || !entity.path.endsWith('.json')) continue;
       if (entity.path.endsWith(_indexFilename)) continue;
@@ -1167,7 +1193,34 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     }
     _rebuildSummaries();
     await _persistIndex();
+    _lastRewriteLanded = landed;
   }
+
+  /// Bring every other open store over these files up to what this one has just
+  /// written. One with unsent work of its own, or a send under way, is told it
+  /// has fallen behind instead: its rows are not all in the files.
+  @protected
+  Future<void> rereadPeers() async {
+    for (final store in _peers.toList()) {
+      final ownWork = store._draining != null ||
+          store.rowsById.values.any((e) =>
+              e.syncState != SyncState.synced &&
+              !_sameRecord(e, rowsById[e.id]));
+      try {
+        if (ownWork) {
+          store.onFellBehind();
+        } else {
+          await store.loadAll();
+        }
+      } catch (e) {
+        debugPrint('$debugLabel: another open store was not read again: $e');
+      }
+    }
+  }
+
+  /// Another store over these files took a refresh this one could not.
+  @protected
+  void onFellBehind() {}
 
   /// The row id a `<id>.json` path carries.
   static String _idOfRowFile(String path) {
