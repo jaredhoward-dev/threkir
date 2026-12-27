@@ -55,7 +55,6 @@ import { withSentry } from '../_shared/sentry.ts';
 import {
   type CheckoutSession,
   type ConnectAccount,
-  donationStatusTransition,
   isDonationSession,
   isReplacedSession,
   isRefundLifecycleEvent,
