@@ -18,7 +18,7 @@ const NOW = new Date('2026-12-26T12:00:00Z');
 const HERE = 'here.supabase.co';
 const DONATION = '11111111-1111-4111-8111-111111111111';
 
-const FRESH = { id: 'u1', state_changed_at: '2026-12-01T00:00:00.000Z', refunded_at: null, failed_refund_ids: [], failed_refund_at: [], amount_cents: 5000 };
+const FRESH = { id: 'u1', state_changed_at: '2026-12-01T00:00:00.000Z', refunded_at: null, failed_refund_ids: [], failed_refund_at: [], failed_refund_cents: [], amount_cents: 5000 };
 
 /// Every ledger is empty; only `unmatched_payments` keeps what it is given.
 function ledger(rows: Row[] = []) {
@@ -29,7 +29,7 @@ function ledger(rows: Row[] = []) {
       const settle = () => {
         const hits = table === 'unmatched_payments' ? rows.filter((r) => where.every((w) => w(r))) : [];
         if (set) for (const r of hits) Object.assign(r, set);
-        return { data: hits[0] ?? null, error: null };
+        return { data: hits[0] ? { ...hits[0] } : null, error: null };
       };
       const b: Row = {
         select: () => b,
@@ -40,7 +40,11 @@ function ledger(rows: Row[] = []) {
         },
         neq: () => Promise.resolve({ data: [], error: null }),
         eq: (c: string, v: unknown) => (where.push((r) => r[c] === v), b),
-        is: () => b,
+        // An array, as PostgREST takes one.
+        filter: (c: string, _eq: 'eq', v: string) => (
+          where.push((r) => `{${(r[c] as unknown[]).map((x) => JSON.stringify(x)).join(',')}}` === v), b
+        ),
+        is: (c: string, v: unknown) => (where.push((r) => r[c] === v), b),
         in: (c: string, v: unknown[]) => (where.push((r) => v.includes(r[c])), b),
         maybeSingle: () => Promise.resolve(settle()),
       };
@@ -168,7 +172,7 @@ Deno.test('nor does it when another refund had failed before', async () => {
   const db = ledger([{
     ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_failed', state_changed_at: minute(5000).toISOString(),
     refunded_at: minute(9).toISOString(), failed_refund_ids: ['re_0', 're_1'],
-    failed_refund_at: [minute(1).toISOString(), minute(5000).toISOString()],
+    failed_refund_at: [minute(1).toISOString(), minute(5000).toISOString()], failed_refund_cents: [5000, 5000],
   }]);
   await reopenUnmatchedRefund(db.client, failure('re_1'), minute(8));
   assertEquals(db.rows[0].state, 'refunded');
@@ -176,16 +180,31 @@ Deno.test('nor does it when another refund had failed before', async () => {
   assertEquals(db.rows[0].state, 'refund_failed', 'the same second proves nothing');
 });
 
-Deno.test('a part of a deleted order that comes back is listed with that part as its amount', async () => {
-  const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refunded', amount_cents: null }]);
-  const part = readRefund({ id: 're_1', payment_intent: 'pi_1', status: 'failed', amount: 700 });
-  await reopenUnmatchedRefund(db.client, part, minute(1));
-  assertEquals([db.rows[0].state, db.rows[0].amount_cents], ['refund_failed', 700]);
+Deno.test('a part that comes back is kept with its amount and leaves the rest of the payment alone', async () => {
+  const part = (id: string, amount: number) => readRefund({ id, payment_intent: 'pi_1', status: 'failed', amount });
+  for (const state of ['needs_person', 'refund_due', 'refunded']) {
+    const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state }]);
+    const res = await reopenUnmatchedRefund(db.client, part('re_1', 700), minute(1));
+    assertEquals((await res!.json()).unmatched_payment, 'part_refund_returned');
+    await reopenUnmatchedRefund(db.client, part('re_2', 300), minute(2));
+    const [row] = db.rows;
+    assertEquals([row.state, row.state_changed_at, row.amount_cents], [state, FRESH.state_changed_at, 5000]);
+    assertEquals([row.failed_refund_ids, row.failed_refund_cents], [['re_1', 're_2'], [700, 300]]);
+  }
+});
+
+Deno.test('of two failures delivered at once the one that loses comes round again', async () => {
+  const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'needs_person' }]);
+  const send = (id: string) => reopenUnmatchedRefund(db.client, readRefund({ id, payment_intent: 'pi_1', status: 'failed', amount: 700 }), minute(1));
+  const both = await Promise.all([send('re_1'), send('re_2')]);
+  assertEquals(both.map((res) => res!.status), [200, 500]);
+  assertEquals((await send('re_2'))!.status, 200);
+  assertEquals(db.rows[0].failed_refund_ids, ['re_1', 're_2']);
 });
 
 Deno.test('a full refund heard after a later failure does not call the payment returned', async () => {
   const db = ledger([{
-    ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_due', failed_refund_ids: ['re_part'], failed_refund_at: [minute(5).toISOString()],
+    ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_due', failed_refund_ids: ['re_0'], failed_refund_at: [minute(5).toISOString()], failed_refund_cents: [5000],
   }]);
   await handleOrderRefunded(db.client, paidBack, minute(2));
   assertEquals([db.rows[0].state, db.rows[0].state_changed_at], ['refund_failed', minute(5).toISOString()]);

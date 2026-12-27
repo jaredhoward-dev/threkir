@@ -137,8 +137,11 @@ export async function settleUnmatchedRefund(
   if (!later && (row.state === 'refund_failed' || row.state === 'refunded')) {
     return Response.json({ ok: true, skipped: 'refund_known' });
   }
-  const lastFailure = [...row.failed_refund_at, ...(row.state === 'refund_failed' ? [row.state_changed_at] : [])]
-    .map((t) => Date.parse(t)).reduce((a, b) => Math.max(a, b), -Infinity);
+  // A part that failed after this refund is listed by its own amount instead.
+  const lastFailure = Math.max(
+    lastWholeFailure(row, readFailures(row)),
+    row.state === 'refund_failed' ? Date.parse(row.state_changed_at) : -Infinity,
+  );
   if (Date.parse(at) <= lastFailure) {
     // The time is kept: the failure can turn out to be older than it looks.
     const failed = { state: 'refund_failed' as const, state_changed_at: new Date(lastFailure).toISOString(), refunded_at: at };
@@ -170,17 +173,27 @@ export async function reopenUnmatchedRefund(
   if (row === null) return null;
   if (row === 'failed') return updateFailed();
   const at = (failedAt ?? new Date()).getTime();
-  const failures = new Map(row.failed_refund_ids.map((id, i) =>
-    [id, Date.parse(row.failed_refund_at[i] ?? row.state_changed_at)] as const
-  ));
+  const failures = readFailures(row);
   const known = failures.get(refund.id ?? '');
-  if (known !== undefined && known <= at) {
+  if (known !== undefined && known.at <= at) {
     return Response.json({ ok: true, skipped: 'refund_failure_known' });
   }
-  if (refund.id !== null) failures.set(refund.id, at);
-  const last = Math.max(at, ...failures.values());
+  if (refund.id !== null) failures.set(refund.id, { at, cents: refund.amountCents ?? row.amount_cents ?? 0 });
+  const kept = {
+    failed_refund_ids: [...failures.keys()],
+    failed_refund_at: [...failures.values()].map((f) => new Date(f.at).toISOString()),
+    failed_refund_cents: [...failures.values()].map((f) => f.cents),
+  };
+  // payment_problems() lists a part from these. The rest of the payment is another
+  // question, and `state` still answers it.
+  if (refund.id !== null && !isWhole(row, refund.amountCents)) {
+    return await writeUnmatched(service, row, kept)
+      ? Response.json({ ok: true, unmatched_payment: 'part_refund_returned' })
+      : updateFailed();
+  }
+  const last = Math.max(at, lastWholeFailure(row, failures));
   const replaced = row.refunded_at !== null && last < Date.parse(row.refunded_at);
-  const inDebt = row.state === 'refund_due' && await coveredByDebt(service, row, refund, at);
+  const inDebt = row.state === 'refund_due' && await coveredByDebt(service, row, at);
   if (inDebt === 'failed') return updateFailed();
   const written = await writeUnmatched(service, row, {
     ...(inDebt
@@ -190,20 +203,35 @@ export async function reopenUnmatchedRefund(
       : row.state === 'refund_failed'
       ? { state: 'refunded', state_changed_at: row.refunded_at! }
       : {}),
-    // A part of a payment that otherwise stands: how much was not known until now.
-    ...(row.amount_cents === null && refund.amountCents !== null ? { amount_cents: refund.amountCents } : {}),
-    failed_refund_ids: [...failures.keys()],
-    failed_refund_at: [...failures.values()].map((t) => new Date(t).toISOString()),
+    ...kept,
   });
   if (!written) return updateFailed();
   if (inDebt) return Response.json({ ok: true, skipped: 'refund_due' });
   return Response.json(replaced ? { ok: true, skipped: 'refund_replaced' } : { ok: true, unmatched_payment: 'refund_failed' });
 }
 
+interface Failure {
+  at: number;
+  cents: number;
+}
+
+const readFailures = (row: UnmatchedRow): Map<string, Failure> =>
+  new Map(row.failed_refund_ids.map((id, i) => [id, {
+    at: Date.parse(row.failed_refund_at[i] ?? row.state_changed_at),
+    cents: row.failed_refund_cents[i] ?? row.amount_cents ?? 0,
+  }]));
+
+/// An amount nobody knows counts as all of it, which a person then checks.
+const isWhole = (row: UnmatchedRow, cents: number | null) =>
+  cents === null || row.amount_cents === null || cents >= row.amount_cents;
+
+const lastWholeFailure = (row: UnmatchedRow, failures: Map<string, Failure>) =>
+  Math.max(-Infinity, ...[...failures.values()].filter((f) => isWhole(row, f.cents)).map((f) => f.at));
+
 /// Whether a payment still owed in full covers this failure, which must then not
-/// hide the debt behind something settled earlier: one from before the debt, or of
-/// a part of it. After a person has settled the debt only a later failure is new.
-async function coveredByDebt(service: DbClient, row: UnmatchedRow, refund: Refund, at: number): Promise<boolean | 'failed'> {
+/// hide the debt behind something settled earlier: one from before the debt. After a
+/// person has settled the debt only a later failure is new.
+async function coveredByDebt(service: DbClient, row: UnmatchedRow, at: number): Promise<boolean | 'failed'> {
   const { data, error } = await service
     .from('payment_problem_settlements')
     .select('settled_at')
@@ -215,8 +243,7 @@ async function coveredByDebt(service: DbClient, row: UnmatchedRow, refund: Refun
   }
   const settled = (data ?? []).map((s) => Date.parse(s.settled_at));
   if (settled.length > 0) return at <= Math.max(...settled);
-  const part = refund.amountCents !== null && row.amount_cents !== null && refund.amountCents < row.amount_cents;
-  return part || at < Date.parse(row.state_changed_at);
+  return at < Date.parse(row.state_changed_at);
 }
 
 type UnmatchedState = 'refund_due' | 'needs_person' | 'refunded' | 'refund_failed';
@@ -228,6 +255,7 @@ interface UnmatchedRow {
   refunded_at: string | null;
   failed_refund_ids: string[];
   failed_refund_at: string[];
+  failed_refund_cents: number[];
   amount_cents: number | null;
 }
 
@@ -236,7 +264,7 @@ const updateFailed = () => Response.json({ ok: false, error: 'unmatched_update_f
 async function readUnmatched(service: DbClient, paymentIntent: string): Promise<UnmatchedRow | null | 'failed'> {
   const { data, error } = await service
     .from('unmatched_payments')
-    .select('id, state, state_changed_at, refunded_at, failed_refund_ids, failed_refund_at, amount_cents')
+    .select('id, state, state_changed_at, refunded_at, failed_refund_ids, failed_refund_at, failed_refund_cents, amount_cents')
     .eq('stripe_payment_intent_id', paymentIntent)
     .maybeSingle();
   if (error) {
@@ -247,20 +275,29 @@ async function readUnmatched(service: DbClient, paymentIntent: string): Promise<
 }
 
 /// False when the write failed or the row moved since it was read: the retry
-/// reads it again.
+/// reads it again. Two failures delivered at once change neither `state` nor its
+/// time, so the lists have to be the ones read too.
 async function writeUnmatched(
   service: DbClient,
   read: UnmatchedRow,
   set: Partial<UnmatchedRow> & { state?: UnmatchedState },
 ): Promise<boolean> {
-  const { data, error } = await service
+  const write = service
     .from('unmatched_payments')
     .update(set)
     .eq('id', read.id)
     .eq('state', read.state)
     .eq('state_changed_at', read.state_changed_at)
+    .filter('failed_refund_ids', 'eq', arrayLiteral(read.failed_refund_ids))
+    .filter('failed_refund_at', 'eq', arrayLiteral(read.failed_refund_at));
+  const { data, error } = await (read.refunded_at === null
+    ? write.is('refunded_at', null)
+    : write.eq('refunded_at', read.refunded_at))
     .select('id')
     .maybeSingle();
   if (error || !data) console.error('unmatched payment update failed (code):', error?.code ?? 'moved');
   return !error && data !== null;
 }
+
+/// PostgREST reads an array in a filter as Postgres writes one.
+const arrayLiteral = (values: string[]) => `{${values.map((v) => JSON.stringify(v)).join(',')}}`;

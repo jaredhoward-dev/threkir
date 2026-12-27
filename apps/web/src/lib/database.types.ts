@@ -7595,6 +7595,7 @@ export type Database = {
           created_at: string
           currency: string | null
           failed_refund_at: string[]
+          failed_refund_cents: number[]
           failed_refund_ids: string[]
           id: string
           reason: string
@@ -7609,6 +7610,7 @@ export type Database = {
           created_at?: string
           currency?: string | null
           failed_refund_at?: string[]
+          failed_refund_cents?: number[]
           failed_refund_ids?: string[]
           id?: string
           reason: string
@@ -7623,6 +7625,7 @@ export type Database = {
           created_at?: string
           currency?: string | null
           failed_refund_at?: string[]
+          failed_refund_cents?: number[]
           failed_refund_ids?: string[]
           id?: string
           reason?: string

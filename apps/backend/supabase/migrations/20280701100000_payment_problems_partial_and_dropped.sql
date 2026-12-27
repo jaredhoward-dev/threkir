@@ -6,15 +6,18 @@
 --      or donation. It is listed as `part_refund_returned` with the amount
 --      that came back. Not as `refund_returned`: settling that one says the buyer
 --      has all of it, and a later cancel then refunds nothing. The erasure
---      leaves a row in unmatched_payments. A partial refund still on its way then
---      leaves a `refunded` row, so a bounce after it has something to reopen.
+--      leaves a row in unmatched_payments with what each failed refund was worth,
+--      and a partial refund still on its way leaves one too, so the part is listed
+--      whenever it fails. A part is settled on its own: a person who settles the
+--      dropped date of the same order has said nothing about it.
 --   2. A payment for a date its event dropped. The webhook seats the buyer
 --      (§ 3386) and nobody was told. event_orders.date_dropped_at says so, and it
 --      is listed as `date_dropped`. Nothing refunds it by itself: that is the
 --      host's decision, or the owner's.
 --   3. A payment that is back already, listed because Stripe sent a later event
 --      about a failed refund before the first one. unmatched_payments now keeps
---      when each refund failed (failed_refund_at), as payment_refunds does.
+--      when each refund failed (failed_refund_at) and its amount
+--      (failed_refund_cents), as payment_refunds does.
 --
 -- date_dropped_at is stored and not worked out when the list is read, because a
 -- class held last month can also be on no date of a series that was edited since.
@@ -22,7 +25,7 @@
 -- trigger on events that keeps it is in the next file.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
--- An ADD COLUMN on event_orders and one on unmatched_payments with a constant
+-- An ADD COLUMN on event_orders and two on unmatched_payments with a constant
 -- default, and a trigger on event_orders: catalogue only. The rest is function DDL;
 -- no signature changes.
 
@@ -116,12 +119,58 @@ $$;
 -- ─────────────── 2. the list ───────────────
 
 alter table public.unmatched_payments
-  add column failed_refund_at timestamptz[] not null default '{}';
+  add column failed_refund_at timestamptz[] not null default '{}',
+  add column failed_refund_cents integer[] not null default '{}';
 
 comment on column public.unmatched_payments.failed_refund_at is
   'When Stripe says each refund in failed_refund_ids failed, in the same order: '
   'the earliest time any of its events gave, since they come in any order '
   '(decisions § 3431).';
+comment on column public.unmatched_payments.failed_refund_cents is
+  'What each refund in failed_refund_ids was worth, in the same order. One of less '
+  'than the payment leaves `state` alone and is listed by itself (decisions § 3431).';
+
+-- When a person last dealt with refunds the bank sent back. Settling anything else
+-- about a payment, such as its dropped date, says nothing about them.
+create function private.returned_refunds_settled_at(p_id uuid)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(max(s.settled_at), '-infinity')
+    from public.payment_problem_settlements s
+   where s.problem_id = p_id
+     and s.reason in ('part_refund_returned', 'refund_returned', 'refund_stuck')
+$$;
+
+revoke execute on function private.returned_refunds_settled_at(uuid) from public, anon, authenticated, service_role;
+
+-- The parts of a payment with no order that the bank sent back, that no later full
+-- refund covers and nobody has settled. While all of it is owed they are in that.
+create function private.unmatched_returned_parts(p_id uuid)
+returns table (cents integer, since timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select sum(f.cents)::integer, max(f.at)
+    from public.unmatched_payments u
+   cross join lateral unnest(u.failed_refund_at, u.failed_refund_cents) as f(at, cents)
+   where u.id = p_id
+     and f.cents < u.amount_cents
+     and f.at >= coalesce(u.refunded_at, '-infinity')
+     and f.at > private.returned_refunds_settled_at(u.id)
+     and (u.state in ('needs_person', 'refunded')
+          or exists (
+            select 1 from public.payment_problem_settlements s
+             where s.problem_id = u.id and s.reason in ('refund_stuck', 'refund_returned')))
+  having count(*) > 0
+$$;
+
+revoke execute on function private.unmatched_returned_parts(uuid) from public, anon, authenticated, service_role;
 
 -- What the bank sent back of an order or donation since a person last settled it.
 create function private.returned_refund_cents(p_id uuid)
@@ -135,12 +184,47 @@ as $$
     from public.payment_refunds r
    where (r.event_order_id = p_id or r.donation_id = p_id)
      and r.status in ('failed', 'canceled')
-     and coalesce(r.failed_at, r.updated_at) > coalesce((
-       select max(s.settled_at) from public.payment_problem_settlements s
-        where s.problem_id = p_id and s.reason <> 'no_outcome'), '-infinity')
+     and coalesce(r.failed_at, r.updated_at) > private.returned_refunds_settled_at(p_id)
 $$;
 
 revoke execute on function private.returned_refund_cents(uuid) from public, anon, authenticated, service_role;
+
+-- What is owed on a payment whose refund came back: what failed since its last full
+-- refund, or all of it when no refund of its own says.
+create function private.failed_refund_cents(p_id uuid, p_amount integer, p_refunded_at timestamptz)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(least(sum(r.amount_cents), p_amount), p_amount)::integer
+    from public.payment_refunds r
+   where (r.event_order_id = p_id or r.donation_id = p_id)
+     and r.status in ('failed', 'canceled')
+     and coalesce(r.failed_at, r.updated_at) >= coalesce(p_refunded_at, '-infinity')
+     and coalesce(r.failed_at, r.updated_at) > private.returned_refunds_settled_at(p_id)
+$$;
+
+revoke execute on function private.failed_refund_cents(uuid, integer, timestamptz) from public, anon, authenticated, service_role;
+
+-- Whether every refund that failed since the last full one was of a part. A payment
+-- refunded in two goes can have one of them sent back, and only that is owed.
+create function private.only_parts_returned(p_id uuid, p_amount integer, p_refunded_at timestamptz)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(bool_and(r.amount_cents < p_amount), false)
+    from public.payment_refunds r
+   where (r.event_order_id = p_id or r.donation_id = p_id)
+     and r.status in ('failed', 'canceled')
+     and coalesce(r.failed_at, r.updated_at) >= coalesce(p_refunded_at, '-infinity')
+$$;
+
+revoke execute on function private.only_parts_returned(uuid, integer, timestamptz) from public, anon, authenticated, service_role;
 
 -- Body from 20280629150000 plus the last three parts of `found`, and the name of
 -- a deleted order that needs a person.
@@ -173,15 +257,22 @@ as $$
      where u.state in ('needs_person', 'refund_failed')
         or (u.state = 'refund_due' and u.created_at < now() - interval '3 days')
     union all
+    select u.id, 'part_refund_returned', u.stripe_payment_intent_id, null,
+           least(p.cents, u.amount_cents), u.currency, p.since
+      from public.unmatched_payments u
+     cross join lateral private.unmatched_returned_parts(u.id) p
+    union all
     select o.id,
            case
+             when o.status = 'refund_failed' and private.only_parts_returned(o.id, o.amount_cents, o.refunded_at) then 'part_refund_returned'
              when o.status = 'refund_failed' then 'refund_returned'
              when o.status = 'pending' then 'no_outcome'
              when o.refund_owed_at is not null or x.event_id is not null then 'refund_stuck'
              else 'paid_without_seat'
            end,
            o.stripe_payment_intent_id, o.stripe_checkout_session_id,
-           o.amount_cents, o.currency,
+           case o.status when 'refund_failed' then private.failed_refund_cents(o.id, o.amount_cents, o.refunded_at) else o.amount_cents end,
+           o.currency,
            case o.status
              when 'pending' then o.created_at
              when 'refund_failed' then coalesce(private.last_refund_failure(o.id), o.refunded_at, o.created_at)
@@ -207,9 +298,14 @@ as $$
                where a.order_id = o.id and a.status <> 'waitlisted'))
     union all
     select d.id,
-           case d.status when 'pending' then 'no_outcome' else 'refund_returned' end,
+           case
+             when d.status = 'pending' then 'no_outcome'
+             when private.only_parts_returned(d.id, d.amount_cents, d.refunded_at) then 'part_refund_returned'
+             else 'refund_returned'
+           end,
            d.stripe_payment_intent_id, d.stripe_checkout_session_id,
-           d.amount_cents, d.currency,
+           case d.status when 'refund_failed' then private.failed_refund_cents(d.id, d.amount_cents, d.refunded_at) else d.amount_cents end,
+           d.currency,
            case d.status when 'pending' then d.created_at else coalesce(private.last_refund_failure(d.id), d.refunded_at, d.created_at) end
       from public.donations d
      where d.status = 'refund_failed'
@@ -273,12 +369,15 @@ as $$
    where not exists (
      select 1 from public.payment_problem_settlements s
       where s.problem_id = f.id
-        -- Whoever settles has looked at Stripe, so every failure before then is
-        -- settled, whatever the entry was called and whenever we heard of it. A
-        -- bank can send back a later refund too, and that one is not.
+        -- Whoever returns the money has looked at Stripe, so every failure before
+        -- then is settled, whenever we heard of it. A bank can send back a later
+        -- refund too, and that one is not. A part, a dropped date and a missing seat
+        -- are each settled by themselves.
         and case
-              when f.reason in ('refund_returned', 'part_refund_returned')
-                then s.reason <> 'no_outcome' and s.settled_at >= f.since
+              when f.reason = 'refund_returned'
+                then s.reason in ('refund_returned', 'refund_stuck', 'origin_unknown') and s.settled_at >= f.since
+              when f.reason = 'part_refund_returned'
+                then s.reason in ('part_refund_returned', 'refund_returned', 'refund_stuck') and s.settled_at >= f.since
               -- A date can come back and be dropped again.
               when f.reason = 'date_dropped' then s.reason = f.reason and s.settled_at >= f.since
               else s.reason = f.reason end)
@@ -288,8 +387,8 @@ $$;
 comment on function public.payment_problems() is
   'Every payment a person has to look at, oldest first (decisions § 3422, § 3431): '
   'origin_unknown, refund_stuck, refund_returned, part_refund_returned, '
-  'paid_without_seat, no_outcome, date_dropped. One payment can be listed for two reasons. What to do for each is '
-  'in club_events.md § Payments that need a person. Service-role only.';
+  'paid_without_seat, no_outcome, date_dropped. One payment can be listed for two '
+  'reasons, each settled by itself. What to do for each is in club_events.md § Payments that need a person. Service-role only.';
 
 -- ─────────────── 3. what a deleted order leaves ───────────────
 
@@ -306,15 +405,19 @@ declare
   v_buyer_stays boolean;
   v_owed_before boolean;
   v_state text;
-  v_cents integer := old.amount_cents;
   v_refunded_at timestamptz := old.refunded_at;
   v_since timestamptz;
-  v_part boolean := old.status = 'partially_refunded';
+  v_standing boolean := false;
 begin
   if old.stripe_payment_intent_id is null then
     return old;
   end if;
-  if old.status in ('refunded', 'refund_failed') then
+  if old.status = 'refund_failed'
+     and private.only_parts_returned(old.id, old.amount_cents, old.refunded_at) then
+    -- Only a part of it came back, which the row then lists by itself.
+    v_standing := true;
+    v_state := 'refunded';
+  elsif old.status in ('refunded', 'refund_failed') then
     v_state := old.status;
   elsif old.status in ('paid', 'partially_refunded') and exists (
     -- The failure was delivered before the refund it belongs to.
@@ -328,11 +431,7 @@ begin
       or exists (
         select 1 from public.event_exceptions x
          where x.event_id = old.event_id and x.instance_start = old.instance_start);
-    if private.returned_refund_cents(old.id) > 0 and exists (
-      select 1 from public.payment_problem_settlements s
-       where s.problem_id = old.id and s.reason in ('refund_stuck', 'refund_returned')) then
-      null;  -- A person returned all of it, and only the part below is new.
-    elsif v_owed_before
+    if v_owed_before
        or (v_buyer_stays and old.instance_start > now())
        or (old.seated_at is null
            and not private.payment_settled_by_hand(old.id)
@@ -348,30 +447,26 @@ begin
       v_since := old.date_dropped_at;
     end if;
   end if;
-  -- The payment itself stands, and a part of it was refunded, or should have been.
-  if v_state is null and old.status in ('paid', 'partially_refunded') then
-    if private.returned_refund_cents(old.id) > 0 then
-      v_state := 'refund_failed';
-      v_cents := least(private.returned_refund_cents(old.id), old.amount_cents);
-    elsif v_part then
-      -- The bank can still send it back. How much went is not known here: only
-      -- some refunds have a row of their own (decisions § 823).
-      v_state := 'refunded';
-      v_cents := null;
-      v_refunded_at := greatest(old.refunded_at, (
-        select max(r.created_at) from public.payment_refunds r
-         where old.id in (r.event_order_id, r.donation_id)));
-    end if;
+  -- The payment itself stands, and a part of it was refunded. One the bank sent
+  -- back is listed from failed_refund_cents, and it can still send back the rest.
+  if v_state is null and old.status in ('paid', 'partially_refunded')
+     and (old.status = 'partially_refunded' or private.returned_refund_cents(old.id) > 0) then
+    v_standing := true;
+    v_state := 'refunded';
+    v_refunded_at := greatest(old.refunded_at, (
+      select max(greatest(r.created_at, r.failed_at)) from public.payment_refunds r
+       where old.id in (r.event_order_id, r.donation_id)));
   end if;
   if v_state is null
-     or (v_state = 'refunded' and v_refunded_at < now() - interval '180 days') then
+     or (v_state = 'refunded' and v_refunded_at < now() - interval '180 days'
+         and private.returned_refund_cents(old.id) = 0) then
     return old;
   end if;
 
   insert into public.unmatched_payments
-    (id, stripe_payment_intent_id, reason, state, record_id, amount_cents, currency, state_changed_at, refunded_at, failed_refund_ids, failed_refund_at)
+    (id, stripe_payment_intent_id, reason, state, record_id, amount_cents, currency, state_changed_at, refunded_at, failed_refund_ids, failed_refund_at, failed_refund_cents)
   values (old.id, old.stripe_payment_intent_id, 'record_deleted', v_state, old.id,
-          v_cents, old.currency,
+          old.amount_cents, old.currency,
           case v_state
             when 'refund_due' then now()
             when 'needs_person' then v_since
@@ -385,12 +480,17 @@ begin
           array(
             select r.stripe_refund_id from public.payment_refunds r
              where old.id in (r.event_order_id, r.donation_id) and r.status in ('failed', 'canceled')
-               and (v_state <> 'refunded' or v_part or coalesce(r.failed_at, r.updated_at) < old.refunded_at)
+               and (v_state <> 'refunded' or v_standing or coalesce(r.failed_at, r.updated_at) < old.refunded_at)
              order by r.stripe_refund_id),
           array(
             select coalesce(r.failed_at, r.updated_at) from public.payment_refunds r
              where old.id in (r.event_order_id, r.donation_id) and r.status in ('failed', 'canceled')
-               and (v_state <> 'refunded' or v_part or coalesce(r.failed_at, r.updated_at) < old.refunded_at)
+               and (v_state <> 'refunded' or v_standing or coalesce(r.failed_at, r.updated_at) < old.refunded_at)
+             order by r.stripe_refund_id),
+          array(
+            select r.amount_cents from public.payment_refunds r
+             where old.id in (r.event_order_id, r.donation_id) and r.status in ('failed', 'canceled')
+               and (v_state <> 'refunded' or v_standing or coalesce(r.failed_at, r.updated_at) < old.refunded_at)
              order by r.stripe_refund_id))
   on conflict (stripe_payment_intent_id) do nothing;
 
@@ -415,7 +515,12 @@ declare
   v_count integer;
 begin
   delete from public.unmatched_payments u
-   where (u.state = 'refunded' and u.state_changed_at < now() - interval '180 days')
+   where not exists (select 1 from private.unmatched_returned_parts(u.id))
+     and not exists (
+       select 1 from public.payment_problem_settlements s
+        where s.problem_id = u.id and s.reason = 'part_refund_returned'
+          and s.settled_at >= now() - interval '180 days')
+     and ((u.state = 'refunded' and u.state_changed_at < now() - interval '180 days')
       or (u.state <> 'refunded' and exists (
         -- Settled as payment_problems() reads it: this problem, and this bounce.
         select 1 from public.payment_problem_settlements s
@@ -423,8 +528,9 @@ begin
            and s.settled_at < now() - interval '180 days'
            and case u.state
                  when 'refund_failed' then s.settled_at >= u.state_changed_at
+                   and s.reason in ('refund_returned', 'refund_stuck', 'origin_unknown')
                  when 'needs_person' then s.reason in ('origin_unknown', 'date_dropped')
-                 else s.reason = 'refund_stuck' end));
+                 else s.reason = 'refund_stuck' end)));
   get diagnostics v_count = row_count;
   return v_count;
 end;
