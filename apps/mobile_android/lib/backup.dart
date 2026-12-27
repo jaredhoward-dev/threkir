@@ -278,7 +278,8 @@ class BackupService {
 
   static const _format = 'run-app-backup';
 
-  /// Set in the manifest of a backup that holds every gym workout there is.
+  /// Set in the manifest of a backup that holds every gym workout there was
+  /// on the day it was made. No restore acts on it (decisions § 3454).
   static const _gymCompleteKey = 'gym_history_complete';
 
   /// The manifest `format` of the GPX-only download the export worker builds:
@@ -859,7 +860,6 @@ class BackupService {
         gymStore: gymStore,
         foodStore: foodStore,
         generateNewIds: generateNewIds,
-        gymHistoryComplete: manifest[_gymCompleteKey] == true,
         onProgress: onProgress,
       );
       noteIncompleteArchive(manifest, offlineResult);
@@ -1367,17 +1367,14 @@ class BackupService {
   }
 
   /// The archive's gym workouts in the shape [LocalGymStore] keeps,
-  /// `{row, sets, …}`. The server's layout, which every writer uses now, has
-  /// the workouts and their sets in two files of plain rows; phone backups
-  /// made before that held the store's own records.
+  /// `{row, sets, …}`. Phone and web backups have the workouts and their sets
+  /// in two files of plain rows, the export worker's has each workout's sets
+  /// inside it, and older phone backups held the store's own records.
   @visibleForTesting
   static List<Map<String, dynamic>> archivedGymWorkouts(Archive archive) {
     final setsOf = <Object?, List<Map<String, dynamic>>>{};
     for (final set in _rowsOf(archive, 'gym_sets.json')) {
       (setsOf[set['workout_id']] ??= []).add(set);
-    }
-    for (final sets in setsOf.values) {
-      sets.sort((a, b) => _index(a).compareTo(_index(b)));
     }
     return [
       for (final entry in _rowsOf(archive, 'gym_workouts.json'))
@@ -1385,8 +1382,14 @@ class BackupService {
           entry
         else
           {
-            'row': entry,
-            'sets': setsOf[entry['id']] ?? const <Map<String, dynamic>>[],
+            'row': {...entry}..remove('sets'),
+            'sets': [
+              if (entry['sets'] case final List nested)
+                for (final s in nested.whereType<Map>())
+                  Map<String, dynamic>.from(s)
+              else
+                ...?setsOf[entry['id']],
+            ]..sort((a, b) => _index(a).compareTo(_index(b))),
             'last_modified_at': entry['last_modified_at'],
           },
     ];
@@ -1531,26 +1534,16 @@ class BackupService {
     LocalFoodStore? foodStore,
     RestoreResult result,
     bool generateNewIds,
-    bool gymHistoryComplete,
   ) async {
     if (gymStore != null) {
-      final archived = archivedGymWorkouts(archive);
-      final gym = _withUsableIds(
-          archived, RestoreWarningKind.gymUnusableId, result);
+      final gym = _withUsableIds(archivedGymWorkouts(archive),
+          RestoreWarningKind.gymUnusableId, result);
       if (gym.isNotEmpty) {
         try {
           result.gymWorkoutsImported += await gymStore.restoreFromBackup(
             gym,
             generateNewIds: generateNewIds,
           );
-          // New ids are for somebody else's archive, not this runner's history.
-          if (gymHistoryComplete &&
-              !generateNewIds &&
-              gym.length == archived.length) {
-            await gymStore.markRestoredHistoryComplete({
-              for (final w in gym) (w['row'] as Map)['id'] as String,
-            });
-          }
         } catch (e) {
           result.warn(RestoreWarning(RestoreWarningKind.gym, error: e));
         }
@@ -1589,7 +1582,6 @@ class BackupService {
     required LocalGymStore? gymStore,
     required LocalFoodStore? foodStore,
     required bool generateNewIds,
-    required bool gymHistoryComplete,
     required void Function(RestoreProgress)? onProgress,
   }) async {
     final result = RestoreResult();
@@ -1763,8 +1755,7 @@ class BackupService {
       }
     }
 
-    await _restoreGymFood(archive, gymStore, foodStore, result, generateNewIds,
-        gymHistoryComplete);
+    await _restoreGymFood(archive, gymStore, foodStore, result, generateNewIds);
 
     onProgress?.call(const RestoreProgress.done());
     return result;

@@ -1277,39 +1277,77 @@ void main() {
       expect((await restarted()).olderSetsMissing, isFalse);
     });
 
-    group('markRestoredHistoryComplete (decisions § 3438)', () {
+    group('after a restore made signed out (decisions § 3454)', () {
       Map<String, dynamic> archived(String id) => {
             'row': {'id': id, 'started_at': '2026-06-01T07:00:00Z'},
             'sets': const <Object>[],
           };
 
-      test('stands after the workouts are sent and the app restarts',
+      test('signed out, the restored workouts are all there is, restarts '
+          'included', () async {
+        await store.restoreFromBackup([archived('a'), archived('b')]);
+        await store.ensureOlderSets(null);
+        expect(store.olderSetsMissing, isFalse);
+        expect(store.olderSetsFailed, isFalse);
+        final reloaded = await restarted();
+        await reloaded.ensureOlderSets(null);
+        expect(reloaded.olderSetsMissing, isFalse);
+      });
+
+      test('signed in, the account may hold more before anything is sent',
+          () async {
+        await store.restoreFromBackup([archived('a')]);
+        final api = _OlderSetsApi(['newer'])..hold = Completer<void>();
+        final read = store.ensureOlderSets(api);
+        expect(store.olderSetsMissing, isTrue);
+        api.hold!.complete();
+        await read;
+        expect(store.olderSetsMissing, isFalse);
+        expect(store.olderSets.map((s) => s.workoutId), ['newer']);
+      });
+
+      test('once sent, it is not known to be everything until a refresh lands',
           () async {
         await store.restoreFromBackup([archived('a'), archived('b')]);
-        await store.markRestoredHistoryComplete({'a', 'b'});
         await store.syncWithServer(_FakeGymApi());
-        expect(store.rowsById.values.map((w) => w.syncState),
-            everyElement(GymSyncState.synced));
+        expect(store.olderSetsMissing, isTrue);
+        expect((await restarted()).olderSetsMissing, isTrue);
+
+        await expectLater(
+            store.refreshFromServer(() async => throw Exception('offline'),
+                fetchLimit: kGymFetchLimit),
+            throwsException);
+        expect(store.olderSetsMissing, isTrue);
+
+        await store.refreshFromServer(() async => _page(3),
+            fetchLimit: kGymFetchLimit);
+        expect(store.olderSetsMissing, isFalse);
         expect((await restarted()).olderSetsMissing, isFalse);
       });
 
-      test('is refused when a workout is missing, or one here was sent',
+      test('the read behind it reaches workouts newer than the backup',
           () async {
         await store.restoreFromBackup([archived('a')]);
-        await store.markRestoredHistoryComplete({'a', 'b'});
-        expect(mark().existsSync(), isFalse);
         await store.syncWithServer(_FakeGymApi());
-        await store.markRestoredHistoryComplete({'a'});
-        expect(mark().existsSync(), isFalse);
-        expect((await restarted()).olderSetsMissing, isTrue);
+        final api = _OlderSetsApi();
+        final before = DateTime.now();
+        await store.ensureOlderSets(api);
+        expect(api.upTo!.isBefore(before), isFalse);
       });
 
-      test('is refused once a sign-out has emptied the store', () async {
+      test('a sign-out forgets that anyone signed in', () async {
         await store.restoreFromBackup([archived('a')]);
-        final wipe = store.clear();
-        await store.markRestoredHistoryComplete({'a'});
-        await wipe;
-        expect(mark().existsSync(), isFalse);
+        store.noteSignIn(_OlderSetsApi());
+        expect(store.olderSetsMissing, isTrue);
+        await store.clear();
+        expect(store.olderSetsMissing, isFalse);
+        await store.restoreFromBackup([archived('b')]);
+        expect(store.olderSetsMissing, isFalse);
+
+        // A screen still open can ask while the session is on its way out.
+        store.noteSignIn(_OlderSetsApi());
+        await store.ensureOlderSets(null);
+        expect(store.olderSetsMissing, isFalse);
       });
     });
 
@@ -1695,11 +1733,11 @@ void main() {
         final reloaded = await restarted();
         expect(reloaded.olderSetsMissing, isTrue);
 
-        // With no bound to go by, the oldest workout held.
+        // With no bound to go by, everything up to now (decisions § 3454).
         final api = _OlderSetsApi();
+        final asked = DateTime.now();
         await (await restarted()).ensureOlderSets(api);
-        expect(api.upTo,
-            DateTime.utc(2026, 6, 1).subtract(const Duration(days: 2)));
+        expect(api.upTo!.isBefore(asked), isFalse);
 
         await reloaded.replaceFromServer(_page(3),
             fetchLimit: kGymFetchLimit);

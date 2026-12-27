@@ -15,6 +15,7 @@ import {
 	buildBackupManifest,
 	buildBackupSpecs,
 	connectedAppsSpec,
+	hasEverySet,
 	heldStravaActivitiesSpec,
 	isSafeStoragePath,
 	jobsSummarySpec,
@@ -26,6 +27,7 @@ import {
 	shapeExportRoute,
 	stripProfileId,
 } from './backup_spec.ts';
+import { EXPORT_PAGE_SIZE } from './paging.ts';
 
 const TEST_UID = '00000000-0000-0000-0000-000000000abc';
 
@@ -873,6 +875,21 @@ Deno.test('buildBackupManifest refuses to claim completeness for a short section
 	// The count is the database's total, so a consumer counting the rows
 	// in runs.json sees the shortfall instead of a matching lie.
 	assertEquals((manifest.counts as Record<string, number>).runs, 12000);
+});
+
+Deno.test('buildBackupManifest says the gym history is complete only when every workout and set was read', () => {
+	const mark = (gymSetsWhole: boolean, incomplete: string[]) =>
+		buildBackupManifest({ userId: TEST_UID, counts: {}, incomplete, gymSetsWhole }).gym_history_complete;
+	assertEquals(mark(true, []), true);
+	assertEquals(mark(true, ['food_log']), true);
+	assertEquals(mark(true, ['gym_workouts']), undefined);
+	assertEquals(mark(false, []), undefined);
+	assertEquals('gym_history_complete' in buildBackupManifest({ userId: TEST_UID, counts: {} }), false);
+
+	assertEquals(hasEverySet({ sets: [] }), true);
+	assertEquals(hasEverySet({ sets: Array(EXPORT_PAGE_SIZE - 1).fill({}) }), true);
+	assertEquals(hasEverySet({ sets: Array(EXPORT_PAGE_SIZE).fill({}) }), false);
+	assertEquals(hasEverySet({}), false);
 });
 
 Deno.test('every spec is read under a total order so offset paging cannot skip a row', () => {

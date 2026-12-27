@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/backup.dart';
+import '../lib/local_gym_store.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import 'supabase_test_init.dart';
@@ -127,6 +128,23 @@ void main() {
       routeStore: routeStore,
     );
   }
+
+  test('the sets the export worker nests in each workout are restored, in '
+      'order (decisions § 3454)', () async {
+    final bytes = File('../job_worker/internal/dataexport/testdata/'
+            'everything_export.zip')
+        .readAsBytesSync();
+    final gym = LocalGymStore();
+    await gym.init(
+        overrideDirectory: Directory('${tempDir.path}/gym')..createSync());
+    await zipFile.writeAsBytes(bytes);
+    final result = await BackupService(api: _OfflineApi())
+        .restore(zipFile: zipFile, gymStore: gym);
+    expect(result.gymWorkoutsImported, 1);
+    final workout = gym.workouts.single;
+    expect(workout.sets.map((s) => s['weight_kg']), [100, 105]);
+    expect(workout.row.containsKey('sets'), isFalse);
+  });
 
   group('manifest emitted by Go round-trips on Dart restore', () {
     test('valid manifest with all keys is accepted', () async {

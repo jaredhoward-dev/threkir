@@ -257,17 +257,28 @@ try by itself a week later (decisions § 3415).
 
 ## `gym_workouts.json`, `gym_sets.json`, `food_log.json`
 
-Plain rows of those three tables, `user_id` stripped, from every writer. The
+Plain rows of those three tables, without `user_id` in phone and web backups. The
 phone lays its unsent changes over the server's rows. Phone backups made before
 2026-12-17 wrapped each entry as the phone's own store does (`{row, sets,
 sync_state}`); both readers take either.
 
+The export worker and its Edge Function fallback write no `gym_sets.json`:
+each workout carries its own sets in `sets`. Both readers take that too.
+
 `"gym_history_complete": true` in the manifest says the archive holds every gym
-workout the account and the phone had. Only the phone's own backup writes it, and
-only when both files were read whole; no key means not known. A signed-out
-restore on the phone then marks its gym store as holding the whole history, once
-every workout is stored and as long as none held there had been sent
-(decisions § 3438). An online restore writes to the account, not the store.
+workout, with its sets, that its writer could see on the day it was made. Every
+backup writer adds it, and only when it is so (decisions § 3454): the phone and
+the web when both gym reads reached the end, the phone also having laid its
+unsent work over them, and the worker and the Edge Function when the workouts
+were read whole and no workout's sets fill the 1,000 rows one answer can carry.
+A missing key, or any value but `true`, means not known.
+
+No restore acts on it. A signed-out restore on the phone shows all-time records
+from what it restored, since there is no account to compare with. From the
+moment the runner is signed in, or a restored workout has been sent, the account
+may hold more than the archive did, so all-time records wait for a refresh or
+for the older workouts to be read. An online restore writes to the account, not
+the store.
 
 A food entry's catalogue product is `product_ref`. Files made before migration
 `20280304100000` hold it in `external_id`, and it moves across on restore, so a

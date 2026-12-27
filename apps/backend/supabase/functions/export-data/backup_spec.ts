@@ -3,6 +3,8 @@
 // up a Supabase stack or fetching a real download. The runtime fetch +
 // zip pipeline lives in index.ts.
 
+import { EXPORT_PAGE_SIZE } from './paging.ts';
+
 export interface BackupTableSpec {
 	entry: string;
 	table: string;
@@ -893,6 +895,8 @@ export function buildBackupManifest(input: {
 	counts: Record<string, number>;
 	incomplete?: string[];
 	exportedAt?: string;
+	/// Every workout read passed `hasEverySet`.
+	gymSetsWhole?: boolean;
 }): Record<string, unknown> {
 	const incomplete = [...(input.incomplete ?? [])].sort();
 	return {
@@ -904,5 +908,16 @@ export function buildBackupManifest(input: {
 		counts: input.counts,
 		complete: incomplete.length === 0,
 		incomplete,
+		// Said only when it is so; a reader takes its absence as not known
+		// (decisions § 3454).
+		...(input.gymSetsWhole && !incomplete.includes('gym_workouts')
+			? { gym_history_complete: true }
+			: {}),
 	};
+}
+
+/// Whether a workout row certainly carries all its sets. PostgREST clamps the
+/// rows nested in a row to `db-max-rows` as well, and does not say so.
+export function hasEverySet(workout: Record<string, unknown>): boolean {
+	return Array.isArray(workout.sets) && workout.sets.length < EXPORT_PAGE_SIZE;
 }

@@ -270,7 +270,7 @@ function joinGymSets(workouts: JsonObject[], sets: JsonObject[]): ArchivedGymWor
 		else byWorkout.set(set.workout_id, [set]);
 	}
 	return workouts.filter(isPlainObject).map((entry) => {
-		const row = storedRow(entry);
+		const { sets: _nested, ...row } = storedRow(entry);
 		const own = Array.isArray(entry.sets)
 			? (entry.sets as unknown[]).filter(isPlainObject).map((x) => x as JsonObject)
 			: (byWorkout.get(row.id) ?? []);

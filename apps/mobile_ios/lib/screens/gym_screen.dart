@@ -309,6 +309,7 @@ class _GymScreenState extends State<GymScreen>
 
   Future<void> _refresh({bool olderToo = false}) async {
     final api = widget.api;
+    widget.store.noteSignIn(api);
     if (api == null || api.userId == null) {
       if (mounted) setState(() => _isOnline = false);
       return;
