@@ -56,10 +56,10 @@ export function guideFilesByLocale(guidesDir: string): Map<string, Map<string, s
 }
 
 export function bodyLoadersModule(guidesDir: string): string {
-	const lines = [...guideFilesByLocale(guidesDir).keys()].map((locale) => {
-		const id = JSON.stringify(`${BODIES_ID}/${locale}`);
-		return `\t${JSON.stringify(locale)}: () => import(${id}).then((m) => m.default),`;
-	});
+	// Quoted as they are: `guideFilesByLocale` let through letters and hyphens only.
+	const lines = [...guideFilesByLocale(guidesDir).keys()].map(
+		(locale) => `\t"${locale}": () => import("${BODIES_ID}/${locale}").then((m) => m.default),`,
+	);
 	return `export default {\n${lines.join('\n')}\n};\n`;
 }
 
