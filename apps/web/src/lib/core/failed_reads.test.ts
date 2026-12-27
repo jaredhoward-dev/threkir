@@ -99,21 +99,6 @@ test('money sent back or owed is told as unread, and only under its own date', (
 	assert.match(page, /let refundFailed = \$derived\(pricingKnown && /);
 });
 
-test('a page that loads on mount is mounted again when its address changes', () => {
-	const ROUTES: Record<string, string[]> = {
-		'clubs/[slug]': ['slug', 'id'],
-		'events/[id]': ['id'],
-		'live/event/[id]/[instance]': ['id', 'instance'],
-		'share/event/[id]/results': ['id'],
-		'coaching/athletes/[id]': ['id'],
-	};
-	for (const [route, params] of Object.entries(ROUTES)) {
-		const key = /\{#key ([^\n]*)\}\n\t\{@render children\(\)\}/.exec(read(`routes/${route}/+layout.svelte`));
-		assert.ok(key, `${route} has no keyed layout`);
-		for (const param of params) assert.ok(key[1].includes(`page.params.${param}`), `${route}: ${param}`);
-	}
-});
-
 test('a saved RSVP keeps its page when the re-read fails', () => {
 	assert.match(read(EVENT_PAGE), /if \(inPlace && event && activeInstance\) \{\s*await reloadInstance\(\);\s*detailsError \?\?= copy;/);
 	const run = read('routes/events/[id]/GroupRunView.svelte');

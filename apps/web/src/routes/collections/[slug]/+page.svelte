@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -32,39 +32,47 @@
 	const progress = $derived(collectionProgress(units));
 	const showTicks = $derived(auth.loggedIn && !ticksFailed);
 
+	let loadSeq = 0;
 	async function load() {
+		const seq = ++loadSeq;
+		const slug = data.slug;
 		loading = true;
 		loadFailed = false;
 		ticksFailed = false;
 		try {
+			await auth.ready();
 			const [collections, rows, parks] = await Promise.all([
 				fetchParkCollections(),
-				fetchParkCollectionUnits(data.slug),
+				fetchParkCollectionUnits(slug),
 				fetchParks(),
 			]);
-			collection = collections.find((c) => c.slug === data.slug) ?? null;
+			if (seq !== loadSeq) return;
+			collection = collections.find((c) => c.slug === slug) ?? null;
 			if (!collection) return;
 			let ticks: Awaited<ReturnType<typeof fetchParkCollectionTicks>> = [];
 			if (auth.loggedIn) {
 				try {
 					ticks = await fetchParkCollectionTicks();
 				} catch (e) {
+					if (seq !== loadSeq) return;
 					console.error('park collection ticks read failed', e);
 					ticksFailed = true;
 				}
 			}
+			if (seq !== loadSeq) return;
 			units = checklistUnits(collection.id, rows, parks, ticks);
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			console.error('park collection read failed', e);
 			loadFailed = true;
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
-	onMount(async () => {
-		await auth.ready();
-		await load();
+	$effect(() => {
+		void data.slug;
+		untrack(() => void load());
 	});
 </script>
 

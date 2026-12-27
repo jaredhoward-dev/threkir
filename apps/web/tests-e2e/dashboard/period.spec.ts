@@ -30,6 +30,19 @@ test.describe('/dashboard/period/[type]/[date]', () => {
 		).toBeVisible({ timeout: 10_000 });
 	});
 
+	test('stepping to another week keeps focus on the button and changes the address', async ({ page }) => {
+		await page.goto('/dashboard/period/week/2026-04-01');
+		const heading = page.getByTestId('period-summary-heading');
+		await expect(heading).toBeVisible({ timeout: 15_000 });
+		const before = await heading.textContent();
+
+		const previous = page.getByRole('button', { name: 'Previous' });
+		await previous.click();
+		await expect(page).toHaveURL(/\/dashboard\/period\/week\/2026-03-23$/);
+		await expect(heading).not.toHaveText(before ?? '');
+		await expect(previous).toBeFocused();
+	});
+
 	test('month deep-link with type=month mounts the same surface', async ({
 		page
 	}) => {

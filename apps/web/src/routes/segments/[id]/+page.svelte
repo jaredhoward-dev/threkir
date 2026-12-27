@@ -1,6 +1,6 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
@@ -76,18 +76,22 @@
 			: null,
 	);
 
+	let boardSeq = 0;
 	// A null board is the loading state, so a rejected fetch that leaves it
 	// null reads as "still loading" forever. Both fetches on this page keep
 	// their own failed flag and a retry, mirroring SegmentsPanel.
 	async function refreshBoard(segmentId: string) {
+		const seq = ++boardSeq;
 		board = null;
 		boardFailed = false;
 		try {
-			board = await fetchGlobalSegmentLeaderboard(segmentId, {
+			const next = await fetchGlobalSegmentLeaderboard(segmentId, {
 				gender: genderFilter,
 				ageBand: ageFilter,
 			});
+			if (seq === boardSeq) board = next;
 		} catch (e) {
+			if (seq !== boardSeq) return;
 			console.error('fetchGlobalSegmentLeaderboard failed', e);
 			boardFailed = true;
 		}
@@ -103,27 +107,40 @@
 		if (segment) refreshBoard(segment.id);
 	});
 
+	let loadSeq = 0;
 	async function loadSegment() {
+		const seq = ++loadSeq;
+		const id = data.id;
 		loading = true;
 		loadFailed = false;
+		segment = null;
+		parkCourse = null;
+		showHeadToHead = false;
+		locateNote = null;
 		try {
-			segment = await fetchGlobalSegment(data.id);
-			if (segment) {
-				fetchParkCourseForSegment(segment.id)
-					.then((found) => (parkCourse = found))
+			await auth.ready();
+			const next = await fetchGlobalSegment(id);
+			if (seq !== loadSeq) return;
+			segment = next;
+			if (next) {
+				fetchParkCourseForSegment(next.id)
+					.then((found) => {
+						if (seq === loadSeq) parkCourse = found;
+					})
 					.catch((e) => console.warn('fetchParkCourseForSegment failed', e));
 			}
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			console.error('fetchGlobalSegment failed', e);
 			loadFailed = true;
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
-	onMount(async () => {
-		await auth.ready();
-		await loadSegment();
+	$effect(() => {
+		void data.id;
+		untrack(() => void loadSegment());
 	});
 
 	function fmtDist(metres: number): string {
