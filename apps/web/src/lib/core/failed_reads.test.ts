@@ -226,6 +226,17 @@ test('gear that could not be read is not "No shoes yet"', () => {
 	assert.equal(page.split('fetchMyGear()').length - 1, 1, 'every read goes through reloadGear');
 });
 
+test('a race page whose recent runs could not be read says the AI description lacks them', () => {
+	const page = read('routes/races/[id]/+page.svelte');
+	assert.match(page, /if \(race\?\.id === id && recentEffort === null\) effortFailed = true;/);
+	assert.match(page, /recentEffort = prediction\?\.anchor \?\? null;\s*effortFailed = false;/);
+	before(page, "m('races.tailorWithAi')", '{#if effortFailed && aiHref}');
+	assert.match(
+		page,
+		/\{#if effortFailed && aiHref\}[\s\S]{0,120}role="alert"[\s\S]{0,120}m\('races\.tailorRunsFailed'\)[\s\S]{0,200}loadRecentEffort\(race\.id\)/,
+	);
+});
+
 test('a run whose gear could not be read has no editor, since saving replaces the set', () => {
 	const chips = read('lib/components/RunGearChips.svelte');
 	before(chips, '{:else if failed}', 'onclick={openEditor}');

@@ -5279,6 +5279,7 @@ export const messages = {
 	"races.trainForThis": "S'entraîner pour cette épreuve",
 	"races.buildPlan": "Créer un plan pour cette épreuve",
 	"races.tailorWithAi": "L'adapter avec l'IA",
+	"races.tailorRunsFailed": "Impossible de charger vos courses récentes : « L'adapter avec l'IA » ne tient pas compte de votre effort récent.",
 	"racePlan.describeRace": "Épreuve : {name} le {date}.",
 	"racePlan.describeDistance": "Distance : {distance}.",
 	"racePlan.describeGoal": "Temps visé : {time}.",

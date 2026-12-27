@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 import { readCount, readMaybeRow, readRows } from '../fixtures/db-read';
+import { readsSettled } from '../fixtures/reads';
 
 /**
  * /settings/gear — current-gear (is_default) star toggle.
@@ -530,6 +531,57 @@ test.describe('/settings/gear — wear log', () => {
 				.toBe(0);
 		} finally {
 			await admin.from('gear').delete().eq('id', gear!.id); // cascades wear logs
+		}
+	});
+
+	test('an observation saved for one pair stays out of the next pair opened', async ({ page, mockRoute }) => {
+		const admin = getAdminClient();
+		const stamp = Date.now();
+		const names = [`E2E Wear First ${stamp}`, `E2E Wear Second ${stamp}`];
+		const { data: pairs, error } = await admin
+			.from('gear')
+			.insert(names.map((name) => ({ owner_id: USER_A.id, kind: 'shoe', name })))
+			.select('id');
+		if (error) throw error;
+
+		try {
+			let release!: () => void;
+			const held = new Promise<void>((resolve) => (release = resolve));
+			await mockRoute(
+				page,
+				(url) => url.pathname.endsWith('/rest/v1/gear_wear_logs'),
+				async (route) => {
+					if (route.request().method() === 'POST') await held;
+					await route.continue();
+				}
+			);
+
+			await page.goto('/settings/gear');
+			const openPair = (name: string) =>
+				page.locator('.gear-row', { hasText: name }).locator('.gear-main').click();
+			const dialog = page.locator('.modal');
+			const wearLog = dialog.getByTestId('wear-log');
+			const noteField = wearLog.getByRole('textbox', { name: 'Observation' });
+
+			await openPair(names[0]);
+			await noteField.fill('first pair heel');
+			await wearLog.getByRole('button', { name: 'Add observation' }).click();
+			await dialog.getByRole('button', { name: 'Cancel' }).click();
+			await openPair(names[1]);
+			await expect(wearLog).toContainText('No wear observations yet.');
+			await noteField.fill('typing for the second');
+
+			await expect(wearLog).toHaveAttribute('data-reads-out', '1');
+			release();
+			await readsSettled(wearLog);
+			await expect(wearLog.locator('.wear-item')).toHaveCount(0);
+			await expect(noteField).toHaveValue('typing for the second');
+
+			await dialog.getByRole('button', { name: 'Cancel' }).click();
+			await openPair(names[0]);
+			await expect(wearLog.locator('.wear-item', { hasText: 'first pair heel' })).toHaveCount(1);
+		} finally {
+			await admin.from('gear').delete().in('id', (pairs ?? []).map((g) => g.id));
 		}
 	});
 

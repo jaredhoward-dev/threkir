@@ -68,6 +68,7 @@
 	let ownPlans = $state<RacePlanOwnPlan[]>([]);
 	let plansRead = $state<'reading' | 'failed' | 'known'>('reading');
 	let recentEffort = $state<RacePlanEffort | null>(null);
+	let effortFailed = $state(false);
 	let courseRoute = $state<Route | null>(null);
 	let courseMarkers = $state<RouteMarker[]>([]);
 
@@ -198,7 +199,8 @@
 		plansRead = 'known';
 	}
 
-	// Auxiliary to the AI action: without it the description names no effort.
+	// Auxiliary to the AI action: a failure leaves the action working and says
+	// the description names no effort.
 	async function loadRecentEffort(id: string) {
 		try {
 			const now = Date.now();
@@ -214,9 +216,12 @@
 					ageDays: Math.max(0, (now - Date.parse(r.started_at)) / 86_400_000),
 				})),
 			);
-			if (race?.id === id) recentEffort = prediction?.anchor ?? null;
+			if (race?.id !== id) return;
+			recentEffort = prediction?.anchor ?? null;
+			effortFailed = false;
 		} catch (e) {
 			console.error('race page recent-effort read failed', e);
+			if (race?.id === id && recentEffort === null) effortFailed = true;
 		}
 	}
 
@@ -230,6 +235,7 @@
 		ownPlans = [];
 		plansRead = 'reading';
 		recentEffort = null;
+		effortFailed = false;
 		courseRoute = null;
 		courseMarkers = [];
 		void load();
@@ -481,6 +487,18 @@
 					type="button"
 					class="btn btn-outline"
 					onclick={handsFocus(() => race && loadPlans(race.id), ['[data-testid="race-detail-plans-error"] button', '[data-testid="race-detail-add-to-season"]', '[data-testid="race-detail-train"]'])}
+				>
+					{m('races.retry')}
+				</button>
+			</div>
+		{/if}
+		{#if effortFailed && aiHref}
+			<div class="state load-error" role="alert" data-testid="race-detail-effort-error">
+				<span>{m('races.tailorRunsFailed')}</span>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(() => race && loadRecentEffort(race.id), ['[data-testid="race-detail-effort-error"] button', '[data-testid="race-detail-tailor-ai"]'])}
 				>
 					{m('races.retry')}
 				</button>

@@ -5295,6 +5295,7 @@ export const en = {
 	"races.trainForThis": "Train for this race",
 	"races.buildPlan": "Build a plan for this race",
 	"races.tailorWithAi": "Tailor it with AI",
+	"races.tailorRunsFailed": "Couldn't load your recent runs, so Tailor it with AI leaves out your recent effort.",
 	"racePlan.describeRace": "Race: {name} on {date}.",
 	"racePlan.describeDistance": "Distance: {distance}.",
 	"racePlan.describeGoal": "Goal time: {time}.",

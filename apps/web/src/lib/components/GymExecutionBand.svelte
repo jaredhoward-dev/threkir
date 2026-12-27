@@ -12,6 +12,7 @@
 	} from '#lib/gym/gym_stopwatch.ts';
 	import { weightInputValue, parseWeight, weightUnitLabel } from '#lib/format/units.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { refuseHeldEnter } from '#lib/util/held_enter.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
 	import type { DemoLibrary } from '#lib/exercise_demos/match.ts';
@@ -42,9 +43,6 @@
 		if (e.timeStamp - lastPress < DOUBLE_TAP_MS) return;
 		lastPress = e.timeStamp;
 		act();
-	}
-	function refuseHeldEnter(e: KeyboardEvent) {
-		if (e.repeat && e.key === 'Enter') e.preventDefault();
 	}
 	const uid = $props.id();
 
@@ -319,6 +317,7 @@
 			type="button"
 			class="btn btn-secondary btn-sm"
 			onclick={onRewind}
+			onkeydown={refuseHeldEnter}
 			disabled={index === 0}
 			data-testid="gym-rewind"
 		>
