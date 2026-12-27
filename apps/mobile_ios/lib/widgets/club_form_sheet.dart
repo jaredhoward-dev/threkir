@@ -2,12 +2,15 @@ import 'package:api_client/api_client.dart' show safeErrorLabel;
 import 'package:core_models/core_models.dart'
     show ClubRow, StravaClubLinkError, StravaClubLinkFailure;
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart'
     show ChoiceChipOption, ChoiceChipRow, FieldColumn;
 
 import '../auth_error.dart';
+import '../club_place.dart';
 import '../club_slug.dart';
+import '../geocoding.dart' show PlaceLookup, lookupPlace;
 import '../l10n/gen/app_localizations.dart';
 import '../rate_limit_message.dart';
 import '../social_service.dart';
@@ -38,6 +41,7 @@ Future<String?> showClubFormSheet(
   String? initialLocation,
   int? stravaClubId,
   Future<void> Function(String clubId, int stravaClubId)? linkStravaClub,
+  @visibleForTesting Future<PlaceLookup> Function(String)? geocoder,
 }) {
   final formKey = GlobalKey<_ClubFormScreenState>();
   return showFullScreenForm<String>(
@@ -57,6 +61,7 @@ Future<String?> showClubFormSheet(
           initialLocation: initialLocation,
           stravaClubId: linkStravaClub == null ? null : stravaClubId,
           linkStravaClub: linkStravaClub,
+          geocoder: geocoder,
         ),
   );
 }
@@ -76,6 +81,9 @@ class _ClubFormScreen extends StatefulWidget {
   final String? initialLocation;
   final int? stravaClubId;
   final Future<void> Function(String clubId, int stravaClubId)? linkStravaClub;
+
+  /// Test seam; production geocodes through [lookupPlace].
+  final Future<PlaceLookup> Function(String)? geocoder;
   const _ClubFormScreen({
     super.key,
     required this.social,
@@ -84,6 +92,7 @@ class _ClubFormScreen extends StatefulWidget {
     this.initialLocation,
     this.stravaClubId,
     this.linkStravaClub,
+    this.geocoder,
   });
 
   @override
@@ -116,6 +125,11 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
   // save failure).
   String? _nameError;
   String? _error;
+
+  /// The location could not be looked up, so the organiser is asked whether to
+  /// try again or save the club off the map.
+  bool _placeOutage = false;
+  final _placeOutageKey = GlobalKey();
 
   bool get _isEdit => widget.existing != null;
 
@@ -159,7 +173,28 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<PlaceLookup> _lookUpPlace(String label) async {
+    try {
+      return await (widget.geocoder ??
+          (q) => lookupPlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(label);
+    } catch (e) {
+      debugPrint('club form: place lookup failed: ${safeErrorLabel(e)}');
+      return const PlaceLookup.unavailable();
+    }
+  }
+
+  void _askAboutPlace() {
+    setState(() {
+      _busy = false;
+      _placeOutage = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final notice = _placeOutageKey.currentContext;
+      if (notice != null) Scrollable.ensureVisible(notice);
+    });
+  }
+
+  Future<void> _submit({bool withoutPlace = false}) async {
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
     final name = _name.text.trim();
@@ -197,14 +232,33 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _placeOutage = false;
     });
     try {
+      final existing = widget.existing;
+      final savedLabel = existing?.locationLabel;
+      final answer = await clubPlaceFields(
+        typed: _location.text,
+        saved: savedLabel,
+        withoutPlace: withoutPlace,
+        lacksPoint: () async =>
+            existing != null &&
+            savedLabel != null &&
+            await widget.social.clubLacksPoint(existing.id, savedLabel),
+        lookup: _lookUpPlace,
+      );
+      if (!mounted) return;
+      if (answer is ClubPlaceUnavailable) {
+        _askAboutPlace();
+        return;
+      }
+      final place = answer is ClubPlaceSet ? answer.place : null;
       if (_isEdit) {
         await widget.social.updateClub(
           widget.existing!.id,
           name: name,
           description: _description.text,
-          locationLabel: _location.text,
+          place: place,
           isPublic: _isPublic,
           websiteUrl: _website.text,
           instagramUrl: _instagram.text,
@@ -221,9 +275,8 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
         description: _description.text.trim().isEmpty
             ? null
             : _description.text.trim(),
-        locationLabel: _location.text.trim().isEmpty
-            ? null
-            : _location.text.trim(),
+        locationLabel: place?.label,
+        locationPoint: place?.point,
         isPublic: _isPublic,
         joinPolicy: _joinPolicy,
         websiteUrl: _website.text,
@@ -346,6 +399,9 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                     labelText: l10n.clubFormLocationLabel,
                     hintText: l10n.clubFormLocationHint,
                   ),
+                  onChanged: (_) {
+                    if (_placeOutage) setState(() => _placeOutage = false);
+                  },
                 ),
                 _LinkField(controller: _website, label: l10n.clubEditorWebsite, hint: 'https://example.com'),
                 _LinkField(controller: _instagram, label: l10n.clubEditorInstagram, hint: 'https://instagram.com/yourclub'),
@@ -404,6 +460,45 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                         onSelected: (_) =>
                             setState(() => _joinPolicy = 'invite'),
                       ),
+                  ],
+                ),
+              ],
+              if (_placeOutage) ...[
+                const SizedBox(height: 12),
+                Column(
+                  key: _placeOutageKey,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _isEdit
+                            ? l10n.clubFormPlaceUnavailableEdit
+                            : l10n.clubFormPlaceUnavailable,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton(
+                          key: const ValueKey('club-place-retry'),
+                          onPressed: _submit,
+                          child: Text(l10n.placeSearchRetry),
+                        ),
+                        OutlinedButton(
+                          key: const ValueKey('club-place-skip'),
+                          onPressed: () => _submit(withoutPlace: true),
+                          child: Text(_isEdit
+                              ? l10n.clubFormSaveAnyway
+                              : l10n.clubFormCreateAnyway),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ],

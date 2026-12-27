@@ -13484,6 +13484,20 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Server ist gerade nicht erreichbar. Prüfe deine Verbindung oder melde dich an und versuche es erneut.';
 
   @override
+  String get clubFormPlaceUnavailable =>
+      'Der Ort konnte gerade nicht auf der Karte nachgeschlagen werden. Du kannst den Club trotzdem erstellen: Laufende finden ihn über den Namen oder den eingegebenen Ort, aber nicht bei der Suche nach einer Region.';
+
+  @override
+  String get clubFormPlaceUnavailableEdit =>
+      'Der Ort konnte gerade nicht auf der Karte nachgeschlagen werden. Du kannst den Club trotzdem speichern: Laufende finden ihn über den Namen oder den eingegebenen Ort, aber nicht bei der Suche nach einer Region.';
+
+  @override
+  String get clubFormCreateAnyway => 'Trotzdem erstellen';
+
+  @override
+  String get clubFormSaveAnyway => 'Trotzdem speichern';
+
+  @override
   String get reportReasonSpam => 'Spam';
 
   @override

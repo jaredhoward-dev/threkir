@@ -12500,6 +12500,20 @@ class AppLocalizationsJa extends AppLocalizations {
       '現在サーバーに接続できません。接続を確認するかサインインして、もう一度お試しください。';
 
   @override
+  String get clubFormPlaceUnavailable =>
+      '現在、場所を地図で照合できませんでした。このままクラブを作成することもできます。名前や入力した場所では見つけてもらえますが、地域での検索には表示されません。';
+
+  @override
+  String get clubFormPlaceUnavailableEdit =>
+      '現在、場所を地図で照合できませんでした。このままクラブを保存することもできます。名前や入力した場所では見つけてもらえますが、地域での検索には表示されません。';
+
+  @override
+  String get clubFormCreateAnyway => 'このまま作成';
+
+  @override
+  String get clubFormSaveAnyway => 'このまま保存';
+
+  @override
   String get reportReasonSpam => 'スパム';
 
   @override

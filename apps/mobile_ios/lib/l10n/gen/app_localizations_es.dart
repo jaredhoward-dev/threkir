@@ -13472,6 +13472,20 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se puede acceder al servidor ahora mismo. Comprueba tu conexión o inicia sesión e inténtalo de nuevo.';
 
   @override
+  String get clubFormPlaceUnavailable =>
+      'Ahora mismo no se pudo buscar la ubicación en el mapa. Puedes crear el club de todos modos: se encontrará por su nombre o por la ubicación que escribiste, pero no al buscar por zona.';
+
+  @override
+  String get clubFormPlaceUnavailableEdit =>
+      'Ahora mismo no se pudo buscar la ubicación en el mapa. Puedes guardar el club de todos modos: se encontrará por su nombre o por la ubicación que escribiste, pero no al buscar por zona.';
+
+  @override
+  String get clubFormCreateAnyway => 'Crear de todos modos';
+
+  @override
+  String get clubFormSaveAnyway => 'Guardar de todos modos';
+
+  @override
   String get reportReasonSpam => 'Spam';
 
   @override

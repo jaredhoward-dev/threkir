@@ -13490,6 +13490,20 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não é possível aceder ao servidor agora. Verifique a sua ligação ou entre na conta e tente novamente.';
 
   @override
+  String get clubFormPlaceUnavailable =>
+      'Não foi possível pesquisar o local no mapa neste momento. Pode criar o clube na mesma: será encontrado pelo nome ou pelo local que escreveu, mas não em pesquisas por região.';
+
+  @override
+  String get clubFormPlaceUnavailableEdit =>
+      'Não foi possível pesquisar o local no mapa neste momento. Pode guardar o clube na mesma: será encontrado pelo nome ou pelo local que escreveu, mas não em pesquisas por região.';
+
+  @override
+  String get clubFormCreateAnyway => 'Criar na mesma';
+
+  @override
+  String get clubFormSaveAnyway => 'Guardar na mesma';
+
+  @override
   String get reportReasonSpam => 'Spam';
 
   @override
@@ -42741,6 +42755,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get clubFormErrUnreachable =>
       'Não é possível acessar o servidor agora. Verifique sua conexão ou entre na conta e tente novamente.';
+
+  @override
+  String get clubFormPlaceUnavailable =>
+      'Não foi possível buscar o local no mapa agora. Você pode criar o clube mesmo assim: ele será encontrado pelo nome ou pelo local que você digitou, mas não em buscas por região.';
+
+  @override
+  String get clubFormPlaceUnavailableEdit =>
+      'Não foi possível buscar o local no mapa agora. Você pode salvar o clube mesmo assim: ele será encontrado pelo nome ou pelo local que você digitou, mas não em buscas por região.';
+
+  @override
+  String get clubFormCreateAnyway => 'Criar mesmo assim';
+
+  @override
+  String get clubFormSaveAnyway => 'Salvar mesmo assim';
 
   @override
   String get reportReasonSpam => 'Spam';
