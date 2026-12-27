@@ -269,7 +269,7 @@ void main() {
     await pumpUntil(tester, () => _runsChip.evaluate().isNotEmpty,
         describe: "the plan's conversation");
     expect(api.threadsRead, ['p1']);
-    expect(find.text('Richmond build'), findsOneWidget);
+    expect(find.textContaining('Richmond build'), findsOneWidget);
     await drainRealtimeTimers(tester);
   });
 

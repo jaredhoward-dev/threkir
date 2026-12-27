@@ -3220,7 +3220,8 @@ void main() {
 
     _tallTest('a date that could not be read goes back to the one on screen, '
         'and Retry opens it', (tester) async {
-      final start = DateTime.now().toUtc().add(const Duration(days: 2));
+      final now = DateTime.now();
+      final start = DateTime(now.year, now.month, now.day + 2, 12);
       final social = _EventSocial(club: _club('member'))
         ..startsAt = start
         ..recurrenceFreq = 'weekly';
@@ -3229,7 +3230,7 @@ void main() {
           tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).elementAt(i);
       expect(chip(0).selected, isTrue);
 
-      final second = start.add(const Duration(days: 7));
+      final second = DateTime(now.year, now.month, now.day + 9, 12);
       social.attendeesFailAt.add(second);
       await tester.tap(find.byType(ChoiceChip).at(1));
       await tester.pump();
