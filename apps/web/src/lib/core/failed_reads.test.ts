@@ -149,6 +149,13 @@ test('connect cards wait for a read that answered', () => {
 	assert.match(page, /\{#if accountsKnown && offersConnection/);
 });
 
+test('a new event says to set up payouts only once the payout account has been read (decisions § 3456)', () => {
+	const form = read('lib/components/EventEditor.svelte');
+	const at = ['{#if payoutFailed}', '{:else if !payoutRead}', '{:else if !chargesEnabled}'].map((b) => form.indexOf(b));
+	assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], String(at));
+	assert.match(form, /await fetchPayoutAccount\(\);\s*payoutFailed = false;\s*payoutRead = true;/);
+});
+
 test('the club page and the payouts page draw their failures', () => {
 	const club = read('routes/clubs/[slug]/+page.svelte');
 	for (const name of ['feedError', 'eventsError', 'membersError']) {

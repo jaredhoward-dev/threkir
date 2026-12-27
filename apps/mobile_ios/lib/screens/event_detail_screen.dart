@@ -161,6 +161,47 @@ SessionItemKind _sessionKindFromString(String raw) {
 
 typedef _RaceSessionRead = ({RaceSessionRow? row, bool failed});
 
+/// One read of the page for a date; [from] is the date on screen as it began.
+typedef _PageRead = ({
+  DateTime? from,
+  DateTime at,
+  DateTime now,
+  int raceSeq,
+  Duration? offset,
+  List<AttendeeView> attendees,
+  List<EventResultView> results,
+  _RaceSessionRead race,
+  ({double lat, double lng})? meetPoint,
+  Set<DateTime>? cancelled,
+});
+
+/// Part of the page's 15 seconds, so a session that is never created leaves
+/// time to read the rest.
+const _kEnsureRaceWait = Duration(seconds: 5);
+
+/// The server gave no answer in time, so the write may have landed
+/// (decisions § 3456).
+class _NoAnswer implements Exception {
+  const _NoAnswer();
+}
+
+/// Only for a write that is harmless to send twice: the wait ends, not the
+/// request. A call that moves money is not one (decisions § 3456).
+Future<T> _answered<T>(Future<T> write) => write.timeout(kBackendLoadTimeout,
+    onTimeout: () => throw const _NoAnswer());
+
+EventView _eventWith(EventView e, {required EventRow row, String? viewerRsvp}) =>
+    EventView(
+      row: row,
+      byday: e.byday,
+      attendeeCount: e.attendeeCount,
+      viewerRsvp: viewerRsvp,
+      nextInstanceStart: e.nextInstanceStart,
+      hasLiveOccurrence: e.hasLiveOccurrence,
+      cancellationsKnown: e.cancellationsKnown,
+      parkCourse: e.parkCourse,
+    );
+
 class EventDetailScreen extends StatefulWidget {
   final SocialService social;
   final String clubSlug;
@@ -186,6 +227,8 @@ enum _ContentRead { loading, loaded, missing, failed }
 class _EventDetailScreenState extends State<EventDetailScreen> {
   EventView? _event;
   ReturnedPayment? _returnedPayment;
+  String? _returnedPaymentFor;
+  bool _returnedPaymentFailed = false;
   ClubView? _club;
   List<AttendeeView> _attendees = const [];
   String? _markingAttendance;
@@ -194,6 +237,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// event, which RSVPs and races exactly as before courses existed.
   List<EventCourseView> _courses = const [];
   bool _coursesRead = false;
+  bool _coursesFailed = false;
   RaceSessionRow? _raceSession;
 
   /// The race of the date on screen could not be read, so the director is
@@ -221,6 +265,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// The same for what belongs to the event rather than to one date, which a
   /// picked date's own read does not bring.
   int _eventLandedSeq = 0;
+
+  /// What this page wrote and the server took, numbered with the reads. A
+  /// read that began before it does not undo it (decisions § 3456).
+  ({String uid, DateTime at, String? status, String? courseId, int seq})?
+      _myAnswer;
+  final _callOffs = <DateTime, ({bool off, int seq})>{};
+
+  /// Runs while the outcome of a write is on screen. A failed read waits in
+  /// [_heldFailure] until it ends.
+  Timer? _outcomeUp;
+  VoidCallback? _heldFailure;
 
   /// Race reads and writes are numbered together as they start, and a write once
   /// more as it lands. A read older than the last one drawn or written is not
@@ -314,6 +369,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   bool _loadingCourseRun = false;
   DateTime? _startedOccurrence;
   bool _goingStarted = false;
+  bool _goingStartedFailed = false;
   int _courseTimesSeq = 0;
 
   @override
@@ -863,13 +919,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       _loadError = null;
     });
     try {
-      final clubFut =
-          widget.social.fetchClubBySlug(widget.clubSlug);
-      final eventFut = widget.social.fetchEventById(widget.eventId);
-      final headResults = await Future.wait([clubFut, eventFut])
-          .timeout(kBackendLoadTimeout);
-      final club = headResults[0] as ClubView?;
-      final event = headResults[1] as EventView?;
+      final (club, event, read) =
+          await _readPage().timeout(kBackendLoadTimeout);
       if (!mounted) return;
       if (event == null) {
         setState(() => _loading = false);
@@ -886,68 +937,38 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         ));
         return;
       }
-      final from = _activeInstance;
-      final at =
-          from == null || _dateDropped ? event.nextInstanceStart : from;
-      final now = DateTime.now();
-      // Match web (persona #40): a full year of upcoming occurrences at the
-      // default cap, so a weekly series' weeks 7+ are reachable in the picker
-      // rather than truncated at 6. expandInstances still honours
-      // recurrence_until / recurrence_count.
-      // elapsed-time: a loose one-year expansion horizon, not a calendar date.
-      final horizon = now.add(const Duration(days: 365));
-      final instances = expandInstances(event.toRecurrence(), now, horizon);
-      // A scheduled or self-timed session is created lazily; the screen's
-      // first read creates it when it is due (ensure_race_session).
-      if (event.row.raceStartMode != 'host_go') {
-        final offset = await () async {
-          await widget.social.ensureRaceSession(event.row.id, at);
-          return widget.social.fetchServerClockOffset();
-        }()
-            .timeout(kBackendLoadTimeout, onTimeout: () => null);
-        if (offset != null) _serverOffset = offset;
-      }
-      final raceSeq = ++_raceSeq;
-      final bodyResults = await Future.wait([
-        widget.social.fetchAttendees(event.row.id, at),
-        widget.social.fetchEventResults(event.row.id, at),
-        _readRaceSession(event.row.id, at),
-        widget.social.fetchEventMeetPoint(event.row.id),
-        widget.social.fetchCancelledInstances(event.row.id),
-      ]).timeout(kBackendLoadTimeout);
-      if (!mounted || seq < _eventLandedSeq) return;
+      if (read == null || seq < _eventLandedSeq) return;
       _eventLandedSeq = seq;
+      if (read.offset case final offset?) _serverOffset = offset;
       var raceKept = false;
       setState(() {
         _event = event;
         _club = club;
         // Another date picked during these reads draws its own answers.
-        if (seq >= _landedSeq && _activeInstance == from) {
+        if (seq >= _landedSeq && _activeInstance == read.from) {
           _landedSeq = seq;
-          _activeInstance = at;
+          _activeInstance = read.at;
           _dateDropped = false;
-          _attendees = bodyResults[0] as List<AttendeeView>;
-          _results = bodyResults[1] as List<EventResultView>;
-          raceKept = _takeRaceSession(
-              bodyResults[2] as _RaceSessionRead, at, raceSeq);
-          _shownInstance = at;
+          _attendees = read.attendees;
+          _results = read.results;
+          raceKept = _takeRaceSession(read.race, read.at, read.raceSeq);
+          _shownInstance = read.at;
         }
-        _meetPoint = bodyResults[3] as ({double lat, double lng})?;
-        final cancelled = bodyResults[4] as Set<DateTime>?;
-        _cancelled = cancelled ?? const {};
+        _meetPoint = read.meetPoint;
+        final cancelled = read.cancelled;
+        _cancelled = {...?cancelled};
+        if (cancelled != null) {
+          _callOffs.removeWhere((_, call) => seq > call.seq);
+        }
+        _callOffs.forEach((at, call) {
+          call.off ? _cancelled.add(at) : _cancelled.remove(at);
+        });
         _cancellationsKnown = cancelled != null;
-        _instances = [
-          for (final d in instances)
-            if (!_cancelled.contains(d.toUtc())) d,
-        ];
-        _calendarSeries = calendarSeriesFor(
-          event.toRecurrence(),
-          cancelled: _cancelled,
-          now: now,
-        );
+        _drawDates(event, read.now);
+        _drawMyAnswer(seq);
         _loading = false;
       });
-      if (raceKept) _sayRaceKept();
+      if (raceKept) _sayRaceKept(read.raceSeq);
       unawaited(_maybeLoadSessionPlan(event));
       unawaited(_maybeLoadGymRoutine(event));
       unawaited(_loadFrozenCourses());
@@ -973,6 +994,176 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
   }
 
+  /// One time limit for all of it, so a page that cannot be read says so
+  /// within it.
+  Future<(ClubView?, EventView?, _PageRead?)> _readPage() async {
+    final social = widget.social;
+    final head = await Future.wait([
+      social.fetchClubBySlug(widget.clubSlug),
+      social.fetchEventById(widget.eventId),
+    ]);
+    final club = head[0] as ClubView?;
+    final event = head[1] as EventView?;
+    if (event == null || club?.row.kind == 'host') return (club, event, null);
+    final from = _activeInstance;
+    final at = from == null || _dateDropped ? event.nextInstanceStart : from;
+    final now = DateTime.now();
+    final id = event.row.id;
+    // A scheduled or self-timed session is created lazily; the screen's
+    // first read creates it when it is due (ensure_race_session).
+    Duration? offset;
+    if (event.row.raceStartMode != 'host_go') {
+      (_, offset) = await (
+        social
+            .ensureRaceSession(id, at)
+            .timeout(_kEnsureRaceWait, onTimeout: () => false),
+        social
+            .fetchServerClockOffset()
+            .timeout(_kEnsureRaceWait, onTimeout: () => null),
+      ).wait;
+    }
+    final raceSeq = ++_raceSeq;
+    final body = await Future.wait([
+      social.fetchAttendees(id, at),
+      social.fetchEventResults(id, at),
+      _readRaceSession(id, at),
+      social.fetchEventMeetPoint(id),
+      social.fetchCancelledInstances(id),
+    ]);
+    return (
+      club,
+      event,
+      (
+        from: from,
+        at: at,
+        now: now,
+        raceSeq: raceSeq,
+        offset: offset,
+        attendees: body[0] as List<AttendeeView>,
+        results: body[1] as List<EventResultView>,
+        race: body[2] as _RaceSessionRead,
+        meetPoint: body[3] as ({double lat, double lng})?,
+        cancelled: body[4] as Set<DateTime>?,
+      ),
+    );
+  }
+
+  /// The dates and the calendar series that follow from [_cancelled].
+  void _drawDates(EventView event, DateTime now) {
+    // Match web (persona #40): a full year of upcoming occurrences at the
+    // default cap, so a weekly series' weeks 7+ are reachable in the picker
+    // rather than truncated at 6. expandInstances still honours
+    // recurrence_until / recurrence_count.
+    // elapsed-time: a loose one-year expansion horizon, not a calendar date.
+    final horizon = now.add(const Duration(days: 365));
+    _instances = [
+      for (final d in expandInstances(event.toRecurrence(), now, horizon))
+        if (!_cancelled.contains(d.toUtc())) d,
+    ];
+    _calendarSeries = calendarSeriesFor(
+      event.toRecurrence(),
+      cancelled: _cancelled,
+      now: now,
+    );
+  }
+
+  /// The viewer's own answer over what a read begun before it brought.
+  void _drawMyAnswer(int readSeq) {
+    final a = _myAnswer;
+    final e = _event;
+    final uid = widget.social.currentUserId;
+    if (a == null || e == null || uid != a.uid || readSeq > a.seq) return;
+    if (a.at == e.nextInstanceStart) {
+      _event = _eventWith(e, row: e.row, viewerRsvp: a.status);
+    }
+    if (a.at != _shownInstance) return;
+    AttendeeView? mine;
+    for (final other in _attendees) {
+      if (other.userId == uid) mine = other;
+    }
+    final status = a.status;
+    final drawn = status == null
+        ? null
+        : AttendeeView(
+            userId: a.uid,
+            status: status,
+            displayName: mine?.displayName,
+            avatarUrl: mine?.avatarUrl,
+            attendance: mine?.attendance,
+            courseId: a.courseId ?? mine?.courseId,
+            offerExpiresAt:
+                mine?.status == status ? mine?.offerExpiresAt : null,
+          );
+    _attendees = [
+      for (final other in _attendees)
+        if (other.userId != uid) other else ?drawn,
+      if (mine == null) ?drawn,
+    ];
+  }
+
+  void _answerLanded(DateTime at, String? status, {String? courseId}) {
+    final uid = widget.social.currentUserId;
+    if (uid == null) return;
+    final seq = ++_readSeq;
+    _myAnswer = (
+      uid: uid,
+      at: at,
+      status: status,
+      courseId: courseId,
+      seq: seq,
+    );
+    if (mounted) setState(() => _drawMyAnswer(seq));
+  }
+
+  /// [dates] were called off, or put back, and the server said so.
+  void _callOffLanded(Iterable<DateTime> dates,
+      {required bool off, bool series = false}) {
+    final e = _event;
+    if (!mounted || e == null) return;
+    final now = DateTime.now();
+    final seq = ++_readSeq;
+    setState(() {
+      _cancelled = {..._cancelled};
+      for (final d in dates) {
+        final at = d.toUtc();
+        _callOffs[at] = (off: off, seq: seq);
+        off ? _cancelled.add(at) : _cancelled.remove(at);
+      }
+      final event = series
+          ? _eventWith(e,
+              row: e.row.copyWith(recurrenceUntil: now.toUtc()),
+              viewerRsvp: e.viewerRsvp)
+          : e;
+      _event = event;
+      _drawDates(event, now);
+    });
+  }
+
+  /// The outcome of a write. A read that fails while it is up waits for it,
+  /// so a refund left incomplete stays readable (decisions § 3456).
+  void _sayOutcome(
+    String message, {
+    Duration duration = const Duration(seconds: 3),
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    if (!mounted) return;
+    showTopBanner(context, message,
+        duration: duration, actionLabel: actionLabel, onAction: onAction);
+    _outcomeUp?.cancel();
+    _heldFailure = null;
+    _outcomeUp = Timer(duration + const Duration(milliseconds: 200), () {
+      final held = _heldFailure;
+      _heldFailure = null;
+      held?.call();
+    });
+  }
+
+  void _sayNoAnswer() => _sayOutcome(
+        AppLocalizations.of(context).eventWriteNoAnswer,
+        duration: const Duration(seconds: 6),
+      );
+
   String _loadErrorCopy(AppLocalizations l10n, _EventLoadError error) =>
       error == _EventLoadError.timeout
           ? l10n.eventTimeoutError
@@ -988,6 +1179,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         _loading = false;
         _loadError = error;
       });
+      return;
+    }
+    if (_outcomeUp?.isActive ?? false) {
+      _heldFailure = () => _loadFailed(seq, error);
       return;
     }
     if (ModalRoute.of(context)?.isCurrent == false) return;
@@ -1033,8 +1228,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     return false;
   }
 
-  void _sayRaceKept() {
-    if (!mounted || _club?.isRaceDirector != true) return;
+  void _sayRaceKept(int seq) {
+    if (!mounted || seq < _raceLandedSeq || _club?.isRaceDirector != true) {
+      return;
+    }
+    if (_outcomeUp?.isActive ?? false) {
+      _heldFailure = () => _sayRaceKept(seq);
+      return;
+    }
     if (ModalRoute.of(context)?.isCurrent == false) return;
     final l10n = AppLocalizations.of(context);
     showTopBanner(
@@ -1056,24 +1257,30 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (!mounted || _shownInstance != at) return;
     var kept = false;
     setState(() => kept = _takeRaceSession(read, at, raceSeq));
-    if (kept && !quiet) _sayRaceKept();
+    if (kept && !quiet) _sayRaceKept(raceSeq);
     unawaited(_loadFrozenCourses());
   }
 
   /// Off the main load's critical path: a slow or failed course read must
-  /// not hold up the page, and RSVP without a course still works — the
-  /// server names the missing pick if the event turns out to need one.
-  Future<void> _loadCourses(String eventId) async {
+  /// not hold up the page. False when they could not be read, which is not
+  /// the same as a race with none (decisions § 3456).
+  Future<bool> _loadCourses(String eventId) async {
     try {
-      final courses = await widget.social.fetchEventCourses(eventId);
+      final courses = await widget.social
+          .fetchEventCourses(eventId)
+          .timeout(kBackendLoadTimeout);
       if (mounted) {
         setState(() {
           _courses = courses;
           _coursesRead = true;
+          _coursesFailed = false;
         });
       }
+      return true;
     } catch (e) {
       debugPrint('EventDetailScreen._loadCourses: ${safeErrorLabel(e)}');
+      if (mounted) setState(() => _coursesFailed = !_coursesRead);
+      return false;
     }
   }
 
@@ -1209,10 +1416,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     try {
       await _sendRsvp(e, inst, 'going', courseId: picked);
       await _load();
+    } on _NoAnswer {
+      if (!mounted) return;
+      _sayNoAnswer();
+      await _load();
     } catch (err) {
       if (mounted) {
-        showTopBanner(
-            context, AppLocalizations.of(context).eventCourseChangeFailed);
+        _sayOutcome(AppLocalizations.of(context).eventCourseChangeFailed);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1256,6 +1466,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   void dispose() {
     _raceClock?.cancel();
     _debounce?.cancel();
+    _outcomeUp?.cancel();
     final channel = _channel;
     if (channel != null) {
       widget.social.unsubscribe(channel);
@@ -1270,6 +1481,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       _activeInstance = dt;
       _dateDropped = false;
       _returnedPayment = null;
+      _returnedPaymentFailed = false;
     });
     final e = _event;
     if (e == null) return;
@@ -1314,8 +1526,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       _results = results;
       raceKept = _takeRaceSession(race, dt, raceSeq);
       _shownInstance = dt;
+      _drawMyAnswer(seq);
     });
-    if (raceKept) _sayRaceKept();
+    if (raceKept) _sayRaceKept(raceSeq);
     unawaited(_loadFrozenCourses());
     unawaited(_loadCourseTimes());
     unawaited(_loadReturnedPayment());
@@ -1359,30 +1572,40 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
   }
 
-  /// Whether the runner is going to the occurrence that has already started
-  /// (issue #1627), for Run this course. An auxiliary read: a failure leaves
-  /// the button off.
+  /// Why the viewer's payment came back. A failed re-read keeps a note that is
+  /// already up, for the same person.
   Future<void> _loadReturnedPayment() async {
     final e = _event;
     final at = _activeInstance;
     if (e == null || at == null) return;
+    final uid = widget.social.currentUserId;
     ReturnedPayment? returned;
+    var failed = false;
     try {
       returned = await widget.social
           .fetchMyReturnedPayment(e.row.id, at)
           .timeout(kBackendLoadTimeout);
     } catch (err) {
       debugPrint('EventDetailScreen returned payment read failed: $err');
+      failed = true;
     }
     if (!mounted || _activeInstance != at) return;
-    setState(() => _returnedPayment = returned);
+    setState(() {
+      if (!failed || uid != _returnedPaymentFor) _returnedPayment = returned;
+      _returnedPaymentFor = uid;
+      _returnedPaymentFailed = failed && uid != null;
+    });
   }
 
+  /// Whether the runner is going to the occurrence that has already started
+  /// (issue #1627), for Run this course. A failure says so where the button
+  /// would be, and keeps an answer already read for the same occurrence.
   Future<void> _loadGoingStarted(EventView e) async {
     if (e.parkCourse == null) return;
     final started =
         eventCourseStartedOccurrence(e.toRecurrence(), DateTime.now());
     var going = false;
+    var failed = false;
     if (started != null) {
       try {
         going = await widget.social
@@ -1390,12 +1613,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             .timeout(kBackendLoadTimeout);
       } catch (err) {
         debugPrint('event course run: going read failed: $err');
+        failed = true;
       }
     }
     if (!mounted) return;
     setState(() {
+      _goingStarted =
+          failed ? _goingStarted && _startedOccurrence == started : going;
       _startedOccurrence = started;
-      _goingStarted = going;
+      _goingStartedFailed = failed;
     });
   }
 
@@ -1428,24 +1654,27 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (!mounted || e == null || _submittingResult) return;
     setState(() => _submittingResult = true);
     try {
-      await widget.social.submitEventResult(
+      await _answered(widget.social.submitEventResult(
         eventId: e.row.id,
         instance: inst,
         durationS: picked.durationS,
         distanceM: picked.distanceM,
         runId: picked.runId,
         finisherStatus: picked.finisherStatus,
-      );
+      ));
       if (mounted) {
-        showTopBanner(context, AppLocalizations.of(context).eventResultSubmitted);
+        _sayOutcome(AppLocalizations.of(context).eventResultSubmitted);
       }
+      await _load();
+    } on _NoAnswer {
+      if (!mounted) return;
+      _sayNoAnswer();
       await _load();
     } catch (err) {
       debugPrint('event submit failed: $err');
       if (mounted) {
         final l10n = AppLocalizations.of(context);
-        showTopBanner(
-          context,
+        _sayOutcome(
           l10n.eventSubmitFailed(friendlyError(l10n, err)),
           duration: const Duration(seconds: 6),
           actionLabel: l10n.errorStateRetry,
@@ -1463,13 +1692,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (e == null || inst == null || !_dateRead || _submittingResult) return;
     setState(() => _submittingResult = true);
     try {
-      await widget.social.removeEventResult(e.row.id, inst);
+      await _answered(widget.social.removeEventResult(e.row.id, inst));
+      await _load();
+    } on _NoAnswer {
+      if (!mounted) return;
+      _sayNoAnswer();
       await _load();
     } catch (err) {
       debugPrint('event remove result failed: $err');
       if (mounted) {
-        showTopBanner(
-            context, AppLocalizations.of(context).eventRemoveResultFailed(friendlyError(AppLocalizations.of(context), err)));
+        final l10n = AppLocalizations.of(context);
+        _sayOutcome(l10n.eventRemoveResultFailed(friendlyError(l10n, err)));
       }
     } finally {
       if (mounted) setState(() => _submittingResult = false);
@@ -1512,14 +1745,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _resultAction(Future<void> Function() write) async {
     setState(() => _resultActionBusy = true);
     try {
-      await write();
+      await _answered(write());
+      await _load();
+    } on _NoAnswer {
+      if (!mounted) return;
+      _sayNoAnswer();
       await _load();
     } catch (err) {
       debugPrint('event result action failed: ${safeErrorLabel(err)}');
       if (mounted) {
         final l10n = AppLocalizations.of(context);
-        showTopBanner(
-            context, l10n.eventResultActionFailed(friendlyError(l10n, err)));
+        _sayOutcome(l10n.eventResultActionFailed(friendlyError(l10n, err)));
       }
     } finally {
       if (mounted) setState(() => _resultActionBusy = false);
@@ -1539,7 +1775,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     _raceLandedSeq = ++_raceSeq;
     try {
       final social = widget.social;
-      final row = await (switch (action) {
+      final row = await _answered(switch (action) {
         _RaceAction.arm => social.armRace(
             eventId: e.row.id,
             instance: inst,
@@ -1559,23 +1795,31 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             instance: inst,
             status: 'cancelled',
           ),
-      })
-          .timeout(kBackendLoadTimeout);
+      });
       if (mounted) {
         _takeRaceWrite(row, inst);
         unawaited(_loadFrozenCourses());
       }
     } catch (err) {
       debugPrint('event race control failed: $err');
-      if (mounted) {
-        showTopBanner(
-            context, AppLocalizations.of(context).eventRaceControlFailed(friendlyError(AppLocalizations.of(context), err)));
-        // It may have landed, or been refused for a race that has moved on.
-        unawaited(_retryRaceSession(quiet: true));
-      }
+      _raceWriteFailed(err);
     } finally {
       if (mounted) setState(() => _raceBusy = false);
     }
+  }
+
+  /// It may have landed, or been refused for a race that has moved on, so the
+  /// race is read again either way.
+  void _raceWriteFailed(Object err) {
+    if (!mounted) return;
+    if (err is _NoAnswer) {
+      _sayNoAnswer();
+      unawaited(_retryRaceSession());
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    _sayOutcome(l10n.eventRaceControlFailed(friendlyError(l10n, err)));
+    unawaited(_retryRaceSession(quiet: true));
   }
 
   void _takeRaceWrite(RaceSessionRow row, DateTime inst) {
@@ -1628,7 +1872,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       existing: e.row,
     );
     if (saved == null || !mounted) return;
-    showTopBanner(context, AppLocalizations.of(context).eventEditUpdated);
+    _sayOutcome(AppLocalizations.of(context).eventEditUpdated);
     await _load();
   }
 
@@ -1648,15 +1892,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 .timeout(kBackendLoadTimeout));
     if (!calledOff) {
       try {
-        await widget.social
-            .rsvpEvent(e.row.id, status, inst, courseId: courseId);
+        final stored = await _answered(widget.social
+            .rsvpEvent(e.row.id, status, inst, courseId: courseId));
+        _answerLanded(inst, stored ?? status, courseId: courseId);
       } catch (err) {
         if (isDateGoneRefusal(err)) {
           // Dropped, so the caller's reload lands on the event's next date.
           _dateDropped = true;
           if (mounted) {
-            showTopBanner(
-              context,
+            _sayOutcome(
               AppLocalizations.of(context).eventOccurrenceMoved,
               duration: const Duration(seconds: 6),
             );
@@ -1668,18 +1912,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       }
     }
     if (calledOff && mounted) {
-      showTopBanner(
-        context,
+      _sayOutcome(
         AppLocalizations.of(context).eventOccurrenceCancelled,
         duration: const Duration(seconds: 6),
       );
     }
   }
 
-  Future<void> _rsvp(String status) async {
+  /// [again] is what a failed press meant, for its Retry: the page may show
+  /// another date or answer by then.
+  Future<void> _rsvp(String status, {({DateTime at, bool clear})? again}) async {
     final e = _event;
-    final inst = _activeInstance;
-    if (e == null || inst == null || _busy) return;
+    final inst = again?.at ?? _activeInstance;
+    if (!mounted || e == null || inst == null || _busy) return;
     if (!await ensureSignedIn(context,
         viewerId: widget.social.currentUserId, onSignedIn: _load)) {
       return;
@@ -1687,10 +1932,30 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (!mounted) return;
     // If user taps the same status they already have for the NEXT instance,
     // clear it. Otherwise (or for non-next instances) write the RSVP.
-    final isSameNext = inst == e.nextInstanceStart && e.viewerRsvp == status;
+    final isSameNext = again?.clear ??
+        (inst == e.nextInstanceStart && e.viewerRsvp == status);
     // Going to a race means going on a course: with several, the runner
     // picks one here, so the start line knows which finish to watch for.
     String? courseId;
+    if (status == 'going' &&
+        !isSameNext &&
+        !_coursesRead &&
+        isAthleticEventCategory(e.row.category)) {
+      setState(() => _busy = true);
+      final read = await _loadCourses(e.row.id);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (!read) {
+        final l10n = AppLocalizations.of(context);
+        _sayOutcome(
+          l10n.eventRsvpFailed(l10n.eventCoursesLoadFailed),
+          duration: const Duration(seconds: 6),
+          actionLabel: l10n.errorStateRetry,
+          onAction: () => _rsvp(status, again: (at: inst, clear: false)),
+        );
+        return;
+      }
+    }
     if (status == 'going' && !isSameNext && _courses.isNotEmpty) {
       if (_courses.length == 1) {
         courseId = _courses.single.id;
@@ -1702,10 +1967,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     setState(() => _busy = true);
     try {
       if (isSameNext) {
-        await widget.social.clearRsvp(e.row.id, inst);
+        await _answered(widget.social.clearRsvp(e.row.id, inst));
+        _answerLanded(inst, null);
       } else {
         await _sendRsvp(e, inst, status, courseId: courseId);
       }
+    } on _NoAnswer {
+      if (!mounted) return;
+      _sayNoAnswer();
+      // Held until the check answers, so a second press cannot take back an
+      // answer that landed.
+      await _load();
+      if (mounted) setState(() => _busy = false);
+      return;
     } catch (err) {
       // RSVP is the primary action, so its failure says why (offline, signed
       // out, refused) and offers Retry only where a retry can succeed — not a
@@ -1718,12 +1992,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           AuthErrorKind.offline || AuthErrorKind.generic => true,
           _ => false,
         };
-        showTopBanner(
-          context,
+        _sayOutcome(
           l10n.eventRsvpFailed(friendlyError(l10n, err)),
           duration: const Duration(seconds: 6),
           actionLabel: retryable ? l10n.errorStateRetry : null,
-          onAction: retryable ? () => _rsvp(status) : null,
+          onAction: retryable
+              ? () => _rsvp(status, again: (at: inst, clear: isSameNext))
+              : null,
         );
       }
       return;
@@ -1753,7 +2028,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     try {
       // Scope the mark to the occurrence in view — a recurring event keeps a
       // distinct attendee row per instance_start.
-      await widget.social.markAttendance(e.row.id, userId, inst, next);
+      await _answered(
+          widget.social.markAttendance(e.row.id, userId, inst, next));
       if (mounted && inst == _shownInstance) {
         setState(() {
           _attendees = [
@@ -1771,9 +2047,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ];
         });
       }
+    } on _NoAnswer {
+      if (!mounted) return;
+      _sayNoAnswer();
+      await _load();
     } catch (_) {
       if (mounted) {
-        showTopBanner(context, AppLocalizations.of(context).eventAttendanceFailed);
+        _sayOutcome(AppLocalizations.of(context).eventAttendanceFailed);
       }
     } finally {
       if (mounted) setState(() => _markingAttendance = null);
@@ -1992,6 +2272,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             if (_returnedPayment case final returned?) ...[
               _returnedPaymentNote(theme, l10n, returned),
               const SizedBox(height: 12),
+            ] else if (_returnedPaymentFailed) ...[
+              AppErrorState.inline(
+                key: const Key('returned-payment-error'),
+                message: l10n.eventPaymentCheckFailed,
+                onRetry: _loadReturnedPayment,
+              ),
+              const SizedBox(height: 12),
             ],
             if (_activeInstance != null &&
                 _cancelled.contains(_activeInstance!.toUtc()))
@@ -2024,6 +2311,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             if (athletic && _courses.isNotEmpty) ...[
               const SizedBox(height: 16),
               _buildCourses(theme),
+            ] else if (athletic && _coursesFailed) ...[
+              const SizedBox(height: 16),
+              AppErrorState.inline(
+                key: const Key('event-courses-error'),
+                message: l10n.eventCoursesLoadFailed,
+                onRetry: () => _loadCourses(e.row.id),
+              ),
             ],
             ..._buildWaitlistOffer(theme, e),
             ..._buildCalendarActions(theme, e),
@@ -2056,6 +2350,18 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         api: _api ??= ApiClient(), runId: runId),
                   ),
                 ),
+              ),
+            ],
+            if (athletic &&
+                _goingStartedFailed &&
+                e.parkCourse != null &&
+                eventCourseClosure(e.parkCourse!) == null &&
+                !_courseRunOffered(e)) ...[
+              const SizedBox(height: 8),
+              AppErrorState.inline(
+                key: const Key('going-started-error'),
+                message: l10n.eventGoingCheckFailed,
+                onRetry: () => _loadGoingStarted(e),
               ),
             ],
             if (athletic &&
@@ -2515,10 +2821,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           .cancelEventOccurrence(e.row.id, active, reason: reason);
       if (!mounted) return;
       _reportCancel(refunds, series: false);
+      _callOffLanded([active], off: true);
+      await _load();
+    } on TimeoutException {
+      if (!mounted) return;
+      _sayNoAnswer();
       await _load();
     } catch (err) {
       debugPrint('EventDetailScreen cancel failed: $err');
-      if (mounted) showTopBanner(context, _cancelErrorMessage(err));
+      if (mounted) _sayOutcome(_cancelErrorMessage(err));
     } finally {
       if (mounted) setState(() => _cancelBusy = false);
     }
@@ -2538,11 +2849,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           await widget.social.cancelEventSeries(e.row.id, reason: reason);
       if (!mounted) return;
       _reportCancel(refunds, series: true);
+      _callOffLanded(_instances, off: true, series: true);
       _dateDropped = true;
       await _load();
     } catch (err) {
       debugPrint('EventDetailScreen series cancel failed: $err');
-      if (mounted) showTopBanner(context, _cancelErrorMessage(err));
+      if (mounted) _sayOutcome(_cancelErrorMessage(err));
     } finally {
       if (mounted) setState(() => _cancelBusy = false);
     }
@@ -2551,13 +2863,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _reinstate(EventView e, DateTime active) async {
     setState(() => _cancelBusy = true);
     try {
-      await widget.social.reinstateEventOccurrence(e.row.id, active);
+      await _answered(
+          widget.social.reinstateEventOccurrence(e.row.id, active));
       if (!mounted) return;
+      _callOffLanded([active], off: false);
+      await _load();
+    } on _NoAnswer {
+      if (!mounted) return;
+      _sayNoAnswer();
       await _load();
     } catch (err) {
       debugPrint('EventDetailScreen reinstate failed: $err');
       if (mounted) {
-        showTopBanner(context, AppLocalizations.of(context).eventReinstateFailed);
+        _sayOutcome(AppLocalizations.of(context).eventReinstateFailed);
       }
     } finally {
       if (mounted) setState(() => _cancelBusy = false);
@@ -2568,14 +2886,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   void _reportCancel(OccurrenceRefundSummary? refunds, {required bool series}) {
     final l10n = AppLocalizations.of(context);
     if (refunds != null && !refunds.complete) {
-      showTopBanner(context, l10n.eventCancelRefundsIncomplete(refunds.failed));
+      _sayOutcome(l10n.eventCancelRefundsIncomplete(refunds.failed),
+          duration: const Duration(seconds: 6));
       return;
     }
     if (refunds != null && refunds.refunded > 0) {
-      showTopBanner(context, l10n.eventCancelRefundsStarted(refunds.refunded));
+      _sayOutcome(l10n.eventCancelRefundsStarted(refunds.refunded));
       return;
     }
-    showTopBanner(context,
+    _sayOutcome(
         series ? l10n.eventSeriesCancelledToast : l10n.eventCancelledToast);
   }
 
@@ -3051,16 +3370,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     setState(() => _raceBusy = true);
     _raceLandedSeq = ++_raceSeq;
     try {
-      final row = await write().timeout(kBackendLoadTimeout);
+      final row = await _answered(write());
       _takeRaceWrite(row, inst);
     } catch (err) {
       debugPrint('event race control failed: ${safeErrorLabel(err)}');
-      if (mounted) {
-        final l10n = AppLocalizations.of(context);
-        showTopBanner(context,
-            l10n.eventRaceControlFailed(friendlyError(l10n, err)));
-        unawaited(_retryRaceSession(quiet: true));
-      }
+      _raceWriteFailed(err);
     } finally {
       if (mounted) setState(() => _raceBusy = false);
     }

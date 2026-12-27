@@ -191,6 +191,7 @@
 	// but not surfaced here.
 	let chargesEnabled = $state(false);
 	let payoutFailed = $state(false);
+	let payoutRead = $state(false);
 	let charge = $state(false);
 	let priceMajor = $state<number | null>(null);
 	let currency = $state('usd');
@@ -344,6 +345,7 @@
 		try {
 			const acct = await fetchPayoutAccount();
 			payoutFailed = false;
+			payoutRead = true;
 			chargesEnabled = acct?.charges_enabled ?? false;
 			if (acct?.default_currency) {
 				const seeded = acct.default_currency;
@@ -1273,6 +1275,8 @@
 				{m('payouts.accountLoadFailed')}
 				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadPayoutAccount, ['[data-testid="charge-payout-error"] button', '[data-testid="charge-toggle"]:not(:disabled)', '[data-testid="charge-needs-payout"] a'])}>{m('payouts.earningsRetry')}</button>
 			</p>
+		{:else if !payoutRead}
+			<p class="charge-explainer" data-testid="charge-payout-loading">{m('profile.loadingShort')}</p>
 		{:else if !chargesEnabled}
 			<p class="charge-explainer" data-testid="charge-needs-payout">
 				{m('eventEditor.chargeNeedsPayout')}

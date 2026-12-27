@@ -10921,6 +10921,18 @@ abstract class AppLocalizations {
   /// **'No-show'**
   String get eventAttendanceNoShow;
 
+  /// Club event page (decisions § 3456): banner when a write (RSVP, attendance, a result, race control, calling a date off) got no answer within the time limit and the page reads the event again to find out
+  ///
+  /// In en, this message translates to:
+  /// **'No answer in time. This may have gone through, so the page is checking.'**
+  String get eventWriteNoAnswer;
+
+  /// Club event page (decisions § 3456): in place of the returned-payment note when it could not be read; Retry follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether a payment of yours was returned.'**
+  String get eventPaymentCheckFailed;
+
   /// Error banner when marking attendance fails
   ///
   /// In en, this message translates to:
@@ -31966,6 +31978,12 @@ abstract class AppLocalizations {
   /// **'Courses'**
   String get eventCoursesTitle;
 
+  /// Club event page (decisions § 3456): in place of the course list when it could not be read, with Retry; also the reason inside eventRsvpFailed when I'm in was not sent because of it
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this event\'s courses.'**
+  String get eventCoursesLoadFailed;
+
   /// Title of the course picker shown when RSVPing to a race with more than one course, and the button that opens it
   ///
   /// In en, this message translates to:
@@ -42789,6 +42807,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the course times.'**
   String get eventCourseTimesFailed;
+
+  /// Club event page (decisions § 3456): beside the park course, in place of Run this course, when the runner's own answer for the occurrence that has started could not be read; Retry follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether you\'re going to this run.'**
+  String get eventGoingCheckFailed;
 
   /// "Runs a park course" picker (issue #1627): the field label. Web key eventCourse.picker.label.
   ///

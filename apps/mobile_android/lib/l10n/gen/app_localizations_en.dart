@@ -7216,6 +7216,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventAttendanceNoShow => 'No-show';
 
   @override
+  String get eventWriteNoAnswer =>
+      'No answer in time. This may have gone through, so the page is checking.';
+
+  @override
+  String get eventPaymentCheckFailed =>
+      'Couldn\'t check whether a payment of yours was returned.';
+
+  @override
   String get eventAttendanceFailed =>
       'Could not update attendance. Please try again.';
 
@@ -20655,6 +20663,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventCoursesTitle => 'Courses';
 
   @override
+  String get eventCoursesLoadFailed => 'Couldn\'t load this event\'s courses.';
+
+  @override
   String get eventCoursePickTitle => 'Pick your course';
 
   @override
@@ -27675,6 +27686,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventCourseTimesFailed => 'Couldn\'t load the course times.';
+
+  @override
+  String get eventGoingCheckFailed =>
+      'Couldn\'t check whether you\'re going to this run.';
 
   @override
   String get eventCoursePickerLabel => 'Runs a park course';

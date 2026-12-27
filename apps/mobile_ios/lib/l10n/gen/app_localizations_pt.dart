@@ -7298,6 +7298,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get eventAttendanceNoShow => 'Ausente';
 
   @override
+  String get eventWriteNoAnswer =>
+      'Não houve resposta a tempo. A operação pode ter sido concluída, por isso a página está a verificar.';
+
+  @override
+  String get eventPaymentCheckFailed =>
+      'Não foi possível verificar se lhe foi devolvido algum pagamento.';
+
+  @override
   String get eventAttendanceFailed =>
       'Não foi possível atualizar a presença. Tente novamente.';
 
@@ -20889,6 +20897,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get eventCoursesTitle => 'Percursos';
 
   @override
+  String get eventCoursesLoadFailed =>
+      'Não foi possível carregar os percursos deste evento.';
+
+  @override
   String get eventCoursePickTitle => 'Escolha o seu percurso';
 
   @override
@@ -28013,6 +28025,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get eventCourseTimesFailed =>
       'Não foi possível carregar os tempos do percurso.';
+
+  @override
+  String get eventGoingCheckFailed =>
+      'Não foi possível verificar se vai a esta corrida.';
 
   @override
   String get eventCoursePickerLabel => 'Corre-se num percurso de parque';
@@ -36575,6 +36591,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventAttendanceNoShow => 'Ausente';
+
+  @override
+  String get eventWriteNoAnswer =>
+      'Não houve resposta a tempo. A operação pode ter sido concluída, por isso a página está verificando.';
+
+  @override
+  String get eventPaymentCheckFailed =>
+      'Não foi possível verificar se algum pagamento seu foi devolvido.';
 
   @override
   String get eventAttendanceFailed =>
@@ -50155,6 +50179,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get eventCoursesTitle => 'Percursos';
 
   @override
+  String get eventCoursesLoadFailed =>
+      'Não foi possível carregar os percursos deste evento.';
+
+  @override
   String get eventCoursePickTitle => 'Escolha seu percurso';
 
   @override
@@ -57277,6 +57305,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get eventCourseTimesFailed =>
       'Não foi possível carregar os tempos do percurso.';
+
+  @override
+  String get eventGoingCheckFailed =>
+      'Não foi possível verificar se você vai a esta corrida.';
 
   @override
   String get eventCoursePickerLabel => 'Acontece em um percurso de parque';
