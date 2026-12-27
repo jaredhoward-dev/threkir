@@ -7267,6 +7267,7 @@ export const messages = {
 	"clubEvent.occurrenceRefundsOwed": "{n, plural, one {# angemeldete Person hat} other {# angemeldete Personen haben}} noch keine Erstattung erhalten.",
 	"clubEvent.occurrenceRefundsInFlight": "{n, plural, one {# Erstattung läuft} other {# Erstattungen laufen}}.",
 	"clubEvent.occurrenceRefundsReturned": "{n, plural, one {# Erstattung wurde von der Bank zurückgeschickt und muss} other {# Erstattungen wurden von der Bank zurückgeschickt und müssen}} noch auf anderem Weg ausgezahlt werden.",
+	"clubEvent.occurrenceRefundsDropped": "{n, plural, one {# angemeldete Person hat} other {# angemeldete Personen haben}} für diesen Termin bezahlt, der nicht mehr im Plan steht, und keine Erstattung erhalten. Setze den Termin wieder an oder kontaktiere uns wegen der Erstattung.",
 	"clubEvent.occurrenceRefundsDone": "{n, plural, one {# Erstattung ist} other {# Erstattungen sind}} abgeschlossen.",
 	"clubEvent.occurrenceRefundsAuto": "Wir versuchen es jede Stunde erneut.",
 	"clubEvent.occurrenceRefundsRetry": "Jetzt erstatten",

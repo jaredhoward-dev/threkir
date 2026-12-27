@@ -5765,7 +5765,7 @@ export async function fetchOccurrenceRefunds(
 	const walk = await walkKeyset([ORDER_ID], (after, limit) => {
 		let q = supabase
 			.from('event_orders')
-			.select('id, instance_start, status, refund_owed_at, refund_initiated_at')
+			.select('id, instance_start, status, refund_owed_at, refund_initiated_at, date_dropped_at')
 			.eq('event_id', eventId)
 			.in('status', ['pending', 'paid', 'partially_refunded', 'refund_failed', 'refunded']);
 		if (after) q = q.or(after);

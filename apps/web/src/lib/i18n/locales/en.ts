@@ -7286,6 +7286,7 @@ export const en = {
 	"clubEvent.occurrenceRefundsOwed": "{n, plural, one {# registrant hasn't} other {# registrants haven't}} been refunded yet.",
 	"clubEvent.occurrenceRefundsInFlight": "{n, plural, one {# refund is} other {# refunds are}} in progress.",
 	"clubEvent.occurrenceRefundsReturned": "{n, plural, one {# refund was} other {# refunds were}} sent back by the bank and still need to be returned another way.",
+	"clubEvent.occurrenceRefundsDropped": "{n, plural, one {# registrant} other {# registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or contact us to refund them.",
 	"clubEvent.occurrenceRefundsDone": "{n, plural, one {# refund is} other {# refunds are}} done.",
 	"clubEvent.occurrenceRefundsAuto": "We try again every hour.",
 	"clubEvent.occurrenceRefundsRetry": "Refund now",

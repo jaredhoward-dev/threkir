@@ -9,7 +9,8 @@ import {
 	occurrenceRefunds,
 	buyersOrder,
 	parseOccurrenceRefundSummary,
-	type OccurrenceRefundState
+	type OccurrenceRefundState,
+	type RefundableOrder
 } from './paid_registration';
 import type { OrderStatus } from '../types';
 
@@ -146,10 +147,11 @@ const order = (status: OrderStatus, owed = false, sent = false) => ({
 	refund_owed_at: owed ? AT : null,
 	refund_initiated_at: sent ? AT : null
 });
+const dropped = (o: ReturnType<typeof order>) => ({ ...o, date_dropped_at: AT });
 
 test('occurrenceRefundState: every status lands in one bucket or none', () => {
 	type Bucket = keyof OccurrenceRefundState | null;
-	const cases: Array<[ReturnType<typeof order>, Bucket, Bucket]> = [
+	const cases: Array<[RefundableOrder, Bucket, Bucket]> = [
 		// order, on a cancelled date, on one that is on
 		[order('pending'), 'owed', null],
 		[order('paid'), 'owed', null],
@@ -160,12 +162,17 @@ test('occurrenceRefundState: every status lands in one bucket or none', () => {
 		[order('refund_failed', true, true), 'returned', 'returned'],
 		[order('refunded', true, true), 'done', 'done'],
 		[order('refunded'), 'done', 'done'],
+		[dropped(order('paid')), 'owed', 'dropped'],
+		[dropped(order('partially_refunded')), 'owed', 'dropped'],
+		[dropped(order('paid', true)), 'owed', 'owed'],
+		[dropped(order('paid', true, true)), 'inFlight', 'inFlight'],
+		[dropped(order('refunded')), 'done', 'done'],
 		[order('canceled'), null, null],
 		[order('failed'), null, null]
 	];
 	for (const [o, cancelled, on] of cases) {
 		for (const [isCancelled, bucket] of [[true, cancelled], [false, on]] as const) {
-			const expected: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, done: 0 };
+			const expected: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, done: 0 };
 			if (bucket) expected[bucket] = 1;
 			assert.deepEqual(occurrenceRefundState([o], isCancelled), expected, JSON.stringify([o, isCancelled]));
 		}
@@ -174,6 +181,7 @@ test('occurrenceRefundState: every status lands in one bucket or none', () => {
 		owed: 2,
 		inFlight: 0,
 		returned: 0,
+		dropped: 0,
 		done: 1
 	});
 });
@@ -195,15 +203,17 @@ test('occurrenceRefunds: one entry per date with a refund, in date order, matche
 			{
 				instanceStart: '2026-07-08T18:00:00.000Z',
 				cancelled: true,
-				state: { owed: 1, inFlight: 0, returned: 0, done: 0 }
+				state: { owed: 1, inFlight: 0, returned: 0, dropped: 0, done: 0 }
 			},
 			{
 				instanceStart: '2026-07-15T18:00:00.000Z',
 				cancelled: false,
-				state: { owed: 1, inFlight: 0, returned: 0, done: 0 }
+				state: { owed: 1, inFlight: 0, returned: 0, dropped: 0, done: 0 }
 			}
 		]
 	);
+	const [gone] = occurrenceRefunds([on('2026-07-22T18:00:00+00:00', dropped(order('paid')))], []);
+	assert.deepEqual([gone?.cancelled, gone?.state.dropped], [false, 1], 'a dropped date is shown though it was never cancelled');
 	assert.deepEqual(occurrenceRefunds([], []), []);
 });
 

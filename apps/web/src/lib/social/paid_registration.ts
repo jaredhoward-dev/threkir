@@ -154,7 +154,8 @@ export function parseOccurrenceRefundSummary(raw: unknown): OccurrenceRefundSumm
 	};
 }
 
-export type RefundableOrder = Pick<EventOrder, 'status' | 'refund_owed_at' | 'refund_initiated_at'>;
+export type RefundableOrder = Pick<EventOrder, 'status' | 'refund_owed_at' | 'refund_initiated_at'> &
+	Partial<Pick<EventOrder, 'date_dropped_at'>>;
 
 /// The buyer's order the page speaks for: one that still holds their place, even
 /// when a later payment for the same date was sent back, else the newest.
@@ -174,11 +175,14 @@ export function holdsPlace(o: RefundableOrder): boolean {
 ///   inFlight  the refund was created and is waiting on charge.refunded.
 ///   returned  `refund_failed`: the bank sent the refund back and a person has
 ///             to return it another way, so trying again cannot help.
+///   dropped   paid for a date an edit has since taken off the schedule, and not
+///             refunded: nothing does that by itself (decisions § 3431).
 ///   done      refunded.
 export interface OccurrenceRefundState {
 	owed: number;
 	inFlight: number;
 	returned: number;
+	dropped: number;
 	done: number;
 }
 
@@ -186,7 +190,7 @@ export function occurrenceRefundState(
 	orders: readonly RefundableOrder[],
 	cancelled: boolean
 ): OccurrenceRefundState {
-	const state: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, done: 0 };
+	const state: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, done: 0 };
 	for (const o of orders) {
 		if (o.status === 'refunded') state.done += 1;
 		else if (o.status === 'refund_failed') state.returned += 1;
@@ -194,6 +198,7 @@ export function occurrenceRefundState(
 		else if (o.status === 'paid' || o.status === 'partially_refunded') {
 			if (o.refund_initiated_at) state.inFlight += 1;
 			else if (cancelled || o.refund_owed_at) state.owed += 1;
+			else if (o.date_dropped_at) state.dropped += 1;
 		}
 	}
 	return state;
@@ -205,7 +210,7 @@ export interface OccurrenceRefunds {
 	state: OccurrenceRefundState;
 }
 
-/// One entry per occurrence with a refund owed, on its way or done, in date
+/// One entry per occurrence with anything to say about its refunds, in date
 /// order. Matched on the instant rather than the text, because PostgREST renders
 /// `+00:00` where the exception list may carry `Z`.
 export function occurrenceRefunds(
@@ -226,5 +231,5 @@ export function occurrenceRefunds(
 			cancelled: cancelled.has(at),
 			state: occurrenceRefundState(list, cancelled.has(at))
 		}))
-		.filter(({ state }) => state.owed + state.inFlight + state.returned + state.done > 0);
+		.filter(({ state }) => Object.values(state).some((n) => n > 0));
 }

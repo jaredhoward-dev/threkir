@@ -7266,6 +7266,7 @@ export const messages = {
 	"clubEvent.occurrenceRefundsOwed": "{n, plural, one {# pessoa inscrita ainda não foi reembolsada} other {# pessoas inscritas ainda não foram reembolsadas}}.",
 	"clubEvent.occurrenceRefundsInFlight": "{n, plural, one {# reembolso em curso} other {# reembolsos em curso}}.",
 	"clubEvent.occurrenceRefundsReturned": "{n, plural, one {# reembolso foi devolvido pelo banco e ainda tem} other {# reembolsos foram devolvidos pelo banco e ainda têm}} de ser pagos de outra forma.",
+	"clubEvent.occurrenceRefundsDropped": "{n, plural, one {# pessoa inscrita pagou} other {# pessoas inscritas pagaram}} por esta data, que já não está no calendário, e não {n, plural, one {foi reembolsada} other {foram reembolsadas}}. Volte a pôr a data no calendário ou contacte-nos para fazer o reembolso.",
 	"clubEvent.occurrenceRefundsDone": "{n, plural, one {# reembolso concluído} other {# reembolsos concluídos}}.",
 	"clubEvent.occurrenceRefundsAuto": "Voltamos a tentar de hora a hora.",
 	"clubEvent.occurrenceRefundsRetry": "Reembolsar agora",

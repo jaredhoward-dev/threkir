@@ -2967,8 +2967,8 @@
 					{#each occurrenceRefunds as row (row.instanceStart)}
 						<li
 							class="occurrence-refunds"
-							class:owed={row.state.owed > 0}
-							role={row.state.owed > 0 ? 'alert' : 'status'}
+							class:owed={row.state.owed + row.state.dropped > 0}
+							role={row.state.owed + row.state.dropped > 0 ? 'alert' : 'status'}
 						>
 							<span class="cancelled-date">
 								{new Date(row.instanceStart).toLocaleDateString(activeFormatLocale(), {
@@ -2985,6 +2985,9 @@
 							{/if}
 							{#if row.state.returned > 0}
 								<p>{m('clubEvent.occurrenceRefundsReturned', { n: row.state.returned })}</p>
+							{/if}
+							{#if row.state.dropped > 0}
+								<p>{m('clubEvent.occurrenceRefundsDropped', { n: row.state.dropped })}</p>
 							{/if}
 							{#if row.state.done > 0}
 								<p>{m('clubEvent.occurrenceRefundsDone', { n: row.state.done })}</p>

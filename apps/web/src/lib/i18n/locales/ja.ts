@@ -7262,6 +7262,7 @@ export const messages = {
 	"clubEvent.occurrenceRefundsOwed": "{n, plural, other {#名}}の登録者にまだ返金されていません。",
 	"clubEvent.occurrenceRefundsInFlight": "{n, plural, other {#件}}の返金を処理中です。",
 	"clubEvent.occurrenceRefundsReturned": "{n, plural, other {#件}}の返金が銀行から差し戻されました。別の方法で返金する必要があります。",
+	"clubEvent.occurrenceRefundsDropped": "{n, plural, other {#名}}の登録者が、予定から外れたこの日程の料金を支払い済みで、まだ返金されていません。日程を元に戻すか、返金についてお問い合わせください。",
 	"clubEvent.occurrenceRefundsDone": "{n, plural, other {#件}}の返金が完了しました。",
 	"clubEvent.occurrenceRefundsAuto": "1時間ごとに自動で再試行します。",
 	"clubEvent.occurrenceRefundsRetry": "今すぐ返金",
