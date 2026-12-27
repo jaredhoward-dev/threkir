@@ -46,7 +46,7 @@
 
 <div class="meet-point" data-testid="event-meet-point">
 	{#if meetMapUrl}
-		<StaticMapImage src={meetMapUrl} alt={m('clubEvent.meetMapAlt')} lazy>
+		<StaticMapImage src={meetMapUrl} alt={m('clubEvent.meetMapAlt')} lazy returnFocus=".meet-directions">
 			{#snippet frame(image)}
 				<a
 					class="meet-map"

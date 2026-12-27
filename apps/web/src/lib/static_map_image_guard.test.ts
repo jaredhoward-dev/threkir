@@ -96,7 +96,8 @@ test('no img builds a static-map URL inline', () => {
 
 test('the StaticMapImage fallback is keyed to the URL that failed', () => {
 	const text = source(join(SRC, 'lib/components/StaticMapImage.svelte'));
-	assert.match(text, /onerror=\{\s*\(\)\s*=>\s*\(failedSrc = src\)\s*\}/);
+	assert.match(text, /onerror=\{fail\}/);
+	assert.match(text, /function fail\(e: Event\) \{\s*if \(returnFocus\) void handsFocusOnLeave\([^;]*;\s*failedSrc = src;\s*\}/);
 	assert.match(text, /\{#if failedSrc === src\}\s*\{@render fallback\?\.\(\)\}/);
 });
 
