@@ -8410,7 +8410,7 @@ export const messages = {
 	"fundraiser.loadFailed": "Não foi possível carregar esta angariação de fundos. Verifique a sua ligação e tente novamente.",
 	"fundraiser.retry": "Tentar novamente",
 	"fundraiser.totalsFailed": "Não foi possível carregar o valor angariado.",
-	"fundraiser.feedFailed": "Não foi possível carregar a lista de apoiadores.",
+	"fundraiser.feedFailed": "Não foi possível carregar a lista de apoiantes.",
 	"fundraiser.loading": "A carregar campanha…",
 	"fundraiser.donateOnWeb": "Doar na web",
 	"dashConsistency.title": "Consistência de treino",
