@@ -159,6 +159,8 @@ SessionItemKind _sessionKindFromString(String raw) {
   );
 }
 
+typedef _RaceSessionRead = ({RaceSessionRow? row, bool failed});
+
 class EventDetailScreen extends StatefulWidget {
   final SocialService social;
   final String clubSlug;
@@ -191,7 +193,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// The courses a race offers (`event_courses`). Empty for a single-route
   /// event, which RSVPs and races exactly as before courses existed.
   List<EventCourseView> _courses = const [];
+  bool _coursesRead = false;
   RaceSessionRow? _raceSession;
+
+  /// The race of the date on screen could not be read, so the director is
+  /// offered none of its controls (decisions § 3442).
+  bool _raceSessionFailed = false;
+
+  /// The occurrence the attendees, results and race on the page belong to;
+  /// [_activeInstance] runs ahead of it while a picked date is being read.
+  DateTime? _shownInstance;
 
   /// The occurrence's courses as frozen when its race session was created
   /// (decisions § 2391), keyed by course id. Empty without a frozen copy, in
@@ -850,7 +861,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         ));
         return;
       }
-      _activeInstance ??= event.nextInstanceStart;
+      final at = _activeInstance ??= event.nextInstanceStart;
       final now = DateTime.now();
       // Match web (persona #40): a full year of upcoming occurrences at the
       // default cap, so a weekly series' weeks 7+ are reachable in the picker
@@ -862,14 +873,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       // A scheduled or self-timed session is created lazily; the screen's
       // first read creates it when it is due (ensure_race_session).
       if (event.row.raceStartMode != 'host_go') {
-        await widget.social.ensureRaceSession(event.row.id, _activeInstance!);
+        await widget.social.ensureRaceSession(event.row.id, at);
         final offset = await widget.social.fetchServerClockOffset();
         if (offset != null) _serverOffset = offset;
       }
       final bodyResults = await Future.wait([
-        widget.social.fetchAttendees(event.row.id, _activeInstance!),
-        widget.social.fetchEventResults(event.row.id, _activeInstance!),
-        widget.social.fetchRaceSession(event.row.id, _activeInstance!),
+        widget.social.fetchAttendees(event.row.id, at),
+        widget.social.fetchEventResults(event.row.id, at),
+        _readRaceSession(event.row.id, at),
         widget.social.fetchEventMeetPoint(event.row.id),
         widget.social.fetchCancelledInstances(event.row.id),
       ]).timeout(kBackendLoadTimeout);
@@ -877,9 +888,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       setState(() {
         _event = event;
         _club = club;
-        _attendees = bodyResults[0] as List<AttendeeView>;
-        _results = bodyResults[1] as List<EventResultView>;
-        _raceSession = bodyResults[2] as RaceSessionRow?;
+        // Another date picked during these reads draws its own answers.
+        if (_activeInstance == at || _shownInstance == null) {
+          _attendees = bodyResults[0] as List<AttendeeView>;
+          _results = bodyResults[1] as List<EventResultView>;
+          _takeRaceSession(bodyResults[2] as _RaceSessionRead);
+          _shownInstance = at;
+        }
         _meetPoint = bodyResults[3] as ({double lat, double lng})?;
         final cancelled = bodyResults[4] as Set<DateTime>?;
         _cancelled = cancelled ?? const {};
@@ -930,13 +945,47 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
   }
 
+  /// Its own failure, so a race that cannot be read leaves the page up.
+  Future<_RaceSessionRead> _readRaceSession(String eventId, DateTime at) async {
+    try {
+      return (
+        row: await widget.social.fetchRaceSession(eventId, at),
+        failed: false,
+      );
+    } catch (e) {
+      debugPrint('EventDetailScreen race read failed: ${safeErrorLabel(e)}');
+      return (row: null, failed: true);
+    }
+  }
+
+  void _takeRaceSession(_RaceSessionRead read) {
+    _raceSession = read.row;
+    _raceSessionFailed = read.failed;
+  }
+
+  Future<void> _retryRaceSession() async {
+    final e = _event;
+    final at = _shownInstance;
+    if (e == null || at == null) return;
+    final read = await _readRaceSession(e.row.id, at)
+        .timeout(kBackendLoadTimeout, onTimeout: () => (row: null, failed: true));
+    if (!mounted || _shownInstance != at) return;
+    setState(() => _takeRaceSession(read));
+    unawaited(_loadFrozenCourses());
+  }
+
   /// Off the main load's critical path: a slow or failed course read must
   /// not hold up the page, and RSVP without a course still works — the
   /// server names the missing pick if the event turns out to need one.
   Future<void> _loadCourses(String eventId) async {
     try {
       final courses = await widget.social.fetchEventCourses(eventId);
-      if (mounted) setState(() => _courses = courses);
+      if (mounted) {
+        setState(() {
+          _courses = courses;
+          _coursesRead = true;
+        });
+      }
     } catch (e) {
       debugPrint('EventDetailScreen._loadCourses: ${safeErrorLabel(e)}');
     }
@@ -969,7 +1018,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   /// Arm, after the course preflight (#1305): warnings ask, errors block.
   /// The courses are read fresh, so a line edited on the web since the page
-  /// loaded is what is checked; a failed read checks what the page holds.
+  /// loaded is what is checked; a failed read checks what the page holds, and
+  /// when that was never read either nothing is armed (decisions § 3442).
   /// The phone never reads a course's route, so the far-from-route row
   /// (a warning the web editor shows inline) is not checked here.
   Future<void> _armWithPreflight() async {
@@ -981,6 +1031,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     } catch (err) {
       debugPrint(
           'EventDetailScreen._armWithPreflight: ${safeErrorLabel(err)}');
+      if (!mounted) return;
+      if (!_coursesRead) {
+        final l10n = AppLocalizations.of(context);
+        showTopBanner(
+            context, l10n.eventRaceControlFailed(friendlyError(l10n, err)));
+        return;
+      }
     }
     if (!mounted) return;
     final issues = racePreflight([
@@ -1121,22 +1178,46 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     });
     final e = _event;
     if (e == null) return;
-    final attendees = await widget.social.fetchAttendees(e.row.id, dt);
-    final results = await widget.social.fetchEventResults(e.row.id, dt);
-    if (e.row.raceStartMode != 'host_go') {
-      await widget.social.ensureRaceSession(e.row.id, dt);
-    }
-    final race = await widget.social.fetchRaceSession(e.row.id, dt);
-    if (mounted) {
-      setState(() {
-        _attendees = attendees;
-        _results = results;
-        _raceSession = race;
-      });
-      unawaited(_loadFrozenCourses());
-      unawaited(_loadCourseTimes());
+    final List<AttendeeView> attendees;
+    final List<EventResultView> results;
+    final _RaceSessionRead race;
+    try {
+      (attendees, results, race) = await () async {
+        final attendees = await widget.social.fetchAttendees(e.row.id, dt);
+        final results = await widget.social.fetchEventResults(e.row.id, dt);
+        if (e.row.raceStartMode != 'host_go') {
+          await widget.social.ensureRaceSession(e.row.id, dt);
+        }
+        return (attendees, results, await _readRaceSession(e.row.id, dt));
+      }()
+          .timeout(kBackendLoadTimeout);
+    } catch (err) {
+      debugPrint('EventDetailScreen date read failed: ${safeErrorLabel(err)}');
+      if (!mounted || _activeInstance != dt) return;
+      // Back to the date the page's rows belong to, not this one's name over
+      // them (decisions § 3442).
+      setState(() => _activeInstance = _shownInstance);
       unawaited(_loadReturnedPayment());
+      final l10n = AppLocalizations.of(context);
+      showTopBanner(
+        context,
+        l10n.eventLoadError,
+        duration: const Duration(seconds: 6),
+        actionLabel: l10n.errorStateRetry,
+        onAction: () => _pickInstance(dt),
+      );
+      return;
     }
+    if (!mounted || _activeInstance != dt) return;
+    setState(() {
+      _attendees = attendees;
+      _results = results;
+      _takeRaceSession(race);
+      _shownInstance = dt;
+    });
+    unawaited(_loadFrozenCourses());
+    unawaited(_loadCourseTimes());
+    unawaited(_loadReturnedPayment());
   }
 
   /// The going attendees' course times for the occurrence on screen (issue
@@ -2501,6 +2582,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   _RaceAction? get _racePrimary {
     final e = _event;
     if (e == null ||
+        _raceSessionFailed ||
         _club?.isRaceDirector != true ||
         !isAthleticEventCategory(e.row.category) ||
         _raceMode != SessionStartMode.hostGo) {
@@ -2880,6 +2962,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final l10n = AppLocalizations.of(context);
     final race = _raceSession;
     final mode = _raceMode;
+    if (_raceSessionFailed) {
+      return AppErrorState.inline(
+        key: const Key('race-session-error'),
+        message: l10n.racesDetailLoadFailed,
+        onRetry: _retryRaceSession,
+      );
+    }
     if (mode != SessionStartMode.hostGo) {
       return _buildModeRaceControl(theme, mode);
     }

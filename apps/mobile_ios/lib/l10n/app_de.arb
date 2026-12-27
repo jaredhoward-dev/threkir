@@ -5674,6 +5674,7 @@
   "eventFormCharge": "Für dieses Event Geld verlangen",
   "eventFormChargeHint": "Erhebt bei der Anmeldung eine Gebühr. Das Geld geht auf dein eigenes Auszahlungskonto, nicht auf das des Clubs — und nur Events vor Ort dürfen Gebühren nehmen.",
   "eventFormChargeNeedsPayout": "Richte im Web Auszahlungen ein, um für Events Geld zu verlangen.",
+  "eventFormPayoutLoadFailed": "Dein Auszahlungskonto konnte nicht geladen werden.",
   "eventFormPrice": "Preis",
   "eventFormCurrency": "Währung",
   "eventFormErrPrice": "Gib einen Preis von mindestens 0,50 ein.",

@@ -1,5 +1,6 @@
-/// The session plans and gym routines a class can attach: a failed read throws,
-/// so no picker offers "none" for it (decisions § 3427).
+/// The session plans and gym routines a class can attach, the host's payout
+/// account and an occurrence's race: a failed read throws, so no screen draws
+/// it as "none" (decisions § 3427, § 3442).
 library;
 
 import 'dart:convert';
@@ -20,7 +21,11 @@ class _FakeHttp extends http.BaseClient {
     final failed = table == down;
     final Object body = failed
         ? {'code': 'XX000', 'message': 'internal error'}
-        : table == 'club_members'
+        : const {
+            'club_members',
+            'instructor_payout_accounts',
+            'race_sessions',
+          }.contains(table)
             ? const <Object>[]
             : [
                 {'id': '$table-1', 'title': 'One'},
@@ -77,6 +82,24 @@ void main() {
   test('gym routines throw when they cannot be read', () async {
     fake.down = 'gym_routines';
     await expectLater(social.fetchClubGymRoutineOptions('club-1'),
+        throwsA(isA<PostgrestException>()));
+  });
+
+  test('a host with no payout account and an occurrence with no race answer '
+      'null', () async {
+    expect(await social.fetchPayoutCapability(), isNull);
+    expect(await social.fetchRaceSession('e1', DateTime.utc(2026)), isNull);
+  });
+
+  test('a payout account that cannot be read throws', () async {
+    fake.down = 'instructor_payout_accounts';
+    await expectLater(social.fetchPayoutCapability(),
+        throwsA(isA<PostgrestException>()));
+  });
+
+  test('a race that cannot be read throws', () async {
+    fake.down = 'race_sessions';
+    await expectLater(social.fetchRaceSession('e1', DateTime.utc(2026)),
         throwsA(isA<PostgrestException>()));
   });
 }

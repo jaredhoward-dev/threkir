@@ -5674,6 +5674,7 @@
   "eventFormCharge": "Faire payer cet événement",
   "eventFormChargeHint": "Prélève des frais à l'inscription. L'argent arrive sur votre propre compte de versement, pas sur celui du club, et seul un événement en présentiel peut facturer.",
   "eventFormChargeNeedsPayout": "Configurez les versements sur le web pour faire payer vos événements.",
+  "eventFormPayoutLoadFailed": "Impossible de charger votre compte de versement.",
   "eventFormPrice": "Prix",
   "eventFormCurrency": "Devise",
   "eventFormErrPrice": "Saisissez un prix d'au moins 0,50.",

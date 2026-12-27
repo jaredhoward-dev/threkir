@@ -21311,6 +21311,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Configurez les versements sur le web pour faire payer vos événements.';
 
   @override
+  String get eventFormPayoutLoadFailed =>
+      'Impossible de charger votre compte de versement.';
+
+  @override
   String get eventFormPrice => 'Prix';
 
   @override

@@ -5674,6 +5674,7 @@
   "eventFormCharge": "Cobrar por este evento",
   "eventFormChargeHint": "Cobra una cuota al inscribirse. El dinero llega a tu propia cuenta de pagos, no a la del club, y solo puede cobrar un evento presencial.",
   "eventFormChargeNeedsPayout": "Configura los cobros en la web para cobrar por los eventos.",
+  "eventFormPayoutLoadFailed": "No se pudo cargar tu cuenta de pagos.",
   "eventFormPrice": "Precio",
   "eventFormCurrency": "Moneda",
   "eventFormErrPrice": "Introduce un precio de al menos 0,50.",

@@ -21245,6 +21245,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Configura los cobros en la web para cobrar por los eventos.';
 
   @override
+  String get eventFormPayoutLoadFailed =>
+      'No se pudo cargar tu cuenta de pagos.';
+
+  @override
   String get eventFormPrice => 'Precio';
 
   @override

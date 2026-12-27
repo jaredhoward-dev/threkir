@@ -26823,6 +26823,10 @@
   "@eventFormChargeNeedsPayout": {
     "description": "Shown when the host cannot take payments yet"
   },
+  "eventFormPayoutLoadFailed": "Couldn't load your payout account.",
+  "@eventFormPayoutLoadFailed": {
+    "description": "In place of the charge hint when the payout account could not be read; Retry sits beside it. Same text as web payouts.accountLoadFailed"
+  },
   "eventFormPrice": "Price",
   "@eventFormPrice": {
     "description": "Event form price field label"

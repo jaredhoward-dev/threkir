@@ -5674,6 +5674,7 @@
   "eventFormCharge": "Cobrar por este evento",
   "eventFormChargeHint": "Cobra uma taxa na inscrição. O dinheiro cai na sua própria conta de repasses, não na do clube, e só um evento presencial pode cobrar.",
   "eventFormChargeNeedsPayout": "Configure os repasses na web para cobrar pelos eventos.",
+  "eventFormPayoutLoadFailed": "Não foi possível carregar sua conta de repasses.",
   "eventFormPrice": "Preço",
   "eventFormCurrency": "Moeda",
   "eventFormErrPrice": "Digite um preço de pelo menos 0,50.",

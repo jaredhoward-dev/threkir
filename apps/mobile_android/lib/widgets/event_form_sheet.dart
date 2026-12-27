@@ -116,6 +116,7 @@ class _EventFormState extends State<_EventForm> {
   List<({String id, String title})> _gymRoutines = const [];
   bool _gymRoutinesFailed = false;
   bool _chargesEnabled = false;
+  bool _payoutFailed = false;
   bool _charge = false;
   String _refundPolicy = kDefaultEventRefundPolicy;
   String? _capacityError;
@@ -193,6 +194,7 @@ class _EventFormState extends State<_EventForm> {
       if (!mounted) return;
       final wasDirty = isDirty;
       setState(() {
+        _payoutFailed = false;
         _chargesEnabled = payout?.chargesEnabled ?? false;
         final seeded = payout?.defaultCurrency;
         if (seeded != null && seeded.isNotEmpty) _currency.text = seeded;
@@ -200,6 +202,7 @@ class _EventFormState extends State<_EventForm> {
       if (!wasDirty) _initialSnapshot = _snapshot();
     } catch (e) {
       debugPrint('event form payout capability load failed: $e');
+      if (mounted) setState(() => _payoutFailed = true);
     }
   }
 
@@ -827,10 +830,18 @@ class _EventFormState extends State<_EventForm> {
                   ? (v) => setState(() => _charge = v)
                   : null,
               title: Text(l10n.eventFormCharge),
-              subtitle: Text(_chargesEnabled
-                  ? l10n.eventFormChargeHint
-                  : l10n.eventFormChargeNeedsPayout),
+              subtitle: _payoutFailed
+                  ? null
+                  : Text(_chargesEnabled
+                      ? l10n.eventFormChargeHint
+                      : l10n.eventFormChargeNeedsPayout),
             ),
+            if (_payoutFailed)
+              AppErrorState.inline(
+                key: const Key('event-form-payout-error'),
+                message: l10n.eventFormPayoutLoadFailed,
+                onRetry: _loadPayoutCapability,
+              ),
             if (_charge && _chargesEnabled) ...[
               FieldColumn(children: [
                 Row(

@@ -28,6 +28,7 @@ class _CapturingSocialService extends SocialService {
   Map<String, Object?>? capturedUpdate;
   int athleticDataReads = 0;
   bool failPlans = false;
+  bool failPayout = false;
   bool failRoutines = false;
   int optionReads = 0;
   int contentWrites = 0;
@@ -93,8 +94,10 @@ class _CapturingSocialService extends SocialService {
 
   @override
   Future<({bool chargesEnabled, String? defaultCurrency})?>
-      fetchPayoutCapability() async =>
-          (chargesEnabled: chargesEnabled, defaultCurrency: 'eur');
+      fetchPayoutCapability() async {
+    if (failPayout) throw Exception('down');
+    return (chargesEnabled: chargesEnabled, defaultCurrency: 'eur');
+  }
 
   @override
   Future<List<({String id, String title})>> fetchSessionPlanOptions() async {
@@ -640,6 +643,27 @@ void main() {
       expect(find.text('Set up payouts on the web to charge for events.'),
           findsOneWidget);
       expect(find.byKey(const Key('event-form-price')), findsNothing);
+      expect(find.byKey(const Key('event-form-payout-error')), findsNothing);
+    });
+
+    testWidgets('a payout account that could not be read is not "set up '
+        'payouts", and Retry brings the charge toggle back', (tester) async {
+      final fake = _CapturingSocialService(chargesEnabled: true)
+        ..failPayout = true;
+      await _openSheet(tester, social: fake);
+      final error = find.byKey(const Key('event-form-payout-error'));
+      await tester.ensureVisible(error);
+      expect(find.text("Couldn't load your payout account."), findsOneWidget);
+      expect(find.text('Set up payouts on the web to charge for events.'),
+          findsNothing);
+
+      fake.failPayout = false;
+      await tester.tap(find.descendant(
+          of: error, matching: find.widgetWithText(TextButton, 'Retry')));
+      await tester.pumpAndSettle();
+      expect(error, findsNothing);
+      final toggle = find.byKey(const Key('event-form-charge'));
+      expect(tester.widget<SwitchListTile>(toggle).onChanged, isNotNull);
     });
 
     testWidgets(
@@ -897,6 +921,17 @@ void main() {
       expect(fake.capturedUpdate!['title'], 'Sunday flow');
       expect(fake.optionReads, 0);
       expect(fake.contentWrites, 0);
+    });
+
+    testWidgets('an edit with the payout read failing writes no price',
+        (tester) async {
+      final fake = _CapturingSocialService()..failPayout = true;
+      await _openSheet(tester, social: fake, existing: existingRun());
+      expect(find.byKey(const Key('event-form-payout-error')), findsNothing);
+      expect(find.byKey(const Key('event-form-charge')), findsNothing);
+      await tapSave(tester);
+      expect(fake.capturedUpdate, isNotNull);
+      expect(fake.capturedPricing, isNull);
     });
 
     testWidgets('clearing the course saves the event with none',

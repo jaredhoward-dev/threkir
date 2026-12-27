@@ -21253,6 +21253,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Richte im Web Auszahlungen ein, um für Events Geld zu verlangen.';
 
   @override
+  String get eventFormPayoutLoadFailed =>
+      'Dein Auszahlungskonto konnte nicht geladen werden.';
+
+  @override
   String get eventFormPrice => 'Preis';
 
   @override
