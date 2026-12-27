@@ -493,3 +493,23 @@ test('fetchOccurrenceRefunds: a refund owed past the cap is still shown, and a f
 	failAt = 3;
 	await assert.rejects(data.fetchOccurrenceRefunds('event-1', [at]));
 });
+
+test('a saved meal, recipe, workout or segment throws when any of its reads fails, and is null when it is not there (§ 3451)', async () => {
+	const id = 'c1111111-0000-0000-0000-000000000009';
+	const cases = [
+		[data.fetchMealTemplateDetail, 'meal_templates', 2],
+		[data.fetchRecipeDetail, 'recipes', 2],
+		[data.fetchGymWorkoutWithSets, 'gym_workouts', 2],
+		[data.fetchGlobalSegment, 'global_segments', 1],
+	] as const;
+	for (const [read, table, reads] of cases) {
+		assert.equal(await read(id), null, table);
+		tables[table] = [{ id, is_active: true }];
+		for (failAt = 0; failAt < reads; failAt++) {
+			requests = [];
+			await assert.rejects(read(id), undefined, `${table}, request ${failAt}`);
+		}
+		failAt = null;
+		assert.ok(await read(id), table);
+	}
+});

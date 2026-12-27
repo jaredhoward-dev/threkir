@@ -1581,7 +1581,7 @@ reading the **stored** `set_count` + `volume_kg` columns on
 
 - Always query it **windowed** (`limit` + `started_at` cursor), never
   unbounded — the History screen paginates like `/history` does. The web
-  consumer (`fetchActivities`) always caps with `.limit(…)`; the
+  consumer (`fetchActivitiesWithError`) always caps with `.limit(…)`; the
   windowed-page-1 + started_at-cursor-page-2 path is pinned in
   `activities_view_windowed_test.sql` so the contract can't silently
   regress to an unbounded `select * from activities`. Mobile's

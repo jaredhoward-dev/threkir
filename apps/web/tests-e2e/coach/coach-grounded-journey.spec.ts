@@ -101,7 +101,7 @@ test.describe('AI coach grounded-context journey', () => {
 		try {
 			// ── Pre-state: stable plan list + a seeded historical thread ──
 			await test.step('seed a clean plan list + a persisted plan-scoped thread', async () => {
-				// fetchMyPlans() orders by created_at DESC; an extra plan
+				// fetchMyPlansWithError() orders by created_at DESC; an extra plan
 				// would push Richmond Half off the first dropdown row and
 				// desync the switcher. Sweep non-seed plans + force Richmond
 				// active (a prior Replace run could have completed it) —
