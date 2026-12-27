@@ -122,7 +122,7 @@
 			console.error('settings/gear: wear log read failed', e);
 			if (editingId === gearId) wearLogFailed = true;
 		} finally {
-			wearLogLoading = false;
+			if (editingId === gearId) wearLogLoading = false;
 		}
 	}
 

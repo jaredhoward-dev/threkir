@@ -175,16 +175,32 @@ function refuses(body: string, flag: string): boolean {
 	return [...start.matchAll(/[({]\s*([\w.]+(?: !== null)?) \? undefined :/g)].some(([, condition]) => up(condition));
 }
 
+/// Whether [body] turns the press away for want of [missing], a condition such
+/// as `!draft.trim()`: some `if (...) return` before it waits names each input,
+/// or a value the body made from it.
+function refusesMissing(body: string, missing: string): boolean {
+	const start = body.split(/\bawait\b/)[0];
+	const checks = [...start.matchAll(/\bif \(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\) (?:\{[^}]*)?return\b/g)].map((m) => m[1]).join(' ');
+	const names = (missing.match(/!\s*[\w.]+/g) ?? []).map((n) => n.replace(/^!\s*/, '').replace(/\.(trim|length)$/, '').split('.').at(-1)!);
+	return names.every((name) => {
+		if (new RegExp(`^onclick=\\{\\(\\) => ${name} &&`).test(body)) return true;
+		const made = [...start.matchAll(/\bconst (\w+) = ([^;]*);/g)].filter(([, , from]) => new RegExp(`\\b${name}s?\\b`).test(from)).map(([, to]) => to);
+		return [name, ...made].some((n) => new RegExp(`\\b${n}\\b`).test(checks));
+	});
+}
+
 /// Buttons that say `aria-disabled` while a flag is up and whose handler never
 /// refuses the press for it: `disabled` used to stop the second press, and a
 /// form's Enter with it. A condition the guard cannot read is reported too. One
-/// that starts with `!` or a bracket says what is still missing, not a request.
+/// that starts with `!` or a bracket says what is still missing, and the handler
+/// has to refuse for that as well.
 export function unrefusedPresses(source: string): string[] {
 	const out: string[] = [];
 	for (const { 0: button, index } of source.matchAll(BUTTON)) {
 		const condition = /\baria-disabled=\{([^}]*)\}/.exec(button)?.[1];
 		if (condition === undefined) continue;
 		const flags = terms(condition).filter((term) => !/^[!(]/.test(term)).map(flagName);
+		const missing = terms(condition).filter((term) => /^[!(]/.test(term));
 		const submits = /\btype="submit"/.test(button) && !/\bonclick=/.test(button);
 		const handler = submits
 			? (/^onsubmit=\{(?:\(\w*\) => \{[\s\S]*?\}\}|[^\n]*)/.exec(source.slice(source.lastIndexOf('onsubmit={', index), index))?.[0] ?? '')
@@ -193,7 +209,8 @@ export function unrefusedPresses(source: string): string[] {
 			const start = source.search(new RegExp(`\\bfunction ${name}\\(`));
 			return start < 0 ? [] : [source.slice(start, source.indexOf('\n\t}', start))];
 		});
-		if (flags.every((flag) => flag !== null && [handler, ...bodies].some((body) => refuses(body, flag)))) continue;
+		if (flags.every((flag) => flag !== null && [handler, ...bodies].some((body) => refuses(body, flag))) &&
+			missing.every((term) => [handler, ...bodies].some((body) => refusesMissing(body, term)))) continue;
 		out.push(button.replace(/\s+/g, ' ').slice(0, 140));
 	}
 	return out;
@@ -574,7 +591,10 @@ test('unrefusedPresses: a negated or partial check, a field, a prop and an unrea
 	assert.ok(refused('', 'added', '() => { if (!added) void go(row); }'));
 	assert.ok(!refused('await load();\n\t\tif (busy) return;', 'busy'));
 	assert.ok(!refused('if (busy) return;', 'busy ? true : late'));
-	assert.ok(refused('if (busy) return;', 'busy || !draft.trim()'));
+	assert.ok(!refused('if (busy) return;', 'busy || !draft.trim()'));
+	assert.ok(refused('if (busy || !draft.trim()) return;', 'busy || !draft.trim()'));
+	assert.ok(refused('const text = draft.trim();\n\t\tif (busy || !text) return;', 'busy || !draft.trim()'));
+	assert.ok(!refused('if (busy) return;', 'busy || (club.requires_waiver && !waiverAck)'));
 });
 
 test('selfDisablingSaves: a save, send or sign-in button is held to its own request only', () => {

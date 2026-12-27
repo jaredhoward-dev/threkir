@@ -760,7 +760,7 @@
 	}
 
 	async function join() {
-		if (!club || joinBusy) return;
+		if (!club || joinBusy || (club.requires_activity_waiver && !waiverAck)) return;
 		joinBusy = true;
 		try {
 			const status = await joinClub(club.id, club.join_policy, waiverAck);

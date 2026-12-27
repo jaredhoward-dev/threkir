@@ -32,16 +32,22 @@
 
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let catalogueFailed = $state(false);
 
 	// Reads only: the server times a run over its linked route's segments by
 	// its position on the route and is their one writer (decisions § 3011).
 	async function load() {
 		loading = true;
 		loadError = null;
+		catalogueFailed = false;
 		try {
 			const [res, globals] = await Promise.all([
 				fetchEffortsForRunWithError(runId),
-				fetchGlobalEffortsForRun(runId),
+				fetchGlobalEffortsForRun(runId).catch((e) => {
+					console.error('RunSegmentEfforts: catalogue read failed', e);
+					catalogueFailed = true;
+					return [];
+				}),
 			]);
 			if (res.error) {
 				loadError = errorCopy(res.error, m, 'RunSegmentEfforts: loadError');
@@ -80,7 +86,7 @@
 		</div>
 		<button class="btn btn-outline btn-sm" onclick={handsFocus(load, AFTER_LOAD)}>{m('runs.retry')}</button>
 	</div>
-{:else if efforts.length > 0 || globalEfforts.length > 0}
+{:else if efforts.length > 0 || globalEfforts.length > 0 || catalogueFailed}
 	{#if efforts.length > 0}
 		<ul class="efforts" data-testid="run-segment-efforts">
 			{#each efforts as e (e.effort.id)}
@@ -102,6 +108,13 @@
 				</li>
 			{/each}
 		</ul>
+	{/if}
+	{#if catalogueFailed}
+		<div class="error-banner" role="alert" data-testid="run-segment-efforts-error">
+			<span class="material-symbols" aria-hidden="true">error</span>
+			<strong>{m('runs.loadFailed')}</strong>
+			<button class="btn btn-outline btn-sm" onclick={handsFocus(load, AFTER_LOAD)}>{m('runs.retry')}</button>
+		</div>
 	{/if}
 	{#if globalEfforts.length > 0}
 		<SectionHeader label={m('segmentEfforts.catalogueHeading')} level={3} class="segment-catalogue-head">

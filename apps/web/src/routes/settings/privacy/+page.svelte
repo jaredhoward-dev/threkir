@@ -47,6 +47,7 @@
 	let messageRequests = $state(true);
 	let messageRequestsSaving = $state(false);
 	let nearbyAreaLabel = $state<string | null>(null);
+	let nearbyAreaFailed = $state(false);
 	let nearbyAreaInput = $state('');
 	let nearbySavingArea = $state(false);
 
@@ -70,7 +71,13 @@
 		discoverableInSearch = effective(settings, 'discoverable_in_search', true) ?? true;
 		discoverableNearby = effective(settings, 'discoverable_nearby', false) ?? false;
 		if (NEARBY_RUNNERS_ENABLED) {
-			nearbyAreaLabel = await fetchMyDiscoverableArea();
+			try {
+				nearbyAreaLabel = await fetchMyDiscoverableArea();
+				nearbyAreaFailed = false;
+			} catch (e) {
+				console.error('settings/privacy: nearby area read failed', e);
+				nearbyAreaFailed = true;
+			}
 		}
 		privacyZones = effective<PrivacyZone[]>(settings, PRIVACY_ZONES_KEY) ?? [];
 		profilePrivate = await fetchMyProfilePrivate();
@@ -265,9 +272,11 @@
 				<div id={settingRowId('prefs.nearbyAreaLabel')} class="nearby-area">
 					<label class="label-text" for="nearby-area-input">{m('prefs.nearbyAreaLabel')}</label>
 					<p class="hint" id="nearby-area-status" data-testid="nearby-area-status">
-						{nearbyAreaLabel
-							? m('prefs.nearbyAreaCurrent', { label: nearbyAreaLabel })
-							: m('prefs.nearbyAreaNone')}
+						{nearbyAreaFailed
+							? m('runs.loadFailed')
+							: nearbyAreaLabel
+								? m('prefs.nearbyAreaCurrent', { label: nearbyAreaLabel })
+								: m('prefs.nearbyAreaNone')}
 					</p>
 					<div class="nearby-area-row">
 						<input
