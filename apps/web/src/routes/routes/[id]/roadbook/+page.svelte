@@ -26,6 +26,7 @@
 	import { pacingModelParam, parsePacingModel } from '#lib/routes/roadbook_params.ts';
 	import { toRouteGpxWithMarkers, type RouteGpxMarker } from '#lib/routes/route_gpx.ts';
 	import { downloadFile } from '#lib/routes/gpx.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import {
 		buildFuelPlan,
 		DEFAULT_CARBS_PER_HOUR_G,
@@ -416,8 +417,7 @@
 			meta: mk.meta
 		}));
 		const gpx = toRouteGpxWithMarkers(shownName, coords, eles, gpxMarkers, attribution);
-		const filename =
-			shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '_with_markers.gpx';
+		const filename = `${safeFileStem(shownName, 'route')}_with_markers.gpx`;
 		downloadFile(gpx, filename, 'application/gpx+xml');
 	}
 </script>

@@ -8,6 +8,7 @@
 	import { formatDistance } from '#lib/core/mock-data.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import { toGpx, toKml, downloadFile } from '#lib/routes/gpx.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import { toRouteGpxWithMarkers, type GpxAttribution, type RouteGpxMarker } from '#lib/routes/route_gpx.ts';
 	import { fetchClippedRouteForViewer, fetchRouteById, fetchParkCourseCredit, fetchRouteCourseAttribution, fetchRouteMarkers, getRouteReviews, upsertRouteReview, deleteRouteReview, updateRouteTags, updateRouteDetails, setRoutePublic, setRouteStar, audienceSharingEnabled, fetchShares, deleteRoute, fetchRouteDeleteImpact } from '#lib/core/data.ts';
 	import { routeDeleteImpactLines } from '#lib/routes/route_delete_impact.ts';
@@ -626,7 +627,7 @@
 		const coords: [number, number][] = displayWaypoints.map((w) => [w.lng, w.lat]);
 		const eles = displayWaypoints.map((w) => w.ele ?? 0);
 		const gpx = toGpx(shownName, coords, eles, attribution);
-		const filename = shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '.gpx';
+		const filename = `${safeFileStem(shownName, 'route')}.gpx`;
 		downloadFile(gpx, filename, 'application/gpx+xml');
 	}
 
@@ -637,7 +638,7 @@
 		const coords: [number, number][] = displayWaypoints.map((w) => [w.lng, w.lat]);
 		const eles = displayWaypoints.map((w) => w.ele ?? 0);
 		const kml = toKml(shownName, coords, eles, attribution);
-		const filename = shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '.kml';
+		const filename = `${safeFileStem(shownName, 'route')}.kml`;
 		downloadFile(kml, filename, 'application/vnd.google-earth.kml+xml');
 	}
 
@@ -657,8 +658,7 @@
 			meta: mk.meta
 		}));
 		const gpx = toRouteGpxWithMarkers(shownName, coords, eles, gpxMarkers, attribution);
-		const filename =
-			shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '_with_markers.gpx';
+		const filename = `${safeFileStem(shownName, 'route')}_with_markers.gpx`;
 		downloadFile(gpx, filename, 'application/gpx+xml');
 	}
 

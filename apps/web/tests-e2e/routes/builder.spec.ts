@@ -1491,14 +1491,12 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(toast).toContainText(/permission denied/i);
 	});
 
-	test('export filename stays usable for a non-ASCII route name (never a bare ".gpx")', async ({
+	test('an export keeps a non-ASCII route name in its filename', async ({
 		page,
 	}) => {
-		// Bug found this round: the export filename sanitizer strips every
-		// non-Latin character, so a Japanese / emoji route name collapsed
-		// to "" and the download was named just ".gpx". Set such a name via
-		// the Save modal (routeName persists after Cancel), then export and
-		// assert the filename has a real basename.
+		// An ASCII-only strip once collapsed a Japanese name to "" and the
+		// download was named just ".gpx". Set such a name via the Save modal
+		// (routeName persists after Cancel), then export: the file keeps it.
 		await stubRoutingSuccess(page);
 		await page.goto('/routes/new');
 		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 10_000 });
@@ -1517,10 +1515,7 @@ test.describe('/routes/new — Route Builder control surface', () => {
 			page.waitForEvent('download'),
 			page.getByRole('button', { name: 'GPX' }).click(),
 		]);
-		const fname = dl.suggestedFilename();
-		expect(fname).toMatch(/\.gpx$/);
-		expect(fname).not.toBe('.gpx');
-		expect(fname.length).toBeGreaterThan('.gpx'.length);
+		expect(dl.suggestedFilename()).toBe('マラソン大会.gpx');
 	});
 
 	test('anon visitor is auth-walled to /login', async ({ browser }) => {

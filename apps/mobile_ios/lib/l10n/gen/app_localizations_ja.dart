@@ -6203,6 +6203,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get clubsSearchHint => '名前または場所で検索';
 
   @override
+  String get clubsAreaSearchLost =>
+      '現在、地域での検索を利用できません。名前または場所に入力した文字を含むクラブだけを表示しています。';
+
+  @override
   String get clubsSearchMineHint => '参加中のクラブを検索';
 
   @override
@@ -25579,6 +25583,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get groupRunPlaceNotFound => 'その場所が見つかりませんでした。地図をタップしてピンを置いてください。';
+
+  @override
+  String get groupRunPlaceUnavailable =>
+      '現在、場所の検索を利用できません。もう一度試すか、地図をタップしてピンを置いてください。';
 
   @override
   String get groupRunPinHint => '集合する場所の地図をタップしてピンを置き、ドラッグで調整します。';

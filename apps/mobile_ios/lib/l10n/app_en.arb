@@ -8589,6 +8589,10 @@
   "@clubsSearchHint": {
     "description": "Placeholder in the club search field"
   },
+  "clubsAreaSearchLost": "Area search isn't working right now, so these are only the clubs whose name or location contains what you typed.",
+  "@clubsAreaSearchLost": {
+    "description": "Above the Browse results on Clubs when the typed place could not be looked up, so only name and location text was matched. Same text as web socialClubs.areaSearchLost"
+  },
   "clubsSearchMineHint": "Search your clubs",
   "@clubsSearchMineHint": {
     "description": "Hint in the search field on Clubs → My clubs, which filters the clubs the runner belongs to by name. Same text as web socialClubs.mineSearchPlaceholder"
@@ -35265,6 +35269,10 @@
   "groupRunPlaceNotFound": "Couldn't find that place. Tap the map to drop the pin.",
   "@groupRunPlaceNotFound": {
     "description": "Group run posted without a club (#1623): web groupRun.placeNotFound"
+  },
+  "groupRunPlaceUnavailable": "Place lookup isn't working right now. Try again, or tap the map to drop the pin.",
+  "@groupRunPlaceUnavailable": {
+    "description": "Group run pin map: the place lookup itself failed, not a place that does not exist. Same text as web groupRun.placeUnavailable"
   },
   "groupRunPinHint": "Tap the map where runners meet to drop the pin, then drag it to adjust.",
   "@groupRunPinHint": {

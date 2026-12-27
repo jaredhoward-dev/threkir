@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show FilterBar;
 
-import '../lib/geocoding.dart' show GeocodedPlace;
+import '../lib/geocoding.dart' show GeocodedPlace, PlaceLookup;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/discover_screen.dart';
 import '../lib/social_service.dart';
@@ -539,13 +539,13 @@ void main() {
         social: SocialService(),
         geocoder: (term) async {
           asked = term;
-          return const GeocodedPlace(
+          return const PlaceLookup.found(GeocodedPlace(
             name: 'Richmond, Virginia',
             lng: -77.43,
             lat: 37.54,
             radiusM: 12000,
             placeType: 'place',
-          );
+          ));
         },
       )));
       await _settle(tester);
@@ -573,7 +573,7 @@ void main() {
       await tester.pumpWidget(_wrap(DiscoverScreen(
         api: api,
         social: SocialService(),
-        geocoder: (_) async => null,
+        geocoder: (_) async => const PlaceLookup.noMatch(),
       )));
       await _settle(tester);
 
@@ -582,6 +582,32 @@ void main() {
       expect(find.text("Couldn't find that place."), findsOneWidget);
       expect(api.lastArgs['center'], isNull);
     });
+
+    for (final (name, geocoder) in <(
+      String,
+      Future<PlaceLookup> Function(String)
+    )>[
+      ('that answers unavailable', (_) async => const PlaceLookup.unavailable()),
+      ('that throws', (_) async => throw StateError('offline')),
+    ]) {
+      testWidgets('a lookup $name reads as an outage, not a missing place',
+          (tester) async {
+        final api = _FakeApi(const []);
+        await tester.pumpWidget(_wrap(DiscoverScreen(
+          api: api,
+          social: SocialService(),
+          geocoder: geocoder,
+        )));
+        await _settle(tester);
+
+        await _openFilters(tester);
+        await nearPlace(tester, 'Richmond');
+        expect(find.text('Place search is unavailable right now.'),
+            findsOneWidget);
+        expect(find.text("Couldn't find that place."), findsNothing);
+        expect(api.lastArgs['center'], isNull);
+      });
+    }
 
     testWidgets('Near me with nothing known says so, never a prompt',
         (tester) async {

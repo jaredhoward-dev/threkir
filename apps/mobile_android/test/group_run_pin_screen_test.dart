@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../lib/geocoding.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/group_run_pin_screen.dart';
 import 'map_page_actions.dart';
@@ -18,7 +19,7 @@ void main() {
       home: GroupRunPinScreen(
         initial: const LatLng(37.53, -77.45),
         knownPlace: () async => null,
-        geocoder: (_) async => null,
+        geocoder: (_) async => const PlaceLookup.noMatch(),
       ),
     ));
     await tester.pump(const Duration(seconds: 1));
@@ -40,7 +41,7 @@ void main() {
         home: GroupRunPinScreen(
           initial: initial,
           knownPlace: () async => null,
-          geocoder: (_) async => null,
+          geocoder: (_) async => const PlaceLookup.noMatch(),
         ),
       ));
       await tester.pump(const Duration(seconds: 1));
@@ -59,6 +60,32 @@ void main() {
     });
   }
 
+  for (final (answer, note) in const [
+    (
+      PlaceLookup.noMatch(),
+      "Couldn't find that place. Tap the map to drop the pin.",
+    ),
+    (
+      PlaceLookup.unavailable(),
+      "Place lookup isn't working right now. Try again, or tap the map to drop the pin.",
+    ),
+  ]) {
+    testWidgets('a named meeting point answered ${answer.status.name} says so',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: GroupRunPinScreen(
+          placeQuery: 'Byrd Park',
+          knownPlace: () async => null,
+          geocoder: (_) async => answer,
+        ),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(note), findsOneWidget);
+    });
+  }
+
   worstCaseTestWidgets('The meeting point map, its stack in the seat',
       (tester, locale) async {
     await tester.pumpWidget(worstCaseApp(
@@ -66,7 +93,7 @@ void main() {
       home: GroupRunPinScreen(
         initial: const LatLng(37.53, -77.45),
         knownPlace: () async => null,
-        geocoder: (_) async => null,
+        geocoder: (_) async => const PlaceLookup.noMatch(),
       ),
     ));
     await tester.pump(const Duration(seconds: 1));

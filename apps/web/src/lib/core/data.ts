@@ -82,6 +82,7 @@ import {
 } from '../runs/run_duration';
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
 import { mergeMyProgress } from '../social/challenge_list';
+import { clubAreaSearchLost } from '../social/club_place';
 import { selectEffectivePricing } from '../social/event_instance';
 import { EVENT_PARK_COURSE_EMBED, parseEventParkCourse, type EventParkCourse } from '../social/event_park_course';
 import { lastSessionCheckin, type SessionCheckin } from '../social/session_checkin';
@@ -3273,13 +3274,14 @@ export async function browseClubs(search?: string): Promise<ClubWithMeta[]> {
 /// (so "Virginia" → centroid + ~470km radius → ST_DWithin against
 /// `clubs.location_point`); falls back to the same literal name /
 /// label match `browseClubs` uses when geocoding doesn't resolve
-/// (short query, MapTiler offline, no key, etc.). See
+/// (short query, MapTiler offline, no key, etc.), and says in
+/// `areaSearchLost` when that was a failure rather than no such place. See
 /// [migration 20260905_001] for the RPC.
 export async function searchClubsWithError(
 	query: string
-): Promise<{ clubs: ClubWithMeta[]; error: Error | null }> {
+): Promise<{ clubs: ClubWithMeta[]; error: Error | null; areaSearchLost: boolean }> {
 	const term = query.trim();
-	if (!term) return browseClubsWithError();
+	if (!term) return { ...(await browseClubsWithError()), areaSearchLost: false };
 
 	// Geocode in the background while we kick off the RPC. The RPC's
 	// text-only path doesn't need the geocode, so we can race the two
@@ -3299,7 +3301,7 @@ export async function searchClubsWithError(
 	}, { get: true });
 	if (error) {
 		console.warn('search_clubs RPC failed, falling back to the name/label match', error);
-		return browseClubsWithError(term);
+		return { ...(await browseClubsWithError(term)), areaSearchLost: clubAreaSearchLost(outcome, true) };
 	}
 	// The RPC returns `setof clubs` — strip the columns the client
 	// shape doesn't include (location_point, invite_token).
@@ -3325,7 +3327,8 @@ export async function searchClubsWithError(
 		created_at: r.created_at as string,
 		updated_at: r.updated_at as string,
 	}));
-	return enrichClubs(rows);
+	const { clubs: enriched, error: membershipError } = await enrichClubs(rows);
+	return { clubs: enriched, error: membershipError, areaSearchLost: clubAreaSearchLost(outcome, false) };
 }
 
 export async function searchClubs(query: string): Promise<ClubWithMeta[]> {

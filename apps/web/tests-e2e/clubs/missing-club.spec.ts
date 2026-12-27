@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
+import { geocoderFindsNothing } from '../fixtures/geocoder';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
 
@@ -13,16 +14,8 @@ import { acceptCookieConsent } from '../fixtures/helpers';
  * not offer it.
  */
 
-const NO_GEOCODE = { type: 'FeatureCollection', features: [] };
-
 const uniqueName = (prefix: string): string =>
 	`${prefix} ${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-async function stubGeocoding(page: Page): Promise<void> {
-	await page.route('**/api.maptiler.com/geocoding/**', (route) =>
-		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(NO_GEOCODE) }),
-	);
-}
 
 async function searchBrowse(page: Page, query: string): Promise<void> {
 	await page.goto('/social?tab=clubs&clubs-sub=browse');
@@ -36,7 +29,7 @@ test.describe('clubs Browse — missing club', () => {
 		test('a search that finds nothing offers to set the club up, prefilled, plus the guide', async ({
 			page,
 		}) => {
-			await stubGeocoding(page);
+			await geocoderFindsNothing(page);
 			const query = uniqueName('Nowhere Harriers & AC');
 			await searchBrowse(page, query);
 
@@ -58,7 +51,7 @@ test.describe('clubs Browse — missing club', () => {
 		});
 
 		test('the guide link opens the create-a-club help guide', async ({ page }) => {
-			await stubGeocoding(page);
+			await geocoderFindsNothing(page);
 			await searchBrowse(page, uniqueName('Guide Hunt'));
 
 			await page.getByRole('link', { name: 'How to create a club' }).click();
@@ -69,7 +62,7 @@ test.describe('clubs Browse — missing club', () => {
 		test('a failed search shows the error card and does not offer to set a club up', async ({
 			page,
 		}) => {
-			await stubGeocoding(page);
+			await geocoderFindsNothing(page);
 			const fail = (route: import('@playwright/test').Route) =>
 				route.request().method() === 'GET'
 					? route.fulfill({

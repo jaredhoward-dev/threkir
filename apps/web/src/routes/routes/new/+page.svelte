@@ -16,6 +16,7 @@
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import SplitPane from '#lib/components/SplitPane.svelte';
 	import { toGpx, toKml, downloadFile } from '#lib/routes/gpx.ts';
+	import { safeFileStem } from '#lib/routes/file_name.ts';
 	import { saveRoute } from '#lib/core/data.ts';
 	import { pickSavePolyline } from '#lib/routes/route_save_polyline.ts';
 	import { RETURN_PARAM, savedRouteDestination } from '#lib/routes/route_return.ts';
@@ -349,26 +350,16 @@
 		clearAskedFrom = null;
 	}
 
-	// Strip a route name down to a filesystem-safe ASCII basename for the
-	// export filename. A non-Latin name (ja/zh/emoji) — or even the
-	// localized `untitledRoute` fallback in a non-Latin locale — reduces
-	// to an empty string here, which previously produced a bare ".gpx" /
-	// ".kml". Guard with a constant so the download always has a real
-	// basename. The file's <name> tag still carries the full Unicode name.
-	function exportBasename(name: string): string {
-		return name.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') || 'route';
-	}
-
 	function handleExportGpx() {
 		const name = routeName || m('routeNew.untitledRoute');
 		const gpx = toGpx(name, coordinates, elevations);
-		downloadFile(gpx, `${exportBasename(name)}.gpx`, 'application/gpx+xml');
+		downloadFile(gpx, `${safeFileStem(name, 'route')}.gpx`, 'application/gpx+xml');
 	}
 
 	function handleExportKml() {
 		const name = routeName || m('routeNew.untitledRoute');
 		const kml = toKml(name, coordinates, elevations);
-		downloadFile(kml, `${exportBasename(name)}.kml`, 'application/vnd.google-earth.kml+xml');
+		downloadFile(kml, `${safeFileStem(name, 'route')}.kml`, 'application/vnd.google-earth.kml+xml');
 	}
 
 	let routed = $state(false);

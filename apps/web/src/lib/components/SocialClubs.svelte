@@ -35,6 +35,7 @@
 	let browseResults = $state<ClubWithMeta[]>([]);
 	let myClubs = $state<ClubWithMeta[]>([]);
 	let browseError = $state<Error | null>(null);
+	let areaSearchLost = $state(false);
 	let mineError = $state<Error | null>(null);
 	let browseGen = $state(0);
 	// "Post a group run" shows only while posting is open (decisions § 2982);
@@ -68,6 +69,7 @@
 		if (gen !== browseGen) return;
 		browseResults = result.clubs;
 		browseError = result.error;
+		areaSearchLost = 'areaSearchLost' in result && result.areaSearchLost;
 		loading = false;
 	}
 
@@ -81,6 +83,7 @@
 		loading = false;
 	}
 
+	const AFTER_AREA_RETRY = ['[data-testid="clubs-area-retry"]', '[data-testid="clubs-search"]'];
 	const AFTER_RETRY = [
 		'[data-testid="clubs-membership-unknown"] button',
 		'[data-testid="clubs-load-error"] button',
@@ -231,6 +234,20 @@
 		<p class="post-run" data-testid="clubs-post-group-run">
 			<span>{m('groupRun.clubsNudge')}</span>
 			<a href="/group-runs/new">{m('groupRun.postCta')}</a>
+		</p>
+	{/if}
+
+	{#if subtab === 'browse' && areaSearchLost && !loading && !(loadError && visible.length === 0)}
+		<p class="membership-unknown" role="status" data-testid="clubs-area-search-lost">
+			{m('socialClubs.areaSearchLost')}
+			<button
+				class="btn btn-secondary btn-sm"
+				type="button"
+				onclick={handsFocus(loadBrowse, AFTER_AREA_RETRY)}
+				data-testid="clubs-area-retry"
+			>
+				{m('placeSearch.retry')}
+			</button>
 		</p>
 	{/if}
 

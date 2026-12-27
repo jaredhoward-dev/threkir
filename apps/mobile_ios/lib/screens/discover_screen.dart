@@ -11,7 +11,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../event_park_course.dart' show parseEventParkCourse;
 import '../event_nav.dart';
 import '../fab_clearance.dart';
-import '../geocoding.dart' show GeocodedPlace, geocodePlace;
+import '../geocoding.dart' show PlaceLookup, PlaceLookupStatus, lookupPlace;
 import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../group_run.dart' show eventPath;
@@ -38,7 +38,7 @@ class DiscoverScreen extends StatefulWidget {
   /// Test seams for Near me and the place field; production reads the best
   /// place the app knows and geocodes through the configured provider.
   final Future<KnownPlace?> Function()? locate;
-  final Future<GeocodedPlace?> Function(String term)? geocoder;
+  final Future<PlaceLookup> Function(String term)? geocoder;
 
   const DiscoverScreen({
     super.key,
@@ -326,24 +326,28 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       _locating = true;
       _nearError = null;
     });
-    GeocodedPlace? place;
+    PlaceLookup answer;
     try {
-      place = await (widget.geocoder ??
-          (q) => geocodePlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(term);
+      answer = await (widget.geocoder ??
+          (q) => lookupPlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(term);
     } catch (e) {
       debugPrint('discover: geocode failed: $e');
+      answer = const PlaceLookup.unavailable();
     }
     if (!mounted) return;
+    final place = answer.place;
     if (place == null) {
       setState(() {
         _locating = false;
-        _nearError = l10n.discoverNearNoMatch;
+        _nearError = answer.status == PlaceLookupStatus.unavailable
+            ? l10n.nearbyAreaSearchUnavailable
+            : l10n.discoverNearNoMatch;
       });
       return;
     }
     _set(() {
       _locating = false;
-      _center = (lat: place!.lat, lng: place.lng);
+      _center = (lat: place.lat, lng: place.lng);
       _radiusM = place.radiusM;
       _nearLabel = term;
     });
