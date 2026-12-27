@@ -1,0 +1,511 @@
+{
+  "pages": [
+    {
+      "url": "https://www.memorialparkconservancy.org/trail-status",
+      "reader": "closure_page/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "9b1dc4352cab041e",
+          "quote": "46°F"
+        },
+        {
+          "sha": "68a36568b561ca79",
+          "quote": "The latest updates on closures and conditions throughout Memorial Park’s 1,500 acre network of natural surface and concrete paths."
+        },
+        {
+          "sha": "752890c3c4d86283",
+          "quote": "GHORBA Race Series: The GHORBA Race Speed Series is coming back to Memorial Park! Races are being held the following dates at Memorial Park’s Bayou Wilds and p…"
+        },
+        {
+          "sha": "81f845373dcd55d6",
+          "quote": "November 14"
+        },
+        {
+          "sha": "648ca57dc2e9f62e",
+          "quote": "Blood Cancer United’ Light the Night: Taking place in Picnic Loop November 13-14. Park users should expect closures and limited access."
+        },
+        {
+          "sha": "dfbefd224121274d",
+          "quote": "The parking lots at the Running Complex and Picnic Loop close each night at 9:00 p.m. and will reopen the following morning at 4:30 a.m. The automatic gates al…"
+        },
+        {
+          "sha": "58e88d13b085ae58",
+          "quote": "The western portion of Outer Loop Trail will remain closed until 2027 for the construction of Memorial Groves."
+        },
+        {
+          "sha": "076e83a3ced805be",
+          "quote": "Visit the Memorial Park map to explore all the Park has to offer: trails, recreation facilities, historic sites, and more!"
+        },
+        {
+          "sha": "83cbf6ffbfd857d0",
+          "quote": "Visit the calendar to see our upcoming events and plan your next visit!"
+        },
+        {
+          "sha": "3f88bfc32ddb3823",
+          "quote": "Help keep the park WILD & beautiful for everyone to enjoy."
+        },
+        {
+          "sha": "4f6f765e51098dac",
+          "quote": "Use the Park at your own risk."
+        },
+        {
+          "sha": "adee55368cfe4b6d",
+          "quote": "Please obey all posted signs and check trail status regularly."
+        },
+        {
+          "sha": "f62b3753e700837a",
+          "quote": "Please only use designated trails or greenspaces."
+        },
+        {
+          "sha": "bbd88718abbdb0c7",
+          "quote": "Please do not disturb wild flowers and natural elements."
+        },
+        {
+          "sha": "d71d5f782810c1ad",
+          "quote": "Do not touch, feed, or scare wildlife."
+        },
+        {
+          "sha": "0eb30ad1f78d91fb",
+          "quote": "For information on events and permitting, please visit our Events and Permitting FAQ."
+        },
+        {
+          "sha": "855e3ae70cf6f2a2",
+          "quote": "For more information on parking at Memorial Park, please visit our dedicated Parking FAQ."
+        },
+        {
+          "sha": "a84d3f3d09bfbf2b",
+          "quote": "What items and activities are prohibited at the Park?"
+        },
+        {
+          "sha": "5e9e6538076bd9dd",
+          "quote": "To ensure the health of the Park ecology and the safety of other Park users, the following activities are prohibited:"
+        },
+        {
+          "sha": "172fee48890c9492",
+          "quote": "Balloon arches, balloons, and balloon fragments—more so than other trash materials—end up in the natural areas of the park and make their way to our waterways,…"
+        },
+        {
+          "sha": "f4b450b10f64fc57",
+          "quote": "Slack lines or tethering items to a tree"
+        },
+        {
+          "sha": "b0c9f2e93f6d70b4",
+          "quote": "Use of equipment that causes any harm to the Park, such a tire-dragging"
+        },
+        {
+          "sha": "550fcea68ef4fa3f",
+          "quote": "Water activities such as dunking booths or ‘slip and slides’, water balloons, petting zoos or non-domestic animals, moonwalks or other inflatables"
+        },
+        {
+          "sha": "f6c71df91bb413eb",
+          "quote": "Candles, rice, confetti, flower petals, plastic eggs, smoke/fog machines, silly string, birdseed, potpourri, glitter, or any substance of that nature"
+        },
+        {
+          "sha": "266133d65332a7e9",
+          "quote": "Attaching anything to the exterior or interior of any Park property which will cause permanent changes or alterations"
+        },
+        {
+          "sha": "e474beccafa83019",
+          "quote": "Tape, nails, or staples on anything within the Park, including trees"
+        },
+        {
+          "sha": "bc80f2294c0c06b8",
+          "quote": "Generators are prohibited without a special use permit and are approved on a case-by-case only basis."
+        },
+        {
+          "sha": "68095f95c8b70de8",
+          "quote": "Contact us for more information."
+        },
+        {
+          "sha": "4c932e844ed5a245",
+          "quote": "Where can I ride a bike at the Park?"
+        },
+        {
+          "sha": "81ec2a6f64f3d880",
+          "quote": "We encourage biking in many areas of the Park, except on the Seymour Lieberman Trail and Cullen Timing Track. Motorized bikes and e-bikes are not permitted. Bi…"
+        },
+        {
+          "sha": "7ce7916c73ddba32",
+          "quote": "Can I bring my dog to Memorial Park?"
+        },
+        {
+          "sha": "3bb10487d4517941",
+          "quote": "Yes! We love furry animals of all kinds. Please keep in mind, per the City of Houston ordinance, dogs must remain on a leash at all times. Dogs are not allowed…"
+        },
+        {
+          "sha": "ec2b24c7c3fde422",
+          "quote": "Can I bring a stroller?"
+        },
+        {
+          "sha": "7f6d853b274a4b39",
+          "quote": "Yes, strollers are allowed throughout all areas of Memorial Park."
+        },
+        {
+          "sha": "17878191b9385310",
+          "quote": "Is Memorial Park compliant with ADA standards of accessibility?"
+        },
+        {
+          "sha": "fe109bb2f426d112",
+          "quote": "Most areas of Memorial Park are fully accessible in accordance with ADA standards. However, rugged and natural terrain in Bayou Wilds trails may present greate…"
+        },
+        {
+          "sha": "b0e3da4241ac4198",
+          "quote": "Does Memorial Park have disabled parking?"
+        },
+        {
+          "sha": "f6470b2adc5b36db",
+          "quote": "Yes, there are a number of accessible parking spaces throughout Memorial Park. Designated disabled spots are free with valid plates or placards. Vehicles with…"
+        },
+        {
+          "sha": "d80d6cade018e9c3",
+          "quote": "Is there WiFi at the Park?"
+        },
+        {
+          "sha": "bc86a6fd62159d03",
+          "quote": "There is limited WiFi access at the Park. Trails and greenspaces do not have accessible WiFi. WiFi is available in the Visitor’s Center and for patrons at dini…"
+        },
+        {
+          "sha": "25c7f2c993dc98dc",
+          "quote": "Are there places to eat at the Park?"
+        },
+        {
+          "sha": "9ca4cc80c9001637",
+          "quote": "Memorial Park Conservancy is pleased to have a variety of dining options available at the Park."
+        },
+        {
+          "sha": "90994f774f73439e",
+          "quote": "Visitors are also encouraged to bring their own snacks or picnic items to enjoy."
+        },
+        {
+          "sha": "d5c4c22b2b283145",
+          "quote": "Can I take photos and videos at the Park?"
+        },
+        {
+          "sha": "3ba015c478c197e3",
+          "quote": "Yes! We love when park users capture their favorite spaces at Memorial Park. If you would like to share your photos or videos on social media, feel free to tag…"
+        },
+        {
+          "sha": "1e75ddb20ca82357",
+          "quote": "While professional photography is allowed at Memorial Park, it does require a permit. Please visit our Events and Permitting webpage for more information."
+        },
+        {
+          "sha": "a958da410af91252",
+          "quote": "Can I have a picnic at Memorial Park?"
+        },
+        {
+          "sha": "5db8692a60fd8fc3",
+          "quote": "Yes! Memorial Park has an abundance of picnic-perfect locations, from Picnic Loop to Clay Family Eastern Glades. Visit our map to help plan your next picnic!"
+        },
+        {
+          "sha": "b416c32eb6ad37e5",
+          "quote": "How can I get involved at Memorial Park?"
+        },
+        {
+          "sha": "96a16e6d48be6d10",
+          "quote": "Memorial Park Conservancy offers a membership program that allows park users to get involved and give back to their favorite greenspace! Check out our Friends…"
+        },
+        {
+          "sha": "bdf1687fbf4bdd94",
+          "quote": "Both free and paid parking is available throughout the Park."
+        },
+        {
+          "sha": "a477287092a6b4ed",
+          "quote": "Is there a Lost and Found?"
+        },
+        {
+          "sha": "7e1da4a49283da98",
+          "quote": "Items found in Memorial Park can be turned in to the Memorial Park Conservancy front desk located in the Cullen Running Trails Center: 7575 North Picnic Lane,…"
+        },
+        {
+          "sha": "6ad920dd151e8a5d",
+          "quote": "Please visit Cullen Running Trails Center during operating hours or call the front desk at 713.863.8403 x0 to inquire about lost items."
+        },
+        {
+          "sha": "f7a1a7ab63d1003f",
+          "quote": "There is an additional lost and found at the Memorial Park Golf Course Pro Shop and at the Memorial Park Tennis Center. The Golf Course can be reached at 832.9…"
+        },
+        {
+          "sha": "84a541014e8bd990",
+          "quote": "The ‘Lost and Found’ board located along the Seymour Lieberman Trail is not managed or monitored by Memorial Park Conservancy."
+        },
+        {
+          "sha": "92aba4dab4183ad3",
+          "quote": "How do I become a vendor at the Park?"
+        },
+        {
+          "sha": "d9cd4971e10cf131",
+          "quote": "The sale and/or marketing of goods and services is not permitted."
+        },
+        {
+          "sha": "93f85afef6a91c39",
+          "quote": "Vending or commercial sales of any sort, including recreational offerings, are prohibited without a permit."
+        },
+        {
+          "sha": "cd9e38ec719bbe7e",
+          "quote": "Exhibiting or performing to derive revenue is not permitted."
+        },
+        {
+          "sha": "58211396e8f92310",
+          "quote": "For information about becoming a sanctioned Memorial Park Food Truck, please contact us below."
+        },
+        {
+          "sha": "5567006c2f52d418",
+          "quote": "All Group Fitness vendors must be permitted through Memorial Park Conservancy. Permits are granted through an application process."
+        },
+        {
+          "sha": "1e45fac57ef824ed",
+          "quote": "Where can I recycle at the Park?"
+        },
+        {
+          "sha": "4e205edb36fcf134",
+          "quote": "For disposal of items during your visit, recycle bins are available throughout the Park at the Cullen Running Trails Center, Clay Family Eastern Glades, Kinder…"
+        },
+        {
+          "sha": "93bc03cd0147b1ac",
+          "quote": "What activities are allowed on the Clay Family Eastern Glades and Kinder Land Bridge Lawns?"
+        },
+        {
+          "sha": "ab75b12160f5909b",
+          "quote": "To keep the Eastern Glades and Land Bridge lawns healthy, Memorial Park Conservancy does not allow organized recreational activities such as soccer or volleyba…"
+        },
+        {
+          "sha": "8b0bc7a17335b536",
+          "quote": "What should I do if I encounter wildlife at the Park?"
+        },
+        {
+          "sha": "a9f3b95058f78e9f",
+          "quote": "Memorial Park is home to many wild animals, including coyotes and venomous snakes. Please respect the natural habitat of these animals. Always stay on marked t…"
+        },
+        {
+          "sha": "f5ae52f1d6d5f8be",
+          "quote": "Can I fish, swim or kayak at Hines Lake?"
+        },
+        {
+          "sha": "784ffad4468abf95",
+          "quote": "To preserve the natural habitat at Hines Lake, all activities including fishing, swimming, and boating are prohibited. Feeding, trapping, and touching wildlife…"
+        },
+        {
+          "sha": "0d11227043da910a",
+          "quote": "Can I feed the wildlife at Hines Lake?"
+        },
+        {
+          "sha": "ebdebed074e5504d",
+          "quote": "Feeding wildlife is prohibited throughout the Park as it can be dangerous for both the animals and for humans."
+        },
+        {
+          "sha": "10f6807cb928d644",
+          "quote": "Restrooms in the Park are available to the general public."
+        },
+        {
+          "sha": "f108721bb13d203d",
+          "quote": "All visitors must avoid negatively impacting the Park or other park users in any way."
+        },
+        {
+          "sha": "961930355d15e052",
+          "quote": "Park users must comply with directions from Park personnel. Please obey all posted rules and signs."
+        },
+        {
+          "sha": "4a494857f020e030",
+          "quote": "Parking is for park users only. Do not leave valuables unattended in your vehicle. Vehicles are prohibited off roadways and beyond parking areas. No parking on…"
+        },
+        {
+          "sha": "6a51b1262f64d554",
+          "quote": "TEMPORARY CLOSURES"
+        },
+        {
+          "sha": "35f5bcc1441db912",
+          "quote": "The sensitive nature of the Park’s ecology may require closures from time to time. Use of closed areas of the Park or trail system may be considered criminal t…"
+        },
+        {
+          "sha": "db7139f574833a5a",
+          "quote": "Distribution or sale of alcoholic beverages are prohibited, unless otherwise permitted."
+        },
+        {
+          "sha": "f616d79ade45304e",
+          "quote": "Littering and dumping are prohibited."
+        },
+        {
+          "sha": "ce18ed4267a31e01",
+          "quote": "Smoking and vaping are prohibited."
+        },
+        {
+          "sha": "6ead918ee4ee68fd",
+          "quote": "Balloons are not allowed in Memorial Park due to the threat they pose to wildlife."
+        },
+        {
+          "sha": "d5a13e358162620c",
+          "quote": "Candles, rice, confetti, flower petals, smoke/fog machines, silly string, birdseed, potpourri, glitter, or any substance of that nature are prohibited."
+        },
+        {
+          "sha": "a8ebcce57719c7d9",
+          "quote": "For the comfort of other Park users, generators are not allowed."
+        },
+        {
+          "sha": "d660f64a84915134",
+          "quote": "Trees, plants, and fauna shall not be disturbed or installed."
+        },
+        {
+          "sha": "31dcb45d27c84989",
+          "quote": "Feeding or touching wildlife is prohibited."
+        },
+        {
+          "sha": "0401ecb72ca0f114",
+          "quote": "Scooters, skateboards, and motor vehicles of any kind are prohibited on natural surface (hike and bike) trails, the Roy H. Cullen Timing Track, and the Seymour…"
+        },
+        {
+          "sha": "c16d61c770e46097",
+          "quote": "Staking items into the ground is not allowed at Memorial Park. Tents, hammocks, and umbrellas may be used, but must be on stands only. Attaching tape, nails, o…"
+        },
+        {
+          "sha": "34e20407c0cd13de",
+          "quote": "Hunting or use of firearms, and unlicensed guns are not allowed in the Park."
+        },
+        {
+          "sha": "f522881905d29cb2",
+          "quote": "Fishing, swimming, or watercrafts of any kind are not allowed at Hines Lake."
+        },
+        {
+          "sha": "85f0722872a7069b",
+          "quote": "No gambling of any kind."
+        },
+        {
+          "sha": "f766f59806c20969",
+          "quote": "No attaching anything to the exterior or interior of any Park property including trees—this includes tape, nails, staples, rope, or wires which can cause perma…"
+        },
+        {
+          "sha": "a19cfef68f89e4f5",
+          "quote": "The Seymour Lieberman Trail is pedestrian only. NO BIKES."
+        },
+        {
+          "sha": "b68e1efc2389643c",
+          "quote": "When using the Park’s trail systems, stay on designated trails. Shortcutting the trail and bypassing muddy areas destroys vegetation, leads to erosion, reduces…"
+        },
+        {
+          "sha": "a73545dcf5c5942a",
+          "quote": "Pets must remain on leash at all times. Owners must pick up after their pets."
+        },
+        {
+          "sha": "4b2812d4dfd083b7",
+          "quote": "Fires must be contained in grills. Grills are available for use on-site, and personal charcoal grills are allowed (unless a burn ban is in effect). Fires may o…"
+        },
+        {
+          "sha": "88bf907204e141f1",
+          "quote": "Personal grills are allowed for use at Picnic Loop and Vale-Asche Playground only. If not reserved, on-site grills are available for use on a first-come, first…"
+        },
+        {
+          "sha": "9368d501693167b1",
+          "quote": "Be respectful of other Park users and nearby residents by keeping noise levels to a minimum. Users must adhere to the City of Houston noise ordinance. Amplifie…"
+        },
+        {
+          "sha": "eec0e960c8152565",
+          "quote": "Vending and commercial activities, including professional photography, requires a permit."
+        },
+        {
+          "sha": "59bf3ec9cb9deeb1",
+          "quote": "Photography or film props exceeding hand-held size or lighting amendments are prohibited. Film and professional and/or commercial photography requires a Film a…"
+        },
+        {
+          "sha": "aff1e3fbc4ade244",
+          "quote": "Marketing and advertising are prohibited without explicit permission from Memorial Park Conservancy."
+        },
+        {
+          "sha": "7c7a20cdb92c33d1",
+          "quote": "Drone/aerial craft operation and aerial photography is prohibited without explicit permission from Memorial Park Conservancy."
+        },
+        {
+          "sha": "b41d4b90f4f5e8aa",
+          "quote": "The following items are prohibited without prior approval from the Memorial Park Conservancy:"
+        },
+        {
+          "sha": "8bec0501c91f93d6",
+          "quote": "Distribution of food and alcohol"
+        },
+        {
+          "sha": "246fcf80c9e45bcb",
+          "quote": "Please note that proof of permit, insurance, a fee, and/or a deposit may be required at least 10 business days prior to the event."
+        },
+        {
+          "sha": "52d7367780342901",
+          "quote": "Any structures exceeding 800 square feet, portable stage, portable toilets, and any event exceeding 250 guests requires advance proof of insurance and permitti…"
+        },
+        {
+          "sha": "e0630ab66f823641",
+          "quote": "Certain areas of the Park are available for private rental. Groups or gatherings of 30 or more requires a permit. See Reservations to learn more and make a res…"
+        },
+        {
+          "sha": "945b18e72fe67519",
+          "quote": "Events that practice discrimination based on race, creed, color, sex, gender, national origin, age, or condition of handicap are not permitted. Memorial Park C…"
+        },
+        {
+          "sha": "3f9e15f80d164c1c",
+          "quote": "To help preserve the health of the lawn areas, the following are NOT permitted:"
+        },
+        {
+          "sha": "817164874170226b",
+          "quote": "Volleyball, soccer, lacrosse, or other sports nets/goals"
+        },
+        {
+          "sha": "bf330c3e07e6e8f5",
+          "quote": "Organized events, sport games, or practices"
+        },
+        {
+          "sha": "70395e53110f9eae",
+          "quote": "Staking, drilling, or hammering into the ground"
+        },
+        {
+          "sha": "dd82a62fc10ad496",
+          "quote": "Bicycles and skateboards must be walked on grass"
+        },
+        {
+          "sha": "1939656882b20b48",
+          "quote": "The use of drones is not allowed in any part of Memorial Park, unless explicitly authorized by the Memorial Park Conservancy."
+        },
+        {
+          "sha": "f3b71350aa917e5f",
+          "quote": "Crawfish boils are not allowed in Memorial Park."
+        },
+        {
+          "sha": "39bf9a6cf85e86be",
+          "quote": "Memorial Park strictly adheres to the City of Houston Smoking Ordinance and is smoke-free."
+        },
+        {
+          "sha": "3879fbbf9b24fa92",
+          "quote": "Plan your visit to the park"
+        },
+        {
+          "sha": "f8cf459469e01f17",
+          "quote": "December 9, 2026"
+        },
+        {
+          "sha": "4755dd07afdcd6c2",
+          "quote": "Support your Park in Style with Memorial Park Conservancy Merch!"
+        },
+        {
+          "sha": "6f26c58cc7d8458b",
+          "quote": "December 7, 2026"
+        },
+        {
+          "sha": "8fd5611f35049f5f",
+          "quote": "PRESS RELEASE: Memorial Park introduces the East Pedestrian Bridge project and completion of the Outer Loop Trail"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://map.memorialparkconservancy.org/",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "unreadable",
+        "detail": "the page has 113 characters of text: it is drawn by a script, or is not the page",
+        "since": "2026-12-24"
+      }
+    }
+  ]
+}

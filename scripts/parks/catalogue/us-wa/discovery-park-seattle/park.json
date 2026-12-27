@@ -7,13 +7,13 @@
   "region_code": "US-WA",
   "country_code": "US",
   "timezone": "America/Los_Angeles",
-  "website_url": "https://www.seattle.gov/parks/allparks/discovery-park",
+  "website_url": "https://www.seattle.gov/parks/parks/discovery-park",
   "osm_boundary": "relation/4874562"
  },
  "trail_review": {
   "checked_at": "2026-12-03",
   "source_urls": [
-   "https://www.seattle.gov/parks/allparks/discovery-park",
+   "https://www.seattle.gov/parks/parks/discovery-park",
    "https://fodp.org/wp-content/uploads/2025/02/Discovery-Park-map-2025.pdf",
    "https://www.openstreetmap.org/relation/4874562"
   ],
@@ -37,9 +37,9 @@
   "refused": {},
   "fords": [],
   "access_notes": [
-   "Discovery Park is open 4:30 am to 11 pm (https://www.seattle.gov/parks/allparks/discovery-park and the park map, https://fodp.org/wp-content/uploads/2025/02/Discovery-Park-map-2025.pdf, checked 2026-12-03).",
+   "Discovery Park is open 4:30 am to 11 pm (https://www.seattle.gov/parks/parks/discovery-park, checked 2026-12-26, and the park map, https://fodp.org/wp-content/uploads/2025/02/Discovery-Park-map-2025.pdf, checked 2026-12-03).",
    "Bicycles are allowed only on paved roads, not on trails, and visitors are asked to stay on designated trails (park map, checked 2026-12-03). The Loop Trail is foot-only; the course crosses park roads, some open to cars, at grade.",
-   "General parking is in the North, East and South lots; the beach lot is for ADA placard holders only, and Discovery Park Boulevard has no general parking past the East Lot (https://www.seattle.gov/parks/allparks/discovery-park, checked 2026-12-03). The Visitor Center beside the East Lot is closed until summer 2027."
+   "General parking is in the North, East and South lots; the beach lot is for ADA placard holders only, and Discovery Park Boulevard has no general parking past the East Lot (https://www.seattle.gov/parks/parks/discovery-park, checked 2026-12-26). The Visitor Center beside the East Lot is closed until summer 2027."
   ]
  },
  "courses": [

@@ -1,0 +1,270 @@
+{
+  "pages": [
+    {
+      "url": "https://www.portland.gov/parks/nature/trail-closures-and-delays",
+      "reader": "closure_page/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"1798132024\"",
+      "last_modified": "Thu, 24 Dec 2026 17:07:04 GMT",
+      "notices": [
+        {
+          "sha": "d30b04d84fea7b77",
+          "quote": "Trail Closures and Delays"
+        },
+        {
+          "sha": "3ed2b7bef3771809",
+          "quote": "Label: Information"
+        },
+        {
+          "sha": "e6a42166a19d79fe",
+          "quote": "View full size image of Trail Closures and Delays"
+        },
+        {
+          "sha": "62fa4e8ff0bffbd5",
+          "quote": "Winter storms can create messy trail conditions across Portland parks. Conditions can change quickly, and it will take time for crews to assess and clear affec…"
+        },
+        {
+          "sha": "4e7fc776359963bd",
+          "quote": "Please see Portland Parks & Recreation's Inclement Weather Policy for additional closure information during extreme weather."
+        },
+        {
+          "sha": "12dd7678a6cbe30d",
+          "quote": "Trail issues"
+        },
+        {
+          "sha": "d54f4befecac3afb",
+          "quote": "Contact ParkTrails@PortlandOregon.gov to report trail hazards or failures."
+        },
+        {
+          "sha": "c16e5272e62f324a",
+          "quote": "Report a Trail Hazard or Failure"
+        },
+        {
+          "sha": "910e67e4600a4b3c",
+          "quote": "Tree issues"
+        },
+        {
+          "sha": "abd5cb9fe54b176c",
+          "quote": "Call 503-823-TREE to report tree emergencies on public roads or City property."
+        },
+        {
+          "sha": "ff75e02d72d5762e",
+          "quote": "Report a Tree Emergency"
+        },
+        {
+          "sha": "22b349ce49828c95",
+          "quote": "Forest Park"
+        },
+        {
+          "sha": "02496526166da85e",
+          "quote": "Ridge Trail"
+        },
+        {
+          "sha": "87973677aa5d20cc",
+          "quote": "A section of the Ridge Trail between Bridge Ave and Leif Erickson was destroyed by a tree fall and the trail is impassible. For your safety, please avoid this…"
+        },
+        {
+          "sha": "565e374df4c4703d",
+          "quote": "Ridge Trail parking area on NW Bridge Avenue"
+        },
+        {
+          "sha": "c568b6d41c0dca75",
+          "quote": "Ridge Trail parking area on NW Bridge Avenue is closed indefinitely due to safety concerns. This area presents significant safety issues, including falling roc…"
+        },
+        {
+          "sha": "e7fb2c10f8ae160d",
+          "quote": "Wildwood Trail at mile 15.2 - Caution"
+        },
+        {
+          "sha": "08791cfdd318ec60",
+          "quote": "Caution: There is a stepped bypass route to the bridge on the Wildwood Trail at mile 15.2. The bridge is closed. Please use caution at this temporary crossing…"
+        },
+        {
+          "sha": "46698e6eca1690d7",
+          "quote": "Woods Memorial Natural Area"
+        },
+        {
+          "sha": "b347b5e74b19c0f3",
+          "quote": "Stairway Trail"
+        },
+        {
+          "sha": "3506e49c8bfbfad4",
+          "quote": "Stairway Trail from Little Trail to Woods Creek Trail is closed due to bridge damage from a tree fall. For your safety, please respect the closure and use othe…"
+        },
+        {
+          "sha": "cf9c840390195b4b",
+          "quote": "Hoyt Arboretum in Washington Park"
+        },
+        {
+          "sha": "43820667e3751c8c",
+          "quote": "The Bristlecone Pine Trail is closed for construction from Fall 2026 to Fall 2027."
+        },
+        {
+          "sha": "9f4917b82f3c1639",
+          "quote": "The Bristlecone Pine Trail Accessibility Improvements Project will renovate the existing 1-mile out and back trail and the parking lot that serves as a trailhe…"
+        },
+        {
+          "sha": "6c42fed2864a3b0a",
+          "quote": "River View Natural Area"
+        },
+        {
+          "sha": "9c7f6d7377409a05",
+          "quote": "Trail 3 and Trail 6"
+        },
+        {
+          "sha": "df7d96e697764b43",
+          "quote": "Closures: Trail 3, in the southeast corner of River View Natural Area, is closed due to a catastrophic trail failure where it crosses Stream 6. The area is ext…"
+        },
+        {
+          "sha": "0d04986e9eb2e687",
+          "quote": "View full size image of Map showing Trail 3 and Trail 6 closures in River View Natural Area"
+        },
+        {
+          "sha": "28fc209d7d16dc1d",
+          "quote": "Springwater Corridor Trail"
+        },
+        {
+          "sha": "303f919a226f3d48",
+          "quote": "SE Dee Street and SE Haley Road"
+        },
+        {
+          "sha": "a49b77b3266e2e10",
+          "quote": "Starting September 8, 2026, the Springwater Corridor Trail will be closed between Boring Station Park (SE Dee St) and SE Haley Rd and is anticipated to continu…"
+        },
+        {
+          "sha": "31a9d4c434816e95",
+          "quote": "The trail will be completely closed between these two points during construction (Mon-Fri, 7 a.m. to 5 p.m.)."
+        },
+        {
+          "sha": "dc9cddc1f6ecca54",
+          "quote": "A-frame closure signs will be placed at either end of the closed section."
+        },
+        {
+          "sha": "2039c5dd596df240",
+          "quote": "A shuttle will be available for the approximately ¾ mile detour route."
+        },
+        {
+          "sha": "7eba7ba7d24420b5",
+          "quote": "A-frame signs (see attached) will designate the shuttle stops at either end of the closure."
+        },
+        {
+          "sha": "2483dbd53b573465",
+          "quote": "A shuttle vehicle will transport trail users around the work zone from closure point to closure point."
+        },
+        {
+          "sha": "79b00262cf0c78d1",
+          "quote": "The shuttle vehicle will operate continuously between the closure points during work hours (Mon-Fri, 7 a.m. to 5 p.m.)."
+        },
+        {
+          "sha": "105c10a89287066c",
+          "quote": "The shuttle will be capable of transporting 8-10 passengers with a rack for bicycles and mobility devices (wheelchairs, scooters)."
+        },
+        {
+          "sha": "7a736a7a59caec6b",
+          "quote": "Estimated wait times are 5-10 minutes"
+        },
+        {
+          "sha": "8a96b441dbd68df3",
+          "quote": "For more information, please visit PGE's project webpage"
+        },
+        {
+          "sha": "3282b52a4e6a246c",
+          "quote": "Whitaker Ponds"
+        },
+        {
+          "sha": "cf5126fd4079fec7",
+          "quote": "Boardwalk Beginning January 6, 2025, the boardwalk out to the floating dock will be closed for approximately 3-6 months while the boardwalk is getting repaired…"
+        },
+        {
+          "sha": "2105b3526e04a45b",
+          "quote": "Inclement Weather Policy"
+        },
+        {
+          "sha": "a2e3e39493c67aca",
+          "quote": "Portland Parks & Recreation’s developing civil rights page offers information related to making programming more accessible and inclusive."
+        },
+        {
+          "sha": "093e7d5fdbaacfa9",
+          "quote": "Contact"
+        },
+        {
+          "sha": "d69677509a040ac5",
+          "quote": "Soft Surface Trails Program"
+        },
+        {
+          "sha": "c0250efa8157f2aa",
+          "quote": "parktrails@portlandoregon.gov"
+        },
+        {
+          "sha": "e6eaea18e885e107",
+          "quote": "Location"
+        },
+        {
+          "sha": "d37f02f7698600b4",
+          "quote": "Label: Natural area"
+        },
+        {
+          "sha": "3928f1ff1981c4d9",
+          "quote": "Springwater Corridor"
+        },
+        {
+          "sha": "eec381e49059e010",
+          "quote": "Park location or entrance"
+        },
+        {
+          "sha": "79b61987db97c134",
+          "quote": "Springwater Corridor main entrance"
+        },
+        {
+          "sha": "c92d13a918741181",
+          "quote": "SE Ivon Street to Boring, Oregon Portland, OR"
+        },
+        {
+          "sha": "54970dd1355331b2",
+          "quote": "Get directions"
+        },
+        {
+          "sha": "8ecda25a320247c6",
+          "quote": "Peninsula Crossing Trail"
+        },
+        {
+          "sha": "a2f07d05eeee8a54",
+          "quote": "Label: Park"
+        },
+        {
+          "sha": "cab114c26315ab4a",
+          "quote": "Peninsula Crossing Trail main entrance"
+        },
+        {
+          "sha": "b884be6ac5f2c73c",
+          "quote": "N Willamette Blvd to Columbia Blvd Portland, OR 97203"
+        },
+        {
+          "sha": "22d11659ebb9d6ec",
+          "quote": "Marquam Nature Park"
+        },
+        {
+          "sha": "37d2ba3aa0a4d0f7",
+          "quote": "Marquam Nature Park main entrance"
+        },
+        {
+          "sha": "7986607c48f97f90",
+          "quote": "Main entrance:, SW Marquam St Portland, OR 97201"
+        },
+        {
+          "sha": "e0f86f8ffc57886b",
+          "quote": "Related"
+        },
+        {
+          "sha": "a9eae17a18125ad0",
+          "quote": "Weather Information and Closures"
+        },
+        {
+          "sha": "685a7681825b2976",
+          "quote": "See something we could improve on this page? Give website feedback."
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

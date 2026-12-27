@@ -7,15 +7,15 @@
     "region_code": "US-NY",
     "country_code": "US",
     "timezone": "America/New_York",
-    "website_url": "https://www.centralparknyc.org/activities/running",
+    "website_url": "https://www.centralparknyc.org/activities/guides/running",
     "osm_boundary": "way/427818536"
   },
   "trail_review": {
     "checked_at": "2026-12-03",
     "source_urls": [
       "https://s3.amazonaws.com/assets.centralparknyc.org/media/documents/CPCWeb_DownloadableMaps_202510_Running.pdf",
-      "https://www.centralparknyc.org/activities/running",
-      "https://www.centralparknyc.org/rules",
+      "https://www.centralparknyc.org/activities/guides/running",
+      "https://www.centralparknyc.org/rules-regulations-permits",
       "https://www.openstreetmap.org/way/427818536"
     ],
     "designated": [
@@ -124,8 +124,8 @@
     "access_notes": [
       "The Reservoir running track is one-way: the Central Park Conservancy's running map (October 2025) asks runners to run only counterclockwise, and says dogs, strollers and bikes are not allowed on the track at any time (checked 2026-12-03).",
       "The bridle path is a dirt path shared with horses and with walkers, and dogs must be on a leash there; the Conservancy's running map marks it no bicyclists (checked 2026-12-03).",
-      "A group of more than 20 runners needs a permit from NYC Parks, and large parts of the park close to all visitors on the New York City Marathon's race day (Conservancy running guide, https://www.centralparknyc.org/activities/running, checked 2026-12-03).",
-      "The park drives that circle the park are car-free and one-way counterclockwise, shared by runners, walkers, cyclists and authorized vehicles, with a runners' and walkers' lane on the left; the 66th, 79th, 86th and 96th Street transverse roads carry cars (Conservancy rules page, https://www.centralparknyc.org/rules, checked 2026-12-03). The Conservancy's running map (October 2025) says the drives are shared by runners, walkers, skaters, horse carriages and more and can be very congested on weekends and nice days (checked 2026-12-03)."
+      "A group of more than 20 runners needs a permit from NYC Parks, and large parts of the park close to all visitors on the New York City Marathon's race day (Conservancy running guide, https://www.centralparknyc.org/activities/guides/running, checked 2026-12-26).",
+      "The park drives that circle the park are car-free and one-way counterclockwise, shared by runners, walkers, cyclists and authorized vehicles, with a runners' and walkers' lane on the left; the 66th, 79th, 86th and 96th Street transverse roads carry cars (Conservancy rules page, https://www.centralparknyc.org/rules-regulations-permits, and for the lane its running guide, https://www.centralparknyc.org/activities/guides/running, both checked 2026-12-26). The Conservancy's running map (October 2025) says the drives are shared by runners, walkers, skaters, horse carriages and more and can be very congested on weekends and nice days (checked 2026-12-03)."
     ],
     "foot_confirmed": {
       "36185337": "A Central Park drive: the Conservancy's running map (October 2025) says the drives are shared by runners, walkers, skaters, horse carriages and more, and its rules page gives runners and walkers a lane on the left (checked 2026-12-03).",
@@ -242,7 +242,7 @@
       "checkpoint_count": 4,
       "published": {
         "distance_mi": 1.58,
-        "source": "https://www.centralparknyc.org/activities/running",
+        "source": "https://www.centralparknyc.org/activities/guides/running",
         "note": "The Central Park Conservancy's running guide and running map: a 1.58-mile loop, run counterclockwise."
       }
     },
@@ -271,7 +271,7 @@
       "checkpoint_count": 4,
       "published": {
         "distance_mi": 1.66,
-        "source": "https://www.centralparknyc.org/activities/running",
+        "source": "https://www.centralparknyc.org/activities/guides/running",
         "note": "The Central Park Conservancy's running guide and running map: a 1.66-mile bridle path loop round the Reservoir running track."
       }
     }

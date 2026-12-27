@@ -1,0 +1,80 @@
+{
+  "pages": [
+    {
+      "url": "https://www.minneapolisparks.org/parks-destinations/parks-lakes/minneapolis_chain_of_lakes_regional_park/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Thu, 24 Dec 2026 17:56:24 GMT",
+      "notices": [
+        {
+          "sha": "50c31ca0b2f0ef45",
+          "quote": "Bottineau Recreation Center is closed December 21-24 and Harrison Recreation Center is closed December 28-31 for gym floor resurfacing."
+        },
+        {
+          "sha": "a000f614190452cd",
+          "quote": "Road Closures"
+        },
+        {
+          "sha": "1f59edd743ebf9c2",
+          "quote": "Closing the Gap: Investing in Youth"
+        },
+        {
+          "sha": "f49ab776bcb804e0",
+          "quote": "Parkway Use: You must obtain a permit for special use of the parkway including closures, and dumpsters, trucks, limousines or carriages on the parkway. View pa…"
+        },
+        {
+          "sha": "a834e365e20aed9c",
+          "quote": "Bottineau Recreation Center is closed December 21-24 for gym floor resurfacing."
+        },
+        {
+          "sha": "4a222d0292a49e99",
+          "quote": "Harrison Recreation Center is closed December 28-31 for gym floor resurfacing."
+        },
+        {
+          "sha": "41f38423661df740",
+          "quote": "Restrooms at Regional Park facilities are closed for the season"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.minneapolisparks.org/parks-destinations/parks-lakes/lake_harriet_park/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Thu, 24 Dec 2026 17:58:05 GMT",
+      "notices": [
+        {
+          "sha": "50c31ca0b2f0ef45",
+          "quote": "Bottineau Recreation Center is closed December 21-24 and Harrison Recreation Center is closed December 28-31 for gym floor resurfacing."
+        },
+        {
+          "sha": "a000f614190452cd",
+          "quote": "Road Closures"
+        },
+        {
+          "sha": "1f59edd743ebf9c2",
+          "quote": "Closing the Gap: Investing in Youth"
+        },
+        {
+          "sha": "f49ab776bcb804e0",
+          "quote": "Parkway Use: You must obtain a permit for special use of the parkway including closures, and dumpsters, trucks, limousines or carriages on the parkway. View pa…"
+        },
+        {
+          "sha": "a834e365e20aed9c",
+          "quote": "Bottineau Recreation Center is closed December 21-24 for gym floor resurfacing."
+        },
+        {
+          "sha": "4a222d0292a49e99",
+          "quote": "Harrison Recreation Center is closed December 28-31 for gym floor resurfacing."
+        },
+        {
+          "sha": "41f38423661df740",
+          "quote": "Restrooms at Regional Park facilities are closed for the season"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

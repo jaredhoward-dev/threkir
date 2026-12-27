@@ -1,0 +1,18 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/york-river",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "b59a500039193631",
+          "quote": "The park is open from 8 a.m. to dusk. The park visitor center, office, and gift shop are open daily, 8 a.m.-3:30 p.m. The office may close due to staffing issu…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

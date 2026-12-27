@@ -1,0 +1,26 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/pocahontas",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "7f4ba7b4833aeb87",
+          "quote": "Archery hunting by special permit only is permitted in select areas of the park Monday through Friday until Jan. 1. These areas will remain open to public use.…"
+        },
+        {
+          "sha": "20e2c82f64759d36",
+          "quote": "Aquatic Recreation Center Closed for the season until May 29, 2027"
+        },
+        {
+          "sha": "97a6c79d0f7f650b",
+          "quote": "Boat rentals Park boat rentals are closed for the season until April 2027. Whenever Watersports self-serve kiosk: closed for the season, will re-open in the sp…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

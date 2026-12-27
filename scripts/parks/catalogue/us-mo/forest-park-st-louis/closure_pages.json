@@ -1,0 +1,116 @@
+{
+  "pages": [
+    {
+      "url": "https://www.forestparkforever.org/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"0e5172fa1e4c72fe9a7cf1e11299172e\"",
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "4acf88d7d37494a4",
+          "quote": "The Dennis & Judith Jones Visitor and Education Center has shorter hours on Saturday and Sunday during the colder months. The Visitor Center will have holiday…"
+        },
+        {
+          "sha": "0f134a0ff24d728f",
+          "quote": "(Closing Night) Wild Lights"
+        },
+        {
+          "sha": "4c639835d88a1597",
+          "quote": "Laser Shows at the Planetarium (Closing Date)"
+        },
+        {
+          "sha": "e036ba027bbda0a6",
+          "quote": "(Closing Date) Women Impressionists and the Land"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.forestparkforever.org/navigation",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"c9f55d86c1779301d7ceff2f881d3f55\"",
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "2e25c8ef60d90d04",
+          "quote": "You can find helpful volunteers, information, maps and more at the Dennis & Judith Jones Visitor & Education Center. There are two free parking lots close to t…"
+        },
+        {
+          "sha": "4293291f9821aa0c",
+          "quote": "Traffic Closures & Alerts"
+        },
+        {
+          "sha": "f3c2e60ffd9fe88e",
+          "quote": "There is always something happening in Forest Park. Visit the News & Alerts page on ForestParkMap.org for the most up-to-date information on routes, delays, cl…"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.forestparkforever.org/dual-path",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"7c8520b13961235eb7a920791da503da\"",
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "698439968c9a23d1",
+          "quote": "Follow traffic signs: City of St. Louis Police officers and Park Rangers patrol Forest Park every day. Obey traffic signs, including temporary route closures a…"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.forestparkforever.org/rules-safety-security",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"0206c43b08a4096b4af20b6e11589170\"",
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "8ad9bf09d03037e8",
+          "quote": "Forest Park is owned and operated by the City of St. Louis. The Park is closed from 10:00 p.m. until 6:00 a.m."
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.forestparkmap.org/alerts",
+      "reader": "closure_page/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "unreadable",
+        "detail": "the page has 479 lines to compare, over 400",
+        "since": "2026-12-24"
+      }
+    },
+    {
+      "url": "https://www.stlouis-mo.gov/government/departments/parks/parks/browse-parks/view-park.cfm?parkID=1",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "7ecf0c2fbdf4c300",
+          "quote": "Code Blue is currently active at Level 3 until Dec 25, 2026: Code Blue at Level 3 from 12/24 - 12/25: Find warming centers, available shelters, and more detail…"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.heylo.com/g/5cf33b0e-0668-460d-a86a-05444bd872c5",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": null
+    }
+  ]
+}

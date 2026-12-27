@@ -1,0 +1,64 @@
+{
+  "pages": [
+    {
+      "url": "https://bouldercolorado.gov/locations/chautauqua-park",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"1798133594\"",
+      "last_modified": "Thu, 24 Dec 2026 17:33:14 GMT",
+      "notices": [
+        {
+          "sha": "b8bbae0e2d7789dd",
+          "quote": "Holiday Closures"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://bouldercolorado.gov/services/park-to-park-shuttle",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"1798133609\"",
+      "last_modified": "Thu, 24 Dec 2026 17:33:29 GMT",
+      "notices": [
+        {
+          "sha": "b8bbae0e2d7789dd",
+          "quote": "Holiday Closures"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://bouldercolorado.gov/news/free-park-park-shuttle-chautauqua-begins-2026-season-saturday-may-23",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"1798134390\"",
+      "last_modified": "Thu, 24 Dec 2026 17:46:30 GMT",
+      "notices": [
+        {
+          "sha": "b8bbae0e2d7789dd",
+          "quote": "Holiday Closures"
+        },
+        {
+          "sha": "725235618a684a9f",
+          "quote": "Visitors can park for free at downtown city parking garages, where parking is always free on weekends and holidays. Special events and summer maintenance work…"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://bouldercolorado.gov/trailhead/south-mesa",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"1798133892\"",
+      "last_modified": "Thu, 24 Dec 2026 17:38:12 GMT",
+      "notices": [
+        {
+          "sha": "b8bbae0e2d7789dd",
+          "quote": "Holiday Closures"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

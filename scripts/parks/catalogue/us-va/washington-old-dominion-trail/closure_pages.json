@@ -1,0 +1,40 @@
+{
+  "pages": [
+    {
+      "url": "https://www.novaparks.com/parks/washington-and-old-dominion-railroad-regional-park",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"1798134532\"",
+      "last_modified": "Thu, 24 Dec 2026 17:48:52 GMT",
+      "notices": [
+        {
+          "sha": "0c1ac72a01c7fab0",
+          "quote": "Parks - CAMERON RUN REGIONAL PARK - DECEMBER 24 - BRIGHT NIGHTS CLOSED DUE TO WEATHER CONDITIONS"
+        },
+        {
+          "sha": "2609e2e52e68cf7a",
+          "quote": "Parks - Meadowlark Botanical Gardens – December 24, 2026: Gardens closed for daytime admission due to inclement weather."
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.novaparks.com/parks/washington-and-old-dominion-railroad-regional-park/trail-safety",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"1798135519\"",
+      "last_modified": "Thu, 24 Dec 2026 18:05:19 GMT",
+      "notices": [
+        {
+          "sha": "0c1ac72a01c7fab0",
+          "quote": "Parks - CAMERON RUN REGIONAL PARK - DECEMBER 24 - BRIGHT NIGHTS CLOSED DUE TO WEATHER CONDITIONS"
+        },
+        {
+          "sha": "2609e2e52e68cf7a",
+          "quote": "Parks - Meadowlark Botanical Gardens – December 24, 2026: Gardens closed for daytime admission due to inclement weather."
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

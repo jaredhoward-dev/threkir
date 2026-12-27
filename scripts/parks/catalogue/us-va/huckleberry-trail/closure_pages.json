@@ -1,0 +1,22 @@
+{
+  "pages": [
+    {
+      "url": "https://www.huckleberrytrail.org/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Sun, 04 Jan 2026 18:44:06 GMT",
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.huckleberrytrail.org/maps.html",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Tue, 10 Mar 2026 18:04:12 GMT",
+      "notices": [],
+      "not_checked": null
+    }
+  ]
+}

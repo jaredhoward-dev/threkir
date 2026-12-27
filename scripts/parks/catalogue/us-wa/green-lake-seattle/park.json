@@ -7,13 +7,13 @@
   "region_code": "US-WA",
   "country_code": "US",
   "timezone": "America/Los_Angeles",
-  "website_url": "https://www.seattle.gov/parks/allparks/green-lake-park",
+  "website_url": "https://www.seattle.gov/parks/parks/green-lake-park",
   "osm_boundary": "relation/6580044"
  },
  "trail_review": {
   "checked_at": "2026-12-03",
   "source_urls": [
-   "https://www.seattle.gov/parks/allparks/green-lake-park",
+   "https://www.seattle.gov/parks/parks/green-lake-park",
    "https://www.openstreetmap.org/relation/6580044"
   ],
   "designated": [
@@ -33,22 +33,22 @@
    1299380905
   ],
   "refused": {
-   "1299380906": "Green Lake Trail, a 32 m stretch of the wheeled lane on the east shore by the community center, tagged foot=no; people on foot use the parallel footway (366884810), which the courses walk. Seattle Parks keeps pedestrians to the inside lane (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03)."
+   "1299380906": "Green Lake Trail, a 32 m stretch of the wheeled lane on the east shore by the community center, tagged foot=no; people on foot use the parallel footway (366884810), which the courses walk. Seattle Parks keeps pedestrians to the inside lane (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26)."
   },
   "foot_confirmed": {
-   "1299380905": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03).",
-   "1173825629": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03).",
-   "1173825630": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03).",
-   "159492553": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03).",
-   "1225128179": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03).",
-   "1225128178": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03).",
-   "426221365": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03).",
-   "426221362": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03)."
+   "1299380905": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26).",
+   "1173825629": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26).",
+   "1173825630": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26).",
+   "159492553": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26).",
+   "1225128179": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26).",
+   "1225128178": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26).",
+   "426221365": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26).",
+   "426221362": "Green Lake Trail: Seattle Parks' Multi-Use Inner Loop Path guidelines put pedestrians on the inside lane, nearer the lake, and wheeled users on the outside lane only, one way (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26)."
   },
   "fords": [],
   "access_notes": [
-   "Green Lake Park is open 4 am to 11:30 pm (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03).",
-   "The 2.8-mile paved inner loop is car-free and shared: pedestrians use the inside lane only, no more than two abreast, and Seattle Parks suggests walking or running facing bicyclists and skaters; wheeled users keep to the outside lane, one way in the direction of the arrows, at 10 mph or less, and yield to pedestrians (https://www.seattle.gov/parks/allparks/green-lake-park, checked 2026-12-03). The courses run clockwise, against the wheeled lane's counterclockwise flow, as that advice asks.",
+   "Green Lake Park is open 4 am to 11:30 pm (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26).",
+   "The 2.8-mile paved inner loop is car-free and shared: pedestrians use the inside lane only, no more than two abreast, and Seattle Parks suggests walking or running facing bicyclists and skaters; wheeled users keep to the outside lane, one way in the direction of the arrows, at 10 mph or less, and yield to pedestrians (https://www.seattle.gov/parks/parks/green-lake-park, checked 2026-12-26). The courses run clockwise, against the wheeled lane's counterclockwise flow, as that advice asks.",
    "Seattle Parks publishes no trail map for Green Lake; the inner loop is checked against its page's description and length, and the 5K's lead-in ways (park footways between the trail and East Green Lake Drive North beside the community center) against OSM only."
   ]
  },
@@ -80,7 +80,7 @@
    "checkpoint_count": 4,
    "published": {
     "distance_mi": 2.8,
-    "source": "https://www.seattle.gov/parks/allparks/green-lake-park",
+    "source": "https://www.seattle.gov/parks/parks/green-lake-park",
     "note": "Seattle Parks and Recreation's Green Lake Park page: 'Green Lake's 2.8-mile paved inner loop'."
    }
   }

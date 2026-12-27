@@ -1,0 +1,26 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/occoneechee",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "ea46dcb635880798",
+          "quote": "The visitor center will be closed Christmas Eve and Christmas Day. We will reopen at 8 a.m. on Dec. 26.The main boat ramp is now open. Boat Ramp 2 is still clo…"
+        },
+        {
+          "sha": "f9f899e38bd28576",
+          "quote": "The Splash Park and Fuel Dock are both closed for the off season."
+        },
+        {
+          "sha": "f56754f58469ed3f",
+          "quote": "Iron Bow campground is officially closed for the season. Atlatl campground will close the first week of December."
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

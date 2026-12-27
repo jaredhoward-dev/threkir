@@ -7,18 +7,18 @@
     "region_code": "US-PA",
     "country_code": "US",
     "timezone": "America/New_York",
-    "website_url": "https://pittsburghparks.org/frick-park/",
+    "website_url": "https://pittsburghparks.org/explore-your-parks/regional-parks/frick-park/",
     "osm_boundary": "relation/18111915"
   },
   "trail_review": {
     "checked_at": "2026-12-03",
     "source_urls": [
-      "https://pittsburghparks.org/frick-park/",
+      "https://pittsburghparks.org/explore-your-parks/regional-parks/frick-park/",
       "https://pittsburghparks.org/wp-content/uploads/2026/01/FrickParkMap_2025-2.pdf",
       "https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/Trails_PGH/FeatureServer/0",
       "https://data.wprdc.org/dataset/pittsburgh-trails",
-      "https://www.pittsburghpa.gov/Recreation-Events/About-Parks/Parks-Rules",
-      "https://www.pa.gov/agencies/penndot/projects-near-you/district-11-projects/commercial-street-bridge-replacement.html"
+      "https://www.pittsburghpa.gov/Recreation-Events/CitiParks/Our-Parks/About-Parks/Parks-Rules",
+      "https://www.pa.gov/agencies/penndot/projects-near-you/district-11-projects/commercial-street-bridge-replacement"
     ],
     "designated": [
       33262157,
@@ -134,10 +134,10 @@
       }
     ],
     "access_notes": [
-      "City of Pittsburgh parks are open from 6 a.m.; unlighted areas such as the Frick Park trails close at sunset and lighted areas at 11 p.m. (https://www.pittsburghpa.gov/Recreation-Events/About-Parks/Parks-Rules, checked 2026-12-03).",
+      "City of Pittsburgh parks are open from 6 a.m.; unlighted areas such as the Frick Park trails close at sunset and lighted areas at 11 p.m. (https://www.pittsburghpa.gov/Recreation-Events/CitiParks/Our-Parks/About-Parks/Parks-Rules, checked 2026-12-26).",
       "Every walked way lies on a line of the City of Pittsburgh trails layer for Frick Park, whose use types are Multi Use, Park Pathway, Pedestrian and Steps, none closed to people on foot (https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/Trails_PGH/FeatureServer/0, queried 2026-12-03); the Pittsburgh Parks Conservancy trail map draws every trail without a foot or bike restriction (https://pittsburghparks.org/wp-content/uploads/2026/01/FrickParkMap_2025-2.pdf, checked 2026-12-03).",
       "Most Frick Park trails are shared with mountain bikers; the city layer warns that some trails are heavily used by riders coming downhill (https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/Trails_PGH/FeatureServer/0, queried 2026-12-03).",
-      "All three courses use the relocated Nine Mile Run Trail beside the Commercial Street bridge replacement, where PennDOT closed the trail around the clock from June 29, 2026 into August 2026 and the project runs to summer 2027; check for short-term trail closures before running (https://www.pa.gov/agencies/penndot/projects-near-you/district-11-projects/commercial-street-bridge-replacement.html, checked 2026-12-03).",
+      "All three courses use the relocated Nine Mile Run Trail beside the Commercial Street bridge replacement, where PennDOT closed the trail around the clock from June 29, 2026 into August 2026 (https://www.pa.gov/agencies/penndot/news-and-media/newsroom/district-11/2026/commercial-street-forward-avenue-and-trail-short-term-closure-th) and announced one more closure for October 16 to 17, 2026 (https://www.pa.gov/agencies/penndot/news-and-media/newsroom/district-11/2026/commercial-street-forward-avenue-and-closure-friday-evening--sat), and the project runs to summer 2027 (https://www.pa.gov/agencies/penndot/projects-near-you/district-11-projects/commercial-street-bridge-replacement); check for short-term trail closures before running (all checked 2026-12-26).",
       "No organised Saturday-morning group run on these trails was found in a source that could be confirmed, so no course sets shared_use (checked 2026-12-03)."
     ]
   },

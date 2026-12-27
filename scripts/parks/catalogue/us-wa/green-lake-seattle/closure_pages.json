@@ -1,0 +1,22 @@
+{
+  "pages": [
+    {
+      "url": "https://www.seattle.gov/parks/parks/green-lake-park",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-27",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "4217a2530a2c5c7e",
+          "quote": "Winter Holiday Closures"
+        },
+        {
+          "sha": "8a4d55506e9bfe51",
+          "quote": "Many Seattle Parks and Recreation facilities and programs will close or operate on modified holiday schedules on Friday, December 25, and Friday, January 1. De…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}
