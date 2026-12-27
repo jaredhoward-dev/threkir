@@ -554,7 +554,7 @@ class RaceService extends ChangeNotifier {
     if (near != null) {
       params['p_center_lng'] = near.lng;
       params['p_center_lat'] = near.lat;
-      params['p_radius_m'] = near.radiusM;
+      if (near.radiusM case final radiusM?) params['p_radius_m'] = radiusM;
     }
 
     // A failed read throws: the screen offers a retry rather than reading

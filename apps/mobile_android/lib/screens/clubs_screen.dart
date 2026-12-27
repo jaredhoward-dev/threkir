@@ -68,6 +68,9 @@ class _ClubsScreenState extends State<ClubsScreen> {
   _ClubsLoadError? _error;
   List<ClubView> _browse = const [];
   List<ClubView> _mine = const [];
+
+  /// The Browse search on screen lost its area half ([ClubSearch]).
+  bool _areaSearchLost = false;
   final _searchCtrl = TextEditingController();
 
   /// My clubs' own search: a name filter over the clubs already loaded, so
@@ -123,17 +126,21 @@ class _ClubsScreenState extends State<ClubsScreen> {
       // the default ranking.
       final mapTilerKey = dotenv.env['MAPTILER_KEY'] ?? '';
       final term = _searchCtrl.text.trim();
-      final browseFut = term.isEmpty
-          ? widget.social.browseClubs()
+      final Future<ClubSearch> browseFut = term.isEmpty
+          ? widget.social
+              .browseClubs()
+              .then((clubs) => (clubs: clubs, areaSearchLost: false))
           : widget.social.searchClubs(term, mapTilerKey: mapTilerKey);
-      final results = await Future.wait([
-        browseFut,
-        widget.social.fetchMyClubs(),
-      ]).timeout(kBackendLoadTimeout);
+      final mineFut = widget.social.fetchMyClubs();
+      await Future.wait<void>([browseFut, mineFut])
+          .timeout(kBackendLoadTimeout);
+      final search = await browseFut;
+      final mine = await mineFut;
       if (!mounted) return;
       setState(() {
-        _browse = results[0];
-        _mine = results[1];
+        _browse = search.clubs;
+        _areaSearchLost = search.areaSearchLost;
+        _mine = mine;
         _loading = false;
       });
     } on TimeoutException catch (e) {
@@ -353,6 +360,14 @@ class _ClubsScreenState extends State<ClubsScreen> {
   Widget _buildList(AppLocalizations l10n, List<ClubView> list) {
     final strava = _stravaSection();
     final empty = _empty(l10n);
+    final areaLost = _tab == 0 && _areaSearchLost
+        ? AppErrorState.inline(
+            key: const ValueKey('clubs-area-search-lost'),
+            message: l10n.clubsAreaSearchLost,
+            onRetry: _load,
+          )
+        : null;
+    final head = areaLost == null ? 0 : 1;
     final bottom = fabScrollClearance(context);
     return AsyncView<List<ClubView>>(
       loading: _loading,
@@ -366,25 +381,29 @@ class _ClubsScreenState extends State<ClubsScreen> {
             : l10n.clubsLoadError,
         onRetry: _load,
       ),
-      empty: strava == null
+      empty: strava == null && areaLost == null
           ? empty
           : ListView(
               padding: EdgeInsets.fromLTRB(
                   AppInsets.gutter, 0, AppInsets.gutter, bottom),
-              children: [empty, strava],
+              children: [?areaLost, empty, ?strava],
             ),
       builder: (ctx, list) => ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
             AppInsets.gutter, AppSpace.sm, AppInsets.gutter, bottom),
-        itemCount: list.length + (strava == null ? 0 : 1),
+        itemCount: head + list.length + (strava == null ? 0 : 1),
         separatorBuilder: (_, _) => const SizedBox(height: AppInsets.itemGap),
-        itemBuilder: (ctx, i) => i == list.length
-            ? strava!
-            : _ClubTile(
-                view: list[i],
-                onTap: () => _openClub(list[i].row.slug),
-              ),
+        itemBuilder: (ctx, i) {
+          if (i < head) return areaLost!;
+          final at = i - head;
+          return at == list.length
+              ? strava!
+              : _ClubTile(
+                  view: list[at],
+                  onTap: () => _openClub(list[at].row.slug),
+                );
+        },
       ),
     );
   }

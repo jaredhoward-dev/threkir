@@ -72,7 +72,7 @@ Future<void> _pump(
   SocialService? social,
   required Future<List<HappeningNearRow>> Function(KnownPlace) fetch,
   Future<Position> Function()? locate,
-  Future<GeocodedPlace?> Function(String)? geocoder,
+  Future<PlaceLookup> Function(String)? geocoder,
 }) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -146,8 +146,8 @@ void main() {
     await _pump(
       tester,
       place: null,
-      geocoder: (q) async => GeocodedPlace(
-          name: 'Richmond', lng: -77.4, lat: 37.5, radiusM: 9000, placeType: null),
+      geocoder: (q) async => const PlaceLookup.found(GeocodedPlace(
+          name: 'Richmond', lng: -77.4, lat: 37.5, radiusM: 9000, placeType: null)),
       fetch: (_) async => [_row('club', 'c1', 800)],
     );
     await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
@@ -165,7 +165,9 @@ void main() {
   testWidgets('a place nobody can find says so and keeps the field',
       (tester) async {
     await _pump(tester,
-        place: null, geocoder: (_) async => null, fetch: (_) async => const []);
+        place: null,
+        geocoder: (_) async => const PlaceLookup.noMatch(),
+        fetch: (_) async => const []);
     await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
     await tester.pump();
     await tester.enterText(
@@ -174,6 +176,24 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text("Couldn't find that place."), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-place-field')), findsOneWidget);
+  });
+
+  testWidgets('a place lookup outage reads differently from no match',
+      (tester) async {
+    await _pump(tester,
+        place: null,
+        geocoder: (_) async => const PlaceLookup.unavailable(),
+        fetch: (_) async => const []);
+    await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
+    await tester.pump();
+    await tester.enterText(
+        find.byKey(const ValueKey('near-you-place-field')), 'richmond');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Place search is unavailable right now.'), findsOneWidget);
+    expect(find.text("Couldn't find that place."), findsNothing);
     expect(find.byKey(const ValueKey('near-you-place-field')), findsOneWidget);
   });
 

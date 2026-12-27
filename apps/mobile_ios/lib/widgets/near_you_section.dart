@@ -11,7 +11,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../event_nav.dart';
 import '../event_park_course.dart' show parseEventParkCourse;
-import '../geocoding.dart' show GeocodedPlace, geocodePlace;
+import '../geocoding.dart' show PlaceLookup, PlaceLookupStatus, lookupPlace;
 import '../group_run.dart' show eventPath;
 import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -76,8 +76,8 @@ class NearYouSection extends StatefulWidget {
   /// Test seam for "Use my location", the one path that may prompt.
   final Future<Position> Function() locate;
 
-  /// Test seam; production geocodes through [geocodePlace].
-  final Future<GeocodedPlace?> Function(String query)? geocoder;
+  /// Test seam; production geocodes through [lookupPlace].
+  final Future<PlaceLookup> Function(String query)? geocoder;
 
   /// Test seam; production reads `happening_near`.
   final Future<List<HappeningNearRow>> Function(KnownPlace place)? fetch;
@@ -208,17 +208,21 @@ class _NearYouSectionState extends State<NearYouSection> {
       _busy = true;
       _notice = null;
     });
-    GeocodedPlace? found;
+    PlaceLookup answer;
     try {
-      found = await (widget.geocoder ??
-          (q) => geocodePlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(query);
+      answer = await (widget.geocoder ??
+          (q) => lookupPlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(query);
     } catch (e) {
       debugPrint('near you: place lookup failed: $e');
+      answer = const PlaceLookup.unavailable();
     }
     if (!mounted) return;
     setState(() => _busy = false);
+    final found = answer.place;
     if (found == null) {
-      setState(() => _notice = l10n.nearYouPlaceNotFound);
+      setState(() => _notice = answer.status == PlaceLookupStatus.unavailable
+          ? l10n.nearbyAreaSearchUnavailable
+          : l10n.nearYouPlaceNotFound);
       return;
     }
     _placeCtrl.clear();

@@ -235,7 +235,10 @@ class GeocodedPlace {
   final String name;
   final double lng;
   final double lat;
-  final double radiusM;
+
+  /// Null for a point with no extent of its own (where the runner is), which a
+  /// search answers with its default radius.
+  final double? radiusM;
   final String? placeType;
   const GeocodedPlace({
     required this.name,
@@ -271,7 +274,7 @@ double bboxRadius(List<double> bbox, double centerLng, double centerLat) {
 /// A bbox is usable whole or not at all. One unusable corner makes
 /// [bboxRadius] a NaN, which compares false against every bound a caller
 /// might check it with; and reading a corner through `as num` threw a
-/// `TypeError` out into [geocodePlace]'s catch-all, which discarded a
+/// `TypeError` out into [lookupPlace]'s catch-all, which discarded a
 /// perfectly usable centroid rather than falling back to the documented
 /// default radius.
 List<double>? _usableBbox(Object? raw) {
@@ -296,7 +299,8 @@ List<double>? _usableBbox(Object? raw) {
 
 /// What a single-place lookup answered. A place that does not exist and a
 /// lookup that could not be made read differently to the runner: the first
-/// asks for another spelling, the second for another try later.
+/// asks for another spelling, the second for another try later. Mirrors web's
+/// `PlaceLookupOutcome`.
 enum PlaceLookupStatus { found, noMatch, unavailable }
 
 class PlaceLookup {
@@ -369,14 +373,3 @@ Future<PlaceLookup> lookupPlace(
     return const PlaceLookup.unavailable();
   }
 }
-
-/// [lookupPlace] for callers that only want the place. Returns null when
-/// the query is too short, MapTiler returns no features, or the key
-/// isn't configured. Callers treat null as "fall back to the
-/// text-only path", never as an error. Mirrors web's `geocodePlace`.
-Future<GeocodedPlace?> geocodePlace(
-  String query, {
-  required String apiKey,
-  GeocodingFetcher? fetcher,
-}) async =>
-    (await lookupPlace(query, apiKey: apiKey, fetcher: fetcher)).place;

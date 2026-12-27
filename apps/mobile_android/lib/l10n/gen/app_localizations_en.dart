@@ -6680,6 +6680,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clubsSearchHint => 'Search by name or location';
 
   @override
+  String get clubsAreaSearchLost =>
+      'Area search isn\'t working right now, so these are only the clubs whose name or location contains what you typed.';
+
+  @override
   String get clubsSearchMineHint => 'Search your clubs';
 
   @override
@@ -27210,6 +27214,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get groupRunPlaceNotFound =>
       'Couldn\'t find that place. Tap the map to drop the pin.';
+
+  @override
+  String get groupRunPlaceUnavailable =>
+      'Place lookup isn\'t working right now. Try again, or tap the map to drop the pin.';
 
   @override
   String get groupRunPinHint =>

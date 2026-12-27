@@ -48,7 +48,9 @@ ClubView _club({
 /// Fake that returns canned browse / mine lists. Captures the term passed
 /// to searchClubs so the Browse search wiring can be asserted.
 class _FakeSocial extends SocialService {
-  _FakeSocial({this.browse = const [], this.mine = const []});
+  _FakeSocial(
+      {this.browse = const [], this.mine = const [], this.areaLost = false});
+  bool areaLost;
   List<ClubView> browse;
   List<ClubView> mine;
   String? lastSearchTerm;
@@ -61,13 +63,13 @@ class _FakeSocial extends SocialService {
   }
 
   @override
-  Future<List<ClubView>> searchClubs(
+  Future<ClubSearch> searchClubs(
     String query, {
     required String mapTilerKey,
-    Future<GeocodedPlace?> Function(String)? geocoder,
+    Future<PlaceLookup> Function(String)? geocoder,
   }) async {
     lastSearchTerm = query;
-    return browse;
+    return (clubs: browse, areaSearchLost: areaLost);
   }
 
   @override
@@ -389,6 +391,61 @@ void main() {
       expect(social.lastSearchTerm, 'Virginia');
     });
   });
+  group('ClubsScreen — area search lost (decisions § 3434)', () {
+    const lost = ValueKey('clubs-area-search-lost');
+
+    Future<void> search(WidgetTester tester, _FakeSocial social) async {
+      tester.view
+        ..physicalSize = const Size(320, 640)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(_browseChip);
+      await tester.pump();
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Search by name or location'),
+          'Richmond');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('says so over the clubs found by text, until a Retry works',
+        (tester) async {
+      final social = _FakeSocial(
+        browse: [_club(id: 'c1', name: 'Richmond Run Club', slug: 'rrc')],
+        areaLost: true,
+      );
+      await search(tester, social);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(lost), findsOneWidget);
+      expect(find.textContaining("Area search isn't working"), findsOneWidget);
+      expect(find.text('Richmond Run Club'), findsOneWidget);
+
+      social.areaLost = false;
+      await tester.tap(
+          find.descendant(of: find.byKey(lost), matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(lost), findsNothing);
+      expect(find.text('Richmond Run Club'), findsOneWidget);
+    });
+
+    testWidgets('says so when the text half found nothing', (tester) async {
+      await search(tester, _FakeSocial(areaLost: true));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(lost), findsOneWidget);
+    });
+
+    testWidgets('says nothing when the place only had no match',
+        (tester) async {
+      await search(tester, _FakeSocial());
+      expect(find.byKey(lost), findsNothing);
+    });
+  });
+
   group('ClubsScreen — missing club (issue #1151)', () {
     Future<void> searchNothing(WidgetTester tester, String term) async {
       await _pump(tester, _FakeSocial());

@@ -6741,6 +6741,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get clubsSearchHint => 'Buscar por nombre o ubicación';
 
   @override
+  String get clubsAreaSearchLost =>
+      'La búsqueda por zona no funciona ahora mismo, así que estos son solo los clubes cuyo nombre o ubicación contiene lo que escribiste.';
+
+  @override
   String get clubsSearchMineHint => 'Buscar en tus clubes';
 
   @override
@@ -27518,6 +27522,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get groupRunPlaceNotFound =>
       'No se encontró ese lugar. Toca el mapa para colocar el marcador.';
+
+  @override
+  String get groupRunPlaceUnavailable =>
+      'La búsqueda de lugares no funciona ahora mismo. Inténtalo de nuevo o toca el mapa para colocar el marcador.';
 
   @override
   String get groupRunPinHint =>

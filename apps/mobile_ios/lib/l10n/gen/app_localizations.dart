@@ -10081,6 +10081,12 @@ abstract class AppLocalizations {
   /// **'Search by name or location'**
   String get clubsSearchHint;
 
+  /// Above the Browse results on Clubs when the typed place could not be looked up, so only name and location text was matched. Same text as web socialClubs.areaSearchLost
+  ///
+  /// In en, this message translates to:
+  /// **'Area search isn\'t working right now, so these are only the clubs whose name or location contains what you typed.'**
+  String get clubsAreaSearchLost;
+
   /// Hint in the search field on Clubs → My clubs, which filters the clubs the runner belongs to by name. Same text as web socialClubs.mineSearchPlaceholder
   ///
   /// In en, this message translates to:
@@ -42111,6 +42117,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t find that place. Tap the map to drop the pin.'**
   String get groupRunPlaceNotFound;
+
+  /// Group run pin map: the place lookup itself failed, not a place that does not exist. Same text as web groupRun.placeUnavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Place lookup isn\'t working right now. Try again, or tap the map to drop the pin.'**
+  String get groupRunPlaceUnavailable;
 
   /// Group run posted without a club (#1623): web groupRun.pinHint
   ///

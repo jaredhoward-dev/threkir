@@ -233,6 +233,10 @@ class ClubPostView {
   });
 }
 
+/// What [SocialService.searchClubs] found, and whether it is missing the clubs
+/// an area match would have added.
+typedef ClubSearch = ({List<ClubView> clubs, bool areaSearchLost});
+
 typedef ReturnedPayment = ({String reason, int amountCents, String currency});
 
 class AttendeeView {
@@ -967,14 +971,24 @@ class SocialService extends ChangeNotifier {
   /// stays free of `flutter_dotenv` (mirrors the way `route_builder_screen`
   /// passes the key to `searchPlaces`). [geocoder] is a test seam — pass
   /// a stub to replay canned responses without hitting MapTiler.
-  Future<List<ClubView>> searchClubs(
+  ///
+  /// `areaSearchLost` says the answer holds only the name and label matches
+  /// because the area half failed: the place could not be looked up, or it was
+  /// found and the search that would have used it failed. A place with no
+  /// match loses nothing. Web's `clubAreaSearchLost` is the same rule.
+  Future<ClubSearch> searchClubs(
     String query, {
     required String mapTilerKey,
-    Future<GeocodedPlace?> Function(String)? geocoder,
+    Future<PlaceLookup> Function(String)? geocoder,
   }) async {
     final term = query.trim();
-    if (term.isEmpty) return browseClubs();
-    final place = await (geocoder ?? (q) => geocodePlace(q, apiKey: mapTilerKey))(term);
+    if (term.isEmpty) {
+      return (clubs: await browseClubs(), areaSearchLost: false);
+    }
+    final lookup =
+        await (geocoder ?? (q) => lookupPlace(q, apiKey: mapTilerKey))(term);
+    final place = lookup.place;
+    final placeUnavailable = lookup.status == PlaceLookupStatus.unavailable;
     try {
       final params = <String, dynamic>{
         'p_query': term,
@@ -983,7 +997,7 @@ class SocialService extends ChangeNotifier {
       if (place != null) {
         params['p_center_lng'] = place.lng;
         params['p_center_lat'] = place.lat;
-        params['p_radius_m'] = place.radiusM;
+        if (place.radiusM case final radiusM?) params['p_radius_m'] = radiusM;
       }
       final raw = await _c.rpc('search_clubs', params: params, get: true);
       final rows = ((raw ?? <dynamic>[]) as List)
@@ -992,14 +1006,20 @@ class SocialService extends ChangeNotifier {
       // `await` is load-bearing, not style: returning the future bare
       // leaves the enrichment queries outside this try, so a failure in
       // them escapes to the caller instead of degrading below.
-      return await _enrichClubs(rows);
+      return (
+        clubs: await _enrichClubs(rows),
+        areaSearchLost: placeUnavailable,
+      );
     } catch (e, s) {
       // Per the web fallback: if the RPC fails (e.g. it's not deployed
       // in a dev env, or the planner threw on a malformed bbox) we
       // degrade to the plain name/label match rather than surfacing a red
       // error toast.
       debugPrint('SocialService.searchClubs RPC failed, falling back: $e\n$s');
-      return browseClubs(query: term);
+      return (
+        clubs: await browseClubs(query: term),
+        areaSearchLost: placeUnavailable || place != null,
+      );
     }
   }
 

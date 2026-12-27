@@ -39,8 +39,8 @@ class GroupRunPinScreen extends StatefulWidget {
   /// The meeting point's name as typed, looked up when no pin is dropped yet.
   final String? placeQuery;
 
-  /// Test seam; production geocodes through [geocodePlace].
-  final Future<GeocodedPlace?> Function(String query)? geocoder;
+  /// Test seam; production geocodes through [lookupPlace].
+  final Future<PlaceLookup> Function(String query)? geocoder;
 
   /// Test seam; production reads [bestKnownPlace], which never prompts.
   final Future<KnownPlace?> Function()? knownPlace;
@@ -76,23 +76,28 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
     final query = widget.placeQuery?.trim() ?? '';
     LatLng? at;
     if (query.isNotEmpty) {
+      PlaceLookup answer;
       try {
-        final hit = await (widget.geocoder ??
-            (q) => geocodePlace(q,
+        answer = await (widget.geocoder ??
+            (q) => lookupPlace(q,
                 apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(query);
-        if (hit != null) {
-          at = LatLng(hit.lat, hit.lng);
-          if (mounted) setState(() => _pin = at);
-        } else if (mounted) {
-          setState(() =>
-              _note = AppLocalizations.of(context).groupRunPlaceNotFound);
-        }
       } catch (e) {
         debugPrint('group run pin: place lookup failed: $e');
-        if (mounted) {
-          setState(() =>
-              _note = AppLocalizations.of(context).groupRunPlaceNotFound);
-        }
+        answer = const PlaceLookup.unavailable();
+      }
+      final hit = answer.place;
+      if (hit != null) at = LatLng(hit.lat, hit.lng);
+      if (mounted) {
+        final l10n = AppLocalizations.of(context);
+        setState(() {
+          if (hit != null) {
+            _pin = at;
+          } else {
+            _note = answer.status == PlaceLookupStatus.unavailable
+                ? l10n.groupRunPlaceUnavailable
+                : l10n.groupRunPlaceNotFound;
+          }
+        });
       }
     }
     if (at == null) {
