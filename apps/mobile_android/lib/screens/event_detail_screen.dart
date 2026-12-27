@@ -3018,6 +3018,22 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       _refundingFor = at;
     });
     try {
+      // The request calls the date off again, so it goes only for one that
+      // still is: another organiser may have put it back since the page read.
+      var stillOff = false;
+      try {
+        stillOff = await widget.social
+            .isOccurrenceCalledOff(e.row.id, at)
+            .timeout(kBackendLoadTimeout);
+      } catch (err) {
+        debugPrint('EventDetailScreen refund date check failed: $err');
+      }
+      if (!mounted) return;
+      if (!stillOff) {
+        await _load();
+        await _refundsRead;
+        return;
+      }
       final refunds = await widget.social
           .retryOccurrenceRefunds(e.row.id, at)
           .timeout(kRefundAnswerLimit);

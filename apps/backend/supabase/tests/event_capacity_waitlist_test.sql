@@ -151,6 +151,11 @@ insert into event_attendees (event_id, user_id, status, instance_start) values
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'going', '2026-07-04 09:00:00+00'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02', 'going', '2026-07-04 09:00:00+00'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03', 'going', '2026-07-04 09:00:00+00');
+-- The update has a date of its own: one runner moved to the waitlist makes room
+-- for the other, which would hide the fault.
+insert into event_attendees (event_id, user_id, status, instance_start) values
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01', 'going', '2026-07-18 09:00:00+00'),
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02', 'going', '2026-07-18 09:00:00+00');
 update events set capacity = 1 where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01';
 
 insert into event_attendees (event_id, user_id, status, instance_start) values
@@ -165,12 +170,12 @@ select is(
 
 update event_attendees set status = 'going'
   where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
-    and instance_start = '2026-07-04 09:00:00+00'
+    and instance_start = '2026-07-18 09:00:00+00'
     and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02';
 select is(
   (select status from event_attendees
    where event_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01'
-     and instance_start = '2026-07-04 09:00:00+00'
+     and instance_start = '2026-07-18 09:00:00+00'
      and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02'),
   'going', 'going sent again as an update keeps the place after capacity was lowered');
 

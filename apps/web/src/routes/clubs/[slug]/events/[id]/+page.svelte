@@ -2361,6 +2361,19 @@
 		if (!event || retryingRefundsFor) return;
 		retryingRefundsFor = instanceStart;
 		try {
+			// The request calls the date off again, so it goes only for one that
+			// still is: another organiser may have put it back since the page read.
+			if (!(await isOccurrenceCalledOff(event.id, instanceStart))) {
+				await load({ inPlace: true });
+				return;
+			}
+		} catch (e) {
+			console.error('refund date check failed', e);
+			showToast(errorCopy(e, m, 'refund date check'), 'error');
+			retryingRefundsFor = null;
+			return;
+		}
+		try {
 			reportOccurrenceRefunds(await cancelPaidEventInstance(event.id, instanceStart, null));
 			await load({ inPlace: true });
 		} catch (e: unknown) {

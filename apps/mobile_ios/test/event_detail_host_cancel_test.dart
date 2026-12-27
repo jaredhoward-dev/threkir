@@ -78,6 +78,14 @@ class _CancelSocial extends SocialService {
     return ordersFail ? throw Exception('offline') : orders;
   }
 
+  bool dateCheckFails = false;
+
+  @override
+  Future<bool> isOccurrenceCalledOff(String eventId, DateTime instance) async =>
+      dateCheckFails
+          ? throw Exception('offline')
+          : cancelled.contains(instance.toUtc());
+
   @override
   Future<OccurrenceRefundSummary> retryOccurrenceRefunds(
       String eventId, DateTime instance) async {
@@ -747,6 +755,40 @@ void main() {
       expect(social.occurrenceCancels, isEmpty);
       expect(find.text(l10n.eventRefundsInFlight(2)), findsOneWidget);
       expect(refundNow(start), findsNothing);
+      await settle(tester);
+    });
+
+    realtimeWidgetTest(
+        'Refund now sends nothing for a date put back since the page read it, '
+        'which it would call off again (decisions § 3462)', (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(
+          startsAt: start, cancelled: {start}, refunds: summary)
+        ..orders = [order(start, 'paid')];
+      await pump(tester, social);
+      await reveal(tester, refundNow(start));
+      social.cancelled = const {};
+      await tester.tap(refundNow(start));
+      await tester.pumpAndSettle();
+      expect(social.refundRetries, isEmpty);
+      expect(refundNow(start), findsNothing);
+      await settle(tester);
+    });
+
+    realtimeWidgetTest(
+        'Refund now sends nothing while the date cannot be checked',
+        (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(
+          startsAt: start, cancelled: {start}, refunds: summary)
+        ..orders = [order(start, 'paid')]
+        ..dateCheckFails = true;
+      await pump(tester, social);
+      await reveal(tester, refundNow(start));
+      await tester.tap(refundNow(start));
+      await tester.pumpAndSettle();
+      expect(social.refundRetries, isEmpty);
+      expect(enabled(tester, refundNow(start)), isTrue);
       await settle(tester);
     });
 

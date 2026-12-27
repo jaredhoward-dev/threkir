@@ -216,6 +216,30 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel).toContainText("1 registrant hasn't been refunded yet.");
 	});
 
+	test('Refund now sends nothing for a date put back since the page was read', async ({ page }) => {
+		const title = `e2e-hostcancel-putback ${Date.now()}`;
+		const startsAt = weeksOut(1);
+		const id = await pricedClass(title, startsAt);
+		await insertOrder(id, startsAt, USER_B.id, 'paid', false);
+		await cancelAsService(id, startsAt);
+		let sent = 0;
+		page.on('request', (r) => {
+			if (r.method() === 'POST' && r.url().includes('/functions/v1/events-cancel')) sent++;
+		});
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		const retry = page.getByTestId('occurrence-refunds-retry');
+		await expect(retry).toBeVisible({ timeout: 10_000 });
+		const { error } = await getAdminClient().from('event_exceptions').delete().eq('event_id', id);
+		if (error) throw new Error(`putting the date back failed: ${error.message}`);
+
+		await retry.click();
+		await expect(retry).toHaveCount(0, { timeout: 10_000 });
+		expect(sent).toBe(0);
+		const off = await getAdminClient().from('event_exceptions').select('event_id').eq('event_id', id);
+		expect(off.data).toEqual([]);
+	});
+
 	test('a cancelled occurrence with every order refunded says the refunds are done and offers nothing to press', async ({ page }) => {
 		const title = `e2e-hostcancel-settled ${Date.now()}`;
 		const startsAt = weeksOut(1);
