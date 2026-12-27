@@ -1685,6 +1685,7 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		await expect(page.getByTestId('route-crossings').getByRole('listitem')).toHaveText([
 			'Mill Road: marked crossing',
 		]);
+		await expect(page.getByTestId('route-crossings')).toBeFocused();
 		await expect(page.getByRole('button', { name: /Save Route/ })).toBeEnabled();
 		expect(requests.length).toBe(1);
 	});

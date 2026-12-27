@@ -387,8 +387,7 @@ const SAVE_LEAVES: Record<string, { count: number; why: string }> = {
 	'lib/components/SessionRunner.svelte': { count: 1, why: 'the runner ends' },
 	'routes/dashboard/DashboardView.svelte': { count: 1, why: CLOSES_DIALOG },
 	'routes/gym/session/[routineId]/+page.svelte': { count: 1, why: LEAVES_PAGE },
-	'routes/onboarding/+page.svelte': { count: 2, why: LEAVES_PAGE },
-	'routes/routes/new/+page.svelte': { count: 2, why: 'one waits for a route to be drawn, then opens the save dialog; that dialog leaves the page' },
+	'routes/routes/new/+page.svelte': { count: 1, why: 'it waits for a route to be drawn, then opens the save dialog' },
 };
 
 /// Save and send buttons not judged yet. A count may only go down.
@@ -406,9 +405,7 @@ const STILL_DISABLING: Record<string, number> = {
 	'routes/gym/[id]/+page.svelte': 1,
 	'routes/gym/routines/[id]/+page.svelte': 2,
 	'routes/gym/routines/library/[id]/+page.svelte': 1,
-	'routes/onboarding/+page.svelte': 5,
 	'routes/plans/library/[id]/+page.svelte': 1,
-	'routes/routes/new/+page.svelte': 1,
 	'routes/sessions/[id]/+page.svelte': 2,
 };
 

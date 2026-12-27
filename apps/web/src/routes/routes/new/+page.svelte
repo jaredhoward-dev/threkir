@@ -700,6 +700,7 @@
 	// rule: drawn from its own coordinates, so it is the loop that was offered,
 	// and the target is aligned to it.
 	async function useShorterQuietLoop() {
+		if (builderBusy) return;
 		const unserved = strictOutcome;
 		const loop = unserved && !unserved.served ? unserved.shorterQuietLoop : undefined;
 		if (!unserved || !loop) return;
@@ -778,6 +779,7 @@
 	}
 
 	async function handleSaveRoute() {
+		if (saving) return;
 		if (!routeName.trim()) {
 			saveError = m('routeNew.nameRequiredError');
 			return;
@@ -1496,8 +1498,8 @@
 								{@const ld = distanceInPreferred(so.shorterQuietLoop.distanceM)}
 								<button
 									class="btn btn-secondary btn-sm"
-									onclick={useShorterQuietLoop}
-									disabled={builderBusy}
+									onclick={handsFocus(useShorterQuietLoop, '[data-testid^="route-crossings"]')}
+									aria-disabled={builderBusy}
 									data-testid="route-shorter-quiet-loop"
 								>
 									{m('routeNew.useShorterQuietLoop', { distance: `${ld.value.toFixed(1)} ${ld.unit}` })}
@@ -1654,7 +1656,8 @@
 			<button
 				type="submit"
 				class="btn btn-primary"
-				disabled={!canSave || saving}
+				disabled={!canSave}
+				aria-disabled={saving}
 			>
 				{#if saving}
 					<span class="btn-spinner" aria-hidden="true"></span>
