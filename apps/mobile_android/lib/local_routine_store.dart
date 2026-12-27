@@ -384,6 +384,18 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         baseModifiedAt: entry.baseModifiedAt,
       );
 
+  /// As [updateLocal] makes an edit of a create that was sent: over the version
+  /// it had.
+  @override
+  StoredRoutine laidOverSent(StoredRoutine left, StoredRoutine sent) =>
+      left.baseModifiedAt != null
+          ? left
+          : left._copy(
+              syncState: left.syncState,
+              baseModifiedAt: sent.serverVersion,
+              conflict: left.conflict,
+            );
+
   /// Live routines (excludes tombstones), most-recently-modified first —
   /// the library order, matching web `fetchGymRoutines`.
   List<StoredRoutine> get routines {
@@ -538,16 +550,15 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   /// server is the source of truth) so the detail screen renders the new
   /// badge/toggle state offline. No-op for an unknown id.
   Future<void> setPublicLocal(String id, bool isPublic) async {
-    final existing = rowsById[id];
-    if (existing == null) return;
-    final row = Map<String, dynamic>.from(existing.row);
-    row['is_public_template'] = isPublic;
-    await persist(existing._copy(
-      row: row,
-      syncState: existing.syncState,
-      baseModifiedAt: existing.baseModifiedAt,
-      conflict: existing.conflict,
-    ));
+    await changeRow(
+      id,
+      (existing) => existing?._copy(
+        row: {...existing.row, 'is_public_template': isPublic},
+        syncState: existing.syncState,
+        baseModifiedAt: existing.baseModifiedAt,
+        conflict: existing.conflict,
+      ),
+    );
   }
 
   /// Delete a routine. A routine that was never sent (pendingCreate)
@@ -582,20 +593,21 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   ) async {
     final id = routine['id'];
     if (id is! String) return;
-    final existing = rowsById[id];
-    if (existing != null && existing.syncState != SyncState.synced) return;
     final serverTs = parseServerTimestamp(routine['last_modified_at']);
-    if (existing != null &&
-        serverTs != null &&
-        existing.lastModifiedAt.isAfter(serverTs)) {
-      return;
-    }
-    await persist(StoredRoutine(
-      row: routine,
-      exercises: exercises,
-      syncState: SyncState.synced,
-      lastModifiedAt: serverTs,
-    ));
+    await changeRow(id, (existing) {
+      if (existing != null &&
+          (existing.syncState != SyncState.synced ||
+              (serverTs != null &&
+                  existing.lastModifiedAt.isAfter(serverTs)))) {
+        return null;
+      }
+      return StoredRoutine(
+        row: routine,
+        exercises: exercises,
+        syncState: SyncState.synced,
+        lastModifiedAt: serverTs,
+      );
+    });
   }
 
   /// Replace the in-memory state from a fresh server fetch (each routine with
@@ -859,7 +871,10 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         syncState: SyncState.synced,
         lastModifiedAt: storedClockOrEpoch(stored.serverVersion),
       );
-      await persist(kept);
+      await changeRow(
+        stored.id,
+        (existing) => identical(existing, stored) ? kept : null,
+      );
       try {
         onDeleteRefused?.call(kept);
       } catch (e) {

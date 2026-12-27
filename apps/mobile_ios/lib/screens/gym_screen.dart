@@ -249,8 +249,10 @@ class _GymScreenState extends State<GymScreen>
   // Routines (gym_programming.md P1) are a parallel planning surface owned by
   // this screen — the same "each surface owns its store" precedent the gym /
   // food stores follow (decisions §122). Lazily init'd; re-hydrates from disk.
+  late final LocalRoutineStore? _ownRoutineStore =
+      widget.routineStore == null ? LocalRoutineStore() : null;
   late final LocalRoutineStore _routineStore =
-      widget.routineStore ?? LocalRoutineStore();
+      _ownRoutineStore ?? widget.routineStore!;
   bool _routineStoreReady = false;
 
   GymShow _show = GymShow.log;
@@ -278,7 +280,7 @@ class _GymScreenState extends State<GymScreen>
   Future<void> _pullRefresh() => _refresh(olderToo: true);
 
   Future<void> _initRoutines() async {
-    if (widget.routineStore == null) {
+    if (_ownRoutineStore != null) {
       try {
         await _routineStore.init();
       } catch (e) {
@@ -298,6 +300,7 @@ class _GymScreenState extends State<GymScreen>
   void dispose() {
     widget.store.removeListener(_onStoreChange);
     _routineStore.removeListener(_onStoreChange);
+    _ownRoutineStore?.dispose();
     _catalogue.dispose();
     super.dispose();
   }

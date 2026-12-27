@@ -813,8 +813,10 @@ void main() {
       final first = await gear();
       await first.replaceFromServer([_row('g1')]);
       final second = await gear();
-      await first.updateLocal('g1', {'name': 'First'});
-      await second.updateLocal('g1', {'name': 'Second'});
+      await _keep(
+          first, _row('g1', name: 'First'), SyncState.pendingUpdate);
+      await _keep(
+          second, _row('g1', name: 'Second'), SyncState.pendingUpdate);
       second.dispose();
 
       await first.refreshWith(() async => [_row('g1')], first.replaceFromServer);

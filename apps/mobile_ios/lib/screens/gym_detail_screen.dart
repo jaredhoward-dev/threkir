@@ -117,6 +117,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
   @override
   void dispose() {
     widget.store.removeListener(_onStoreChange);
+    _routineStore.dispose();
     super.dispose();
   }
 

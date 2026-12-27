@@ -1586,6 +1586,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     final api = widget.apiClient;
     if (api == null || _adoptingRoutineId != null) return;
     setState(() => _adoptingRoutineId = g.id);
+    LocalRoutineStore? store;
+    LocalGymStore? gymStore;
+    void closeStores() {
+      store?.dispose();
+      gymStore?.dispose();
+    }
+
+    MaterialPageRoute<void>? opened;
     try {
       final newId = await api.cloneGymRoutineTemplate(g.id);
       if (!mounted) return;
@@ -1595,42 +1603,43 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       // store hydrates the user's routines (including the new one) so the
       // detail screen renders it offline-first, mirroring how the gym
       // screen owns its own LocalRoutineStore.
-      final store = LocalRoutineStore();
-      await store.init();
-      await store.syncWithServer(api);
-      await store.refreshWith(
+      final routines = store = LocalRoutineStore();
+      await routines.init();
+      await routines.syncWithServer(api);
+      await routines.refreshWith(
         () => api.fetchGymRoutineDetail(newId),
         (detail) async {
           if (detail == null) return;
-          await store.upsertFromServer(
+          await routines.upsertFromServer(
             detail.routine.toJson(),
             StoredRoutineExercise.fromDetail(detail.exercises),
           );
         },
       );
       if (!mounted) return;
-      final gymStore = LocalGymStore();
-      await gymStore.init();
+      final workouts = gymStore = LocalGymStore();
+      await workouts.init();
       if (!mounted) return;
-      // single-flight: _adoptingRoutineId is set before the read and drops a second tap.
-      Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          settings: ScreenName.routineDetail.settings,
-          builder: (_) => RoutineDetailScreen(
-            api: api,
-            store: store,
-            gymStore: gymStore,
-            routineId: newId,
-          ),
+      final route = opened = MaterialPageRoute<void>(
+        settings: ScreenName.routineDetail.settings,
+        builder: (_) => RoutineDetailScreen(
+          api: api,
+          store: routines,
+          gymStore: workouts,
+          routineId: newId,
         ),
       );
+      // single-flight: _adoptingRoutineId is set before the read and drops a second tap.
+      unawaited(Navigator.push(context, route));
+      // Not when it is popped: the page is still drawn from them then.
+      unawaited(route.completed.whenComplete(closeStores));
     } catch (e) {
       debugPrint('club detail adopt failed: $e');
       if (!mounted) return;
       showTopBanner(
           context, AppLocalizations.of(context).clubDetailAdoptFailed(friendlyError(AppLocalizations.of(context), e)));
     } finally {
+      if (opened == null) closeStores();
       if (mounted) setState(() => _adoptingRoutineId = null);
     }
   }

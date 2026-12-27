@@ -52,7 +52,9 @@ class CheckpointCheckinScreen extends StatefulWidget {
 
 class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
   late final ApiClient _api = widget.api ?? ApiClient();
-  late final LocalCrossingsStore _store = widget.store ?? LocalCrossingsStore();
+  late final LocalCrossingsStore? _ownStore =
+      widget.store == null ? LocalCrossingsStore() : null;
+  late final LocalCrossingsStore _store = _ownStore ?? widget.store!;
   final TextEditingController _bib = TextEditingController();
 
   List<EventCheckpointRow> _checkpoints = const [];
@@ -71,6 +73,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
   @override
   void dispose() {
     _store.removeListener(_onStore);
+    _ownStore?.dispose();
     _bib.dispose();
     super.dispose();
   }
@@ -123,7 +126,12 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
     await _load();
   }
 
-  Future<void> _stamp({required bool isOut}) async {
+  /// Nothing but this screen sends a stamp, so one made just before leaving it
+  /// still goes.
+  Future<void> _stamp({required bool isOut}) =>
+      _store.holdOpen(() => _stampHeld(isOut: isOut));
+
+  Future<void> _stampHeld({required bool isOut}) async {
     final cp = _selected;
     final bib = _bib.text.trim();
     if (cp == null) return;

@@ -697,6 +697,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     List<GymSetInput> sets = const [],
   }) async {
     if (id != null) {
+      await catchUpRow(id);
       final existing = rowsById[id];
       if (existing != null) return existing;
     }
@@ -839,26 +840,29 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     }
 
     final wipesAtEntry = wipes;
-    for (final w in rowsById.values.toList()) {
+    for (final id in rowsById.keys.toList()) {
       // Signed out between two writes: the rest are the departed account's.
       if (wipesAtEntry != wipes) return;
-      final row = stripped(w.row);
-      final base = strippedCopy(w.base);
-      final sent = [for (final c in w.sent) strippedCopy(c) ?? c];
-      final creates = [for (final c in w.creates) strippedCopy(c) ?? c];
-      if (row == null &&
-          base == null &&
-          listEquals(sent, w.sent) &&
-          listEquals(creates, w.creates)) {
-        continue;
-      }
-      await persist(w._with(
-        row: row,
-        base: base,
-        sent: sent,
-        creates: creates,
-        notice: w.notice,
-      ));
+      await changeRow(id, (w) {
+        if (w == null) return null;
+        final row = stripped(w.row);
+        final base = strippedCopy(w.base);
+        final sent = [for (final c in w.sent) strippedCopy(c) ?? c];
+        final creates = [for (final c in w.creates) strippedCopy(c) ?? c];
+        if (row == null &&
+            base == null &&
+            listEquals(sent, w.sent) &&
+            listEquals(creates, w.creates)) {
+          return null;
+        }
+        return w._with(
+          row: row,
+          base: base,
+          sent: sent,
+          creates: creates,
+          notice: w.notice,
+        );
+      });
     }
   }
 
@@ -1193,6 +1197,21 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         lastModifiedAt: stored.lastModifiedAt,
         metadata: _metadataOf(stored),
         sets: _mapsToSets(stored.sets),
+      );
+
+  @override
+  StoredGymWorkout laidOverSent(StoredGymWorkout left, StoredGymWorkout sent) =>
+      StoredGymWorkout(
+        row: left.row,
+        sets: left.sets,
+        syncState: left.syncState,
+        editedSinceSent: true,
+        base: left.base ??
+            (sent.syncState == SyncState.synced ? sent.copy : sent.base),
+        sent: left.sent,
+        creates: left.creates.isEmpty ? sent.creates : left.creates,
+        notice: left.notice,
+        lastModifiedAt: left.lastModifiedAt,
       );
 
   /// The push may have stored the account's version already.

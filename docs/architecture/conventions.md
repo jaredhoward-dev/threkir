@@ -808,6 +808,10 @@ straight from a `string` into their unions ([§ 1364](decisions.md)).
 
 A store that names a file after an id builds that name through one helper, and the helper refuses an id that cannot name one file in the store's own folder: empty, `.`, `..`, one holding `/`, `\` or a control character, or the name of one of the store's own sidecar files (decisions § 3335). `LocalRouteStore` does this in `_routeFile`; `LocalRunStore` is owed (followups), and the other per-id stores have not been checked.
 
+## Local stores — the screen that opens one closes it
+
+A screen or helper that makes its own `OfflineSyncStore` disposes it when it goes, and never disposes one passed in or shared (decisions § 3457). Anything it still has to send after an await, for a row nobody else sends, runs in `store.holdOpen`. A change to a stored row goes through `changeRow` or `deleteRow`, which first take what a closed store left in the file; `persist` alone is for a row that is new. A new place under `screens/` or `widgets/` that opens a store is added to the list in `screen_store_close_test.dart`.
+
 ## Local stores — a directory transition is serialised, not just atomic
 
 `writeStringAtomic` gives each in-flight write its own `.tmp` sibling and renames
