@@ -269,6 +269,29 @@
 	/// (decisions § 2285). Mobile Home's `kHomeEventWindow` is the twin.
 	const HOME_EVENT_WINDOW_HOURS = 7 * 24;
 	let fitnessHistory = $state<FitnessSnapshotRow[]>([]);
+	/// Three reads that each draw one card. One that fails is said in that
+	/// card's place, never drawn as none (decisions § 3426).
+	const cardReads = {
+		records: async () => {
+			personalRecords = await fetchPersonalRecords();
+		},
+		event: async () => {
+			upcomingEvent = await fetchNextRsvpedEvent(HOME_EVENT_WINDOW_HOURS);
+		},
+		trend: async () => {
+			fitnessHistory = await fetchFitnessSnapshots(60);
+		},
+	};
+	let cardFailed = $state({ records: false, event: false, trend: false });
+	async function loadCard(card: keyof typeof cardReads): Promise<void> {
+		try {
+			await cardReads[card]();
+			cardFailed[card] = false;
+		} catch (e) {
+			console.warn(`[dashboard] ${card} read failed`, e);
+			cardFailed[card] = true;
+		}
+	}
 	let liveSnap = $derived(computeSnapshot(runs));
 
 	// Welcome-back surface (persona round-5 comeback): a returning runner
@@ -314,6 +337,7 @@
 	// as /nutrition behaves — the rings render unfilled rather than zeroed).
 	let todaysFood = $state<FoodEntry[]>([]);
 	let foodFailed = $state(false);
+	let weightFailed = $state(false);
 	/// What the mount read, kept for a retry of today's food.
 	let nutritionInputs: [LoadedSettings | null, DashboardProfile | null] = [null, null];
 	// The runner's show_gym / show_nutrition switches, over and above each
@@ -742,25 +766,22 @@
 		[
 			runsRead,
 			allTimeStats,
-			personalRecords,
 			planRead,
-			upcomingEvent,
-			fitnessHistory,
 			settingsRead,
 			profileRead,
 		] = await Promise.all([
 			fetchRunsForDashboard(),
 			fetchRunAllTimeStats(),
-			fetchPersonalRecords(),
 			fetchActivePlanOverview(),
-			fetchNextRsvpedEvent(HOME_EVENT_WINDOW_HOURS),
-			fetchFitnessSnapshots(60),
 			uid ? loadSettings(uid).catch(() => null) : Promise.resolve(null),
 			// Viewer DOB + sex for age-grading the PR table, and height for the
 			// nutrition targets. Self-read via get_my_profile (gender is
 			// deny-by-default for direct SELECTs).
 			fetchDashboardProfile(),
 			loadGym(),
+			loadCard('records'),
+			loadCard('event'),
+			loadCard('trend'),
 		]);
 		runs = runsRead.runs;
 		planOverview = planRead.overview;
@@ -882,7 +903,16 @@
 			// A failed settings read degrades to the cached bag, exactly as
 			// loadSettings itself does when the network is unreachable.
 			const prefs = settings ?? peekCachedSettings(uid);
-			const weight = await fetchLatestWeightKg();
+			let weight: number | null;
+			try {
+				weight = await fetchLatestWeightKg();
+				weightFailed = false;
+			} catch (e) {
+				console.warn('[dashboard] weight read failed', e);
+				weightFailed = true;
+				nutritionTargets = null;
+				return;
+			}
 			// Filtered in the browser rather than windowed at the fetch because
 			// `runs` and `gymWorkouts` are the shared batch reads a dozen other
 			// cards on this page consume. The membership test is over INSTANTS:
@@ -1686,7 +1716,9 @@
 			<!-- Next RSVP'd event within seven days, in the Today block so runners
 			     remember to show up. Mirrors mobile Home's UpcomingEventCard.
 			     Hides when nothing matches. -->
-			{#if upcomingEvent}
+			{#if cardFailed.event}
+				{@render readFailed(m('dash.eventLoadFailed'), () => loadCard('event'), 'dash-event-load-error')}
+			{:else if upcomingEvent}
 				{@const when = new Date(upcomingEvent.instance_start)}
 				{@const whenLabel = when.toLocaleString(activeFormatLocale(), {
 					weekday: 'short',
@@ -1753,6 +1785,9 @@
 				{@render readFailed(m('nutrition.loadFailed'), () => loadTodaysNutrition(...nutritionInputs), 'dash-food-load-error')}
 			{:else if todaysFood.length > 0 && nutritionShown}
 				<NutritionRingsCard consumed={nutritionConsumed} targets={nutritionTargets} />
+				{#if weightFailed}
+					{@render readFailed(m('nutrition.bodyLoadFailed'), () => loadTodaysNutrition(...nutritionInputs), 'dash-weight-load-error')}
+				{/if}
 			{/if}
 
 			<!-- A brand-new account has nothing to derive any of the cards below
@@ -2095,7 +2130,9 @@
 							{m('dash.gymReadinessIncluded')}
 						</p>
 					{/if}
-					{#if trendPath}
+					{#if cardFailed.trend}
+						{@render readFailed(m('dash.fitnessTrendLoadFailed'), () => loadCard('trend'), 'dash-trend-load-error')}
+					{:else if trendPath}
 						<!-- Trend sparkline: VO2 max over the persisted
 						     snapshot history. Rendered as an inline SVG path
 						     — no chart lib needed for a shape this simple. -->
@@ -2327,7 +2364,9 @@
 						<!-- Personal records -->
 						<section class="card-elevated">
 							<h2>{m('dash.personalRecordsTitle')}</h2>
-							{#if visiblePrs.length > 0}
+							{#if cardFailed.records}
+								{@render readFailed(m('gym.records.loadError'), () => loadCard('records'), 'dash-records-load-error')}
+							{:else if visiblePrs.length > 0}
 								{#if isReturningRunner && allPrsStale}
 									<p class="pr-stale-note">
 										{m('dash.prStaleNote')}

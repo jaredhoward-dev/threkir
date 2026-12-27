@@ -63,12 +63,12 @@ test('dashboard: the reads with no dependency all share one batch', () => {
 	for (const call of [
 		'fetchRunsForDashboard(',
 		'fetchRunAllTimeStats(',
-		'fetchPersonalRecords(',
 		'fetchActivePlanOverview(',
-		'fetchNextRsvpedEvent(',
-		'fetchFitnessSnapshots(',
 		'loadSettings(',
 		'loadGym(',
+		"loadCard('records'",
+		"loadCard('event'",
+		"loadCard('trend'",
 		'fetchDashboardProfile(',
 	]) {
 		assert.ok(batch![1].includes(call), `${call}) belongs in the opening batch`);
@@ -84,6 +84,7 @@ test('dashboard: every additive read in the batch is individually guarded', () =
 	assert.match(batch![1], /loadSettings\(uid\)\.catch\(/);
 	assert.match(SRC, /async function loadGym\(\)[\s\S]*?\n\t\t\} catch \(e\) \{/);
 	assert.match(SRC, /async function fetchDashboardProfile\(\)[\s\S]*?catch \(_\) \{\s*return null;/);
+	assert.match(SRC, /async function loadCard\([\s\S]*?catch \(e\) \{[^}]*cardFailed\[card\] = true;/);
 });
 
 test('dashboard: the runs-dependent work stays downstream of the batch', () => {

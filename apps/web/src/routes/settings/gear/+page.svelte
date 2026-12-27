@@ -49,6 +49,22 @@
 
 	let gear = $state<GearWithDistance[]>([]);
 	let loading = $state(true);
+	// A failed first read is an error with Retry, never "No shoes yet"; a failed
+	// refresh keeps the rows and says so (decisions § 3426).
+	let gearLoaded = false;
+	let gearFailed = $state(false);
+
+	async function reloadGear() {
+		try {
+			gear = await fetchMyGear();
+			gearLoaded = true;
+			gearFailed = false;
+		} catch (e) {
+			console.error('settings/gear: gear read failed', e);
+			if (gearLoaded) showToast(t('settingsGear.stale'), 'error');
+			else gearFailed = true;
+		}
+	}
 	let activeTab = $state<GearKind>('shoe');
 	let editingId = $state<string | null>(null);
 	let showCreate = $state(false);
@@ -80,6 +96,7 @@
 		wearLogsEpoch += 1;
 	}
 	let wearLogLoading = $state(false);
+	let wearLogFailed = $state(false);
 	let wearNote = $state('');
 	let wearArea = $state<GearWearArea | ''>('');
 	let addingWear = $state(false);
@@ -97,7 +114,13 @@
 	async function loadWearLogs(gearId: string) {
 		wearLogLoading = true;
 		try {
-			setWearLogs(await fetchGearWearLogs(gearId));
+			const logs = await fetchGearWearLogs(gearId);
+			if (editingId !== gearId) return;
+			setWearLogs(logs);
+			wearLogFailed = false;
+		} catch (e) {
+			console.error('settings/gear: wear log read failed', e);
+			if (editingId === gearId) wearLogFailed = true;
 		} finally {
 			wearLogLoading = false;
 		}
@@ -306,7 +329,7 @@
 		movingStar = true;
 		try {
 			await setDefaultGear(g.id, g.kind);
-			gear = await fetchMyGear();
+			await reloadGear();
 		} catch (e) {
 			showToast(t('settingsGear.failed', { error: errorCopy(e, t, 'settingsGear.failed') }), 'error');
 		} finally {
@@ -317,7 +340,7 @@
 	onMount(async () => {
 		await auth.ready();
 		if (!auth.user) return;
-		gear = await fetchMyGear();
+		await reloadGear();
 		await reloadRotations();
 		loading = false;
 	});
@@ -385,6 +408,7 @@
 		wearNote = '';
 		wearArea = '';
 		dirty.rebaseline();
+		wearLogFailed = false;
 		loadWearLogs(g.id);
 	}
 
@@ -446,7 +470,7 @@
 			'success',
 		);
 		// The attached runs now count towards this item's accrued distance.
-		gear = await fetchMyGear();
+		await reloadGear();
 	}
 
 	async function handleSave() {
@@ -475,7 +499,7 @@
 					notes: formNotes.trim() || null,
 				});
 			}
-			gear = await fetchMyGear();
+			await reloadGear();
 			resetForm();
 			showCreate = false;
 			if (created) await maybeOfferBackfill(created);
@@ -493,7 +517,7 @@
 			// sibling of the same kind first so the partial-unique index
 			// stays honoured.
 			await setDefaultGear(g.is_default ? null : g.id, g.kind);
-			gear = await fetchMyGear();
+			await reloadGear();
 		} catch (e) {
 			showToast(t('settingsGear.failed', { error: errorCopy(e, t, 'settingsGear.failed') }), 'error');
 		}
@@ -506,7 +530,7 @@
 			} else {
 				await retireGear(g.id);
 			}
-			gear = await fetchMyGear();
+			await reloadGear();
 		} catch (e) {
 			showToast(t('settingsGear.failed', { error: errorCopy(e, t, 'settingsGear.failed') }), 'error');
 		}
@@ -516,7 +540,7 @@
 		if (!confirmingDelete) return;
 		try {
 			await deleteGear(confirmingDelete.id);
-			gear = await fetchMyGear();
+			await reloadGear();
 		} catch (e) {
 			showToast(t('settingsGear.deleteFailed', { error: errorCopy(e, t, 'settingsGear.deleteFailed') }), 'error');
 		} finally {
@@ -596,6 +620,13 @@
 			{/each}
 		</div>
 		<p class="visually-hidden" role="status">{t('settingsGear.loadingGear')}</p>
+	{:else if gearFailed}
+		<div class="rotations-error" role="alert" data-testid="gear-load-error">
+			<p>{t('settingsGear.loadFailed')}</p>
+			<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(reloadGear, ['[data-testid="gear-load-error"] button', '#main-content h1'])}>
+				{t('settingsGear.rotationsRetry')}
+			</button>
+		</div>
 	{:else if visible.length === 0}
 		<EmptyState
 			icon={activeTab === 'shoe' ? 'directions_run' : 'directions_bike'}
@@ -816,7 +847,9 @@
 	onclose={() => (managingRotation = null)}
 	title={managingRotation ? t('settingsGear.rotationManageTitle', { name: managingRotation.name }) : ''}
 >
-	{#if gear.length === 0}
+	{#if gearFailed}
+		<p class="rotations-empty">{t('settingsGear.loadFailed')}</p>
+	{:else if gear.length === 0}
 		<p class="rotations-empty">{t('settingsGear.rotationNoGear')}</p>
 	{:else}
 		<ul class="member-list">
@@ -989,9 +1022,17 @@
 					</button>
 				</div>
 
+				{#if wearLogFailed}
+					<div class="rotations-error" role="alert" data-testid="wear-log-load-error">
+						<p>{t('settingsGear.wearLogLoadFailed')}</p>
+						<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(() => editingId && loadWearLogs(editingId), ['[data-testid="wear-log-load-error"] button', '[data-testid="wear-log"] input'])}>
+							{t('settingsGear.rotationsRetry')}
+						</button>
+					</div>
+				{/if}
 				{#if wearLogLoading}
 					<p class="wear-empty">{t('settingsGear.loadingGear')}</p>
-				{:else if wearLogs.length === 0}
+				{:else if wearLogs.length === 0 && !wearLogFailed}
 					<p class="wear-empty">{t('settingsGear.wearLogEmpty')}</p>
 				{:else}
 					<ul class="wear-list">

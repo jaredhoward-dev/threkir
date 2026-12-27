@@ -31,6 +31,7 @@
 	import { diaryWindow, isoDateOf } from '#lib/nutrition/diary_day.ts';
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
@@ -95,6 +96,7 @@
 					startedAtBefore: dayWindow.endIso,
 				}),
 			]);
+			if (profileRes.error) throw dbError(profileRes.error);
 			weightKg = weight;
 			const prof = profileRes.data as
 				| { height_cm: number | null; gender: string | null }
@@ -168,7 +170,7 @@
 		<div class="load-error-banner" role="alert" data-testid="targets-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
-				<strong>{m('nutrition.loadFailed')}</strong>
+				<strong>{m('nutrition.bodyLoadFailed')}</strong>
 				{#if loadError}<span class="load-error-detail">{loadError}</span>{/if}
 			</div>
 			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['[data-testid="targets-load-error"] button', '#main-content h1'])}>{m('nutrition.retry')}</button>

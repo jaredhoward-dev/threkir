@@ -145,7 +145,7 @@
 			const [proposal, blocks, runs, coach] = await Promise.all([
 				requestPlanEdits(planId, request, today),
 				loadBlocks(),
-				fetchRuns({ limit: 50 }),
+				fetchRuns({ limit: 50, throwOnError: true }),
 				fetchPlanReviewCoach(planId).catch(() => null),
 			]);
 			reviewer = coach;

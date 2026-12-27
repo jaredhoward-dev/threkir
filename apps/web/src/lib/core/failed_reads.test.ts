@@ -42,6 +42,15 @@ const THROWING = [
 	'fetchIntegrations',
 	'searchPeople',
 	'fetchAthleteRuns',
+	'fetchLatestWeightKg',
+	'fetchMyCoaches',
+	'fetchPendingCoachInvites',
+	'fetchPersonalRecords',
+	'fetchFitnessSnapshots',
+	'fetchNextRsvpedEvent',
+	'fetchMyGear',
+	'fetchRunGear',
+	'fetchGearWearLogs',
 ];
 
 for (const name of THROWING) {
@@ -149,4 +158,75 @@ test('the club page and the payouts page draw their failures', () => {
 	}
 	assert.match(read('routes/settings/payouts/+page.svelte'), /\{(?:#if|:else if) accountFailed\}/);
 	assert.match(read('routes/settings/integrations/+page.svelte'), /m\('settingsIntegrations\.stravaFirstImportReach'\)/);
+});
+
+// The owner's own pages (decisions § 3426).
+
+/// Source order is branch order: the failure is asked about before the empty state.
+function before(page: string, failure: string, empty: string): void {
+	const at = page.indexOf(failure);
+	assert.ok(at > 0, `no ${failure}`);
+	assert.ok(page.indexOf(empty, at) > at, `${failure} must come before ${empty}`);
+	assert.equal(page.indexOf(empty), page.indexOf(empty, at), `${empty} is drawn before ${failure} is asked about`);
+}
+
+test('a failed weight read never asks for a weight already given', () => {
+	const nutrition = read('routes/nutrition/+page.svelte');
+	assert.match(nutrition, /const bodyError = weight\.error \?\? profileRes\.error;/);
+	assert.match(nutrition, /weightKg = bodyUnknown \? null : weight\.kg;/);
+	before(nutrition, '{#if bodyUnknown}', 'data-testid="no-targets"');
+	// The water goal scales with the weight, so it is not drawn either.
+	assert.match(nutrition, /\{#if !bodyUnknown\}\{' '\}\/ \{litres\(waterTargetMl\)\}\{\/if\}/);
+	assert.match(nutrition, /\{#if !bodyUnknown && waterBudget\.reached\}[\s\S]*?\{:else if !bodyUnknown\}/);
+
+	assert.match(read('routes/nutrition/targets/+page.svelte'), /if \(profileRes\.error\) throw dbError\(profileRes\.error\);/);
+	before(read('routes/nutrition/fuel/+page.svelte'), '{#if weightFailed}', "m('fuelPlan.weightUnavailable')");
+	assert.match(
+		read('routes/dashboard/DashboardView.svelte'),
+		/\{#if weightFailed\}\s*\{@render readFailed\(m\('nutrition\.bodyLoadFailed'\)/,
+	);
+});
+
+test('the body page keeps its form back when the weight could not be read', () => {
+	// createPrefsPage turns a throw into its error state with Retry.
+	assert.match(read('routes/settings/body/+page.svelte'), /\n\t\tloadedWeightKg = await fetchLatestWeightKg\(\);/);
+});
+
+test('the roadbook applies the saved fuel rates before the weight read that can throw', () => {
+	const page = read('routes/routes/[id]/roadbook/+page.svelte');
+	assert.ok(page.indexOf('fluidPrefMl = effective') < page.indexOf('fetchLatestWeightKg()'));
+});
+
+test('/coaching says which list failed, and a made invite is not reported as failed', () => {
+	const page = read('routes/coaching/+page.svelte');
+	before(page, '{#if coachesFailed}', "m('coaching.noCoaches')");
+	assert.match(page, /\{#if pendingFailed\}\s*\{@render sectionFailed\(m\('coaching\.invitesLoadFailed'\), loadPending/);
+	assert.match(page, /await copyLink\(token\);\s*await loadPending\(\);/);
+	assert.equal(page.split('fetchPendingCoachInvites()').length - 1, 1);
+});
+
+test('Home says when its records, trend or next event could not be read', () => {
+	const page = read('routes/dashboard/DashboardView.svelte');
+	before(page, '{#if cardFailed.records}', "m('dash.prEmptyNoRuns')");
+	before(page, '{#if cardFailed.event}', '{:else if upcomingEvent}');
+	before(page, '{#if cardFailed.trend}', '{:else if trendPath}');
+});
+
+test('gear that could not be read is not "No shoes yet"', () => {
+	const page = read('routes/settings/gear/+page.svelte');
+	before(page, '{:else if gearFailed}', '{:else if visible.length === 0}');
+	assert.match(page, /\{#if gearFailed\}[\s\S]{0,120}\{:else if gear\.length === 0\}/);
+	assert.match(page, /\{:else if wearLogs\.length === 0 && !wearLogFailed\}/);
+	// A saved change whose re-read fails is a stale list, not a failed save.
+	assert.equal(page.split('fetchMyGear()').length - 1, 1, 'every read goes through reloadGear');
+});
+
+test('a run whose gear could not be read has no editor, since saving replaces the set', () => {
+	const chips = read('lib/components/RunGearChips.svelte');
+	before(chips, '{:else if failed}', 'onclick={openEditor}');
+	assert.match(chips, /await fetchRunGear\(runId\)\.catch\(\(\) => myGear\.filter\(/);
+});
+
+test("the Coach's plan edit is not graded on runs that could not be read", () => {
+	assert.match(read('lib/components/CoachPlanEditCard.svelte'), /fetchRuns\(\{ limit: 50, throwOnError: true \}\)/);
 });
