@@ -1,0 +1,126 @@
+{
+	"id": "cat-cow",
+	"view": "side",
+	"duration_ms": 7000,
+	"still_at": 0.25,
+	"floor_y": 180,
+	"shoulder_half": 0,
+	"hip_half": 0,
+	"props": [],
+	"accent": [
+		"spine_lower",
+		"spine_upper"
+	],
+	"keyframes": [
+		{
+			"at": 0,
+			"root": [
+				143,
+				140
+			],
+			"angles": {
+				"spine_lower": -17,
+				"spine_upper": -16.9,
+				"head": -8,
+				"upper_arm_l": 89.9,
+				"forearm_l": 89.9,
+				"upper_arm_r": 89.9,
+				"forearm_r": 89.9,
+				"thigh_l": 90,
+				"shin_l": 180,
+				"foot_l": 180,
+				"thigh_r": 90,
+				"shin_r": 180,
+				"foot_r": 180
+			}
+		},
+		{
+			"at": 0.25,
+			"root": [
+				143,
+				140
+			],
+			"angles": {
+				"spine_lower": -44,
+				"spine_upper": 7,
+				"head": 50,
+				"upper_arm_l": 84.4,
+				"forearm_l": 84.4,
+				"upper_arm_r": 84.4,
+				"forearm_r": 84.4,
+				"thigh_l": 90,
+				"shin_l": 180,
+				"foot_l": 180,
+				"thigh_r": 90,
+				"shin_r": 180,
+				"foot_r": 180
+			}
+		},
+		{
+			"at": 0.5,
+			"root": [
+				143,
+				140
+			],
+			"angles": {
+				"spine_lower": -17,
+				"spine_upper": -16.9,
+				"head": -8,
+				"upper_arm_l": 89.9,
+				"forearm_l": 89.9,
+				"upper_arm_r": 89.9,
+				"forearm_r": 89.9,
+				"thigh_l": 90,
+				"shin_l": 180,
+				"foot_l": 180,
+				"thigh_r": 90,
+				"shin_r": 180,
+				"foot_r": 180
+			}
+		},
+		{
+			"at": 0.75,
+			"root": [
+				143,
+				140
+			],
+			"angles": {
+				"spine_lower": -4,
+				"spine_upper": -30.8,
+				"head": -38,
+				"upper_arm_l": 88.3,
+				"forearm_l": 88.3,
+				"upper_arm_r": 88.3,
+				"forearm_r": 88.3,
+				"thigh_l": 90,
+				"shin_l": 180,
+				"foot_l": 180,
+				"thigh_r": 90,
+				"shin_r": 180,
+				"foot_r": 180
+			}
+		},
+		{
+			"at": 1,
+			"root": [
+				143,
+				140
+			],
+			"angles": {
+				"spine_lower": -17,
+				"spine_upper": -16.9,
+				"head": -8,
+				"upper_arm_l": 89.9,
+				"forearm_l": 89.9,
+				"upper_arm_r": 89.9,
+				"forearm_r": 89.9,
+				"thigh_l": 90,
+				"shin_l": 180,
+				"foot_l": 180,
+				"thigh_r": 90,
+				"shin_r": 180,
+				"foot_r": 180
+			}
+		}
+	]
+}

@@ -37,7 +37,7 @@ export const CONNECT_INTEGRATIONS: readonly IntegrationSpec[] = [
 	// leg — there is nothing for a browser to connect to, on any deployment.
 	// It belongs to the iOS app, where it is a system permission rather than an
 	// integration card.
-	{ provider: 'healthkit', gate: 'unsupported', icon: 'favorite', name: 'Apple HealthKit' }
+	{ provider: 'healthkit', gate: 'unsupported', icon: 'favorite', name: 'Apple Health' }
 ];
 
 /// The race-results cards. Each is a deep link into `/races` whose import leg

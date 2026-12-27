@@ -16,13 +16,19 @@
 	// everything a script legitimately uses (`fetch`, `URL`, `console`) comes
 	// from `@types/node`.
 	//
+	// `allowImportingTsExtensions` is for the scripts that import a pure web
+	// module by its real file name (`pose.ts` from the exercise demonstration
+	// checker), which is the only spelling Node's type stripping resolves.
+	// `noEmit` is on in the base, so nothing is rewritten.
+	//
 	// Run: `npm run check:script-types`
 	// CI:  the `parity-types` job in .github/workflows/ci.yml.
 	// The include list is guarded by scripts/tsconfig_coverage.test.mjs.
 	"extends": "./tsconfig.base.json",
 	"compilerOptions": {
 		"lib": ["esnext"],
-		"types": ["node"]
+		"types": ["node"],
+		"allowImportingTsExtensions": true
 	},
 	"include": [
 		".github/**/*.mjs",

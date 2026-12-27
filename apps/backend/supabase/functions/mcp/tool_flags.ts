@@ -10,7 +10,7 @@
 /// `private.mcp_<key>_enabled()` that asks `private.feature_flag_on_for()`,
 /// the key being the `private.feature_flags` name without its `mcp_` prefix.
 
-export const TOOL_FLAGS = ['food_log', 'food_write', 'gear', 'gear_edit', 'goal_write', 'gym_log_write', 'gym_write', 'own_data_write', 'plan_upkeep', 'plan_write', 'race_write', 'saved_meals', 'saved_routes', 'training_load_read', 'training_write', 'water_write'] as const;
+export const TOOL_FLAGS = ['food_log', 'food_write', 'gear', 'gear_edit', 'goal_write', 'gym_log_write', 'gym_write', 'own_data_write', 'plan_upkeep', 'plan_write', 'race_write', 'saved_meals', 'saved_routes', 'settings', 'training_load_read', 'training_write', 'water_write'] as const;
 
 export type ToolFlag = (typeof TOOL_FLAGS)[number];
 export type ToolFlags = Readonly<Record<ToolFlag, boolean>>;

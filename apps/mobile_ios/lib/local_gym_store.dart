@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'deleted_items.dart';
 import 'exercise_records.dart' show DatedGymSet;
@@ -10,6 +11,10 @@ import 'offline_sync_store.dart';
 
 /// How many workouts the hydrating surfaces ask the server for.
 const int kGymFetchLimit = 100;
+
+/// SQLSTATE of the server refusing a session draft saved over a workout that
+/// is already logged (`gym_workouts_keep_finished`, decisions § 3273).
+const String kGymDraftOverFinishedCode = 'GYFD1';
 
 /// Sync state for a single gym workout. Alias of the shared [SyncState] so the
 /// store tests + screens keep the `GymSyncState` name.
@@ -570,17 +575,47 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
 
   @override
   Future<void> pushCreate(ApiClient api, StoredGymWorkout stored) =>
-      api.createGymWorkout(
-        id: stored.id,
-        title: stored.row['title'] as String?,
-        startedAt: stored.startedAt ?? DateTime.now().toUtc(),
-        durationS: (stored.row['duration_s'] as num?)?.toInt(),
-        notes: stored.row['notes'] as String?,
-        isPublic: (stored.row['is_public'] as bool?) ?? false,
-        lastModifiedAt: stored.lastModifiedAt,
-        metadata: _metadataOf(stored),
-        sets: _mapsToSets(stored.sets),
+      _orKeepFinished(
+        api,
+        stored,
+        () => api.createGymWorkout(
+          id: stored.id,
+          title: stored.row['title'] as String?,
+          startedAt: stored.startedAt ?? DateTime.now().toUtc(),
+          durationS: (stored.row['duration_s'] as num?)?.toInt(),
+          notes: stored.row['notes'] as String?,
+          isPublic: (stored.row['is_public'] as bool?) ?? false,
+          lastModifiedAt: stored.lastModifiedAt,
+          metadata: _metadataOf(stored),
+          sets: _mapsToSets(stored.sets),
+        ),
       );
+
+  /// Send [stored] with [push]. When the server refuses it as a session draft
+  /// over a workout that was finished first, on another device, the unsent
+  /// draft is replaced by the server's finished copy: the push would be
+  /// refused on every drain, and the row would stay a session to resume. A
+  /// row edited while the push was out is left pending for the next drain.
+  Future<void> _orKeepFinished(
+    ApiClient api,
+    StoredGymWorkout stored,
+    Future<void> Function() push,
+  ) async {
+    try {
+      await push();
+    } on PostgrestException catch (e) {
+      if (e.code != kGymDraftOverFinishedCode) rethrow;
+      final found = await api.fetchGymWorkoutWithSets(stored.id);
+      if (found == null || !identical(rowsById[stored.id], stored)) rethrow;
+      final row = found.workout.toJson();
+      await persist(StoredGymWorkout(
+        row: row,
+        sets: [for (final s in found.sets) s.toJson()],
+        syncState: SyncState.synced,
+        lastModifiedAt: storedClockOrEpoch(row['last_modified_at']),
+      ));
+    }
+  }
 
   static Map<String, dynamic>? _metadataOf(StoredGymWorkout stored) {
     final m = stored.row['metadata'];
@@ -589,15 +624,19 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
 
   @override
   Future<void> pushUpdate(ApiClient api, StoredGymWorkout stored) =>
-      api.updateGymWorkout(
-        stored.id,
-        title: stored.row['title'] as String?,
-        durationS: (stored.row['duration_s'] as num?)?.toInt(),
-        notes: stored.row['notes'] as String?,
-        isPublic: (stored.row['is_public'] as bool?) ?? false,
-        lastModifiedAt: stored.lastModifiedAt,
-        metadata: _metadataOf(stored),
-        sets: _mapsToSets(stored.sets),
+      _orKeepFinished(
+        api,
+        stored,
+        () => api.updateGymWorkout(
+          stored.id,
+          title: stored.row['title'] as String?,
+          durationS: (stored.row['duration_s'] as num?)?.toInt(),
+          notes: stored.row['notes'] as String?,
+          isPublic: (stored.row['is_public'] as bool?) ?? false,
+          lastModifiedAt: stored.lastModifiedAt,
+          metadata: _metadataOf(stored),
+          sets: _mapsToSets(stored.sets),
+        ),
       );
 
   @override

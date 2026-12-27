@@ -272,6 +272,7 @@
             "npm:fit-file-parser@^6.2.12",
             "npm:html-to-image@^1.11.13",
             "npm:isomorphic-dompurify@^4.10.0",
+            "npm:jsdom@^31.0.1",
             "npm:jszip@^3.10.2",
             "npm:maplibre-gl@^6.22.0",
             "npm:marked@^18.4.1",

@@ -248,6 +248,74 @@ func TestDataExport_AFailedRunningStampBuildsNothing(t *testing.T) {
 	}
 }
 
+func closeAsStalled(row *ExportJobRow) {
+	row.Status, row.ErrorCode = "failed", "stalled"
+}
+
+func TestDataExport_ARowClosedAsStalledBeforeTheStampIsNotBuilt(t *testing.T) {
+	// The handler read `queued`; the ten-minute sweep then closed the row
+	// and told its owner the export could not be made. A stamp by id alone
+	// reopened it, and the build ended in `ready` after that notice.
+	for _, status := range []string{"queued", "running"} {
+		t.Run(status, func(t *testing.T) {
+			be := exportRowBackend(&ExportJobRow{ID: "exp-1", UserID: "user-A", Format: "backup", Status: status})
+			be.beforeMarkExportRunning = closeAsStalled
+			b := &recordingExportBuilder{art: ExportArtifact{ObjectPath: "user-A/exports/x.zip", Complete: true}}
+			w := exportWorker(be, b)
+
+			if err := w.handleDataExport(context.Background(), exportJobFor("exp-1", "user-A", "backup", 1)); err != nil {
+				t.Fatalf("a closed row is not a failure to retry: %v", err)
+			}
+			if b.calls() != 0 {
+				t.Fatalf("builds=%d, want 0: nothing may be uploaded for a closed row", b.calls())
+			}
+			if len(be.exportFinishes) != 0 || len(be.exportNotifies) != 0 || len(be.exportFailNotifies) != 0 {
+				t.Fatalf("finishes=%d ready=%d failed=%d, want the closed row left alone",
+					len(be.exportFinishes), len(be.exportNotifies), len(be.exportFailNotifies))
+			}
+			row := be.exportJobs["exp-1"]
+			if row.Status != "failed" || row.ErrorCode != "stalled" {
+				t.Fatalf("row=%s/%s, want it still closed as stalled", row.Status, row.ErrorCode)
+			}
+		})
+	}
+}
+
+func TestDataExport_ARowClosedWhileBuildingDoesNotBecomeReady(t *testing.T) {
+	be := exportRowBackend(&ExportJobRow{ID: "exp-1", UserID: "user-A", Format: "backup", Status: "queued"})
+	be.beforeFinishExportJob = closeAsStalled
+	b := &recordingExportBuilder{art: ExportArtifact{ObjectPath: "user-A/exports/x.zip", Complete: true}}
+	w := exportWorker(be, b)
+
+	if err := w.handleDataExport(context.Background(), exportJobFor("exp-1", "user-A", "backup", 1)); err != nil {
+		t.Fatalf("a retry would only upload a second archive: %v", err)
+	}
+	row := be.exportJobs["exp-1"]
+	if row.Status != "failed" || row.ErrorCode != "stalled" || row.ObjectPath != "" {
+		t.Fatalf("row=%s/%s path=%q, want it still closed as stalled", row.Status, row.ErrorCode, row.ObjectPath)
+	}
+	if len(be.exportNotifies) != 0 {
+		t.Fatalf("announced %v after the owner was told the export failed", be.exportNotifies)
+	}
+}
+
+func TestDataExport_AFailureAgainstAClosedRowIsNeitherRecordedNorAnnounced(t *testing.T) {
+	be := exportRowBackend(&ExportJobRow{ID: "exp-1", UserID: "user-A", Format: "backup", Status: "queued"})
+	be.beforeFinishExportJob = closeAsStalled
+	b := &recordingExportBuilder{err: &ExportBuildError{Code: "upload_failed", Err: errors.New("bad request")}}
+	w := exportWorker(be, b)
+
+	if err := w.handleDataExport(context.Background(), exportJobFor("exp-1", "user-A", "backup", ExportJobMaxAttempts)); err == nil {
+		t.Fatal("the build error must still reach the queue")
+	}
+	if row := be.exportJobs["exp-1"]; row.ErrorCode != "stalled" {
+		t.Fatalf("error_code=%q, want the close's own code kept", row.ErrorCode)
+	}
+	if len(be.exportFailNotifies) != 0 {
+		t.Fatalf("announced %v for a row something else closed and announced", be.exportFailNotifies)
+	}
+}
+
 func TestDataExport_AFailedResultWriteAnnouncesNothing(t *testing.T) {
 	// The archive is in Storage but the row does not say so, so the
 	// status endpoint cannot serve it. Announcing here would send the

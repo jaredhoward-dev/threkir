@@ -1,0 +1,23 @@
+{
+	"id": "squat",
+	"demo": "squat",
+	"names": [
+		"Squats",
+		"Squat",
+		"Bodyweight squat",
+		"Bodyweight squats"
+	],
+	"title": "Squats",
+	"figure_label": "A person lowering into a squat and standing up",
+	"setup": "Stand with feet a little wider than your hips, toes slightly out.",
+	"steps": [
+		"Send your hips back and down, bending hips and knees together.",
+		"Go as low as you can with heels down and back flat.",
+		"Push through your feet to stand up."
+	],
+	"feel": "The front of your thighs and your buttocks.",
+	"avoid": "Knees falling inwards; heels lifting; rounding the low back at the bottom.",
+	"easier": "Sit down to a chair and stand up again.",
+	"sides": "No sides.",
+	"reviewed": null
+}

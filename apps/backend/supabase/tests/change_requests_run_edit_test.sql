@@ -203,7 +203,7 @@ select is(
   left(pg_temp.app_error(pg_temp.edit('0301', '{"title": 7}')), 5) || ' ' ||
   left(pg_temp.app_error(pg_temp.edit('0301', format('{"title": "%s"}', repeat('x', 121))::jsonb)), 5) || ' ' ||
   left(pg_temp.app_error(pg_temp.edit('0301', '{"notes": "Max heart rate 190"}')), 5) || ' ' ||
-  left(pg_temp.app_error(pg_temp.edit('0301', '{"distance_m": 1}')), 5) || ' ' ||
+  left(pg_temp.app_error(pg_temp.edit('0301', '{"elevation_gain_m": 1}')), 5) || ' ' ||
   left(pg_temp.app_error(pg_temp.edit('0301', '{}')), 5) || ' ' ||
   left(pg_temp.app_error(pg_temp.edit('0301', '{"activity_type": "walk"}')), 5),
   'MCPV1 MCPV1 MCPV1 MCPV1 MCPV1 MCPV1 MCPV1 MCPV1',

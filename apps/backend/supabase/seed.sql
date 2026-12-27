@@ -3310,6 +3310,15 @@ insert into private.feature_flags (name, enabled) values ('recently_deleted', tr
 insert into private.feature_flags (name, enabled) values ('recently_deleted_runs', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
+-- ─────────────── Exercise demonstrations (20280612100000) ───────────────
+--
+-- The figures and how-to text in the session player are fail-closed behind a
+-- private.feature_flags row no migration writes, so prod stays off until
+-- prod_config.json turns it on (issue #1692, decisions § 3292). Local stacks
+-- and CI open it so the player's specs exercise it.
+insert into private.feature_flags (name, enabled) values ('exercise_demos', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
 -- ─────────────── Claude connector food log (20280219100000) ───────────────
 --
 -- The connector's list_food_log tool and the mcp_connector food_log policy
@@ -3395,7 +3404,8 @@ insert into private.feature_flags (name, enabled) values ('mcp_training_load_rea
 -- its own sign-off. Local stacks and CI open them so the tools and the pgtap
 -- suite run.
 insert into private.feature_flags (name, enabled) values ('mcp_saved_routes', true), ('mcp_plan_upkeep', true),
-  ('mcp_own_data_write', true), ('mcp_race_write', true), ('mcp_saved_meals', true), ('mcp_water_write', true)
+  ('mcp_own_data_write', true), ('mcp_race_write', true), ('mcp_saved_meals', true), ('mcp_water_write', true),
+  ('mcp_settings', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
 -- ─────────────── Levels per connected app (20280426100000) ───────────────

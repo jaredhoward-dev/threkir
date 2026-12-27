@@ -29,6 +29,7 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { toastMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { isDraftOverFinishedError } from '#lib/core/supabase_error.ts';
 
 	interface Props {
 		routine: Pick<GymRoutineSummary, 'id' | 'title'>;
@@ -63,6 +64,7 @@
 	let draftId: string | null = untrack(() => draft?.id ?? null);
 	let leaveTarget: string | null = null;
 	let abandoned = false;
+	let loggedAlready = false;
 	let departing = false;
 	// The autosave, the discard and the finish all write one row. Each waits
 	// for the one before, so none acts on a draft id an earlier write is still
@@ -228,12 +230,13 @@
 	// and walk away, a swallowed failure loses the whole session silently — so
 	// that caller checks the result.
 	function durableSave(): Promise<boolean> {
-		if (abandoned || saving) return Promise.resolve(true);
+		if (abandoned || saving || loggedAlready) return Promise.resolve(true);
 		return inTurn(writeDraft);
 	}
 
 	async function writeDraft(turn: WriteTurn): Promise<boolean> {
 		if (abandoned || saving) return true;
+		if (loggedAlready) return true;
 		const sets = buildSets();
 		if (sets.length === 0 && draftId === null) return true;
 		const metadata = draftMetadata(routine.id, steps, outcomes, currentIndex, new Date().toISOString());
@@ -263,6 +266,13 @@
 			}
 			return true;
 		} catch (e) {
+			// The workout was finished first, in this tab or on another device,
+			// and the server keeps it that way (decisions § 3273): there is no
+			// draft left to save, and nothing here failed.
+			if (isDraftOverFinishedError(e)) {
+				loggedAlready = true;
+				return true;
+			}
 			console.error('gym session durable save failed', e);
 			return false;
 		}
@@ -345,7 +355,7 @@
 		await inTurn(async () => {
 			const id = draftId;
 			draftId = null;
-			if (!id) return;
+			if (!id || loggedAlready) return;
 			try {
 				if ((await deleteGymWorkout(id)) === 'trashed') toastMovedToTrash('gym_workout', routine.title);
 			} catch (e) {

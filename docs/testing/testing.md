@@ -459,6 +459,10 @@ Prefer `allow` — it excuses only the matching crash, and an entry that excused
 
 **When the images move and nobody changed a form.** Chromium is pinned by `pnpm-lock.yaml` (`@playwright/test`), and the runner is `ubuntu-latest`, which is not pinned. A Playwright bump or a new runner image can redraw text by a pixel. If all twelve fail together on a PR that touched no CSS, that is the cause: adopt the new images in that PR and say so in its body.
 
+### 13. A web unit test that parses XML installs `DOMParser` first
+
+`apps/web/src/lib/integrations/import.ts` reads GPX, TCX and KML through the browser's `DOMParser`, which node does not have. A unit test that runs that path calls `installDomParser()` from `apps/web/src/lib/integrations/xml_test_dom.ts` at the top of the file; it sets the global from `jsdom`, a declared devDependency of `apps/web` (the same copy `isomorphic-dompurify` already resolves). Production code never imports the helper and keeps the browser's own parser. `strava_archive_xml_members.test.ts` is the example: a whole Strava archive whose members are `.gpx`, `.gpx.gz`, `.tcx` and `.tcx.gz`. jsdom, like Firefox, turns a document that is not well formed into a lone `<parsererror>`; Chromium keeps what it read before the error, so what a cut-off file does in Chromium is still a Playwright question.
+
 ---
 
 ## How to add a new test

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 
@@ -131,15 +132,29 @@ func (c *SupabaseClient) GetDataExportJob(ctx context.Context, exportJobID strin
 // also refreshes `updated_at` through the table's trigger, which is what
 // the status reader measures staleness against — a live worker keeps
 // the row warm, a crashed one does not.
-func (c *SupabaseClient) MarkDataExportRunning(ctx context.Context, exportJobID, startedAt string) error {
-	return c.patchDataExportJob(ctx, exportJobID, map[string]any{
+//
+// The write matches only a row the handler would still build, so one closed
+// between the handler's read and this stamp (as stalled, expired, or built by
+// a concurrent delivery) stays closed. False means nothing matched.
+func (c *SupabaseClient) MarkDataExportRunning(ctx context.Context, exportJobID, startedAt string) (bool, error) {
+	return c.patchDataExportJob(ctx, exportJobID, exportStartableFilter, map[string]any{
 		"status":     "running",
 		"started_at": startedAt,
 	})
 }
 
-// FinishDataExportJob records the outcome of a build.
-func (c *SupabaseClient) FinishDataExportJob(ctx context.Context, exportJobID string, res ExportJobResult) error {
+// PostgREST `or` filters over the states a write may replace. A start mirrors
+// handleDataExport's own refusals: a retry may start over a failure it
+// recorded itself, or over a `ready` row with no archive behind it.
+const (
+	exportStartableFilter = "(status.in.(queued,running),and(status.eq.failed,or(error_code.is.null,error_code.neq.stalled)),and(status.eq.ready,object_path.is.null))"
+	exportOpenFilter      = "(status.in.(queued,running))"
+)
+
+// FinishDataExportJob records the outcome of a build, on a row that is still
+// open (`queued` or `running`) only. False means nothing matched: the row was
+// closed while the attempt ran, and what closed it has already told its owner.
+func (c *SupabaseClient) FinishDataExportJob(ctx context.Context, exportJobID string, res ExportJobResult) (bool, error) {
 	payload := map[string]any{
 		"status":      res.Status,
 		"finished_at": res.FinishedAt,
@@ -159,7 +174,7 @@ func (c *SupabaseClient) FinishDataExportJob(ctx context.Context, exportJobID st
 	if res.ErrorCode != nil {
 		payload["error_code"] = *res.ErrorCode
 	}
-	return c.patchDataExportJob(ctx, exportJobID, payload)
+	return c.patchDataExportJob(ctx, exportJobID, exportOpenFilter, payload)
 }
 
 // NotifyDataExportReady announces a finished export to its subject via the
@@ -188,20 +203,31 @@ func (c *SupabaseClient) NotifyDataExportFailed(ctx context.Context, exportJobID
 	return announced, nil
 }
 
-func (c *SupabaseClient) patchDataExportJob(ctx context.Context, exportJobID string, payload map[string]any) error {
+func (c *SupabaseClient) patchDataExportJob(ctx context.Context, exportJobID, orFilter string, payload map[string]any) (bool, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return err
+		return false, err
 	}
 	q := url.Values{}
 	q.Set("id", "eq."+exportJobID)
+	q.Set("or", orFilter)
+	q.Set("select", "id")
 	u := c.BaseURL + "/rest/v1/" + schema.TableDataExportJobs + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return false, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Prefer", "return=minimal")
-	_, err = c.do(ctx, req)
-	return err
+	// return=representation is how the conditional write is counted: with
+	// return=minimal a zero-row PATCH is an indistinguishable 204.
+	req.Header.Set("Prefer", "return=representation")
+	respBody, err := c.do(ctx, req)
+	if err != nil {
+		return false, err
+	}
+	var rows []json.RawMessage
+	if err := json.Unmarshal(respBody, &rows); err != nil {
+		return false, fmt.Errorf("decode data export patch response: %w", err)
+	}
+	return len(rows) > 0, nil
 }

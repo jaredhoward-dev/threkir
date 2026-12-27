@@ -1,0 +1,106 @@
+{
+	"id": "bird-dog",
+	"view": "side",
+	"duration_ms": 6000,
+	"still_at": 0.5,
+	"floor_y": 180,
+	"shoulder_half": 0,
+	"hip_half": 0,
+	"props": [],
+	"accent": [
+		"upper_arm_r",
+		"forearm_r",
+		"thigh_l",
+		"shin_l"
+	],
+	"keyframes": [
+		{
+			"at": 0,
+			"root": [
+				150,
+				140
+			],
+			"angles": {
+				"spine_lower": -17,
+				"spine_upper": -16.9,
+				"head": -8,
+				"upper_arm_l": 89.9,
+				"forearm_l": 89.9,
+				"upper_arm_r": 89.9,
+				"forearm_r": 89.9,
+				"thigh_l": 90,
+				"shin_l": 180,
+				"foot_l": 180,
+				"thigh_r": 90,
+				"shin_r": 180,
+				"foot_r": 180
+			}
+		},
+		{
+			"at": 0.3,
+			"root": [
+				150,
+				140
+			],
+			"angles": {
+				"spine_lower": -17,
+				"spine_upper": -16.9,
+				"head": -8,
+				"upper_arm_l": 89.9,
+				"forearm_l": 89.9,
+				"upper_arm_r": -14,
+				"forearm_r": -14,
+				"thigh_l": 166,
+				"shin_l": 166,
+				"foot_l": 166,
+				"thigh_r": 90,
+				"shin_r": 180,
+				"foot_r": 180
+			}
+		},
+		{
+			"at": 0.65,
+			"root": [
+				150,
+				140
+			],
+			"angles": {
+				"spine_lower": -17,
+				"spine_upper": -16.9,
+				"head": -8,
+				"upper_arm_l": 89.9,
+				"forearm_l": 89.9,
+				"upper_arm_r": -14,
+				"forearm_r": -14,
+				"thigh_l": 166,
+				"shin_l": 166,
+				"foot_l": 166,
+				"thigh_r": 90,
+				"shin_r": 180,
+				"foot_r": 180
+			}
+		},
+		{
+			"at": 1,
+			"root": [
+				150,
+				140
+			],
+			"angles": {
+				"spine_lower": -17,
+				"spine_upper": -16.9,
+				"head": -8,
+				"upper_arm_l": 89.9,
+				"forearm_l": 89.9,
+				"upper_arm_r": 89.9,
+				"forearm_r": 89.9,
+				"thigh_l": 90,
+				"shin_l": 180,
+				"foot_l": 180,
+				"thigh_r": 90,
+				"shin_r": 180,
+				"foot_r": 180
+			}
+		}
+	]
+}

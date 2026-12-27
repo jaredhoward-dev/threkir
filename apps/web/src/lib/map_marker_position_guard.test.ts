@@ -45,7 +45,7 @@ const MARKER_ELEMENTS: Record<string, { markers: number; classes: string[] }> = 
 	'lib/components/CoursePreview3D.svelte': { markers: 1, classes: ['course-preview-position'] },
 	'lib/components/parks/ParksMap.svelte': { markers: 2, classes: ['park-marker', 'park-pin', 'park-group'] },
 	'lib/components/parks/ParkCoursesMap.svelte': { markers: 2, classes: ['park-start-here'] },
-	'routes/live/[id]/+page.svelte': { markers: 1, classes: ['runner-dot'] },
+	'routes/live/[id]/+page.svelte': { markers: 2, classes: ['runner-dot'] },
 };
 
 function walk(dir: string): string[] {

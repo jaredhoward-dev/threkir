@@ -49,6 +49,8 @@ const ABILITIES = {
 	gearList: 'mcp_gear',
 	gear: 'mcp_gear',
 	gearEdit: 'mcp_gear_edit',
+	// The units, first day of the week and default activity (decisions § 3269).
+	settings: 'mcp_settings',
 	levels: 'connected_app_levels',
 	editOwn: null,
 	trash: 'recently_deleted',
@@ -70,7 +72,7 @@ const LEGAL_CONDITION = /(once|unless|until) we switch ((it|each|that|editing an
 
 const CONSENT_LINES: Record<string, Abilities> = {
 	'oauthConsent.canRunNotes': 'runNotes',
-	'oauthConsent.canMore': ['moreReads', 'gearList'],
+	'oauthConsent.canMore': ['moreReads', 'gearList', 'settings'],
 	'oauthConsent.canMoreHealth': 'moreHealthReads',
 	'oauthConsent.changeSessionPlans': 'sessionPlans',
 	'oauthConsent.changeGymRoutines': 'gymRoutines',

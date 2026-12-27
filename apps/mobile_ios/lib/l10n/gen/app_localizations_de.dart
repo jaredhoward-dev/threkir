@@ -581,6 +581,33 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe sind ohne Karte da, weil ihre Dateien im Archiv nicht gelesen werden konnten.',
+      one:
+          '1 Lauf ist ohne Karte da, weil seine Datei im Archiv nicht gelesen werden konnte.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Diese Läufe anzeigen';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weitere sind nicht aufgeführt.',
+      one: '1 weiterer ist nicht aufgeführt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultPrivate =>
       'Importierte Läufe siehst nur du. Auf der Seite eines Laufs kannst du ihn teilen.';
 
@@ -9771,6 +9798,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingKindRecipe => 'Rezept';
 
   @override
+  String get waitingKindSetting => 'Einstellung';
+
+  @override
+  String get waitingSettingDefault => 'Standardwert der App';
+
+  @override
+  String get waitingSettingDistanceUnit => 'Entfernungseinheit';
+
+  @override
+  String get waitingSettingPaceFormat => 'Tempoformat';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
@@ -9877,6 +9916,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get waitingFieldNotes => 'Notizen';
 
   @override
+  String get waitingFieldComments => 'Kommentare';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Übungen';
 
   @override
@@ -9904,6 +9949,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'Weitere Angabe';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Erfasste Workouts, die bleiben';
 
   @override
   String get waitingPartial =>
@@ -28658,4 +28706,29 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get routeBuilderLoopShorterPadded =>
       'Die kürzere Runde führt in Sackgassen hinein und wieder zurück, um ihre Distanz zu erreichen.';
+
+  @override
+  String get exerciseDemoHowTo => 'So geht\'s';
+
+  @override
+  String get exerciseDemoSetup => 'Ausgangsposition';
+
+  @override
+  String get exerciseDemoSteps => 'Schritte';
+
+  @override
+  String get exerciseDemoFeel => 'Das solltest du spüren';
+
+  @override
+  String get exerciseDemoAvoid => 'Vermeiden';
+
+  @override
+  String get exerciseDemoEasier => 'Leichter';
+
+  @override
+  String get exerciseDemoSides => 'Seiten';
+
+  @override
+  String get exerciseDemoNotReviewed =>
+      'Noch nicht von einer Fachperson geprüft';
 }

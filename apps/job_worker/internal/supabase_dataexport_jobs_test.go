@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -332,25 +333,37 @@ func TestGetDataExportJob_MalformedBodyIsNotTheGoneSentinel(t *testing.T) {
 
 // ─────────────────── MarkDataExportRunning ───────────────────
 
-func TestMarkDataExportRunning_PatchesOnlyTheStatusAndStart(t *testing.T) {
-	var method, q, prefer, contentType string
+func TestMarkDataExportRunning_PatchesOnlyTheStatusAndStartOfAStartableRow(t *testing.T) {
+	var method, prefer, contentType string
+	var query url.Values
 	var payload map[string]any
 	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		method, q = r.Method, r.URL.Query().Encode()
+		method, query = r.Method, r.URL.Query()
 		prefer, contentType = r.Header.Get("Prefer"), r.Header.Get("Content-Type")
 		b, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(b, &payload)
-		w.WriteHeader(http.StatusNoContent)
+		_, _ = w.Write([]byte(`[{"id":"exp-1"}]`))
 	})
 
-	if err := client.MarkDataExportRunning(context.Background(), "exp-1", "2026-08-25T10:00:00Z"); err != nil {
+	started, err := client.MarkDataExportRunning(context.Background(), "exp-1", "2026-08-25T10:00:00Z")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !started {
+		t.Fatal("a returned row means the stamp landed")
 	}
 	if method != http.MethodPatch {
 		t.Errorf("method=%q, want PATCH", method)
 	}
-	if !strings.Contains(q, "id=eq.exp-1") {
-		t.Fatalf("query=%q — an unfiltered PATCH would stamp every subject's export row", q)
+	if query.Get("id") != "eq.exp-1" {
+		t.Fatalf("query=%q — an unfiltered PATCH would stamp every subject's export row", query.Encode())
+	}
+	// The row is read, then stamped; a sweep can close it as stalled in
+	// between and tell its owner. Without the state filter the stamp
+	// reopens that row and the build ends in `ready`.
+	want := "(status.in.(queued,running),and(status.eq.failed,or(error_code.is.null,error_code.neq.stalled)),and(status.eq.ready,object_path.is.null))"
+	if got := query.Get("or"); got != want {
+		t.Fatalf("or=%q, want %q", got, want)
 	}
 	if payload["status"] != "running" || payload["started_at"] != "2026-08-25T10:00:00Z" {
 		t.Errorf("payload=%v", payload)
@@ -360,8 +373,35 @@ func TestMarkDataExportRunning_PatchesOnlyTheStatusAndStart(t *testing.T) {
 	if len(payload) != 2 {
 		t.Errorf("payload=%v, want exactly status + started_at", payload)
 	}
-	if prefer != "return=minimal" || contentType != "application/json" {
+	// With return=minimal a PATCH that matched nothing is the same 204 as
+	// one that matched.
+	if prefer != "return=representation" || contentType != "application/json" {
 		t.Errorf("prefer=%q content-type=%q", prefer, contentType)
+	}
+	if query.Get("select") != "id" {
+		t.Errorf("select=%q, want id: the answer is only counted", query.Get("select"))
+	}
+}
+
+func TestMarkDataExportRunning_NothingMatchedIsNotAnError(t *testing.T) {
+	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[]`))
+	})
+	started, err := client.MarkDataExportRunning(context.Background(), "exp-1", "t")
+	if err != nil {
+		t.Fatalf("a closed row is an answer, not a failure to retry: %v", err)
+	}
+	if started {
+		t.Fatal("no row came back, so nothing was stamped")
+	}
+}
+
+func TestMarkDataExportRunning_AnUnreadableAnswerIsAnError(t *testing.T) {
+	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{`))
+	})
+	if _, err := client.MarkDataExportRunning(context.Background(), "exp-1", "t"); err == nil {
+		t.Fatal("an answer that cannot be counted must not read as nothing matched")
 	}
 }
 
@@ -372,7 +412,7 @@ func TestMarkDataExportRunning_ErrorSurfaces(t *testing.T) {
 	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusConflict)
 	})
-	if err := client.MarkDataExportRunning(context.Background(), "exp-1", "t"); err == nil {
+	if _, err := client.MarkDataExportRunning(context.Background(), "exp-1", "t"); err == nil {
 		t.Fatal("a failed running-stamp must surface")
 	}
 }
@@ -380,25 +420,30 @@ func TestMarkDataExportRunning_ErrorSurfaces(t *testing.T) {
 // ─────────────────── FinishDataExportJob ───────────────────
 
 func TestFinishDataExportJob_ReadyCarriesThePathAndTheCounts(t *testing.T) {
-	var q string
+	var q url.Values
 	var payload map[string]any
 	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		q = r.URL.Query().Encode()
+		q = r.URL.Query()
 		b, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(b, &payload)
-		w.WriteHeader(http.StatusNoContent)
+		_, _ = w.Write([]byte(`[{"id":"exp-1"}]`))
 	})
 
 	path, runs, total, complete := "user-A/exports/x.zip", 41, 42, false
-	err := client.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{
+	_, err := client.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{
 		Status: "ready", ObjectPath: &path, RunCount: &runs, TotalRuns: &total,
 		Complete: &complete, FinishedAt: "2026-08-25T10:02:00Z",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(q, "id=eq.exp-1") {
-		t.Fatalf("query=%q", q)
+	if q.Get("id") != "eq.exp-1" {
+		t.Fatalf("query=%q", q.Encode())
+	}
+	// Only an open row takes an outcome: one closed as stalled while the
+	// build ran has already been announced as failed.
+	if got := q.Get("or"); got != "(status.in.(queued,running))" {
+		t.Fatalf("or=%q, want the open states only", got)
 	}
 	if payload["status"] != "ready" || payload["object_path"] != path {
 		t.Errorf("payload=%v", payload)
@@ -423,10 +468,10 @@ func TestFinishDataExportJob_FailureCarriesTheCodeAndNoPath(t *testing.T) {
 	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(b, &payload)
-		w.WriteHeader(http.StatusNoContent)
+		_, _ = w.Write([]byte(`[{"id":"exp-1"}]`))
 	})
 	code := "upload_failed"
-	err := client.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{
+	_, err := client.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{
 		Status: "failed", ErrorCode: &code, FinishedAt: "2026-08-25T10:02:00Z",
 	})
 	if err != nil {
@@ -453,10 +498,10 @@ func TestFinishDataExportJob_ZeroCountsAreWrittenNotDropped(t *testing.T) {
 	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(b, &payload)
-		w.WriteHeader(http.StatusNoContent)
+		_, _ = w.Write([]byte(`[{"id":"exp-1"}]`))
 	})
 	path, zero, complete := "user-A/exports/x.zip", 0, true
-	err := client.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{
+	_, err := client.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{
 		Status: "ready", ObjectPath: &path, RunCount: &zero, TotalRuns: &zero,
 		Complete: &complete, FinishedAt: "t",
 	})
@@ -468,12 +513,41 @@ func TestFinishDataExportJob_ZeroCountsAreWrittenNotDropped(t *testing.T) {
 	}
 }
 
+func TestFinishDataExportJob_ReportsWhetherARowTookTheOutcome(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want bool
+	}{
+		{`[{"id":"exp-1"}]`, true},
+		{`[]`, false},
+	} {
+		var prefer string
+		client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+			prefer = r.Header.Get("Prefer")
+			_, _ = w.Write([]byte(tc.body))
+		})
+		code := "build_failed"
+		got, err := client.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{
+			Status: "failed", ErrorCode: &code, FinishedAt: "t",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.want {
+			t.Errorf("body=%s recorded=%v, want %v", tc.body, got, tc.want)
+		}
+		if prefer != "return=representation" {
+			t.Errorf("prefer=%q: a zero-row PATCH must be countable", prefer)
+		}
+	}
+}
+
 func TestFinishDataExportJob_ErrorSurfaces(t *testing.T) {
 	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 	})
 	code := "build_failed"
-	err := client.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{
+	_, err := client.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{
 		Status: "failed", ErrorCode: &code, FinishedAt: "t",
 	})
 	if err == nil {
@@ -569,11 +643,13 @@ func TestDataExportJobMethods_AllCarryServiceRoleHeaders(t *testing.T) {
 			return err
 		}},
 		{"MarkDataExportRunning", func(c *SupabaseClient) error {
-			return c.MarkDataExportRunning(context.Background(), "exp-1", "t")
+			_, err := c.MarkDataExportRunning(context.Background(), "exp-1", "t")
+			return err
 		}},
 		{"FinishDataExportJob", func(c *SupabaseClient) error {
 			p := "user-A/exports/x.zip"
-			return c.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{Status: "ready", ObjectPath: &p})
+			_, err := c.FinishDataExportJob(context.Background(), "exp-1", ExportJobResult{Status: "ready", ObjectPath: &p})
+			return err
 		}},
 		{"NotifyDataExportReady", func(c *SupabaseClient) error {
 			_, err := c.NotifyDataExportReady(context.Background(), "exp-1")

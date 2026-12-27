@@ -124,6 +124,9 @@ class RouteDetailScreen extends StatefulWidget {
   /// Supabase client. Tests pass a fake.
   final SocialService? social;
 
+  /// Serves the course alerts on a club route; tests pass a fake.
+  final RaceService? raceService;
+
   /// Injectable AI-enhancement call for the "Describe this route"
   /// affordance. Defaults to the real Pro-gated endpoint; tests pass a
   /// stub to exercise the enhance / upgrade / failure paths without a
@@ -158,6 +161,7 @@ class RouteDetailScreen extends StatefulWidget {
     this.apiClient,
     this.isOwner = false,
     this.social,
+    this.raceService,
     this.describeAi,
     this.checkPro,
     this.devBackendUrl,
@@ -174,7 +178,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// here, so their headings and actions share two edges (issue #1644).
   static const double _sectionInset = 24;
 
-  late final RaceService _raceService = RaceService();
+  late final RaceService _raceService = widget.raceService ?? RaceService();
   late final ParkCourseRouteLookup _parkCourses = ParkCourseRouteLookup((
     ids,
   ) async {

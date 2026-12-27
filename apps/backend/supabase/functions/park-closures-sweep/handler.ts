@@ -3,10 +3,15 @@
 /// § 2454). pg_cron (`invoke_park_closures_sweep`, through pg_net) calls it
 /// with the CRON_SECRET bearer.
 ///
-/// It never closes a course. Each alert that may affect a course (./lib.ts)
-/// is written by `record_park_nps_alerts` as a flag for operator review, read
-/// at /admin/park-alerts, where the operator closes the course from the admin
+/// Each alert that may affect a course (./lib.ts) is written by
+/// `record_park_nps_alerts` as a flag for operator review, read at
+/// /admin/park-alerts, where the operator closes the course from the admin
 /// queue if the alert really shuts it.
+///
+/// The few flags whose words leave nothing to weigh (./close.ts) then go to
+/// `close_park_courses_for_alerts`, which closes the course, or only records
+/// that it would while the `park_course_alert_close` flag is off (decisions
+/// § 3268). Every other flag stays in the queue.
 ///
 /// A course closed for an alert stays in the sweep (`park_alert_watch_targets`)
 /// until it reopens. After each park's read `settle_park_alert_closures`
@@ -34,6 +39,7 @@ import { discardBody } from '../_shared/body_limit.ts';
 import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
 import { cronGate } from '../events-refund-sweep/lib.ts';
 import { UPSTREAM_TIMEOUT_MS } from '../_shared/upstream_deadline.ts';
+import { closesFor } from './close.ts';
 import {
   type AlertsPage,
   alertsUrl,
@@ -49,16 +55,25 @@ import {
   type SweepCourse,
   TITLE_MAX,
 } from './lib.ts';
+import { sweepResponse, sweepSource } from './source.ts';
+import { usfsSites } from './usfs.ts';
 
 /// The whole run's budget, inside the Edge runtime's 150 s wall clock, so a
 /// slow NPS cannot get the request killed with nothing recorded.
 export const SWEEP_BUDGET_MS = 120_000;
+
+/// What the NPS half and the sources after it share, under the same wall
+/// clock: a source starts only inside what the NPS half left of it.
+export const SWEEP_LIMIT_MS = 140_000;
 
 export interface ParkClosuresSweepDeps {
   getEnv: (name: string) => string | undefined;
   serviceClient: () => DbClient;
   fetch: (input: string, init?: RequestInit) => Promise<Response>;
   sleep: (ms: number) => Promise<void>;
+  /// The clock the close rule reads the day of the sweep from, and the wall
+  /// clock the sources after the NPS half share; the real one when absent.
+  now?: () => Date;
   /// Overrides the per-request and whole-run bounds in tests.
   upstreamTimeoutMs?: number;
   budgetMs?: number;
@@ -93,10 +108,14 @@ export function makeParkClosuresSweepHandler(
       return Response.json({ error: 'forbidden' }, { status: 403 });
     }
 
+    const now = () => (deps.now?.() ?? new Date()).getTime();
+    const started = now();
+    const usfs = () => sweepSource(usfsSites, deps, SWEEP_LIMIT_MS - (now() - started));
+
     const apiKey = deps.getEnv('NPS_API_KEY')?.trim();
     if (!apiKey) {
       console.log('park-closures-sweep: NPS_API_KEY is not set; no park was checked and nothing was flagged');
-      return Response.json({ configured: false }, { status: 200 });
+      return sweepResponse({ configured: false }, false, await usfs());
     }
 
     const db = deps.serviceClient();
@@ -120,12 +139,14 @@ export function makeParkClosuresSweepHandler(
       requests: 0,
       alerts: 0,
       flagged: 0,
+      closed: 0,
+      would_close: 0,
       reopened: 0,
       would_reopen: 0,
       failed_parks: 0,
       errors: 0,
     };
-    if (targets.length === 0) return Response.json(summary, { status: 200 });
+    if (targets.length === 0) return sweepResponse(summary, false, await usfs());
 
     const budget = AbortSignal.timeout(deps.budgetMs ?? SWEEP_BUDGET_MS);
     const chunks = chunk(targets, PARKS_PER_REQUEST);
@@ -153,6 +174,21 @@ export function makeParkClosuresSweepHandler(
           continue;
         }
         summary.flagged += flags.length;
+        const closes = closesFor(flags, (deps.now?.() ?? new Date()).toISOString().slice(0, 10));
+        if (closes.length > 0) {
+          const { data: closed, error: closeError } = await db.rpc('close_park_courses_for_alerts', {
+            p_park_id: park.park_id,
+            p_closes: closes,
+          });
+          // The flags are recorded and wait for a person, so the park is still settled.
+          if (closeError) {
+            console.error('park-closures-sweep: close failed', { code: closeError.code });
+            summary.errors++;
+          } else {
+            summary.closed += closed?.[0]?.closed ?? 0;
+            summary.would_close += closed?.[0]?.would_close ?? 0;
+          }
+        }
         const { data: settled, error: settleError } = await db.rpc('settle_park_alert_closures', {
           p_park_id: park.park_id,
           p_seen_alert_ids: [...new Set(seen)],
@@ -169,7 +205,7 @@ export function makeParkClosuresSweepHandler(
       }
     }
     const failed = summary.failed_parks > 0 || summary.errors > 0;
-    return Response.json(summary, { status: failed ? 502 : 200 });
+    return sweepResponse(summary, failed, await usfs());
   };
 }
 

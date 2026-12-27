@@ -236,7 +236,7 @@ class _CourseAlertsSectionState extends State<CourseAlertsSection> {
             ]),
             Text(l.courseAlertsPostHint, style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
-            FilledButton(
+            FilledButton.tonal(
               key: const Key('course-alert-post'),
               onPressed: _busy || _message.text.trim().isEmpty ? null : _post,
               child: Text(l.courseAlertsPost),

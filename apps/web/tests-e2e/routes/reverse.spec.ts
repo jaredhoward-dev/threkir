@@ -6,6 +6,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteRoute, insertRouteMarker } from '../fixtures/simulate';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * /routes/[id] — Reverse (decisions § 3015): the line, the climb, the markers
@@ -99,7 +100,8 @@ test.describe('/routes/[id] — Reverse', () => {
 		await expect(page.getByTestId('markers-reversed-note')).toContainText('are left out');
 
 		const downloading = page.waitForEvent('download');
-		await page.getByRole('button', { name: 'GPX', exact: true }).click();
+		await openRouteActions(page);
+		await page.getByTestId('route-export-gpx').click();
 		const gpx = readFileSync(await (await downloading).path(), 'utf8');
 		expect([...gpx.matchAll(/<trkpt lat="([\d.]+)"/g)].map((m) => m[1])).toEqual([
 			'10.01',

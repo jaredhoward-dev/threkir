@@ -184,7 +184,7 @@ test.describe('/live/[id] — viewer geolocate latches the follow-cam off', () =
 		await acceptCookieConsent(context);
 	});
 
-	test('activating the GeolocateControl surfaces the re-center control', async ({
+	test("showing the viewer's own place surfaces the re-center control", async ({
 		page
 	}) => {
 		// The second latch trigger: tracking the viewer's own position
@@ -216,9 +216,8 @@ test.describe('/live/[id] — viewer geolocate latches the follow-cam off', () =
 			});
 			await expect(recentre).toBeHidden();
 
-			// Stable selector across MapLibre versions — the upstream test
-			// suite uses the same class (see routes/heatmap.spec.ts).
-			await page.locator('.maplibregl-ctrl-geolocate').click();
+			await expect(page.locator('.maplibregl-ctrl-geolocate')).toHaveCount(0);
+			await page.getByTestId('live-locate').click();
 
 			await expect(recentre).toBeVisible({ timeout: 10_000 });
 		} finally {

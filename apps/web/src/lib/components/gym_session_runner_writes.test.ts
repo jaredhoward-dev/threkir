@@ -57,3 +57,18 @@ test('a draft save that was passed while stalled undoes what it wrote late', () 
 	assert.ok(finish.includes('finishedWrite = {'), 'the finish is kept to write again');
 	assert.ok(body('saveFinishAgain').includes('updateGymWorkout(done.id, done.patch, done.sets)'));
 });
+
+test('a draft the server refuses over a finished workout ends the saving, not the session', () => {
+	const write = body('writeDraft');
+	const refused = write.indexOf('if (isDraftOverFinishedError(e)) {');
+	const logged = write.indexOf("console.error('gym session durable save failed', e)");
+	assert.ok(refused >= 0 && logged > refused, 'the refusal is read before the failure is reported');
+	assert.match(write, /isDraftOverFinishedError\(e\)\) \{\s*loggedAlready = true;\s*return true;/);
+	assert.ok(write.includes('if (loggedAlready) return true;'), 'a queued save is not sent again');
+	assert.ok(body('durableSave').includes('loggedAlready'), 'nor is the next tick');
+	assert.ok(
+		body('discardSession').includes('if (!id || loggedAlready) return;'),
+		'a discard must not delete the workout that was finished elsewhere',
+	);
+	assert.ok(!body('finish').includes('loggedAlready'), 'Finish still writes: the server accepts it');
+});

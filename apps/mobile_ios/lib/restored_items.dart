@@ -43,7 +43,7 @@ class RestoredItems {
   Future<LocalGymStore> _gymStore() async =>
       _gym ??= await _opened(LocalGymStore.app ?? LocalGymStore());
   Future<LocalFoodStore> _foodStore() async =>
-      _food ??= await _opened(LocalFoodStore());
+      _food ??= await _opened(LocalFoodStore.app ?? LocalFoodStore());
   Future<LocalRoutineStore> _routineStore() async =>
       _routines ??= await _opened(LocalRoutineStore());
 

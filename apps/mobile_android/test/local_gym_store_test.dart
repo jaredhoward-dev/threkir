@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/local_gym_store.dart';
 
@@ -145,6 +146,93 @@ class _FakeGymApi extends ApiClient {
   Future<void> deleteGymWorkout(String id) async {
     calls.add('delete:$id');
     if (failedDeletes.contains(id)) throw StateError('delete failed');
+  }
+}
+
+/// A server on which every workout in [finished] was finished on another
+/// device: a draft sent for it is refused the way `gym_workouts_keep_finished`
+/// refuses it.
+class _FinishedElsewhereApi extends _FakeGymApi {
+  _FinishedElsewhereApi(this.finished);
+
+  final Map<String, Map<String, dynamic>> finished;
+
+  void _refuseDraft(String? id, Map<String, dynamic>? metadata) {
+    if (finished.containsKey(id) &&
+        (metadata?.containsKey('gym_session_draft') ?? false)) {
+      throw const PostgrestException(
+          message: 'gym workout is already logged', code: 'GYFD1');
+    }
+  }
+
+  @override
+  Future<GymWorkoutRow> createGymWorkout({
+    String? id,
+    String? title,
+    required DateTime startedAt,
+    int? durationS,
+    String? notes,
+    bool isPublic = false,
+    String? externalId,
+    DateTime? lastModifiedAt,
+    Map<String, dynamic>? metadata,
+    List<GymSetInput> sets = const [],
+  }) {
+    _refuseDraft(id, metadata);
+    return super.createGymWorkout(
+      id: id,
+      title: title,
+      startedAt: startedAt,
+      durationS: durationS,
+      notes: notes,
+      isPublic: isPublic,
+      externalId: externalId,
+      lastModifiedAt: lastModifiedAt,
+      metadata: metadata,
+      sets: sets,
+    );
+  }
+
+  @override
+  Future<void> updateGymWorkout(
+    String id, {
+    String? title,
+    int? durationS,
+    String? notes,
+    bool? isPublic,
+    DateTime? lastModifiedAt,
+    Map<String, dynamic>? metadata,
+    List<GymSetInput>? sets,
+  }) async {
+    calls.add('update:$id');
+    _refuseDraft(id, metadata);
+    if (sets != null) sentSets['update:$id'] = sets;
+  }
+
+  @override
+  Future<({GymWorkoutRow workout, List<GymSetRow> sets})?>
+      fetchGymWorkoutWithSets(String id) async {
+    calls.add('fetch:$id');
+    final metadata = finished[id];
+    if (metadata == null) return null;
+    return (
+      workout: GymWorkoutRow(
+        id: id,
+        userId: 'test-user',
+        title: 'Finished on the web',
+        startedAt: DateTime.utc(2026, 6, 1),
+        durationS: 1800,
+        notes: null,
+        isPublic: false,
+        externalId: null,
+        setCount: 0,
+        volumeKg: 0,
+        lastModifiedAt: DateTime.utc(2026, 6, 1, 1),
+        createdAt: DateTime.utc(2026, 6, 1),
+        metadata: metadata,
+      ),
+      sets: const <GymSetRow>[],
+    );
   }
 }
 
@@ -682,6 +770,70 @@ void main() {
       expect(api.calls.single, 'update:srv-1');
       expect(api.sentSets['update:srv-1']!.single.exerciseName, 'Row');
       expect(store.hasPending, isFalse);
+    });
+
+    test('a draft the server refuses over a finished workout is replaced by it',
+        () async {
+      await store.replaceFromServer([_serverWorkout('srv-1', title: 'Leg day')]);
+      await store.updateLocal('srv-1',
+          durationS: 600,
+          sets: [_set('Squat', reps: 5, kg: 80)],
+          metadata: {
+            'routine_id': 'r1',
+            'gym_session_draft': {'saved_at': 'x', 'results': []},
+          });
+      final api = _FinishedElsewhereApi({
+        'srv-1': {'routine_id': 'r1', 'gym_adherence': 'completed'},
+      });
+
+      await store.syncWithServer(api);
+
+      expect(api.calls, ['update:srv-1', 'fetch:srv-1']);
+      expect(api.sentSets, isEmpty,
+          reason: 'the refused draft must not go on to replace the sets');
+      final kept = store.byId('srv-1')!;
+      expect(kept.syncState, GymSyncState.synced);
+      expect(kept.row['title'], 'Finished on the web');
+      expect((kept.row['metadata'] as Map).containsKey('gym_session_draft'),
+          isFalse);
+      expect((kept.row['metadata'] as Map)['gym_adherence'], 'completed');
+      expect(store.hasPending, isFalse);
+
+      await store.syncWithServer(api);
+      expect(api.calls, hasLength(2), reason: 'and it is not sent again');
+    });
+
+    test('the same refusal on a create that was never acknowledged', () async {
+      final stored = await store.createLocal(
+        startedAt: DateTime.utc(2026, 6, 1),
+        sets: [_set('Squat', reps: 5, kg: 80)],
+        metadata: {
+          'routine_id': 'r1',
+          'gym_session_draft': {'saved_at': 'x', 'results': []},
+        },
+      );
+      final api = _FinishedElsewhereApi({
+        stored.id: {'routine_id': 'r1'},
+      });
+
+      await store.syncWithServer(api);
+
+      final kept = store.byId(stored.id)!;
+      expect(kept.syncState, GymSyncState.synced);
+      expect((kept.row['metadata'] as Map).containsKey('gym_session_draft'),
+          isFalse);
+      expect(store.hasPending, isFalse);
+    });
+
+    test('any other refused push stays pending for the next drain', () async {
+      await store.replaceFromServer([_serverWorkout('srv-1', title: 'Old')]);
+      await store.updateLocal('srv-1', title: 'New');
+      final api = _FakeGymApi()..failedUpdates = {'srv-1'};
+
+      await store.syncWithServer(api);
+
+      expect(store.byId('srv-1')!.row['title'], 'New');
+      expect(store.hasPending, isTrue);
     });
 
     test('drains pendingDelete via deleteGymWorkout + drops the local row',

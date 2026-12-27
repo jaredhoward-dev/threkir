@@ -577,6 +577,33 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs are here without their maps, because their files in the archive could not be read.',
+      one:
+          '1 run is here without its map, because its file in the archive could not be read.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Show these runs';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more are not listed.',
+      one: '1 more is not listed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultPrivate =>
       'Only you can see imported runs. You can share any of them from its page.';
 
@@ -9659,6 +9686,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingKindRecipe => 'Recipe';
 
   @override
+  String get waitingKindSetting => 'Setting';
+
+  @override
+  String get waitingSettingDefault => 'App default';
+
+  @override
+  String get waitingSettingDistanceUnit => 'Distance unit';
+
+  @override
+  String get waitingSettingPaceFormat => 'Pace format';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
@@ -9763,6 +9802,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingFieldNotes => 'Notes';
 
   @override
+  String get waitingFieldComments => 'Comments';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Exercises';
 
   @override
@@ -9790,6 +9835,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'Another detail';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Logged workouts that are kept';
 
   @override
   String get waitingPartial => 'Part of this change can\'t be shown here.';
@@ -28328,4 +28376,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get routeBuilderLoopShorterPadded =>
       'The shorter loop runs out and back along dead-end streets to make up its distance.';
+
+  @override
+  String get exerciseDemoHowTo => 'How to do it';
+
+  @override
+  String get exerciseDemoSetup => 'Set up';
+
+  @override
+  String get exerciseDemoSteps => 'Steps';
+
+  @override
+  String get exerciseDemoFeel => 'You should feel';
+
+  @override
+  String get exerciseDemoAvoid => 'Avoid';
+
+  @override
+  String get exerciseDemoEasier => 'Easier';
+
+  @override
+  String get exerciseDemoSides => 'Sides';
+
+  @override
+  String get exerciseDemoNotReviewed => 'Not yet checked by someone qualified';
 }

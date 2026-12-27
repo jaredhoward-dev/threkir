@@ -6,6 +6,7 @@ import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
 import { shareChoosingPublic } from '../fixtures/share';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * /routes/[id] — course markers (aid stations, cutoffs, …) via the
@@ -382,6 +383,7 @@ test.describe('/routes/[id] — course markers', () => {
 
 		// The share affordance on a private route opens the make-public
 		// confirm, which passes no cancelLabel.
+		await openRouteActions(page);
 		await shareChoosingPublic(page, page.getByTestId('route-share-btn'));
 		const dialog = page.getByTestId('share-confirm-dialog');
 		await expect(dialog).toBeVisible({ timeout: 10_000 });

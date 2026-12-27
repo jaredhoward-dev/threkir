@@ -50,6 +50,15 @@ export class DbError extends Error {
 	}
 }
 
+/// SQLSTATE GYFD1 — `gym_workouts_keep_finished` refusing a session draft
+/// saved over a workout that is already logged (decisions § 3273). The save
+/// lost a race it should lose: the workout was finished first, here or on
+/// another device, so the caller drops its draft instead of reporting a
+/// failure or sending it again.
+export function isDraftOverFinishedError(err: unknown): boolean {
+	return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'GYFD1';
+}
+
 /// SQLSTATE 23P01 — `exclusion_violation`. The only exclusion constraint in
 /// the schema is training_plans_active_no_overlap (decisions § 2008), so a
 /// date shift, re-plan, resume or week duplication that would make two active

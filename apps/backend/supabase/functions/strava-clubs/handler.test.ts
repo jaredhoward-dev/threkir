@@ -29,6 +29,11 @@ const EXPIRED: StoredTokens = {
 	refresh_token: 'refresh-token',
 	token_expiry: new Date(NOW - 60_000).toISOString(),
 };
+const EXPIRING: StoredTokens = {
+	access_token: 'expiring-token',
+	refresh_token: 'refresh-token',
+	token_expiry: new Date(NOW + 60_000).toISOString(),
+};
 
 function stravaClub(id: number, name: string, extra: Record<string, unknown> = {}) {
 	return {
@@ -56,7 +61,7 @@ interface Recorder {
 function harness(opts: {
 	user?: string | null;
 	tokens?: StoredTokens | null;
-	refreshed?: string | null;
+	refresh?: 'fresh' | 'refused' | 'for_now' | 'throws';
 	strava?: (url: string) => Response;
 	linked?: Array<{ id: string; slug: string; name: string; strava_club_id: number }>;
 	linkOutcome?: LinkOutcome;
@@ -67,9 +72,12 @@ function harness(opts: {
 		authenticate: () => Promise.resolve(opts.user === undefined ? USER : opts.user),
 		rateLimit: () => Promise.resolve(opts.limited ? Response.json({ error: 'rate_limited' }, { status: 429 }) : null),
 		getTokens: () => Promise.resolve(opts.tokens === undefined ? FRESH : opts.tokens),
-		refreshToken: (_u, refreshToken) => {
+		refreshToken: async (_u, refreshToken, onPermanentFailure) => {
 			rec.refreshes.push(refreshToken);
-			return Promise.resolve(opts.refreshed === undefined ? 'fresh-token' : opts.refreshed);
+			const answer = opts.refresh ?? 'fresh';
+			if (answer === 'throws') throw new TypeError('connection reset');
+			if (answer === 'refused') await onPermanentFailure('invalid_grant');
+			return answer === 'fresh' ? 'fresh-token' : null;
 		},
 		linkedClubs: (ids) => {
 			rec.linkedLookups.push(ids);
@@ -163,10 +171,44 @@ Deno.test('list — an expired token is refreshed through the helper and the fre
 });
 
 Deno.test('list — an expired token whose refresh is refused asks for a reconnect without calling Strava', async () => {
-	const { handler, rec } = harness({ tokens: EXPIRED, refreshed: null });
+	const { handler, rec } = harness({ tokens: EXPIRED, refresh: 'refused' });
 	const res = await handler(post({ action: 'list' }));
 	assertEquals(res.status, 200);
 	assertEquals(await res.json(), { status: 'reconnect_required' });
+	assertEquals(rec.fetches.length, 0);
+});
+
+Deno.test('list — a refresh that failed for now serves the clubs with a stored token that is still valid', async () => {
+	for (const refresh of ['for_now', 'throws'] as const) {
+		const { handler, rec } = harness({
+			tokens: EXPIRING,
+			refresh,
+			strava: () => Response.json([stravaClub(7, 'Club Seven')]),
+		});
+		const res = await handler(post({ action: 'list' }));
+		assertEquals(res.status, 200, refresh);
+		const body = await res.json();
+		assertEquals(body.status, 'connected', refresh);
+		assertEquals(body.clubs.length, 1, refresh);
+		assertEquals(rec.refreshes, ['refresh-token']);
+		assertEquals(rec.fetches[0].auth, 'Bearer expiring-token');
+	}
+});
+
+Deno.test('list — a refresh that failed for now with an expired token is Strava unavailable, never a reconnect', async () => {
+	for (const refresh of ['for_now', 'throws'] as const) {
+		const { handler, rec } = harness({ tokens: EXPIRED, refresh });
+		const res = await handler(post({ action: 'list' }));
+		assertEquals(res.status, 502, refresh);
+		assertEquals(await res.json(), { error: 'strava_unavailable' }, refresh);
+		assertEquals(rec.refreshes, ['refresh-token']);
+		assertEquals(rec.fetches.length + rec.links.length + rec.linkedLookups.length, 0);
+	}
+});
+
+Deno.test('list — a refresh Strava refused for good asks for a reconnect even while the stored token has time left', async () => {
+	const { handler, rec } = harness({ tokens: EXPIRING, refresh: 'refused' });
+	assertEquals(await (await handler(post({ action: 'list' }))).json(), { status: 'reconnect_required' });
 	assertEquals(rec.fetches.length, 0);
 });
 
@@ -258,11 +300,36 @@ Deno.test('link — not connected is refused before Strava or the database is as
 });
 
 Deno.test('link — an expired token with a dead grant asks for a reconnect', async () => {
-	const { handler, rec } = harness({ tokens: EXPIRED, refreshed: null });
+	const { handler, rec } = harness({ tokens: EXPIRED, refresh: 'refused' });
 	const res = await handler(post({ action: 'link', club_id: CLUB, strava_club_id: 101 }));
 	assertEquals(res.status, 401);
 	assertEquals(await res.json(), { error: 'refresh_failed', reconnect_required: true });
 	assertEquals(rec.links, []);
+});
+
+Deno.test('link — a refresh that failed for now links with a stored token that is still valid', async () => {
+	const { handler, rec } = harness({ tokens: EXPIRING, refresh: 'for_now', strava: () => Response.json(ADMIN_DETAIL) });
+	const res = await handler(post({ action: 'link', club_id: CLUB, strava_club_id: 101 }));
+	assertEquals(res.status, 200);
+	assertEquals(rec.fetches[0].auth, 'Bearer expiring-token');
+	assertEquals(rec.links, [{ userId: USER, clubId: CLUB, stravaClubId: 101 }]);
+});
+
+Deno.test('link — a refresh that failed for now with an expired token is Strava unavailable, never a reconnect', async () => {
+	for (const refresh of ['for_now', 'throws'] as const) {
+		const { handler, rec } = harness({ tokens: EXPIRED, refresh, strava: () => Response.json(ADMIN_DETAIL) });
+		const res = await handler(post({ action: 'link', club_id: CLUB, strava_club_id: 101 }));
+		assertEquals(res.status, 502, refresh);
+		assertEquals(await res.json(), { error: 'strava_unavailable' }, refresh);
+		assertEquals(rec.refreshes, ['refresh-token']);
+		assertEquals(rec.fetches.length + rec.links.length, 0);
+	}
+});
+
+Deno.test('the wiring hands the permanent-failure callback to the refresh helper', async () => {
+	const src = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
+	assert(/refreshStravaToken\(userClient, userId, refreshToken, onPermanentFailure\)/.test(src));
+	assertEquals(src.split('refreshStravaToken(').length - 1, 1);
 });
 
 Deno.test('link — malformed ids are refused before anything else runs', async () => {

@@ -388,6 +388,38 @@ void main() {
       expect(r.earliestStartLocal, isNull);
       expect(r.latestStartLocal, isNull);
     });
+
+    test('a run from every source counts, with what an import may lack', () {
+      final runs = [
+        for (final (i, source) in RunSource.values.indexed)
+          Run(
+            id: 'r-${source.name}',
+            startedAt: DateTime(2025, 5, i + 1, 7),
+            duration: const Duration(minutes: 25),
+            distanceMetres: 5000,
+            source: source,
+          ),
+        Run(
+          id: 'r-file',
+          startedAt: DateTime(2025, 5, RunSource.values.length + 1, 7),
+          duration: const Duration(minutes: 25),
+          distanceMetres: 5000,
+          source: RunSource.app,
+          metadata: const {'imported_from': 'csv'},
+        ),
+      ];
+      final n = RunSource.values.length + 1;
+      final r = buildYearInRunningRecap(runs, 2025);
+      expect(r.runCount, n);
+      expect(r.totalDistanceM, 5000.0 * n);
+      expect(r.totalDurationS, 1500 * n);
+      expect(r.totalElevationM, 0);
+      expect(r.longestRunM, 5000);
+      expect(r.monthly[4].runCount, n);
+      expect(r.monthly[4].distanceM, 5000.0 * n);
+      expect(r.bestStreakDays, n);
+      expect(r.mostUsedActivity, 'run');
+    });
   });
 
   group('extras + badges', () {

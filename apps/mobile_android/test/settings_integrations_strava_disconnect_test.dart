@@ -1,0 +1,137 @@
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppMenuButton;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../lib/ble_heart_rate.dart';
+import '../lib/ble_treadmill.dart';
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/preferences.dart';
+import '../lib/screens/settings_integrations_screen.dart';
+
+/// Disconnecting Strava goes through the `strava-import` function, which can
+/// refuse or fail where the old row delete could not. The runner has to be
+/// told, in words, and the card has to stay connected: the grant is still
+/// live at Strava.
+class _FakeApi extends ApiClient {
+  Object? failure;
+  bool connected = true;
+  final List<String> disconnects = [];
+
+  @override
+  String? get userId => 'u1';
+
+  @override
+  Future<List<IntegrationRow>> fetchIntegrations() async => [
+        if (connected)
+          IntegrationRow(
+            id: 'i1',
+            userId: 'u1',
+            provider: 'strava',
+            lastSyncAt: DateTime.utc(2026, 5, 10, 8),
+          ),
+      ];
+
+  @override
+  Future<int> countStravaTracksOwed() async => 0;
+
+  @override
+  Future<void> disconnectIntegration(String provider) async {
+    disconnects.add(provider);
+    final f = failure;
+    if (f != null) throw f;
+    connected = false;
+  }
+}
+
+Future<AppLocalizations> _pump(WidgetTester tester, _FakeApi api) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = Preferences();
+  await prefs.init();
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: SettingsIntegrationsScreen(
+        apiClient: api,
+        heartRate: BleHeartRate(),
+        treadmill: BleTreadmill(),
+        preferences: prefs,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return AppLocalizations.delegate.load(const Locale('en'));
+}
+
+Future<void> _disconnect(WidgetTester tester, AppLocalizations l10n) async {
+  await tester.tap(find.byType(AppMenuButton));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(l10n.integrationsDisconnect));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(l10n.integrationsDisconnect),
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('a disconnect the function refuses is worded, not shown as a code',
+      (tester) async {
+    final api = _FakeApi()
+      ..failure = const StravaConnectFailure(
+        StravaConnectError.signedOut,
+        code: 'unauthorized',
+      );
+    final l10n = await _pump(tester, api);
+    await _disconnect(tester, l10n);
+
+    expect(api.disconnects, ['strava']);
+    expect(
+      find.text(l10n.integrationsDisconnectFailed(l10n.authErrorNotSignedIn)),
+      findsOneWidget,
+    );
+    expect(find.textContaining('unauthorized'), findsNothing);
+    expect(find.text(l10n.integrationsStravaDisconnected), findsNothing);
+    expect(find.byType(AppMenuButton), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a disconnect that fails any other way says it failed',
+      (tester) async {
+    final api = _FakeApi()..failure = Exception('vault_cleanup_failed');
+    final l10n = await _pump(tester, api);
+    await _disconnect(tester, l10n);
+
+    expect(
+      find.text(l10n.integrationsDisconnectFailed(l10n.authErrorGeneric)),
+      findsOneWidget,
+    );
+    expect(find.textContaining('vault_cleanup_failed'), findsNothing);
+    expect(find.byType(AppMenuButton), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a disconnect that succeeds says so and the card offers Connect',
+      (tester) async {
+    final api = _FakeApi();
+    final l10n = await _pump(tester, api);
+    await _disconnect(tester, l10n);
+
+    expect(api.disconnects, ['strava']);
+    expect(find.text(l10n.integrationsStravaDisconnected), findsOneWidget);
+    expect(find.byType(AppMenuButton), findsNothing);
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+}

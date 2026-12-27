@@ -39,11 +39,21 @@ abstract final class AppMotion {
 /// "Reduce motion" / "Remove animations" switch, WCAG 2.3.3, and a
 /// vestibular-disorder accommodation.
 ///
+/// Two platform signals, either of which is the request. Android's "Remove
+/// animations" arrives as [MediaQueryData.disableAnimations]. iOS "Reduce
+/// Motion" does not set that flag: it is exposed only as
+/// `AccessibilityFeatures.reduceMotion` on the platform dispatcher, which no
+/// [MediaQuery] carries. A widget that must follow a change to the second
+/// while it is on screen re-reads this from
+/// `WidgetsBindingObserver.didChangeAccessibilityFeatures`.
+///
 /// `maybeOf` rather than `of` so a widget pumped without a [MediaQuery]
 /// (several unit tests, and any future non-`MaterialApp` host) reads as
 /// "no preference expressed" instead of throwing.
 bool reduceMotion(BuildContext context) =>
-    MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ||
+    WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+        .reduceMotion;
 
 /// [d], collapsed to [Duration.zero] under [reduceMotion].
 ///

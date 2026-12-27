@@ -7,12 +7,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { insideIfBranch } from '../core/svelte_if_guard';
+import { formatShortDistance } from '../format/short_distance';
 import { formatDuration } from '../format/time';
 import { formatWeightKg, type WeightUnit } from '../format/weight';
 import { interpolate } from '../i18n/interpolate';
 import { en } from '../i18n/locales/en';
 import {
 	answerSaid,
+	APP_SETTINGS,
 	changeText,
 	deleteFacts,
 	kindKey,
@@ -30,6 +32,7 @@ function wording(unit: WeightUnit = 'kg'): Wording {
 		weight: (kg) => formatWeightKg(kg, unit),
 		when: (iso) => `on ${iso}`,
 		duration: formatDuration,
+		distance: (metres) => formatShortDistance(metres, 'km', 'en'),
 	};
 }
 
@@ -72,6 +75,68 @@ test('a kind, an app or a name this build does not know is still shown', () => {
 	assert.equal(r.name, null);
 	assert.equal(kindKey(r.kind), 'waiting.kindOther');
 	assert.equal(kindKey('gym_workout'), 'recentlyDeleted.kindWorkout');
+	assert.equal(en[kindKey('gym_routine')], 'Gym routine');
+});
+
+test('a setting shows by its own name with its value before and after, as the settings pages word them', () => {
+	const ask = (setting: string, from: unknown, to: unknown) =>
+		request({ item_kind: 'setting', item_name: null, item_date: null, before: { setting, value: from }, after: { setting, value: to } });
+	const week = ask('week_start_day', null, 'sunday');
+	assert.equal(en[kindKey(week.kind)], 'Setting');
+	assert.deepEqual(changeText(week, wording()), {
+		lines: [{ label: 'Week Starts On', before: ['App default'], after: ['Sunday'] }],
+		partial: false,
+	});
+	assert.deepEqual(changeText(ask('units_pace_format', 'min_per_km', 'mph'), wording()).lines, [
+		{ label: 'Pace Format', before: ['min/km'], after: ['mph'] },
+	]);
+	assert.deepEqual(changeText(ask('weight_unit', 'lbs', null), wording()).lines, [
+		{ label: 'Weight Unit', before: ['Pounds'], after: ['App default'] },
+	]);
+	const unit = request({
+		item_kind: 'setting',
+		item_name: null,
+		item_date: null,
+		before: { setting: 'preferred_unit', value: 'km', units_pace_format: null },
+		after: { setting: 'preferred_unit', value: 'mi', units_pace_format: 'min_per_mi' },
+	});
+	assert.deepEqual(changeText(unit, wording()), {
+		lines: [
+			{ label: 'Distance Unit', before: ['Kilometres'], after: ['Miles'] },
+			{ label: 'Pace Format', before: ['App default'], after: ['min/mi'] },
+		],
+		partial: false,
+	});
+	const odd = request({
+		item_kind: 'setting',
+		before: { setting: 'week_start_day', value: 'monday', units_pace_format: 'kph' },
+		after: { setting: 'week_start_day', value: 'sunday', units_pace_format: 'furlongs' },
+	});
+	assert.equal(changeText(odd, wording()).partial, true, 'a second change it cannot word is said to be there');
+	for (const r of [
+		ask('privacy_default', 'private', 'public'),
+		ask('week_start_day', 'monday', 'saturday'),
+		ask('week_start_day', 'monday', 7),
+		request({ item_kind: 'setting', before: { setting: 'week_start_day', value: 'monday' }, after: { setting: 'weight_unit', value: 'kg' } }),
+		ask('map_style', 'dark', 'streets'),
+	]) {
+		assert.deepEqual(changeText(r, wording()), { lines: [], partial: true }, 'what this build cannot name is not guessed at');
+	}
+});
+
+test('the settings it can word are the ones the database lets an app ask about, value for value', () => {
+	const sql = readFileSync(resolve('../backend/supabase/migrations/20280527100000_mcp_settings.sql'), 'utf8');
+	const body = sql.slice(sql.indexOf('function private.mcp_setting_choices()'));
+	const rows = [...body.slice(0, body.indexOf('$$;')).matchAll(/\('([a-z_]+)', array\[([^\]]+)\], '[a-z_]+'\)/g)];
+	assert.deepEqual(
+		Object.fromEntries(rows.map((m) => [m[1], m[2].split(',').map((v) => v.trim().replace(/'/g, ''))])),
+		Object.fromEntries(Object.entries(APP_SETTINGS).map(([name, s]) => [name, Object.keys(s.values)])),
+	);
+	for (const s of Object.values(APP_SETTINGS)) {
+		for (const key of [s.label, ...Object.values(s.values).filter((v) => typeof v === 'string')]) {
+			assert.ok(en[key as keyof typeof en], `${key} is a message`);
+		}
+	}
 });
 
 test('a day of water shows as that day, in litres, and a day with none says so', () => {
@@ -91,6 +156,49 @@ test('a day of water shows as that day, in litres, and a day with none says so',
 	});
 	const cleared = changeText({ ...r, before: { water_ml: 3500 }, after: { water_ml: 0 } }, wording());
 	assert.deepEqual(cleared.lines, [{ label: 'Total for the day', before: ['3.5 L'], after: ['0 L'] }]);
+});
+
+test('a corrected run shows its distance in the runner\'s unit, its time and its start', () => {
+	const r = request({
+		item_kind: 'run',
+		before: { distance_m: 3000, duration_s: 1200, started_at: '2027-01-05T07:00:00+00:00' },
+		after: { distance_m: 8000, duration_s: 2700, started_at: '2027-01-05T08:00:00+00:00' },
+	});
+	const shown = changeText(r, wording());
+	assert.deepEqual(shown.lines, [
+		{ label: 'Date and time', before: ['on 2027-01-05T07:00:00+00:00'], after: ['on 2027-01-05T08:00:00+00:00'] },
+		{ label: 'Length', before: [formatDuration(1200)], after: [formatDuration(2700)] },
+		{ label: 'Distance', before: [formatShortDistance(3000, 'km', 'en')], after: [formatShortDistance(8000, 'km', 'en')] },
+	]);
+	assert.equal(shown.partial, false);
+	const close = changeText({ ...r, before: { distance_m: 5000 }, after: { distance_m: 5001 } }, wording());
+	assert.deepEqual([close.lines, close.partial], [[], true]);
+});
+
+test('a food entry shows its name, meal and amounts in words, and a delete what goes', () => {
+	const r = request({
+		item_kind: 'food',
+		item_name: 'Porridge',
+		before: { item_name: 'Porridge', meal_slot: 'breakfast', calories: 300, protein_g: 10, sodium_mg: null, is_estimate: false },
+		after: { item_name: 'Porridge with honey', meal_slot: 'lunch', calories: 420, protein_g: null, sodium_mg: 120, is_estimate: true },
+	});
+	assert.equal(en[kindKey(r.kind)], 'Food entry');
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Name', before: ['Porridge'], after: ['Porridge with honey'] },
+			{ label: 'Meal', before: ['Breakfast'], after: ['Lunch'] },
+			{ label: 'Calories', before: ['300 kcal'], after: ['420 kcal'] },
+			{ label: 'Protein', before: ['10 g'], after: [] },
+			{ label: 'Sodium', before: [], after: ['120 mg'] },
+			{ label: 'Estimate', before: ['No'], after: ['Yes'] },
+		],
+		partial: false,
+	});
+	const gone = deleteFacts(
+		request({ item_kind: 'food', action: 'delete', before: { started_at: '2026-12-20T12:30:00Z', meal_slot: 'lunch', calories: 420 }, after: null }),
+		wording(),
+	);
+	assert.deepEqual(gone, { facts: [{ label: 'Meal', value: 'Lunch' }, { label: 'Calories', value: '420 kcal' }], partial: false });
 });
 
 test('a run edit shows its title, notes, activity type and did-not-finish in words', () => {
@@ -258,6 +366,121 @@ test('an exercise added or taken out is one line with its sets', () => {
 	]);
 });
 
+const routineSet = (reps: number, kg: number | null, more: Record<string, unknown> = {}) => ({
+	set_type: 'working',
+	target_reps_min: reps,
+	target_reps_max: reps,
+	target_weight_kg: kg,
+	target_percent_1rm: null,
+	target_rpe: null,
+	rest_s: null,
+	target_duration_s: null,
+	target_distance_m: null,
+	...more,
+});
+const exercise = (exercise_name: string, sets: unknown[], more: Record<string, unknown> = {}) => ({
+	exercise_name,
+	modality: 'weight_reps',
+	notes: null,
+	sets,
+	...more,
+});
+
+test('a routine request shows a changed load and a removed exercise, before and after', () => {
+	const before = [
+		exercise('Back squat', [routineSet(5, 80), routineSet(5, 85)]),
+		exercise('Row', [routineSet(8, 40)]),
+		exercise('Plank', [routineSet(0, null, { target_reps_min: null, target_reps_max: null, target_duration_s: 60 })], { modality: 'time' }),
+	];
+	const after = [
+		exercise('Back squat', [routineSet(5, 80), routineSet(5, 90)]),
+		exercise('Plank', [routineSet(0, null, { target_reps_min: null, target_reps_max: null, target_duration_s: 60 })], { modality: 'time' }),
+	];
+	const r = request({ item_kind: 'gym_routine', item_date: null, before: { exercises: before }, after: { exercises: after } });
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Back squat, set 2', before: ['5 × 85 kg'], after: ['5 × 90 kg'] },
+			{ label: 'Row', before: ['8 × 40 kg'], after: [] },
+		],
+		partial: false,
+	});
+	assert.deepEqual(changeText(r, wording('lbs')).lines[0].after, ['5 × 198.4 lbs']);
+});
+
+test('an exercise a routine request adds shows its notes', () => {
+	const r = request({
+		item_kind: 'gym_routine',
+		before: { exercises: [exercise('Row', [routineSet(8, 40)])] },
+		after: {
+			exercises: [
+				exercise('Row', [routineSet(8, 40)]),
+				exercise('Push-up', [routineSet(10, null)], { modality: 'bodyweight_reps', notes: 'Chest to the floor' }),
+			],
+		},
+	});
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [
+			{ label: 'Push-up', before: [], after: ['10 reps'] },
+			{ label: 'Push-up, Notes', before: [], after: ['Chest to the floor'] },
+		],
+		partial: false,
+	});
+});
+
+test('a routine made in the app, with one rep target and no top, loses one set and nothing else is said', () => {
+	const typed = (reps: number, kg: number) => routineSet(reps, kg, { target_reps_max: null });
+	const r = request({
+		item_kind: 'gym_routine',
+		before: { exercises: [exercise('Back squat', [typed(5, 80), typed(5, 85), typed(5, 90)])] },
+		after: { exercises: [exercise('Back squat', [routineSet(5, 80), routineSet(5, 90)])] },
+	});
+	assert.deepEqual(changeText(r, wording()), {
+		lines: [{ label: 'Back squat, set 2', before: ['5 × 85 kg'], after: [] }],
+		partial: false,
+	});
+});
+
+test('a routine set says its rep range, percent of one-rep max, rest, time and distance, and a note that changed', () => {
+	const before = [exercise('Bench press', [routineSet(5, 60)], { notes: 'Pause on the chest' })];
+	const after = [
+		exercise(
+			'Bench press',
+			[routineSet(6, null, { target_reps_max: 8, target_percent_1rm: 80, target_rpe: 8, rest_s: 120, set_type: 'amrap' })],
+			{ notes: 'Touch and go' },
+		),
+		exercise('Sled push', [routineSet(0, null, { target_reps_min: null, target_reps_max: null, target_distance_m: 40 })], { modality: 'distance' }),
+		exercise('Push-up', [routineSet(6, null, { target_reps_max: 10 })], { modality: 'bodyweight_reps' }),
+	];
+	const r = request({ item_kind: 'gym_routine', before: { exercises: before }, after: { exercises: after } });
+	const t = changeText(r, wording());
+	assert.equal(t.partial, false);
+	assert.deepEqual(t.lines, [
+		{ label: 'Bench press, set 1', before: ['5 × 60 kg'], after: ['6–8 × 80 % of 1RM, RPE 8, Rest (s) 120, AMRAP'] },
+		{ label: 'Sled push', before: [], after: [formatShortDistance(40, 'km', 'en')] },
+		{ label: 'Push-up', before: [], after: ['Target reps 6–10'] },
+		{ label: 'Bench press, Notes', before: ['Pause on the chest'], after: ['Touch and go'] },
+	]);
+	const tempo = request({
+		item_kind: 'gym_routine',
+		before: { exercises: [exercise('Row', [routineSet(8, 40, { tempo: '3110' })])] },
+		after: { exercises: [exercise('Row', [routineSet(8, 45)])] },
+	});
+	assert.equal(changeText(tempo, wording()).partial, true, 'a set detail with no words is said to be missing');
+	const broken = request({ item_kind: 'gym_routine', before: { exercises: 'x' }, after: { exercises: [] } });
+	assert.deepEqual(changeText(broken, wording()), { lines: [], partial: true });
+});
+
+test('a routine delete says how many logged workouts are kept', () => {
+	const r = request({ item_kind: 'gym_routine', action: 'delete', after: null, before: { title: 'Leg day', exercise_count: 4, workouts_kept: 3 } });
+	assert.deepEqual(deleteFacts(r, wording()), {
+		facts: [
+			{ label: 'Exercises', value: '4' },
+			{ label: 'Logged workouts that are kept', value: '3' },
+		],
+		partial: false,
+	});
+});
+
 test('a new order of the same exercises is said', () => {
 	const a = set('Squat', 5, 80);
 	const b = set('Row', 8, 40);
@@ -305,6 +528,33 @@ test('a delete says what the item holds, without repeating its name and date', (
 		partial: false,
 	});
 	assert.equal(deleteFacts(request({ action: 'delete', before: { sets: [1] } }), wording()).partial, true);
+});
+
+test('a run delete says how far it was and what goes with it', () => {
+	const held = {
+		title: null,
+		started_at: '2026-12-21T10:00:00Z',
+		duration_s: 1800,
+		distance_m: 5000,
+		activity_type: 'run',
+		photo_count: 2,
+		comment_count: 1,
+		kudos_count: 3,
+	};
+	const r = request({ item_kind: 'run', action: 'delete', after: null, before: held, item_name: null });
+	assert.deepEqual(deleteFacts(r, wording()), {
+		facts: [
+			{ label: 'Length', value: formatDuration(1800) },
+			{ label: 'Distance', value: formatShortDistance(5000, 'km', 'en') },
+			{ label: 'Activity type', value: 'Run' },
+			{ label: 'Photos', value: '2' },
+			{ label: 'Comments', value: '1' },
+			{ label: 'Kudos', value: '3' },
+		],
+		partial: false,
+	});
+	const bare = deleteFacts({ ...r, before: { title: null, duration_s: 1800, distance_m: 5000 } }, wording());
+	assert.deepEqual(bare.facts.map((f) => f.label), ['Length', 'Distance']);
 });
 
 test('every answer has a message of its own, and an unknown one has none', () => {

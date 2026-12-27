@@ -3560,12 +3560,6 @@
 		.stats-panel {
 			padding: var(--space-md);
 		}
-		.detail-header-top {
-			/* Title + action buttons go vertical so the buttons
-			 * don't squeeze the title. */
-			flex-direction: column;
-			align-items: stretch;
-		}
 		h1 {
 			font-size: 1.2rem;
 		}
@@ -3840,14 +3834,15 @@
 
 	.detail-header-top {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: flex-start;
-		gap: var(--space-md);
+		gap: var(--space-sm) var(--space-md);
 	}
 
 	.detail-title-block {
 		min-width: 0;
-		flex: 1;
+		flex: 1 1 12rem;
 	}
 
 	h1 {
@@ -4506,11 +4501,14 @@
 		border-inline-start: 3px solid var(--color-primary);
 	}
 
+	/* Up to eight 48px targets: the row drops under the title when it does
+	   not fit beside it, then wraps onto a second line of its own. */
 	.action-btns {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2xs);
-		flex-shrink: 0;
+		max-width: 100%;
 	}
 
 	.action-divider {

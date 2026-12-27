@@ -1,0 +1,21 @@
+{
+	"id": "dead-bug",
+	"demo": "dead-bug",
+	"names": [
+		"Dead bug",
+		"Dead bugs"
+	],
+	"title": "Dead bug",
+	"figure_label": "A person lying on their back, reaching one arm overhead and the opposite leg out, then swapping",
+	"setup": "Lie on your back, arms straight up, hips and knees bent to a right angle.",
+	"steps": [
+		"Press your low back gently into the floor.",
+		"Reach one arm overhead and the opposite leg out, stopping just above the floor.",
+		"Come back and swap."
+	],
+	"feel": "Your belly keeping your back still.",
+	"avoid": "Low back lifting off the floor; going fast; holding your breath.",
+	"easier": "Move only the legs, or tap the heel down with the knee bent.",
+	"sides": "Swap after each reach.",
+	"reviewed": null
+}

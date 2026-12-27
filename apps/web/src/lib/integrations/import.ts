@@ -75,12 +75,27 @@ export async function parseRouteFile(file: File): Promise<ImportedRoute[]> {
 
 /** An activity file read as a recording rather than as a route. */
 export interface ActivityFile {
-	/** Null when the file is sound but was recorded without GPS. */
+	/** Null when the file is sound but holds no line: recorded without GPS, or with a single fix. */
 	route: ImportedRoute | null;
-	/** Heart rate from points that carry no position; empty when `route` is set. */
+	/** Heart rate from every point of a file with no line; empty when `route` is set. */
 	hrSeries: { bpm: number; ts?: string }[];
 	/** A TCX recorded without GPS: what its laps say. Null otherwise. */
 	indoor: TcxIndoorSummary | null;
+	/** True when the file held exactly one usable position: no line, yet not a recording without GPS. */
+	loneFix: boolean;
+}
+
+/**
+ * What an importer with nothing but the file does with one that has no line.
+ * `laps`: a TCX activity whose laps total it. `lone_fix`: one position and
+ * nothing to total, which is not a run. `empty`: no position at all.
+ */
+export function tracklessActivityKind(
+	file: Pick<ActivityFile, 'indoor' | 'loneFix'>,
+): 'laps' | 'lone_fix' | 'empty' {
+	const { indoor, loneFix } = file;
+	if (loneFix && (indoor === null || (indoor.durationS <= 0 && indoor.distanceM <= 0))) return 'lone_fix';
+	return indoor === null ? 'empty' : 'laps';
 }
 
 /** A positionless TCX activity, as its own laps total it. */
@@ -153,11 +168,15 @@ export function tcxIndoorSummary(activity: XmlLike): TcxIndoorSummary {
 export async function parseActivityFile(file: File): Promise<ActivityFile> {
 	const ext = file.name.split('.').pop()?.toLowerCase();
 	if (ext !== 'gpx' && ext !== 'tcx') {
-		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [], indoor: null };
+		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [], indoor: null, loneFix: false };
 	}
 	const doc = parseXml(await file.text());
 	const routes = ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc);
-	if (routes.length > 0) return { route: routes[0], hrSeries: [], indoor: null };
+	// One fix is not a line: a treadmill session that caught a stray position
+	// is still read from its laps and its heart rate.
+	if (routes.length > 0 && routes[0].waypoints.length >= 2) {
+		return { route: routes[0], hrSeries: [], indoor: null, loneFix: false };
+	}
 	const root = ext === 'gpx' ? 'gpx' : 'TrainingCenterDatabase';
 	if (doc.documentElement?.localName !== root || doc.querySelector('parsererror')) {
 		throw new Error(`Malformed ${ext.toUpperCase()} file`);
@@ -171,7 +190,12 @@ export async function parseActivityFile(file: File): Promise<ActivityFile> {
 		hrSeries.push(ts ? { bpm, ts } : { bpm });
 	}
 	const activity = ext === 'tcx' ? doc.querySelector('Activity') : null;
-	return { route: null, hrSeries, indoor: activity ? tcxIndoorSummary(activity) : null };
+	return {
+		route: null,
+		hrSeries,
+		indoor: activity ? tcxIndoorSummary(activity) : null,
+		loneFix: routes.length > 0,
+	};
 }
 
 /**

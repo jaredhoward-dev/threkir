@@ -418,6 +418,16 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     }
   }
 
+  /// Whether [held], another open store's copy of a row, is the record [mine].
+  /// A store opened later reads the same file into an instance of its own, so
+  /// identity alone would call the same unsent edit two different ones, and
+  /// the store that did not send it would send it again later.
+  bool _sameRecord(S? held, S? mine) =>
+      held != null &&
+      mine != null &&
+      (identical(held, mine) ||
+          jsonEncode(held.toJson()) == jsonEncode(mine.toJson()));
+
   @override
   void dispose() {
     _open[_chainKey]?.removeWhere((r) => identical(r.target, this));
@@ -613,9 +623,22 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     // and a connectivity return, so two concurrent drains over one store are
     // reachable — they would push the same row twice and race each other's
     // state writes.
-    if (_syncing) return 0;
-    _syncing = true;
+    if (_draining != null) return 0;
+    final run = _drain(api);
+    _draining = run;
     try {
+      return await run;
+    } finally {
+      _draining = null;
+    }
+  }
+
+  /// The drain under way, for a caller that needs its answer and not a second
+  /// drain: [syncRowBriefly] waits for it.
+  Future<int>? _draining;
+
+  Future<int> _drain(ApiClient api) async {
+    {
       var drained = 0;
       for (final id in List<String>.from(rowsById.keys)) {
         final stored = await _claimForPush(id);
@@ -652,12 +675,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         }
       }
       return drained;
-    } finally {
-      _syncing = false;
     }
   }
-
-  bool _syncing = false;
 
   /// The row to push for [id] as it is now, or null once it is gone. Read
   /// inside the write chain, so a delete queued before this one is seen, and a
@@ -676,6 +695,15 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
             await _writeRow(stored);
           } catch (e) {
             debugPrint('$debugLabel: could not mark $id as sent: $e');
+          }
+        }
+        if (stored != null && stored.syncState == SyncState.pendingCreate) {
+          // A delete made in another open store must be said to the server
+          // too once this create may have reached it.
+          for (final store in _peers) {
+            if (store._sameRecord(store.rowsById[id], stored)) {
+              store._createSent.add(id);
+            }
           }
         }
         return stored;
@@ -794,8 +822,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
           if (held == null) {
             // Only the store that made a row knows whether it was sent.
             if (next.syncState == SyncState.pendingCreate) continue;
-          } else if (!identical(held, existing) &&
-              held.syncState != SyncState.synced) {
+          } else if (held.syncState != SyncState.synced &&
+              !store._sameRecord(held, existing)) {
             continue;
           }
         }
@@ -803,8 +831,33 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         await store._persistIndex();
         store.notifyListeners();
       }
+      await _keepNewerUnsent(
+        id,
+        next.syncState == SyncState.synced
+            ? (existing ?? next).lastModifiedAt
+            : next.lastModifiedAt,
+      );
       return next;
     });
+  }
+
+  /// Put back on disk the newest unsent record of row [id] another open store
+  /// holds that is later than [than], after this store wrote or dropped the
+  /// row's file. That store keeps a different record in memory on purpose, but
+  /// the file is the only copy that outlives the app being killed, and this
+  /// store has just written an older state over it.
+  Future<void> _keepNewerUnsent(String id, DateTime than) async {
+    OfflineSyncStore<S>? holder;
+    for (final store in _peers) {
+      final held = store.rowsById[id];
+      if (held == null || held.syncState == SyncState.synced) continue;
+      final newest = holder?.rowsById[id]?.lastModifiedAt ?? than;
+      if (held.lastModifiedAt.isAfter(newest)) holder = store;
+    }
+    final kept = holder?.rowsById[id];
+    if (holder == null || kept == null) return;
+    await holder._persistRow(kept);
+    await holder._persistIndex();
   }
 
   /// Undo the delete [pushed] stands for, in every open store over these files,
@@ -850,8 +903,17 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     String id, {
     Duration wait = kLocalSaveSyncWait,
   }) async {
+    final watch = Stopwatch()..start();
     try {
-      await syncWithServer(api).timeout(wait);
+      // A drain already under way may be sending this very row. Starting
+      // another answers 0 at once, and the row would read as unsendable while
+      // it is being sent.
+      final running = _draining;
+      if (running != null) {
+        await running.then<void>((_) {}, onError: (_) {}).timeout(wait);
+      }
+      final left = wait - watch.elapsed;
+      if (left > Duration.zero) await syncWithServer(api).timeout(left);
     } on TimeoutException {
       debugPrint('$debugLabel: drain still running after ${wait.inSeconds}s');
     }
@@ -896,7 +958,18 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
             'pending for the next drain');
         return;
       }
-      await persist(asSynced(existing));
+      final synced = asSynced(existing);
+      await persist(synced);
+      // Another open store holding this same unsent record has had it sent
+      // too. Left pending there, its next drain would send it again, over
+      // whatever the server has been given since.
+      for (final store in _peers) {
+        if (!store._sameRecord(store.rowsById[pushed.id], pushed)) continue;
+        await store._persistRow(synced);
+        await store._persistIndex();
+        store.notifyListeners();
+      }
+      await _keepNewerUnsent(pushed.id, pushed.lastModifiedAt);
     });
   }
 
@@ -916,6 +989,11 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         return;
       }
       await dropRow(pushed.id);
+      for (final store in _peers) {
+        if (!store._sameRecord(store.rowsById[pushed.id], pushed)) continue;
+        await store._dropRow(pushed.id);
+      }
+      await _keepNewerUnsent(pushed.id, pushed.lastModifiedAt);
     });
   }
 

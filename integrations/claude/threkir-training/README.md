@@ -26,9 +26,9 @@ The weekly review only reads. The taper check can change your planned workouts, 
 
 The other three skills can add to your account and change it, always one thing at a time and only after you say yes:
 
-- **Adding.** A gym workout or a run you describe, water you say you drank, or food you say you ate. A gym workout is saved private. A run gets your own default visibility for new runs, which can be public; Claude tells you that before saving.
-- **Taking back what a connected app added.** A gym workout, a food entry or water that Claude or another connected app logged can be removed or corrected at once. Claude cannot remove a run or change its distance or time: you do that in Threkir.
-- **Changing what you entered yourself.** For a gym workout, a day's water total, a saved meal, or a run's title, notes, activity type or did-not-finish, Claude can only ask. Threkir shows you the request under Waiting for you, and nothing changes until you approve it there. A yes in the chat is not enough.
+- **Adding.** A gym workout or a run you describe, a follow-along session you finished from one of your own session plans, water you say you drank, or food you say you ate. A gym workout is saved private. A run gets your own default visibility for new runs, which can be public; Claude tells you that before saving.
+- **Taking back what a connected app added.** A gym workout, a food entry or water that Claude or another connected app logged can be removed or corrected at once.
+- **Changing what you entered yourself.** For a gym workout, a gym routine, a finished follow-along session, a food entry, a day's water total, a saved meal or a run, Claude can only ask. It can ask to correct one of these or, except for a water total or a saved meal, to delete it. For a run it can ask to change the title, notes, activity type or did-not-finish, and the distance, time or start of a run you typed in; a recorded or imported run keeps its distance, time and start. Threkir shows you the request under Waiting for you, and nothing changes until you approve it there. A yes in the chat is not enough.
 
 Something removed may be kept under Recently deleted in Threkir for a time, where you can restore it; Claude tells you whether it was. Each of these works only if Threkir has that tool switched on, and you choose in Threkir how much a connected app may change.
 

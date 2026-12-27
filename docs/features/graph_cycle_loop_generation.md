@@ -687,7 +687,8 @@ a real extract. The web page shows it since 2026-12-23
   random synthetic towns (464 asks), against what the same mode serves when asked
   for less in steps of 3%, mid-street turn-arounds cut from both: offers more
   than 5% short went from 38 of 261 to 12 of 199 with the finer pass and padding.
-  Against the served length as reported, turn-arounds left in, it is 65 of 199.
+  Against the served length as reported, turn-arounds left in, it was 65 of 199;
+  since 2026-12-24 no served loop has one, so that second comparison is gone.
   The far-point search can still miss longer loops, and the via-point search on
   the issue is what would improve that.
 - **A quiet loop longer than the ask is not offered.** When the only one is
@@ -715,15 +716,15 @@ Synthetic graphs only.
 
 When no strict loop is within 15% of the ask, the shorter ones are lengthened with
 dead-end spurs: out to the end of a street and back. One that lands in the band is
-served as strict. A loop the search finds in the band is never padded.
+served as strict. A loop in the band is never padded.
 
 - **A turn-around is only ever at a street's end**: a node with one public way in
   or out. A private or service road carrying on from it does not make it a
   through street. A busy road does: the runner would be turning at its kerb. An
-  out-and-back that the search itself left turning mid-street is cut off before
-  padding, and from every loop offered in `largestQuietLoop`. **A loop the search
-  finds in the band is served as found and can still have one**: 31 of 123 did on
-  the same random towns. `turnArounds` counts it.
+  out-and-back that the search itself left turning mid-street is cut off every
+  candidate before it is measured against the band, so **no loop served as
+  strict or offered in `largestQuietLoop` turns round mid-street** (since
+  2026-12-24, next section). `turnArounds` counts dead ends only.
 - **Every strict rule holds.** Spurs use quiet streets the loop does not touch,
   one per branch off it, so no street is run more than out and back. A busy road
   on the way to the end is crossed twice, and leaving the loop at a junction on a
@@ -756,6 +757,64 @@ nobody turns round on it, so padding does not use it.
 "the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn
 from its own `coordinates`, with no second request. `largestLoopM` is not a
 substitute: it comes from the unpreferenced search and may run along busy roads.
+
+### Strict quiet mode, no mid-street turn-around in any served loop — BUILT (2026-12-24, sidecar)
+
+Closes the "Strict padding" line of issue #1646: the part § 3180 left open,
+[decisions § 3286](../architecture/decisions.md), `searchStrict` in
+`internal/graph/strict.go`. Synthetic graphs only.
+
+Until now a loop the first search found in the band was served as found, and
+the far-point search leaves an out-and-back along a through street whenever its
+far point is mid-street and the way home starts back along it. Now every
+candidate is cut back to where such a stretch left the loop before anything is
+measured, in the first search as well as the later ones:
+
+1. A cut loop still in the band is served, unpadded.
+2. Otherwise the cut loops are short loops like any other: the shorter and finer
+   searches run, then padding, which may send the loop to real dead ends instead.
+3. Otherwise the ask is unserved, with the plain loop, `strictFallbackReason`
+   and `largestQuietLoop` as before. There is no new reason token. `distance`
+   now reads "no quiet loop near the length that keeps every rule, this one
+   included", and `crossing_cap` is only given when lifting the cap finds a loop
+   in the band that does not turn round mid-street either.
+
+**Which limits apply to strict padding, and why.** None of the soft
+`cul_de_sac` mode's caps do (4 stubs, 250 m one way, 20% of the target, stop at
+the target, 64-node probe): they exist to keep a soft loop from becoming an
+out-and-back by accident, and strict mode has its own rule for that. Strict
+padding is bound by:
+
+| Limit | Value | Why |
+|---|---|---|
+| Turn only at a street's end | always | the rule this line is about |
+| Quiet streets only, none the loop or another spur uses | always | a busy or private road is never run along; no street more than out and back |
+| Busy-road crossings | 2 for the whole loop, a spur's counted both ways | the mode's cap; a spur is part of the loop |
+| Share run once | at least half | replaces the 20% cap: any number and length of dead ends, while it is still more loop than out-and-back |
+| Dead ends | at most 12 | what the longest hand-built route took |
+| Length | within 15% of the ask, nearest in 50 m steps, then fewest dead ends | the mode's band, where soft mode stops at the target |
+| Work | 8 loops, 256 branches, 32 dead ends a branch, 2000 subset-sum steps, inside the 5 s budget | bounds on time, not on the route |
+
+**What it costs.** On 1,334 strict asks of random synthetic towns, 480 were
+served by the first search before, 115 of them with a mid-street turn-around.
+Of those 115: 39 are served a loop without one, 18 a padded loop, and 58 are no
+longer served as strict and get the reason and the shorter offer instead. The
+towns are lattices with few dead ends, so padding has little to work with; a
+suburb has more. A lattice ask the search used to answer with "a block and 200 m
+up the street and back" is the typical loss, and a clean loop of that length
+often exists that the far-point search does not find. The via-point search on
+the issue is what would find it.
+
+Tests: `TestNoStrictLoopTurnsRoundMidStreet` (every served loop over 1,500 random
+asks), `TestPaddingChoosesOnlyRealDeadEnds` (a table on one known ring: reaches
+the target, nearer subset wins, a loop that fits gains nothing, no turn half way
+down a street, and a dead end that is a busy road, private, reached only along a
+busy road, or stops at a busy road's kerb is never used),
+`TestALoopThatFitsIsNeverPadded`.
+
+**For the page and the phone: nothing to change.** The fields and tokens are the
+same. More strict asks come back unserved with `largestQuietLoop`, which both
+already show.
 
 ### Strict quiet mode, allowed streets — BUILT (2026-12-23, sidecar)
 

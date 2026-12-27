@@ -1,24 +1,31 @@
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' show parseIsoStrictValue;
 import 'package:flutter/foundation.dart';
 
 import 'backend_timeout.dart';
+import 'local_food_store.dart';
 import 'local_gym_store.dart';
 import 'local_meal_template_store.dart';
 import 'local_recipe_store.dart';
+import 'local_routine_store.dart';
 import 'local_run_store.dart';
 import 'missing_run_pull.dart';
+import 'offline_sync_store.dart';
 import 'preferences.dart';
 import 'saved_meal_reads.dart';
 import 'sync_service.dart';
 import 'water_days.dart';
 
 /// The phone's own copy around an answer in "Waiting for you" (issue #1684
-/// P3.4, decisions §§ 3223, 3235, 3248): workouts, a day's water, saved meals,
-/// recipes and runs. For any other kind there is nothing to do.
+/// P3.4, decisions §§ 3223, 3235, 3248, 3282): workouts, routines, food
+/// entries, a day's water, saved meals, recipes and runs. For any other kind
+/// there is nothing to do.
 class ChangedItems {
   ChangedItems({
     required this.api,
     LocalGymStore? gymStore,
+    LocalRoutineStore? routineStore,
+    LocalFoodStore? foodStore,
     LocalMealTemplateStore? mealStore,
     LocalRecipeStore? recipeStore,
     LocalRunStore? runStore,
@@ -26,6 +33,8 @@ class ChangedItems {
     this.timeout = kBackendLoadTimeout,
     this.sendWait = kLocalSaveSyncWait,
   })  : _gym = gymStore,
+        _routines = routineStore,
+        _food = foodStore,
         _meals = mealStore,
         _recipes = recipeStore,
         _runs = runStore;
@@ -36,6 +45,8 @@ class ChangedItems {
   final Preferences? preferences;
   final LocalRunStore? _runs;
   LocalGymStore? _gym;
+  LocalRoutineStore? _routines;
+  LocalFoodStore? _food;
   LocalMealTemplateStore? _meals;
   LocalRecipeStore? _recipes;
 
@@ -45,8 +56,31 @@ class ChangedItems {
     return store;
   }
 
-  static bool _isWorkout(ChangeRequest r) =>
-      r.itemKind == 'gym_workout' && r.itemId != null;
+  // Food has one store for the whole app. Routine screens each open their own
+  // over the same files, so the one opened here is one more of those: what it
+  // sends and reads reaches the others through OfflineSyncStore's peers.
+  Future<LocalRoutineStore> _routineStore() async {
+    final store = _routines ??= LocalRoutineStore();
+    if (store.dir == null) await store.init();
+    return store;
+  }
+
+  Future<LocalFoodStore> _foodStore() async {
+    final store = _food ??= LocalFoodStore.app ?? LocalFoodStore();
+    if (store.dir == null) await store.init();
+    return store;
+  }
+
+  /// The store that may hold an unsent edit of the item, or null.
+  Future<OfflineSyncStore?> _rowStore(ChangeRequest r) async =>
+      r.itemId == null
+          ? null
+          : switch (r.itemKind) {
+              'gym_workout' => await _gymStore(),
+              'gym_routine' => await _routineStore(),
+              'food' => await _foodStore(),
+              _ => null,
+            };
 
   static bool _isRun(ChangeRequest r) =>
       r.itemKind == 'run' && r.itemId != null;
@@ -78,8 +112,8 @@ class ChangedItems {
       return pushPendingRunEdit(api, runs, request.itemId!)
           .timeout(sendWait, onTimeout: () => false);
     }
-    if (!_isWorkout(request)) return true;
-    final store = await _gymStore();
+    final store = await _rowStore(request);
+    if (store == null) return true;
     return store.syncRowBriefly(api, request.itemId!, wait: sendWait);
   }
 
@@ -88,6 +122,8 @@ class ChangedItems {
   Future<bool> show(ChangeRequest request) async {
     final read = switch (request.itemKind) {
       'gym_workout' when request.itemId != null => _showWorkout,
+      'gym_routine' when request.itemId != null => _showRoutine,
+      'food' when request.itemId != null => _showFood,
       'water_day' when _waterDay(request) != null => _showWater,
       'saved_meal' => _showMeals,
       'recipe' => _showRecipes,
@@ -111,6 +147,56 @@ class ChangedItems {
       ApiClient api, ChangeRequest r, bool Function() sameReader) async {
     final store = await _gymStore();
     return await store.pullOne(api, r.itemId!, mayWrite: sameReader) != null;
+  }
+
+  Future<bool> _showRoutine(
+      ApiClient api, ChangeRequest r, bool Function() sameReader) async {
+    final store = await _routineStore();
+    final found = await api.fetchGymRoutineDetail(r.itemId!);
+    if (!sameReader()) return false;
+    if (found == null) {
+      await store.dropGone(r.itemId!);
+      return true;
+    }
+    final json = found.routine.toJson();
+    await store.installRestored(StoredRoutine(
+      row: json,
+      exercises: StoredRoutineExercise.fromDetail(found.exercises),
+      syncState: SyncState.synced,
+      lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+    ));
+    return true;
+  }
+
+  /// An entry is read by when it was eaten, before or after the change. With
+  /// neither known it cannot be read, and the copy here is left and said to be
+  /// out of date.
+  Future<bool> _showFood(
+      ApiClient api, ChangeRequest r, bool Function() sameReader) async {
+    final store = await _foodStore();
+    final times = {
+      ?parseIsoStrictValue(r.after?['started_at']),
+      ?parseIsoStrictValue(r.before['started_at']),
+      ?r.itemDate,
+    };
+    if (times.isEmpty) return false;
+    for (final at in times) {
+      final rows = await api.fetchFoodLog(
+          from: at, to: at.add(const Duration(seconds: 1)));
+      if (!sameReader()) return false;
+      for (final row in rows) {
+        if (row.id != r.itemId) continue;
+        final json = row.toJson();
+        await store.installRestored(StoredFood(
+          row: json,
+          syncState: SyncState.synced,
+          lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
+        ));
+        return true;
+      }
+    }
+    await store.dropGone(r.itemId!);
+    return true;
   }
 
   /// Without the run store there is no copy here to bring up to date.

@@ -3498,4 +3498,10 @@ export const UNREGISTERED_DEFINER_RELATIONS = [
     reason:
       "the zero is about the caller's own app, not somebody else's: the level is held for the caller's waiting request, and the claim is that the list names connected apps only, which is the grant `private.connector_grants()` reads, a subject selector. A replacement may only drop the owner check inside that helper, so an app with no grant stays absent and the assertion would survive: an EXPECTED_SURVIVORS entry bought with a copy of the grant query",
   },
+  {
+    relation: 'park_usfs_sweep_targets',
+    assertion: 'with the switch off no park is listed',
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated, which the same file asserts with has_function_privilege), called by the closures sweep; its predicates say WHICH parks the Forest Service source reads (active, agency `usfs`, a centroid, a course not closed or closed for an alert still open) and the zero is the `park_closures_usfs_sites` switch being off, a rollout gate and not a claim about who may read (decisions § 3287).",
+  },
 ];

@@ -5,7 +5,22 @@ import { strict as assert } from 'node:assert';
 import { AppError } from '../core/app_error';
 import { errorCopy } from '../i18n/error_copy';
 import { en } from '../i18n/locales/en';
-import { stravaConnectAppError, stravaRefusal } from './strava_connect_error';
+import { messages as de } from '../i18n/locales/de';
+import { messages as es } from '../i18n/locales/es';
+import { messages as fr } from '../i18n/locales/fr';
+import { messages as ja } from '../i18n/locales/ja';
+import { messages as ptBR } from '../i18n/locales/pt-BR';
+import { messages as ptPT } from '../i18n/locales/pt-PT';
+import {
+	STRAVA_CONNECT_ERROR_KEYS,
+	STRAVA_UNAVAILABLE_CODE,
+	STRAVA_UNAVAILABLE_KEY,
+	stravaConnectAppError,
+	stravaRefusal,
+} from './strava_connect_error';
+import { stravaConnectError } from './strava_sync_result';
+
+const LOCALES = { en, de, es, fr, ja, 'pt-BR': ptBR, 'pt-PT': ptPT };
 
 const t = (key: string) => (en as Record<string, string>)[key] ?? key;
 
@@ -64,6 +79,35 @@ test('a grant Strava refuses tells the runner to connect again, not that somethi
 	const shown = errorCopy(revoked, t, 'test');
 	assert.equal(shown, t('settingsIntegrations.stravaErrReconnect'));
 	assert.ok(!shown.includes('refresh_failed'), shown);
+});
+
+test('a sync during a Strava outage says to try later, and never to connect again', async () => {
+	// What `sync` answers when the token could not be renewed for now.
+	const outage = await stravaRefusal(httpError(503, JSON.stringify({ error: 'strava_unavailable' })));
+	assert.ok(outage instanceof AppError);
+	assert.equal(outage.key, 'settingsIntegrations.stravaErrUnavailable');
+	assert.notEqual(outage.key, 'settingsIntegrations.stravaErrReconnect');
+	assert.equal(outage.message, 'strava_unavailable');
+	const shown = errorCopy(outage, t, 'test');
+	assert.equal(shown, t('settingsIntegrations.stravaErrUnavailable'));
+	assert.notEqual(shown, 'settingsIntegrations.stravaErrUnavailable');
+	assert.notEqual(shown, t('errorCopy.generic'));
+	assert.ok(!shown.includes('strava_unavailable'), shown);
+	assert.ok(!/disconnect/i.test(shown), shown);
+});
+
+test('the outage wording is the web half only: the paired classifier still reads the code as generic', () => {
+	assert.equal(stravaConnectError(STRAVA_UNAVAILABLE_CODE), 'generic');
+	assert.ok(!(Object.values(STRAVA_CONNECT_ERROR_KEYS) as string[]).includes(STRAVA_UNAVAILABLE_KEY));
+});
+
+test('every locale words the outage without telling the runner to disconnect', () => {
+	const reconnect = 'settingsIntegrations.stravaErrReconnect';
+	for (const [name, catalogue] of Object.entries(LOCALES)) {
+		const line = (catalogue as Record<string, string>)[STRAVA_UNAVAILABLE_KEY];
+		assert.ok(line, `${name} has no outage line`);
+		assert.notEqual(line, (catalogue as Record<string, string>)[reconnect], name);
+	}
 });
 
 test('with no readable envelope the transport error goes through as it came', async () => {

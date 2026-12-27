@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,8 @@ import '../lib/screens/privacy_zones_screen.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/settings_sync.dart';
 import 'package:api_client/api_client.dart' show SettingsService;
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
+import 'map_page_actions.dart';
 import 'map_page_seat.dart';
 import 'worst_case_layout.dart';
 
@@ -75,6 +78,33 @@ void expectCreditsAboveNavBar(WidgetTester tester) {
     expect(rect.bottom, lessThanOrEqualTo(780 - 48),
         reason: 'credit $rect is under the navigation bar');
   }
+}
+
+Future<void> _refuseLocationAndDrawZone(
+    WidgetTester tester, Locale locale) async {
+  await tester.tap(find.byKey(const ValueKey('privacy-zones-locate')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+  expect(find.byKey(const Key('privacy-zones-locate-note')), findsOneWidget);
+  await tester.tapAt(
+      tester.getTopLeft(find.byType(FlutterMap)) + const Offset(24, 24));
+  await tester.pump(const Duration(seconds: 1));
+  expect(find.text(l10nFor(locale).privacyZonesClearAll), findsOneWidget);
+}
+
+/// Save whole inside the panel as it rests, with no scroll.
+void expectSaveInView(WidgetTester tester, String where) {
+  final save = find.byKey(const ValueKey('privacy-zones-save'));
+  final view = tester.getRect(find.descendant(
+      of: find.byKey(const ValueKey('map-first-panel')),
+      matching: find.byType(SingleChildScrollView)));
+  final rect = tester.getRect(save);
+  expect(save.hitTestable(), findsOneWidget,
+      reason: '$where: Save $rect is outside the panel $view');
+  expect(rect.top, greaterThanOrEqualTo(view.top - 0.5),
+      reason: '$where: Save $rect starts above the panel $view');
+  expect(rect.bottom, lessThanOrEqualTo(view.bottom + 0.5),
+      reason: '$where: Save $rect is cut by the panel $view');
 }
 
 void main() {
@@ -170,14 +200,123 @@ void main() {
       expect(find.text('Privacy zones'), findsOneWidget);
     });
 
-    testWidgets('renders the Save action in the app bar', (tester) async {
-      // Reason: edits to the zone list are non-destructive until Save
-      // is tapped — the action must be present so users can commit.
+    // Edits to the zone list are not stored until Save, so it is there with
+    // no zone drawn too (the way to store an emptied list).
+    testWidgets('Save is the one filled button, in the panel, and the bar '
+        'holds no button (rules 5 and 6)', (tester) async {
+      simulateThreeButtonBar(tester);
       final s = await _makeSync();
-      await _pump(tester, sync: s.sync);
-      await tester.pump();
-      expect(find.text('Save'), findsOneWidget);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PrivacyZonesScreen(settingsSync: s.sync),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+      final save = find.byKey(const ValueKey('privacy-zones-save'));
+      Finder inBar() => find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byWidgetPredicate((w) =>
+                w is TextButton ||
+                w is FilledButton ||
+                w is OutlinedButton ||
+                w is ElevatedButton),
+          );
+      expectMapPageActions(tester, filled: save);
+      expect(inBar(), findsNothing);
+      expect(find.descendant(of: save, matching: find.text('Save')),
+          findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+
+      await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+          const Offset(24, 24));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Clear all'), findsOneWidget);
+      expectMapPageActions(tester, filled: save);
+      expect(inBar(), findsNothing);
+      expect(save.hitTestable(), findsOneWidget);
     });
+
+    worstCaseTestWidgets('Privacy zones, Save in view with a zone and the '
+        'location note', (tester, locale) async {
+      final s = await _makeSync();
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: PrivacyZonesScreen(
+          settingsSync: s.sync,
+          locateFn: () async =>
+              throw const LocationPermanentlyDeniedException(),
+        ),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+      expectSaveInView(tester, 'upright at 2x, no zone');
+      await _refuseLocationAndDrawZone(tester, locale);
+      expectSaveInView(tester, 'upright at 2x');
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    for (final locale in kWorstCaseLocales) {
+      testWidgets('Save stays in view on a phone on its side, at 1x and 2x '
+          'text [${locale.toLanguageTag()}]', (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final s = await _makeSync();
+        await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.light,
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PrivacyZonesScreen(
+            settingsSync: s.sync,
+            locateFn: () async =>
+                throw const LocationPermanentlyDeniedException(),
+          ),
+        ));
+        await tester.pump(const Duration(seconds: 1));
+
+        Future<void> walk(String state) async {
+          for (final (name, bars) in const [
+            ('beside a side bar', FakeViewPadding(top: 24, right: 48)),
+            ('over a gesture bar', FakeViewPadding(top: 24, bottom: 24)),
+          ]) {
+            for (final scale in const [1.0, 2.0]) {
+              tester.view.physicalSize = const Size(780, 360);
+              tester.view.padding = bars;
+              tester.view.viewPadding = bars;
+              tester.platformDispatcher.textScaleFactorTestValue = scale;
+              await tester.pump();
+              await tester.pump(const Duration(seconds: 1));
+              final where = '$state, on its side $name at ${scale}x';
+              expect(tester.takeException(), isNull, reason: where);
+              expectSaveInView(tester, where);
+            }
+          }
+          tester.view.physicalSize = const Size(360, 780);
+          tester.view.resetPadding();
+          tester.view.resetViewPadding();
+          tester.platformDispatcher.textScaleFactorTestValue = 1;
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+        }
+
+        await tester.tapAt(tester.getTopLeft(find.byType(FlutterMap)) +
+            const Offset(24, 24));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(l10nFor(locale).privacyZonesClearAll), findsOneWidget);
+        expectSaveInView(tester, 'one zone, upright');
+        await walk('one zone');
+
+        await tester.tap(find.byKey(const ValueKey('privacy-zones-locate')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byKey(const Key('privacy-zones-locate-note')),
+            findsOneWidget);
+        expectSaveInView(tester, 'one zone and the note, upright');
+        await walk('one zone and the note');
+      });
+    }
 
     testWidgets('renders a place-search field + the round Locate button', (
       tester,
@@ -308,10 +447,12 @@ void main() {
     // durations instead (per the mobile-test gotcha).
     Future<void> pushScreen(
       WidgetTester tester,
-      SettingsSyncService sync,
-    ) async {
+      SettingsSyncService sync, {
+      ThemeData? theme,
+    }) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: theme,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
@@ -377,6 +518,49 @@ void main() {
       // Popped back to the root route.
       expect(find.byType(PrivacyZonesScreen), findsNothing);
       expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('Save stores the drawn zone, waits disabled with a spinner, '
+        'and back then pops with no confirm', (tester) async {
+      final service = _ZonesService([]);
+      await pushScreen(tester, _ZonesSync(service), theme: AppTheme.light);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 1));
+
+      final save = find.byKey(const ValueKey('privacy-zones-save'));
+      await tester.tap(save);
+      await tester.pump();
+      expect(service.saved, hasLength(1));
+      final zones = service.saved.single['privacy_zones'] as List;
+      expect(zones, hasLength(1));
+      expect((zones.single as Map)['radius_m'], 250);
+      expect((zones.single as Map).keys,
+          containsAll(<String>['lat', 'lng', 'radius_m']));
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expect(
+          find.descendant(
+              of: save, matching: find.byType(CircularProgressIndicator)),
+          findsOneWidget);
+      await tester.tap(save, warnIfMissed: false);
+      await tester.pump();
+      expect(service.saved, hasLength(1));
+
+      service.pending.complete();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      expect(
+          find.descendant(
+              of: save, matching: find.byType(CircularProgressIndicator)),
+          findsNothing);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.byType(PrivacyZonesScreen), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('back with no edits pops without a confirm', (tester) async {
@@ -458,10 +642,18 @@ class _ZonesService extends SettingsService {
   _ZonesService(this._zones)
       : super(deviceId: 'test-device', platform: 'android');
   final List<Map<String, dynamic>> _zones;
+  final List<Map<String, dynamic>> saved = [];
+  final Completer<void> pending = Completer<void>();
 
   @override
   T? effective<T>(String key, {T? fallback}) =>
       key == 'privacy_zones' ? _zones as T : fallback;
+
+  @override
+  Future<void> updateUniversal(Map<String, dynamic> changes) {
+    saved.add(changes);
+    return pending.future;
+  }
 }
 
 class _ZonesSync extends SettingsSyncService {

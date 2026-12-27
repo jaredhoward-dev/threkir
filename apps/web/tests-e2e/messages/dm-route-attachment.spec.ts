@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { readRow, readRows } from '../fixtures/db-read';
 import { RUNNER_PUBLIC_ROUTE_ID } from '../fixtures/seeded-data';
 import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * Typed route attachment on the DM rail (route_direct_share.md v2,
@@ -51,6 +52,7 @@ test.describe('DM route attachment', () => {
 		browser
 	}) => {
 		await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
+		await openRouteActions(page);
 		await page.getByTestId('route-send-dm-btn').click();
 
 		const dialog = page.getByTestId('send-route-dialog');

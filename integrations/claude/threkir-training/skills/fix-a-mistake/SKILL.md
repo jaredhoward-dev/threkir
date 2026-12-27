@@ -12,6 +12,8 @@ Something in the runner's Threkir account is wrong and they want it put right. F
 Read the item before touching it, and tell the runner which one you mean (its day and what it is), so you both mean the same one:
 
 - a gym workout: `list_gym_workouts`
+- a gym routine: `list_gym_routines`
+- a finished follow-along session: `list_workout_sessions`
 - a run: `list_recent_runs`
 - a food entry: `list_food_log`
 - a day's water: `get_nutrition_targets` for that day (`water.drunk_ml`)
@@ -32,20 +34,25 @@ If you cannot find it, say so and ask. Do not fix something that only looks like
 |---|---|---|
 | A gym workout a connected app logged | `undo_gym_workout` with its `workout_id`, then log it again correctly with a new `request_id` if they want | Yes |
 | A gym workout the runner logged, edited or shared | `request_gym_workout_edit` to correct it, `request_gym_workout_delete` to remove it | No, it waits |
+| A gym routine | `request_gym_routine_edit` to change its title, notes or exercises, `request_gym_routine_delete` to remove it, if those tools are offered; otherwise they change it in Threkir | No, it waits |
+| A finished follow-along session | `request_session_edit` for its title, notes, start or length, `request_session_delete` to remove it, if those tools are offered; otherwise they change it in Threkir. Its steps cannot be changed: it can be deleted and logged again | No, it waits |
 | A food entry a connected app logged (`logged_by_connected_app`) | `update_food_entry` for a wrong amount, name, meal or time; `delete_food_entry` for a duplicate or a food not eaten | Yes |
-| A food entry the runner logged | Nothing here: they change it in Threkir | |
+| A food entry the runner logged | `request_food_entry_edit` or `request_food_entry_delete` with its `entry_id`, if those tools are offered; otherwise they change it in Threkir | No, it waits |
 | Water you added with `add_water` | `correct_added_water` with the `addition_id` that call returned; an amount of 0 takes it back | Yes |
 | A day's water total that is wrong | `request_water_total` with the new total for the whole day | No, it waits |
 | A saved meal or recipe | `request_saved_meal_edit` | No, it waits |
 | A plan change saved with `save_plan_change` | `undo_plan_change` with its `change_id` | Yes |
 | A planned workout ticked by mistake | `mark_planned_workout` with `done` false | Yes |
 | A run's title, notes, activity type or did-not-finish | `request_run_edit` with its `run_id` | No, it waits |
-| A run logged by mistake, or with a wrong distance, time or start | Nothing here: they delete it or correct it in Threkir | |
+| A run logged by mistake, or a duplicate | `request_run_delete` with its `run_id`, if that tool is offered; otherwise they delete it in Threkir | No, it waits |
+| A wrong distance, time or start on a run that was typed in (`entry` is `by_hand`) | `request_run_edit` with its `run_id` | No, it waits |
+| A wrong distance, time or start on a recorded or imported run | Nothing here: a recorded run's figures come from its track | |
 
 Some details that matter:
 
 - `request_gym_workout_edit`: send only what should change. `exercises` replaces every set, so send the whole workout as it should be, with `unit`, not only the set that was wrong.
-- `request_run_edit`: send only the fields that should change, out of `title`, `notes`, `activity_type` (`run`, `walk`, `hike`, `cycle` or `stroller`) and `is_dnf`. A `title` or `notes` of null clears it. You cannot read a run's title or notes and the reply does not hold them, so tell the runner you cannot see what you would replace; they see both under Waiting for you. A title or note that mentions heart rate is refused. Nothing else of a run can be changed from here, and no tool removes one.
+- `request_run_edit`: send only the fields that should change, out of `title`, `notes`, `activity_type` (`run`, `walk`, `hike`, `cycle` or `stroller`) and `is_dnf`. A `title` or `notes` of null clears it. You cannot read a run's title or notes and the reply does not hold them, so tell the runner you cannot see what you would replace; they see both under Waiting for you. A title or note that mentions heart rate is refused. For a run that was typed in (`entry` is `by_hand` in `list_recent_runs`) you can also send `distance_m` in metres, `duration_s` in seconds and `started_at` with its offset; tell the runner the old figure and the new one. A recorded or imported run is refused, and so are a pace no one could run and a time that overlaps another activity. Nothing else of a run can be changed from here.
+- `request_run_delete`: one run per call, and only when the runner says they want that run gone. Tell them which run you are asking about, by its date and distance. Once they approve it under Waiting for you, the run leaves their totals, records and public pages and goes to Recently deleted, where they can restore it for 28 days; you cannot restore it. An activity from Strava, Garmin, Apple Health or Health Connect cannot be deleted from here.
 - `request_saved_meal_edit`: `foods` replaces the whole list. Keep a food by sending its `food_id`; a food you leave out is taken out.
 - `request_water_total`: tell the runner the old total and the new one. To add a drink, use `add_water` instead.
 - `mark_planned_workout`: taking the tick from a workout done with a recorded run unlinks that run. It is refused until `confirmed` is true, which you send only after telling the runner that and getting a clear yes.

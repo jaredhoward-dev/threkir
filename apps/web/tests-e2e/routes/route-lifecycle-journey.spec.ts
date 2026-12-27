@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * Routes — full-lifecycle JOURNEY (create → list → detail → publish →
@@ -175,6 +176,7 @@ test.describe('Routes — create → list → detail → publish → anon share 
 			// The route was seeded is_public=true. With audience sharing on (the
 			// seed opens the gate) the owner's visibility control is the audience
 			// button, which names the current level.
+			await openRouteActions(page);
 			await expect(page.getByTestId('route-audience-btn')).toContainText('Public', {
 				timeout: 10_000
 			});
@@ -215,6 +217,7 @@ test.describe('Routes — create → list → detail → publish → anon share 
 			await expect(page.getByRole('heading', { name: routeName, level: 1 })).toBeVisible({
 				timeout: 10_000
 			});
+			await openRouteActions(page);
 			await page.getByTestId('route-delete-btn').click();
 			const confirm = page.getByTestId('route-delete-confirm-dialog');
 			await expect(confirm).toBeVisible();

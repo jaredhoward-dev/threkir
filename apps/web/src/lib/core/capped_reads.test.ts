@@ -18,6 +18,7 @@ import { createClient } from '@supabase/supabase-js';
 
 import { POSTGREST_MAX_ROWS } from './keyset_page.ts';
 import { bucketWeeklyMileage } from './weekly_mileage.ts';
+import { newestTrackPaths } from '../routes/run_heatmap.ts';
 import { computeRunStreaks } from '../runs/streaks.ts';
 import { exerciseProgress } from '../gym/exercise_history.ts';
 import { workoutPrs } from '../gym/gym_prs.ts';
@@ -60,6 +61,9 @@ function passes(row: Row, column: string, op: string, value: string): boolean {
 			return compare(v, value) > 0;
 		case 'lt':
 			return compare(v, value) < 0;
+		case 'not':
+			assert.equal(value, 'is.null', `the fake does not speak not.${value}`);
+			return v !== null;
 		default:
 			throw new Error(`the fake does not speak ${op}`);
 	}
@@ -349,6 +353,83 @@ test('fetchRunsForRecap: a history that ends short fails the recap, not its tota
 	requests = [];
 	failAt = 3;
 	await assert.rejects(data.fetchRunsForRecap(year));
+});
+
+/// A long mixed history, newest first, days sharing a start. In turn: a
+/// recorded run, a Strava sync (every other one throttled out of its stream),
+/// a Garmin sync, a watch run, a Health import and a parkrun result without
+/// GPS, and a CSV import, which is stored as `app` and carries no track.
+function mixedHistory(count: number): Row[] {
+	const kinds = [
+		{ source: 'app', tracked: () => true },
+		{ source: 'strava', tracked: (i: number) => i % 2 === 0 },
+		{ source: 'garmin', tracked: () => true },
+		{ source: 'watch', tracked: () => true },
+		{ source: 'healthkit', tracked: () => false },
+		{ source: 'parkrun', tracked: () => false },
+		{ source: 'app', tracked: () => false },
+	];
+	return runs(count, 3).map((r, i) => {
+		const kind = kinds[i % kinds.length];
+		return { ...r, source: kind.source, track_url: kind.tracked(i) ? `user-1/${r.id}.json.gz` : null };
+	});
+}
+
+test('fetchRunsWithTrack: one request for the track path alone, filtered and cut by the server', async () => {
+	tables.runs = mixedHistory(2600);
+	const read = await data.fetchRunsWithTrack(250);
+	assert.equal(read.length, 250);
+	assert.equal(requests.length, 1);
+	const asked = requests[0].searchParams;
+	assert.equal(asked.get('select'), 'track_url', 'a wider list ships every column of every run again');
+	assert.equal(asked.get('user_id'), 'eq.user-1');
+	assert.equal(asked.get('track_url'), 'not.is.null');
+	assert.equal(asked.get('order'), 'started_at.desc.nullsfirst,id.desc.nullsfirst');
+	assert.equal(asked.get('limit'), '250');
+});
+
+test('fetchRunsWithTrack: the same tracks, in the same order, as choosing from the whole history', async () => {
+	tables.runs = [
+		...mixedHistory(2600),
+		{ ...runs(1, 1)[0], id: 'someone-else', user_id: 'user-2', track_url: 'user-2/someone-else.json.gz' },
+	];
+	const whole = await data.fetchRuns({ throwOnError: true });
+	assert.equal(whole.length, 2600);
+	const before = newestTrackPaths(whole, 250);
+	requests = [];
+
+	const after = newestTrackPaths(await data.fetchRunsWithTrack(250), 250);
+	assert.equal(after.length, 250);
+	assert.deepEqual(after, before);
+	assert.equal(requests.length, 1);
+
+	const sourceOf = new Map(tables.runs.map((r) => [r.track_url, r.source]));
+	assert.deepEqual(
+		[...new Set(after.map((p) => sourceOf.get(p)))].sort(),
+		['app', 'garmin', 'strava', 'watch'],
+		'an import with a track is drawn like a recorded run',
+	);
+
+	// Fewer tracks than the limit: all of them, and no run without one.
+	tables.runs = mixedHistory(70);
+	const few = await data.fetchRunsWithTrack(250);
+	assert.deepEqual(newestTrackPaths(few, 250), newestTrackPaths(await data.fetchRuns({ throwOnError: true }), 250));
+	assert.ok(few.length > 0 && few.length < 70);
+});
+
+test('fetchRunsWithTrack: a failed read throws, and a limit past one response is refused', async () => {
+	tables.runs = mixedHistory(40);
+	failAt = 0;
+	await assert.rejects(data.fetchRunsWithTrack(250));
+	requests = [];
+	await assert.rejects(data.fetchRunsWithTrack(POSTGREST_MAX_ROWS + 1), RangeError);
+	assert.equal(requests.length, 0);
+});
+
+test('the personal heat chooses its tracks through the narrow read', () => {
+	const loader = readFileSync(resolve(import.meta.dirname, '..', 'explore', 'personal_heat.ts'), 'utf-8');
+	assert.match(loader, /newestTrackPaths\(await fetchRunsWithTrack\(MAX_TRACKS\), MAX_TRACKS\)/);
+	assert.doesNotMatch(loader, /\bfetchRuns\(/, 'the whole-history read ships every column of every run');
 });
 
 test('a page that totals, ranks or counts a run history is told when the read fails', () => {

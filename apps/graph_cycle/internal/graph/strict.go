@@ -318,6 +318,11 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 // loops to choose from than a soft one, so its nearest can be a fraction of the
 // length asked for, and a loop that misses the length has not honoured the ask.
 //
+// No loop served or offered turns round anywhere but at a street's end. Every
+// candidate has its mid-street turn-arounds cut before it is measured against
+// the band, so one that fitted only by such a turn is now short, and is padded
+// like any other short loop.
+//
 // Everything beyond the two searches runs only until diagnosisBudget has passed
 // since the request began, so it can never cost the runner the loop. A search
 // for a shorter loop that turns up one in the band after all serves it, and so
@@ -337,7 +342,7 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	capped := false
 	if quiet {
 		candidates, capped = g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
-		if res, ok := g.serveStrict(candidates, targetM); ok {
+		if res, ok := g.serveStrict(g.withoutUTurns(candidates), targetM); ok {
 			res.QuietNetwork = network
 			return res
 		}
@@ -357,20 +362,17 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 
 	candidates = g.shorterCandidates(diagnosis, src, targetM, network, candidates)
 	candidates = g.finerCandidates(diagnosis, src, targetM, network, candidates)
-	// A loop too long only by its mid-street turn-around fits once that is cut.
 	trimmed := g.withoutUTurns(candidates)
-	for _, found := range [][]*Loop{candidates, trimmed} {
-		if strict, ok := g.serveStrict(found, targetM); ok {
-			strict.QuietNetwork = network
-			return strict
-		}
+	if strict, ok := g.serveStrict(trimmed, targetM); ok {
+		strict.QuietNetwork = network
+		return strict
 	}
 	fits, short := g.padLoops(diagnosis, trimmed, targetM)
 	if fits != nil {
 		fits.Loop.share = g.preferredShare(fits.Loop, PrefQuietStrict)
 		return CycleResult{
 			Best:           fits.Loop,
-			LargestClean:   selectLoops(candidates, targetM, PrefQuietStrict).LargestClean,
+			LargestClean:   selectLoops(trimmed, targetM, PrefQuietStrict).LargestClean,
 			Applied:        PrefQuietStrict,
 			PreferredShare: fits.Loop.share,
 			Strict:         fits.Report,
@@ -416,8 +418,8 @@ func (g *Graph) serveStrict(candidates []*Loop, targetM float64) (res CycleResul
 // asked length once crossings are free.
 func (g *Graph) loopsWithoutCap(ctx context.Context, src int32, targetM, outRadius, returnRadius float64) bool {
 	candidates, _ := g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictNoCap)
-	return slices.ContainsFunc(candidates, func(c *Loop) bool {
-		return c.AreaEfficiency >= spurFloor && inDistanceBand(c.DistanceM, targetM)
+	return slices.ContainsFunc(g.withoutUTurns(candidates), func(c *Loop) bool {
+		return inDistanceBand(c.DistanceM, targetM)
 	})
 }
 

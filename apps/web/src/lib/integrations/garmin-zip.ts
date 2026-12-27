@@ -20,7 +20,7 @@
 /// `started_at + distance` composite for non-FIT entries.
 
 import { openZip } from '../core/zip_archive';
-import { parseActivityFile, type TcxIndoorSummary } from './import';
+import { parseActivityFile, tracklessActivityKind, type TcxIndoorSummary } from './import';
 import { saveRun } from '../core/data';
 import type { JsonObject } from '../types';
 import { supabase } from '../core/supabase';
@@ -51,6 +51,7 @@ import {
 	type ImportFailureLog,
 } from './import_failures';
 import { ImportRefusedError } from './import_refusal';
+import { ownDownloadFormat } from './own_download';
 
 export interface GarminZipProgress {
 	total: number;
@@ -217,6 +218,7 @@ export async function importGarminBundle(
 	}
 
 	const zip = await openZip(file);
+	if ((await ownDownloadFormat(zip)) !== null) throw new ImportRefusedError('threkir_download');
 
 	// Collect every importable entry first so we can report a real total.
 	type Entry = { path: string; kind: 'fit' | 'route' | 'fit-zip' };
@@ -422,8 +424,10 @@ async function importRouteFile(
 	existingIdentities: RunIdentity[],
 	collector?: HrZoneCollector,
 ): Promise<Disposition> {
-	const { route: r, hrSeries, indoor } = await parseActivityFile(file);
+	const activity = await parseActivityFile(file);
+	const { route: r, hrSeries, indoor } = activity;
 	if (r === null) {
+		if (tracklessActivityKind(activity) === 'lone_fix') return 'skipped';
 		if (indoor === null) throw new Error('File contains no track points');
 		return importIndoorTcx(file, indoor, hrSeries, seenComposite, existingIdentities, collector);
 	}

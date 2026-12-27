@@ -3,6 +3,7 @@
 /// affect. Nothing here closes a course. An NPS alert is free text written for
 /// visitors, so a match only puts the course in front of an operator, who
 /// closes it from /admin/park-alerts if the alert really shuts the trail.
+/// Which of these flags close a course with nobody reading is ./close.ts.
 ///
 /// The rule is deliberately narrow, because every flag costs a person a read:
 ///

@@ -117,6 +117,34 @@ void main() {
       expect(bare, isFalse);
     });
 
+    testWidgets('iOS Reduce Motion alone is the request too', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      late bool flag;
+      late bool mediaQuery;
+      late Duration duration;
+      await tester.pumpWidget(_host(
+        Builder(builder: (c) {
+          flag = reduceMotion(c);
+          mediaQuery = MediaQuery.of(c).disableAnimations;
+          duration = motionDuration(c, AppMotion.standard);
+          return const SizedBox();
+        }),
+        reduce: false,
+      ));
+      expect(mediaQuery, isFalse);
+      expect(flag, isTrue);
+      expect(duration, Duration.zero);
+
+      late bool bare;
+      await tester.pumpWidget(Builder(builder: (c) {
+        bare = reduceMotion(c);
+        return const SizedBox();
+      }));
+      expect(bare, isTrue);
+    });
+
     testWidgets('collapses to zero only under the flag', (tester) async {
       late Duration on;
       late Duration off;

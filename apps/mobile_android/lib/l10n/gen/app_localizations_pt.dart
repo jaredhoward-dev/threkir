@@ -589,6 +589,33 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão cá sem o mapa, porque os ficheiros delas na exportação não puderam ser lidos.',
+      one:
+          '$count corrida está cá sem o mapa, porque o ficheiro dela na exportação não pôde ser lido.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Ver estas corridas';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mais $count não aparecem na lista.',
+      one: 'Mais $count não aparece na lista.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultPrivate =>
       'As corridas importadas só são visíveis para si. Pode partilhar qualquer uma na página dela.';
 
@@ -9770,6 +9797,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingKindRecipe => 'Receita';
 
   @override
+  String get waitingKindSetting => 'Definição';
+
+  @override
+  String get waitingSettingDefault => 'Predefinição da app';
+
+  @override
+  String get waitingSettingDistanceUnit => 'Unidade de distância';
+
+  @override
+  String get waitingSettingPaceFormat => 'Formato de ritmo';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
@@ -9873,6 +9912,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get waitingFieldNotes => 'Notas';
 
   @override
+  String get waitingFieldComments => 'Comentários';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Exercícios';
 
   @override
@@ -9900,6 +9945,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'Outro detalhe';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Treinos registados que ficam';
 
   @override
   String get waitingPartial =>
@@ -28667,6 +28715,31 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get routeBuilderLoopShorterPadded =>
       'O circuito mais curto entra e sai de becos sem saída para completar a sua distância.';
+
+  @override
+  String get exerciseDemoHowTo => 'Como fazer';
+
+  @override
+  String get exerciseDemoSetup => 'Preparação';
+
+  @override
+  String get exerciseDemoSteps => 'Passos';
+
+  @override
+  String get exerciseDemoFeel => 'Deve sentir';
+
+  @override
+  String get exerciseDemoAvoid => 'Evite';
+
+  @override
+  String get exerciseDemoEasier => 'Mais fácil';
+
+  @override
+  String get exerciseDemoSides => 'Lados';
+
+  @override
+  String get exerciseDemoNotReviewed =>
+      'Ainda não verificado por uma pessoa qualificada';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -29248,6 +29321,33 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
           '$count corridas estão neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
       one:
           '$count corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estão aqui sem o mapa, porque os arquivos delas no arquivo do Strava não puderam ser lidos.',
+      one:
+          '$count corrida está aqui sem o mapa, porque o arquivo dela no arquivo do Strava não pôde ser lido.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'Ver estas corridas';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mais $count não aparecem na lista.',
+      one: 'Mais $count não aparece na lista.',
     );
     return '$_temp0';
   }
@@ -38424,6 +38524,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get waitingKindRecipe => 'Receita';
 
   @override
+  String get waitingKindSetting => 'Configuração';
+
+  @override
+  String get waitingSettingDefault => 'Padrão do app';
+
+  @override
+  String get waitingSettingDistanceUnit => 'Unidade de distância';
+
+  @override
+  String get waitingSettingPaceFormat => 'Formato de ritmo';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind, $date';
   }
@@ -38530,6 +38642,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get waitingFieldNotes => 'Notas';
 
   @override
+  String get waitingFieldComments => 'Comentários';
+
+  @override
+  String get waitingFieldKudos => 'Kudos';
+
+  @override
   String get waitingFieldExercises => 'Exercícios';
 
   @override
@@ -38557,6 +38675,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get waitingFieldOther => 'Outro detalhe';
+
+  @override
+  String get waitingFieldWorkoutsKept => 'Treinos registrados que ficam';
 
   @override
   String get waitingPartial =>
@@ -57309,4 +57430,29 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get routeBuilderLoopShorterPadded =>
       'O circuito mais curto entra e sai de ruas sem saída para completar sua distância.';
+
+  @override
+  String get exerciseDemoHowTo => 'Como fazer';
+
+  @override
+  String get exerciseDemoSetup => 'Preparação';
+
+  @override
+  String get exerciseDemoSteps => 'Passos';
+
+  @override
+  String get exerciseDemoFeel => 'Você deve sentir';
+
+  @override
+  String get exerciseDemoAvoid => 'Evite';
+
+  @override
+  String get exerciseDemoEasier => 'Mais fácil';
+
+  @override
+  String get exerciseDemoSides => 'Lados';
+
+  @override
+  String get exerciseDemoNotReviewed =>
+      'Ainda não verificado por uma pessoa qualificada';
 }

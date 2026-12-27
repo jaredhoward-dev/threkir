@@ -508,6 +508,29 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importResultUnreadableMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランに地図がありません。アーカイブ内のファイルを読み取れませんでした。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultUnreadableMapsShow => 'これらのランを表示';
+
+  @override
+  String importResultUnreadableMapsMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ほかに$count件ありますが、一覧には表示されていません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get importResultPrivate => '取り込んだランはあなただけに表示されます。各ランのページから共有できます。';
 
   @override
@@ -9017,6 +9040,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingKindRecipe => 'レシピ';
 
   @override
+  String get waitingKindSetting => '設定';
+
+  @override
+  String get waitingSettingDefault => 'アプリの既定値';
+
+  @override
+  String get waitingSettingDistanceUnit => '距離の単位';
+
+  @override
+  String get waitingSettingPaceFormat => 'ペースの表示形式';
+
+  @override
   String waitingKindDate(String kind, String date) {
     return '$kind、$date';
   }
@@ -9118,6 +9153,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingFieldNotes => 'メモ';
 
   @override
+  String get waitingFieldComments => 'コメント';
+
+  @override
+  String get waitingFieldKudos => '称賛';
+
+  @override
   String get waitingFieldExercises => '種目';
 
   @override
@@ -9145,6 +9186,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get waitingFieldOther => 'その他の項目';
+
+  @override
+  String get waitingFieldWorkoutsKept => '残る記録済みワークアウト';
 
   @override
   String get waitingPartial => 'この変更の一部はここに表示できません。';
@@ -26636,4 +26680,28 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get routeBuilderLoopShorterPadded =>
       '短いほうのループは距離を補うため、行き止まりの通りを往復します。';
+
+  @override
+  String get exerciseDemoHowTo => 'やり方';
+
+  @override
+  String get exerciseDemoSetup => '準備';
+
+  @override
+  String get exerciseDemoSteps => '手順';
+
+  @override
+  String get exerciseDemoFeel => '効いている場所';
+
+  @override
+  String get exerciseDemoAvoid => '避けること';
+
+  @override
+  String get exerciseDemoEasier => '楽にするには';
+
+  @override
+  String get exerciseDemoSides => '左右';
+
+  @override
+  String get exerciseDemoNotReviewed => '有資格者による確認はまだです';
 }

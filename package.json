@@ -91,6 +91,9 @@
 		"gen:static-asset-versions": "node scripts/gen_static_asset_versions.mjs",
 		"gen:exercise-fold-table": "node scripts/gen_exercise_fold_table.mjs",
 		"gen:help-guides": "node scripts/gen_help_guides.mjs",
+		"gen:exercise-demos": "node scripts/gen_exercise_demos.mjs",
+		"gen:exercise-demos:check": "node scripts/gen_exercise_demos.mjs --check",
+		"gen:exercise-demo-cases": "node scripts/exercise_demos/gen_cases.mjs",
 		"gen:edge-segment-matcher": "node scripts/gen_edge_segment_matcher.mjs",
 		"gen:park-course-runs": "node scripts/gen_park_course_runs.mjs",
 		"gen:route-coverage": "node scripts/gen_route_coverage_cases.mjs",
@@ -118,6 +121,7 @@
     "check:tsconfig-coverage": "node --test scripts/tsconfig_coverage.test.mjs",
     "check:doc-links": "node scripts/check_doc_links.mjs",
     "check:test-inventory": "node scripts/check_test_inventory_counts.mjs",
+    "check:exercise-demos": "node scripts/check_exercise_demos.mjs",
     "check:conflict-markers": "node scripts/check_conflict_markers.mjs",
 
     "//-- test --": "Test suites per surface; test:scripts validates this file's script targets.",

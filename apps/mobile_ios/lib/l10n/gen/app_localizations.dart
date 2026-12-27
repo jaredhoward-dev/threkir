@@ -707,6 +707,24 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 run is on this phone and still has to upload. It goes up by itself when you are signed in and online.} other{{count} runs are on this phone and still have to upload. They go up by themselves when you are signed in and online.}}'**
   String importResultToUpload(int count);
 
+  /// Runs a Strava archive import added without a map because their own file in the archive would not unpack
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is here without its map, because its file in the archive could not be read.} other{{count} runs are here without their maps, because their files in the archive could not be read.}}'**
+  String importResultUnreadableMaps(int count);
+
+  /// Opens the list of runs an import added without their map
+  ///
+  /// In en, this message translates to:
+  /// **'Show these runs'**
+  String get importResultUnreadableMapsShow;
+
+  /// Runs added without a map that the list above does not name
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 more is not listed.} other{{count} more are not listed.}}'**
+  String importResultUnreadableMapsMore(int count);
+
   /// Says who can see the runs an import added
   ///
   /// In en, this message translates to:
@@ -14784,6 +14802,30 @@ abstract class AppLocalizations {
   /// **'Recipe'**
   String get waitingKindRecipe;
 
+  /// Waiting for you: kind of item: one of the runner's display settings
+  ///
+  /// In en, this message translates to:
+  /// **'Setting'**
+  String get waitingKindSetting;
+
+  /// Waiting for you: the value of a setting the runner has not chosen, so the app's own default applies
+  ///
+  /// In en, this message translates to:
+  /// **'App default'**
+  String get waitingSettingDefault;
+
+  /// Waiting for you: name of the setting that chooses kilometres or miles
+  ///
+  /// In en, this message translates to:
+  /// **'Distance unit'**
+  String get waitingSettingDistanceUnit;
+
+  /// Waiting for you: name of the setting that chooses how pace or speed is shown
+  ///
+  /// In en, this message translates to:
+  /// **'Pace format'**
+  String get waitingSettingPaceFormat;
+
   /// Waiting for you: the kind of item and its date, in one line
   ///
   /// In en, this message translates to:
@@ -14940,6 +14982,18 @@ abstract class AppLocalizations {
   /// **'Notes'**
   String get waitingFieldNotes;
 
+  /// Waiting for you: how many comments go with a run an app asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get waitingFieldComments;
+
+  /// Waiting for you: how many kudos go with a run an app asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Kudos'**
+  String get waitingFieldKudos;
+
   /// Waiting for you: field of an item to delete: how many exercises
   ///
   /// In en, this message translates to:
@@ -14993,6 +15047,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Another detail'**
   String get waitingFieldOther;
+
+  /// Waiting for you: label beside the number of logged workouts that stay when a gym routine is deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Logged workouts that are kept'**
+  String get waitingFieldWorkoutsKept;
 
   /// Waiting for you: shown when something about the change cannot be shown
   ///
@@ -43893,6 +43953,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The shorter loop runs out and back along dead-end streets to make up its distance.'**
   String get routeBuilderLoopShorterPadded;
+
+  /// Button under an exercise demonstration figure in the session player that opens the how-to text for the movement
+  ///
+  /// In en, this message translates to:
+  /// **'How to do it'**
+  String get exerciseDemoHowTo;
+
+  /// Heading above the starting position in an exercise's how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get exerciseDemoSetup;
+
+  /// Heading above the numbered steps in an exercise's how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get exerciseDemoSteps;
+
+  /// Heading above the muscles or sensation an exercise should produce, in its how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'You should feel'**
+  String get exerciseDemoFeel;
+
+  /// Heading above the common mistakes to avoid in an exercise's how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Avoid'**
+  String get exerciseDemoAvoid;
+
+  /// Heading above an easier version of the exercise in its how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Easier'**
+  String get exerciseDemoEasier;
+
+  /// Heading above the note on left and right sides in an exercise's how-to text
+  ///
+  /// In en, this message translates to:
+  /// **'Sides'**
+  String get exerciseDemoSides;
+
+  /// Line shown with an exercise's how-to text until a qualified person has checked the form
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet checked by someone qualified'**
+  String get exerciseDemoNotReviewed;
 }
 
 class _AppLocalizationsDelegate

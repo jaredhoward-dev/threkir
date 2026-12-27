@@ -759,6 +759,15 @@ and install from there.
   `mcp_link_run_to_route`; it goes after `20280422190000`, which holds the
   switch, the page and the level it asks. The previous `mcp` function never
   calls them.
+- **The connector's settings tools need `backend@*` before the `mcp`
+  function is used against it** (issue #1684 P5.9,
+  [decisions § 3269](../architecture/decisions.md)). Migration
+  `20280527100000` adds `mcp_list_settings` and `mcp_request_setting_change`,
+  a `settings` key in `mcp_tool_flags()` and the `setting` kind of
+  `change_requests`; it goes after `20280507100000`, whose four kind
+  functions it replaces. The previous `mcp` function never calls them and
+  ignores the new key. A web or phone build from before it shows a `setting`
+  request as "Something you logged" and says part of it cannot be shown.
 - **The connector's saved meal tools need `backend@*` before the `mcp`
   function is used against it** (issue #1684 P5.7,
   [decisions § 3228](../architecture/decisions.md)). Migration

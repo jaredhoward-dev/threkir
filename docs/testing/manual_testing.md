@@ -607,7 +607,7 @@ See [decisions.md §33](../architecture/decisions.md#33-privacy-zones-live-in-us
 | Scenario | Steps | Pass |
 |---|---|---|
 | Configure zones | Web `/settings/privacy` → Privacy zones | `PrivacyZonePicker` (MapLibre) lets you draw circular zones; persists to `user_settings.prefs.privacy_zones`. |
-| Configure zones (mobile) | You → Preferences → Privacy & sharing → Privacy zones on a phone with 3-button navigation; tap the map to add a zone, then rotate to landscape | Locate me sits on the map above the "N zones · Clear all" row and never covers Clear all (issue #1374 IK-3); the row ends above the nav bar. At the largest font size the radius label and value share a line over a full-width slider, and Clear all drops under the count. In landscape the controls clear the side nav bar. |
+| Configure zones (mobile) | You → Preferences → Privacy & sharing → Privacy zones on a phone with 3-button navigation; tap the map to add a zone, then rotate to landscape. Tap Save. Then Clear all, then Save, and reopen the page: the list is empty. | Save is the filled button at the top of the panel under the map, not in the app bar; it is there with no zone drawn, and in view without scrolling upright and in landscape, with a zone drawn and with the location note showing. Locate me sits on the map above the panel and never covers Clear all (issue #1374 IK-3); the "N zones · Clear all" row ends above the nav bar. At the largest font size the radius label and value share a line over a full-width slider, and Clear all drops under the count. In landscape the controls clear the side nav bar. |
 | Owner view | Open `/runs/[id]` of a clipped run as the owner | Full track visible — owner is exempt. |
 | Public viewer | Same run via `/share/run/[id]` in incognito | Track is clipped: leading + trailing in-zone points removed via the `clip_track_for_user` RPC, contiguous middle returned. Zones never leave the database. |
 | Cap | Run with >50 000 points (synthetic) | RPC truncates to bound the dense-grid probe attack. |
@@ -760,6 +760,18 @@ Use a ≥840dp-logical-width device: a 10" tablet AVD (e.g. Pixel Tablet) in lan
 | Feed / timeline / plan detail | Single-column surfaces center and cap (feed + Fitness→All timeline at 720dp, plan detail at 900dp) instead of stretching full-bleed. |
 
 ---
+
+## Exercise demonstrations (web and mobile)
+
+Behind `exercise_demos`, which the local seed turns on ([exercise_demos.md](../features/exercise_demos.md)). Not yet walked on any platform.
+
+1. Build a session plan with "Squats", then a movement no how-to file names, then "Plank". Start it on web and on a phone.
+2. Squats: a moving figure above the name and "How to do it" (a disclosure on web, a bottom sheet on the phone) with Set up, Steps, You should feel, Avoid, Easier, Sides and "Not yet checked by someone qualified".
+3. The unmatched movement: the player as it was, with no gap where the figure would be.
+4. A rest before Plank shows the plank figure.
+5. Dark theme, a 320 px wide window, and 2x text on a 320 dp phone: nothing clipped.
+6. Reduced motion (the browser setting, Android "Remove animations", iOS "Reduce Motion"): one still pose, nothing moving.
+7. Phone offline after one visit online: the figure still shows. Sign out and in as another account while offline: no figure.
 
 ## Cross-platform fixture contract
 

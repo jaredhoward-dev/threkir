@@ -21,6 +21,8 @@
 /// Not being connected is an answer, not an error: `list` returns
 /// `{ status: 'not_connected' }` (or `'reconnect_required'` when the grant is
 /// dead) with a 200 so the clubs page renders nothing rather than an error.
+/// A token refresh that failed for now is Strava being unavailable, never a
+/// dead grant (decisions § 3272).
 ///
 /// The handler takes its database, Strava and rate-limit access as injected
 /// deps so `handler.test.ts` drives every branch without a stack; `index.ts`
@@ -28,6 +30,8 @@
 
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { UPSTREAM_TIMEOUT_MS } from '../_shared/upstream_deadline.ts';
+import type { StravaRefreshFailureReason } from '../_shared/strava.ts';
+import { accessTokenForSync } from '../strava-import/sync_token.ts';
 
 export const STRAVA_API = 'https://www.strava.com/api/v3';
 
@@ -36,10 +40,6 @@ export const STRAVA_API = 'https://www.strava.com/api/v3';
 /// athlete belongs to.
 export const CLUBS_PER_PAGE = 100;
 export const MAX_CLUB_PAGES = 3;
-
-/// Refresh the stored token when it is this close to expiry, matching
-/// `strava-import`'s on-demand refresh.
-export const REFRESH_MARGIN_MS = 300_000;
 
 export interface StoredTokens {
 	access_token: string | null;
@@ -84,8 +84,14 @@ export interface StravaClubsDeps {
 	rateLimit(userId: string, bucket: string, max: number, windowSeconds: number): Promise<Response | null>;
 	/// The caller's stored Strava tokens, or null when there is no link.
 	getTokens(userId: string): Promise<StoredTokens | null>;
-	/// A fresh access token, or null when Strava refused the refresh.
-	refreshToken(userId: string, refreshToken: string): Promise<string | null>;
+	/// A fresh access token, or null when there is none. `onPermanentFailure`
+	/// is called only when Strava refused the refresh for good; a null without
+	/// it is a failure for now.
+	refreshToken(
+		userId: string,
+		refreshToken: string,
+		onPermanentFailure: (reason: StravaRefreshFailureReason) => Promise<void>,
+	): Promise<string | null>;
 	/// The Threkir clubs linked to these Strava ids that the CALLER can see.
 	linkedClubs(stravaClubIds: number[]): Promise<Array<LinkedClub & { strava_club_id: number }>>;
 	setLink(userId: string, clubId: string, stravaClubId: number): Promise<LinkOutcome>;
@@ -146,21 +152,18 @@ export function stravaSaysAdmin(raw: unknown): boolean {
 type TokenResult =
 	| { kind: 'ok'; accessToken: string }
 	| { kind: 'not_connected' }
-	| { kind: 'reconnect_required' };
+	| { kind: 'reconnect_required' }
+	| { kind: 'unavailable' };
 
 async function accessTokenFor(deps: StravaClubsDeps, userId: string): Promise<TokenResult> {
 	const tokens = await deps.getTokens(userId);
 	if (!tokens?.access_token) return { kind: 'not_connected' };
-	if (tokens.token_expiry) {
-		const expiryMs = new Date(tokens.token_expiry).getTime();
-		if (!Number.isFinite(expiryMs) || deps.now() + REFRESH_MARGIN_MS > expiryMs) {
-			if (!tokens.refresh_token) return { kind: 'reconnect_required' };
-			const fresh = await deps.refreshToken(userId, tokens.refresh_token);
-			if (!fresh) return { kind: 'reconnect_required' };
-			return { kind: 'ok', accessToken: fresh };
-		}
-	}
-	return { kind: 'ok', accessToken: tokens.access_token };
+	const token = await accessTokenForSync(
+		tokens,
+		(refreshToken, onPermanentFailure) => deps.refreshToken(userId, refreshToken, onPermanentFailure),
+		deps.now(),
+	);
+	return token.kind === 'reconnect' ? { kind: 'reconnect_required' } : token;
 }
 
 type StravaGet =
@@ -196,6 +199,7 @@ function upstreamFailure(kind: 'rate_limited' | 'unavailable'): Response {
 
 async function handleList(deps: StravaClubsDeps, userId: string): Promise<Response> {
 	const token = await accessTokenFor(deps, userId);
+	if (token.kind === 'unavailable') return upstreamFailure('unavailable');
 	if (token.kind !== 'ok') return json({ status: token.kind });
 
 	const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
@@ -239,6 +243,7 @@ async function handleLink(deps: StravaClubsDeps, userId: string, clubId: string,
 	if (token.kind === 'reconnect_required') {
 		return json({ error: 'refresh_failed', reconnect_required: true }, 401);
 	}
+	if (token.kind === 'unavailable') return upstreamFailure('unavailable');
 
 	const got = await stravaGet(
 		deps,

@@ -289,6 +289,19 @@ has from another source is skipped, a route already there keeps who can see it,
 and when the runs go up after signing in each is compared with the account
 (decisions § 3211).
 
+**Member names on the phone.** The phone finds every member of a backup by its
+`/`-separated name: a `\` in a member's name is read as `/`, so a backup that
+was unpacked and zipped again by a Windows tool that writes
+`tracks\<id>.json.gz` restores its tracks and heart rate as the original does.
+The first of two members that fold to one name is the one read. Case and `..`
+segments are not folded: `Tracks/…` or `x/../tracks/…` is not the member, and
+the run restores without that file. Web reads names as written, so it does not
+find a `\`-named member yet (followups). A backup zipped inside one folder
+(`my-backup/manifest.json`) is refused as having no manifest on web and phone
+alike (also in followups). The phone skips a run or route whose id holds `/` or
+`\`, with the "no id" warning, because the id becomes a file name there
+([decisions § 3267](../architecture/decisions.md)).
+
 ## `routes.json`, `goals.json`, `profile.json`
 
 Optional. Readers must tolerate them being absent. Same shape / semantics

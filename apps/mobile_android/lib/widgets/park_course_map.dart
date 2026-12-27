@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppMotion, AppSemanticColors, ChartPalette, ReaderPlaceDot;
+    show AppMotion, AppSemanticColors, ChartPalette, ReaderPlaceDot, reduceMotion;
 
 import '../course_gates.dart';
 import '../course_jump.dart';
@@ -409,7 +409,7 @@ void animateCameraFit(
   CameraFit fit,
 ) {
   move.stop();
-  if (MediaQuery.disableAnimationsOf(context)) {
+  if (reduceMotion(context)) {
     map.fitCamera(fit);
     return;
   }
@@ -1213,7 +1213,7 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
     _move.stop();
     _setAway(false);
     final fit = _fit(pts);
-    if (!animated || MediaQuery.disableAnimationsOf(context)) {
+    if (!animated || reduceMotion(context)) {
       _map.fitCamera(fit);
       return;
     }

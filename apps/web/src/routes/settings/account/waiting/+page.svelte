@@ -11,7 +11,7 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { activeFormatLocale, formatDate, formatDuration } from '#lib/format/time.ts';
-	import { formatWeight } from '#lib/format/units.svelte.ts';
+	import { formatDistance, formatWeight } from '#lib/format/units.svelte.ts';
 	import { errorCopy, errorCopyKey } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -47,6 +47,7 @@
 		weight: formatWeight,
 		when,
 		duration: formatDuration,
+		distance: formatDistance,
 	});
 
 	async function read(): Promise<boolean> {

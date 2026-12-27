@@ -6,6 +6,7 @@ import { USER_A, USER_B } from '../fixtures/users';
 import { readRow } from '../fixtures/db-read';
 import { shareChoosingPublic } from '../fixtures/share';
 import { deleteRoute, insertRoute } from '../fixtures/simulate';
+import { openRouteActions } from '../fixtures/route-actions';
 
 /**
  * /routes/[id] — owner-only route detail page.
@@ -50,7 +51,8 @@ test.describe('/routes/[id]', () => {
 		});
 		await page.goto(`/routes/${RUNNER_PUBLIC_ROUTE_ID}`);
 		// Route starts public (beforeEach) → Share reveals the link immediately.
-		await page.getByRole('button', { name: 'Share', exact: true }).click();
+		await openRouteActions(page);
+		await page.getByTestId('route-share-btn').click();
 		const shareBar = page.locator('.share-bar');
 		await expect(shareBar).toBeVisible();
 		await shareBar.getByRole('button', { name: 'Copy' }).click();
@@ -71,9 +73,10 @@ test.describe('/routes/[id]', () => {
 
 		const dialog = page.locator('[data-testid="share-confirm-dialog"]');
 		const shareBar = page.locator('.share-bar');
-		const shareBtn = page.getByRole('button', { name: 'Share', exact: true });
+		const shareBtn = page.getByTestId('route-share-btn');
 
 		// First Share click opens the confirm — it must NOT flip the route yet.
+		await openRouteActions(page);
 		await shareChoosingPublic(page, shareBtn);
 		await expect(dialog).toBeVisible();
 		await expect(shareBar).toBeHidden();
@@ -95,6 +98,7 @@ test.describe('/routes/[id]', () => {
 		}
 
 		// Confirm flips it public, discloses the flip, and reveals the link.
+		await openRouteActions(page);
 		await shareChoosingPublic(page, shareBtn);
 		await expect(dialog).toBeVisible();
 		await dialog.getByRole('button', { name: 'Make public & share' }).click();
@@ -141,29 +145,36 @@ test.describe('/routes/[id]', () => {
 			await page.waitForLoadState('networkidle');
 
 			const audienceBtn = page.getByTestId('route-audience-btn');
+			await openRouteActions(page);
 			await expect(audienceBtn).toContainText('Public', { timeout: 10_000 });
 			await expect(
 				page.locator('button[title^="Public —"], button[title^="Private —"]')
 			).toHaveCount(0);
 
+			await openRouteActions(page);
 			await audienceBtn.click();
 			await expect(page.getByTestId('audience-dialog')).toBeVisible();
 			await page.getByTestId('audience-level-private').click();
-			await expect(audienceBtn).toContainText('Only me', { timeout: 5_000 });
 			await page.keyboard.press('Escape');
+			await expect(page.getByTestId('audience-dialog')).toBeHidden();
+			await openRouteActions(page);
+			await expect(audienceBtn).toContainText('Only me', { timeout: 5_000 });
 
 			// Reload — server-side state must agree.
 			await page.reload();
+			await openRouteActions(page);
 			await expect(audienceBtn).toContainText('Only me', { timeout: 10_000 });
 
 			// Restore through the make-public confirm, the same path Share
 			// takes on a private route. No networkidle wait here: a private
 			// route page never goes quiet, and the "Only me" label above is
 			// already rendered by the hydrated page.
-			await shareChoosingPublic(page, page.getByRole('button', { name: 'Share', exact: true }));
+			await openRouteActions(page);
+			await shareChoosingPublic(page, page.getByTestId('route-share-btn'));
 			const confirm = page.getByTestId('share-confirm-dialog');
 			await expect(confirm).toBeVisible();
 			await confirm.getByRole('button', { name: 'Make public & share' }).click();
+			await openRouteActions(page);
 			await expect(audienceBtn).toContainText('Public', { timeout: 5_000 });
 		} finally {
 			await deleteRoute(routeId);

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show AppInsets, MapControlSeat;
+import 'package:ui_kit/ui_kit.dart' show AppInsets, AppTheme, MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
@@ -15,6 +15,7 @@ import '../lib/widgets/loading_skeletons.dart';
 import '../lib/widgets/pinned_action_bar.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'shell_harness.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -243,11 +244,46 @@ void main() {
       expect(find.byType(FloatingActionButton), findsNothing);
       await _drain(tester);
     });
+
+    testWidgets('no page action floats over the map, and Start run stays the '
+        'one filled button with the conditions composer open', (tester) async {
+      await _pumpLoaded(tester, _OwnerApi(), theme: AppTheme.light);
+      expect(pageControlsOver(tester, find.byType(LiveRunMap)), isEmpty);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('public-route-start-run')]);
+
+      await tester.tap(find.text('Report condition'));
+      await tester.pump();
+      expect(
+          find.ancestor(
+              of: find.text('Report condition'),
+              matching: find.byWidgetPredicate((w) => w is FilledButton)),
+          findsOneWidget,
+          reason: 'the composer is open');
+      expect(filledPrimaries(tester).map((b) => b.key),
+          [const Key('public-route-start-run')]);
+      await _drain(tester);
+    });
+
+    testWidgets('Save is an action in the app bar', (tester) async {
+      await _pumpLoaded(tester, _ViewerApi());
+      await tester.pump();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(
+          find.descendant(
+              of: find.byType(AppBar),
+              matching: find.byTooltip(l10n.routeDetailBookmarkRoute)),
+          findsOneWidget);
+      await _drain(tester);
+    });
   });
 }
 
 Future<void> _pumpLoaded(WidgetTester tester, _OwnerApi api,
-    {Size size = const Size(800, 3000), FakeViewPadding? inset}) async {
+    {Size size = const Size(800, 3000),
+    FakeViewPadding? inset,
+    ThemeData? theme}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   if (inset != null) {
@@ -257,6 +293,7 @@ Future<void> _pumpLoaded(WidgetTester tester, _OwnerApi api,
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: PublicRouteScreen(api: api, routeId: 'r1'),
@@ -302,4 +339,12 @@ class _OwnerApi extends ApiClient {
         ),
         ownerId: 'owner',
       );
+}
+
+class _ViewerApi extends _OwnerApi {
+  @override
+  String? get userId => 'viewer';
+
+  @override
+  Future<bool> isRouteBookmarked(String routeId) async => false;
 }
