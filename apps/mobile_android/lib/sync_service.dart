@@ -488,6 +488,12 @@ class SyncService with WidgetsBindingObserver {
         final ok = await pushPendingRouteMarkers(api, store, reason: reason);
         if (!ok) anyFailure = true;
       }
+      // A watch run may have been waiting for one of these routes.
+      if (queue != null && unsyncedRoutes.isNotEmpty && queue.pendingCount > 0) {
+        queue.drain(api).catchError((Object e) {
+          debugPrint('SyncService: watch ingest drain failed: $e');
+        });
+      }
       if (unsynced.isNotEmpty && userId != null) {
         debugPrint('SyncService: pushing ${unsynced.length} runs ($reason)');
         try {
@@ -782,6 +788,7 @@ class RouteLinkKeeper {
   void listen() {
     ApiClient.onRunRouteLinkDropped = _onDropped;
     ApiClient.runRouteLinkWaits = _waits;
+    WatchIngestQueue.routeCanLand = _canLand;
   }
 
   /// Routes a link was left off for. The route can land, or get a new id, while
@@ -811,10 +818,20 @@ class RouteLinkKeeper {
     if (ApiClient.onRunRouteLinkDropped == _onDropped) {
       ApiClient.onRunRouteLinkDropped = null;
       ApiClient.runRouteLinkWaits = null;
+      WatchIngestQueue.routeCanLand = null;
     }
   }
 
+  Future<bool> _canLand(String routeId) async {
+    final routes = routeStore;
+    if (routes == null) return true;
+    if (routes.deletedUnsent(routeId)) return false;
+    return routes.holdsUnsent(routeId) ||
+        await routes.requeueUnlessOnServer(routeId);
+  }
+
   void _onDropped(String runId, String routeId) {
+    WatchIngestQueue.noteRouteLeftOff(runId, routeId);
     final before = _kept;
     _kept = () async {
       await before;
@@ -1093,8 +1110,14 @@ Future<bool> drainPendingRouteDeletes(
   var failed = 0;
   for (final id in ids) {
     try {
-      await api.deleteRoute(id);
-      await routeStore.delete(id);
+      if (routeStore.deletesOwnRowOnly(id)) {
+        // A synced copy here is then somebody else's, pulled since.
+        final deleted = await api.deleteOwnRoute(id);
+        if (deleted || !routeStore.isSynced(id)) await routeStore.delete(id);
+      } else {
+        await api.deleteRoute(id);
+        await routeStore.delete(id);
+      }
       await routeStore.clearPendingRemoteDelete(id);
       ok++;
     } on RouteDeleteRefusedException {
