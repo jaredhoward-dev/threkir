@@ -118,7 +118,7 @@ class Account implements StravaArchiveStore {
 		),
 	];
 	shoes = async () => this.gear;
-	saveRun = async (input: StravaRunInput) => {
+	saveRun: StravaArchiveStore['saveRun'] = async (input: StravaRunInput) => {
 		this.onSave();
 		if (this.trash.has(input.external_id)) return null;
 		if (this.runs.some((r) => r.input.external_id === input.external_id)) {
