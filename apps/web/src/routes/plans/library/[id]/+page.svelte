@@ -159,7 +159,7 @@
 			}
 			if (arrivedRef) await attributeShareStart('plan', outcome.value, arrivedRef);
 			showToast(m('planLibrary.cloneSuccess'));
-			goto(`/plans/${outcome.value}`);
+			await goto(`/plans/${outcome.value}`);
 		} catch (e) {
 			showToast(m('planLibrary.cloneFailed', { error: errorCopy(e, m, 'planLibrary.cloneFailed') }), 'error');
 		} finally {
@@ -212,7 +212,7 @@
 				<span>{m('planLibrary.startDateLabel')}</span>
 				<input type="date" bind:value={startDate} />
 			</label>
-			<button class="btn btn-primary" type="button" disabled={cloning} onclick={() => clone()}>
+			<button class="btn btn-primary" type="button" aria-disabled={cloning} onclick={() => clone()}>
 				{cloning ? m('planLibrary.cloning') : m('planLibrary.clone')}
 			</button>
 			<OrganiserDisputeAction

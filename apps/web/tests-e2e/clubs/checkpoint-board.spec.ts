@@ -51,6 +51,34 @@ test.describe('race-director checkpoint board + public results', () => {
 		}
 	});
 
+	test('a moved checkpoint keeps focus on its button, and on the other one at the end', async ({ page }) => {
+		const eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e checkpoint move ${Date.now()}`,
+			starts_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+			distance_m: 30000
+		});
+		try {
+			for (const [i, name] of ['Alpha', 'Bravo', 'Charlie'].entries()) {
+				await insertCheckpoint({ event_id: eventId, created_by: USER_A.id, name, ordinal: i + 1 });
+			}
+			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+			const rows = page.getByTestId('checkpoint-row');
+			await expect(rows.locator('strong')).toHaveText(['Alpha', 'Bravo', 'Charlie']);
+
+			await rows.nth(0).getByRole('button', { name: 'Move down' }).press('Enter');
+			await expect(rows.locator('strong')).toHaveText(['Bravo', 'Alpha', 'Charlie']);
+			await expect(rows.nth(1).getByRole('button', { name: 'Move down' })).toBeFocused();
+
+			await page.keyboard.press('Enter');
+			await expect(rows.locator('strong')).toHaveText(['Bravo', 'Charlie', 'Alpha']);
+			await expect(rows.nth(2).getByRole('button', { name: 'Move up' })).toBeFocused();
+		} finally {
+			await deleteEvent(eventId);
+		}
+	});
+
 	test('board projects per-runner progress + cutoff verdicts', async ({ page }) => {
 		const startsAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(); // 2h ago
 		const startMs = new Date(startsAt).getTime();

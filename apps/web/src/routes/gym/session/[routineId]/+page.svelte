@@ -247,7 +247,7 @@
 			<button
 				class="btn btn-primary"
 				onclick={saveOutdatedDraft}
-				disabled={savingDraft}
+				aria-disabled={savingDraft}
 				data-testid="session-draft-save-as-is"
 			>
 				{t('gym.draft.saveAsIs')}

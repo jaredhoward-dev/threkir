@@ -75,7 +75,7 @@
 		try {
 			const newId = await cloneGymRoutineTemplate(detail.routine.id);
 			showToast(t('gymLibrary.adoptSuccess'));
-			goto(`/gym/routines/${newId}`);
+			await goto(`/gym/routines/${newId}`);
 		} catch (e) {
 			console.error('adopt public gym routine failed', e);
 			showToast(t('gymLibrary.adoptFailed'), 'error');
@@ -164,7 +164,7 @@
 			<button
 				class="btn btn-primary"
 				type="button"
-				disabled={adopting}
+				aria-disabled={adopting}
 				onclick={adopt}
 				data-testid="gym-library-adopt"
 			>

@@ -2788,7 +2788,7 @@
 			<button type="button" class="btn btn-secondary" onclick={() => (showGoalEditor = false)}>
 				{m('dash.cancelButton')}
 			</button>
-			<button type="button" class="btn btn-primary" disabled={savingGoal} onclick={() => commitGoal(eg)}>
+			<button type="button" class="btn btn-primary" aria-disabled={savingGoal} onclick={() => (savingGoal ? undefined : commitGoal(eg))}>
 				{m('dash.saveButton')}
 			</button>
 		</div>
