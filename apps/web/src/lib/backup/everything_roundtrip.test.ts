@@ -78,7 +78,8 @@ class Database {
 				),
 				runIdentities: this.owned(this.runs, uid).map((r) => ({
 					startedAtMs: Date.parse(String(r.started_at)),
-					distanceM: Number(r.distance_m ?? 0)
+					distanceM: Number(r.distance_m ?? 0),
+					durationS: Number(r.duration_s ?? 0)
 				})),
 				routeIds: ids(this.routes),
 				gymWorkoutIds: ids(this.gym),

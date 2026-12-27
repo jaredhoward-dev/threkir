@@ -16,6 +16,7 @@ class _FakeServer extends http.BaseClient {
   final List<http.Request> runWrites = [];
   final List<String> uploads = [];
   final List<Map<String, dynamic>> identityRows = [];
+  String? identitySelect;
 
   /// What `get_my_profile` answers for health-data consent.
   String? consentAt = '2026-01-01T00:00:00Z';
@@ -163,6 +164,7 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.endsWith('/rest/v1/runs') && request.method == 'GET') {
       if (request.url.queryParameters['select']!.contains('distance_m')) {
+        identitySelect = request.url.queryParameters['select'];
         return _json(
             request.url.queryParameters.containsKey('or')
                 ? const <Object>[]
@@ -689,12 +691,15 @@ void main() {
       'id': 'a',
       'started_at': '2026-04-09T07:00:00+00:00',
       'distance_m': 5000,
+      'duration_s': 1800,
       'external_id': 'strava:1',
     });
     final got = (await api.fetchOwnedRunIdentities()).single;
     expect(got.externalId, 'strava:1');
     expect(got.startedAt, DateTime.utc(2026, 4, 9, 7));
     expect(got.distanceMetres, 5000);
+    expect(got.duration, const Duration(minutes: 30));
+    expect(fake.identitySelect, contains('duration_s'));
   });
 
   test('an impossible start time is refused, not rolled over to a real day',

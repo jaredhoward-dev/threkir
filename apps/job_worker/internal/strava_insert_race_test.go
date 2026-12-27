@@ -16,7 +16,7 @@ import (
 type racingRun struct {
 	id     string
 	source string
-	effort StravaEffort
+	effort TimedEffort
 }
 
 // racingBackend answers the read and the insert as the database does, one
@@ -51,7 +51,7 @@ func (b *racingBackend) FetchRunsNear(_ context.Context, _ string, aroundMs int6
 		if r.source == "strava" {
 			held.FromStrava = append(held.FromStrava, r.effort)
 		} else {
-			held.FromElsewhere = append(held.FromElsewhere, r.effort.RunIdentity)
+			held.FromElsewhere = append(held.FromElsewhere, r.effort)
 		}
 	}
 	wait := b.readers > 0
@@ -76,7 +76,7 @@ func (b *racingBackend) InsertStravaRun(ctx context.Context, userID string, act 
 			return nil, ErrStravaRunAppeared
 		}
 	}
-	b.runs = append(b.runs, racingRun{id: fmt.Sprintf("run-%d", act.ID), source: "strava", effort: StravaEffort{
+	b.runs = append(b.runs, racingRun{id: fmt.Sprintf("run-%d", act.ID), source: "strava", effort: TimedEffort{
 		RunIdentity: RunIdentity{StartedAtMs: ms(act.StartDate), DistanceM: act.Distance},
 		DurationS:   storedStravaDurationS(act),
 	}})
@@ -144,7 +144,7 @@ func TestStravaEvent_AnotherProvidersCopySavedAfterTheReadIsFound(t *testing.T) 
 	be := newRacingBackend(0)
 	be.beforeInsert = func(b *racingBackend, attempt int) {
 		if attempt == 1 {
-			b.runs = append(b.runs, racingRun{id: "garmin-1", source: "garmin", effort: StravaEffort{
+			b.runs = append(b.runs, racingRun{id: "garmin-1", source: "garmin", effort: TimedEffort{
 				RunIdentity: RunIdentity{StartedAtMs: ms("2026-05-11T09:59:50Z"), DistanceM: 10050}}})
 		}
 	}
@@ -160,7 +160,7 @@ func TestStravaEvent_RunsThatKeepArrivingMakeTheEventWait(t *testing.T) {
 	be := newRacingBackend(0)
 	be.beforeInsert = func(b *racingBackend, attempt int) {
 		b.runs = append(b.runs, racingRun{id: fmt.Sprintf("other-%d", attempt), source: "app",
-			effort: StravaEffort{RunIdentity: RunIdentity{StartedAtMs: ms("2026-05-11T10:01:00Z"), DistanceM: 100}}})
+			effort: TimedEffort{RunIdentity: RunIdentity{StartedAtMs: ms("2026-05-11T10:01:00Z"), DistanceM: 100}}})
 	}
 	var wait *RetryAfterError
 	if err := be.handle(t, raceActivity(100, "2026-05-11T10:00:00Z", 10000, 3000)); !errors.As(err, &wait) {

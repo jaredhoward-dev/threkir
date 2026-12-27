@@ -9,8 +9,9 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 import {
 	isCrossProviderDuplicate,
 	isOtherStravaUpload,
+	isStoredCopy,
 	storedStravaDurationS,
-	type StravaEffort,
+	type TimedEffort,
 } from '../_shared/strava.ts';
 
 interface CaseEffort {
@@ -26,7 +27,7 @@ interface Case {
 }
 
 const T0 = Date.parse('2026-04-15T07:00:00Z');
-const effort = (e: CaseEffort): StravaEffort => ({
+const effort = (e: CaseEffort): TimedEffort => ({
 	startedAtMs: T0 + e.start_s * 1000,
 	distanceM: e.distance_m,
 	durationS: e.duration_s,
@@ -41,6 +42,17 @@ Deno.test('isOtherStravaUpload answers the shared case table', async () => {
 	assert(cases.some((c) => c.other_upload) && cases.some((c) => !c.other_upload));
 	for (const c of cases) {
 		assertEquals(isOtherStravaUpload(effort(c.candidate), c.held.map(effort)), c.other_upload, c.name);
+	}
+});
+
+Deno.test('isStoredCopy answers the shared case table', async () => {
+	const raw = await Deno.readTextFile(
+		new URL('../../../../../fixtures/strava_other_upload_cases.json', import.meta.url),
+	);
+	const cases = JSON.parse(raw).stored_copy_cases as (Omit<Case, 'other_upload'> & { stored_copy: boolean })[];
+	assert(cases.length >= 23);
+	for (const c of cases) {
+		assertEquals(isStoredCopy(effort(c.candidate), c.held.map(effort)), c.stored_copy, c.name);
 	}
 });
 
@@ -65,9 +77,9 @@ Deno.test('isCrossProviderDuplicate answers the shared case table', async () => 
 });
 
 Deno.test('isOtherStravaUpload: a candidate with no distance or no readable start is never a copy', () => {
-	const held: StravaEffort[] = [{ startedAtMs: T0, distanceM: 0, durationS: 600 }];
+	const held: TimedEffort[] = [{ startedAtMs: T0, distanceM: 0, durationS: 600 }];
 	assertEquals(isOtherStravaUpload({ startedAtMs: T0 + 10_000, distanceM: 0, durationS: 600 }, held), false);
-	const real: StravaEffort[] = [{ startedAtMs: T0, distanceM: 5000, durationS: 1800 }];
+	const real: TimedEffort[] = [{ startedAtMs: T0, distanceM: 5000, durationS: 1800 }];
 	assertEquals(isOtherStravaUpload({ startedAtMs: NaN, distanceM: 5000, durationS: 1800 }, real), false);
 });
 

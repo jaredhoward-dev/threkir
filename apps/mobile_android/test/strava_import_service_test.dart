@@ -288,6 +288,7 @@ void main() {
         id: 'web-id',
         startedAt: DateTime.utc(2020, 1, 1),
         distanceMetres: 5000,
+        duration: const Duration(minutes: 30),
         externalId: 'strava:1',
       ));
     final service = await run(archive(2), server);
@@ -315,6 +316,7 @@ void main() {
         id: 'held',
         startedAt: held.startedAt,
         distanceMetres: 400,
+        duration: held.duration,
         externalId: 'strava:900',
       ));
     final service = await run(
@@ -326,6 +328,25 @@ void main() {
     expect(service.progress.alreadyHere, 1);
     expect(server.sent.map((r) => r.externalId), contains('strava:901'));
     expect(server.sent.map((r) => r.externalId), isNot(contains('strava:902')));
+  });
+
+  test('the repeat after one the account holds, not on this phone, is added',
+      () async {
+    final server = _FakeServer()
+      ..identities.add((
+        id: 'garmin-lap',
+        startedAt: DateTime.utc(2020, 1, 1),
+        distanceMetres: 400,
+        duration: const Duration(seconds: 90),
+        externalId: 'garmin:1',
+      ));
+    final service = await run(
+        archive(0,
+            extra: '901,2020-01-01T00:02:30.000Z,Rep 2,Run,90,0.4,150,\n'
+                '902,2020-01-01T00:00:20.000Z,Rep 1 again,Run,90,0.4,150,\n'),
+        server);
+    expect(service.progress.alreadyHere, 1);
+    expect(server.sent.map((r) => r.externalId), ['strava:901']);
   });
 
   test('imported offline over a web copy, the server row wins at upload',

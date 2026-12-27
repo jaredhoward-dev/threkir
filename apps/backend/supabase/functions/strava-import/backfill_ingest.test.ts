@@ -373,17 +373,25 @@ Deno.test('a repeat that starts the second the one before it ended is its own ru
   await walk(stub, [rep(1, 0), rep(2, 90)], (r) => assertEquals(r.imported, 2));
 });
 
-Deno.test('a run from another provider still needs only the same start and distance', async () => {
-  // The overlap condition is for two Strava activities. A Garmin copy has no
-  // repeat-per-activity habit to guard against, so the older rule stands.
-  const stub = dbStub({
-    existingRuns: [{ id: 'garmin', started_at: iso(0), distance_m: 400, duration_s: 90, source: 'garmin' }],
+Deno.test('a lap after one held from another provider is added, and a copy of it is not', async () => {
+  const lap = (startS: number, duration_s: number | null) => ({
+    id: 'garmin', started_at: iso(startS * 1000), distance_m: 400, duration_s, source: 'garmin',
   });
+  const cases: Array<[string, ReturnType<typeof lap>, number]> = [
+    ['it had ended', lap(0, 90), 1],
+    ['it was still going', lap(100, 90), 0],
+    ['it does not say how long it lasted', lap(0, null), 0],
+  ];
   const next = activity({ id: 2, start_date: iso(150_000), distance: 400, moving_time: 90, elapsed_time: 90 });
-  await walk(stub, [next], (r) => {
-    assertEquals(r.imported, 0);
-    assertEquals(r.skipped, 1);
-  });
+  for (const [name, held, imported] of cases) {
+    await walk(dbStub({ existingRuns: [held] }), [next], (r) => {
+      assertEquals([r.imported, r.skipped], [imported, 1 - imported], `known when the sync began: ${name}`);
+    });
+    if (held.duration_s === null) continue;
+    await walk(dbStub({ arrivedSince: [{ ...held, duration_s: held.duration_s }] }), [next], (r) => {
+      assertEquals([r.imported, r.skipped], [imported, 1 - imported], `named by the database: ${name}`);
+    });
+  }
 });
 
 Deno.test('an activity the database kept no run for is not held against the next one', async () => {

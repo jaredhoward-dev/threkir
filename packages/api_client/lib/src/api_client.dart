@@ -71,12 +71,13 @@ String instanceStartKey(DateTime at) => at.toUtc().toIso8601String();
 String? instanceStartKeyOrNull(DateTime? at) =>
     at == null ? null : instanceStartKey(at);
 
-/// What tells one of the caller's runs from another: its id, when and how far,
-/// and the id the service it came from gave it.
+/// What tells one of the caller's runs from another: its id, when, how far and
+/// how long (zero when not stored), and the id the service it came from gave it.
 typedef OwnedRunIdentity = ({
   String id,
   DateTime startedAt,
   double distanceMetres,
+  Duration duration,
   String? externalId,
 });
 
@@ -2146,8 +2147,8 @@ class ApiClient {
           if (_closestCopy(
                 (
                   startedAt: r.startedAt,
-                  metres: r.distanceMetres,
-                  lasted: r.duration,
+                  distanceMetres: r.distanceMetres,
+                  duration: r.duration,
                 ),
                 rows,
               )
@@ -2156,8 +2157,8 @@ class ApiClient {
     };
   }
 
-  /// The start, distance and identity of every run the caller owns, for an
-  /// import to tell what is already here. Walked like [fetchOwnedRunIds].
+  /// The start, distance, duration and identity of every run the caller owns,
+  /// for an import to tell what is already here. Walked like [fetchOwnedRunIds].
   Future<List<OwnedRunIdentity>> fetchOwnedRunIdentities() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
@@ -2166,7 +2167,8 @@ class ApiClient {
       () => _client
           .from(RunRow.table)
           .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
-              '${RunRow.colDistanceM}, ${RunRow.colExternalId}')
+              '${RunRow.colDistanceM}, ${RunRow.colDurationS}, '
+              '${RunRow.colExternalId}')
           .eq(RunRow.colUserId, userId),
     );
     return [
@@ -2178,6 +2180,8 @@ class ApiClient {
             RunRow.colStartedAt,
           ),
           distanceMetres: (r[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
+          duration: Duration(
+              seconds: (r[RunRow.colDurationS] as num?)?.toInt() ?? 0),
           externalId: r[RunRow.colExternalId] as String?,
         ),
     ];
@@ -2722,15 +2726,15 @@ class ApiClient {
   /// last of them can be another lap of the same session, and what the copy
   /// here holds would go to that one.
   static Map<String, dynamic>? _closestCopy(
-      _Effort run, Iterable<Map<String, dynamic>> held) {
+      TimedEffort run, Iterable<Map<String, dynamic>> held) {
     Map<String, dynamic>? closest;
     late Duration closestStart;
     late double closestMetres;
     for (final row in held) {
       final stored = _effortOf(row);
-      if (!_isStoredCopy(run, stored)) continue;
+      if (!isStoredCopy(run, stored)) continue;
       final start = run.startedAt.difference(stored.startedAt).abs();
-      final metres = (run.metres - stored.metres).abs();
+      final metres = (run.distanceMetres - stored.distanceMetres).abs();
       if (closest == null ||
           start < closestStart ||
           (start == closestStart && metres < closestMetres)) {
@@ -2742,30 +2746,13 @@ class ApiClient {
     return closest;
   }
 
-  static _Effort _effortOf(Map<String, dynamic> row) => (
+  static TimedEffort _effortOf(Map<String, dynamic> row) => (
         startedAt: parseIsoStrictRequired(
             row[RunRow.colStartedAt], RunRow.colStartedAt),
-        metres: (row[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
-        lasted: Duration(
+        distanceMetres: (row[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
+        duration: Duration(
             seconds: (row[RunRow.colDurationS] as num?)?.toInt() ?? 0),
       );
-
-  /// Whether [stored], a run of the account's, is the import [run]: about the
-  /// same start and distance, and under way at the same moment, so a repeat of
-  /// a track session is a run of its own. A run that does not say how long it
-  /// lasted is judged by the first two alone. Web twin: `isStoredCopy`
-  /// (`garmin_dedupe.ts`).
-  static bool _isStoredCopy(_Effort run, _Effort stored) {
-    if (!isSameEffort(
-        run.startedAt, run.metres, stored.startedAt, stored.metres)) {
-      return false;
-    }
-    final (first, second) = run.startedAt.isBefore(stored.startedAt)
-        ? (run, stored)
-        : (stored, run);
-    return first.lasted <= Duration.zero ||
-        second.startedAt.isBefore(first.startedAt.add(first.lasted));
-  }
 
   static bool _isDeadRunEventStamp(PostgrestException e) =>
       e.code == '23503' &&
@@ -4166,6 +4153,7 @@ class ApiClient {
           .from(RunRow.table)
           .select('${RunRow.colId}, ${RunRow.colExternalId}, '
               '${RunRow.colStartedAt}, ${RunRow.colDistanceM}, '
+              '${RunRow.colDurationS}, '
               '${kRunFillColumns.join(', ')}, '
               '${MetadataKeys.restoredAt}:'
               '${RunRow.colMetadata}->>${MetadataKeys.restoredAt}')
@@ -4195,14 +4183,7 @@ class ApiClient {
           if (r[RunRow.colExternalId] is String)
             r[RunRow.colExternalId] as String: r[RunRow.colId] as String,
       },
-      runEfforts: [
-        for (final r in runs)
-          (
-            startedAt: parseIsoStrictRequired(
-                r[RunRow.colStartedAt], RunRow.colStartedAt),
-            distanceMetres: (r[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
-          ),
-      ],
+      runEfforts: [for (final r in runs) _effortOf(r)],
       restoredAtByRunId: {
         for (final r in runs)
           if (r[MetadataKeys.restoredAt] case final String at)
@@ -14902,9 +14883,9 @@ class OwnedRows {
   /// `external_id` to run id, for the per-account unique index on it.
   final Map<String, String> runIdByExternalId;
 
-  /// When each run started and how far it went, to tell the same run held from
-  /// another source.
-  final List<({DateTime startedAt, double distanceMetres})> runEfforts;
+  /// When each run started, how far it went and how long it lasted, to tell the
+  /// same run held from another source.
+  final List<TimedEffort> runEfforts;
 
   /// When a backup brought each run back, for the runs one did.
   final Map<String, String> restoredAtByRunId;
@@ -15135,12 +15116,6 @@ Map<String, dynamic> _runUpsertBody(Map<String, dynamic> json) {
 /// the server refuses. A handful of bad rows among a hundred costs about
 /// fourteen each; without a bound, a hundred bad rows cost two hundred.
 const int kMaxRefusalProbes = 64;
-
-typedef _Effort = ({
-  DateTime startedAt,
-  double metres,
-  Duration lasted,
-});
 
 /// A run the account holds, and which of the things a copy could add it has.
 typedef _StoredRun = ({String id, Set<String> has});

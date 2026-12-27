@@ -181,6 +181,7 @@ void main() {
       (
         startedAt: DateTime.utc(2026, 4, 9, 7, 30, 2),
         distanceMetres: 4993,
+        duration: const Duration(minutes: 30),
       ),
     ]);
     expect(r.alreadyHere, 2);

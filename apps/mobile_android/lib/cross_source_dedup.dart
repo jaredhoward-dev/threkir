@@ -187,60 +187,52 @@ bool _overlap(DateTime startA, Duration durationA, DateTime startB,
   return secondStart.isBefore(firstStart.add(firstDuration));
 }
 
-/// A run from the same provider as the one being read, with how long it
-/// lasted: see [KnownEfforts.addFromSameSource].
-typedef TimedEffort = ({
-  DateTime startedAt,
-  double distanceMetres,
-  Duration duration,
-});
-
-/// The starts and distances already here, for an archive of thousands of
-/// rows: [contains] looks only at the runs that start near the candidate.
+/// The starts, distances and durations already here, for an archive of
+/// thousands of rows: [contains] looks only at the runs that start near the candidate.
 ///
 /// Unlike [isCrossSourceDuplicate] it does not ask where a run came from. One
 /// archive can hold the same run twice, uploaded by a watch and by a phone.
 ///
-/// A run from another provider is the same run when its start and distance
-/// agree. A run from the same provider ([sameSource], [addFromSameSource])
-/// must also be under way at the same moment, the rule [isAggregatorCopy]
-/// uses and for its reason: one account writes each repeat of a track
-/// session as its own activity, two 400 m repeats start within the window
-/// and measure the same, and nobody is on two runs at once.
+/// The same run has about the same start and distance and was under way at the
+/// same moment: each repeat of a track session is its own activity, two 400 m
+/// repeats start within the window and measure the same, and nobody is on two
+/// runs at once. The two lists differ only when the run that started first has
+/// no duration. From another provider ([isStoredCopy]) the start and distance
+/// then decide; from the same one ([sameSource], [addFromSameSource]) it is
+/// under way with nothing that starts after it.
 class KnownEfforts {
   KnownEfforts(
-    Iterable<({DateTime startedAt, double distanceMetres})> runs, {
+    Iterable<TimedEffort> runs, {
     Iterable<TimedEffort> sameSource = const [],
   }) {
     runs.forEach(add);
     sameSource.forEach(addFromSameSource);
   }
 
-  final _byWindow =
-      <int, List<({DateTime startedAt, double distanceMetres})>>{};
+  final _byWindow = <int, List<TimedEffort>>{};
   final _sameSourceByWindow = <int, List<TimedEffort>>{};
 
   static int _windowOf(DateTime at) =>
       at.millisecondsSinceEpoch ~/ kCrossSourceTimeWindow.inMilliseconds;
 
-  void add(({DateTime startedAt, double distanceMetres}) run) =>
+  void add(TimedEffort run) =>
       (_byWindow[_windowOf(run.startedAt)] ??= []).add(run);
 
   void addFromSameSource(TimedEffort run) =>
       (_sameSourceByWindow[_windowOf(run.startedAt)] ??= []).add(run);
 
-  /// [duration] is how long the candidate lasted, compared only with runs
-  /// from its own provider. Without it a candidate is under way with nothing
-  /// that starts after it.
+  /// [duration] is how long the candidate lasted, zero when it does not say.
   bool contains(DateTime startedAt, double distanceMetres,
       {Duration duration = Duration.zero}) {
+    final candidate = (
+      startedAt: startedAt,
+      distanceMetres: distanceMetres,
+      duration: duration,
+    );
     final at = _windowOf(startedAt);
     for (var w = at - 1; w <= at + 1; w++) {
-      for (final r in _byWindow[w] ?? const []) {
-        if (isSameEffort(
-            startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
-          return true;
-        }
+      for (final r in _byWindow[w] ?? const <TimedEffort>[]) {
+        if (isStoredCopy(candidate, r)) return true;
       }
       for (final r in _sameSourceByWindow[w] ?? const <TimedEffort>[]) {
         if (_overlap(startedAt, duration, r.startedAt, r.duration) &&

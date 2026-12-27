@@ -12,7 +12,6 @@ import 'exif_strip.dart';
 import 'health_consent_gate.dart';
 import 'import_failures.dart';
 import 'import_queue_drain.dart';
-import 'cross_source_dedup.dart' show TimedEffort;
 import 'import_refusal.dart';
 import 'local_run_store.dart';
 import 'run_notice_log.dart';
@@ -455,13 +454,15 @@ class StravaImportService extends ChangeNotifier {
   }
 
   Future<void> _read(ApiClient? api) async {
-    final here = <RunEffort>[
+    final here = <TimedEffort>[
       for (final s in _store.summaries)
         if (s.source != RunSource.strava)
-          (startedAt: s.startedAt, distanceMetres: s.distanceMetres),
+          (
+            startedAt: s.startedAt,
+            distanceMetres: s.distanceMetres,
+            duration: s.duration,
+          ),
     ];
-    // A Strava run already here is the same run as a row only when the two
-    // were under way together, which needs its duration; the store has it.
     final fromStrava = <TimedEffort>[
       for (final s in _store.summaries)
         if (s.source == RunSource.strava)
@@ -481,10 +482,13 @@ class StravaImportService extends ChangeNotifier {
       try {
         for (final r in await api!.fetchOwnedRunIdentities()) {
           if (r.externalId case final id?) knownIds.add(id);
-          // Already compared above, with the duration the server row was
-          // not read with.
+          // Already compared above, by the rule for its own source.
           if (heldHere.contains(r.id)) continue;
-          here.add((startedAt: r.startedAt, distanceMetres: r.distanceMetres));
+          here.add((
+            startedAt: r.startedAt,
+            distanceMetres: r.distanceMetres,
+            duration: r.duration,
+          ));
         }
       } catch (e) {
         debugPrint('Strava import: server runs not read: $e');

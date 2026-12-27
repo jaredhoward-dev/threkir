@@ -189,8 +189,8 @@ func TestStravaEvent_SkipsCrossProviderDuplicate(t *testing.T) {
 		},
 	}
 	// An existing run (any source) starting 90s earlier, ~same distance.
-	be.nearIdentities = []RunIdentity{
-		{StartedAtMs: ms("2026-05-11T09:58:30Z"), DistanceM: 10100},
+	be.nearIdentities = []TimedEffort{
+		{RunIdentity: RunIdentity{StartedAtMs: ms("2026-05-11T09:58:30Z"), DistanceM: 10100}, DurationS: 3000},
 	}
 	be.jobs = []*Job{{
 		ID: 1, Kind: "strava_event",
@@ -216,11 +216,11 @@ func TestStravaEvent_SkipsCrossProviderDuplicate(t *testing.T) {
 // here, whatever it failed with: the event waits, saves nothing and reads
 // again. The second attempt finds the copy, or saves the run once.
 func TestStravaEvent_AFailedNearDuplicateReadWaitsInsteadOfSaving(t *testing.T) {
-	held := []RunIdentity{{StartedAtMs: ms("2026-05-11T09:58:30Z"), DistanceM: 10100}}
+	held := []TimedEffort{{RunIdentity: RunIdentity{StartedAtMs: ms("2026-05-11T09:58:30Z"), DistanceM: 10100}, DurationS: 3000}}
 	for _, tc := range []struct {
 		name    string
 		err     error
-		near    []RunIdentity
+		near    []TimedEffort
 		inserts int
 	}{
 		{"an outage, then the copy is found", &HTTPError{StatusCode: 503}, held, 0},
@@ -278,8 +278,8 @@ func TestStravaEvent_IngestsWhenNearRunIsDifferentDistance(t *testing.T) {
 		},
 	}
 	// A nearby-start run but 40% shorter — a warm-up, not the same effort.
-	be.nearIdentities = []RunIdentity{
-		{StartedAtMs: ms("2026-05-11T09:59:00Z"), DistanceM: 6000},
+	be.nearIdentities = []TimedEffort{
+		{RunIdentity: RunIdentity{StartedAtMs: ms("2026-05-11T09:59:00Z"), DistanceM: 6000}, DurationS: 3000},
 	}
 	be.jobs = []*Job{{
 		ID: 1, Kind: "strava_event",

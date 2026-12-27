@@ -31,9 +31,6 @@ typedef _ActivityFile = ({
   String? exportedRunId,
 });
 
-/// Start and distance of a run already here, for the duplicate check.
-typedef RunEffort = ({DateTime startedAt, double distanceMetres});
-
 /// What an added run brings from the archive besides itself: its Strava gear
 /// name and its photos, attached once the run is on the server.
 class StravaRunExtras {
@@ -206,7 +203,7 @@ class StravaArchive {
     int startRow = 0,
     Set<String> knownIds = const {},
     Set<String> withoutMap = const {},
-    List<RunEffort> efforts = const [],
+    List<TimedEffort> efforts = const [],
     List<TimedEffort> stravaEfforts = const [],
   }) async {
     final port = ReceivePort();
@@ -278,7 +275,7 @@ typedef _ArchiveRequest = ({
   int startRow,
   Set<String> knownIds,
   Set<String> withoutMap,
-  List<RunEffort> efforts,
+  List<TimedEffort> efforts,
   List<TimedEffort> stravaEfforts,
 });
 
@@ -315,7 +312,7 @@ class StravaArchiveReader {
     int startRow = 0,
     Set<String> knownIds = const {},
     Set<String> withoutMap = const {},
-    List<RunEffort> efforts = const [],
+    List<TimedEffort> efforts = const [],
     List<TimedEffort> stravaEfforts = const [],
   })  : _userId = userId,
         _known = {...knownIds},

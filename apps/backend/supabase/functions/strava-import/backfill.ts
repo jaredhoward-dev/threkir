@@ -5,14 +5,13 @@ import { secondsUntil, stravaLimitResetsAt } from '../_shared/strava_rate_limit.
 import {
 	assertServiceWriteForCaller,
 	type ServiceRunWriter,
-	type RunIdentity,
 	type StravaActivity,
-	type StravaEffort,
+	type TimedEffort,
 	fetchAndStoreStravaTrack,
 	ActivityNotKept,
 	ingestActivity,
-	isCrossProviderDuplicate,
 	isOtherStravaUpload,
+	isStoredCopy,
 	isStravaRunFamily,
 	RUN_DEDUPE_ORDER,
 	recordStravaAudienceAtSync,
@@ -205,19 +204,21 @@ export async function backfill(
 	// unfinished instead (decisions § 3179).
 	if (!walk.complete) console.error('strava backfill: the history read failed; nothing imported');
 	const seen = new Map<string, ExistingRun>();
-	const fromElsewhere: RunIdentity[] = [];
+	const fromElsewhere: TimedEffort[] = [];
 	// Grows with every run this sync adds, so the second upload of a run is
 	// compared with the first even when both arrive in one sync.
-	const fromStrava: StravaEffort[] = [];
+	const fromStrava: TimedEffort[] = [];
 	for (const r of walk.rows) {
 		const sid = r.strava_id ??
 			(r.external_id?.startsWith('strava:') ? r.external_id.slice('strava:'.length) : null);
 		if (sid) seen.set(String(sid), r);
 		const ms = Date.parse(r.started_at ?? '');
 		if (!Number.isFinite(ms)) continue;
-		const identity = { startedAtMs: ms, distanceM: Number(r.distance_m ?? 0) };
-		if (r.source === 'strava') fromStrava.push({ ...identity, durationS: Number(r.duration_s ?? 0) });
-		else fromElsewhere.push(identity);
+		(r.source === 'strava' ? fromStrava : fromElsewhere).push({
+			startedAtMs: ms,
+			distanceM: Number(r.distance_m ?? 0),
+			durationS: Number(r.duration_s ?? 0),
+		});
 	}
 
 	// Resume where the last walk stopped. A stored cursor is honoured only when
@@ -341,14 +342,14 @@ export async function backfill(
 				continue;
 			}
 			const startMs = Date.parse(act.start_date);
-			const effort: StravaEffort = {
+			const effort: TimedEffort = {
 				startedAtMs: startMs,
 				distanceM: Math.round(act.distance),
 				durationS: storedStravaDurationS(act) || 0,
 			};
 			if (
 				Number.isFinite(startMs) &&
-				(isCrossProviderDuplicate(effort, fromElsewhere) || isOtherStravaUpload(effort, fromStrava))
+				(isStoredCopy(effort, fromElsewhere) || isOtherStravaUpload(effort, fromStrava))
 			) {
 				// Already here under another source, or under another Strava id.
 				skipped++;

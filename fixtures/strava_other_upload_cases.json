@@ -1,5 +1,5 @@
 {
-	"_comment": "Whether a run is one already held. `cases`: a Strava activity against runs held from Strava, uploaded a second time (a watch and a phone): the same start and distance, and under way at the same moment (decisions § 3315). `cross_provider_cases`: a run against runs from another source, where the start and distance decide alone. In both, a run with no distance is never a copy: nothing but the start could say so (decisions § 3433). Replayed by the linked account's sync (`isOtherStravaUpload` and `isCrossProviderDuplicate` in `_shared/strava.ts`), the worker (`cross_provider.go`), web (`isOtherUpload`, and `isCrossProviderDuplicate` in `garmin_dedupe.ts`) and the phone (`KnownEfforts`, `isSameEffort`). `start_s` is seconds from any fixed instant; `duration_s` is the duration the run is stored with, 0 when it has none.",
+	"_comment": "Whether a run is one already held. `cases`: a Strava activity against runs held from Strava, uploaded a second time (a watch and a phone): the same start and distance, and under way at the same moment (decisions § 3315). `stored_copy_cases`: a run against runs from another source, which must also have been under way at the same moment, except that a run stored with no duration does not say when it ended and is judged by start and distance (decisions § 3448, § 3463). `cross_provider_cases`: the start and distance alone, the part the other two share. In all three, a run with no distance is never a copy: nothing but the start could say so (decisions § 3433). Replayed by the linked account's sync (`isOtherStravaUpload`, `isStoredCopy` and `isCrossProviderDuplicate` in `_shared/strava.ts`), the worker (`cross_provider.go`), web (`isOtherUpload`, and the other two in `garmin_dedupe.ts`) and the phone (`KnownEfforts`, and `isStoredCopy` and `isSameEffort` in `core_models`). `start_s` is seconds from any fixed instant; `duration_s` is the duration the run is stored with, 0 when it has none.",
 	"cases": [
 		{
 			"name": "a watch and a phone uploaded one run",
@@ -197,6 +197,146 @@
 			"candidate": {"start_s": 0, "distance_m": 5000},
 			"held": [],
 			"same_run": false
+		}
+	],
+	"stored_copy_cases": [
+		{
+			"name": "the second of two 60 s laps, 90 s after the first began",
+			"candidate": {"start_s": 90, "distance_m": 300, "duration_s": 60},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": false
+		},
+		{
+			"name": "the first of two 60 s laps, the second already held",
+			"candidate": {"start_s": -90, "distance_m": 300, "duration_s": 60},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": false
+		},
+		{
+			"name": "one run from a watch and a phone",
+			"candidate": {"start_s": 20, "distance_m": 5040, "duration_s": 1790},
+			"held": [{"start_s": 0, "distance_m": 5000, "duration_s": 1800}],
+			"stored_copy": true
+		},
+		{
+			"name": "one 60 s lap from a watch and a phone",
+			"candidate": {"start_s": 5, "distance_m": 303, "duration_s": 58},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": true
+		},
+		{
+			"name": "a lap that starts the second the one before it ends",
+			"candidate": {"start_s": 60, "distance_m": 300, "duration_s": 60},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": false
+		},
+		{
+			"name": "a lap that starts one second before the held one ends",
+			"candidate": {"start_s": 59, "distance_m": 300, "duration_s": 60},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": true
+		},
+		{
+			"name": "the candidate began first and ended one second after the held one began",
+			"candidate": {"start_s": -59, "distance_m": 300, "duration_s": 60},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": true
+		},
+		{
+			"name": "the held run began first and does not say how long it lasted",
+			"candidate": {"start_s": 90, "distance_m": 300, "duration_s": 60},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 0}],
+			"stored_copy": true
+		},
+		{
+			"name": "the candidate began first and does not say how long it lasted",
+			"candidate": {"start_s": -90, "distance_m": 300, "duration_s": 0},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": true
+		},
+		{
+			"name": "the later run does not say how long it lasted, the first had ended",
+			"candidate": {"start_s": 90, "distance_m": 300, "duration_s": 0},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": false
+		},
+		{
+			"name": "the later run does not say how long it lasted, the first was still going",
+			"candidate": {"start_s": 30, "distance_m": 300, "duration_s": 0},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": true
+		},
+		{
+			"name": "neither says how long it lasted, the starts exactly 180 s apart",
+			"candidate": {"start_s": 180, "distance_m": 300, "duration_s": 0},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 0}],
+			"stored_copy": true
+		},
+		{
+			"name": "neither says how long it lasted, the starts 181 s apart",
+			"candidate": {"start_s": 181, "distance_m": 300, "duration_s": 0},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 0}],
+			"stored_copy": false
+		},
+		{
+			"name": "neither says how long it lasted, the distances exactly 5 % apart",
+			"candidate": {"start_s": 90, "distance_m": 9500, "duration_s": 0},
+			"held": [{"start_s": 0, "distance_m": 10000, "duration_s": 0}],
+			"stored_copy": true
+		},
+		{
+			"name": "neither says how long it lasted, the distances more than 5 % apart",
+			"candidate": {"start_s": 90, "distance_m": 9499, "duration_s": 0},
+			"held": [{"start_s": 0, "distance_m": 10000, "duration_s": 0}],
+			"stored_copy": false
+		},
+		{
+			"name": "the starts 180 s apart, the first lasted 181 s",
+			"candidate": {"start_s": 180, "distance_m": 900, "duration_s": 181},
+			"held": [{"start_s": 0, "distance_m": 900, "duration_s": 181}],
+			"stored_copy": true
+		},
+		{
+			"name": "the starts 180 s apart, the first lasted 180 s",
+			"candidate": {"start_s": 180, "distance_m": 900, "duration_s": 180},
+			"held": [{"start_s": 0, "distance_m": 900, "duration_s": 180}],
+			"stored_copy": false
+		},
+		{
+			"name": "the starts 181 s apart, both still going",
+			"candidate": {"start_s": 181, "distance_m": 5000, "duration_s": 1800},
+			"held": [{"start_s": 0, "distance_m": 5000, "duration_s": 1800}],
+			"stored_copy": false
+		},
+		{
+			"name": "a run paused for an hour, held with its moving time, the copy with its elapsed time",
+			"candidate": {"start_s": 15, "distance_m": 5000, "duration_s": 5400},
+			"held": [{"start_s": 0, "distance_m": 5000, "duration_s": 1800}],
+			"stored_copy": true
+		},
+		{
+			"name": "a run with 100 s of moving time, its copy started 120 s in: kept, the time stored says it had ended",
+			"candidate": {"start_s": 120, "distance_m": 300, "duration_s": 100},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 100}],
+			"stored_copy": false
+		},
+		{
+			"name": "the second of two held laps is the copy",
+			"candidate": {"start_s": 92, "distance_m": 300, "duration_s": 60},
+			"held": [{"start_s": 0, "distance_m": 300, "duration_s": 60}, {"start_s": 90, "distance_m": 300, "duration_s": 60}],
+			"stored_copy": true
+		},
+		{
+			"name": "under way together, the held run with no distance",
+			"candidate": {"start_s": 10, "distance_m": 5000, "duration_s": 1800},
+			"held": [{"start_s": 0, "distance_m": 0, "duration_s": 1800}],
+			"stored_copy": false
+		},
+		{
+			"name": "nothing held",
+			"candidate": {"start_s": 0, "distance_m": 5000, "duration_s": 1800},
+			"held": [],
+			"stored_copy": false
 		}
 	]
 }

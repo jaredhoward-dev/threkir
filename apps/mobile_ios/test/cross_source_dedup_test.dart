@@ -2,6 +2,9 @@
 // distance dedup at import time so a Garmin run that syncs into
 // both Strava AND Health Connect doesn't land as two rows.
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/cross_source_dedup.dart';
@@ -428,16 +431,35 @@ void main() {
           isFalse);
     });
 
-    test('a run from another provider needs only the same start and distance',
-        () {
-      final known = KnownEfforts([
-        (startedAt: seven, distanceMetres: 400.0),
-      ]);
+    test('a run from another provider with no duration is told by its start '
+        'and distance', () {
+      final known = KnownEfforts([rep(0, seconds: 0)]);
       expect(
           known.contains(rep(150).startedAt, 400,
               duration: const Duration(seconds: 90)),
           isTrue);
       expect(known.contains(rep(150).startedAt, 800), isFalse);
+    });
+
+    test('against another provider, answers the case table every copy of the '
+        'rule replays', () {
+      final cases = (jsonDecode(
+              File('../../fixtures/strava_other_upload_cases.json')
+                  .readAsStringSync())
+          as Map<String, dynamic>)['stored_copy_cases'] as List;
+      expect(cases.length, greaterThanOrEqualTo(23));
+      TimedEffort effort(dynamic r) => rep(r['start_s'] as int,
+          seconds: r['duration_s'] as int,
+          metres: (r['distance_m'] as num).toDouble());
+      for (final c in cases) {
+        final candidate = effort(c['candidate']);
+        expect(
+            KnownEfforts((c['held'] as List).map(effort)).contains(
+                candidate.startedAt, candidate.distanceMetres,
+                duration: candidate.duration),
+            c['stored_copy'],
+            reason: c['name'] as String);
+      }
     });
 
     test('a run added from the same provider is found across the window '
