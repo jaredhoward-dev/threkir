@@ -3374,14 +3374,15 @@ $neutralised$;`,
   [
     'mcp_gym_workouts',
     {
-      why: 'drops `g.user_id = auth.uid()` and `private.mcp_session_live()`; keeps the window, the two left-out kinds of workout, the limit and the row shape, with the text and set columns answered empty',
+      why: 'drops `g.user_id = auth.uid()`, `private.mcp_session_live()` and the connected page\'s `gym` check; keeps the window, the two left-out kinds of workout, the limit and the row shape, with the text and set columns answered empty',
       sql: `create or replace function public.mcp_gym_workouts(p_from timestamptz, p_to timestamptz, p_limit integer default 20)
  returns table(id uuid, started_at timestamptz, title text, title_withheld boolean, notes text, notes_withheld boolean,
-               duration_s integer, set_count integer, volume_kg double precision, from_routine_id uuid, sets jsonb)
+               duration_s integer, set_count integer, volume_kg double precision, from_routine_id uuid,
+               logged_by_connected_app boolean, sets jsonb)
  language sql stable security definer set search_path to 'public'
 as $neutralised$
   select g.id, g.started_at, null::text, false, null::text, false,
-         g.duration_s::integer, g.set_count::integer, g.volume_kg::double precision, null::uuid, '[]'::jsonb
+         g.duration_s::integer, g.set_count::integer, g.volume_kg::double precision, null::uuid, false, '[]'::jsonb
     from public.gym_workouts g
    where g.started_at >= p_from
      and g.started_at < p_to
@@ -3423,6 +3424,71 @@ $neutralised$;`,
  insert into public.gym_routines (id, author_id, title)
    values ('00000000-0000-0000-0000-00000000c107', '00000000-0000-0000-0000-00000000c106', 'guard witness');`,
         probe: `select count(*) from public.mcp_gym_routines();`,
+      },
+    },
+  ],
+  [
+    'my_returned_payment',
+    {
+      why: 'drops `o.buyer_user_id = auth.uid()`; keeps the event, the date and every rule on which payment is going back, with "still has a live order" asked of the same buyer rather than of everyone',
+      sql: `create or replace function public.my_returned_payment(p_event_id uuid, p_instance_start timestamptz)
+ returns table(reason text, amount_cents integer, currency text)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  with orders as (
+    select o.*,
+           o.status in ('paid', 'partially_refunded')
+             and o.refund_owed_at is null and o.refund_initiated_at is null as live
+      from public.event_orders o
+     where o.event_id = p_event_id
+       and o.instance_start = p_instance_start
+       and ${mine('o')}
+  ),
+  returned as (
+    select m.buyer_user_id, coalesce(m.unseated_reason, 'called_off') as reason,
+           m.amount_cents, m.currency, m.refund_owed_at as at
+      from orders m
+     where m.refund_owed_at is not null
+       and m.status in ('paid', 'partially_refunded', 'refunded')
+       and (m.unseated_reason is not null
+            or exists (
+              select 1 from public.event_exceptions x
+               where x.event_id = m.event_id
+                 and x.instance_start = m.instance_start
+                 and m.refund_owed_at >= x.cancelled_at - interval '1 minute'))
+    union all
+    select m.buyer_user_id, 'already_paid', u.amount_cents, u.currency, u.created_at
+      from public.unmatched_payments u
+      join orders m on m.id = u.record_id
+     where u.reason = 'second_payment'
+       and u.state in ('refund_due', 'refunded')
+       and u.amount_cents is not null and u.currency is not null
+  )
+  select r.reason, r.amount_cents, r.currency
+    from returned r
+   where r.reason = 'already_paid'
+      or not exists (select 1 from orders m where m.live and m.buyer_user_id = r.buyer_user_id)
+   order by r.at desc
+   limit 1;
+$neutralised$;`,
+      subject: "event_orders o — another buyer's payment that is going back",
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+                 values ('00000000-0000-0000-0000-00000000e711', 'authenticated', 'authenticated',
+                         'pgtap-guard-returned-buyer@witness.local', '', now(), now());
+                insert into clubs (id, owner_id, name, slug, is_public)
+                 values ('00000000-0000-0000-0000-00000000e712', '00000000-0000-0000-0000-00000000e711',
+                         'guard witness returns', 'pgtap-guard-witness-returns', true);
+                insert into events (id, club_id, title, starts_at, author_id, category)
+                 values ('00000000-0000-0000-0000-00000000e713', '00000000-0000-0000-0000-00000000e712',
+                         'guard witness returned class', now(), '00000000-0000-0000-0000-00000000e711', 'class');
+                insert into event_orders (event_id, instance_start, buyer_user_id, host_user_id,
+                                          amount_cents, platform_fee_cents, status, paid_at,
+                                          refund_owed_at, unseated_reason)
+                 values ('00000000-0000-0000-0000-00000000e713', now(),
+                         '00000000-0000-0000-0000-00000000e711', '00000000-0000-0000-0000-00000000e711',
+                         1000, 50, 'paid', now(), now(), 'full');`,
+        probe: `select count(*) from my_returned_payment('00000000-0000-0000-0000-00000000e713', now());`,
       },
     },
   ],
