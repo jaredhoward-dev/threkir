@@ -594,9 +594,8 @@ export async function parseFitActivity(
 	});
 
 	const data = await parser.parseAsync(buf);
-	const exportedRunId = asRunId(
-		(data as { file_creator?: Record<string, unknown> }).file_creator?.[FIT_RUN_ID_FIELD],
-	);
+	const creator = data.file_creator as unknown as Record<string, unknown> | undefined;
+	const exportedRunId = asRunId(creator?.[FIT_RUN_ID_FIELD]);
 
 	const records = data.records ?? [];
 
