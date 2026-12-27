@@ -4,11 +4,13 @@
 -- alert fails its own run, that settling an entry removes only that problem;
 -- that the buyer is told once and can read why; and what an erasure leaves: a
 -- host goes and the buyers keep order and seat, a club owner goes and every
--- buyer still owed money is on the list, a buyer goes and nothing is refunded.
+-- buyer still owed money is on the list, a buyer goes and a seat they had is not
+-- refunded. A refund already made leaves something for its failure to reopen, and
+-- what a person settled is neither refunded nor listed again.
 
 begin;
 
-select plan(37);
+select plan(53);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab47a000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -60,6 +62,7 @@ select is(pg_temp.problem(pg_temp.ord(1)), 'paid_without_seat', 'a paid order wi
 insert into event_attendees (event_id, user_id, status, instance_start, order_id)
 values (pg_temp.ev(1), pg_temp.person(3), 'going', '2031-03-01 10:00+00', pg_temp.ord(1));
 select is(pg_temp.problem(pg_temp.ord(1)), null, 'its seat settles it');
+update event_orders set seated_at = now() where id = pg_temp.ord(1);
 update event_orders set seated_at = now() where id = pg_temp.ord(6);
 select is(pg_temp.problem(pg_temp.ord(6)), null, 'a buyer who had the seat and left is not a problem');
 select is(pg_temp.problem(pg_temp.ord(3)), null, 'nor is an order Stripe may still be retrying');
@@ -159,6 +162,7 @@ insert into event_orders (id, event_id, instance_start, buyer_user_id, host_user
   (pg_temp.ord(20), pg_temp.ev(2), '2020-03-01 10:00+00', pg_temp.person(5), pg_temp.person(7), 2000, 'usd', 'paid', 'pi_mt_20', now()),
   (pg_temp.ord(21), pg_temp.ev(2), '2031-03-02 10:00+00', pg_temp.person(5), pg_temp.person(7), 2000, 'usd', 'paid', 'pi_mt_21', now()),
   (pg_temp.ord(22), pg_temp.ev(2), '2031-03-02 10:00+00', pg_temp.person(6), pg_temp.person(7), 2000, 'usd', 'refund_failed', 'pi_mt_22', now());
+update event_orders set seated_at = now() where id = pg_temp.ord(20);
 select lives_ok(format('delete from auth.users where id = %L', pg_temp.person(7)), 'a club owner with paid events can be erased');
 select results_eq(
   $$ select stripe_payment_intent_id, state from unmatched_payments
@@ -167,6 +171,95 @@ select results_eq(
   'a date to come is refunded, a refund the bank returned stays listed, a class already held is neither');
 select is(pg_temp.notices(5), 1, 'the buyer whose date went with the club is told');
 select is(pg_temp.notices(6), 0, 'one still waiting on a returned refund is not told it is back');
+
+-- ── What a deleted order leaves, and what was settled ───────────────────────
+
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+select pg_temp.person(n), 'authenticated', 'authenticated', 'm' || n || '@moneytell.local', '', now(), now()
+  from generate_series(30, 39) n;
+insert into event_orders (id, event_id, instance_start, buyer_user_id, amount_cents, currency,
+                          status, stripe_payment_intent_id, paid_at, created_at, refunded_at, refund_owed_at)
+select pg_temp.ord(v.n), pg_temp.ev(1), '2031-04-05 10:00+00', pg_temp.person(v.n), 2000, 'usd', v.status, 'pi_mt_' || v.n,
+       now() - interval '200 days', now() - interval '200 days', now() - v.refunded::interval, now() - v.owed::interval
+  from (values
+    (30, 'refunded', '5 days', '6 days'),
+    (31, 'refunded', '190 days', '191 days'),
+    (32, 'refund_failed', '5 days', '6 days'),
+    (33, 'paid', null, '4 days'),
+    (34, 'paid', null, null),
+    (35, 'paid', null, null),
+    (36, 'paid', null, null)) as v(n, status, refunded, owed);
+insert into payment_refunds (stripe_refund_id, event_order_id, amount_cents, status)
+values ('re_mt_35', pg_temp.ord(35), 2000, 'failed');
+
+select ok(pg_temp.ord(33) in (select id from event_orders_owed_refund(100)), 'a stuck refund is still tried');
+select settle_payment_problem(pg_temp.ord(33), 'refund_stuck', 'bank transfer');
+select settle_payment_problem(pg_temp.ord(32), 'refund_returned', 'bank transfer');
+select settle_payment_problem(pg_temp.ord(36), 'paid_without_seat', 'seated by hand');
+select ok(pg_temp.ord(33) not in (select id from event_orders_owed_refund(100)), 'until a person says it is paid');
+
+delete from auth.users where id in (select pg_temp.person(n) from generate_series(30, 36) n);
+select results_eq(
+  $$ select stripe_payment_intent_id, state, id = record_id from unmatched_payments
+      where stripe_payment_intent_id like 'pi_mt_3_' order by 1 $$,
+  $$ values ('pi_mt_30'::text, 'refunded'::text, true), ('pi_mt_32', 'refund_failed', true),
+            ('pi_mt_33', 'refund_due', true), ('pi_mt_34', 'refund_due', true), ('pi_mt_35', 'refund_failed', true) $$,
+  'a refund made is remembered for 180 days, a payment never seated goes back, a refund known to have failed says so');
+select is(pg_temp.problem(pg_temp.ord(32)), null, 'a returned refund settled before the erasure stays settled');
+update unmatched_payments set created_at = now() - interval '4 days' where id = pg_temp.ord(33);
+select is(pg_temp.problem(pg_temp.ord(33)), null, 'so does a stuck one');
+select results_eq(
+  $$ select stripe_payment_intent_id from unmatched_refunds_due(100) where stripe_payment_intent_id like 'pi_mt_3_' $$,
+  $$ values ('pi_mt_34'::text) $$, 'and the sweep never pays it a second time');
+select is(pg_temp.problem(pg_temp.ord(35)), 'refund_returned', 'the failed one is a person''s');
+
+update unmatched_payments set state = 'refund_failed', state_changed_at = now() where id = pg_temp.ord(30);
+select is(pg_temp.problem(pg_temp.ord(30)), 'refund_returned', 'a refund that bounces after the erasure is listed');
+update unmatched_payments set state_changed_at = now() + interval '1 minute' where id = pg_temp.ord(32);
+select is(pg_temp.problem(pg_temp.ord(32)), 'refund_returned', 'a second bounce is not covered by what was settled before it');
+
+insert into unmatched_payments (stripe_payment_intent_id, reason, state, state_changed_at) values
+  ('pi_mt_70', 'unknown_order', 'refunded', now() - interval '181 days'),
+  ('pi_mt_71', 'unknown_order', 'refunded', now() - interval '179 days'),
+  ('pi_mt_72', 'unknown_order', 'refund_failed', now() - interval '181 days');
+select is(purge_refunded_unmatched_payments(), 1, 'the purge takes a refund older than that');
+select results_eq(
+  $$ select stripe_payment_intent_id from unmatched_payments where stripe_payment_intent_id like 'pi_mt_7_' order by 1 $$,
+  $$ values ('pi_mt_71'::text), ('pi_mt_72') $$, 'and nothing newer or still owed');
+
+insert into instructor_payout_accounts (user_id, stripe_connect_account_id, charges_enabled, payouts_enabled, details_submitted)
+values (pg_temp.person(37), 'acct_moneytell_37', true, true, true);
+insert into runs (id, user_id, started_at, duration_s, distance_m, source)
+values (pg_temp.ord(60), pg_temp.person(37), now(), 600, 2000, 'app');
+insert into fundraisers (id, owner_user_id, run_id, charity_name, title, goal_cents)
+values (pg_temp.ord(60), pg_temp.person(37), pg_temp.ord(60), 'C', 'T', 100000);
+insert into donations (id, fundraiser_id, owner_user_id, amount_cents, status, stripe_payment_intent_id, paid_at, refunded_at, refunded_cents)
+select pg_temp.ord(v.n), pg_temp.ord(60), pg_temp.person(37), 5000, v.status, 'pi_mt_' || v.n, now(),
+       case when v.status <> 'paid' then now() end, case when v.status <> 'paid' then 5000 else 0 end
+  from (values (61, 'refunded'), (62, 'refund_failed'), (63, 'paid')) as v(n, status);
+delete from auth.users where id = pg_temp.person(37);
+select results_eq(
+  $$ select stripe_payment_intent_id, state from unmatched_payments where stripe_payment_intent_id like 'pi_mt_6_' order by 1 $$,
+  $$ values ('pi_mt_61'::text, 'refunded'::text), ('pi_mt_62', 'refund_failed') $$,
+  'donations leave the same, and one the charity keeps leaves nothing');
+
+-- The date was called off and the buyer told, then the event went.
+insert into events (id, club_id, author_id, title, starts_at, timezone)
+values (pg_temp.ev(3), 'ab47c000-0000-0000-0000-000000000001', pg_temp.person(1), 'Three', '2031-05-03 10:00+00', 'UTC');
+insert into event_orders (id, event_id, instance_start, buyer_user_id, amount_cents, currency, status,
+                          stripe_payment_intent_id, paid_at, seated_at, refund_owed_at) values
+  (pg_temp.ord(38), pg_temp.ev(3), '2031-05-03 10:00+00', pg_temp.person(38), 2000, 'usd', 'paid', 'pi_mt_38', now(), now(), now()),
+  (pg_temp.ord(39), pg_temp.ev(3), '2031-05-03 10:00+00', pg_temp.person(39), 2000, 'usd', 'paid', 'pi_mt_39', now(), now(), null);
+delete from events where id = pg_temp.ev(3);
+select is(
+  (select count(*)::int from unmatched_payments where stripe_payment_intent_id in ('pi_mt_38', 'pi_mt_39') and state = 'refund_due'), 2,
+  'both get the money back');
+select is(pg_temp.notices(38), 0, 'one told before is not told again');
+select is(pg_temp.notices(39), 1, 'one who was not is');
+
+select is(
+  (select convalidated::text || ' ' || confdeltype::text from pg_constraint where conname = 'event_orders_host_user_id_fkey'), 'true n',
+  'the host''s foreign key is validated, and sets NULL');
 
 select * from finish();
 rollback;

@@ -335,6 +335,7 @@ insert into server_only (fn, keeps_service_role) values
   ('privacy_distance_m', false),
   ('privacy_in_any_zone', false),
   ('prune_sign_in_devices', true),
+  ('purge_refunded_unmatched_payments', true),
   ('purge_stale_mcp_tool_calls', true),
   ('purge_stale_plan_change_drafts', true),
   ('purge_stale_training_plan_drafts', true),
