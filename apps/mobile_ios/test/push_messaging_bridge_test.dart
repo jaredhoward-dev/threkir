@@ -140,6 +140,13 @@ void main() {
     final opened = <String?>[];
 
     setUp(() async {
+      // Unanswered, the channel's reply comes from the engine in its own time,
+      // which on a busy machine is after pumpEventQueue has given up.
+      const shade = MethodChannel('run_app/delivered_notifications');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(shade, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(shade, null));
       messaging = _FakeMessaging()..offline = true;
       api = _FakeApi();
       reconnects = StreamController<void>.broadcast();
