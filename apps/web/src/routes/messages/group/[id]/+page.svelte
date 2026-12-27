@@ -7,7 +7,7 @@
 	// A group the viewer is not in, one that does not exist and one they left
 	// without writing anything all read the same: not available.
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { activeFormatLocale } from '#lib/format/time.ts';
@@ -134,7 +134,8 @@
 	$effect(() => {
 		const id = groupId;
 		if (!id || !auth.user) return;
-		void open(id);
+		// It reads the open edit: tracked, opening one loaded the group again and closed it.
+		untrack(() => void open(id));
 	});
 
 	function senderName(id: string): string {

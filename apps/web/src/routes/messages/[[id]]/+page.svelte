@@ -6,7 +6,7 @@
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { dmUnreadStore } from '#lib/stores/dm_unread.svelte.ts';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -182,7 +182,8 @@
 		// above the composer made it read as an error in the new conversation.
 		sendError = null;
 		actionError = null;
-		cancelEdit();
+		// It reads the open edit: tracked, opening one reset the thread and closed it.
+		untrack(cancelEdit);
 		leavingUnread = null;
 		unreadClearTried.clear();
 		markedThrough = null;
