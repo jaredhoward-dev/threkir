@@ -26,13 +26,13 @@ import {
 	withDeviceDistances,
 	type EmbeddedBestColumn,
 } from './garmin-fit';
-import type { AlreadyHere } from '../core/imported_run_save';
+import { closestRun, type AlreadyHere } from '../core/imported_run_save';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
 import { recordMapNotStored } from './import_maps';
 import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
-import { isImportDuplicate, type RunIdentity } from './garmin_dedupe';
+import { isStoredCopy } from './garmin_dedupe';
 import { isOtherUpload, storedDurationS, type StravaEffort } from './strava_other_upload';
 import { gunzipBlob } from '../util/gunzip';
 import { resolveStravaTrackMember } from './strava_track_member';
@@ -228,16 +228,16 @@ export async function importStravaZip(
 	const archive: Archive = { zip, root };
 
 	const byStravaId = new Map<string, ExistingRun>();
-	const fromElsewhere: RunIdentity[] = [];
+	const fromElsewhere: ExistingRun[] = [];
 	const fromStrava: StravaEffort[] = [];
 	for (const run of await store.existingRuns()) {
 		if (run.stravaId !== null) byStravaId.set(run.stravaId, run);
 		const startedAtMs = Date.parse(run.started_at);
 		// A run stored with no distance matches nothing but another one.
 		if (!Number.isFinite(startedAtMs) || (run.distance_m ?? 0) <= 0) continue;
-		const identity = { startedAtMs, distanceM: run.distance_m as number };
-		if (run.source === 'strava') fromStrava.push({ ...identity, durationS: run.duration_s ?? 0 });
-		else fromElsewhere.push(identity);
+		if (run.source === 'strava') {
+			fromStrava.push({ startedAtMs, distanceM: run.distance_m as number, durationS: run.duration_s ?? 0 });
+		} else fromElsewhere.push(run);
 	}
 	const shoes = layout.columns.gear === undefined ? [] : await store.shoes();
 
@@ -266,14 +266,21 @@ export async function importStravaZip(
 			if (startedAt === null) {
 				throw new Error(`Could not parse the Activity Date "${row.rawDate}".`);
 			}
-			const existing = byStravaId.get(row.id);
+			const { distanceM } = row;
+			const existing =
+				byStravaId.get(row.id) ??
+				closestRun(
+					{ started_at: startedAt, distance_m: distanceM },
+					fromElsewhere.filter((run) =>
+						isStoredCopy(effortOf(row, startedAt), [
+							{ startedAtMs: Date.parse(run.started_at), distanceM: run.distance_m!, durationS: run.duration_s ?? 0 },
+						]),
+					),
+				);
 			if (existing) {
 				await fillGaps(store, archive, row, activityType, existing, progress);
 				progress.skipped++;
-			} else if (
-				isImportDuplicate(startedAt, [row.distanceM ?? 0], new Set(), fromElsewhere) ||
-				isOtherUpload(effortOf(row, startedAt), fromStrava)
-			) {
+			} else if (isOtherUpload(effortOf(row, startedAt), fromStrava)) {
 				progress.skipped++;
 			} else {
 				const durationS = await importOne(store, archive, row, activityType, startedAt, shoes, progress);
@@ -464,11 +471,14 @@ async function importOne(
 	}
 	if ('alreadyHere' in saved) {
 		const id = saved.alreadyHere;
-		await store.setPendingPhotos(id, photos.kept, {
-			[METADATA_KEYS.title]: row.name,
-			[METADATA_KEYS.notes]: row.description,
-		});
+		const notRecorded = await store
+			.setPendingPhotos(id, photos.kept, {
+				[METADATA_KEYS.title]: row.name,
+				[METADATA_KEYS.notes]: row.description,
+			})
+			.then(() => null, (err: unknown) => ({ err }));
 		await fillGaps(store, archive, row, activityType, { id, hasTrack: false, pendingPhotos: photos.kept }, progress);
+		if (notRecorded) throw notRecorded.err;
 		progress.skipped++;
 		progress.droppedPhotos += photos.dropped;
 		return null;

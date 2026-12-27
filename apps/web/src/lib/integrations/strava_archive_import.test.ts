@@ -386,6 +386,60 @@ test('an activity the account got while the import ran is given its map, photos 
 	assert.equal((spy[0][2] as { title?: string }).title, 'Run 1');
 });
 
+test('photos go up though recording them as owed fails, and the activity is said to have failed', async () => {
+	const account = new Account();
+	const arrived: StravaRunInput = {
+		started_at: '2026-05-01T10:00:00Z', distance_m: 5000, duration_s: 1500, elevation_m: null, source: 'strava',
+		activity_type: 'run', metadata: {}, title: null, external_id: 'other:1', isPublic: false, followersOnly: false,
+	};
+	account.runs = [{ id: 'by-event', input: arrived, track: false, photos: [], pending: [] }];
+	account.existingRuns = async () => [];
+	account.saveRun = async () => ({ alreadyHere: 'by-event' });
+	account.clearsFailing = 1;
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.geojson', media: 'media/a.jpg' }]),
+			'activities/1.geojson': TRACK,
+			'media/a.jpg': 'a',
+		}),
+		account,
+	);
+	assert.deepEqual(account.runs[0].photos, ['media/a.jpg']);
+	assert.deepEqual([out.failed, out.skipped, out.filledMaps], [1, 0, 1]);
+});
+
+test("another source's run is given the photos it is still owed, the closest one when two could be it", async () => {
+	const account = new Account();
+	const at = (s: number) => new Date(Date.parse('2019-03-10T01:15:00Z') + s * 1000).toISOString();
+	const run = (id: string, s: number, pending: string[]) => ({
+		id,
+		input: { started_at: at(s), distance_m: 5000, duration_s: 2400, source: 'garmin', metadata: {}, external_id: id } as unknown as StravaRunInput,
+		track: true,
+		photos: [],
+		pending,
+	});
+	account.runs = [run('far', 100, []), run('it', 2, ['media/a.jpg']), run('other', -90, [])];
+	const out = await importStravaZip(
+		await zipOf({ 'activities.csv': csv([{ id: '1', media: 'media/a.jpg' }]), 'media/a.jpg': 'a' }),
+		account,
+	);
+	assert.deepEqual([out.imported, out.skipped, out.filledPhotos], [0, 1, 1]);
+	assert.deepEqual(account.run('it').photos, ['media/a.jpg']);
+	assert.deepEqual(account.run('it').pending, []);
+});
+
+test('a lap another source brought before the import does not take the next lap', async () => {
+	const lap = async (duration_s: number) => {
+		const account = new Account();
+		account.others = [
+			toExistingRun({ id: 'lap-1', source: 'garmin', started_at: '2019-03-10T01:12:30Z', distance_m: 400, duration_s, external_id: null, track_url: 'x', metadata: null }),
+		];
+		return importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', metres: 400, seconds: 80 }]) }), account);
+	};
+	assert.equal((await lap(80)).imported, 1);
+	assert.equal((await lap(0)).skipped, 1);
+});
+
 test('photos that did not upload are remembered and only they are tried again', async () => {
 	const account = new Account();
 	const file = await zipOf({

@@ -231,7 +231,7 @@ export async function importGarminBundle(
 	const existingIdentities = await collectRunIdentities(async (after, limit) => {
 		let q = supabase
 			.from(TABLES.runs)
-			.select('id, started_at, distance_m, duration_s, source')
+			.select('id, started_at, distance_m, duration_s')
 			.eq('user_id', uid);
 		if (after) q = q.or(after);
 		for (const k of RUN_DEDUPE_ORDER) {
@@ -443,7 +443,7 @@ async function importFitFile(
 	if (
 		Number.isFinite(startMs) &&
 		isStoredCopy(
-			{ startedAtMs: startMs, distanceM: parsed.distance_m, durationS: parsed.duration_s, source: 'garmin' },
+			{ startedAtMs: startMs, distanceM: parsed.distance_m, durationS: parsed.duration_s },
 			existingIdentities,
 		)
 	) {
@@ -502,7 +502,7 @@ async function importFitFile(
 	if (parsed.garmin_file_id) seenIds.add(parsed.garmin_file_id);
 	seenComposite.add(composite);
 	if (Number.isFinite(startMs)) {
-		existingIdentities.push({ startedAtMs: startMs, distanceM: parsed.distance_m, durationS: parsed.duration_s, source: 'garmin' });
+		existingIdentities.push({ startedAtMs: startMs, distanceM: parsed.distance_m, durationS: parsed.duration_s });
 	}
 	return saved ? 'imported' : 'trashed';
 }
@@ -564,7 +564,7 @@ async function importRouteFile(
 			[routeDistanceM, r.distance_m],
 			seenComposite,
 			existingIdentities,
-			{ durationS, source: 'garmin' },
+			durationS,
 		)
 	) {
 		await fillMap(
@@ -612,7 +612,7 @@ async function importRouteFile(
 
 	seenComposite.add(composite);
 	if (Number.isFinite(startMs)) {
-		existingIdentities.push({ startedAtMs: startMs, distanceM, durationS, source: 'garmin' });
+		existingIdentities.push({ startedAtMs: startMs, distanceM, durationS });
 	}
 	return saved ? 'imported' : 'trashed';
 }
@@ -634,7 +634,7 @@ async function importIndoorTcx(
 	if (summary.durationS <= 0 && summary.distanceM <= 0) throw new Error('TCX activity has no time or distance');
 	const startedAt = new Date(startMs).toISOString();
 	const distanceM = Math.max(0, Math.round(summary.distanceM));
-	if (isImportDuplicate(startedAt, [summary.distanceM], seenComposite, existingIdentities, { durationS: summary.durationS, source: 'garmin' })) {
+	if (isImportDuplicate(startedAt, [summary.distanceM], seenComposite, existingIdentities, summary.durationS)) {
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -667,6 +667,6 @@ async function importIndoorTcx(
 	if (saved && 'alreadyHere' in saved) return 'skipped';
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	seenComposite.add(compositeKey(startedAt, summary.distanceM));
-	existingIdentities.push({ startedAtMs: startMs, distanceM, durationS: summary.durationS, source: 'garmin' });
+	existingIdentities.push({ startedAtMs: startMs, distanceM, durationS: summary.durationS });
 	return saved ? 'imported' : 'trashed';
 }
