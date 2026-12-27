@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/preferences.dart';
+import '../lib/screens/roadbook_screen.dart';
 import '../lib/screens/route_detail_screen.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
@@ -18,18 +19,41 @@ import 'pump_until.dart';
 const _me = 'owner';
 final _new = cm.restoredCopyId(_me, 'old');
 
-cm.Route _route() => const cm.Route(
+cm.Route _route({List<cm.Waypoint> line = const []}) => cm.Route(
       id: 'old',
       userId: _me,
       name: 'Loop',
-      waypoints: [],
+      waypoints: line,
       distanceMetres: 5000,
-      tags: ['hills'],
+      tags: const ['hills'],
       isPublic: true,
     );
 
 class _Api extends ApiClient {
   final List<String> calls = [];
+
+  /// The route each side read was last made for.
+  final Map<String, String> read = {};
+
+  @override
+  Future<List<cm.RoutePhotoRow>> fetchRoutePhotos(String routeId,
+      {int limit = 100}) async {
+    read['photos'] = routeId;
+    return [];
+  }
+
+  @override
+  Future<List<cm.RouteConditionRow>> fetchRouteConditions(
+      String routeId) async {
+    read['conditions'] = routeId;
+    return [];
+  }
+
+  @override
+  Future<List<cm.RouteMarkerRow>> fetchRouteMarkers(String routeId) async {
+    read['markers'] = routeId;
+    return [];
+  }
 
   @override
   String? get userId => _me;
@@ -64,7 +88,8 @@ void main() {
   late LocalRouteStore store;
   late _Api api;
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester,
+      {List<cm.Waypoint> line = const []}) async {
     tester.view.physicalSize = const Size(800, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -77,7 +102,7 @@ void main() {
     api = _Api();
     await tester.runAsync(() async {
       await store.init(overrideDirectory: dir);
-      await store.save(_route());
+      await store.save(_route(line: line));
     });
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -87,7 +112,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator)).push(
           MaterialPageRoute<void>(
             builder: (_) => RouteDetailScreen(
-              route: _route(),
+              route: _route(line: line),
               routeStore: store,
               preferences: prefs,
               apiClient: api,
@@ -193,6 +218,37 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('route-share-menu')));
       await tap(tester, find.text('Share link'));
       expect(shared.single, contains(_new));
+    });
+
+    testWidgets('reads its photos and reports again', (tester) async {
+      await open(tester);
+      await tester.drag(find.byType(SectionScrollView), const Offset(0, -900));
+      await tester.pump();
+      expect(api.read, containsPair('photos', 'old'));
+      expect(api.read, containsPair('conditions', 'old'));
+      await move(tester);
+      expect(api.read, containsPair('photos', _new));
+      expect(api.read, containsPair('conditions', _new));
+    });
+
+    testWidgets('reads the markers of an open crew sheet again',
+        (tester) async {
+      await open(tester, line: const [
+        cm.Waypoint(lat: 51.5, lng: -0.1),
+        cm.Waypoint(lat: 51.51, lng: -0.1),
+      ]);
+      await tap(tester, find.text('Roadbook (crew sheet)'));
+      expect(find.byType(RoadbookScreen), findsOneWidget);
+      api.read.clear();
+      await move(tester);
+      expect(
+          tester
+              .widget<RoadbookScreen>(find.byType(RoadbookScreen))
+              .route
+              .id,
+          _new);
+      expect(api.read, containsPair('markers', _new));
+      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('deletes it on the phone and the server', (tester) async {

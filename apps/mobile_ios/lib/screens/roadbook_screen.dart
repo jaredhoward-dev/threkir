@@ -329,6 +329,14 @@ class _RoadbookScreenState extends State<RoadbookScreen>
     }
   }
 
+  @override
+  void didUpdateWidget(RoadbookScreen old) {
+    super.didUpdateWidget(old);
+    if (old.route.id != widget.route.id && widget.initialMarkers == null) {
+      _load();
+    }
+  }
+
   /// Adopt this route's stored plan, so the sheet opens on the numbers the
   /// runner last set here — the same record the custom-watch push builds its
   /// schedule from.
@@ -393,17 +401,18 @@ class _RoadbookScreenState extends State<RoadbookScreen>
 
   Future<void> _load() async {
     final api = widget.api;
+    final id = widget.route.id;
     List<cm.RouteMarkerRow> markers;
     try {
       markers = api == null
           ? <cm.RouteMarkerRow>[]
-          : await api.fetchRouteMarkers(widget.route.id);
+          : await api.fetchRouteMarkers(id);
     } catch (e) {
       debugPrint('roadbook: fetchRouteMarkers failed: $e');
-      if (mounted) setState(() => _markersFailed = true);
+      if (mounted && id == widget.route.id) setState(() => _markersFailed = true);
       return;
     }
-    if (!mounted) return;
+    if (!mounted || id != widget.route.id) return;
     setState(() {
       _markers = markersForDirection(
           widget.route.copyWith(waypoints: widget.waypoints), markers);
