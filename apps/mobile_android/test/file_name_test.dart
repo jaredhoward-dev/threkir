@@ -87,5 +87,79 @@ void main() {
       expect(safeFileStem('Loop\ud83c', 'course'), 'Loop');
       expect(safeFileStem('A\udfd4B', 'course'), 'A_B');
     });
+
+    test('removes bidi controls and zero-width marks', () {
+      expect(
+        safeFileStem('Loop\u202egpx.exe', 'course'),
+        'Loopgpx.exe',
+      );
+      expect(
+        safeFileStem('\u2066River\u2069 \u200bLoop\u200e\ufeff', 'course'),
+        'River_Loop',
+      );
+      expect(
+        safeFileStem('Lo\u00adop\u2060 5K\u061c', 'course'),
+        'Loop_5K',
+      );
+    });
+
+    test('sees through hidden characters to an empty or reserved name', () {
+      expect(
+        safeFileStem('\u200b\u2060\u202e', 'course'),
+        'course',
+      );
+      expect(
+        safeFileStem('C\u200bON', 'course'),
+        '_CON',
+      );
+      expect(
+        safeFileStem('\u200b..Loop', 'course'),
+        'Loop',
+      );
+    });
+
+    test('keeps a non-joiner between Persian letters and drops one between Latin ones', () {
+      expect(
+        safeFileStem('مسیر می\u200cدویم', 'course'),
+        'مسیر_می\u200cدویم',
+      );
+      expect(
+        safeFileStem('Lo\u200cop\u200d 5K', 'course'),
+        'Loop_5K',
+      );
+      expect(
+        safeFileStem('می\u200c\u200c', 'course'),
+        'می',
+      );
+    });
+
+    test('keeps a joiner after an Indic virama, at the end of a word too', () {
+      expect(
+        safeFileStem('ශ\u0dca\u200dරී පාර', 'course'),
+        'ශ\u0dca\u200dරී_පාර',
+      );
+      expect(
+        safeFileStem('അവന\u0d4d\u200d', 'course'),
+        'അവന\u0d4d\u200d',
+      );
+    });
+
+    test('keeps a joined emoji whole', () {
+      expect(
+        safeFileStem('👩\u200d🦰 Loop', 'course'),
+        '👩\u200d🦰_Loop',
+      );
+      expect(
+        safeFileStem('❤\ufe0f\u200d🔥 Hill', 'course'),
+        '❤\ufe0f\u200d🔥_Hill',
+      );
+    });
+
+    test('leaves no dangling joiner where the cut falls', () {
+      expect(
+        safeFileStem('${'a' * 193}👩\u200d🦰', 'course'),
+        '${'a' * 193}👩',
+      );
+    });
   });
 }

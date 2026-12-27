@@ -30,6 +30,7 @@ import '../course_drive.dart' show DriveMarkerInput, DrivePoint;
 import '../course_drive_flag.dart';
 import '../detail_map_height.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
+import '../file_name.dart' show safeFileStem;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -2272,10 +2273,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
     try {
       final tmp = await getTemporaryDirectory();
-      final safe = route.name
-              .replaceAll(RegExp(r'[^a-zA-Z0-9-_ ]'), '')
-              .replaceAll(RegExp(r'\s+'), '_');
-      final base = safe.isEmpty ? 'route' : safe;
+      final base = safeFileStem(route.name, 'route');
       final isKml = format == 'kml';
 
       final fileName = withMarkers

@@ -2350,7 +2350,10 @@ platforms:
   separators, the characters Windows reserves and control characters become
   a word break, runs of whitespace one underscore, dots and spaces at either
   end go, the name is cut between characters at 200 bytes of UTF-8, and a
-  name with nothing left is `course.gpx`.
+  name with nothing left is `course.gpx`. Invisible format characters
+  (bidi controls, zero-width marks) go too; a zero-width joiner or non-joiner
+  stays only where the script or an emoji needs it. The route exports name
+  their files the same way (decisions § 3434).
 - **Start and finish boxes** (decisions § 2582): when the segment has both
   stored lines (`start_gate_*`, `end_gate_*`, the lines the matcher times),
   the map draws a green start box behind the start line and a red finish box
