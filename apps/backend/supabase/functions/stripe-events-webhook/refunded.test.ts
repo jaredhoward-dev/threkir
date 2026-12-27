@@ -196,6 +196,7 @@ function paidBack(ledger: 'event_orders' | 'donations', failedAt: string, failur
         delete: () => b,
         update: (v: Record<string, unknown>) => (set = v, b),
         eq: () => b,
+        lte: () => b,
         is: () => b,
         maybeSingle: () => Promise.resolve(answer()),
         then: (ok: (v: unknown) => unknown) =>
@@ -291,6 +292,7 @@ Deno.test('on either ledger a tie goes to what stands at Stripe', async () => {
       // A later event about the same failure asks again while it is listed.
       await reverse(client, failed, new Date(at), () => Promise.resolve(true));
       assertEquals(row.status, 'refunded', ledger);
+      assertEquals(Date.parse(row.refunded_at as string) > Date.parse(at), true, `${ledger}: kept as later than the failure, for an erasure to read`);
     }
   }
 });

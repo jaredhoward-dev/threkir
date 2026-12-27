@@ -676,7 +676,7 @@ async function life(seed: number): Promise<string> {
       ? charged || (!row && stood)
       : row
       ? charged && db.seat() !== undefined && !row.refund_owed_at && db.t.event_exceptions.length === 0 && !db.dropUnsettled(row)
-      : !db.buyerThere && hadSeat && stood && !listed);
+      : !db.buyerThere && (hadSeat || p.agreed) && stood && !listed);
     const why = `seed ${seed}, ${p.pi}: kept ${kept}, returned ${returned}, listed ${listed}, part owed ${partOwed}\n${log.join('\n')}\n${JSON.stringify(db.t, null, 1)}`;
     // An entry about the date or the place says nothing of the part.
     if (partOwed) assert(entries.some((x) => PART_SETTLED_BY.includes(x.reason)), `a part is on no list: ${why}`);

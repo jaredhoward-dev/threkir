@@ -18,7 +18,7 @@ import {
   STRIPE_EVENT,
 } from './lib.ts';
 import { askAgain } from './refund_timing.ts';
-import { closeReplacedFailure, placeRefund, refundReplaced, stampLaterRefund } from './refunded.ts';
+import { closeReplacedFailure, laterTime, placeRefund, refundReplaced, stampLaterRefund } from './refunded.ts';
 import { type RefundDeps, returnUnmatchedPayment, takenElsewhere } from './unmatched.ts';
 
 export async function handleDonationCompleted(
@@ -321,7 +321,10 @@ export async function handleDonationRefundReversed(
   if (replaced === 'failed') {
     return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
   }
-  if (replaced.replaced) return Response.json({ ok: true, skipped: 'refund_replaced' });
+  if (replaced.replaced) {
+    return await stampLaterRefund(service, 'donations', donation, laterTime(replaced.set)) ??
+      Response.json({ ok: true, skipped: 'refund_replaced' });
+  }
 
   const { data: updated, error: updErr } = await service
     .from('donations')

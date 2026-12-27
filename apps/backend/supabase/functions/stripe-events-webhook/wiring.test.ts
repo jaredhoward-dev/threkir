@@ -320,7 +320,7 @@ Deno.test('a reversed refund never touches a seat', () => {
   // someone who has been told they are in. The buyer cancelled and wants their
   // money; the answer is a payout by another route, which is a human action.
   const src = reversalHandlers();
-  assertEquals([...src.matchAll(/\.update\(\{ status: nextStatus \}\)/g)].length, 2, 'each ledger writes its status and nothing else');
+  assertEquals([...src.matchAll(/\.update\(\{ status: nextStatus, \.\.\.replaced\.set \}\)/g)].length, 2, 'each ledger writes its status, and the time of a tied refund, and nothing else');
   assert(
     !src.includes(".from('event_attendees')"),
     'the refund-reversal arm must not write event_attendees — re-seating is a ' +
@@ -499,7 +499,7 @@ const REFUND = await Deno.readTextFile(new URL('../events-cancel/refund.ts', imp
 
 Deno.test('the confirm arm is handed the real key and the tier\'s one refund transport', () => {
   assert(
-    /const refunds: RefundDeps = \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: \(stripeSecretKey\) => stripeRestRefunds\(stripeSecretKey, environments\),\s*environments,\s*\};/
+    /const stripeKey = Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null;[\s\S]*const refunds: RefundDeps = \{\s*stripeSecretKey: stripeKey,\s*transport: \(stripeSecretKey\) => stripeRestRefunds\(stripeSecretKey, environments\),\s*environments,\s*\};/
       .test(SRC) &&
       SRC.includes('handleCompleted(service, session, event.type, refunds)') &&
       SRC.includes('handleDonationCompleted(service, session, event.type, refunds)'),
@@ -539,4 +539,9 @@ Deno.test('the expiry of a session its order replaced does not cancel the order'
   const gate = body.indexOf('if (isReplacedSession(session, order.stripe_checkout_session_id))');
   assert(gate !== -1, 'the replaced-session gate is gone');
   assert(gate < body.indexOf('.update({ status: next })'), 'the gate must run before the order is cancelled');
+});
+
+Deno.test('every refund arm can ask Stripe which came first in a tie', () => {
+  assert(/const check = stripeKey === null \? null : stripeRefundCheck\(stripeKey, environments\);/.test(SRC), 'index.ts builds no refund check');
+  assertEquals([...SRC.matchAll(/await handle(?:Donation|Order)Refund(?:ed|Reversed)\(service, \w+, event\.createdAt, check\)/g)].length, 4);
 });

@@ -155,8 +155,9 @@ export async function placeRefund(
 /// Whether the failure of this refund is old news: the money went back again
 /// after it. One failed refund sends several events, for weeks, and the last of
 /// them must not reopen a payment the next refund closed. Both times are
-/// Stripe's; the first event of a failure is the one its record keeps. `set` goes
-/// on the row when the failure is news.
+/// Stripe's; the first event of a failure is the one its record keeps. `set` is
+/// what a tie makes of the refund's time, and goes on the row either way: an
+/// erasure copies only the failures that time is later than.
 export async function refundReplaced(
   service: DbClient,
   refund: Refund & { paymentIntentId: string },
@@ -182,7 +183,7 @@ export async function refundReplaced(
   const proof = await fullRefundStands(check, refund.paymentIntentId);
   return {
     replaced: proof === 'stands',
-    set: { refunded_at: unproven(refundedAt) },
+    set: { refunded_at: proof === 'stands' ? afterFailures([at, made]).toISOString() : unproven(refundedAt) },
     retry: proof === 'no_answer',
   };
 }
@@ -228,6 +229,8 @@ export async function closeReplacedFailure(
   console.error('replaced refund failure update failed (code):', updErr?.code ?? 'moved');
   return Response.json({ ok: false, error: 'refund_update_failed' }, { status: 500 });
 }
+
+export const laterTime = (set: { refunded_at?: string }) => set.refunded_at ? new Date(set.refunded_at) : null;
 
 /// A second full refund of one payment: the first came back, and we hear of that
 /// last. The status is right already and only the time moves, so that
@@ -372,7 +375,10 @@ export async function handleOrderRefundReversed(
   if (replaced === 'failed') {
     return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
   }
-  if (replaced.replaced) return Response.json({ ok: true, skipped: 'refund_replaced' });
+  if (replaced.replaced) {
+    return await stampLaterRefund(service, 'event_orders', order, laterTime(replaced.set)) ??
+      Response.json({ ok: true, skipped: 'refund_replaced' });
+  }
 
   // CAS on the status we READ — a replayed delivery finds `refund_failed` and
   // gets null from the table above, so this cannot double-apply.
