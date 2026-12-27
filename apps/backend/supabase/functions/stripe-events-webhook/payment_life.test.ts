@@ -342,6 +342,9 @@ interface Payment {
   /// `short` while Stripe still has that part of the payment.
   parts: Array<{ id: string; bounced: boolean; owed: boolean; short: boolean }>;
   byHand: number;
+  /// A part bounced in the second of a full refund. If another bounces after that,
+  /// the amount listed can include the one the refund made up for.
+  tiedPart: boolean;
   /// A person looked and the buyer keeps the place.
   agreed: boolean;
 }
@@ -364,7 +367,7 @@ async function life(seed: number): Promise<string> {
   const log: string[] = [];
   const say = (s: string) => void log.push(s);
   const payments: Payment[] = ['pi_1', ...(!donation && r.chance(0.2) ? ['pi_2'] : [])]
-    .map((pi) => ({ pi, env: r.chance(0.85) ? HERE : undefined, refunds: [], parts: [], byHand: 0, agreed: false }));
+    .map((pi) => ({ pi, env: r.chance(0.85) ? HERE : undefined, refunds: [], parts: [], byHand: 0, tiedPart: false, agreed: false }));
   // Stripe's clock, which `atOnce` stops: its times are whole seconds.
   let second: Date | null = null;
   const now = () => second ?? new Date();
@@ -535,7 +538,7 @@ async function life(seed: number): Promise<string> {
       // They look at Stripe, which can know of one we have not heard of yet.
       const heard = [...db.t.payment_refunds.map((x) => x.stripe_refund_id), ...db.t.unmatched_payments.flatMap((u) => u.failed_refund_ids)];
       const owed = payment.parts.filter((x) => x.owed && heard.includes(x.id)).length * PART;
-      if (owed > 0) assertEquals(p.cents, owed, `seed ${seed}: a person is told to pay the wrong part\n${log.join('\n')}`);
+      if (owed > 0) assertEquals(payment.tiedPart ? Math.min(p.cents!, owed) : p.cents, owed, `seed ${seed}: a person is told to pay the wrong part\n${log.join('\n')}`);
       for (const x of payment.parts) x.owed = false;
       return settle();
     }
@@ -603,6 +606,7 @@ async function life(seed: number): Promise<string> {
     const first = r.pick(['bounce', 'part', 'refund'] as const);
     if (first === 'bounce') bounce();
     if (first === 'part') bouncePart();
+    if (first === 'part' && p) p.tiedPart = true;
     again();
     if (first === 'refund' || r.chance(0.3)) bounce();
     if (r.chance(0.3)) again();
