@@ -1187,19 +1187,11 @@
 	/// Whose public plan this copy started from (decisions § 2262).
 	let startedFrom = $state<PlanStartedFrom | null>(null);
 
-	// SvelteKit keeps this component mounted across /plans/A → /plans/B, so
-	// onMount's load never runs for B; the effect below loads it instead.
-	let loadedId = $state<string | null>(null);
-	$effect(() => {
-		if (loadedId !== null && id !== loadedId) void load();
-	});
-
 	/// `inPlace` keeps the page up while it reads, so a card that asked for the
 	/// reload keeps the focus its answer put there (decisions § 3413).
 	async function load({ inPlace = false } = {}) {
 		loading = !inPlace;
 		loadError = null;
-		loadedId = id;
 		try {
 			const res = await fetchPlan(id);
 			loadError = res.error ? errorCopy(res.error, m, 'plans/[id]: loadError') : null;
