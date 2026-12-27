@@ -22,3 +22,20 @@ bool isSameEffort(
   final larger = metresA > metresB ? metresA : metresB;
   return (metresA - metresB).abs() <= larger * kCrossSourceDistanceFraction;
 }
+
+/// A run in Recently deleted, as an import can know it when a file does not
+/// name it. The distance is null from a database older than decisions § 3432.
+typedef DeletedRun = ({DateTime? startedAt, double? distanceMetres});
+
+/// Whether a run being imported is [deleted]: both started in the same second,
+/// which two runs cannot do, or they are one effort ([isSameEffort]). A false
+/// start the runner deleted can sit that close to the run they kept, so the
+/// distance has to agree. Web twin: `isDeletedRun` (`garmin_dedupe.ts`).
+bool isDeletedEffort(
+    DateTime startedAt, double distanceMetres, DeletedRun deleted) {
+  final at = deleted.startedAt;
+  if (at == null) return false;
+  if (startedAt.difference(at).abs() < const Duration(seconds: 1)) return true;
+  final metres = deleted.distanceMetres;
+  return metres != null && isSameEffort(startedAt, distanceMetres, at, metres);
+}

@@ -146,6 +146,8 @@ List<String> restoreResultNotes(AppLocalizations l10n, RestoreResult result) =>
         l10n.importStatusAlreadyHere(result.runsAlreadyHere),
       if (result.runsInTrash > 0)
         l10n.recentlyDeletedRunsNotAdded(result.runsInTrash),
+      if (result.runsGoneOnStrava > 0)
+        l10n.restoreGoneOnStrava(result.runsGoneOnStrava),
     ];
 
 /// The localized line for [w]. A caught failure reaches the sentence only

@@ -40,6 +40,14 @@ class FitParser {
   /// (`parseFitBuffer` in apps/web/src/lib/integrations/garmin-fit.ts).
   static const _indoorSubSports = {1, 6, 14, 25, 27, 45, 58, 68, 71, 86, 87, 88};
 
+  static const _fieldDescriptionMesgNum = 206;
+  static const _fileCreatorMesgNum = 49;
+
+  /// The developer field this app's FIT export names its run in, on the file
+  /// creator message (decisions § 3432). Web reads the same name
+  /// (`FIT_RUN_ID_FIELD` in exported_run_id.ts).
+  static const runIdField = 'threkir_run_id';
+
   // Field definition numbers for record messages.
   static const _fieldPositionLat = 0;
   static const _fieldPositionLng = 1;
@@ -76,12 +84,16 @@ class FitParser {
   /// position, in file order; those with one keep it on their waypoint. Lockstep
   /// with `parseFitBuffer` in apps/web/src/lib/integrations/garmin-fit.ts,
   /// which reads the first session the same way.
+  ///
+  /// `exportedRunId` is the run this app wrote the file from, or null for any
+  /// other file.
   static ({
     Route route,
     List<double?>? distancesMetres,
     double? sessionDistanceMetres,
     bool indoor,
     List<HeartRateSample> heartRateSeries,
+    String? exportedRunId,
   }) parseActivity(Uint8List bytes) {
     if (bytes.length < 14) {
       throw const FormatException('FIT file too short');
@@ -115,6 +127,8 @@ class FitParser {
     var anyDistance = false;
     _Session? session;
     int? lastTimestamp;
+    _DeveloperField? runIdIn;
+    String? exportedRunId;
     void addRecord(_Record rec) {
       final waypoint = rec.waypoint;
       if (waypoint == null) {
@@ -188,14 +202,21 @@ class FitParser {
         }
 
         // Handle developer fields (bit 5 of record header).
+        final developerFields = <_DeveloperField>[];
         if ((recordHeader & 0x20) != 0) {
           if (offset < dataEnd) {
             final numDevFields = bytes[offset++];
             for (var d = 0; d < numDevFields; d++) {
               if (offset + 3 > dataEnd) break;
-              offset++; // field number
+              final fieldNum = bytes[offset++];
               final size = bytes[offset++];
-              offset++; // dev data index
+              final dataIndex = bytes[offset++];
+              developerFields.add((
+                dataIndex: dataIndex,
+                fieldNum: fieldNum,
+                start: totalSize,
+                size: size,
+              ));
               totalSize += size;
             }
           }
@@ -205,6 +226,7 @@ class FitParser {
           globalMesgNum: globalMesgNum,
           bigEndian: bigEndian,
           fields: fields,
+          developerFields: developerFields,
           totalFieldSize: totalSize,
         );
       } else {
@@ -219,6 +241,16 @@ class FitParser {
           addRecord(_parseRecordMessage(bytes, offset, def));
         } else if (def.globalMesgNum == _sessionMesgNum) {
           session ??= _parseSessionMessage(bytes, offset, def);
+        } else if (def.globalMesgNum == _fieldDescriptionMesgNum) {
+          runIdIn ??= _runIdFieldIn(bytes, offset, def);
+        } else if (def.globalMesgNum == _fileCreatorMesgNum) {
+          for (final field in def.developerFields) {
+            if (field.dataIndex == runIdIn?.dataIndex &&
+                field.fieldNum == runIdIn?.fieldNum) {
+              exportedRunId ??=
+                  _runId(_readString(bytes, offset + field.start, field.size));
+            }
+          }
         }
         offset += def.totalFieldSize;
       }
@@ -230,7 +262,47 @@ class FitParser {
       sessionDistanceMetres: session?.distanceMetres,
       indoor: _indoorSubSports.contains(session?.subSport),
       heartRateSeries: heartRateSeries,
+      exportedRunId: exportedRunId,
     );
+  }
+
+  /// The developer field a field description message describes, when it is
+  /// [runIdField].
+  static _DeveloperField? _runIdFieldIn(
+      Uint8List bytes, int startOffset, _FieldDefinition def) {
+    int? dataIndex;
+    int? fieldNum;
+    String? name;
+    var offset = startOffset;
+    for (final field in def.fields) {
+      if (offset + field.size > bytes.length) break;
+      switch (field.fieldNum) {
+        case 0:
+          dataIndex = bytes[offset];
+        case 1:
+          fieldNum = bytes[offset];
+        case 3:
+          name = _readString(bytes, offset, field.size);
+      }
+      offset += field.size;
+    }
+    return dataIndex != null && fieldNum != null && name == runIdField
+        ? (dataIndex: dataIndex, fieldNum: fieldNum, start: 0, size: 0)
+        : null;
+  }
+
+  static String _readString(Uint8List bytes, int start, int size) =>
+      start + size > bytes.length
+          ? ''
+          : String.fromCharCodes(
+              bytes.sublist(start, start + size).takeWhile((b) => b != 0));
+
+  static final _uuid = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+
+  static String? _runId(String value) {
+    final id = value.trim().toLowerCase();
+    return _uuid.hasMatch(id) ? id : null;
   }
 
   static _Session _parseSessionMessage(
@@ -429,16 +501,21 @@ class FitParser {
   }
 }
 
+/// `start` counts from the first byte of the message.
+typedef _DeveloperField = ({int dataIndex, int fieldNum, int start, int size});
+
 class _FieldDefinition {
   final int globalMesgNum;
   final bool bigEndian;
   final List<_Field> fields;
+  final List<_DeveloperField> developerFields;
   final int totalFieldSize;
 
   const _FieldDefinition({
     required this.globalMesgNum,
     required this.bigEndian,
     required this.fields,
+    required this.developerFields,
     required this.totalFieldSize,
   });
 }

@@ -872,6 +872,10 @@ and install from there.
   `run_deletions.gone_on_strava` (migration `20280629140100`, decisions § 3425):
   on an older database Keep on a Strava run says to try again, and a pushed
   Strava run the account does not show waits for the next sync.
+- **Matching a deleted run by distance needs `backend@*` before `web@*` and the
+  phones** (migration `20280702100000`, decisions § 3432). On an older database
+  `list_deleted_items` gives no `distance_m`, and an import only recognises a
+  deleted run it can name or that started in the same second.
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;

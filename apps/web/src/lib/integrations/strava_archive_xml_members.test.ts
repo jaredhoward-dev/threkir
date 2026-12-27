@@ -76,7 +76,7 @@ class Account implements StravaArchiveStore {
 		return true;
 	};
 	addPhoto = async () => 'added' as const;
-	exportedRunHere: StravaArchiveStore['exportedRunHere'] = async () => null;
+	knownRun: StravaArchiveStore['knownRun'] = async () => null;
 	setPendingPhotos = async () => {};
 	setShoe = async () => {};
 	run = (id: string) => this.saved.find((r) => r.external_id === `strava:${id}`)!;
@@ -569,17 +569,18 @@ test('a file this app wrote, back from Strava, is the run it names: here, delete
 		[null, [1, 0, 0]],
 	] as const) {
 		const account = new Account();
-		const asked: string[] = [];
-		account.exportedRunHere = async (run) => {
+		const asked: Array<Parameters<StravaArchiveStore['knownRun']>[0]> = [];
+		account.knownRun = async (run) => {
 			asked.push(run);
 			return answer;
 		};
 		const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', file: 'activities/1.gpx' }]), 'activities/1.gpx': named }), account);
 		assert.deepEqual([out.imported, out.skipped, out.trashed], expected);
-		assert.deepEqual([asked, account.saved.length], [[id], expected[0]]);
+		assert.deepEqual([asked.length, asked[0].exportedRunId, account.saved.length], [1, id, expected[0]]);
+		assert.ok(Date.parse(asked[0].startedAt) > 0 && asked[0].distancesM[0] > 0);
 	}
 	const account = new Account();
-	account.exportedRunHere = async () => {
+	account.knownRun = async () => {
 		throw new Error('timeout');
 	};
 	const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', file: 'activities/1.gpx' }]), 'activities/1.gpx': named }), account);

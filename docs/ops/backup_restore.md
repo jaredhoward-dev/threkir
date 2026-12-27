@@ -115,7 +115,9 @@ activity, title, climb, average heart rate, did-not-finish, route, its external
 id, its event and race links, and the whole `metadata` cell) with no map; the
 best-effort times, audience settings and finish time in the file are not read,
 and a run the account already holds is skipped by its id, its external id, or
-its start, length and time. A run in Recently deleted is left there and counted.
+its start, length and time. A run in Recently deleted, found by its id or by its
+start and distance (within 180 s and 5 %), is left there and counted, and one that
+was deleted on Strava is counted on a line of its own (decisions § 3432).
 Like a restore, it drops the link to an event the account cannot see and to a
 race that is gone, never the run. No run is saved under the file's own id: signed
 in it takes the id a backup of the same account would give it, so importing the

@@ -14,7 +14,7 @@
 --   8. The list of child tables matches the foreign keys in the catalogue.
 --   9. Account deletion leaves nothing.
 begin;
-select plan(89);
+select plan(90);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -148,6 +148,7 @@ select is(
     'gym_routine', jsonb_build_array('Strength A', null),
     'session_plan', jsonb_build_array('Morning yoga', null)),
   'the list names each item and its date');
+select is((select count(distance_m)::int from list_deleted_items()), 0, 'nothing but a run has a distance');
 select is((select array_agg(distinct expires_at - deleted_at) from list_deleted_items()), array[interval '28 days'], 'each expires 28 days on');
 select is((select count(*)::int from list_deleted_items(null, 1)), 1, 'the list takes a limit');
 select is((select count(*)::int from list_deleted_items(now() - interval '1 day')), 0, 'and a page to start before');

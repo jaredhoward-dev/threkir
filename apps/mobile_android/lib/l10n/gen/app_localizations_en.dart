@@ -10248,6 +10248,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String restoreGoneOnStrava(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs were deleted on Strava, so they were not restored.',
+      one: '$count run was deleted on Strava, so it was not restored.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String recentlyDeletedMoved(String name) {
     return '$name is deleted. You can restore it for 28 days.';
   }

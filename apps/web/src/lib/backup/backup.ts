@@ -16,7 +16,7 @@ import { TABLES, BUCKETS } from '../core/schema';
 import { markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
 import { fetchHealthDataConsented } from '../core/data';
-import { trashedRunIds } from '../settings/recently_deleted_api';
+import { trashedRuns } from '../settings/recently_deleted_api';
 import { trackBytesWithoutBpm } from '../core/heart_rate_consent';
 import { walkKeyset, type KeysetKey, type KeysetWalk } from '../core/keyset_page';
 import {
@@ -340,13 +340,13 @@ function supabaseRestoreBackend(): RestoreBackend {
 					const q = supabase.from(TABLES.food_log).select('id').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
-				trashedRunIds()
+				trashedRuns()
 			]);
 			const runIdByExternalId = new Map<string, string>();
 			for (const r of runs) if (r.external_id) runIdByExternalId.set(r.external_id, r.id);
 			return {
 				runIds: new Set(runs.map((r) => r.id)),
-				trashedRunIds: trashed,
+				trashedRuns: trashed,
 				runIdByExternalId,
 				runIdentities: runs.map((r) => ({
 					startedAtMs: Date.parse(r.started_at),
@@ -423,6 +423,13 @@ function supabaseRestoreBackend(): RestoreBackend {
 				.from('routes')
 				.upsert(row as Insertable<'routes'>, { onConflict: 'id' });
 			if (error) throw dbError(error);
+		},
+		async fetchGoneOnStrava(ids) {
+			const { data, error } = await queryChunked(ids, (part) =>
+				supabase.from('run_deletions').select('run_id').eq('gone_on_strava', true).in('run_id', part)
+			);
+			if (error) throw dbError(error);
+			return new Set((data ?? []).map((r) => r.run_id));
 		},
 		async fetchValidEventIds(ids) {
 			const { data } = await queryChunked(ids, (part) =>

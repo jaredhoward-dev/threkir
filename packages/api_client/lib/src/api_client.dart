@@ -1642,7 +1642,8 @@ class ApiClient {
     var imports = all;
     final userId = _signedInUserId();
     const restoredAt = MetadataKeys.restoredAt;
-    final exported = await _checkExportedIds(userId, imports);
+    final trashed = await trashedRuns();
+    final exported = await _checkExportedIds(userId, imports, trashed);
     imports = [
       for (final r in imports)
         if (!exported.stored.containsKey(r.id) &&
@@ -1673,21 +1674,28 @@ class ApiClient {
       ...near,
       ...exported.stored,
     };
+    final inTrash = {
+      ...exported.inTrash,
+      ..._deletedEffortsOf([
+        for (final r in fresh) if (!stored.containsKey(r.id)) r,
+      ], trashed),
+    };
     return _ImportCheck(
       storedAs: {
         for (final e in stored.entries) e.key: e.value.id,
-        for (final id in exported.inTrash) id: id,
+        for (final id in inTrash) id: id,
       },
       holdsMore: _holdingMore(all, {
         for (final e in stored.entries)
           if (e.value.id != e.key) e.key: e.value,
       }),
-      inTrash: exported.inTrash,
+      inTrash: inTrash,
       unseenEvents: await _unseenEvents([
         for (final r in imports) if (!stored.containsKey(r.id)) r,
       ]),
       routes: await _routesForImports(userId, [
-        for (final r in imports) if (!stored.containsKey(r.id)) r,
+        for (final r in imports)
+          if (!stored.containsKey(r.id) && !inTrash.contains(r.id)) r,
       ]),
       neverRestored: {
         for (final r in imports)
@@ -1714,7 +1722,8 @@ class ApiClient {
   /// Parked instead, it would offer to delete this copy, and with it the
   /// account's run, which has the same id.
   Future<({Map<String, _StoredRun> stored, Set<String> inTrash})>
-      _checkExportedIds(String userId, List<Run> runs) async {
+      _checkExportedIds(String userId, List<Run> runs,
+          Map<String, DeletedRun> trashed) async {
     final exported = {
       for (final r in runs)
         if (r.metadata?[MetadataKeys.exportedRunId] case final String id)
@@ -1728,7 +1737,6 @@ class ApiClient {
     final copies = {
       for (final id in exported.values.nonNulls) id: restoredCopyId(userId, id),
     };
-    final trashed = await trashedRunIds();
     final rows = {
       for (final row in await readChunked<Map<String, dynamic>>(
         {...exported.keys, ...copies.keys, ...copies.values}.toList(),
@@ -1753,19 +1761,35 @@ class ApiClient {
     for (final MapEntry(key: id, value: original) in exported.entries) {
       if (rows[id] case final own?) {
         if (!edited.contains(id)) stored[id] = own;
-      } else if (trashed.contains(id)) {
+      } else if (trashed.containsKey(id)) {
         // One edited here is sent, skipped, and parked for the runner.
         if (!edited.contains(id)) inTrash.add(id);
       } else if (rows[original] ?? rows[copies[original]] case final first?) {
         stored[id] = first;
-      } else if ((trashed.contains(original) ||
-              trashed.contains(copies[original])) &&
+      } else if ((trashed.containsKey(original) ||
+              trashed.containsKey(copies[original])) &&
           !asked.contains(id)) {
         inTrash.add(id);
       }
     }
     return (stored: stored, inTrash: inTrash);
   }
+
+  /// Which of [runs], none of them held by the account, are a run in [trashed]
+  /// that came another way: recorded here and deleted, then read from Strava's
+  /// archive. One the runner asked to add anyway is let through, as in
+  /// [_checkExportedIds]; one deleted under its own id is left to
+  /// [_noteTrashed], which parks an edited one to keep or delete.
+  static Set<String> _deletedEffortsOf(
+          List<Run> runs, Map<String, DeletedRun> trashed) =>
+      {
+        for (final r in runs)
+          if (r.metadata?[MetadataKeys.uploadAsked] != true &&
+              !trashed.containsKey(r.id) &&
+              trashed.values.any(
+                  (d) => isDeletedEffort(r.startedAt, r.distanceMetres, d)))
+            r.id,
+      };
 
   /// The events [runs] are linked to that this account cannot see. A file read
   /// without the account could not ask.
@@ -1931,7 +1955,8 @@ class ApiClient {
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
-    final exported = await _checkExportedIds(userId, runs);
+    final trashed = await trashedRuns();
+    final exported = await _checkExportedIds(userId, runs, trashed);
     final storedAs = await _storedExternalIds(userId, runs);
     final fresh = [
       for (final r in runs)
@@ -1941,6 +1966,14 @@ class ApiClient {
           r,
     ];
     final near = await _storedEffortsOf(userId, fresh);
+    final deleted = _deletedEffortsOf([
+      for (final r in fresh) if (near[r.id] == null) r,
+    ], trashed);
+    // One with our own id is a push whose answer was lost: it has landed.
+    if (deleted.isNotEmpty) {
+      deleted.removeAll((await fetchRunOwners(deleted.toList())).keys);
+    }
+    final inTrash = {...exported.inTrash, ...deleted};
     final stored = {
       for (final r in runs)
         if (storedAs[r.externalId] case final row? when row.id != r.id)
@@ -1954,7 +1987,7 @@ class ApiClient {
     // One with our own id is a push whose answer was lost: it has landed.
     final send = [
       for (final r in fresh)
-        if (near[r.id] == null)
+        if (near[r.id] == null && !inTrash.contains(r.id))
           _forUpload(r, routes: routes, without: {
             if (unseen.contains(r.metadata?[MetadataKeys.eventId]))
               MetadataKeys.eventId,
@@ -1963,17 +1996,18 @@ class ApiClient {
     final outcome =
         await _saveRuns(send, insertOnly: true, onProgress: onProgress);
     _noteDroppedRoutes([
-      for (final r in fresh) if (near[r.id] == null) r,
+      for (final r in fresh)
+        if (near[r.id] == null && !inTrash.contains(r.id)) r,
     ], routes, outcome.failedIds);
     return _noteTrashed(
         send,
         outcome.copyWith(
           alreadyStored: {
             for (final e in stored.entries) e.key: e.value.id,
-            for (final id in exported.inTrash) id: id,
+            for (final id in inTrash) id: id,
           },
           holdsMore: _holdingMore(runs, stored),
-          inTrash: exported.inTrash,
+          inTrash: inTrash,
         ));
   }
 
@@ -11024,7 +11058,7 @@ class ApiClient {
         .eq(GymWorkoutRow.colUserId, uid)
         .maybeSingle();
     if (stored == null) {
-      if ((await _trashedIds('gym_workout')).contains(id)) {
+      if ((await _trashed('gym_workout')).containsKey(id)) {
         throw GymWorkoutInTrashException(id);
       }
       throw StateError('gym workout not saved');
@@ -11556,11 +11590,15 @@ class ApiClient {
 
   /// The runner's runs that are in Recently deleted. Empty while the switch is
   /// off; throws when it could not be read.
-  Future<Set<String>> trashedRunIds() => _trashedIds('run');
+  Future<Set<String>> trashedRunIds() async =>
+      (await trashedRuns()).keys.toSet();
 
-  Future<Set<String>> _trashedIds(String kind) async {
+  /// [trashedRunIds] with what tells each run from a file that does not name it.
+  Future<Map<String, DeletedRun>> trashedRuns() => _trashed('run');
+
+  Future<Map<String, DeletedRun>> _trashed(String kind) async {
     const page = 200;
-    final out = <String>{};
+    final out = <String, DeletedRun>{};
     String? before;
     for (;;) {
       final List<dynamic> rows;
@@ -11572,7 +11610,12 @@ class ApiClient {
         rethrow;
       }
       for (final row in rows) {
-        if (row['item_kind'] == kind) out.add(row['item_id'] as String);
+        if (row['item_kind'] == kind) {
+          out[row['item_id'] as String] = (
+            startedAt: parseIsoStrictValue(row['item_date']),
+            distanceMetres: (row['distance_m'] as num?)?.toDouble(),
+          );
+        }
       }
       if (rows.length < page) return out;
       before = rows.last['deleted_at'] as String;

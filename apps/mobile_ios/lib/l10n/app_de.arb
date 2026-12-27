@@ -2651,6 +2651,7 @@
   "recentlyDeletedRunInUse": "Dieser Lauf kann gerade nicht gelöscht werden. Er wird noch aufgezeichnet, oder seine Spendenaktion hat Spenden erhalten.",
   "recentlyDeletedRunsInUse": "{count, plural, one{{count} Lauf wurde behalten, weil er noch aufgezeichnet wird oder seine Spendenaktion Spenden erhalten hat.} other{{count} Läufe wurden behalten, weil sie noch aufgezeichnet werden oder ihre Spendenaktionen Spenden erhalten haben.}}",
   "recentlyDeletedRunsNotAdded": "{count, plural, one{{count} Lauf wurde nicht hinzugefügt, weil du ihn gelöscht hast. Du kannst ihn unter „Zuletzt gelöscht“ wiederherstellen.} other{{count} Läufe wurden nicht hinzugefügt, weil du sie gelöscht hast. Du kannst sie unter „Zuletzt gelöscht“ wiederherstellen.}}",
+  "restoreGoneOnStrava": "{count, plural, one{{count} Lauf wurde auf Strava gelöscht und deshalb nicht wiederhergestellt.} other{{count} Läufe wurden auf Strava gelöscht und deshalb nicht wiederhergestellt.}}",
   "recentlyDeletedMoved": "{name} ist gelöscht. Du kannst es 28 Tage lang wiederherstellen.",
   "recentlyDeletedNotDeleted": "{name} ist wieder da. Der Eintrag konnte nicht nach „Zuletzt gelöscht“ verschoben werden und wurde deshalb nicht gelöscht.",
   "recentlyDeletedRunsNotDeleted": "{count, plural, one{{count} Lauf ist wieder da. Er konnte nicht nach „Zuletzt gelöscht“ verschoben werden und wurde deshalb nicht gelöscht.} other{{count} Läufe sind wieder da. Sie konnten nicht nach „Zuletzt gelöscht“ verschoben werden und wurden deshalb nicht gelöscht.}}",

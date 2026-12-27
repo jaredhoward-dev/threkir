@@ -86,6 +86,7 @@
 			{m('settingsAccount.restoreResult', { runs: restoreResult.runsImported, tracks: restoreResult.tracksUploaded, routes: restoreResult.routesImported })}
 			{#if restoreResult.gymWorkoutsImported + restoreResult.foodLogImported > 0}<br />{m('settingsAccount.restoreLogsResult', { gym: restoreResult.gymWorkoutsImported, food: restoreResult.foodLogImported })}{/if}
 			{#if restoreResult.runsAlreadyHere > 0}<br />{m('settingsAccount.restoreAlreadyHere', { n: restoreResult.runsAlreadyHere })}{/if}
+			{#if restoreResult.runsGoneOnStrava > 0}<br />{m('settingsAccount.restoreGoneOnStrava', { n: restoreResult.runsGoneOnStrava })}{/if}
 			{#if restoreResult.warnings.length > 0}<br /><small>{m('settingsAccount.restoreWarnings', { n: restoreResult.warnings.length })}</small>{/if}
 		</p>
 		<RunsInTrashNote count={restoreResult.runsInTrash} />

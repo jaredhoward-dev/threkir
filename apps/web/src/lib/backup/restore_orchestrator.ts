@@ -37,7 +37,8 @@ import { isEntityId } from '../core/entity_id';
 import { withoutHealthConsentPrefs } from '../settings/settings_write';
 import { routeLinePoints } from '../routes/route_line_points';
 import { METADATA_KEYS } from '../core/schema';
-import { isCrossProviderDuplicate, type RunIdentity } from '../integrations/garmin_dedupe';
+import { isCrossProviderDuplicate, isDeletedRun, type RunIdentity } from '../integrations/garmin_dedupe';
+import type { DeletedRun } from '../settings/recently_deleted';
 
 export interface RestoreProgress {
 	stage: 'reading' | 'profile' | 'tracks' | 'runs' | 'routes' | 'logs' | 'done';
@@ -96,6 +97,8 @@ export interface RestoreResult {
 	runsAlreadyHere: number;
 	/** Runs the runner deleted and can still restore. Not added again. */
 	runsInTrash: number;
+	/** Runs left out because their activity was deleted on Strava. Nothing here brings them back. */
+	runsGoneOnStrava: number;
 	/** The archive came from another account, so its rows got new ids. */
 	copied: boolean;
 	profileRestored: boolean;
@@ -153,7 +156,7 @@ export type RunFill = Partial<Record<RunFillColumn, string>>;
 export interface OwnedRows {
 	runIds: ReadonlySet<string>;
 	/** Runs in Recently deleted, by the id they had. */
-	trashedRunIds: ReadonlySet<string>;
+	trashedRuns: ReadonlyMap<string, DeletedRun>;
 	/** `external_id` → run id, for the per-account unique index on it. */
 	runIdByExternalId: ReadonlyMap<string, string>;
 	/** Start and distance of every run, to tell one that came by another way. */
@@ -233,6 +236,8 @@ export interface RestoreBackend {
 	 * FK-fail.
 	 */
 	fetchValidEventIds(ids: string[]): Promise<Set<string>>;
+	/** Which of `ids` the account lost because Strava deleted the activity. */
+	fetchGoneOnStrava(ids: string[]): Promise<Set<string>>;
 }
 
 /**
@@ -306,7 +311,7 @@ export interface RestoreOrchestrateOptions {
 
 const NOTHING_OWNED: OwnedRows = {
 	runIds: new Set(),
-	trashedRunIds: new Set(),
+	trashedRuns: new Map(),
 	runIdByExternalId: new Map(),
 	runIdentities: [],
 	restoredAtByRunId: new Map(),
@@ -335,6 +340,7 @@ export async function restoreOrchestrate(
 		foodLogImported: 0,
 		runsAlreadyHere: 0,
 		runsInTrash: 0,
+		runsGoneOnStrava: 0,
 		copied: false,
 		profileRestored: false,
 		warnings: [],
@@ -364,7 +370,23 @@ export async function restoreOrchestrate(
 	const runIdFor = async (original: string): Promise<string> => {
 		if (owned.runIds.has(original)) return original;
 		const copy = await restoredCopyId(userId, original);
-		return foreign || owned.runIds.has(copy) || owned.trashedRunIds.has(copy) ? copy : original;
+		return foreign || owned.runIds.has(copy) || owned.trashedRuns.has(copy) ? copy : original;
+	};
+
+	// The database skips such a run whether or not this is known, so a failed
+	// read costs only the reason given.
+	const goneOnStravaOf = async (runs: readonly unknown[]): Promise<Set<string>> => {
+		const ids: string[] = [];
+		for (const r of runs) {
+			if (!isRowObject(r) || r.source !== 'strava' || !isEntityId(r.id as string)) continue;
+			const id = await runIdFor(r.id as string);
+			if (!owned.runIds.has(id)) ids.push(id);
+		}
+		if (ids.length === 0) return new Set();
+		return backend.fetchGoneOnStrava(ids).catch((e: unknown) => {
+			console.warn('[restore] runs deleted on Strava not read', loggableMessage(thrownMessage(e)));
+			return new Set<string>();
+		});
 	};
 
 	// Profile + settings first — later rows may reference preferences.
@@ -456,6 +478,7 @@ export async function restoreOrchestrate(
 		let i = 0;
 		const droppedRunColumns = new Set<string>();
 		const restoredAt = new Date().toISOString();
+		const goneOnStrava = await goneOnStravaOf(runs);
 		for (const r of runs) {
 			onProgress?.({ stage: 'runs', current: i, total: runs.length });
 			if (!isRowObject(r)) {
@@ -486,8 +509,18 @@ export async function restoreOrchestrate(
 				continue;
 			}
 
+			// First: one still in Recently deleted is erased soon, restored or not.
+			if (!here && goneOnStrava.has(newId)) {
+				result.runsGoneOnStrava++;
+				i++;
+				continue;
+			}
 			// Before its files: Storage refuses those of a run in the trash.
-			if (!here && owned.trashedRunIds.has(newId)) {
+			if (
+				!here &&
+				(owned.trashedRuns.has(newId) ||
+					isDeletedRun(String(r.started_at), [Number(r.distance_m ?? 0)], owned.trashedRuns.values()))
+			) {
 				result.runsInTrash++;
 				i++;
 				continue;

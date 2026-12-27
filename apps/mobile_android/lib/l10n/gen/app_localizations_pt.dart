@@ -10368,6 +10368,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String restoreGoneOnStrava(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas foram eliminadas no Strava, por isso não foram restauradas.',
+      one:
+          '$count corrida foi eliminada no Strava, por isso não foi restaurada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String recentlyDeletedMoved(String name) {
     return '$name: item eliminado. Pode restaurá-lo durante 28 dias.';
   }
@@ -39604,6 +39617,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
           '$count corridas não foram adicionadas porque você as excluiu. Você pode restaurá-las em Excluídos recentemente.',
       one:
           '$count corrida não foi adicionada porque você a excluiu. Você pode restaurá-la em Excluídos recentemente.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restoreGoneOnStrava(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas foram excluídas no Strava, por isso não foram restauradas.',
+      one:
+          '$count corrida foi excluída no Strava, por isso não foi restaurada.',
     );
     return '$_temp0';
   }

@@ -100,7 +100,7 @@ class _Account extends ApiClient {
   @override
   Future<OwnedRows> fetchOwnedRows() async => const OwnedRows();
   @override
-  Future<Set<String>> trashedRunIds() async => const {};
+  Future<Map<String, DeletedRun>> trashedRuns() async => const {};
   @override
   Future<bool> upsertRunRowRaw(Map<String, dynamic> row) async => true;
   @override

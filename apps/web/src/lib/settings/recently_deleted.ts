@@ -29,6 +29,8 @@ export interface DeletedItemRow {
 	expires_at: string;
 	/// Missing from a database older than this build.
 	gone_on_strava?: boolean;
+	/// A run's; null for the rest, missing from a database older than this build.
+	distance_m?: number | null;
 }
 
 export interface DeletedItem {
@@ -43,7 +45,11 @@ export interface DeletedItem {
 	/// The activity was deleted on Strava, so the run is erased at `expiresAt`
 	/// even when it is restored (decisions § 3412).
 	goneOnStrava: boolean;
+	distanceM: number | null;
 }
+
+/// What an import can know a deleted run by when a file does not name it.
+export type DeletedRun = Pick<DeletedItem, 'itemDate' | 'distanceM'>;
 
 /// Null for a kind added to the database since this build, which has no name
 /// to show it by. The phone leaves it out too.
@@ -59,6 +65,7 @@ export function asDeletedItem(row: DeletedItemRow): DeletedItem | null {
 		deletedAt: row.deleted_at,
 		expiresAt: row.expires_at,
 		goneOnStrava: row.gone_on_strava === true,
+		distanceM: row.distance_m ?? null,
 	};
 }
 
@@ -82,15 +89,10 @@ export function deletedItemsPage(rows: readonly DeletedItemRow[], pageSize: numb
 
 type FetchPage = (before: string | null) => Promise<DeletedItemsPage>;
 
-/// The ids of the runs in the trash, as `runsInTrash` reads them.
-export async function runIdsInTrash(fetchPage: FetchPage): Promise<Set<string>> {
-	return new Set((await runsInTrash(fetchPage)).keys());
-}
-
-/// When each run on every page of the list started, by id; none while the trash
-/// is off. Throws when a page could not be read.
-export async function runsInTrash(fetchPage: FetchPage): Promise<Map<string, string | null>> {
-	const runs = new Map<string, string | null>();
+/// Every run on every page of the list, by id; none while the trash is off.
+/// Throws when a page could not be read.
+export async function runsInTrash(fetchPage: FetchPage): Promise<Map<string, DeletedRun>> {
+	const runs = new Map<string, DeletedRun>();
 	let before: string | null = null;
 	do {
 		let page: DeletedItemsPage;
@@ -100,7 +102,7 @@ export async function runsInTrash(fetchPage: FetchPage): Promise<Map<string, str
 			if (isRecentlyDeletedOff(e)) return runs;
 			throw e;
 		}
-		for (const item of page.items) if (item.kind === 'run') runs.set(item.id, item.itemDate);
+		for (const item of page.items) if (item.kind === 'run') runs.set(item.id, item);
 		before = page.before;
 	} while (before !== null);
 	return runs;

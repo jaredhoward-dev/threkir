@@ -74,7 +74,7 @@ function recordingBackend() {
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),
-				trashedRunIds: new Set<string>(),
+				trashedRuns: new Map(),
 				runIdByExternalId: new Map<string, string>(),
 				runIdentities: [],
 				restoredAtByRunId: new Map(),
@@ -98,6 +98,9 @@ function recordingBackend() {
 			routes.push(row);
 		},
 		async fetchValidEventIds() {
+			return new Set<string>();
+		},
+		async fetchGoneOnStrava() {
 			return new Set<string>();
 		},
 	};

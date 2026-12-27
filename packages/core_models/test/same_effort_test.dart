@@ -47,4 +47,19 @@ void main() {
   test('a start in another zone is the same instant', () {
     expect(isSameEffort(seven, 5000, seven.toLocal(), 5000), isTrue);
   });
+
+  test('a deleted run is known by its second, or by its start and distance',
+      () {
+    bool deleted(Duration later, double? metres) => isDeletedEffort(
+        seven, 5000, (startedAt: seven.add(later), distanceMetres: metres));
+    expect(deleted(const Duration(milliseconds: 900), 9000), isTrue);
+    expect(deleted(const Duration(milliseconds: 900), null), isTrue);
+    expect(deleted(const Duration(seconds: 1), null), isFalse);
+    expect(deleted(const Duration(seconds: 180), 5200), isTrue);
+    expect(deleted(const Duration(seconds: 180), 5300), isFalse);
+    expect(deleted(const Duration(seconds: 181), 5000), isFalse);
+    expect(
+        isDeletedEffort(seven, 5000, (startedAt: null, distanceMetres: 5000)),
+        isFalse);
+  });
 }

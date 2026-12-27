@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
+	isDeletedRun,
 	CROSS_PROVIDER_DISTANCE_FRACTION,
 	CROSS_PROVIDER_START_TOLERANCE_S,
 	isCrossProviderDuplicate,
@@ -79,4 +80,17 @@ test('isCrossProviderDuplicate answers the case table the worker, the sync and t
 	for (const c of cases) {
 		assert.equal(isCrossProviderDuplicate(identity(c.candidate), c.held.map(identity)), c.same_run, c.name);
 	}
+});
+
+test('a deleted run is known by its second, or by its start and distance', () => {
+	const at = ms('2026-04-09T07:00:00Z');
+	const deleted = (laterMs: number, distanceM: number | null) =>
+		isDeletedRun(new Date(at).toISOString(), [5000], [{ itemDate: new Date(at + laterMs).toISOString(), distanceM }]);
+	assert.equal(deleted(900, 9000), true);
+	assert.equal(deleted(900, null), true);
+	assert.equal(deleted(1000, null), false);
+	assert.equal(deleted(180_000, 5200), true);
+	assert.equal(deleted(180_000, 5300), false);
+	assert.equal(deleted(181_000, 5000), false);
+	assert.equal(isDeletedRun(new Date(at).toISOString(), [5000], [{ itemDate: null, distanceM: 5000 }]), false);
 });
