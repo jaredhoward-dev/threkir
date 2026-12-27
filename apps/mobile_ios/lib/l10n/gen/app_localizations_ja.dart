@@ -4205,6 +4205,16 @@ class AppLocalizationsJa extends AppLocalizations {
       'インポートに失敗しました：クラウド専用のドキュメント選択ではなく、ローカルストレージからファイルを選んでください。';
 
   @override
+  String routesImportNotSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のルートを保存できませんでした',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
       markers,

@@ -248,7 +248,9 @@ Some per-device prefs are **never** synced to `user_settings` / `user_device_set
   (`mobile_*/lib/preferences.dart`, key `device_id`).
   `SettingsSyncService` lives as a verbatim twin in
   `mobile_android/lib/settings_sync.dart` and `mobile_ios/lib/settings_sync.dart`
-  — it pulls both bags on sign-in, overlays `preferred_unit`,
+  — it pulls both bags on sign-in, overlays `preferred_unit` (this phone's own
+  value, then the universal bag, then `user_profiles.preferred_unit`, as on
+  web; decisions § 3435),
   `voice_feedback_enabled`, and `voice_feedback_interval_km` onto local
   `Preferences`, and exposes `updateUniversal` / `updateDevice`
   passthroughs the settings screen uses for bag-only keys.

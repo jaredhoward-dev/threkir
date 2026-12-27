@@ -1075,14 +1075,21 @@ class _HomeScreenState extends State<HomeScreen>
     incomingRouteImport.value = null;
     final l10n = AppLocalizations.of(context);
     if (!result.ok) {
-      showTopBanner(context, l10n.routesImportSharedFailed);
+      showTopBanner(
+          context,
+          result.notSaved > 0
+              ? l10n.routesImportNotSaved(result.notSaved)
+              : l10n.routesImportSharedFailed);
       return;
     }
     final route = result.route!;
     showTopBanner(
         context,
-        l10n.routesImported(
-            result.routes.length, result.markerCount, route.name));
+        [
+          l10n.routesImported(
+              result.routes.length, result.markerCount, route.name),
+          if (result.notSaved > 0) l10n.routesImportNotSaved(result.notSaved),
+        ].join('\n'));
     // Of several, no one is the route that was shared, so none is opened.
     if (result.routes.length > 1) return;
     Navigator.of(context).push(

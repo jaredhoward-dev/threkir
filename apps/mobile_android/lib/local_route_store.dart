@@ -60,6 +60,40 @@ class PendingRouteMarker {
       };
 }
 
+/// A route's id was another account's on the server, so [owner]'s copy here is
+/// kept under [to] instead (decisions § 3435). [copied] once the copy is on
+/// disk, [done] once nothing here names [from] for it any more.
+class _RouteMove {
+  const _RouteMove(this.owner, this.from, this.to,
+      {this.copied = false, this.done = false});
+
+  final String owner;
+  final String from;
+  final String to;
+  final bool copied;
+  final bool done;
+
+  static _RouteMove? fromJson(Object? json) => switch (json) {
+        {
+          'owner': String owner,
+          'from': String from,
+          'to': String to,
+          'copied': bool copied,
+          'done': bool done,
+        } =>
+          _RouteMove(owner, from, to, copied: copied, done: done),
+        _ => null,
+      };
+
+  Map<String, dynamic> toJson() => {
+        'owner': owner,
+        'from': from,
+        'to': to,
+        'copied': copied,
+        'done': done,
+      };
+}
+
 /// Persists routes as JSON files on disk.
 class LocalRouteStore extends ChangeNotifier {
   /// Nullable so a save / saveBatch / delete that races ahead of
@@ -162,6 +196,13 @@ class LocalRouteStore extends ChangeNotifier {
   static const _pendingRemoteDeletesFilename =
       'pending_remote_route_deletes.json';
 
+  /// Every new id given by [giveNewId], oldest first. One not done is written
+  /// before anything else changes, so a stop part way is found and finished.
+  List<_RouteMove> _moves = [];
+  static const _movesFilename = 'moved_route_ids.json';
+  static const _doneMovesKept = 2000;
+  File get _movesFile => File('${_dir!.path}/$_movesFilename');
+
   /// The folder's own files, which no route's id may name.
   static const _notRoutes = {
     _syncedIdsFilename,
@@ -171,6 +212,7 @@ class LocalRouteStore extends ChangeNotifier {
     _offlinePinnedIdsFilename,
     _ownerTagsFilename,
     _pendingRemoteDeletesFilename,
+    _movesFilename,
   };
 
   static RowFiles _filesIn(Directory dir) => RowFiles(dir, taken: _notRoutes);
@@ -247,7 +289,7 @@ class LocalRouteStore extends ChangeNotifier {
   }
 
   List<Route> get routes => List.unmodifiable(
-        _routes.where((r) => _visibleToActiveOwner(r.id)),
+        _routes.where((r) => _visibleToActiveOwner(r.id) && !_replaced(r.id)),
       );
 
   /// Routes that need to be pushed to the cloud on the next sync
@@ -256,7 +298,9 @@ class LocalRouteStore extends ChangeNotifier {
   /// the active account (the display-side twin of §67's push filter).
   List<Route> get unsyncedRoutes => _routes
       .where((r) =>
-          !_syncedIds.contains(r.id) && _visibleToActiveOwner(r.id))
+          !_syncedIds.contains(r.id) &&
+          _visibleToActiveOwner(r.id) &&
+          !_replaced(r.id))
       .toList();
 
   int get unsyncedCount => unsyncedRoutes.length;
@@ -361,7 +405,8 @@ class LocalRouteStore extends ChangeNotifier {
             _offlinePinnedIds.contains(r.id) && _visibleToActiveOwner(r.id)),
       );
 
-  bool isOfflinePinned(String routeId) => _offlinePinnedIds.contains(routeId);
+  bool isOfflinePinned(String routeId) =>
+      _offlinePinnedIds.contains(currentRouteId(routeId));
 
   Set<String> get offlinePinnedIds => Set.unmodifiable(_offlinePinnedIds);
 
@@ -431,7 +476,12 @@ class LocalRouteStore extends ChangeNotifier {
     await _serialised(() async {
       final migrated = await _rekeyLegacyFiles(dir);
       await _loadAll();
-      await _loadSyncedIds(neverPushed: migrated.keys.toSet());
+      await _loadMoves();
+      await _loadSyncedIds(neverPushed: {
+        ...migrated.keys,
+        for (final m in _moves)
+          if (!m.done) ...[m.from, m.to],
+      });
       await _loadOfflinePinnedIds();
       await _loadOwnerTags();
       await _loadPendingRemoteDeletes();
@@ -440,10 +490,23 @@ class LocalRouteStore extends ChangeNotifier {
       _choiceKnown
         ..clear()
         ..addAll(await _readIdSet(_choiceKnownFile) ?? const <String>{});
-      await _noteChoiceKnown([...migrated.keys, ..._unmigratedFiles.keys]);
-      if (migrated.isEmpty) return;
       final rename = renamePack ??
           (overrideDirectory == null ? OfflineTilePackStore.renamePack : null);
+      for (final move in _moves.toList()) {
+        if (move.done || !_holds(move.from)) continue;
+        try {
+          if (_replaced(move.from)) {
+            await _moveState(move);
+          } else {
+            await _giveNewId(move.from, move.owner);
+          }
+          if (_replaced(move.from)) await rename?.call(move.from, move.to);
+        } catch (e) {
+          debugPrint('local_route_store: move of ${move.from} waits: $e');
+        }
+      }
+      await _noteChoiceKnown([...migrated.keys, ..._unmigratedFiles.keys]);
+      if (migrated.isEmpty) return;
       await _finishRekey(migrated, rename);
     });
   }
@@ -525,6 +588,208 @@ class LocalRouteStore extends ChangeNotifier {
     if (!dir.existsSync()) dir.createSync(recursive: true);
     _dir = dir;
     return dir;
+  }
+
+  bool _holds(String routeId) => _routes.any((r) => r.id == routeId);
+
+  /// Whether [routeId] is a copy [giveNewId] has replaced and [finishMove] has
+  /// yet to remove.
+  bool _replaced(String routeId) => _moves.any(
+      (m) => m.copied && !m.done && m.from == routeId && _holds(m.to));
+
+  /// The id the signed-in account's route [routeId] is kept under now. A page,
+  /// a watch or a run in progress may still name the one it had.
+  String currentRouteId(String routeId) {
+    final owner = _activeOwner;
+    if (owner == null) return routeId;
+    var now = routeId;
+    for (var i = 0; i < 4; i++) {
+      if (_holds(now) && _visibleToActiveOwner(now) && !_replaced(now)) break;
+      final next = _moves
+          .where((m) => m.owner == owner && m.from == now && _holds(m.to))
+          .lastOrNull;
+      if (next == null) break;
+      now = next.to;
+    }
+    return now;
+  }
+
+  /// Keep [owner]'s unsent route [routeId] under an id of the account's own,
+  /// because the server holds [routeId] for somebody else and will never take
+  /// it. Returns the route to send, or null when there is no such route.
+  ///
+  /// The old copy stays, unseen, until [finishMove]. What outside this store
+  /// names the old id is the caller's to change in between.
+  Future<Route?> giveNewId(String routeId, String owner) =>
+      _serialised(() => _giveNewId(routeId, owner));
+
+  Future<Route?> _giveNewId(String routeId, String owner) async {
+    final route = _routes.where((r) => r.id == routeId).firstOrNull;
+    final tag = ownerTag(routeId);
+    if (route == null ||
+        owner.isEmpty ||
+        _syncedIds.contains(routeId) ||
+        _replaced(routeId) ||
+        (tag.isNotEmpty && tag != owner)) {
+      return null;
+    }
+    // Made from the two ids, so a second try lands on the same copy.
+    final move = _RouteMove(owner, routeId, restoredCopyId(owner, routeId));
+    final copy = _withJson(route, {'id': move.to, 'userId': owner});
+    final others = [
+      for (final m in _moves)
+        if (m.owner != owner || m.from != routeId) m,
+    ];
+    await _writeMoves([...others, move]);
+    await writeJsonAtomic(
+        _filesIn(await _ensureDir()).of(copy.id), _routeRecord(copy));
+    final at = _routes.indexWhere((r) => r.id == routeId);
+    _routes
+      ..insert(at, copy)
+      ..removeWhere((r) => r.id == copy.id && !identical(r, copy));
+    _deletedIds.remove(copy.id);
+    _syncedIds.remove(copy.id);
+    _syncedIdsCleared.add(copy.id);
+    await _persistSyncedIds();
+    await _clearPendingRemoteDelete(copy.id);
+    await _writeMoves([
+      ...others,
+      _RouteMove(owner, routeId, copy.id, copied: true),
+    ]);
+    await _moveState(move);
+    notifyListeners();
+    return copy;
+  }
+
+  /// Give [move]'s new copy everything this store keeps beside the old one.
+  /// Each file is written once with both changes, so repeating this after a
+  /// stop never brings back a pin or a marker dealt with since.
+  Future<void> _moveState(_RouteMove move) async {
+    final _RouteMove(:owner, :from, :to) = move;
+    // The old copy too: untagged, another account would be shown it.
+    for (final id in [from, to]) {
+      _ownerTags[id] = owner;
+      _ownerTagsTouched.add(id);
+    }
+    await _persistOwnerTags();
+    if (_choiceKnown.contains(from)) await _noteChoiceKnown([to]);
+    if (_offlinePinnedIds.remove(from)) {
+      _offlinePinnedCleared.add(from);
+      _offlinePinnedIds.add(to);
+      _offlinePinnedCleared.remove(to);
+      await _persistOfflinePinnedIds();
+    }
+    final fields = _pendingFields(from);
+    if (fields.isNotEmpty) {
+      for (final field in fields) {
+        _pendingEdits
+          ..remove('$from/$field')
+          ..add('$to/$field');
+        _pendingEditsCleared
+          ..add('$from/$field')
+          ..remove('$to/$field');
+      }
+      await _persistPendingEdits();
+    }
+    if (_pendingMarkers.remove(from) case final markers?) {
+      _pendingMarkersCleared
+        ..add(from)
+        ..remove(to);
+      _pendingMarkers[to] = markers;
+      await _persistPendingMarkers();
+    }
+  }
+
+  /// The moves still to be finished, whoever is signed in.
+  List<({String owner, String from, String to})> get openMoves => [
+        for (final m in _moves)
+          if (m.copied && !m.done && _holds(m.to))
+            (owner: m.owner, from: m.from, to: m.to),
+      ];
+
+  /// Remove the old copy of a route [giveNewId] gave a new id, now that nothing
+  /// else names it. False when what was kept beside it is not on disk under
+  /// the new id yet; the move then stays open.
+  Future<bool> finishMove(String from, String owner) =>
+      _serialised(() => _finishMove(from, owner));
+
+  Future<bool> _finishMove(String from, String owner) async {
+    final at = _moves.indexWhere(
+        (m) => m.copied && !m.done && m.from == from && m.owner == owner);
+    if (at < 0) return true;
+    if (!_holds(_moves[at].to)) return false;
+    // A sidecar that could not be written keeps its ledger.
+    if (_syncedIdsCleared.isNotEmpty) await _persistSyncedIds();
+    if (_ownerTagsTouched.isNotEmpty) await _persistOwnerTags();
+    if (_offlinePinnedCleared.isNotEmpty) await _persistOfflinePinnedIds();
+    if (_pendingMarkersCleared.isNotEmpty) await _persistPendingMarkers();
+    if (_syncedIdsCleared.isNotEmpty ||
+        _ownerTagsTouched.isNotEmpty ||
+        _offlinePinnedCleared.isNotEmpty ||
+        _pendingMarkersCleared.isNotEmpty) {
+      return false;
+    }
+    await _removeReplaced(at);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> _removeReplaced(int at) async {
+    final move = _moves[at];
+    await _deleteRouteFile(await _ensureDir(), move.from);
+    _routes.removeWhere((r) => r.id == move.from);
+    if (_ownerTags.remove(move.from) != null) {
+      _ownerTagsTouched.add(move.from);
+      await _persistOwnerTags();
+    }
+    await _writeMoves([
+      for (final (i, m) in _moves.indexed)
+        i == at
+            ? _RouteMove(m.owner, m.from, m.to, copied: true, done: true)
+            : m,
+    ]);
+  }
+
+  /// Deleting a route part way through a move deletes the copy it replaces.
+  Future<void> _dropReplacedBy(Set<String> routeIds) async {
+    for (var i = 0; i < _moves.length; i++) {
+      final m = _moves[i];
+      if (m.copied &&
+          !m.done &&
+          routeIds.contains(m.to) &&
+          _holds(m.to)) {
+        await _removeReplaced(i);
+      }
+    }
+  }
+
+  Future<void> _loadMoves() async {
+    _moves = [];
+    final file = _movesFile;
+    if (!file.existsSync()) return;
+    try {
+      final data = jsonDecode(await file.readAsString());
+      if (data case {'moves': final List<dynamic> moves}) {
+        _moves = [for (final m in moves) ?_RouteMove.fromJson(m)];
+      }
+    } catch (e) {
+      debugPrint('Failed to read moved route ids: $e');
+    }
+  }
+
+  /// Throws when it cannot be written, before anything it names has changed.
+  Future<void> _writeMoves(List<_RouteMove> moves) async {
+    var spare = moves.where((m) => m.done).length - _doneMovesKept;
+    final kept = [
+      for (final m in moves)
+        if (!m.done || spare-- <= 0) m,
+    ];
+    await _ensureDir();
+    await writeJsonAtomic(_movesFile, {
+      kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+      'moves': [for (final m in kept) m.toJson()],
+    });
+    _moves = kept;
   }
 
   /// Persist [route] to disk. By default marks it **unsynced** so the
@@ -637,8 +902,8 @@ class LocalRouteStore extends ChangeNotifier {
     List<String>? tags,
     required bool pushed,
   }) =>
-      _serialised(
-          () => _editRoute(routeId, isPublic, isStarred, tags, pushed));
+      _serialised(() => _editRoute(
+          currentRouteId(routeId), isPublic, isStarred, tags, pushed));
 
   Future<Route?> _editRoute(String routeId, bool? isPublic, bool? isStarred,
       List<String>? tags, bool pushed) async {
@@ -709,7 +974,11 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> keepOffline(Route route) =>
       _serialised(() => _keepOffline(_withCanonicalId(route)));
 
-  Future<void> _keepOffline(Route route) async {
+  Future<void> _keepOffline(Route given) async {
+    // Another account's own route can have the id a copy here had.
+    final ours = given.userId.isEmpty || given.userId == _activeOwner;
+    final id = ours ? currentRouteId(given.id) : given.id;
+    final route = id == given.id ? given : _withJson(given, {'id': id});
     final held = _routes.where((r) => r.id == route.id).firstOrNull;
     final replace = held == null ||
         _syncedIds.contains(route.id) &&
@@ -983,6 +1252,7 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> delete(String routeId) => _serialised(() => _delete(routeId));
 
   Future<void> _delete(String routeId) async {
+    await _dropReplacedBy({routeId});
     await _deleteRouteFile(await _ensureDir(), routeId);
     _routes.removeWhere((r) => r.id == routeId);
     _deletedIds.add(routeId);
@@ -1024,6 +1294,7 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> _deleteMany(Iterable<String> routeIds) async {
     if (routeIds.isEmpty) return;
     final ids = routeIds.toSet();
+    await _dropReplacedBy(ids);
     final dir = await _ensureDir();
     for (final id in ids) {
       await _deleteRouteFile(dir, id);
@@ -1053,7 +1324,7 @@ class LocalRouteStore extends ChangeNotifier {
   /// Mark a route as kept-on-device. The pin is local-only — never
   /// pushed to Supabase. Idempotent (re-pinning is a no-op).
   Future<void> pinOffline(String routeId) =>
-      _serialised(() => _pinOffline(routeId));
+      _serialised(() => _pinOffline(currentRouteId(routeId)));
 
   Future<void> _pinOffline(String routeId) async {
     if (!_offlinePinnedIds.add(routeId)) return;
@@ -1063,7 +1334,7 @@ class LocalRouteStore extends ChangeNotifier {
   }
 
   Future<void> unpinOffline(String routeId) =>
-      _serialised(() => _unpinOffline(routeId));
+      _serialised(() => _unpinOffline(currentRouteId(routeId)));
 
   Future<void> _unpinOffline(String routeId) async {
     if (!_offlinePinnedIds.remove(routeId)) return;
@@ -1152,6 +1423,17 @@ class LocalRouteStore extends ChangeNotifier {
               debugPrint('Account erasure: route not removed: $e');
               complete = false;
             }
+          }
+        }
+        if (_moves.any((m) => m.owner == userId)) {
+          try {
+            await _writeMoves([
+              for (final m in _moves)
+                if (m.owner != userId) m,
+            ]);
+          } catch (e) {
+            debugPrint('Account erasure: moved route ids not removed: $e');
+            complete = false;
           }
         }
         final queued = {
@@ -1283,6 +1565,7 @@ class LocalRouteStore extends ChangeNotifier {
         .where((f) => !f.path.endsWith(_pendingEditsFilename))
         .where((f) => !f.path.endsWith(_pendingMarkersFilename))
         .where((f) => !f.path.endsWith(_choiceKnownFilename))
+        .where((f) => !f.path.endsWith(_movesFilename))
         .where((f) => !isLegacyRouteId(_idOfFile(f)))
         .toList();
     files.addAll([

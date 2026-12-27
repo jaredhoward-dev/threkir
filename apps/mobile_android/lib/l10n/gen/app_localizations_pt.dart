@@ -4507,6 +4507,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'Falha na importação: escolha o ficheiro do armazenamento local, não de um seletor de documentos apenas na nuvem.';
 
   @override
+  String routesImportNotSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Não foi possível guardar $count rotas',
+      one: 'Não foi possível guardar 1 rota',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
       markers,
@@ -33740,6 +33751,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get routesImportFailedLocalOnly =>
       'Falha na importação: escolha o arquivo do armazenamento local, não de um seletor de documentos apenas na nuvem.';
+
+  @override
+  String routesImportNotSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Não foi possível salvar $count rotas',
+      one: 'Não foi possível salvar 1 rota',
+    );
+    return '$_temp0';
+  }
 
   @override
   String routesImported(int count, int markers, String name) {

@@ -6879,6 +6879,12 @@ abstract class AppLocalizations {
   /// **'Import failed: pick the file from local storage, not a cloud-only document picker.'**
   String get routesImportFailedLocalOnly;
 
+  /// Banner line after importing route files: how many routes were read but could not be saved on the phone, for example because it is full. Shown under routesImported when others were saved, or alone when none was.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 route could not be saved} other{{count} routes could not be saved}}'**
+  String routesImportNotSaved(int count);
+
   /// Banner after importing a route file. One route is named, with how many course markers (aid stations, cut-offs and so on) the file carried; several give a count.
   ///
   /// In en, this message translates to:

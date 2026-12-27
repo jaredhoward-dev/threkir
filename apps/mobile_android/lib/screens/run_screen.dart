@@ -1388,10 +1388,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (!mounted ||
         route == null ||
         _state != _ScreenState.idle ||
-        _startRequested ||
-        !widget.routeStore.wasDeleted(route.id)) {
+        _startRequested) {
       return;
     }
+    final id = widget.routeStore.currentRouteId(route.id);
+    if (id != route.id) {
+      final moved =
+          widget.routeStore.routes.where((r) => r.id == id).firstOrNull;
+      if (moved != null) setState(() => _selectedRoute = moved);
+      return;
+    }
+    if (!widget.routeStore.wasDeleted(route.id)) return;
     _setFollowedRoute(null);
     _showTopBanner(_l10n.runRouteDeleted(route.name));
     _announceA11yState(_l10n.runRouteDeleted(route.name));
@@ -4103,13 +4110,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // neither, the run keeps its link to the
     // route and the runner is told the line is gone, never left to find out
     // from a chip that is not there.
-    final restoredRouteId = partial.routeId;
+    final namedRouteId = partial.routeId;
+    final restoredRouteId = namedRouteId == null
+        ? null
+        : widget.routeStore.currentRouteId(namedRouteId);
     var routeLost = false;
     if (restoredRouteId != null && restoredRouteId.isNotEmpty) {
       cm.Route? match;
       try {
         final stored = await widget.runStore.loadInProgressRoute(partial.id);
-        if (stored != null && stored.id == restoredRouteId) match = stored;
+        if (stored != null &&
+            (stored.id == restoredRouteId || stored.id == namedRouteId)) {
+          match = stored;
+        }
       } catch (e) {
         debugPrint('in-progress route read failed: $e');
       }

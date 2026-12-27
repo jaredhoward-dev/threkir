@@ -4511,6 +4511,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Échec de l\'import : choisissez le fichier dans le stockage local, pas dans un sélecteur de documents uniquement cloud.';
 
   @override
+  String routesImportNotSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itinéraires n\'ont pas pu être enregistrés',
+      one: '1 itinéraire n\'a pas pu être enregistré',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
       markers,

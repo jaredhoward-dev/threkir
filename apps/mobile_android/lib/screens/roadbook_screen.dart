@@ -63,6 +63,18 @@ Future<void> forgetRoadbookPlans({Iterable<String>? routeIds}) async {
   }
 }
 
+/// Keep the plan of route [from] under [to], the id the route now has. A plan
+/// already under [to] was made since and stays.
+Future<void> moveRoadbookPlan(String from, String to) async {
+  final prefs = await SharedPreferences.getInstance();
+  final plan = prefs.getString(roadbookPlanPrefsKey(from));
+  if (plan == null) return;
+  if (!prefs.containsKey(roadbookPlanPrefsKey(to))) {
+    await prefs.setString(roadbookPlanPrefsKey(to), plan);
+  }
+  await prefs.remove(roadbookPlanPrefsKey(from));
+}
+
 /// The three inputs a race schedule cannot be honest without: the goal time it
 /// allocates, the wall-clock start a clock-only cut-off is resolved against,
 /// and the model that distributes the goal across the course.

@@ -183,6 +183,11 @@ class LocalRunStore extends ChangeNotifier {
   /// See `docs/architecture/decisions.md § 67` for the owner-tag design.
   String? Function()? currentUserIdProvider;
 
+  /// The id a route the runner followed is kept under now
+  /// (`LocalRouteStore.currentRouteId`). A run saved after its route was given
+  /// a new one may still name the old.
+  String Function(String routeId)? currentRouteIdProvider;
+
   static const _inProgressFilename = 'in_progress.json';
   static const _inProgressRouteFilename = 'in_progress_route.json';
   // Sidecar file listing the ids of runs that have synced to the cloud.
@@ -704,7 +709,7 @@ class LocalRunStore extends ChangeNotifier {
       run = _withMetadata(run, const {}, without: MetadataKeys.exportedRunId);
     }
     Run stamped = _withLastModified(
-        _withClimb(_withCanonicalRoute(run)), DateTime.now());
+        _withClimb(_withCurrentRoute(run)), DateTime.now());
     // Owner-tag the run with the userId that was signed in at save
     // time. Prevents the cross-user contamination bug on a shared
     // device — when User A records a run, signs out, and User B
@@ -1313,7 +1318,25 @@ class LocalRunStore extends ChangeNotifier {
   /// written, because the run is no longer on this phone.
   Future<bool> update(Run updated) => _serialised(() => _update(updated));
 
-  Future<bool> _update(Run updated) async {
+  /// Point [owner]'s runs, and those nobody has signed in for yet, at [to]
+  /// where they name the route [from], which now has that id. One the server
+  /// holds gets the link as a pending edit. Asking twice changes nothing.
+  Future<void> followMovedRoute(String from, String to, String owner) =>
+      _serialised(() async {
+        final ids = [
+          for (final s in _summaries)
+            if (s.routeId == from &&
+                (_untagged(s) || s.createdByUserId == owner))
+              s.id,
+        ];
+        for (final id in ids) {
+          final run = await _runByIdRaw(id);
+          if (run == null || run.routeId != from) continue;
+          await _update(_withRoute(run, to), byRunner: false);
+        }
+      });
+
+  Future<bool> _update(Run updated, {bool byRunner = true}) async {
     if (!_hasRunFile(updated.id)) {
       await _catchUpMoved();
       final id = currentRunId(updated.id);
@@ -1337,7 +1360,7 @@ class LocalRunStore extends ChangeNotifier {
     final stamped = _withLastModified(updated, DateTime.now());
     final stored = asFieldEdit
         ? _withServerUpdatedAt(stamped, serverUpdatedAtOf(previous))
-        : runIsImport(stamped)
+        : byRunner && runIsImport(stamped)
             ? _withEditedHere(stamped)
             : stamped;
     if (asFieldEdit) {
@@ -1453,19 +1476,29 @@ class LocalRunStore extends ChangeNotifier {
   static Run _withCanonicalRoute(Run run) {
     final routeId = run.routeId;
     if (routeId == null || !isLegacyRouteId(routeId)) return run;
-    return Run(
-      id: run.id,
-      startedAt: run.startedAt,
-      duration: run.duration,
-      distanceMetres: run.distanceMetres,
-      track: run.track,
-      routeId: canonicalRouteId(routeId),
-      source: run.source,
-      externalId: run.externalId,
-      metadata: run.metadata,
-      createdAt: run.createdAt,
-    );
+    return _withRoute(run, canonicalRouteId(routeId));
   }
+
+  Run _withCurrentRoute(Run given) {
+    final run = _withCanonicalRoute(given);
+    final routeId = run.routeId;
+    if (routeId == null) return run;
+    final now = currentRouteIdProvider?.call(routeId) ?? routeId;
+    return now == routeId ? run : _withRoute(run, now);
+  }
+
+  static Run _withRoute(Run run, String routeId) => Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: run.track,
+        routeId: routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: run.metadata,
+        createdAt: run.createdAt,
+      );
 
   /// [run] carrying its climb under the key the list, the week and the recap
   /// read, the key a pulled run carries it on (`ApiClient._runFromRow`). A run

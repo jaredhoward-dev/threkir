@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:core_models/core_models.dart' show Route;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
@@ -19,6 +20,19 @@ Uint8List _kmz(Map<String, String> entries) {
     archive.addFile(ArchiveFile.bytes(name, utf8.encode(body)));
   });
   return Uint8List.fromList(ZipEncoder().encode(archive));
+}
+
+/// A phone with no room for the routes named.
+class _FullFor extends LocalRouteStore {
+  _FullFor(this.names);
+
+  final Set<String> names;
+
+  @override
+  Future<void> saveImported(Route route, List<PendingRouteMarker> markers) =>
+      names.contains(route.name)
+          ? throw const FileSystemException('No space left on device')
+          : super.saveImported(route, markers);
 }
 
 const _gpx = '''<?xml version="1.0"?>
@@ -313,6 +327,25 @@ void main() {
         final outcome = await _service(store).importPath(f.path);
         expect(outcome.ok, isTrue);
         expect(outcome.route!.waypoints, hasLength(3));
+      });
+    });
+
+    testWidgets('a route that cannot be saved does not stop the rest',
+        (tester) async {
+      await tester.runAsync(() async {
+        final full = _FullFor({'One'});
+        await full.init(overrideDirectory: tmp);
+        final f = File('${tmp.path}/two.gpx')..writeAsStringSync(_twoTracks);
+        final outcome = await _service(full).importPath(f.path);
+        expect(outcome.routes.map((r) => r.name), ['Two']);
+        expect(outcome.notSaved, 1);
+        expect(full.routes.map((r) => r.name), ['Two']);
+
+        final none = _FullFor({'One', 'Two'});
+        await none.init(overrideDirectory: tmp);
+        final nothing = await _service(none).importPath(f.path);
+        expect(nothing.ok, isFalse);
+        expect(nothing.notSaved, 2);
       });
     });
 
