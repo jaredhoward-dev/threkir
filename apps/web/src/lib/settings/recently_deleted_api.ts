@@ -13,9 +13,9 @@ import {
 	isRecentlyDeletedOff,
 	parseRestoreResult,
 	runDelete,
-	runIdsInTrash,
 	runsInTrash,
 	type DeleteChoice,
+	type DeletedRun,
 	type DeletedItem,
 	type DeletedItemKind,
 	type DeletedItemsPage,
@@ -119,15 +119,9 @@ export async function deleteItem(
 	});
 }
 
-/// The ids of the runner's runs in the trash; none while it is off. Throws when
+/// The runner's runs in the trash, by id; none while it is off. Throws when
 /// they could not all be read.
-export async function trashedRunIds(): Promise<Set<string>> {
-	return runIdsInTrash(fetchDeletedItems);
-}
-
-/// When each of the runner's runs in the trash started, by id. As
-/// `trashedRunIds` otherwise.
-export async function trashedRunStarts(): Promise<Map<string, string | null>> {
+export async function trashedRuns(): Promise<Map<string, DeletedRun>> {
 	return runsInTrash(fetchDeletedItems);
 }
 

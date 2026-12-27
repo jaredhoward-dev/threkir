@@ -132,13 +132,18 @@ export interface StravaRunInput {
 export interface StravaArchiveStore {
 	/// False once the account the import started for is no longer signed in.
 	signedIn(): boolean;
-	/// Every run in the account. Throws when the read did not reach the end: a
-	/// partial list would import what it could not see a second time.
+	/// Every run in the account. Throws when the read did not reach the end, or
+	/// Recently deleted could not be read: a partial list would import what it
+	/// could not see a second time.
 	existingRuns(): Promise<ExistingRun[]>;
 	shoes(): Promise<ShoeLike[]>;
-	/// What the account has of the run this app wrote a file from. Throws when it
-	/// cannot tell.
-	exportedRunHere(exportedRunId: string): Promise<'skipped' | 'trashed' | null>;
+	/// What the account has of an activity nothing in `existingRuns` matched.
+	knownRun(file: {
+		/// The run this app wrote the activity's file from.
+		exportedRunId: string | null;
+		startedAt: string;
+		distancesM: readonly number[];
+	}): Promise<'skipped' | 'trashed' | null>;
 	/// Null when the runner deleted the activity and can still restore it.
 	saveRun(
 		run: StravaRunInput,
@@ -338,14 +343,14 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 		innerName = innerName.replace(/\.gz$/i, '');
 	}
 	if (member.parser === 'fit') {
-		const { run: parsed, records } = await parseFitActivity(await blob.arrayBuffer()).catch((err: unknown) => {
+		const { run: parsed, records, exportedRunId } = await parseFitActivity(await blob.arrayBuffer()).catch((err: unknown) => {
 			throw new Error(`Corrupt FIT file: ${thrownMessage(err)}`);
 		});
 		if (!parsed) {
 			if (records.track.length < 2) {
-				return { ...NO_TRACK, hrSeries: records.hr_series, unreadable: new Error('Corrupt FIT file: no session') };
+				return { ...NO_TRACK, exportedRunId, hrSeries: records.hr_series, unreadable: new Error('Corrupt FIT file: no session') };
 			}
-			return { ...NO_TRACK, track: records.track, deviceDistance: records.distance_stream };
+			return { ...NO_TRACK, track: records.track, deviceDistance: records.distance_stream, exportedRunId };
 		}
 		return {
 			...NO_TRACK,
@@ -353,6 +358,7 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 			fileDistanceM: parsed.distance_m,
 			hrSeries: parsed.hr_series,
 			indoor: parsed.indoor,
+			exportedRunId,
 		};
 	}
 	const { route, hrSeries, indoor, exportedRunId } = await parseActivityFile(new File([blob], innerName));
@@ -382,9 +388,17 @@ async function importOne(
 ): Promise<number | null> {
 	const { track, deviceDistance, fileDistanceM, hrSeries, indoor, unreadable, exportedRunId } =
 		await readTrack(archive, row);
-	const here = exportedRunId === null ? null : await store.exportedRunHere(exportedRunId);
-	if (here !== null) {
-		progress[here]++;
+	// Strava's own figure for the activity, as the mobile importer and the
+	// Strava API ingest store it; the file's only when the CSV has none.
+	const runDistanceM = importedDistanceMetres(
+		row.distanceM,
+		deviceDistance,
+		track?.length ?? 0,
+		fileDistanceM,
+	);
+	const known = await store.knownRun({ exportedRunId, startedAt, distancesM: [runDistanceM] });
+	if (known !== null) {
+		progress[known]++;
 		return null;
 	}
 	const durationS = storedDurationS(row.durationS, track);
@@ -406,15 +420,6 @@ async function importOne(
 	// Written with the run and cleared once they are all up, so a tab closed in
 	// between leaves the run saying which photos it is owed.
 	if (photos.kept.length > 0) metadata[METADATA_KEYS.import_pending_photos] = photos.kept;
-
-	// Strava's own figure for the activity, as the mobile importer and the
-	// Strava API ingest store it; the file's only when the CSV has none.
-	const runDistanceM = importedDistanceMetres(
-		row.distanceM,
-		deviceDistance,
-		track?.length ?? 0,
-		fileDistanceM,
-	);
 
 	let saved: Awaited<ReturnType<StravaArchiveStore['saveRun']>>;
 	try {

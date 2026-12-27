@@ -6,6 +6,7 @@
 // Invocation:
 //   npx tsx --test src/lib/backup/restore_orchestrator.test.ts
 
+import type { DeletedRun } from '../settings/recently_deleted';
 import type { JsonObject } from '../types.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,10 +37,12 @@ interface FakeBackend extends RestoreBackend {
 		upsertRun: Error;
 		upsertRoute: Error;
 		fetchValidEventIds: Error;
+		fetchGoneOnStrava: Error;
 		healthDataConsented: Error;
 	}>;
 	validEventIds: Set<string>;
-	trashed: Set<string>;
+	trashed: Map<string, DeletedRun>;
+	goneOnStrava: Set<string>;
 	skipped: Set<string>;
 	consented: boolean;
 	uploadTrackSelectiveFailure?: (path: string) => Error | null;
@@ -56,7 +59,8 @@ function makeFakeBackend(): FakeBackend {
 		uploadBytes,
 		failures,
 		validEventIds: new Set<string>(),
-		trashed: new Set<string>(),
+		trashed: new Map(),
+		goneOnStrava: new Set<string>(),
 		skipped: new Set<string>(),
 		consented: true,
 		async healthDataConsented() {
@@ -95,7 +99,7 @@ function makeFakeBackend(): FakeBackend {
 		async fetchOwned() {
 			return {
 				runIds: new Set<string>(),
-				trashedRunIds: fake.trashed,
+				trashedRuns: fake.trashed,
 				runIdByExternalId: new Map<string, string>(),
 				runIdentities: [],
 				restoredAtByRunId: new Map(),
@@ -124,6 +128,11 @@ function makeFakeBackend(): FakeBackend {
 			calls.push({ method: 'fetchValidEventIds', arg: ids });
 			if (failures.fetchValidEventIds) throw failures.fetchValidEventIds;
 			return new Set([...fake.validEventIds].filter((id) => ids.includes(id)));
+		},
+		async fetchGoneOnStrava(ids) {
+			calls.push({ method: 'fetchGoneOnStrava', arg: ids });
+			if (failures.fetchGoneOnStrava) throw failures.fetchGoneOnStrava;
+			return new Set(ids.filter((id) => fake.goneOnStrava.has(id)));
 		}
 	};
 	return fake;
@@ -492,6 +501,7 @@ function emptyResult(): RestoreResult {
 		foodLogImported: 0,
 		runsAlreadyHere: 0,
 		runsInTrash: 0,
+		runsGoneOnStrava: 0,
 		copied: false,
 		profileRestored: false,
 		warnings: [],
@@ -1183,7 +1193,7 @@ test('restoreWarningLogFields keeps a uuid id, counts columns and scrubs the fai
 
 test('a run waiting in Recently deleted is counted as that, and none of its files are sent', async () => {
 	const backend = makeFakeBackend();
-	backend.trashed.add('gone');
+	backend.trashed.set('gone', { itemDate: null, distanceM: null });
 	backend.skipped.add('same-activity');
 	const run = (id: string) => ({ id, started_at: '2026-01-01T08:00:00Z', distance_m: 5000 });
 	const result = await restoreOrchestrate(
@@ -1200,4 +1210,37 @@ test('a run waiting in Recently deleted is counted as that, and none of its file
 		backend.calls.filter((c) => c.method === 'upsertRun').map((c) => (c.arg as JsonObject).id),
 		['same-activity', 'new']
 	);
+});
+
+const UNKNOWN = { itemDate: null, distanceM: null };
+
+test('a run deleted on Strava is counted on its own, before Recently deleted, and nothing of it is sent', async () => {
+	const [erased, waiting, new_] = ['1', '2', '3'].map((n) => `0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e1${n}`);
+	const run = (id: string, source = 'strava') => ({ id, source, started_at: '2026-01-01T08:00:00Z', distance_m: 5000 });
+	const backup = () =>
+		makeParsedBackup({
+			runs: [run(erased), run(waiting), run(new_), run('own', 'app')],
+			tracks: { [erased]: new Uint8Array([1]) }
+		});
+	const backend = makeFakeBackend();
+	backend.goneOnStrava = new Set([erased, waiting]);
+	backend.trashed.set(waiting, UNKNOWN);
+	const result = await restoreOrchestrate(backup(), 'user-1', backend);
+	assert.deepEqual([result.runsGoneOnStrava, result.runsInTrash, result.runsImported], [2, 0, 2]);
+	assert.equal(backend.calls.filter((c) => c.method === 'uploadTrack').length, 0);
+	assert.deepEqual(backend.calls.find((c) => c.method === 'fetchGoneOnStrava')?.arg, [erased, waiting, new_]);
+
+	const down = makeFakeBackend();
+	down.failures.fetchGoneOnStrava = new Error('offline');
+	down.skipped.add(erased);
+	const other = await restoreOrchestrate(backup(), 'user-1', down);
+	assert.deepEqual([other.runsGoneOnStrava, other.runsImported, other.warnings.length], [0, 3, 0], 'the database still skips it');
+});
+
+test('a second copy of a deleted run is left out by its start and distance', async () => {
+	const backend = makeFakeBackend();
+	backend.trashed.set('gone', { itemDate: '2026-01-01T08:02:00+00:00', distanceM: 5100 });
+	const run = (id: string, distance_m: number) => ({ id, source: 'app', started_at: '2026-01-01T08:00:00Z', distance_m });
+	const result = await restoreOrchestrate(makeParsedBackup({ runs: [run('copy', 5000), run('longer', 9000)] }), 'user-1', backend);
+	assert.deepEqual([result.runsInTrash, result.runsImported], [1, 1]);
 });

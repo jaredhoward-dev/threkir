@@ -12,6 +12,7 @@
 import type { ActivityType, TrackPoint } from '../types';
 import { haversineMetres } from '../runs/run_stats';
 import { smoothDistance, type GpsEvent } from '../runs/gps_distance';
+import { asRunId, FIT_RUN_ID_FIELD } from './exported_run_id';
 
 /// Canonical per-lap shape registered in docs/backend/metadata.md § laps. `index`
 /// is 1-based; `start_offset_s` is the cumulative duration up to the START
@@ -577,7 +578,7 @@ export type FitRecordSeries = Pick<ParsedFitRun, 'track' | 'distance_stream' | '
 /// returns the route of a session-less file the same way.
 export async function parseFitActivity(
 	buf: ArrayBuffer,
-): Promise<{ run: ParsedFitRun | null; records: FitRecordSeries }> {
+): Promise<{ run: ParsedFitRun | null; records: FitRecordSeries; exportedRunId: string | null }> {
 	const FitParser = await loadFitParser();
 	const parser = new FitParser({
 		// Match the rest of the codebase: metres + m/s + °C + Pa.
@@ -593,6 +594,9 @@ export async function parseFitActivity(
 	});
 
 	const data = await parser.parseAsync(buf);
+	const exportedRunId = asRunId(
+		(data as { file_creator?: Record<string, unknown> }).file_creator?.[FIT_RUN_ID_FIELD],
+	);
 
 	const records = data.records ?? [];
 
@@ -651,7 +655,7 @@ export async function parseFitActivity(
 		hr_series: hrSeries,
 	};
 	const session = data.sessions?.[0];
-	if (!session || !session.start_time) return { run: null, records: series };
+	if (!session || !session.start_time) return { run: null, records: series, exportedRunId };
 
 	const sport = normalizeSportToken(session.sport) ?? '';
 	const rawSubSport = (session as { sub_sport?: unknown }).sub_sport;
@@ -739,5 +743,5 @@ export async function parseFitActivity(
 		),
 		...series,
 	};
-	return { run, records: series };
+	return { run, records: series, exportedRunId };
 }

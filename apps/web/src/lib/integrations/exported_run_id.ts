@@ -1,5 +1,7 @@
 import { restoredCopyId } from '../backup/copy_id';
 import { isEntityId } from '../core/entity_id';
+import type { DeletedRun } from '../settings/recently_deleted';
+import { isDeletedRun } from './garmin_dedupe';
 
 /// The namespace of the one element this app adds to a run's GPX or TCX:
 /// `<threkir:run>` holding the run's id, among the track's or the activity's
@@ -12,14 +14,22 @@ export const RUN_ID_NAMESPACE = 'https://threkir.com/xmlschemas/run/1';
 /// A file that names two is not one run's export.
 export function exportedRunId(doc: Pick<Document, 'getElementsByTagNameNS'>): string | null {
 	const named = doc.getElementsByTagNameNS(RUN_ID_NAMESPACE, 'run');
-	const id = named.length === 1 ? named[0].textContent?.trim().toLowerCase() : undefined;
-	return id !== undefined && isEntityId(id) ? id : null;
+	return asRunId(named.length === 1 ? named[0].textContent : null);
+}
+
+/// The developer field the phone's FIT export names its run in
+/// (`run_share_card.dart`, decisions § 3432).
+export const FIT_RUN_ID_FIELD = 'threkir_run_id';
+
+export function asRunId(value: unknown): string | null {
+	const id = typeof value === 'string' ? value.trim().toLowerCase() : '';
+	return isEntityId(id) ? id : null;
 }
 
 /// What the account has of the run a file names: the run (`skipped`), or a
 /// deleted one it can still restore (`trashed`). A run brought here by another
 /// account's backup, or by a CSV, has the copy's id (decisions § 3378).
-export async function exportedRunHere(
+async function exportedRunHere(
 	userId: string,
 	exportedId: string,
 	owned: { has(id: string): boolean },
@@ -28,4 +38,17 @@ export async function exportedRunHere(
 	const ids = [exportedId, await restoredCopyId(userId, exportedId)];
 	if (ids.some((id) => owned.has(id))) return 'skipped';
 	return ids.some((id) => deleted.has(id)) ? 'trashed' : null;
+}
+
+/// What the account has of a run an import is about to add: the run itself, or
+/// one in Recently deleted. A file this app wrote names it; any other is known
+/// by its start and distance.
+export async function knownRun(
+	userId: string,
+	file: { exportedRunId: string | null; startedAt: string; distancesM: readonly number[] },
+	owned: { has(id: string): boolean },
+	deleted: ReadonlyMap<string, DeletedRun>,
+): Promise<'skipped' | 'trashed' | null> {
+	const here = file.exportedRunId === null ? null : await exportedRunHere(userId, file.exportedRunId, owned, deleted);
+	return here ?? (isDeletedRun(file.startedAt, file.distancesM, deleted.values()) ? 'trashed' : null);
 }

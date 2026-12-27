@@ -58,9 +58,10 @@ class Database {
 			uploadTrack: async (path, bytes) => void this.files.set(path, bytes),
 			uploadHeartRate: async (path, bytes) => void this.files.set(path, bytes),
 			fetchValidEventIds: async () => new Set(),
+			fetchGoneOnStrava: async () => new Set(),
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
-				trashedRunIds: this.trash,
+				trashedRuns: new Map([...this.trash].map((id) => [id, { itemDate: null, distanceM: null }])),
 				runIdByExternalId: new Map(
 					this.owned(this.runs, uid)
 						.filter((r) => typeof r.external_id === 'string')

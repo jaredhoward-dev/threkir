@@ -2,6 +2,7 @@
 /// `garmin-zip.ts` so it can be unit-tested without pulling in that
 /// module's Svelte / Supabase dependency graph.
 
+import type { DeletedRun } from '../settings/recently_deleted';
 import { KEYSET_WALK_PAGE_SIZE, walkKeyset, type KeysetKey } from '../core/keyset_page';
 
 /// Canonical dedupe key for the `started_at + distance` fallback path.
@@ -65,24 +66,24 @@ export function isCrossProviderDuplicate(
 	return false;
 }
 
-/// What a file that carries no id is to the runs in Recently deleted, whose
-/// starts are [deletedStarts] (null where unknown). `same`: one started in the
-/// same second, which two runs cannot do. `near`: one started within the
-/// cross-provider tolerance. The list of deleted items gives no distance to tell
-/// those apart by, and a false start the runner deleted sits this close to the
-/// run they kept, so a near one is for the runner to judge (decisions § 3417).
-export function deletedRunMatch(
+/// Whether a file that names no run holds one of [deleted], the runs in Recently
+/// deleted: it started in the same second, which two runs cannot do, or it
+/// passes the cross-provider rule under any of [distancesM]. A false start the
+/// runner deleted can sit that close to the run they kept, so the distance has
+/// to agree. A database older than the distance answers by the second alone
+/// (decisions § 3417, § 3432). Dart twin: `isDeletedEffort`.
+export function isDeletedRun(
 	startedAt: string,
-	deletedStarts: Iterable<string | null>,
-): 'same' | 'near' | null {
-	const at = Date.parse(startedAt);
-	let near = false;
-	for (const start of deletedStarts) {
-		const gapMs = Math.abs(at - Date.parse(start ?? ''));
-		if (gapMs < 1000) return 'same';
-		if (gapMs <= CROSS_PROVIDER_START_TOLERANCE_S * 1000) near = true;
+	distancesM: readonly number[],
+	deleted: Iterable<DeletedRun>,
+): boolean {
+	const startedAtMs = Date.parse(startedAt);
+	for (const { itemDate, distanceM } of deleted) {
+		const run = { startedAtMs: Date.parse(itemDate ?? ''), distanceM: distanceM ?? NaN };
+		if (Math.abs(startedAtMs - run.startedAtMs) < 1000) return true;
+		if (distancesM.some((d) => isCrossProviderDuplicate({ startedAtMs, distanceM: d }, [run]))) return true;
 	}
-	return near ? 'near' : null;
+	return false;
 }
 
 /// Whether an import is already present under any of [distancesM]: its
