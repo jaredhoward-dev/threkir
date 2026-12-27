@@ -45,6 +45,7 @@ void main() {
               'event_id': 'e1',
               'instance_start': at.toIso8601String(),
               'status': 'armed',
+              'start_mode': 'scheduled_go',
               'is_auto_approve': false,
               'created_at': at.toIso8601String(),
               'updated_at': at.toIso8601String(),
