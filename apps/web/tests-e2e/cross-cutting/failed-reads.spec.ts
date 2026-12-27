@@ -291,4 +291,48 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await page.getByTestId('dash-event-load-error-retry').click();
 		await expect(error).toHaveCount(0, { timeout: 10_000 });
 	});
+
+	test('Progress shows no total when the run count could not be read', async ({ page, mockRoute }) => {
+		let fail = true;
+		// The count is a HEAD request, which failUntilReleased lets through.
+		await mockRoute(page, '**/rest/v1/runs*', (route) =>
+			fail && route.request().method() === 'HEAD' ? route.fulfill({ status: 500 }) : route.fallback()
+		);
+		await page.goto('/dashboard/progress');
+		const error = page.getByTestId('dash-totals-load-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('dash-total-runs')).toHaveCount(0);
+
+		fail = false;
+		await page.getByTestId('dash-totals-load-error-retry').click();
+		await expect(page.getByTestId('dash-total-runs')).toBeVisible({ timeout: 10_000 });
+		await expect(error).toHaveCount(0);
+	});
+
+	test('the live race page keeps what did load, and Retry reads the board in place', async ({ page, mockRoute }) => {
+		const { id, title } = await addEvent('run');
+		const release = await failUntilReleased(mockRoute, page, 'rpc/latest_race_pings');
+		const startsAt = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+		await page.goto(`/live/event/${id}/${encodeURIComponent(startsAt)}`);
+		const error = page.getByTestId('live-event-stale');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+		await expect(page.getByText(/No live position data yet/)).toHaveCount(0);
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.getByText(/No live position data yet/)).toBeVisible();
+	});
+
+	test('no Arm button while the race could not be read', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'race_sessions_redacted');
+		await openEvent(page, 'run');
+		await expect(page.getByTestId('club-event-instance-error')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('race-arm')).toHaveCount(0);
+
+		release();
+		await page.getByTestId('club-event-instance-retry').click();
+		await expect(page.getByTestId('race-arm')).toBeVisible({ timeout: 10_000 });
+	});
 });

@@ -636,7 +636,8 @@ export async function fetchRunsForDashboard(): Promise<{
 /// runner — the exact Strava-migrant case the old unbounded scan protected.
 /// A count-only HEAD read plus a single-row max keep them exact without
 /// shipping any run payload. Scoped to the signed-in user (RLS + explicit
-/// filter, matching every other personal-data read here).
+/// filter, matching every other personal-data read here). Throws when either
+/// read fails: 0 runs is a claim about the runner (decisions § 3441).
 export async function fetchRunAllTimeStats(): Promise<{
 	totalRuns: number;
 	longestRunM: number;
@@ -655,12 +656,12 @@ export async function fetchRunAllTimeStats(): Promise<{
 			.order('distance_m', { ascending: false })
 			.limit(1),
 	]);
+	const error = countRes.error ?? longestRes.error;
+	if (error) throw dbError(error);
+	if (countRes.count === null) throw new Error('run count missing from the answer');
 	return {
-		totalRuns: countRes.error ? 0 : countRes.count ?? 0,
-		longestRunM:
-			longestRes.error || !longestRes.data?.[0]
-				? 0
-				: longestRes.data[0].distance_m ?? 0,
+		totalRuns: countRes.count,
+		longestRunM: longestRes.data?.[0]?.distance_m ?? 0,
 	};
 }
 
@@ -672,10 +673,9 @@ export async function fetchRunAllTimeStats(): Promise<{
 /// the display-side `computeRunStreaks` helper uses, so the browser's IANA
 /// zone is passed; `source` mirrors the dashboard's source-filter chips so
 /// the sub-label's all-time claim stays true under a filter. Returns null —
-/// never zeros — on any failure: unlike `fetchRunAllTimeStats`' degrade-to-0
-/// (a lifetime card showing 0 is visibly broken), a zeroed streak is
-/// indistinguishable from a truthful one, so the caller must suppress the
-/// all-time claim instead (streak_card.ts).
+/// never zeros — on any failure: a zeroed streak is indistinguishable from a
+/// truthful one, so the caller must suppress the all-time claim instead
+/// (streak_card.ts).
 export async function fetchRunStreaks(
 	source?: RunSource | null,
 ): Promise<{ current: number; best: number } | null> {
@@ -5298,8 +5298,8 @@ export async function isOccurrenceCalledOff(eventId: string, instanceStart: stri
 /// are column-revoked from every client role (precise meeting points
 /// leak organiser home addresses — migrations 20260723_001 /
 /// 20260806_001), so a direct column select can't reach them. Returns
-/// null for non-members and events without a meet point set.
-/// Persona-hunt social-group #10.
+/// null for non-members and events without a meet point set; a failed read
+/// throws. Persona-hunt social-group #10.
 export async function fetchEventMeetPoint(
 	eventId: string
 ): Promise<{ lat: number; lng: number } | null> {
@@ -5308,8 +5308,9 @@ export async function fetchEventMeetPoint(
 		{ p_event_id: eventId },
 		{ get: true }
 	);
-	if (error || !data || data.length === 0) return null;
-	const row = data[0];
+	if (error) throw dbError(error);
+	const row = data?.[0];
+	if (!row) return null;
 	if (typeof row.meet_lat !== 'number' || typeof row.meet_lng !== 'number') return null;
 	return { lat: row.meet_lat, lng: row.meet_lng };
 }
@@ -6197,7 +6198,7 @@ export async function fetchRunRetimeContext(run: {
 	if (eventId === null || instanceStart === null) return null;
 
 	const [session, courses, event, attendee] = await Promise.all([
-		readRaceSession(eventId, instanceStart),
+		fetchRaceSession(eventId, instanceStart),
 		supabase
 			.from(TABLES.race_session_courses)
 			.select(
@@ -6460,14 +6461,14 @@ export interface RecentRunOption {
 export async function fetchRecentRunsForPicker(limit = 20): Promise<RecentRunOption[]> {
 	const userId = auth.user?.id;
 	if (!userId) return [];
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from(TABLES.runs)
 		.select('id, started_at, duration_s, distance_m, activity_type')
 		.eq('user_id', userId)
 		.order('started_at', { ascending: false })
 		.limit(limit);
-	if (!data) return [];
-	return data.map((r) => ({
+	if (error) throw dbError(error);
+	return (data ?? []).map((r) => ({
 		id: r.id,
 		started_at: r.started_at,
 		duration_s: r.duration_s,
@@ -6575,6 +6576,8 @@ export async function setRaceWindowClose(
 	return data as RaceSessionRow;
 }
 
+/// The occurrence's race session, null when it has none. A failed read throws:
+/// a race read as "none" offers Arm over one that is running.
 export async function fetchRaceSession(
 	eventId: string,
 	instanceStart: string
@@ -6585,20 +6588,6 @@ export async function fetchRaceSession(
 	// migration 20260813_001). Admin row-level mutations
 	// (armRace / startRace / endRace) below keep writing the base
 	// table so the columns reach Postgres unmasked.
-	try {
-		return await readRaceSession(eventId, instanceStart);
-	} catch (e) {
-		console.error('race session read failed', { code: (e as { code?: string }).code });
-		return null;
-	}
-}
-
-/// [fetchRaceSession] for a caller that must tell a failed read from no
-/// session: the read error throws.
-export async function readRaceSession(
-	eventId: string,
-	instanceStart: string
-): Promise<RaceSessionRow | null> {
 	const { data, error } = await supabase
 		.from('race_sessions_redacted')
 		.select('*')
@@ -6962,13 +6951,14 @@ export async function fetchRecentRacePings(
 	instanceStart: string,
 	limit = 1000
 ): Promise<RacePingRow[]> {
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('race_pings')
 		.select('*')
 		.eq('event_id', eventId)
 		.eq('instance_start', instanceStart)
 		.order('at', { ascending: false })
 		.limit(limit);
+	if (error) throw dbError(error);
 	return (data as RacePingRow[]) ?? [];
 }
 
@@ -6987,10 +6977,11 @@ export async function fetchLatestRacePings(
 	eventId: string,
 	instanceStart: string
 ): Promise<RacePingRow[]> {
-	const { data } = await supabase.rpc('latest_race_pings', {
+	const { data, error } = await supabase.rpc('latest_race_pings', {
 		p_event_id: eventId,
 		p_instance_start: instanceStart
 	}, { get: true });
+	if (error) throw dbError(error);
 	const rows = (data as RacePingRow[]) ?? [];
 	return rows.sort(compareLeaderboard);
 }
@@ -7595,15 +7586,15 @@ export async function fetchPlanRecapSources(
 }
 
 /// Who owns a plan, for the "updated by your coach" line on a workout
-/// (`isEditedByCoach`). Null when the row can't be read; the line then stays
-/// hidden rather than guessing.
+/// (`isEditedByCoach`). Null when there is no such plan for this viewer; a
+/// failed read throws.
 export async function fetchPlanOwnerId(planId: string): Promise<string | null> {
 	const { data, error } = await supabase
 		.from('training_plans')
 		.select('user_id')
 		.eq('id', planId)
 		.maybeSingle();
-	if (error) return null;
+	if (error) throw dbError(error);
 	return data?.user_id ?? null;
 }
 
@@ -10121,8 +10112,8 @@ export interface RaceListingPhoto {
 /// Opted-in photos for a race listing (`race_listing_photos`, decisions
 /// § 1961). The RPC applies every visibility rule — opt-in, public run linked
 /// to this listing, processed thumbnail, not hidden — so the client filters
-/// nothing. A failure resolves to `[]` and is logged: the race page is
-/// logged-out, and an empty gallery is hidden rather than shown as an error.
+/// nothing. A failed read throws, and so do photos none of whose addresses
+/// could be signed: `[]` hides the gallery, which says there are none.
 export async function fetchRaceListingPhotos(
 	listingId: string,
 	limit = 24,
@@ -10132,13 +10123,11 @@ export async function fetchRaceListingPhotos(
 		{ p_listing_id: listingId, p_limit: limit },
 		{ get: true },
 	);
-	if (error) {
-		console.error('fetchRaceListingPhotos failed', error);
-		return [];
-	}
+	if (error) throw dbError(error);
 	const rows = data ?? [];
 	if (rows.length === 0) return [];
 	const signed = await signRunPhotoPaths(rows.map((r) => r.thumb_512_path));
+	if (Object.keys(signed).length === 0) throw new Error('race photos could not be signed');
 	const out: RaceListingPhoto[] = [];
 	for (const r of rows) {
 		const thumbUrl = signed[r.thumb_512_path];

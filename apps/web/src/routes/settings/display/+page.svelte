@@ -79,8 +79,9 @@
 	/// null, which deletes it and hands the level back to the derivation.
 	let disclosureChoice = $state<'auto' | DisclosureLevel>('auto');
 	let primaryGoal = $state<string | null>(null);
-	let runCount = $state(0);
-	let derivedDisclosure = $derived(disclosureLevel(primaryGoal, runCount));
+	/// Null until counted: the hint names the level the count picks.
+	let runCount = $state<number | null>(null);
+	let derivedDisclosure = $derived(runCount === null ? null : disclosureLevel(primaryGoal, runCount));
 
 	const DISCLOSURE_LABELS: Record<DisclosureLevel, MessageKey> = {
 		simple: 'prefs.disclosureSimple',
@@ -128,7 +129,9 @@
 		// The count only refines what the hint says Automatic resolves to today,
 		// so it is fetched beside the page rather than inside its load: a settings
 		// page must not land in its failed state over one explanatory sentence.
-		void fetchRunAllTimeStats().then((stats) => (runCount = stats.totalRuns));
+		void fetchRunAllTimeStats()
+			.then((stats) => (runCount = stats.totalRuns))
+			.catch((e) => console.warn('settings/display: run count failed', e));
 		// Awaited so the Gym / Nutrition switches open on what the sidebar shows,
 		// not on Off for a runner whose presence read had not landed yet. It never
 		// throws: a failed read resolves as data present.
@@ -300,7 +303,7 @@
 						<option value="full">{m('prefs.disclosureFull')}</option>
 					</select>
 				</label>
-				<p class="hint" id="disclosure-hint">{m('prefs.disclosureHint', { level: m(DISCLOSURE_LABELS[derivedDisclosure]) })}</p>
+				<p class="hint" id="disclosure-hint">{derivedDisclosure ? m('prefs.disclosureHint', { level: m(DISCLOSURE_LABELS[derivedDisclosure]) }) : ''}</p>
 			</div>
 			<div id={settingRowId('prefs.mapStyle')} class="field">
 				<label>

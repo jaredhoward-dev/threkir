@@ -44,6 +44,7 @@
 	let event = $state<EventWithMeta | null>(null);
 	let hostName = $state<string | null>(null);
 	let meetPoint = $state<{ lat: number; lng: number } | null>(null);
+	let meetFailed = $state(false);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let rsvpBusy = $state(false);
@@ -70,16 +71,26 @@
 				event = null;
 				return;
 			}
-			// The page, and with it Edit, appears only once the meeting point is
-			// in: an edit opened before it would carry no pin and could not save.
-			const [names, point] = await Promise.all([fetchClubNames([ev.club_id]), fetchEventMeetPoint(ev.id)]);
+			// The page appears only once the meeting point has been asked for, and
+			// Edit only once it was read: an edit without it would carry no pin
+			// and could not save.
+			const [names] = await Promise.all([fetchClubNames([ev.club_id]), loadMeetPoint(ev.id)]);
 			hostName = names[ev.club_id] ?? null;
-			meetPoint = point;
 			event = ev;
 		} catch (e) {
 			loadError = errorCopy(e, m, 'events/[id]: group run load', 'clubEvent.loadError');
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function loadMeetPoint(eventId: string) {
+		try {
+			meetPoint = await fetchEventMeetPoint(eventId);
+			meetFailed = false;
+		} catch (e) {
+			console.warn('events/[id]: meeting point read failed', e);
+			meetFailed = true;
 		}
 	}
 
@@ -243,6 +254,15 @@
 		<section class="meet" aria-labelledby="group-run-meet-heading">
 			<h2 id="group-run-meet-heading">{m('groupRun.placeLabel')}</h2>
 			{#if event.meet_label}<p class="meet-label" data-testid="group-run-meet-label">{event.meet_label}</p>{/if}
+			{#if meetFailed}
+				<p class="error" role="alert" data-testid="group-run-meet-error">{m('profile.sectionLoadError')}</p>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(() => event && loadMeetPoint(event.id), ['[data-testid="group-run-meet-error"] + button', '[data-testid="group-run-heading"]'])}
+					>{m('clubEvent.retry')}</button
+				>
+			{/if}
 			{#if meetPoint}
 				<p class="hint" data-testid="group-run-meet-public">{m('groupRun.meetPublicNote')}</p>
 				<EventMeetPoint lat={meetPoint.lat} lng={meetPoint.lng} label={event.meet_label} />
@@ -285,11 +305,13 @@
 		</section>
 
 		<div class="actions">
-			{#if isHost}
+			{#if isHost && !meetFailed}
 				<button type="button" class="btn btn-secondary" onclick={() => (showEdit = true)} data-testid="group-run-edit">
 					<span class="material-symbols" aria-hidden="true">edit</span>
 					{m('groupRun.edit')}
 				</button>
+			{/if}
+			{#if isHost}
 				<button type="button" class="btn btn-outline danger" onclick={() => (showDelete = true)} data-testid="group-run-delete">
 					<span class="material-symbols" aria-hidden="true">delete</span>
 					{m('groupRun.delete')}

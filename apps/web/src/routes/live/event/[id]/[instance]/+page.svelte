@@ -28,6 +28,7 @@
 	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { queryChunked } from '#lib/social/feed_merge.ts';
+	import { readGroup } from '#lib/core/read_group.ts';
 	import {
 		fetchRecentRacePings,
 		fetchLatestRacePings,
@@ -95,6 +96,9 @@
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let resultsFailed = $state(false);
+	let eventFailed = $state(false);
+	let raceFailed = $state(false);
+	let pingsFailed = $state(false);
 
 	let channel: RealtimeChannel | null = null;
 
@@ -189,24 +193,25 @@
 	async function load() {
 		loading = true;
 		loadError = null;
+		const reads = readGroup();
 		try {
-			const [e, rs, ps, lp, rr] = await Promise.all([
-				fetchEventById(eventId),
-				fetchRaceSession(eventId, instance),
-				fetchRecentRacePings(eventId, instance),
-				fetchLatestRacePings(eventId, instance),
-				fetchEventResults(eventId, instance).catch((re: unknown) => {
-					console.warn('live/event: results read failed', re);
-					return null;
-				})
+			const [board, trails, rr] = await Promise.all([
+				reads.read(fetchLatestRacePings(eventId, instance)),
+				readTrails(),
+				reads.read(fetchEventResults(eventId, instance)),
+				readEvent(),
+				readRace()
 			]);
-			event = e;
-			race = rs;
-			recentPings = ps;
-			leaderPings = lp;
+			recentPings = trails;
+			pingsFailed = board === null;
+			if (board) leaderPings = board.value;
 			resultsFailed = rr === null;
-			if (rr) results = rr;
-			profiles = await buildProfiles(lp, results);
+			if (rr) results = rr.value;
+			// Each failure is told beside what did load; only when nothing did is
+			// the page an error (decisions § 3441).
+			const held = leaderPings.length > 0;
+			if (!held && pingsFailed && resultsFailed && eventFailed && raceFailed) throw reads.failure;
+			profiles = await buildProfiles(leaderPings, results);
 			// A failed course read degrades to the single combined board
 			// rather than failing the tracker.
 			try {
@@ -216,20 +221,69 @@
 				courses = [];
 			}
 			courseByUser = await readCourseByUser();
-			try {
-				courseLines =
-					courses.length > 0
-						? await fetchCourseLinesForOccurrence(eventId, instance, !!race?.courses_frozen_at)
-						: [];
-			} catch (le) {
-				console.warn('live/event: course lines read failed', le);
-			}
+			await readCourseLines();
 		} catch (e) {
 			// Public spectator page — a rejected fetch would otherwise hang on
 			// "Loading…" forever with no recourse. Surface it with a retry.
 			loadError = errorCopy(e, m, 'live/event/[id]/[instance]: loadError');
 		}
 		loading = false;
+	}
+
+	async function readEvent() {
+		try {
+			event = await fetchEventById(eventId);
+			eventFailed = false;
+		} catch (e) {
+			console.warn('live/event: event read failed', e);
+			eventFailed = true;
+		}
+	}
+
+	async function readRace() {
+		const missed = raceFailed;
+		try {
+			race = await fetchRaceSession(eventId, instance);
+			raceFailed = false;
+			if (missed) await readCourseLines();
+		} catch (e) {
+			console.warn('live/event: race session read failed', e);
+			raceFailed = true;
+		}
+	}
+
+	// Trails are drawn behind the runners' positions, which are read apart from
+	// them: a failed read keeps the lines already there and is not announced.
+	async function readTrails(): Promise<RacePingRow[]> {
+		try {
+			return await fetchRecentRacePings(eventId, instance);
+		} catch (e) {
+			console.warn('live/event: trails read failed', e);
+			return recentPings;
+		}
+	}
+
+	async function readCourseLines() {
+		// The race says whether its lines are frozen, so without it they wait.
+		if (raceFailed) return;
+		try {
+			courseLines =
+				courses.length > 0
+					? await fetchCourseLinesForOccurrence(eventId, instance, !!race?.courses_frozen_at)
+					: [];
+		} catch (le) {
+			console.warn('live/event: course lines read failed', le);
+		}
+	}
+
+	// In place: the page, and the map on it, stay up. The board goes through
+	// its refetcher, so an older answer cannot land over a newer one.
+	async function retryFailed() {
+		await Promise.all([
+			eventFailed ? readEvent() : null,
+			raceFailed ? readRace() : null,
+			pingsFailed ? pingRefetcher?.runNow() : null
+		]);
 	}
 
 	// A failed read keeps the split already on screen: collapsing every
@@ -340,7 +394,7 @@
 				// A runner who RSVPs after the page loaded joins their course
 				// board on their first ping, not on a reload.
 				const [ps, lp, byUser] = await Promise.all([
-					fetchRecentRacePings(eventId, instance),
+					readTrails(),
 					fetchLatestRacePings(eventId, instance),
 					readCourseByUser()
 				]);
@@ -356,13 +410,17 @@
 				leaderPings = v.leaders;
 				courseByUser = v.byUser;
 				profiles = v.profiles;
+				pingsFailed = false;
+				// The first load brought nothing and the board now answers.
+				if (loadError !== null && !loading) void load();
 			},
 			onError: (err) => {
 				// Layered resilience: a failed background refetch must not blank
 				// the leaderboard or tear down the map. Keep the last good
-				// snapshot and log; the next ping (or the freshness tick)
+				// snapshot, say it is old, and log; the next ping or Retry
 				// recovers. Mirrors the /live/[id] next-cut-off card's guard.
 				console.warn('live/event: ping refetch failed', err);
+				pingsFailed = true;
 			}
 		});
 
@@ -378,6 +436,7 @@
 			},
 			onError: (err) => {
 				console.warn('live/event: results refetch failed', err);
+				resultsFailed = true;
 			}
 		});
 
@@ -408,9 +467,7 @@
 					table: 'race_sessions',
 					filter: `event_id=eq.${eventId}&instance_start=eq.${instance}`
 				},
-				async () => {
-					race = await fetchRaceSession(eventId, instance);
-				}
+				() => void readRace()
 			)
 			.on(
 				'postgres_changes',
@@ -830,15 +887,17 @@
 		<p class="kicker">{m('liveEvent.kicker')}</p>
 		<h1 id="live-event-title">{event?.title ?? m('liveEvent.heroFallback')}</h1>
 		<HelpLink route="/live/event/[id]/[instance]" />
-		<div class="status-row">
-			<span class="status-dot status-{race?.status ?? 'idle'}"></span>
-			<strong class="status-label">{statusCopy.label}</strong>
-			<span class="status-sub">{statusCopy.sub}</span>
-		</div>
+		{#if race || !raceFailed}
+			<div class="status-row">
+				<span class="status-dot status-{race?.status ?? 'idle'}"></span>
+				<strong class="status-label">{statusCopy.label}</strong>
+				<span class="status-sub">{statusCopy.sub}</span>
+			</div>
+		{/if}
 	</header>
 
 	<!-- Shell-less routes get no <main> from +layout.svelte, so each one owns
-	     its landmark — every /share/* sibling already does. Without it this
+	     its landmark — every page under /share already does. Without it this
 	     page shipped no main region at all (WCAG 1.3.1). -->
 	<main id="main-content">
 	{#if loading}
@@ -853,18 +912,27 @@
 			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="live-event-load-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
 		</div>
 	{:else}
+		{#if eventFailed || raceFailed || pingsFailed}
+			<div class="error-banner" role="alert" data-testid="live-event-stale">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div>{pingsFailed && pings.length > 0 ? m('checkpoint.refreshFailed') : m('liveEvent.loadError')}</div>
+				<button class="btn btn-outline" onclick={handsFocus(retryFailed, ['[data-testid="live-event-stale"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+			</div>
+		{/if}
 		<div class="layout">
 			<section class="leaderboard">
 				<SectionHeader label={m('liveEvent.onCourse')} class="live-section-head">
 					{#snippet badge()}
-						<span class="count">{pings.length}</span>
+						{#if !pingsFailed || pings.length > 0}<span class="count">{pings.length}</span>{/if}
 					{/snippet}
 				</SectionHeader>
 				{#if pings.length === 0}
-					<div class="empty-inline">
-						<span class="material-symbols">satellite_alt</span>
-						<p>{m('liveEvent.noLiveData')}</p>
-					</div>
+					{#if !pingsFailed}
+						<div class="empty-inline">
+							<span class="material-symbols">satellite_alt</span>
+							<p>{m('liveEvent.noLiveData')}</p>
+						</div>
+					{/if}
 				{:else}
 					{#each onCourseBlocks as board (board.course?.id ?? 'none')}
 					{#if courses.length > 1}
@@ -932,7 +1000,7 @@
 			<div class="error-banner" role="alert" data-testid="live-event-results-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>{m('clubEvent.resultsLoadFailed')}</div>
-				<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+				<button class="btn btn-outline" onclick={handsFocus(() => resultsRefetcher?.runNow(), ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
 			</div>
 		{/if}
 		{#if finishedResults.length > 0 || dnfResults.length > 0}

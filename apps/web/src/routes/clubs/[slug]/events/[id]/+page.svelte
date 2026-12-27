@@ -286,11 +286,16 @@
 	let photoBusyId = $state<string | null>(null);
 	let showResultPicker = $state(false);
 	let runOptions = $state<RecentRunOption[]>([]);
+	let runOptionsError = $state<string | null>(null);
 	let submitting = $state(false);
 	// In-flight key for the per-row organiser/claim actions (approve / unverify /
 	// claim decision / "this is me"), so a double-tap can't fire the write twice.
 	let resultActionBusy = $state<string | null>(null);
 	let raceSession = $state<RaceSessionRow | null>(null);
+	// The date `raceSession` was read for. Until this date's race has been read
+	// there is no race control: Arm over a running race takes its clock away.
+	let raceFor = $state<string | null>(null);
+	let raceKnown = $derived(raceFor !== null && raceFor === activeInstance);
 	// How this occurrence's race starts (#1306): the session's copy once it
 	// exists, the event's setting before.
 	let raceMode = $derived<SessionStartMode>(
@@ -712,7 +717,7 @@
 	// a class's Log as workout.
 	let racePrimary = $derived(
 		raceDirectorPrimary({
-			isRaceDirector,
+			isRaceDirector: isRaceDirector && raceKnown,
 			athletic: !!event && isAthletic,
 			startMode: raceMode,
 			status: raceSession?.status ?? null,
@@ -794,8 +799,6 @@
 			// instant so the organiser can still reach the cancelled-occurrence
 			// list below rather than landing on nothing.
 			activeInstance ??= event.next_instance_start ?? event.starts_at;
-			// Members-only meetup coordinates (null for non-members / no point set).
-			meetPoint = await fetchEventMeetPoint(event.id);
 			// Courses are a layer over the event, not the event: a failed read
 			// leaves the page working as a single-course event rather than
 			// failing the whole load.
@@ -862,16 +865,18 @@
 					? null
 					: errorCopy(details.failure, m, 'clubs/[slug]/events/[id]: detailsError');
 		};
-		const [roster, routeRead, feed, resultRows, session, photos, summary, steward, price, course] = await Promise.all([
+		const [roster, routeRead, feed, resultRows, session, photos, summary, steward, price, point, course] = await Promise.all([
 			details.read(fetchEventAttendees(ev.id, instance, { limit: ROSTER_PAGE_SIZE })),
 			details.read(ev.route_id ? fetchRouteById(ev.route_id) : Promise.resolve(null)),
 			details.read(fetchClubPosts(clubId, 50)),
 			details.read(fetchEventResults(ev.id, instance)),
-			fetchRaceSession(ev.id, instance),
+			details.read(fetchRaceSession(ev.id, instance)),
 			fetchEventPhotos(ev.id, instance),
 			money.read(fetchEventRsvpSummary(ev.id, instance)),
 			canStewardEventPhotos(ev.id),
 			money.read(fetchEventPricing(ev.id, instance)),
+			// Members only: null for anyone else, or with no point set.
+			details.read(fetchEventMeetPoint(ev.id)),
 			fetchMyEventCourse(ev.id, instance).then(
 				(id) => ({ value: id ?? '' }),
 				(ce: unknown) => {
@@ -909,7 +914,13 @@
 		resultsFailed = resultRows === null;
 		if (resultRows) results = resultRows.value;
 		tellDetails();
-		raceSession = session;
+		if (session) {
+			raceSession = session.value;
+			raceFor = instance;
+		} else if (raceFor !== instance) {
+			raceSession = null;
+		}
+		if (point) meetPoint = point.value;
 		eventPhotos = photos.photos;
 		eventPhotosError = photos.error ? errorCopy(photos.error, m, 'clubEvent.photosLoadFailed') : null;
 		photoSteward = steward;
@@ -1409,18 +1420,25 @@
 	async function openResultPicker() {
 		if (submitting) return;
 		if (runOptions.length === 0) {
-			runOptions = await fetchRecentRunsForPicker(20);
+			try {
+				runOptions = await fetchRecentRunsForPicker(20);
+				runOptionsError = null;
+			} catch (e) {
+				runOptionsError = errorCopy(e, m, 'clubs/[slug]/events/[id]: runOptionsError');
+			}
 		}
 		showResultPicker = true;
 	}
 
 	async function pickRunAsResult(run: RecentRunOption) {
 		if (!event || !activeInstance || submitting) return;
+		const instance = activeInstance;
 		submitting = true;
 		try {
+			const session = raceKnown ? raceSession : await fetchRaceSession(event.id, instance);
 			await submitEventResult({
 				eventId: event.id,
-				instanceStart: activeInstance,
+				instanceStart: instance,
 				durationS: run.duration_s,
 				distanceM: run.distance_m,
 				runId: run.id,
@@ -1428,7 +1446,7 @@
 				// On a raced occurrence this is the racer's own submission and
 				// the run's clock is the chip time; the gun time only exists
 				// where a device recorded the finish against the GO.
-				...(raceSession ? { finishMethod: 'manual' as const, chipTimeS: run.duration_s } : {})
+				...(session ? { finishMethod: 'manual' as const, chipTimeS: run.duration_s } : {})
 			});
 			showResultPicker = false;
 			await reloadInstance();
@@ -1791,8 +1809,15 @@
 				return;
 			}
 			const instance = activeInstance;
-			const fresh = await fetchRaceSession(event.id, instance);
-			if (activeInstance === instance) raceSession = fresh;
+			try {
+				const fresh = await fetchRaceSession(event.id, instance);
+				if (activeInstance !== instance) return;
+				raceSession = fresh;
+				raceFor = instance;
+			} catch (e) {
+				// The race last read stays; the next beat asks again.
+				console.warn('race session poll failed', e);
+			}
 		}, 2000);
 	}
 
@@ -3092,7 +3117,9 @@
 		{/if}
 
 		{#if isAthletic}
-		{#if raceMode !== 'host_go' && activeInstance}
+		{#if !raceKnown}
+			<!-- Not read for this date; the banner at the top says so. -->
+		{:else if raceMode !== 'host_go' && activeInstance}
 			<RaceStartModePanel
 				eventId={event.id}
 				instanceStart={activeInstance}
@@ -3349,7 +3376,12 @@
 			{#if showResultPicker}
 				<div class="picker">
 					<h4>{m('clubEvent.attachRun')}</h4>
-					{#if runOptions.length === 0}
+					{#if runOptionsError !== null}
+						<p class="error" role="alert" data-testid="event-run-options-error">
+							{m('clubEvent.photoRunsLoadFailed', { error: runOptionsError })}
+						</p>
+						<button type="button" class="btn-link" onclick={handsFocus(openResultPicker, ['[data-testid="event-run-options-error"] + button', '.picker .run-option', '[data-testid="event-submit-my-time"]'])}>{m('clubEvent.retry')}</button>
+					{:else if runOptions.length === 0}
 						<p class="muted">{m('clubEvent.noRecentRuns')}</p>
 					{:else}
 						<ul class="run-options">

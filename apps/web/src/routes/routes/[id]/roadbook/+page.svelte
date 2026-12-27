@@ -40,6 +40,7 @@
 		resolveFluidRate
 	} from '#lib/routes/fuel_params.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import { fetchLatestWeightKg } from '#lib/core/data.ts';
 	import { healthUseWeightKg } from '#lib/core/health_consent.ts';
 	import { weightFluidEnabled } from '#lib/nutrition/weight_fluid_flag.ts';
@@ -64,6 +65,7 @@
 	// A weight the Art 9 gate lets the fluid rate use, or null (decisions
 	// § 1976): the runner's own latest body-metrics weight, only under consent.
 	let consentedWeightKg = $state<number | null>(null);
+	let weightFailed = $state(false);
 	// Off, no body weight is read and the flat rate stands.
 	const weightFluid = weightFluidEnabled();
 	// Open-Meteo elevations fetched on demand when the route lacks stored ele.
@@ -110,10 +112,14 @@
 					fetchLatestWeightKg(),
 					supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle()
 				]);
+				if (profileRes.error) throw dbError(profileRes.error);
 				consentedWeightKg = healthUseWeightKg(profileRes.data, weight);
+				weightFailed = false;
 			}
-		} catch {
+		} catch (e) {
 			// Keep the defaults — fueling figures are an auxiliary overlay.
+			console.error('roadbook: fuel settings load failed', e);
+			weightFailed = weightFluid;
 		}
 	}
 
@@ -545,7 +551,10 @@
 			</div>
 			{#if fuelOn && weightFluid}
 				<p class="weight-hint" id="roadbook-weight-hint" data-testid="roadbook-weight-hint">
-					{#if consentedWeightKg == null}
+					{#if weightFailed}
+						<span role="alert">{m('nutrition.bodyLoadFailed')}</span>
+						<button class="link-btn no-print" type="button" onclick={handsFocus(loadFuelPrefs, ['[data-testid="roadbook-weight-retry"]', '[data-testid="roadbook-fuel-weight"]:enabled', '.rb-summary'])} data-testid="roadbook-weight-retry">{m('nutrition.retry')}</button>
+					{:else if consentedWeightKg == null}
 						{m('fuelPlan.weightUnavailable')}
 						<a href="/settings/body#body-metrics">{m('settingsLayout.tabBody')}</a>
 					{:else if fluidRate.source === 'fromWeight'}

@@ -2468,6 +2468,8 @@ test('a sentence the data layer throws for the reader is an AppError, not Englis
 		'No checkout URL returned',
 		'clip-public-track returned malformed payload',
 		'route_delete_impact returned no row',
+		'run count missing from the answer',
+		'race photos could not be signed',
 		'DNF needs a user_id or a bib',
 		'dm_threads failed: ${error.message}',
 		'fetchDmThread failed: ${error.message}',
