@@ -93,7 +93,11 @@
 		refreshing = true;
 		try {
 			const [ev, cps, session] = await Promise.all([
-				fetchEventById(eventId),
+				// Only the title comes from the event; the board works without it.
+				fetchEventById(eventId).catch((e: unknown) => {
+					console.warn('board: event read failed', e);
+					return null;
+				}),
 				fetchEventCheckpoints(eventId),
 				instanceStart ? readRaceSession(eventId, instanceStart) : Promise.resolve(null)
 			]);

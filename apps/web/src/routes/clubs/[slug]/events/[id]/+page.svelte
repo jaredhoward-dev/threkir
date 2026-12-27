@@ -7,6 +7,7 @@
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
+	import { readGroup } from '#lib/core/read_group.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import EventMeetPoint from '#lib/components/EventMeetPoint.svelte';
 	import { initial, hashHue } from '#lib/format/avatar.ts';
@@ -319,8 +320,7 @@
 	// over the series default; null = free event, original RSVP flow).
 	let pricing = $state<EventPricing | null>(null);
 	// Until the price has been read, a paid event must not offer the free RSVP.
-	let pricingKnown = $state(false);
-	let pricingFor: string | null = null;
+	let pricingFor = $state<string | null>(null);
 	let registering = $state(false);
 	// Post-checkout reconciliation: the webhook may lag the redirect, so
 	// when ?paid=1 returns we poll for the buyer's paid order rather than
@@ -348,6 +348,7 @@
 	 * stays equal to `event.starts_at`; for recurring events, the user can
 	 * pick any of the next N instances. */
 	let activeInstance = $state<string | null>(null);
+	let pricingKnown = $derived(pricingFor !== null && pricingFor === activeInstance);
 
 	let cameFromClub = $state(false);
 	afterNavigate(({ from }) => {
@@ -641,10 +642,13 @@
 		rsvpSummary.going + rsvpSummary.maybe + rsvpSummary.declined + rsvpSummary.waitlisted
 	);
 
+	// The date `rsvpSummary` was read for. Until it is the date on screen, the
+	// viewer's answer is unknown, which is not "no answer".
+	let summaryFor = $state<string | null>(null);
+	let summaryKnown = $derived(summaryFor !== null && summaryFor === activeInstance);
 	let viewerRsvpForActive = $derived.by(() => {
 		if (!event || !activeInstance) return null;
-		if (sameInstant(activeInstance, event.next_instance_start)) return event.viewer_rsvp;
-		return rsvpSummary.viewerStatus;
+		return summaryKnown ? rsvpSummary.viewerStatus : null;
 	});
 
 	// A paid registration is the order-backed `going` row (not maybe/declined).
@@ -684,6 +688,7 @@
 		// could not find out, not because the viewer has no slot — offering
 		// the sale again here would take a second payment for the same place.
 		if (instanceError !== null) return 'unknown';
+		if (!summaryKnown) return 'unknown';
 		// Same for the viewer's own waitlist row: without it the page cannot
 		// tell a held seat from an open sale.
 		if (placeUnknown) return 'unknown';
@@ -733,14 +738,15 @@
 	async function load({ inPlace = false } = {}) {
 		loading = !inPlace;
 		loadError = null;
-		const prevInstance = activeInstance;
 		try {
 			const [clubRead, ev, exc] = await Promise.all([
 				fetchClubBySlug(slug),
 				fetchEventById(eventId),
 				fetchEventExceptions(eventId)
 			]);
-			if (!clubRead.error && clubRead.club?.kind === 'host') {
+			if (lifetime.aborted) return;
+			if (clubRead.error) return await loadFailed(clubRead.error, inPlace);
+			if (clubRead.club?.kind === 'host') {
 				// A posted group run (decisions § 2982) has its own page, with
 				// none of a club event's controls.
 				leavingForRun = true;
@@ -752,10 +758,6 @@
 			// A failed re-read keeps the cancellations already on screen.
 			exceptions = exc ?? exceptions.filter((x) => x.event_id === eventId);
 			cancellationsKnown = exc !== null;
-			if (clubRead.error) {
-				loadError = errorCopy(clubRead.error, m, 'clubs/[slug]/events/[id]: loadError');
-				return;
-			}
 			if (!event) return;
 			// Preserve the user's instance selection across loads — otherwise
 			// rsvp() (which calls load()) silently warps the user back to the
@@ -764,7 +766,7 @@
 			// been called off; `starts_at` then keeps the page anchored to a real
 			// instant so the organiser can still reach the cancelled-occurrence
 			// list below rather than landing on nothing.
-			activeInstance = prevInstance ?? event.next_instance_start ?? event.starts_at;
+			activeInstance ??= event.next_instance_start ?? event.starts_at;
 			// Members-only meetup coordinates (null for non-members / no point set).
 			meetPoint = await fetchEventMeetPoint(event.id);
 			// Courses are a layer over the event, not the event: a failed read
@@ -781,9 +783,20 @@
 		} catch (e) {
 			// A rejection anywhere in here used to escape and leave `loading`
 			// true, so the race-day page skeletoned forever with no way out.
-			loadError = errorCopy(e, m, 'clubs/[slug]/events/[id]: loadError');
+			await loadFailed(e, inPlace);
 		} finally {
 			if (!leavingForRun) loading = false;
+		}
+	}
+
+	async function loadFailed(e: unknown, inPlace: boolean) {
+		const copy = errorCopy(e, m, 'clubs/[slug]/events/[id]: loadError');
+		// An answer already saved must not cost the page it was given on.
+		if (inPlace && event && activeInstance) {
+			await reloadInstance();
+			detailsError ??= copy;
+		} else {
+			loadError = copy;
 		}
 	}
 
@@ -792,43 +805,55 @@
 	// and a refresh failure reported under one of those would be wrong.
 	async function reloadInstance() {
 		if (!event || !club || !activeInstance) return;
+		const instance = activeInstance;
 		try {
-			await readInstance();
-			instanceError = null;
+			await readInstance(event, club.id, instance);
 		} catch (e) {
-			instanceError = errorCopy(e, m, 'clubs/[slug]/events/[id]: instanceError');
-			if (pricingFor !== activeInstance) pricingKnown = false;
+			if (activeInstance === instance) {
+				instanceError = errorCopy(e, m, 'clubs/[slug]/events/[id]: instanceError');
+			}
 		}
 	}
 
-	async function readInstance() {
-		if (!event || !club || !activeInstance) return;
+	async function readInstance(ev: EventWithMeta, clubId: string, instance: string) {
+		// The reader can pick another date, or leave, during any read below, and
+		// this date's answer must not be drawn under that one.
+		const moved = () => lifetime.aborted || activeInstance !== instance;
 		// A scheduled or self-timed session is created lazily; the page's first
 		// read creates it when it is due (ensure_race_session).
-		if (event.race_start_mode && event.race_start_mode !== 'host_go') {
-			await ensureRaceSession(event.id, activeInstance);
+		if (ev.race_start_mode && ev.race_start_mode !== 'host_go') {
+			await ensureRaceSession(ev.id, instance);
+			if (moved()) return;
 		}
-		const instance = activeInstance;
-		let failed: unknown = null;
-		const detail = <T,>(read: Promise<T>): Promise<T | null> =>
-			read.catch((e: unknown) => {
-				failed ??= e;
-				return null;
-			});
+		// `money` decides whether a place may be offered for sale; a failure in
+		// `details` is only told beside the page.
+		const money = readGroup();
+		const details = readGroup();
 		const tellDetails = () => {
 			detailsError =
-				failed === null ? null : errorCopy(failed, m, 'clubs/[slug]/events/[id]: detailsError');
+				details.failure === null
+					? null
+					: errorCopy(details.failure, m, 'clubs/[slug]/events/[id]: detailsError');
 		};
-		const res = await Promise.all([
-			detail(fetchEventAttendees(event.id, activeInstance, { limit: ROSTER_PAGE_SIZE })),
-			event.route_id ? fetchRouteById(event.route_id) : Promise.resolve(null),
-			detail(fetchClubPosts(club.id, 50)),
-			detail(fetchEventResults(event.id, activeInstance)),
-			fetchRaceSession(event.id, activeInstance),
-			fetchEventPhotos(event.id, activeInstance),
-			fetchEventRsvpSummary(event.id, activeInstance),
-			canStewardEventPhotos(event.id)
+		const [roster, routeRead, feed, resultRows, session, photos, summary, steward, price, course] = await Promise.all([
+			details.read(fetchEventAttendees(ev.id, instance, { limit: ROSTER_PAGE_SIZE })),
+			details.read(ev.route_id ? fetchRouteById(ev.route_id) : Promise.resolve(null)),
+			details.read(fetchClubPosts(clubId, 50)),
+			details.read(fetchEventResults(ev.id, instance)),
+			fetchRaceSession(ev.id, instance),
+			fetchEventPhotos(ev.id, instance),
+			money.read(fetchEventRsvpSummary(ev.id, instance)),
+			canStewardEventPhotos(ev.id),
+			money.read(fetchEventPricing(ev.id, instance)),
+			fetchMyEventCourse(ev.id, instance).then(
+				(id) => ({ value: id ?? '' }),
+				(ce: unknown) => {
+					console.warn('fetchMyEventCourse failed', ce);
+					return null;
+				}
+			)
 		]);
+		if (moved()) return;
 		// Rows already on screen stay through a failed re-read of the same date,
 		// never under another one.
 		if (detailsFor !== instance) {
@@ -841,71 +866,86 @@
 			pendingClaims = [];
 			detailsFor = instance;
 		}
-		if (res[0]) {
-			attendees = res[0].rows;
-			attendeesNext = res[0].next;
-			attendeesHasMore = res[0].next !== null;
+		if (roster) {
+			attendees = roster.value.rows;
+			attendeesNext = roster.value.next;
+			attendeesHasMore = roster.value.next !== null;
 		}
-		route = res[1];
-		if (res[2]) {
-			eventPosts = (res[2] as ClubPostWithAuthor[]).filter(
+		if (routeRead) route = routeRead.value;
+		if (feed) {
+			eventPosts = (feed.value as ClubPostWithAuthor[]).filter(
 				(p) =>
-					p.event_id === event!.id &&
-					(!p.event_instance_start || sameInstant(p.event_instance_start, activeInstance))
+					p.event_id === ev.id &&
+					(!p.event_instance_start || sameInstant(p.event_instance_start, instance))
 			);
 		}
-		resultsFailed = res[3] === null;
-		if (res[3]) results = res[3];
+		resultsFailed = resultRows === null;
+		if (resultRows) results = resultRows.value;
 		tellDetails();
-		raceSession = res[4];
-		try {
-			courseChoice = (await fetchMyEventCourse(event.id, activeInstance)) ?? '';
-		} catch (ce) {
-			console.warn('fetchMyEventCourse failed', ce);
-		}
-		eventPhotos = res[5].photos;
-		eventPhotosError = res[5].error ? errorCopy(res[5].error, m, 'clubEvent.photosLoadFailed') : null;
-		rsvpSummary = res[6];
-		photoSteward = res[7];
-		pricing = await fetchEventPricing(event.id, activeInstance);
-		pricingKnown = true;
-		pricingFor = instance;
+		raceSession = session;
+		eventPhotos = photos.photos;
+		eventPhotosError = photos.error ? errorCopy(photos.error, m, 'clubEvent.photosLoadFailed') : null;
+		photoSteward = steward;
+		if (course) courseChoice = course.value;
 		// The buyer's own order for this instance, so the registered-state
 		// surface can offer Cancel + reflect an in-flight refund (P2). Only
 		// meaningful on a priced event with a signed-in viewer.
-		myOrder = pricing && myUserId ? await fetchMyOrder(event.id, activeInstance) : null;
-		placeUnknown = false;
-		try {
-			myPlace = pricing && myUserId ? await fetchMyWaitlistPlace(event.id, activeInstance) : null;
-		} catch (e) {
-			console.error('waitlist place read failed:', e);
-			myPlace = null;
-			placeUnknown = true;
+		const buyer = !!price?.value && myUserId !== null;
+		const [order, place] = await Promise.all([
+			buyer ? money.read(fetchMyOrder(ev.id, instance)) : null,
+			buyer
+				? fetchMyWaitlistPlace(ev.id, instance).catch((e: unknown) => {
+						console.error('waitlist place read failed:', e);
+						return 'failed' as const;
+					})
+				: null
+		]);
+		if (moved()) return;
+		// Set together, so no sale is drawn from one answer without the others.
+		if (summary) {
+			rsvpSummary = summary.value;
+			summaryFor = instance;
 		}
+		if (price) {
+			pricing = price.value;
+			pricingFor = instance;
+			myOrder = order?.value ?? null;
+			placeUnknown = place === 'failed';
+			myPlace = place === 'failed' ? null : place;
+		}
+		instanceError =
+			money.failure === null
+				? null
+				: errorCopy(money.failure, m, 'clubs/[slug]/events/[id]: instanceError');
 		// A cancelled occurrence can still owe registrants money (a refund that
 		// failed, or a buyer who paid in the moment before the cancel), so its
 		// organisers see what is left and can re-run the refunds. Read
 		// regardless of `pricing`: a price removed after people paid is still
 		// money owed. A failed read hides the panel rather than the page.
+		let refunds: typeof occurrenceRefunds = [];
 		try {
-			occurrenceRefunds = isEventOrganiser
-				? await fetchCancelledOccurrenceRefunds(
-						event.id,
-						exceptions.map((e) => e.instance_start)
-					)
-				: [];
+			if (isEventOrganiser) {
+				refunds = await fetchCancelledOccurrenceRefunds(
+					ev.id,
+					exceptions.map((e) => e.instance_start)
+				);
+			}
 		} catch (e) {
 			console.error('cancelled occurrence refunds read failed:', e);
-			occurrenceRefunds = [];
 		}
+		if (moved()) return;
+		occurrenceRefunds = refunds;
 		// Bib-result claims (persona #43): the viewer's own claim state for
 		// the pending-row affordance, and the organiser's adjudication queue.
-		myClaims = myUserId
-			? ((await detail(fetchMyEventResultClaims(event.id, activeInstance))) ?? myClaims)
-			: new Map();
-		pendingClaims = isEventOrganiser
-			? ((await detail(fetchPendingEventResultClaims(event.id, activeInstance))) ?? pendingClaims)
-			: [];
+		const [mine, pending] = await Promise.all([
+			myUserId ? details.read(fetchMyEventResultClaims(ev.id, instance)) : { value: new Map() },
+			isEventOrganiser
+				? details.read(fetchPendingEventResultClaims(ev.id, instance))
+				: { value: [] }
+		]);
+		if (moved()) return;
+		if (mine) myClaims = mine.value;
+		if (pending) pendingClaims = pending.value;
 		tellDetails();
 	}
 
@@ -917,10 +957,12 @@
 		attendeesLoadingMore = true;
 		attendeesShown = attendees.length;
 		try {
-			const more = await fetchEventAttendees(event.id, activeInstance, {
+			const instance = activeInstance;
+			const more = await fetchEventAttendees(event.id, instance, {
 				limit: ROSTER_PAGE_SIZE,
 				after: attendeesNext
 			});
+			if (activeInstance !== instance) return;
 			attendees = appendPage(attendees, more.rows, (a) => a.user_id);
 			attendeesNext = more.next;
 			attendeesHasMore = more.next !== null;
@@ -1723,8 +1765,9 @@
 				}
 				return;
 			}
-			const fresh = await fetchRaceSession(event.id, activeInstance);
-			raceSession = fresh;
+			const instance = activeInstance;
+			const fresh = await fetchRaceSession(event.id, instance);
+			if (activeInstance === instance) raceSession = fresh;
 		}, 2000);
 	}
 
@@ -2045,9 +2088,12 @@
 	/// a false-failure toast — the money may already be taken.
 	async function pollForPaidOrder() {
 		if (!event || !activeInstance) return;
+		const { id } = event;
+		const instance = activeInstance;
 		paymentState = 'processing';
 		for (let i = 0; i < 10; i++) {
-			const order = await fetchMyOrder(event.id, activeInstance).catch(() => null);
+			const order = await fetchMyOrder(id, instance).catch(() => null);
+			if (lifetime.aborted) return;
 			if (order?.status === 'paid') {
 				paymentState = 'confirmed';
 				showToast(m('clubEvent.paymentConfirmed'), 'success');
@@ -2534,7 +2580,7 @@
 								: m('clubEvent.reinstateEvent')}
 						</button>
 					{/if}
-				{:else if !isPast && pricing}
+				{:else if !isPast && pricing && pricingKnown}
 					<div class="register-box" data-testid="register-box">
 						<div class="register-price">
 							<span class="register-price-label">{m('clubEvent.priceLabel')}</span>

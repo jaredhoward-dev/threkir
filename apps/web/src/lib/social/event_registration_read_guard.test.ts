@@ -74,9 +74,10 @@ test('a failed read of the viewer\'s waitlist place is unknown, never "not on th
 	// would offer them a second place in the queue, or hide a held seat.
 	const page = read(PAGE);
 	assert.match(page, /if \(placeUnknown\) return 'unknown';/);
-	const body = page.slice(page.indexOf('async function readInstance()'));
+	const body = page.slice(page.indexOf('async function readInstance('));
 	assert.match(body, /fetchMyWaitlistPlace\(/);
-	assert.match(body, /placeUnknown = true;/);
+	assert.match(body, /return 'failed' as const;/);
+	assert.match(body, /placeUnknown = place === 'failed';/);
 	const offeredAt = page.indexOf("offerState.kind === 'offered'");
 	assert.ok(
 		offeredAt > page.indexOf("regState === 'unknown'"),
@@ -88,7 +89,7 @@ test('reloadInstance reports its own failure rather than rethrowing into an acti
 	const page = read(PAGE);
 	const start = page.indexOf('async function reloadInstance()');
 	assert.ok(start >= 0, 'Could not locate reloadInstance — rename?');
-	const body = page.slice(start, page.indexOf('async function readInstance()', start));
+	const body = page.slice(start, page.indexOf('async function readInstance(', start));
 	assert.match(body, /catch \(e\)/);
 	assert.match(body, /instanceError =/);
 });

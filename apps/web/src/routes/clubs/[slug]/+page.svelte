@@ -211,17 +211,14 @@
 		);
 	}
 
-	// `target` is passed explicitly through the id → slug forward below rather
-	// than re-read from the reactive `slug`: after `goto` resolves, the derived
-	// has not necessarily propagated yet, so a recursive pass that re-read it
-	// could see the uuid again, forward again, and never settle — leaving the
-	// canonical URL on screen with the club still null.
 	/// `inPlace` keeps the page up while it reads, so deciding a join request
 	/// can hand focus to the next one (decisions § 3424).
-	async function load(target: string = slug, { inPlace = false } = {}) {
+	async function load({ inPlace = false } = {}) {
+		const target = slug;
 		loading = !inPlace;
 		loadError = null;
 		const clubRead = await fetchClubBySlug(target);
+		if (lifetime.aborted) return;
 		if (!clubRead.error && clubRead.club?.kind === 'host') {
 			// A host club is a posted group run's hidden container (decisions
 			// § 2982): it has no page of its own, so its address opens the run.
@@ -231,6 +228,7 @@
 			} catch (e) {
 				console.warn('fetchHostRunEventId failed', e);
 			}
+			if (lifetime.aborted) return;
 			if (runId) {
 				await goto(`/events/${runId}`, { replace: true });
 				return;
@@ -253,15 +251,10 @@
 			// slot from an email or push CTA. Resolve it and forward to the
 			// canonical slug URL rather than showing "club not found".
 			const canonical = isEntityId(target) ? await fetchClubSlugById(target) : null;
+			if (lifetime.aborted) return;
 			if (canonical && canonical !== target) {
 				await goto(`/clubs/${canonical}`, { replace: true });
-				// Same route, different param: SvelteKit reuses this component
-				// rather than remounting it, so onMount — the only thing that
-				// calls load() on arrival — never fires again and the page
-				// would sit on "Loading club…" forever. Re-enter under the now
-				// canonical slug. Bounded: only a uuid forwards, and a slug is
-				// never a uuid, so the second pass cannot forward again.
-				await load(canonical);
+				// The new slug mounts a fresh page (+layout.svelte), which loads it.
 				return;
 			}
 			loading = false;
@@ -728,7 +721,7 @@
 		pendingBusy = new Set(pendingBusy).add(userId);
 		try {
 			await approveMember(club.id, userId);
-			await load(slug, { inPlace: true });
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			showToast(tr('clubHome.toastApproveFailed', { error: errorCopy(e, tr, 'clubHome.toastApproveFailed') }), 'error');
 		} finally {
@@ -747,7 +740,7 @@
 				club.id,
 				pending.map((p) => p.user_id)
 			);
-			await load(slug, { inPlace: true });
+			await load({ inPlace: true });
 			showToast(tr('clubHome.toastApprovedAll'));
 		} catch (e: unknown) {
 			showToast(tr('clubHome.toastApproveAllFailed', { error: errorCopy(e, tr, 'clubHome.toastApproveAllFailed') }), 'error');
@@ -763,7 +756,7 @@
 		pendingBusy = new Set(pendingBusy).add(userId);
 		try {
 			await rejectMember(club.id, userId);
-			await load(slug, { inPlace: true });
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			showToast(tr('clubHome.toastRejectFailed', { error: errorCopy(e, tr, 'clubHome.toastRejectFailed') }), 'error');
 		} finally {

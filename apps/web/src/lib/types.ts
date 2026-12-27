@@ -906,6 +906,9 @@ export type EventWithMeta = Event & {
 	park_course?: EventParkCourse | null;
 	attendee_count: number;
 	viewer_rsvp: RsvpStatus | null;
+	/** False when the viewer's RSVPs could not be read, so a null `viewer_rsvp`
+	 * is not "has not answered" (decisions § 3416). */
+	viewer_rsvp_known: boolean;
 	/** ISO start of the next occurrence that is still ON — equals `starts_at`
 	 * for one-offs, and is null once every remaining occurrence has passed or
 	 * been called off (`event_exceptions`). Nullable rather than falling back

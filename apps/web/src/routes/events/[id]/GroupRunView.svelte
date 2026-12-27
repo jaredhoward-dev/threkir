@@ -15,7 +15,6 @@
 		deleteEvent,
 		fetchClubNames,
 		fetchEventById,
-		fetchEventClubRef,
 		fetchEventMeetPoint,
 		isOccurrenceCalledOff,
 		rsvpEvent,
@@ -107,6 +106,7 @@
 
 	async function toggleGoing() {
 		if (!event?.next_instance_start || rsvpBusy) return;
+		const answered = event;
 		rsvpBusy = true;
 		rsvpError = null;
 		try {
@@ -125,12 +125,15 @@
 					showToast(m('clubEvent.occurrenceMoved'), 'error');
 				}
 			}
-			const fresh = await fetchEventById(eventId);
-			if (fresh) event = fresh;
-			// A blocked runner's RSVP is what kept the run readable (decisions
-			// § 3367). fetchEventById answers a failed read with null too, so the
-			// page goes only when a read that throws on failure finds no run.
-			else if ((await fetchEventClubRef(eventId).catch(() => undefined)) === null) event = null;
+			try {
+				// A blocked runner's RSVP is what kept the run readable (decisions
+				// § 3367), so the page goes when the re-read finds no run.
+				event = await fetchEventById(eventId);
+			} catch (e) {
+				// The answer was saved; only what it is now could not be read.
+				console.warn('events/[id]: re-read after rsvp failed', e);
+				event = { ...answered, viewer_rsvp_known: false };
+			}
 		} catch (e) {
 			rsvpError = errorCopy(e, m, 'events/[id]: group run rsvp', 'clubEvent.rsvpFailed');
 		} finally {
@@ -244,7 +247,15 @@
 			<h2 id="group-run-rsvp-heading" class="visually-hidden">{m('groupRun.rsvpHeading')}</h2>
 			<p class="count" data-testid="group-run-going-count">{m('groupRun.goingCount', { n: event.attendee_count })}</p>
 			{#if event.next_instance_start}
-				{#if myId}
+				{#if myId && !event.viewer_rsvp_known}
+					<p class="error" role="alert" data-testid="group-run-rsvp-unknown">{m('clubEvent.instanceLoadError')}</p>
+					<button
+						type="button"
+						class="btn btn-outline"
+						onclick={handsFocus(load, ['[data-testid="group-run-load-error"] button', '[data-testid="group-run-rsvp-unknown"] + button', '[data-testid="group-run-going"]'])}
+						>{m('clubEvent.retry')}</button
+					>
+				{:else if myId}
 					<button
 						type="button"
 						class="btn"

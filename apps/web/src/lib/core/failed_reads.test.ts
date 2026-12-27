@@ -24,6 +24,7 @@ function body(name: string): string {
 }
 
 const THROWING = [
+	'fetchEventById',
 	'fetchEventPricing',
 	'fetchMyOrder',
 	'fetchPayoutAccount',
@@ -49,17 +50,73 @@ for (const name of THROWING) {
 	});
 }
 
-test('a paid event offers no free RSVP until its price has been read', () => {
-	const page = read('routes/clubs/[slug]/events/[id]/+page.svelte');
-	assert.match(page, /pricing = await fetchEventPricing\([^)]*\);\s*pricingKnown = true;/);
-	assert.match(page, /\{:else if !isPast && auth\.user && pricingKnown\}/);
+const EVENT_PAGE = 'routes/clubs/[slug]/events/[id]/+page.svelte';
+
+test('a paid event offers no free RSVP until the price of the date on screen has been read', () => {
+	const page = read(EVENT_PAGE);
 	// A date can carry its own price, so one date's answer is not another's.
-	assert.match(page, /if \(pricingFor !== activeInstance\) pricingKnown = false;/);
+	assert.match(page, /let pricingKnown = \$derived\(pricingFor !== null && pricingFor === activeInstance\);/);
+	assert.match(page, /if \(price\) \{\s*pricing = price\.value;\s*pricingFor = instance;/);
+	assert.match(page, /\{:else if !isPast && pricing && pricingKnown\}/);
+	assert.match(page, /\{:else if !isPast && auth\.user && pricingKnown\}/);
+});
+
+test('the price is read beside the route and the summary, not after them', () => {
+	const page = read(EVENT_PAGE);
+	const batch = page.slice(page.indexOf('const [roster, routeRead'), page.indexOf('if (detailsFor !== instance)'));
+	assert.match(batch, /money\.read\(fetchEventPricing\(/);
+	assert.match(batch, /money\.read\(fetchEventRsvpSummary\(/);
+	assert.match(batch, /details\.read\(ev\.route_id \? fetchRouteById\(/);
+});
+
+test('registration is offered only on an RSVP answer read for the date on screen', () => {
+	const page = read(EVENT_PAGE);
+	assert.match(page, /if \(!summaryKnown\) return 'unknown';/);
+	assert.match(page, /return summaryKnown \? rsvpSummary\.viewerStatus : null;/);
+	assert.doesNotMatch(page, /event\.viewer_rsvp/, 'the event row answers null for a failed RSVP read');
+	assert.match(source, /viewer_rsvp_known: rsvpRes\.error == null/);
+});
+
+test('an answer for a date the reader has left is dropped after every read', () => {
+	const page = read(EVENT_PAGE);
+	const start = page.indexOf('async function readInstance(');
+	assert.ok(start > 0);
+	const fn = page.slice(start, page.indexOf('\n\t}\n', start));
+	assert.match(fn, /const moved = \(\) => lifetime\.aborted \|\| activeInstance !== instance;/);
+	assert.equal([...fn.matchAll(/activeInstance/g)].length, 1, 'read the date passed in, not the one on screen');
+	const waits = [...fn.matchAll(/^\t+(?:const .*= |refunds = )?\(?await /gm)].length;
+	assert.equal([...fn.matchAll(/if \(moved\(\)\) return;/g)].length, waits);
+});
+
+test('a page that loads on mount is mounted again when its address changes', () => {
+	const ROUTES: Record<string, string[]> = {
+		'clubs/[slug]': ['slug', 'id'],
+		'events/[id]': ['id'],
+		'live/event/[id]/[instance]': ['id', 'instance'],
+		'share/event/[id]/results': ['id'],
+		'coaching/athletes/[id]': ['id'],
+	};
+	for (const [route, params] of Object.entries(ROUTES)) {
+		const key = /\{#key ([^\n]*)\}\n\t\{@render children\(\)\}/.exec(read(`routes/${route}/+layout.svelte`));
+		assert.ok(key, `${route} has no keyed layout`);
+		for (const param of params) assert.ok(key[1].includes(`page.params.${param}`), `${route}: ${param}`);
+	}
+});
+
+test('a saved RSVP keeps its page when the re-read fails', () => {
+	assert.match(read(EVENT_PAGE), /if \(inPlace && event && activeInstance\) \{\s*await reloadInstance\(\);\s*detailsError \?\?= copy;/);
+	const run = read('routes/events/[id]/GroupRunView.svelte');
+	assert.match(run, /event = \{ \.\.\.answered, viewer_rsvp_known: false \};/);
+	assert.match(run, /\{#if myId && !event\.viewer_rsvp_known\}/);
+});
+
+test('a failed public results read is not "no such event"', () => {
+	const page = read('routes/share/event/[id]/results/+page.svelte');
+	assert.match(page, /catch \(e\) \{\s*loadError = errorCopy\(/);
 });
 
 test('the paid-order poll outlives a failed read, since the money may be taken', () => {
-	const page = read('routes/clubs/[slug]/events/[id]/+page.svelte');
-	assert.match(page, /const order = await fetchMyOrder\([^)]*\)\.catch\(\(\) => null\);/);
+	assert.match(read(EVENT_PAGE), /const order = await fetchMyOrder\([^)]*\)\.catch\(\(\) => null\);/);
 });
 
 test('a post that was saved is not reported as failed when the re-read fails', () => {

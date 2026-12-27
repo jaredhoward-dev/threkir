@@ -4985,7 +4985,8 @@ export async function fetchHostRunEventId(clubId: string): Promise<string | null
 }
 
 export async function fetchEventById(id: string): Promise<EventWithMeta | null> {
-	const { data } = await supabase.from('events').select(EVENT_READ_COLS).eq('id', id).maybeSingle();
+	const { data, error } = await supabase.from('events').select(EVENT_READ_COLS).eq('id', id).maybeSingle();
+	if (error) throw dbError(error);
 	if (!data) return null;
 	const [enriched] = await enrichEvents([data as Event]);
 	return enriched ?? null;
@@ -5052,7 +5053,7 @@ async function enrichEvents(events: (Event & { park_course?: unknown })[]): Prom
 					.in('event_id', part)
 					.eq('user_id', userId)
 			)
-		: Promise.resolve({ data: [] as { event_id: string; status: string; instance_start: string }[] });
+		: Promise.resolve({ data: [] as { event_id: string; status: string; instance_start: string }[], error: null });
 
 	const [countRes, rsvpRes] = await Promise.all([countsPromise, rsvpPromise]);
 
@@ -5079,6 +5080,7 @@ async function enrichEvents(events: (Event & { park_course?: unknown })[]): Prom
 		park_course: parseEventParkCourse(e.park_course),
 		attendee_count: counts.get(e.id) ?? 0,
 		viewer_rsvp: rsvps.get(e.id) ?? null,
+		viewer_rsvp_known: rsvpRes.error == null,
 		next_instance_start: liveMap.get(e.id) ?? null,
 		cancellations_known: exceptionsError == null
 	}));

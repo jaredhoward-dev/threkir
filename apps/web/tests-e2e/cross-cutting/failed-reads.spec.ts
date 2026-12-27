@@ -53,8 +53,8 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		for (const id of created.splice(0)) await deleteEvent(id).catch(() => {});
 	});
 
-	async function openEvent(page: Page): Promise<void> {
-		const title = `e2e-failed-read ${Date.now()}`;
+	async function addEvent(): Promise<{ id: string; title: string }> {
+		const title = `e2e-failed-read ${Date.now()}-${created.length}`;
 		const id = await insertEvent({
 			club_id: RICHMOND_CLUB_ID,
 			author_id: USER_A.id,
@@ -63,9 +63,78 @@ test.describe('failed reads are told, not drawn as empty', () => {
 			starts_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
 		});
 		created.push(id);
-		await page.goto(`/clubs/richmond-run-club/events/${id}`);
-		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 15_000 });
+		return { id, title };
 	}
+
+	async function openEvent(page: Page): Promise<{ id: string; title: string }> {
+		const event = await addEvent();
+		await page.goto(`/clubs/richmond-run-club/events/${event.id}`);
+		await expect(page.getByRole('heading', { level: 1, name: event.title })).toBeVisible({ timeout: 15_000 });
+		return event;
+	}
+
+	test('an event that could not be read is not "not found"', async ({ page, mockRoute }) => {
+		const { id, title } = await addEvent();
+		const release = await failUntilReleased(mockRoute, page, 'events', `&id=eq.${id}`);
+		await page.goto(`/clubs/richmond-run-club/events/${id}`);
+		await expect(page.getByTestId('club-event-load-error')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText('Event not found')).toHaveCount(0);
+
+		release();
+		await page.getByTestId('club-event-load-retry').click();
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('a paid event sells nothing while the RSVP could not be read', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/rest/v1/event_pricing*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([
+					{
+						id: 'e2e-price',
+						event_id: 'e2e-event',
+						instance_start: null,
+						price_cents: 1500,
+						currency: 'usd',
+						refund_policy: 'full_until_start',
+						sales_close_offset_minutes: 0
+					}
+				])
+			})
+		);
+		const release = await failUntilReleased(mockRoute, page, 'event_attendees', 'select=status');
+		await openEvent(page);
+		await expect(page.getByTestId('register-unknown')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('register-cta')).toHaveCount(0);
+
+		release();
+		await page.getByTestId('register-unknown-retry').click();
+		await expect(page.getByTestId('register-cta')).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('a free event keeps its RSVP when the RSVP could not be read', async ({ page, mockRoute }) => {
+		await failUntilReleased(mockRoute, page, 'event_attendees', 'select=status');
+		await openEvent(page);
+		await expect(page.getByTestId('club-event-instance-error')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByRole('group', { name: /RSVP/i })).toBeVisible();
+	});
+
+	test('a link from one event to another shows the other event', async ({ page }) => {
+		const other = await addEvent();
+		const first = await openEvent(page);
+		// The bell links between events without a page load; Kit follows any anchor.
+		await page.evaluate((href) => {
+			const a = document.createElement('a');
+			a.href = href;
+			a.textContent = 'e2e next event';
+			document.querySelector('#main-content')?.prepend(a);
+		}, `/clubs/richmond-run-club/events/${other.id}`);
+		await page.getByRole('link', { name: 'e2e next event' }).click();
+		await expect(page).toHaveURL(new RegExp(other.id));
+		await expect(page.getByRole('heading', { level: 1, name: other.title })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByRole('heading', { level: 1, name: first.title })).toHaveCount(0);
+	});
 
 	test('an event whose price could not be read offers no free RSVP', async ({ page, mockRoute }) => {
 		const release = await failUntilReleased(mockRoute, page, 'event_pricing');
@@ -88,6 +157,18 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		release();
 		await page.getByTestId('club-event-instance-retry').click();
 		await expect(page.getByText(/^No results yet/)).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('public results that could not be read are not "no such event"', async ({ page, mockRoute }) => {
+		const { id } = await addEvent();
+		const release = await failUntilReleased(mockRoute, page, 'events', `&id=eq.${id}`);
+		await page.goto(`/share/event/${id}/results`);
+		const error = page.getByTestId('public-results-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
 	});
 
 	// The markers pick the tab's own list: the club's header also reads
