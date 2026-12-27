@@ -105,6 +105,7 @@ bool modalityShown({required bool? explicit, required bool hasData}) =>
 /// App-wide user preferences (units, audio cues, etc.).
 class Preferences extends ChangeNotifier {
   static const _kUseMiles = 'use_miles';
+  static const _kUnitChosenHere = 'unit_chosen_here';
   static const _kHealthConsentOnRecordFor = 'health_consent_on_record_for';
   static const _kAudioCues = 'audio_cues';
   static const _kTurnByTurnCues = 'turn_by_turn_cues';
@@ -651,7 +652,7 @@ class Preferences extends ChangeNotifier {
   /// sentryOptOut, one-time hints) stays.
   Future<void> resetAccountScopedPrefs() async {
     await _prefs.remove(_kHealthConsentOnRecordFor);
-    await setUseMiles(false);
+    await setUseMiles(false, byRunner: false);
     await setDefaultActivityType('run');
     await setVoiceFeedbackVerbosity('full');
     await setBodyWeightKg(null);
@@ -858,8 +859,18 @@ class Preferences extends ChangeNotifier {
     await _pushAppleWatchPrefs();
   }
 
-  Future<void> setUseMiles(bool v) async {
+  /// Whether the unit in use is one the runner chose on this phone that no
+  /// account has been given yet. Null when a build that did not keep this set
+  /// it.
+  bool? get unitChosenHere => _prefs.getBool(_kUnitChosenHere);
+
+  /// The account now says the unit in use.
+  Future<void> settleUnitChoice() => _prefs.setBool(_kUnitChosenHere, false);
+
+  /// [byRunner] is false when the unit is the account's, or its reset.
+  Future<void> setUseMiles(bool v, {bool byRunner = true}) async {
     _useMiles = v;
+    await _prefs.setBool(_kUnitChosenHere, byRunner);
     await _prefs.setBool(_kUseMiles, v);
     notifyListeners();
     await _pushAppleWatchPrefs();
