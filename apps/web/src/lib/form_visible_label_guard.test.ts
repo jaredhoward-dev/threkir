@@ -131,6 +131,14 @@ const TOOLBAR_FILTERS_AWAITING_OWNER: Record<string, { control: string; why: str
 	]
 };
 
+// A one-box composer whose send button says what it is needs no label
+// (conventions § Every field has a visible label).
+const COMPOSERS: typeof TOOLBAR_FILTERS_AWAITING_OWNER = {
+	'routes/clubs/[slug]/+page.svelte': [
+		{ control: 'bind:value={draftPost}', why: 'the club post box, beside its Post button' }
+	]
+};
+
 const CONTROLS = new Set(['input', 'select', 'textarea']);
 const VOID = new Set(['input', 'br', 'hr', 'img', 'meta', 'link', 'source', 'track', 'wbr', 'col']);
 const GRID_ROW = 'set-row';
@@ -497,8 +505,8 @@ test('a control under a visible heading that names it passes, a hidden or missin
 	assert.equal(page(`<p id="other">{t('a')}</p>`), 1);
 });
 
-test('every toolbar filter awaiting the owner is on a registered form', () => {
-	for (const file of Object.keys(TOOLBAR_FILTERS_AWAITING_OWNER)) {
+test('every toolbar filter awaiting the owner, and every composer, is on a registered form', () => {
+	for (const file of Object.keys({ ...TOOLBAR_FILTERS_AWAITING_OWNER, ...COMPOSERS })) {
 		assert.ok(FORMS.includes(file), `${file} is not in FORMS`);
 	}
 });
@@ -508,12 +516,12 @@ for (const file of FORMS) {
 		const source = readFileSync(join(SRC, file), 'utf8');
 		assert.ok(/<(input|select|textarea)\b/.test(markup(source)), 'the form has no fields to check');
 		let failures = unlabelledControls(source);
-		for (const { control, why } of TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []) {
+		for (const { control, why } of [...(TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []), ...(COMPOSERS[file] ?? [])]) {
 			const waiting = failures.filter((f) => f.includes(control));
 			assert.equal(
 				waiting.length,
 				1,
-				`TOOLBAR_FILTERS_AWAITING_OWNER names "${control}" (${why}), which now has a visible ` +
+				`An exemption names "${control}" (${why}), which now has a visible ` +
 					'label or is gone: remove the entry.'
 			);
 			failures = failures.filter((f) => !f.includes(control));

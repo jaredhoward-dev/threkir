@@ -222,8 +222,7 @@
 		<button
 			class="btn btn-primary"
 			type="submit"
-			disabled={!canSave}
-			aria-disabled={saving}
+			aria-disabled={saving || !canSave}
 			data-testid="edit-food-save"
 		>{m('nutrition.editSave')}</button>
 	</div>
