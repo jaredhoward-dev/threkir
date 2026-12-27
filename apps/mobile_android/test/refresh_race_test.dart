@@ -317,6 +317,234 @@ void main() {
     });
   });
 
+  group('a checkpoint crossing, which the server keeps under an id of its own,', () {
+    final start = DateTime.utc(2026, 12, 27, 8);
+    Map<String, dynamic> held(String id,
+            {String? bib = '7',
+            String? user,
+            String checkpoint = 'c',
+            DateTime? inTime,
+            DateTime? outTime}) =>
+        {
+          'id': id,
+          'event_id': 'e',
+          'checkpoint_id': checkpoint,
+          'instance_start': '2026-12-27T08:00:00+00:00',
+          'user_id': user,
+          'bib': bib,
+          'in_time': inTime?.toIso8601String(),
+          'out_time': outTime?.toIso8601String(),
+          'recorded_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': start.toIso8601String(),
+        };
+
+    Future<List<Map<String, dynamic>>> sentDuring(
+      List<Map<String, dynamic>> answer, {
+      String? bib = '7',
+      String? user,
+      DateTime? inTime,
+      DateTime? outTime,
+    }) async {
+      final store = await open(LocalCrossingsStore.new);
+      final made = await store.createLocal(
+          eventId: 'e',
+          checkpointId: 'c',
+          instanceStart: start,
+          bib: bib,
+          userId: user,
+          inTime: inTime,
+          outTime: outTime);
+      await store.refreshWith(() async {
+        await _send(store, made.id);
+        return answer;
+      },
+          (rows) => store.replaceFromServer(rows,
+              eventId: 'e', instanceStart: start));
+      final relaunched = await open(LocalCrossingsStore.new);
+      expect(relaunched.rowsById.keys, unorderedEquals(store.rowsById.keys));
+      return store.rows;
+    }
+
+    final at = start.add(const Duration(hours: 1));
+    final later = start.add(const Duration(hours: 2));
+
+    test('shows once when the answer already holds it', () async {
+      final rows =
+          await sentDuring([held('server', inTime: at)], inTime: at);
+      expect(rows.map((r) => r['id']), ['server']);
+    });
+
+    test('stays when the answer lacks it', () async {
+      final rows = await sentDuring([
+        held('other bib', bib: '8'),
+        held('other stop', checkpoint: 'd'),
+      ], inTime: at);
+      expect(rows, hasLength(3));
+      expect(rows.where((r) => r['bib'] == '7' && r['checkpoint_id'] == 'c'),
+          hasLength(1));
+    });
+
+    test('is matched by runner before bib', () async {
+      final rows = await sentDuring([
+        held('same runner', bib: null, user: 'u7', inTime: at),
+        held('same bib', user: 'u8', inTime: at),
+      ], user: 'u7', inTime: at);
+      expect(rows.map((r) => r['id']),
+          unorderedEquals(['same runner', 'same bib']));
+    });
+
+    test('keeps the OUT when the answer is from before it was merged in',
+        () async {
+      final rows =
+          await sentDuring([held('server', inTime: at)], outTime: later);
+      expect(rows.map((r) => r['id']), ['server']);
+      expect(parseServerTimestamp(rows.single['in_time']), at);
+      expect(parseServerTimestamp(rows.single['out_time']), later);
+    });
+  });
+
+  group('an older answer that lands after a newer one', () {
+    /// Starts a read answering [older], takes [newer] through [through], then
+    /// lets the older one land.
+    Future<void> outOfOrder(
+      OfflineSyncStore store,
+      Future<void> Function(OfflineSyncStore, List<Map<String, dynamic>>) fill,
+      List<Map<String, dynamic>> older,
+      List<Map<String, dynamic>> newer, {
+      OfflineSyncStore? through,
+      Future<void> Function()? between,
+    }) async {
+      final slow = Completer<void>();
+      final first = store.refreshWith(() async {
+        await slow.future;
+        return older;
+      }, (rows) => fill(store, rows));
+      final taker = through ?? store;
+      await taker.refreshWith(() async => newer, (rows) => fill(taker, rows));
+      await between?.call();
+      slow.complete();
+      expect(await first, older);
+    }
+
+    for (final MapEntry(key: name, value: (make, fill)) in _kinds.entries) {
+      test('$name: changes nothing', () async {
+        final store = await open(make);
+        await outOfOrder(store, fill, [_row('w1'), _row('gone')],
+            [_row('w1', name: 'New', changedAt: _july), _row('added')]);
+        expect(store.rowsById.keys, unorderedEquals(['w1', 'added']));
+        expect((store.rowsById['w1']!.toJson()['row'] as Map)['name'], 'New');
+        expect((await open(make)).rowsById.keys,
+            unorderedEquals(['w1', 'added']));
+      });
+
+      test('$name: through another open store takes none of its rows away',
+          () async {
+        final store = await open(make);
+        final other = await open(make);
+        await outOfOrder(store, fill, [_row('w1')],
+            [_row('w1', name: 'New', changedAt: _july), _row('added')],
+            through: other);
+        expect(store.rowsById.keys, unorderedEquals(['w1', 'added']));
+        expect((store.rowsById['w1']!.toJson()['row'] as Map)['name'], 'New');
+        expect((await open(make)).rowsById.keys,
+            unorderedEquals(['w1', 'added']));
+      });
+    }
+
+    test('does not say the gym history is whole', () async {
+      final store = LocalGymStore();
+      await store.init(overrideDirectory: dir);
+      final slow = Completer<void>();
+      final first = store.refreshFromServer(() async {
+        await slow.future;
+        return [(workout: _row('w1'), sets: const [])];
+      }, fetchLimit: 2);
+      await store.refreshFromServer(
+          () async => [
+                (workout: _row('w1'), sets: const []),
+                (workout: _row('w2', at: _july), sets: const []),
+              ],
+          fetchLimit: 2);
+      slow.complete();
+      await first;
+      expect(store.rowsById.keys, unorderedEquals(['w1', 'w2']));
+      expect(store.olderSetsMissing, isTrue);
+      final relaunched = LocalGymStore();
+      await relaunched.init(overrideDirectory: dir);
+      expect(relaunched.olderSetsMissing, isTrue);
+    });
+
+    test('does not say so through another store that has work of its own',
+        () async {
+      final store = LocalGymStore();
+      final other = LocalGymStore();
+      await store.init(overrideDirectory: dir);
+      await other.init(overrideDirectory: dir);
+      await _keep(store, _row('mine'), SyncState.pendingCreate);
+      final slow = Completer<void>();
+      final first = store.refreshFromServer(() async {
+        await slow.future;
+        return [(workout: _row('w1'), sets: const [])];
+      }, fetchLimit: 2);
+      await other.refreshFromServer(
+          () async => [
+                (workout: _row('w1'), sets: const []),
+                (workout: _row('w2', at: _july), sets: const []),
+              ],
+          fetchLimit: 2);
+      slow.complete();
+      await first;
+      expect(store.rowsById.keys, unorderedEquals(['w1', 'w2', 'mine']));
+      expect(store.olderSetsMissing, isTrue);
+      final relaunched = LocalGymStore();
+      await relaunched.init(overrideDirectory: dir);
+      expect(relaunched.olderSetsMissing, isTrue);
+    });
+
+    test('leaves a row sent between the two, and one still to send', () async {
+      final (make, fill) = _kinds['gym']!;
+      final store = await open(make);
+      await _keep(store, _row('sent'), SyncState.pendingCreate);
+      await _keep(store, _row('waiting'), SyncState.pendingCreate);
+      await outOfOrder(store, fill, [_row('w1')], [_row('w1')],
+          between: () => _send(store, 'sent'));
+      expect(store.rowsById.keys, unorderedEquals(['w1', 'sent', 'waiting']));
+      expect(store.rowsById['waiting']!.syncState, SyncState.pendingCreate);
+    });
+
+    test('of other days than the newer one is still taken', () async {
+      final store = LocalFoodStore();
+      await store.init(overrideDirectory: dir);
+      Future<void> read(DateTime day, Future<List<Map<String, dynamic>>> rows) =>
+          store.refreshWith<List<Map<String, dynamic>>>(
+              () => rows,
+              (r) => store.replaceFromServer(r,
+                  windowStart: day,
+                  windowEnd: day.add(const Duration(days: 1))),
+              partial: true);
+      final slow = Completer<List<Map<String, dynamic>>>();
+      final first = read(_june, slow.future);
+      await read(_july, Future.value([_row('july', at: _july)]));
+      slow.complete([_row('june')]);
+      await first;
+      expect(store.rowsById.keys, unorderedEquals(['july', 'june']));
+    });
+  });
+
+  test('a routine made private while the read is out stays private', () async {
+    final store = LocalRoutineStore();
+    await store.init(overrideDirectory: dir);
+    final row = {..._row('r'), 'is_public_template': true};
+    Future<void> fill(bool? _) =>
+        store.replaceFromServer([(routine: row, exercises: const [])]);
+    await fill(null);
+    await store.refreshWith(() async {
+      await store.setPublicLocal('r', false);
+      return true;
+    }, fill);
+    expect(store.rowsById['r']!.row['is_public_template'], isFalse);
+  });
+
   test('a delete taken back while the read is out does not hide the row',
       () async {
     final (make, fill) = _kinds['gym']!;

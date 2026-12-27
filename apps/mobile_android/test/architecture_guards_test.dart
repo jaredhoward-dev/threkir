@@ -1534,6 +1534,16 @@ void main() {
       );
     });
 
+    test('main.dart tells the gym store of a sign-in', () {
+      final source = File('lib/main.dart').readAsStringSync();
+      final signedIn = source.substring(
+          source.indexOf('event.event == AuthChangeEvent.signedIn'),
+          source.indexOf('event.event == AuthChangeEvent.signedOut'));
+      expect(signedIn, contains('gymStore.onSignIn(apiNonNull)'),
+          reason: 'a gym screen kept alive over a sign-in goes on drawing '
+              'all-time records from the phone alone (decisions § 3449).');
+    });
+
     test('_drainPendingDeletes uses the per-user filter', () {
       // Reason: the parallel of the run owner-tag filter. A pending
       // delete queued by user-a must NOT be attempted under user-b's

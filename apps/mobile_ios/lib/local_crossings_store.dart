@@ -265,6 +265,55 @@ class LocalCrossingsStore extends OfflineSyncStore<StoredCrossing> {
     notifyListeners();
   }
 
+  /// The server files a stamp under an id of its own, one row per runner and
+  /// checkpoint with the earliest IN and latest OUT, and the row sent never
+  /// learns that id. This is its match, by runner, or by bib when there is no
+  /// runner, as `upsert_checkpoint_crossing` does it.
+  @override
+  StoredCrossing? mergedInto(
+      Map<String, StoredCrossing> answered, StoredCrossing sent) {
+    final at = parseServerTimestamp(sent.row['instance_start']);
+    final identity = sent.row['user_id'] != null ? 'user_id' : 'bib';
+    final who = sent.row[identity];
+    if (at == null || who == null) return null;
+    for (final held in answered.values) {
+      if (held.syncState != SyncState.synced ||
+          held.row[identity] != who ||
+          held.row['event_id'] != sent.row['event_id'] ||
+          held.row['checkpoint_id'] != sent.row['checkpoint_id'] ||
+          !sameInstance(held.row['instance_start'], at)) {
+        continue;
+      }
+      return StoredCrossing(
+        row: {
+          ...held.row,
+          'in_time': _pick(held.row, sent.row, 'in_time', earliest: true),
+          'out_time': _pick(held.row, sent.row, 'out_time', earliest: false),
+        },
+        syncState: SyncState.synced,
+        lastModifiedAt: held.lastModifiedAt,
+      );
+    }
+    return null;
+  }
+
+  static dynamic _pick(
+      Map<String, dynamic> a, Map<String, dynamic> b, String column,
+      {required bool earliest}) {
+    final x = parseServerTimestamp(a[column]);
+    final y = parseServerTimestamp(b[column]);
+    if (y == null) return a[column];
+    if (x == null) return b[column];
+    return x.isAfter(y) == earliest ? b[column] : a[column];
+  }
+
+  @override
+  bool supersedes(StoredCrossing sent, StoredCrossing answered) {
+    final base = parseServerTimestamp(sent.row['updated_at']);
+    final at = parseServerTimestamp(answered.row['updated_at']);
+    return base != null && at != null && !at.isAfter(base);
+  }
+
   static bool _beyondRetention(dynamic recordedAt, DateTime now) {
     final at = parseServerTimestamp(recordedAt);
     if (at == null) return false;

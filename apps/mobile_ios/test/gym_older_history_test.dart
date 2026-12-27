@@ -31,8 +31,10 @@ class _Api extends ApiClient {
   /// Holds the read open until completed.
   Completer<void>? hold;
 
+  String? account = 'u1';
+
   @override
-  String? get userId => 'u1';
+  String? get userId => account;
 
   @override
   Future<List<Map<String, dynamic>>> fetchGymSetsUpTo(DateTime at) async {
@@ -542,6 +544,30 @@ void main() {
       await show(tester, GymRecordsScreen(api: null, store: store));
       expect(find.textContaining('110'), findsWidgets);
       expect(find.text(_failed), findsNothing);
+    });
+
+    testWidgets('the log, left open during the sign-in, drops its badges and '
+        'reads the account', (tester) async {
+      await restored(tester);
+      api.account = null;
+      await show(tester, GymScreen(api: api, store: store));
+      expect(find.text('PR'), findsWidgets);
+      expect(api.pageReads, 0);
+
+      api
+        ..account = 'u1'
+        ..holdPage = Completer();
+      store.onSignIn(api);
+      await tester.pump();
+      expect(find.text('PR'), findsNothing);
+      expect(api.pageReads, 1);
+
+      store.onSignIn(api);
+      await tester.pump();
+      expect(api.pageReads, 1);
+      api.holdPage!.completeError(Exception('offline'));
+      await tester.pump();
+      await tester.pump();
     });
 
     testWidgets('signed in with no connection, records say they could not be '

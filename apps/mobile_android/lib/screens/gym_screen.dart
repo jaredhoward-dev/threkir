@@ -255,6 +255,9 @@ class _GymScreenState extends State<GymScreen>
 
   GymShow _show = GymShow.log;
 
+  /// Who was signed in at the last [_refresh].
+  String? _account;
+
   final _resumeFlight = SingleFlight();
   bool _askingForDraft = false;
 
@@ -301,6 +304,12 @@ class _GymScreenState extends State<GymScreen>
 
   void _onStoreChange() {
     if (!mounted) return;
+    // This tab is kept alive, so a sign-in in Settings reaches it only here.
+    final account = widget.api?.userId;
+    if (account != _account) {
+      _account = account;
+      if (account != null) unawaited(_refresh());
+    }
     setState(() {
       // The view went with its last row; it must not come back on its own.
       if (!_views().contains(_show)) _show = GymShow.log;
@@ -309,6 +318,7 @@ class _GymScreenState extends State<GymScreen>
 
   Future<void> _refresh({bool olderToo = false}) async {
     final api = widget.api;
+    _account = api?.userId;
     widget.store.noteSignIn(api);
     if (api == null || api.userId == null) {
       if (mounted) setState(() => _isOnline = false);

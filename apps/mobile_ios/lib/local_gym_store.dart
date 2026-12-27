@@ -338,6 +338,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     _signedIn = api?.userId != null;
   }
 
+  /// Someone has just signed in: tells the screens drawing from this store,
+  /// a tab kept alive since before among them.
+  void onSignIn(ApiClient api) {
+    noteSignIn(api);
+    notifyListeners();
+  }
+
   /// [bound] is known: the oldest workout of a full page, or null when the
   /// phone holds everything. Sets read up to another bound go, since they no
   /// longer meet the workouts held here, or have nothing left to add.
@@ -829,7 +836,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     requireInitialised('replaceFromServer');
     final wipesBefore = wipes;
     await serialiseStoreWrite(dir!.path, () async {
-      if (wipesBefore != wipes) return;
+      if (wipesBefore != wipes || answerOvertaken) return;
       await _takePage(
           serverWorkouts, windowStart, windowEnd, fetchLimit);
       notifyListeners();
@@ -905,6 +912,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     // first one seen: workouts added elsewhere since can lie between the two
     // and in neither page. On disk ahead of the rows, so a crash in between
     // leaves the cautious answer.
+    // An answer older than one another store has taken says nothing of it.
+    if (answerOutdated) return rewriteAll();
     if (oldest != null) {
       _takeOlderBound(oldest);
       await _saveOlderMark();

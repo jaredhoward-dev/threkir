@@ -253,6 +253,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   /// begun with, and a set the athlete has typed into is left alone.
   Future<void> _suggestFromOlderSets() async {
     final store = widget.gymStore;
+    store.noteSignIn(widget.api);
     if (!store.olderSetsMissing) return;
     await store.ensureOlderSets(widget.api);
     if (!mounted || _finished || _abandoned || store.olderSetsMissing) return;
