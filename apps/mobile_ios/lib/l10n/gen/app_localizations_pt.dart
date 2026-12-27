@@ -27700,6 +27700,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get groupRunDeleteFailed => 'Não foi possível eliminar a corrida.';
 
   @override
+  String get groupRunDeleteHasPayments =>
+      'Esta corrida recebeu pagamentos, por isso não pode ser eliminada: os registos de pagamento são mantidos.';
+
+  @override
   String get groupRunSaved => 'Corrida atualizada.';
 
   @override
@@ -56878,6 +56882,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get groupRunDeleteFailed => 'Não foi possível excluir a corrida.';
+
+  @override
+  String get groupRunDeleteHasPayments =>
+      'Esta corrida recebeu pagamentos, então não pode ser excluída: os registros de pagamento são mantidos.';
 
   @override
   String get groupRunSaved => 'Corrida atualizada.';

@@ -635,6 +635,7 @@ export const messages = {
 	"groupRun.deleteBody": "「{title}」と全員の参加登録が完全に削除されます。元に戻せません。",
 	"groupRun.deleted": "ランを削除しました。",
 	"groupRun.deleteFailed": "ランを削除できませんでした。",
+	"groupRun.deleteHasPayments": "このランでは支払いを受け付けたため、削除できません。支払いの記録は保持されます。",
 	"groupRun.saved": "ランを更新しました。",
 	"groupRun.backHome": "ホームへ",
 	"groupRun.clubsNudge": "クラブではないランを主催していますか？",

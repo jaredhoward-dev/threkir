@@ -640,6 +640,7 @@ export const messages = {
 	"groupRun.deleteBody": "„{title}“ wird mit allen Zusagen endgültig entfernt. Das kann nicht rückgängig gemacht werden.",
 	"groupRun.deleted": "Lauf gelöscht.",
 	"groupRun.deleteFailed": "Der Lauf konnte nicht gelöscht werden.",
+	"groupRun.deleteHasPayments": "Für diesen Lauf wurden Zahlungen angenommen, deshalb kann er nicht gelöscht werden: Die Zahlungsbelege bleiben erhalten.",
 	"groupRun.saved": "Lauf aktualisiert.",
 	"groupRun.backHome": "Zur Startseite",
 	"groupRun.clubsNudge": "Du leitest einen Lauf, der kein Club ist?",

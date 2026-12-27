@@ -27691,6 +27691,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get groupRunDeleteFailed => 'Der Lauf konnte nicht gelöscht werden.';
 
   @override
+  String get groupRunDeleteHasPayments =>
+      'Für diesen Lauf wurden Zahlungen angenommen, deshalb kann er nicht gelöscht werden: Die Zahlungsbelege bleiben erhalten.';
+
+  @override
   String get groupRunSaved => 'Lauf aktualisiert.';
 
   @override

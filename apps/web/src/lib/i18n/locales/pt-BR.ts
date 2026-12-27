@@ -639,6 +639,7 @@ export const messages = {
 	"groupRun.deleteBody": "“{title}” e todas as confirmações são removidas de vez. Isso não pode ser desfeito.",
 	"groupRun.deleted": "Corrida excluída.",
 	"groupRun.deleteFailed": "Não foi possível excluir a corrida.",
+	"groupRun.deleteHasPayments": "Esta corrida recebeu pagamentos, então não pode ser excluída: os registros de pagamento são mantidos.",
 	"groupRun.saved": "Corrida atualizada.",
 	"groupRun.backHome": "Ir para o início",
 	"groupRun.clubsNudge": "Lidera uma corrida que não é um clube?",

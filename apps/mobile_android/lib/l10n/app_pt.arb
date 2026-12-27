@@ -7308,6 +7308,7 @@
   "groupRunDeleteBody": "“{title}” e todas as confirmações são removidas de vez. Isto não pode ser anulado.",
   "groupRunDeleted": "Corrida eliminada.",
   "groupRunDeleteFailed": "Não foi possível eliminar a corrida.",
+  "groupRunDeleteHasPayments": "Esta corrida recebeu pagamentos, por isso não pode ser eliminada: os registos de pagamento são mantidos.",
   "groupRunSaved": "Corrida atualizada.",
   "groupRunBackHome": "Ir para o início",
   "groupRunClubsNudge": "Orienta uma corrida que não é um clube?",

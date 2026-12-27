@@ -27763,6 +27763,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get groupRunDeleteFailed => 'Impossible de supprimer la sortie.';
 
   @override
+  String get groupRunDeleteHasPayments =>
+      'Cette sortie a reçu des paiements, elle ne peut donc pas être supprimée : ses données de paiement sont conservées.';
+
+  @override
   String get groupRunSaved => 'Sortie mise à jour.';
 
   @override

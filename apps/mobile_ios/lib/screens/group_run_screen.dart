@@ -4,6 +4,7 @@ import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart'
     show ParkCourseListing, ParkListing;
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart';
 
 import '../adaptive_width.dart';
@@ -300,7 +301,13 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
       debugPrint('GroupRunScreen delete failed: $err');
       if (mounted) {
         setState(() => _deleting = false);
-        showTopBanner(context, l10n.groupRunDeleteFailed);
+        // guard_paid_event_delete: a run that took money keeps its records.
+        final paid = err is PostgrestException &&
+            err.message == 'paid_event_has_orders';
+        showTopBanner(
+          context,
+          paid ? l10n.groupRunDeleteHasPayments : l10n.groupRunDeleteFailed,
+        );
       }
       return;
     }

@@ -60,6 +60,13 @@ class _Social extends SocialService {
 
   bool eventReadFails = false;
 
+  Object? deleteError;
+
+  @override
+  Future<void> deleteEvent(String id) async {
+    if (deleteError case final e?) throw e;
+  }
+
   /// What the read of the already-started occurrence answers.
   bool goingStarted = false;
   bool goingStartedFails = false;
@@ -459,6 +466,34 @@ void main() {
       expect(find.text('Delete run'), findsOneWidget);
       expect(find.text('Report event'), findsNothing);
     });
+
+    for (final (refusal, shown) in [
+      (
+        const PostgrestException(
+            message: 'paid_event_has_orders', code: 'P0001'),
+        "This run has taken payments, so it can't be deleted: "
+            'its payment records are kept.',
+      ),
+      (StateError('offline'), "Couldn't delete the run."),
+    ]) {
+      testWidgets('a delete that fails says "$shown"', (tester) async {
+        final social = page(viewer: 'host-1')..deleteError = refusal;
+        await tester.pumpWidget(_app(
+            GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('More'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete run'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Delete run'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text(shown), findsOneWidget);
+        expect(find.byType(GroupRunScreen), findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+      });
+    }
 
     EventParkCourse course(String status) => parseEventParkCourse({
           'id': 'pc1',

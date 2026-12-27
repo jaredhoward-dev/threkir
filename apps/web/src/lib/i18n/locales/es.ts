@@ -640,6 +640,7 @@ export const messages = {
 	"groupRun.deleteBody": "«{title}» y todas las confirmaciones se eliminan para siempre. No se puede deshacer.",
 	"groupRun.deleted": "Quedada eliminada.",
 	"groupRun.deleteFailed": "No se pudo eliminar la quedada.",
+	"groupRun.deleteHasPayments": "Esta quedada ha recibido pagos, así que no se puede eliminar: sus registros de pago se conservan.",
 	"groupRun.saved": "Quedada actualizada.",
 	"groupRun.backHome": "Ir al inicio",
 	"groupRun.clubsNudge": "¿Diriges una quedada que no es un club?",

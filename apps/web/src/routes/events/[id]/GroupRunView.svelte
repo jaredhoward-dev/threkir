@@ -18,6 +18,7 @@
 		fetchEventMeetPoint,
 		isOccurrenceCalledOff,
 		rsvpEvent,
+		PAID_EVENT_DELETE_REFUSAL,
 	} from '#lib/core/data.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtPace, formatDistance } from '#lib/format/units.svelte.ts';
@@ -149,7 +150,12 @@
 		} catch (e) {
 			deleting = false;
 			showDelete = false;
-			showToast(errorCopy(e, m, 'events/[id]: group run delete', 'groupRun.deleteFailed'), 'error');
+			showToast(
+				e instanceof Error && e.message === PAID_EVENT_DELETE_REFUSAL
+					? m('groupRun.deleteHasPayments')
+					: errorCopy(e, m, 'events/[id]: group run delete', 'groupRun.deleteFailed'),
+				'error',
+			);
 			return;
 		}
 		showDelete = false;

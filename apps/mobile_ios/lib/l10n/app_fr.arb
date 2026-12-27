@@ -7308,6 +7308,7 @@
   "groupRunDeleteBody": "« {title} » et toutes les réponses sont supprimées définitivement. Cette action est irréversible.",
   "groupRunDeleted": "Sortie supprimée.",
   "groupRunDeleteFailed": "Impossible de supprimer la sortie.",
+  "groupRunDeleteHasPayments": "Cette sortie a reçu des paiements, elle ne peut donc pas être supprimée : ses données de paiement sont conservées.",
   "groupRunSaved": "Sortie mise à jour.",
   "groupRunBackHome": "Aller à l'accueil",
   "groupRunClubsNudge": "Vous menez une sortie qui n'est pas un club ?",

@@ -656,6 +656,7 @@ export const en = {
 	"groupRun.deleteBody": "“{title}” and everyone's RSVPs are removed for good. This can't be undone.",
 	"groupRun.deleted": "Run deleted.",
 	"groupRun.deleteFailed": "Couldn't delete the run.",
+	"groupRun.deleteHasPayments": "This run has taken payments, so it can't be deleted: its payment records are kept.",
 	"groupRun.saved": "Run updated.",
 	"groupRun.backHome": "Go to Home",
 	"groupRun.clubsNudge": "Leading a run that isn't a club?",

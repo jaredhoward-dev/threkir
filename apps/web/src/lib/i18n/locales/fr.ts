@@ -640,6 +640,7 @@ export const messages = {
 	"groupRun.deleteBody": "« {title} » et toutes les réponses sont supprimées définitivement. Cette action est irréversible.",
 	"groupRun.deleted": "Sortie supprimée.",
 	"groupRun.deleteFailed": "Impossible de supprimer la sortie.",
+	"groupRun.deleteHasPayments": "Cette sortie a reçu des paiements, elle ne peut donc pas être supprimée : ses données de paiement sont conservées.",
 	"groupRun.saved": "Sortie mise à jour.",
 	"groupRun.backHome": "Aller à l'accueil",
 	"groupRun.clubsNudge": "Vous menez une sortie qui n'est pas un club ?",
