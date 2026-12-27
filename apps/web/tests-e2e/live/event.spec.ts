@@ -488,7 +488,7 @@ test.describe('/live/event/[id]/[instance] — no realtime', () => {
 				started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
 				started_by: USER_A.id
 			});
-			const joined = page.waitForEvent('websocket').then((ws) =>
+			const joined = page.waitForEvent('websocket', (ws) => ws.url().includes('/realtime/')).then((ws) =>
 				ws.waitForEvent('framereceived', {
 					predicate: ({ payload }) => String(payload).includes('Subscribed to PostgreSQL')
 				})
