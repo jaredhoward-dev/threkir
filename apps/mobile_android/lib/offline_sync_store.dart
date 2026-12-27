@@ -227,7 +227,23 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       dir?.path ?? 'uninitialised:${identityHashCode(this)}';
 
   Future<T> _serialised<T>(Future<T> Function() body) =>
-      serialiseStoreWrite(_chainKey, body);
+      _whileRunning(() => serialiseStoreWrite(_chainKey, body));
+
+  /// Work of this store's that has not ended, queued writes among it.
+  int _running = 0;
+
+  Future<T> _whileRunning<T>(Future<T> Function() body) async {
+    _running++;
+    try {
+      return await body();
+    } finally {
+      _running--;
+    }
+  }
+
+  /// Whether another store has to leave this one's rows to it. One that has
+  /// closed keeps them until nothing of it is running (decisions § 3457).
+  bool get _isOpen => !_closed || _running > 0;
 
   /// Test-only: a future that completes once every write queued so far has
   /// finished. A widget test whose UI signal is the in-memory row (which
@@ -325,6 +341,13 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     Future<T> Function() read,
     Future<void> Function(T answer) take, {
     bool partial = false,
+  }) =>
+      _whileRunning(() => _refreshWith(read, take, partial: partial));
+
+  Future<T?> _refreshWith<T>(
+    Future<T> Function() read,
+    Future<void> Function(T answer) take, {
+    required bool partial,
   }) async {
     requireInitialised('refreshWith');
     final before = _wipes;
@@ -495,6 +518,30 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   bool _disposed = false;
 
+  /// Set by [dispose], or when the last [holdOpen] of a disposed store ends. A
+  /// closed store never opens again.
+  bool _closed = false;
+  int _holds = 0;
+
+  /// Runs [work] with this store kept open to its end, for a screen that may be
+  /// left in between: a row saved here is then still sent by the same work.
+  Future<T> holdOpen<T>(Future<T> Function() work) async {
+    _holds++;
+    try {
+      return await work();
+    } finally {
+      _holds--;
+      if (_disposed && _holds == 0) _closed = true;
+    }
+  }
+
+  /// A closed store tells nobody, and a page still animating out may rebuild
+  /// over one.
+  @override
+  void addListener(VoidCallback listener) {
+    if (!_disposed) super.addListener(listener);
+  }
+
   @override
   void notifyListeners() {
     _revision++;
@@ -574,27 +621,40 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     await loadAll();
   }
 
-  /// Every live store over each directory. Several screens own an instance
-  /// over the same files (the routine stores), and each keeps its own rows in
-  /// memory, so a tombstone dropped from the files alone is still pushed by the
-  /// next drain of another instance. Weak, because a screen drops its instance
-  /// without disposing it.
-  static final Map<String, List<WeakReference<OfflineSyncStore>>> _open = {};
+  /// Every store over each directory still in memory, closed ones too: a
+  /// sign-out has to reach whatever can still write. Several screens own an
+  /// instance over the same files (the routine stores), and each keeps its own
+  /// rows in memory, so a tombstone dropped from the files alone is still
+  /// pushed by the next drain of another instance.
+  static final Map<String, List<WeakReference<OfflineSyncStore>>> _live = {};
 
   void _registerOpen() {
-    for (final stores in _open.values) {
+    for (final stores in _live.values) {
       stores.removeWhere((r) => r.target == null || identical(r.target, this));
     }
-    _open.removeWhere((_, stores) => stores.isEmpty);
-    (_open[_chainKey] ??= []).add(WeakReference(this));
+    _live.removeWhere((_, stores) => stores.isEmpty);
+    (_live[_chainKey] ??= []).add(WeakReference(this));
   }
 
-  Iterable<OfflineSyncStore<S>> get _peers sync* {
-    for (final ref in [...?_open[_chainKey]]) {
+  Iterable<OfflineSyncStore<S>> get _others sync* {
+    for (final ref in [...?_live[_chainKey]]) {
       final store = ref.target;
       if (store is OfflineSyncStore<S> && !identical(store, this)) yield store;
     }
   }
+
+  /// The other open stores over these files.
+  Iterable<OfflineSyncStore<S>> get _peers =>
+      _others.where((store) => store._isOpen);
+
+  /// The stores over a [storeSubdir] folder that no screen has closed.
+  @visibleForTesting
+  static List<OfflineSyncStore> debugNotClosed(String storeSubdir) => [
+        for (final MapEntry(key: path, value: stores) in _live.entries)
+          if (path.endsWith('/$storeSubdir'))
+            for (final ref in stores)
+              if (ref.target case final store? when !store._closed) store,
+      ];
 
   /// Whether [held], another open store's copy of a row, is the record [mine].
   /// A store opened later reads the same file into an instance of its own, so
@@ -606,20 +666,14 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       (identical(held, mine) ||
           jsonEncode(held.toJson()) == jsonEncode(mine.toJson()));
 
-  /// A drain still under way outlives this, so the store stays among the open
-  /// ones until it ends: another must not send the same rows, and a sign-out
-  /// has to reach it.
+  /// What is under way outlives this, and until it ends the store counts as
+  /// open ([_isOpen]). Once closed it starts no other drain: its unsent rows
+  /// are in the files for the next store, which may already have taken them.
+  /// For the screen that made the store, and never one passed in or shared.
   @override
   void dispose() {
     _disposed = true;
-    final key = _chainKey;
-    void close() => _open[key]?.removeWhere((r) => identical(r.target, this));
-    final running = _draining;
-    if (running == null) {
-      close();
-    } else {
-      unawaited(running.then<void>((_) => close(), onError: (_) => close()));
-    }
+    if (_holds == 0) _closed = true;
     super.dispose();
   }
 
@@ -646,13 +700,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
           _unsentFiles[_chainKey]?.remove(id);
           continue;
         }
-        final stored = _loadRow(file);
-        if (stored.isTombstone) {
-          _summaries.remove(stored.id);
-        } else {
-          _summaries[stored.id] = summaryOf(stored);
-        }
-        _indexDirty = took = true;
+        await _hold(file, id);
+        took = true;
       } catch (e) {
         debugPrint('$debugLabel: unsent row $id was not taken: $e');
       }
@@ -661,6 +710,111 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     await _persistIndex();
     notifyListeners();
   }
+
+  /// The file of row [id] when it holds unsent work no open store does: one
+  /// that has closed wrote it after this store's own version. Judged by what
+  /// the file says and not by the clocks, which can be set back.
+  File? _leftUnsent(String id) {
+    if (!(_unsentFiles[_chainKey]?.contains(id) ?? false)) return null;
+    final file = _files.existing(id);
+    if (file == null) return null;
+    try {
+      final raw = file.readAsStringSync();
+      final left = _entryIn(raw, file);
+      if (left.syncState == SyncState.synced) return null;
+      for (final store in [this, ..._peers]) {
+        final held = store.rowsById[id];
+        if (held == null || held.syncState == SyncState.synced) continue;
+        if (store._writtenJson[id] == raw || _sameRecord(held, left)) {
+          return null;
+        }
+      }
+      return file;
+    } catch (e) {
+      debugPrint('$debugLabel: unreadable row ${file.path}: $e');
+      return null;
+    }
+  }
+
+  S _entryIn(String raw, File file) => entryFromJson(
+      migrateRecord(jsonDecode(raw) as Map<String, dynamic>, file.path));
+
+  /// Brings row [id] up to the files before anything here writes over them:
+  /// what [_leftUnsent] finds is taken, in place of older unsent work, by
+  /// every open store that held the same as this one (decisions § 3457). Runs
+  /// in a turn of the write chain, and callers read the row after it.
+  ///
+  /// A store that has closed is told nothing by the others, so it takes
+  /// whatever the file says, or a late write would be built on an old copy.
+  Future<void> _catchUp(String id) async {
+    if (dir == null) return;
+    final file = _closed ? _fileIfOther(id) : _leftUnsent(id);
+    if (file == null) return;
+    final mine = rowsById[id];
+    for (final store in [..._peers, this]) {
+      if (!identical(store, this) &&
+          (mine == null ||
+              mine.syncState == SyncState.synced ||
+              !_sameRecord(store.rowsById[id], mine))) {
+        continue;
+      }
+      await store._hold(file, id);
+      await store._persistIndex();
+      store.notifyListeners();
+    }
+  }
+
+  /// [_catchUp] for a caller about to make row [id] unless it is there.
+  @protected
+  Future<void> catchUpRow(String id) => _serialised(() => _catchUp(id));
+
+  File? _fileIfOther(String id) {
+    final file = _files.existing(id);
+    if (file == null) return null;
+    try {
+      final entry = _entryIn(file.readAsStringSync(), file);
+      return _sameRecord(rowsById[id], entry) ? null : file;
+    } catch (e) {
+      debugPrint('$debugLabel: unreadable row ${file.path}: $e');
+      return null;
+    }
+  }
+
+  /// Holds what [file] says of row [id]. The store that wrote it may not have
+  /// known that a create of the row had been sent, so this one adds that, in
+  /// the file too: a delete has to be said to the server, and an edit has to go
+  /// up as one.
+  Future<void> _hold(File file, String id) async {
+    final mine = rowsById[id];
+    final maySent = mine != null && !isOnlyHere(id);
+    _promises.remove(id);
+    _beforeDelete.remove(id);
+    _createSent.remove(id);
+    var stored = _loadRow(file);
+    if (maySent && stored.syncState == SyncState.pendingCreate) {
+      _createSent.add(id);
+      rowsById[id] = stored = laidOverSent(stored, mine);
+      if (jsonEncode(_recordOf(stored)) != _writtenJson[id]) {
+        try {
+          await _writeRow(stored);
+        } catch (e) {
+          debugPrint('$debugLabel: could not mark $id as sent: $e');
+        }
+      }
+    }
+    if (stored.isTombstone) {
+      _summaries.remove(id);
+    } else {
+      _summaries[id] = summaryOf(stored);
+    }
+    _indexDirty = true;
+  }
+
+  /// [left], a create another store kept without knowing that [sent] may have
+  /// reached the server, as an edit of [sent], for a store whose creates leave
+  /// alone what the server already has.
+  @protected
+  S laidOverSent(S left, S sent) => left;
 
   Future<void> loadAll() => _serialised(_loadAll);
 
@@ -858,8 +1012,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     // and a connectivity return, so two concurrent drains over one store are
     // reachable — they would push the same row twice and race each other's
     // state writes.
-    if (_draining != null) return 0;
-    final run = _drain(api);
+    if (_closed || _draining != null) return 0;
+    final run = _whileRunning(() => _drain(api));
     _draining = run;
     try {
       return await run;
@@ -927,7 +1081,12 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
             _createSent.add(id) &&
             dir != null) {
           try {
-            await _writeRow(stored);
+            final left = _leftUnsent(id);
+            if (left == null) {
+              await _writeRow(stored);
+            } else {
+              await _markLeftSent(left, stored);
+            }
           } catch (e) {
             debugPrint('$debugLabel: could not mark $id as sent: $e');
           }
@@ -943,6 +1102,20 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         }
         return stored;
       });
+
+  /// Says in [left], a closed store's later version of [stored], that a create
+  /// of the row is on its way. [stored] still goes first, and the later version
+  /// is taken once it has.
+  Future<void> _markLeftSent(File left, S stored) async {
+    final raw = left.readAsStringSync();
+    final entry = _entryIn(raw, left);
+    if (entry.syncState != SyncState.pendingCreate) return;
+    await writeJsonAtomic(left, {
+      ...jsonDecode(raw) as Map<String, dynamic>,
+      ...laidOverSent(entry, stored).toJson(),
+      _createSentKey: true,
+    });
+  }
 
   /// The DELETEs a drain has claimed and not yet heard back about, by row id.
   final Map<String, Completer<void>> _deletesOut = {};
@@ -962,6 +1135,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     requireInitialised('forgetDelete');
     final stores = [this, ..._peers];
     await _serialised(() async {
+      await _catchUp(id);
       for (final store in stores) {
         if (store.rowsById[id]?.isTombstone ?? false) await store._dropRow(id);
       }
@@ -986,15 +1160,22 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     final before = _wipes;
     await _serialised(() async {
       if (before != _wipes) return;
+      await _catchUp(restored.id);
+      final kept = _heldUnsent(restored.id);
       for (final store in [..._peers, this]) {
         final held = store.rowsById[restored.id];
         if (held != null && held.syncState != SyncState.synced) continue;
-        await store._persistRow(restored);
+        await store._persistRow(restored, toFile: !kept);
         await store._persistIndex();
         store.notifyListeners();
       }
     });
   }
+
+  /// Whether any open store over these files holds unsent work on row [id],
+  /// which the file then has to keep.
+  bool _heldUnsent(String id) => [this, ..._peers].any((store) =>
+      (store.rowsById[id]?.syncState ?? SyncState.synced) != SyncState.synced);
 
   /// Drop row [id] from every open store over these files, because the server
   /// no longer has it. A row with unsent work is kept: that work exists nowhere
@@ -1002,9 +1183,11 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> dropGone(String id) async {
     requireInitialised('dropGone');
     await _serialised(() async {
+      await _catchUp(id);
+      final kept = _heldUnsent(id);
       for (final store in [..._peers, this]) {
         if (store.rowsById[id]?.syncState != SyncState.synced) continue;
-        await store._dropRow(id);
+        await store._dropRow(id, withFile: !kept);
       }
     });
   }
@@ -1018,6 +1201,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     DeletePromise promise = DeletePromise.none,
   }) =>
       _serialised(() async {
+        await _catchUp(id);
         final existing = rowsById[id];
         if (existing == null) return;
         if (existing.syncState == SyncState.pendingCreate &&
@@ -1057,6 +1241,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<S?> changeRow(String id, S? Function(S? existing) change) {
     requireInitialised('changeRow');
     return _serialised(() async {
+      await _catchUp(id);
       final existing = rowsById[id];
       final next = change(existing);
       if (next == null) return null;
@@ -1110,6 +1295,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// Answers false when the runner has done something else with it meanwhile.
   Future<bool> _putBack(S pushed) => _serialised(() async {
         final id = pushed.id;
+        await _catchUp(id);
         if (!identical(rowsById[id], pushed)) return false;
         final before = _beforeDelete[id];
         final kept = before == null
@@ -1146,7 +1332,10 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     ApiClient api,
     String id, {
     Duration wait = kLocalSaveSyncWait,
-  }) async {
+  }) =>
+      holdOpen(() => _syncRowBriefly(api, id, wait));
+
+  Future<bool> _syncRowBriefly(ApiClient api, String id, Duration wait) async {
     final watch = Stopwatch()..start();
     try {
       // A drain already under way may be sending this very row. Starting
@@ -1195,6 +1384,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// the subclass seam that lets a fake store persist nowhere.
   Future<void> markSynced(S pushed) async {
     await _serialised(() async {
+      await _catchUp(pushed.id);
       final existing = rowsById[pushed.id];
       if (existing == null) return;
       if (!identical(existing, pushed)) {
@@ -1225,6 +1415,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   @protected
   Future<void> dropIfUnchanged(S pushed) async {
     await _serialised(() async {
+      await _catchUp(pushed.id);
       final existing = rowsById[pushed.id];
       if (existing == null) return;
       if (!identical(existing, pushed)) {
@@ -1264,13 +1455,13 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     await _serialised(() => _dropRow(id));
   }
 
-  Future<void> _dropRow(String id) async {
+  Future<void> _dropRow(String id, {bool withFile = true}) async {
     rowsById.remove(id);
     _createSent.remove(id);
     _promises.remove(id);
     _beforeDelete.remove(id);
     _writtenJson.remove(id);
-    _files.existing(id)?.deleteSync();
+    if (withFile) _files.existing(id)?.deleteSync();
     _noteMeanwhile((read) => read
       ..sent.remove(id)
       ..gone.add(id));
@@ -1300,13 +1491,19 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// then flush once via [_persistIndex]. A tombstone leaves the index (it's
   /// not a live row) but still writes its on-disk file so the drain can push
   /// the server DELETE.
-  Future<void> _persistRow(S stored) async {
+  ///
+  /// [toFile] is false for a row whose file keeps another store's unsent work.
+  Future<void> _persistRow(S stored, {bool toFile = true}) async {
     requireInitialised('persist');
     final previous = rowsById[stored.id];
     rowsById[stored.id] = stored;
     _trashed.remove(stored.id);
     try {
-      await _writeRow(stored);
+      if (toFile) {
+        await _writeRow(stored);
+      } else {
+        _writtenJson[stored.id] = jsonEncode(_recordOf(stored));
+      }
     } catch (_) {
       if (identical(rowsById[stored.id], stored)) {
         if (previous == null) {
@@ -1402,7 +1599,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       final unsent = _unsentIn(file);
       if (unsent != null &&
           (stored.syncState == SyncState.synced ||
-              unsent.at.isAfter(stored.lastModifiedAt))) {
+              unsent.at.isAfter(stored.lastModifiedAt) ||
+              _leftUnsent(stored.id) != null)) {
         // Counted as written, or a later refresh would write this row back
         // once that work, a delete perhaps, has been sent and its file is gone.
         _writtenJson[stored.id] = encoded;
@@ -1520,6 +1718,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
           continue;
         }
         final parsed = entryFromJson(record);
+        await _catchUp(parsed.id);
         if (rowsById.containsKey(parsed.id)) continue;
         _files.of(parsed.id);
         if (!generateNewIds) _createSent.add(parsed.id);
@@ -1588,11 +1787,12 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// so sign-out clears them outright. Idempotent; tolerates a per-file delete
   /// failure so one undeletable file can't strand the rest still on disk.
   ///
-  /// Every open store over these files is emptied with it. Sign-out clears
+  /// Every other store over these files is emptied with it. Sign-out clears
   /// through an instance of its own, and a screen still holding the departed
-  /// account's rows would write them back for the next one.
+  /// account's rows would write them back for the next one, a closed one with
+  /// something under way included.
   Future<void> clear() => _serialised(() async {
-        for (final store in _peers.toList()) {
+        for (final store in _others.toList()) {
           store
             .._forget()
             ..notifyListeners();

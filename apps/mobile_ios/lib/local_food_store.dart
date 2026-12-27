@@ -346,6 +346,40 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     });
   }
 
+  static const _editable = [
+    'item_name',
+    'meal_slot',
+    ..._clearable,
+    'fiber_g',
+    'sugar_g',
+    'sodium_mg',
+    'saturated_fat_g',
+    'cholesterol_mg',
+    'is_public',
+  ];
+
+  static const _clearable = ['calories', 'protein_g', 'carbs_g', 'fat_g'];
+
+  /// What [left] says otherwise than [sent] is what its push has to send.
+  @override
+  StoredFood laidOverSent(StoredFood left, StoredFood sent) {
+    final changed = {
+      for (final column in _editable)
+        if (left.row[column] != sent.row[column]) column,
+    };
+    return StoredFood(
+      row: left.row,
+      syncState: left.syncState,
+      cleared: {
+        ...left.cleared,
+        for (final column in changed)
+          if (_clearable.contains(column) && left.row[column] == null) column,
+      },
+      edited: {...?left.edited, ...changed},
+      lastModifiedAt: left.lastModifiedAt,
+    );
+  }
+
   static bool _editedSinceMade(StoredFood entry) {
     final made = parseServerTimestamp(entry.row['created_at']);
     return made == null || !entry.lastModifiedAt.isAtSameMomentAs(made);

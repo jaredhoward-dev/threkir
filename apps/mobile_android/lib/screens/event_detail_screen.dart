@@ -1562,6 +1562,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (channel != null) {
       widget.social.unsubscribe(channel);
     }
+    _gymStore?.dispose();
     super.dispose();
   }
 

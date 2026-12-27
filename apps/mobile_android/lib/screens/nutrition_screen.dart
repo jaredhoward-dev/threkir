@@ -323,8 +323,8 @@ class _NutritionScreenState extends State<NutritionScreen>
       ..dispose();
     widget.store.removeListener(_onStoreChange);
     widget.settingsSync?.removeListener(_onSettingsChange);
-    _templateStore.removeListener(_onStoreChange);
-    _recipeStore.removeListener(_onStoreChange);
+    _templateStore.dispose();
+    _recipeStore.dispose();
     changeRequestsAnswered.removeListener(_rereadSaved);
     super.dispose();
   }
