@@ -7,6 +7,7 @@ import '../event_park_course_picker.dart'
 import '../device_timezone.dart';
 import '../column_limits.dart';
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../event_category.dart';
 import '../event_gym_template.dart';
 import '../event_pricing.dart';
@@ -116,6 +117,7 @@ class _EventFormState extends State<_EventForm> {
   List<({String id, String title})> _gymRoutines = const [];
   bool _gymRoutinesFailed = false;
   bool _chargesEnabled = false;
+  bool _payoutRead = false;
   bool _payoutFailed = false;
   bool _charge = false;
   String _refundPolicy = kDefaultEventRefundPolicy;
@@ -189,12 +191,15 @@ class _EventFormState extends State<_EventForm> {
   /// The three option reads run apart, so one that fails leaves the others and
   /// the form usable (L4).
   Future<void> _loadPayoutCapability() async {
+    if (_payoutFailed) setState(() => _payoutFailed = false);
     try {
-      final payout = await widget.social.fetchPayoutCapability();
+      final payout = await widget.social
+          .fetchPayoutCapability()
+          .timeout(kBackendLoadTimeout);
       if (!mounted) return;
       final wasDirty = isDirty;
       setState(() {
-        _payoutFailed = false;
+        _payoutRead = true;
         _chargesEnabled = payout?.chargesEnabled ?? false;
         final seeded = payout?.defaultCurrency;
         if (seeded != null && seeded.isNotEmpty) _currency.text = seeded;
@@ -832,9 +837,11 @@ class _EventFormState extends State<_EventForm> {
               title: Text(l10n.eventFormCharge),
               subtitle: _payoutFailed
                   ? null
-                  : Text(_chargesEnabled
-                      ? l10n.eventFormChargeHint
-                      : l10n.eventFormChargeNeedsPayout),
+                  : Text(!_payoutRead
+                      ? l10n.commonLoading
+                      : _chargesEnabled
+                          ? l10n.eventFormChargeHint
+                          : l10n.eventFormChargeNeedsPayout),
             ),
             if (_payoutFailed)
               AppErrorState.inline(
