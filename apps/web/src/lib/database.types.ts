@@ -10267,6 +10267,17 @@ export type Database = {
       hr_prescription_enabled: { Args: never; Returns: boolean }
       import_device_water: { Args: { p_days: Json }; Returns: number }
       increment_coach_usage: { Args: { p_user_id: string }; Returns: number }
+      insert_strava_run: {
+        Args: { p_run: Json; p_seen?: string[]; p_tolerance_s: number }
+        Returns: {
+          distance_m: number
+          duration_s: number
+          id: string
+          inserted: boolean
+          source: string
+          started_at: string
+        }[]
+      }
       invite_to_group: {
         Args: { p_conversation_id: string; p_invitees: string[] }
         Returns: number
