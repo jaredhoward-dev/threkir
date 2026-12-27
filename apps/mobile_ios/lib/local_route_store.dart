@@ -113,10 +113,6 @@ class LocalRouteStore extends ChangeNotifier {
   static const _syncedIdsFilename = 'synced_route_ids.json';
   File get _syncedIdsFile => File('${_dir!.path}/$_syncedIdsFilename');
 
-  /// False when that list was there at launch and could not be read, so every
-  /// route held then was presumed synced.
-  bool get syncedListRead => _syncedListRead;
-  bool _syncedListRead = true;
   bool _presumptionSettled = true;
 
   /// Routes called synced only because the list could not be read. Kept on disk
@@ -167,9 +163,13 @@ class LocalRouteStore extends ChangeNotifier {
 
   /// The routes held for the signed-in account that name another owner and are
   /// only presumed sent. `ForeignRowCleanup` settles them.
-  Set<String> get presumedForeignIds => {
+  Set<String> get presumedForeignIds => presumedForeignOwners.keys.toSet();
+
+  /// The same, with the owner each one names. [routes] does not list them.
+  Map<String, String> get presumedForeignOwners => {
         for (final r in _routes)
-          if (_visibleToActiveOwner(r.id) && _presumedForeign(r)) r.id,
+          if (_visibleToActiveOwner(r.id) && _presumedForeign(r))
+            r.id: r.userId,
       };
 
   /// Not the runner's as far as can be told, so neither shown nor sent as
@@ -1878,7 +1878,6 @@ class LocalRouteStore extends ChangeNotifier {
     final dir = _dir;
     if (dir == null) return;
     _syncedIds.clear();
-    _syncedListRead = true;
     _presumptionSettled = true;
     _presumedCleared.clear();
     _presumedSynced
@@ -1911,29 +1910,29 @@ class LocalRouteStore extends ChangeNotifier {
       ..addAll(_routes.map((r) => r.id))
       ..removeAll(neverPushed)
       ..removeAll(_unmigratedFiles.keys);
-    _syncedListRead = false;
     _presumptionSettled = false;
     _presumedSynced.addAll(_syncedIds);
   }
 
   /// Before the first write of the list since it could not be read. When it can
   /// be read after all, what it says stands; otherwise what was presumed is
-  /// noted beside it.
-  Future<void> _settlePresumption() async {
-    if (_presumptionSettled) return;
+  /// noted beside it. False when that could not be written: the list must then
+  /// stay as it is, or the next launch takes what was presumed for the truth.
+  Future<bool> _settlePresumption() async {
+    if (_presumptionSettled) return true;
     final disk = await _readSyncedIdsFromDisk();
     if (disk != null) {
       _syncedIds.removeAll(_presumedSynced.difference(disk));
       // What the other isolate had to presume, in the list or not.
       _presumedSynced.retainAll(
           await _readIdSet(_presumedSyncedFile) ?? const <String>{});
-    } else {
-      await _persistPresumedSynced();
+    } else if (!await _persistPresumedSynced()) {
+      return false;
     }
-    _presumptionSettled = true;
+    return _presumptionSettled = true;
   }
 
-  Future<void> _persistPresumedSynced() =>
+  Future<bool> _persistPresumedSynced() =>
       _persistIdSetSidecar(
         filename: _presumedSyncedFilename,
         file: _presumedSyncedFile,
@@ -2021,7 +2020,7 @@ class LocalRouteStore extends ChangeNotifier {
   /// no longer holds AND whose file is gone is dropped. Off for the offline
   /// pins, which are a forward-looking intent set: pinning an id before its
   /// route lands is supported.
-  Future<void> _persistIdSetSidecar({
+  Future<bool> _persistIdSetSidecar({
     required String filename,
     required File file,
     required Set<String> live,
@@ -2032,7 +2031,7 @@ class LocalRouteStore extends ChangeNotifier {
     final dir = await _ensureDir();
     final known = _routes.map((r) => r.id).toSet();
     if (pruneMissing) live.retainWhere(known.contains);
-    await _serialised(() async {
+    return _serialised(() async {
       final merged = <String>{...live};
       for (final id in await readDisk() ?? const <String>{}) {
         if (cleared.contains(id)) continue;
@@ -2050,16 +2049,18 @@ class LocalRouteStore extends ChangeNotifier {
           'ids': merged.toList(),
         });
         cleared.clear();
+        return true;
       } catch (e) {
         // Not fatal — the in-memory set is still correct for this
         // session; the next sync attempt will write it again.
         debugPrint('local_route_store: failed to persist $filename: $e');
+        return false;
       }
     });
   }
 
   Future<void> _persistSyncedIds() async {
-    await _settlePresumption();
+    if (!await _settlePresumption()) return;
     await _persistIdSetSidecar(
       filename: _syncedIdsFilename,
       file: _syncedIdsFile,

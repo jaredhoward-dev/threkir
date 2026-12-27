@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:flutter/foundation.dart';
 
+import 'backend_timeout.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'preferences.dart';
@@ -142,9 +145,6 @@ class ForeignRowCleanup {
         if (r.userId.isNotEmpty && r.userId != userId) r.id,
     };
     if (others.isEmpty && routes.presumedForeignIds.isEmpty) return;
-    if (!routes.syncedListRead) {
-      throw StateError('which routes were sent could not be read');
-    }
     final synced = onlyPresumed ? <String>{} : others.where(sent).toSet();
     if (synced.isEmpty && routes.presumedForeignIds.isEmpty) return;
     final owned = await api.fetchOwnedRouteIds();
@@ -168,11 +168,12 @@ class ForeignRowCleanup {
     await _settlePresumed(api, routes, userId, owned: owned, saved: saved);
   }
 
-  /// Find out what the routes only presumed sent are. One the runner saved here
-  /// was never sent, or it would name them, so it is queued. A pulled one the
-  /// server still has is somebody else's and goes, unless it is kept or has
-  /// work waiting. One the server does not show may exist only here: it stays,
-  /// and throwing leaves the question for the next launch.
+  /// Find out what the routes only presumed sent are, and never delete one: this
+  /// phone may hold the only copy. One the server has under the owner the copy
+  /// names was sent. One this account saved here, and the server does not have
+  /// like that, was not, or it would name them, so it is queued. Of any other
+  /// nothing is known: it stays, and throwing leaves the question for the next
+  /// launch.
   Future<void> _settlePresumed(
     ApiClient api,
     LocalRouteStore routes,
@@ -180,35 +181,37 @@ class ForeignRowCleanup {
     required Set<String> owned,
     required Set<String> saved,
   }) async {
+    // First, so a later read that fails cannot hide what is already known.
+    await routes.confirmPresumed(
+        routes.presumedForeignIds.intersection({...owned, ...saved}));
     final sent = <String>{};
     final unsent = <String>{};
-    final foreign = <String>{};
-    for (final id in routes.presumedForeignIds) {
-      if (owned.contains(id)) {
-        sent.add(id);
-      } else if (routes.savedHere(id)) {
-        unsent.add(id);
-      } else if (saved.contains(id)) {
-        sent.add(id);
-      } else if ((await api.fetchRouteById(id)).route != null) {
-        foreign.add(id);
+    for (final MapEntry(key: id, value: named)
+        in routes.presumedForeignOwners.entries) {
+      final String? holder;
+      try {
+        final found = await api.fetchRouteById(id).timeout(kBackendLoadTimeout);
+        holder = found.route == null ? null : found.ownerId;
+      } on TimeoutException {
+        debugPrint('ForeignRowCleanup: the route read stalled');
+        break;
+      } catch (e) {
+        debugPrint('ForeignRowCleanup: a route read failed: $e');
+        continue;
       }
       _requireSameSession(api, userId);
+      if (holder != null && holder == named) {
+        sent.add(id);
+      } else if (routes.savedHere(id) &&
+          routes.ownerTag(id) == userId &&
+          !routes.isOfflinePinned(id)) {
+        unsent.add(id);
+      }
     }
-    final kept = {
-      for (final id in foreign)
-        if (routes.isOfflinePinned(id) ||
-            routes.hasPendingEdit(id) ||
-            routes.pendingMarkersFor(id).isNotEmpty)
-          id,
-    };
-    await routes.confirmPresumed({...sent, ...kept});
+    _requireSameSession(api, userId);
+    await routes.confirmPresumed(sent);
     await routes.markNeverPushed(
         unsent.where(routes.syncedOnlyPresumed).toList());
-    await routes.deleteMany(foreign
-        .difference(kept)
-        .where(routes.syncedOnlyPresumed)
-        .toList());
     final left = routes.presumedForeignIds.length;
     if (left > 0) throw StateError('$left routes may be unsent');
   }

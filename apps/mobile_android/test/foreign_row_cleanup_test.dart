@@ -59,11 +59,13 @@ class _ServerApi extends ApiClient {
       };
 
   int routeReads = 0;
+  Set<String> failingRoutes = {};
 
   @override
   Future<({Route? route, String? ownerId})> fetchRouteById(
       String routeId) async {
     routeReads++;
+    if (failingRoutes.contains(routeId)) throw Exception('500');
     final owner = routeOwners[routeId];
     return owner == null
         ? (route: null, ownerId: null)
@@ -268,16 +270,9 @@ void main() {
         await routes.init(overrideDirectory: routeDir);
       }
 
-      test('an unsent route under another owner is never judged', () async {
+      test('an unsent route under another owner is queued, at once', () async {
         await routes.save(_route('unsent', userId: _clubMate));
         list().writeAsStringSync('{');
-        await relaunch();
-        expect(await cleanup().runOnce(api), isFalse);
-        expect(routes.routes.map((r) => r.id), ['unsent']);
-
-        // Writes the list again, from what was presumed.
-        await routes.saveBatch([_route('my-route')]);
-        api.ownedRoutes = {'my-route'};
         await relaunch();
         expect(await cleanup().runOnce(api), isTrue);
         expect(routes.routes.map((r) => r.id), contains('unsent'));
@@ -295,7 +290,7 @@ void main() {
 
       Set<String> shown() => {for (final r in routes.routes) r.id};
 
-      test('a pulled one goes once the server is seen to hold it', () async {
+      test('a pulled one is shown again once the server is seen to hold it', () async {
         await routes.saveBatch([
           for (final id in ['club', 'saved', 'pinned', 'edited'])
             _route(id, userId: _clubMate),
@@ -310,10 +305,78 @@ void main() {
               id: _clubMate,
           };
         expect(await cleanup().runOnce(api), isTrue);
-        expect(shown(), {'my-route', 'saved', 'pinned', 'edited'});
+        const all = {'my-route', 'club', 'saved', 'pinned', 'edited'};
+        expect(shown(), all);
         await relaunch();
-        expect(shown(), {'my-route', 'saved', 'pinned', 'edited'});
+        expect(shown(), all);
         expect(routes.presumedForeignIds, isEmpty);
+        expect(routes.unsyncedRoutes, isEmpty);
+      });
+
+      test("another account's route kept offline here is not copied to this one",
+          () async {
+        api.session = _clubMate;
+        await routes.save(_route('theirs', userId: _clubMate));
+        await routes.markRouteSynced('theirs');
+        api.session = _me;
+        await routes.keepOffline(_route('theirs', userId: _clubMate));
+        await presumeAll();
+        api.routeOwners = {'theirs': _clubMate};
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(routes.unsyncedRoutes, isEmpty);
+        expect(shown(), contains('theirs'));
+      });
+
+      test('one whose id the server has under a third person stays', () async {
+        await routes.save(_route('restored', userId: _clubMate));
+        File('${routeDir.path}/route_visibility_known.json')
+            .writeAsStringSync('{');
+        await presumeAll();
+        api.routeOwners = {'restored': 'user-c'};
+        expect(await cleanup().runOnce(api), isFalse);
+        expect(File('${routeDir.path}/restored.json').existsSync(), isTrue);
+        expect(routes.unsyncedRoutes, isEmpty);
+      });
+
+      test('it is settled at once, though nothing else writes the list',
+          () async {
+        await routes.saveBatch([_route('club', userId: _clubMate)]);
+        list().writeAsStringSync('{');
+        await relaunch();
+        api.savedRoutes = {'club'};
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(shown(), {'club'});
+        await relaunch();
+        expect(shown(), {'club'});
+      });
+
+      test('one read that fails does not hold back the others', () async {
+        await routes.saveBatch([
+          for (final id in ['broken', 'club', 'saved'])
+            _route(id, userId: _clubMate),
+        ]);
+        await presumeAll();
+        api
+          ..savedRoutes = {'saved'}
+          ..failingRoutes = {'broken'}
+          ..routeOwners = {'club': _clubMate};
+        expect(await cleanup().runOnce(api), isFalse);
+        expect(shown(), {'my-route', 'club', 'saved'});
+      });
+
+      test('the list is not written while what was presumed cannot be noted',
+          () async {
+        await routes.save(_route('unsent', userId: _clubMate));
+        final note =
+            Directory('${routeDir.path}/presumed_synced_route_ids.json')
+              ..createSync();
+        list().writeAsStringSync('{');
+        await relaunch();
+        await routes.saveBatch([_route('my-route')]);
+        expect(list().readAsStringSync(), '{');
+        note.deleteSync();
+        await relaunch();
+        expect(routes.syncedOnlyPresumed('unsent'), isTrue);
       });
 
       test('one the server does not show stays, unseen, and is asked again',
@@ -344,7 +407,7 @@ void main() {
         await routes.saveBatch([_route('late', userId: _clubMate)]);
         api.routeOwners = {'club': _clubMate, 'late': _clubMate};
         expect(await cleanup().runOnce(api), isTrue);
-        expect(shown(), {'my-route', 'late'});
+        expect(shown(), {'my-route', 'late', 'club'});
         final reads = api.ownedReads;
         expect(await cleanup().runOnce(api), isTrue);
         expect(api.ownedReads, reads);
@@ -368,7 +431,6 @@ void main() {
         final good = list().readAsStringSync();
         list().writeAsStringSync('{');
         await relaunch();
-        expect(await cleanup().runOnce(api), isFalse);
         list().writeAsStringSync(good);
         await routes.saveBatch([_route('my-route')]);
         expect(routes.unsyncedRoutes.map((r) => r.id), ['unsent']);

@@ -272,7 +272,10 @@ class WatchIngestQueue {
     final file = File('${_queueDir.path}/$filename');
     final envelope = <String, dynamic>{
       'intended_owner_user_id': ?whose.owner,
-      if (route != null) _sentRouteKey: wasSent ? route.toLowerCase() : null,
+      // Signing out clears the list, so a no said then is not an answer: the
+      // upload asks again.
+      if (route != null && (wasSent || owner != null))
+        _sentRouteKey: wasSent ? route.toLowerCase() : null,
       'payload': payload,
     };
     try {
