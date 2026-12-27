@@ -18359,6 +18359,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get raceCourseUnlinked => 'Percurso removido.';
 
   @override
+  String get raceCourseOwnSuggestionLoadFailed =>
+      'Não foi possível verificar se já sugeriu um percurso.';
+
+  @override
+  String get raceCourseQueueLoadFailed =>
+      'Não foi possível carregar as sugestões de percurso.';
+
+  @override
   String get raceCourseReviewHeading => 'Sugestões de percurso';
 
   @override
@@ -47661,6 +47669,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get raceCourseUnlinked => 'Percurso removido.';
+
+  @override
+  String get raceCourseOwnSuggestionLoadFailed =>
+      'Não foi possível verificar se você já sugeriu um percurso.';
+
+  @override
+  String get raceCourseQueueLoadFailed =>
+      'Não foi possível carregar as sugestões de percurso.';
 
   @override
   String get raceCourseReviewHeading => 'Sugestões de percurso';

@@ -4851,6 +4851,8 @@
   "raceCourseSuggestPending": "Du hast eine Strecke vorgeschlagen. Sie wartet auf Prüfung.",
   "raceCourseUnlink": "Strecke entfernen",
   "raceCourseUnlinked": "Strecke entfernt.",
+  "raceCourseOwnSuggestionLoadFailed": "Es konnte nicht geprüft werden, ob du schon eine Strecke vorgeschlagen hast.",
+  "raceCourseQueueLoadFailed": "Die Streckenvorschläge konnten nicht geladen werden.",
   "raceCourseReviewHeading": "Streckenvorschläge",
   "raceCourseReviewClaimFirst": "Beanspruche dieses Rennen, um einen Vorschlag anzunehmen oder abzulehnen.",
   "raceCourseReviewApprove": "Annehmen",

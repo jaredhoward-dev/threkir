@@ -127,10 +127,17 @@ ClubView _club(String id, String name, {String role = 'owner'}) => ClubView(
 String? resolved;
 
 List<ParkCollection> _collections = const [];
+bool _collectionsFail = false;
+Completer<void>? _collectionsGate;
 
 class _FakeApi extends ApiClient {
   @override
-  Future<List<ParkCollection>> fetchParkCollections() async => _collections;
+  Future<List<ParkCollection>> fetchParkCollections() async {
+    final fail = _collectionsFail;
+    await _collectionsGate?.future;
+    if (fail) throw Exception('offline');
+    return _collections;
+  }
 }
 
 Widget _host(SocialService social) => MaterialApp(
@@ -591,6 +598,10 @@ void main() {
   });
 
   group('park collection picker', () {
+    tearDown(() {
+      _collectionsFail = false;
+      _collectionsGate = null;
+    });
     const collections = [
       ParkCollection(id: 'col-1', title: 'National parks', slug: 'national-parks'),
     ];
@@ -615,6 +626,49 @@ void main() {
       await _open(tester, _FakeSocial());
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
       expect(picker, findsNothing);
+    });
+
+    testWidgets('collections that could not be read are said on a park '
+        'challenge, and Retry brings the picker (decisions § 3466)',
+        (tester) async {
+      _collectionsFail = true;
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
+      final error = find.byKey(const Key('challenge-collections-error'));
+      expect(error, findsNothing, reason: 'a distance challenge has no use '
+          'for them');
+
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      expect(error, findsOneWidget);
+      expect(picker, findsNothing);
+
+      _collectionsFail = false;
+      await _tap(tester,
+          find.descendant(of: error, matching: find.text('Retry')));
+      expect(error, findsNothing);
+      expect(picker, findsOneWidget);
+    });
+
+    testWidgets('collections that never answer become the same error',
+        (tester) async {
+      _collectionsGate = Completer<void>();
+      await _open(tester, _FakeSocial(), collections: collections);
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(find.byKey(const Key('challenge-collections-error')),
+          findsOneWidget);
+    });
+
+    testWidgets('a failure after the form closed lands nowhere',
+        (tester) async {
+      _collectionsFail = true;
+      final gate = _collectionsGate = Completer<void>();
+      await _open(tester, _FakeSocial(), collections: collections);
+      await tester.pumpWidget(const SizedBox());
+      gate.complete();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('the chosen collection reaches the create call',

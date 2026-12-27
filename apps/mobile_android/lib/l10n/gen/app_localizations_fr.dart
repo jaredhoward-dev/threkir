@@ -18389,6 +18389,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get raceCourseUnlinked => 'Parcours retiré.';
 
   @override
+  String get raceCourseOwnSuggestionLoadFailed =>
+      'Impossible de vérifier si vous avez déjà suggéré un parcours.';
+
+  @override
+  String get raceCourseQueueLoadFailed =>
+      'Impossible de charger les suggestions de parcours.';
+
+  @override
   String get raceCourseReviewHeading => 'Suggestions de parcours';
 
   @override

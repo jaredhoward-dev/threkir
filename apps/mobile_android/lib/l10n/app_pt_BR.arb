@@ -4851,6 +4851,8 @@
   "raceCourseSuggestPending": "Você sugeriu um percurso. Ele está aguardando análise.",
   "raceCourseUnlink": "Remover percurso",
   "raceCourseUnlinked": "Percurso removido.",
+  "raceCourseOwnSuggestionLoadFailed": "Não foi possível verificar se você já sugeriu um percurso.",
+  "raceCourseQueueLoadFailed": "Não foi possível carregar as sugestões de percurso.",
   "raceCourseReviewHeading": "Sugestões de percurso",
   "raceCourseReviewClaimFirst": "Reivindique esta prova para aprovar ou recusar uma sugestão.",
   "raceCourseReviewApprove": "Aprovar",
