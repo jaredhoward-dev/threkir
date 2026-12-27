@@ -47,9 +47,11 @@ class _MemCache implements SettingsCache {
 class _FakeSettingsService implements SettingsService {
   _FakeSettingsService(
       {this.universalBag = const <String, dynamic>{},
+      this.deviceBag = const <String, dynamic>{},
       this.serverHydrated = true});
 
   final Map<String, dynamic> universalBag;
+  final Map<String, dynamic> deviceBag;
   final bool serverHydrated;
   final List<Map<String, dynamic>> universalWrites = [];
   final List<Map<String, dynamic>> deviceWrites = [];
@@ -57,7 +59,7 @@ class _FakeSettingsService implements SettingsService {
   @override
   Map<String, dynamic> get universal => universalBag;
   @override
-  Map<String, dynamic> get device => const <String, dynamic>{};
+  Map<String, dynamic> get device => deviceBag;
   @override
   Map<String, dynamic>? get universalBeforeLoad => null;
   @override
@@ -1050,6 +1052,122 @@ void main() {
       service.server = {'voice_feedback_enabled': true, 'preferred_unit': 'mi'};
       await svc.refresh();
       expect(seen, {false});
+    });
+  });
+
+  group('the unit in the profile column (decisions § 3435)', () {
+    late Preferences prefs;
+    late _BagService service;
+    Future<String?> Function()? column;
+    late SettingsSyncService svc;
+
+    void sync(Map<String, dynamic> bag,
+        {Map<String, dynamic> device = const {}, bool hydrated = true}) {
+      service = _BagService(bag, deviceBag: device, hydrated: hydrated);
+      svc = SettingsSyncService(
+        preferences: prefs,
+        profileUnitReader: () async => column!(),
+        serviceLoader: () async => service,
+        timeZoneReader: () async => null,
+      );
+    }
+
+    setUp(() async {
+      prefs = await freshPrefs();
+      column = () async => 'mi';
+    });
+
+    test('says the unit when no bag names one', () async {
+      sync({});
+      await svc.onSignedIn();
+      expect(prefs.useMiles, isTrue);
+    });
+
+    test('has it back after an undo takes the key out', () async {
+      column = () async => 'km';
+      sync({'preferred_unit': 'mi'});
+      await svc.onSignedIn();
+      expect(prefs.useMiles, isTrue);
+      service.server = {};
+      expect(await svc.refresh(), isTrue);
+      expect(prefs.useMiles, isFalse);
+    });
+
+    test('is not read when a bag names one, this phone\'s own first', () async {
+      column = () async => fail('read the column');
+      sync({'preferred_unit': 'km'}, device: {'preferred_unit': 'mi'});
+      await svc.onSignedIn();
+      expect(prefs.useMiles, isTrue);
+      sync({'preferred_unit': 'km'});
+      await svc.onSignedIn();
+      expect(prefs.useMiles, isFalse);
+    });
+
+    test('changes nothing when it cannot be read, or holds no row', () async {
+      await prefs.setUseMiles(true);
+      for (final read in <Future<String?> Function()>[
+        () async => throw Exception('network down'),
+        () async => null,
+      ]) {
+        column = read;
+        sync({});
+        await svc.onSignedIn();
+        expect(await svc.refresh(), isTrue);
+        expect(prefs.useMiles, isTrue);
+      }
+    });
+
+    test('is not asked over a saved copy of the bags', () async {
+      column = () async => fail('read the column');
+      sync({}, hydrated: false);
+      await svc.onSignedIn();
+      expect(prefs.useMiles, isFalse);
+    });
+
+    test('gives way to a sign-out, a choice made here and a run started while '
+        'it was read', () async {
+      column = () async => 'km';
+      sync({});
+      await svc.onSignedIn();
+
+      column = () async {
+        await svc.onSignedOut();
+        return 'mi';
+      };
+      await svc.refresh();
+      expect(prefs.useMiles, isFalse);
+
+      column = () async => 'km';
+      sync({});
+      await svc.onSignedIn();
+      column = () async {
+        await prefs.setUseMiles(true);
+        await svc.pushPreferredUnit();
+        return 'km';
+      };
+      await svc.refresh();
+      expect(prefs.useMiles, isTrue);
+
+      column = () async => 'mi';
+      sync({});
+      await svc.onSignedIn();
+      var recording = false;
+      column = () async {
+        recording = true;
+        return 'km';
+      };
+      await svc.refresh(mayApply: () => !recording);
+      expect(prefs.useMiles, isTrue);
+    });
+
+    test('a unit chosen here replaces this phone\'s own', () async {
+      final fake = _FakeSettingsService(deviceBag: {'preferred_unit': 'km'});
+      svc = SettingsSyncService(
+          preferences: prefs, serviceLoader: () async => fake);
+      await prefs.setUseMiles(true);
+      await svc.pushPreferredUnit();
+      expect(fake.universalWrites, [{'preferred_unit': 'mi'}]);
+      expect(fake.deviceWrites, [{'preferred_unit': 'mi'}]);
     });
   });
 

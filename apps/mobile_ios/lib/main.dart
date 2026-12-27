@@ -399,6 +399,8 @@ void main() async {
       settingsSync = SettingsSyncService(
         preferences: prefs,
         cache: SharedPrefsSettingsCache(sp),
+        profileUnitReader: () async =>
+            (await api?.fetchMyProfile())?.preferredUnit,
       );
       registerActiveSettingsSync(settingsSync);
     } catch (e) {
