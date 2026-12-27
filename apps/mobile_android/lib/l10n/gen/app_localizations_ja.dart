@@ -15144,7 +15144,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'ここで記録したセットは、別の端末で終了したワークアウトに追加されます。';
 
   @override
-  String get gymSessionLeaveFinished => '終了する';
+  String get gymSessionLeaveFinished => '離れる';
 
   @override
   String get gymKeptBoth =>
