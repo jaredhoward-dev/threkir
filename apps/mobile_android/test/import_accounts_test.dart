@@ -51,6 +51,9 @@ class _Server extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (offline) throw const SocketException('offline');
     final path = request.url.path;
+    if (path.endsWith('/rpc/save_imported_runs')) {
+      return _json(const {'code': 'PGRST202', 'message': 'no such function'}, 404, request);
+    }
     if (path.endsWith('/rpc/list_deleted_items')) {
       return _json([
         for (final e in trash.entries)

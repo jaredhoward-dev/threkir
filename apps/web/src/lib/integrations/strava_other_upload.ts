@@ -4,7 +4,8 @@
 /// rules (`docs/architecture/parity_pairs.md`).
 
 import type { TrackPoint } from '../types';
-import { isCrossProviderDuplicate, type RunIdentity } from './garmin_dedupe';
+import type { NearRunRule } from '../core/imported_run_save';
+import { CROSS_PROVIDER_START_TOLERANCE_S, isCrossProviderDuplicate, type RunIdentity } from './garmin_dedupe';
 
 /// A Strava activity's start, distance and how long it lasted.
 export interface StravaEffort extends RunIdentity {
@@ -27,6 +28,22 @@ export function isOtherUpload(candidate: StravaEffort, held: readonly StravaEffo
 		);
 	});
 }
+
+/// How an import settles a run it did not know of, which the database names
+/// while saving (decisions § 3448): by the rule its own list was read with. One
+/// from the same source must also have been under way at the same moment, so a
+/// repeat of a track session is kept. Dart twin: `_isStoredCopy` (`api_client.dart`).
+export const NEAR_RUN_RULE: NearRunRule = {
+	toleranceS: CROSS_PROVIDER_START_TOLERANCE_S,
+	isCopy: (run, stored) => {
+		const [a, b] = [run, stored].map((r) => ({
+			startedAtMs: Date.parse(r.started_at),
+			distanceM: r.distance_m,
+			durationS: r.duration_s,
+		}));
+		return run.source === stored.source ? isOtherUpload(a, [b]) : isCrossProviderDuplicate(a, [b]);
+	},
+};
 
 /// How long the run is stored as lasting, which is what a later upload of it
 /// is compared with: the row's time (`Moving Time`, else elapsed), and for a

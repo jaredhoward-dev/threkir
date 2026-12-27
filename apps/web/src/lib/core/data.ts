@@ -24,6 +24,7 @@ import type {
 	TrackPoint,
 } from '../types';
 import { isEntityId } from './entity_id';
+import { saveImportedRow, type NearRunRule } from './imported_run_save';
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
@@ -1996,7 +1997,8 @@ export interface SavedRun {
 /// `track_url`. For callers without a GPS track, pass `track: undefined`
 /// and the row is saved without one.
 /// Null when the runner deleted this activity and can still restore it:
-/// nothing was added (decisions § 3224).
+/// nothing was added (decisions § 3224). `'already_here'`, only with [near],
+/// when the account got the run while the import was running.
 export async function saveRun(input: {
 	started_at: string;
 	distance_m: number;
@@ -2026,7 +2028,8 @@ export async function saveRun(input: {
 	/// false: a file does not say who could see the activity where it came from.
 	isPublic?: boolean;
 	followersOnly?: boolean;
-}): Promise<SavedRun | null> {
+	near?: NearRunRule;
+}): Promise<SavedRun | 'already_here' | null> {
 	const { data: authUser } = await supabase.auth.getUser();
 	const userId = authUser.user?.id;
 	if (!userId) throw new Error('Not authenticated');
@@ -2065,15 +2068,24 @@ export async function saveRun(input: {
 	if (input.external_id) row.external_id = input.external_id;
 
 	markListsStale('runs', 'history', 'routes');
-	const { data, error } = await supabase
-		.from(TABLES.runs)
-		.insert(row)
-		.select('id')
-		.maybeSingle();
-	if (error) throw dbError(error);
+	let runId = input.near && (await saveImportedRow(
+		row,
+		input.near,
+		(seen, toleranceS) =>
+			supabase.rpc('save_imported_runs', { p_runs: [{ run: row as JsonObject, seen }], p_tolerance_s: toleranceS }),
+	));
+	if (runId === 'already_here') return runId;
+	if (runId === undefined) {
+		const { data, error } = await supabase
+			.from(TABLES.runs)
+			.insert(row)
+			.select('id')
+			.maybeSingle();
+		if (error) throw dbError(error);
+		runId = data?.id ?? null;
+	}
 	// The database skips a run whose external_id is in Recently deleted.
-	if (!data) return null;
-	const runId = data.id as string;
+	if (runId === null) return null;
 
 	// Track upload runs as a separate transaction (no DB-level FK between
 	// the row and the storage object). When it fails the scalar run row

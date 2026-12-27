@@ -53,6 +53,7 @@ import { newMapReport, recordMapNotStored, type MapReport } from './import_maps'
 import { ImportRefusedError } from './import_refusal';
 import { ownDownloadFormat } from './own_download';
 import { knownRun } from './exported_run_id';
+import { NEAR_RUN_RULE } from './strava_other_upload';
 import type { DeletedRun } from '../settings/recently_deleted';
 import { trashedRuns } from '../settings/recently_deleted_api';
 
@@ -461,6 +462,7 @@ async function importFitFile(
 
 	const saved = await saveRun({
 		...GARMIN_IMPORT_AUDIENCE,
+		near: NEAR_RUN_RULE,
 		embedded_bests: bests(),
 		started_at: parsed.startedAt,
 		distance_m: parsed.distance_m,
@@ -479,6 +481,7 @@ async function importFitFile(
 		// index. metadata.garmin_id alone never engaged that guard. (#18)
 		external_id: garminExternalId(parsed.garmin_file_id),
 	});
+	if (saved === 'already_here') return 'skipped';
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	noteMap(saved, parsed.track, entry, collector);
 
@@ -573,6 +576,7 @@ async function importRouteFile(
 	};
 	const saved = await saveRun({
 		...GARMIN_IMPORT_AUDIENCE,
+		near: NEAR_RUN_RULE,
 		embedded_bests: bests(),
 		started_at: new Date(startedAt).toISOString(),
 		distance_m: distanceM,
@@ -584,6 +588,7 @@ async function importRouteFile(
 		track: waypoints.length > 0 ? waypoints : undefined,
 		title: r.name || null,
 	});
+	if (saved === 'already_here') return 'skipped';
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	noteMap(saved, waypoints, entry, collector);
 
@@ -623,6 +628,7 @@ async function importIndoorTcx(
 	if (known !== null) return known;
 	const saved = await saveRun({
 		...GARMIN_IMPORT_AUDIENCE,
+		near: NEAR_RUN_RULE,
 		embedded_bests: {},
 		started_at: startedAt,
 		distance_m: distanceM,
@@ -640,6 +646,7 @@ async function importIndoorTcx(
 		hrSeries: hrSeries.length > 0 ? hrSeries : undefined,
 		title: null,
 	});
+	if (saved === 'already_here') return 'skipped';
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	seenComposite.add(compositeKey(startedAt, summary.distanceM));
 	existingIdentities.push({ startedAtMs: startMs, distanceM });

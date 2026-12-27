@@ -12024,6 +12024,18 @@ export type Database = {
         }
         Returns: Json
       }
+      save_imported_runs: {
+        Args: { p_runs: Json; p_tolerance_s: number }
+        Returns: {
+          distance_m: number
+          duration_s: number
+          id: string
+          outcome: string
+          run_index: number
+          source: string
+          started_at: string
+        }[]
+      }
       save_session_plan: {
         Args: { p_expected_updated_at: string; p_id: string; payload: Json }
         Returns: {

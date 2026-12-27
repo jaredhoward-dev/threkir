@@ -144,10 +144,13 @@ export interface StravaArchiveStore {
 		startedAt: string;
 		distancesM: readonly number[];
 	}): Promise<'skipped' | 'trashed' | null>;
-	/// Null when the runner deleted the activity and can still restore it.
+	/// Null when the runner deleted the activity and can still restore it;
+	/// `'already_here'` when the account got it after `existingRuns` was read.
 	saveRun(
 		run: StravaRunInput,
-	): Promise<{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | null>;
+	): Promise<
+		{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | 'already_here' | null
+	>;
 	/// False when the run has a map by now, or is gone.
 	attachTrack(
 		runId: string,
@@ -452,6 +455,10 @@ async function importOne(
 			return null;
 		}
 		throw err;
+	}
+	if (saved === 'already_here') {
+		progress.skipped++;
+		return null;
 	}
 	if (saved === null) {
 		progress.trashed++;

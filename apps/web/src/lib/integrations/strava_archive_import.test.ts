@@ -118,7 +118,7 @@ class Account implements StravaArchiveStore {
 		),
 	];
 	shoes = async () => this.gear;
-	saveRun = async (input: StravaRunInput) => {
+	saveRun: StravaArchiveStore['saveRun'] = async (input: StravaRunInput) => {
 		this.onSave();
 		if (this.trash.has(input.external_id)) return null;
 		if (this.runs.some((r) => r.input.external_id === input.external_id)) {
@@ -318,7 +318,7 @@ test('a map too large for the account is kept apart from the maps to try again, 
 	account.saveRun = async (input) => {
 		account.online = false;
 		const saved = await saveRun(input);
-		return saved && { ...saved, trackError: new TrackTooLargeError() };
+		return saved === null || saved === 'already_here' ? saved : { ...saved, trackError: new TrackTooLargeError() };
 	};
 	account.attachTrack = async () => {
 		throw new TrackTooLargeError();
@@ -338,6 +338,17 @@ test('a map too large for the account is kept apart from the maps to try again, 
 		);
 		assert.equal(out.missingMaps.items.length + out.unreadableMaps.items.length, 0);
 	}
+});
+
+test('an activity the account got while the import ran is already here, not added (decisions § 3448)', async () => {
+	const account = new Account();
+	account.saveRun = async () => 'already_here';
+	const out = await importStravaZip(
+		await zipOf({ 'activities.csv': csv([{ id: '1', media: 'media/a.jpg' }]), 'media/a.jpg': 'a' }),
+		account,
+	);
+	assert.deepEqual([out.imported, out.skipped, out.trashed, out.failed], [0, 1, 0, 0]);
+	assert.equal(account.runs.length, 0);
 });
 
 test('photos that did not upload are remembered and only they are tried again', async () => {

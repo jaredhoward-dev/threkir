@@ -2851,10 +2851,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 461 migrations write a function-level `from public, anon` revoke
-today (436 as `revoke execute`, 37 as `revoke all`); it is the house form for
+trigger calls). 462 migrations write a function-level `from public, anon` revoke
+today (437 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1123 migrations in version order and fails the PR on
+keeps it — it replays all 1124 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
@@ -3205,6 +3205,10 @@ SECURITY INVOKER, `service_role` only (migration `20280629130000`, [decisions §
 ### `insert_strava_run(p_run, p_tolerance_s, p_seen)`
 
 SECURITY INVOKER, `service_role` only (migration `20280704100000`, [decisions § 3439](../architecture/decisions.md)). The one way the job worker and the Edge Functions save a run from Strava. Under the runner's advisory lock (the one `mcp_log_manual_run` takes) it looks for runs that start within `p_tolerance_s` of the new one and are not in `p_seen`. If there are any it inserts nothing and returns them with `inserted = false`; the caller decides whether one is the same run and, if not, asks again with their ids. Otherwise it inserts and returns the run with `inserted = true`. No row means the database kept none (Recently deleted, or a held activity). A key in `p_run` that it does not insert is refused, so a new column in the importers' row needs a migration here. pgtap: `insert_strava_run_test.sql`.
+
+### `save_imported_runs(p_runs, p_tolerance_s)`
+
+SECURITY DEFINER, `authenticated` only (migration `20280706100000`, [decisions § 3448](../architecture/decisions.md)). The one way the web and phone importers save a new run read from a file or a health app; a recorded run is still a plain insert. `p_runs` is an array of at most 200 `{"run": {…columns}, "seen": [run ids already compared]}`. Under both locks `insert_strava_run` takes, each run is answered by `run_index`: `held` with the account's run when that has its id or its `external_id`, `near` with every run that starts within `p_tolerance_s` and is not in `seen`, or `saved`. No row means the database kept none (Recently deleted, or a held activity). The caller decides whether a near run is the same one and, if not, asks again with its id. Runs of one call are not compared with each other. The runs to save go in as one insert, so one refused row refuses the call. Row-level security does not apply inside, so the function holds the owner rule itself: every run must carry the caller's own `user_id`, or the call is refused with the plain insert's `42501`; the id is never used for anything else. CHECKs, foreign keys and triggers apply as on a plain insert. A column it does not list, `safety_audience`, `created_at`, `updated_at`, `concluded_at` and `hr_series_url` among them, is refused with `0A000`, so a new column in an importer's row needs a migration here. pgtap: `save_imported_runs_test.sql`.
 
 ### `finish_job(job_id, result_status, err)`
 

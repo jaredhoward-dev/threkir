@@ -15,6 +15,11 @@ class _FakeServer extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.endsWith('/rpc/save_imported_runs')) {
+      return http.StreamedResponse(
+          Stream.value(utf8.encode('{"code":"PGRST202","message":"none"}')), 404,
+          headers: {'content-type': 'application/json'}, request: request);
+    }
     final isRuns = request.url.path.endsWith('/rest/v1/runs');
     if (isRuns && request.method == 'GET') {
       if (!request.url.queryParametersAll.containsKey('started_at')) {

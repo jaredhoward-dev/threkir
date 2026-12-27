@@ -60,6 +60,9 @@ class _FakeServer extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path;
     await during?.call(request);
+    if (path.endsWith('/rpc/save_imported_runs')) {
+      return _json(const {'code': 'PGRST202', 'message': 'no such function'}, 404, request);
+    }
     final select = request.url.queryParameters['select'];
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&

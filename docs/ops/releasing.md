@@ -1005,6 +1005,10 @@ and install from there.
   worker on the old database saves no Strava activity: each event waits and is
   tried again until the function is there, for up to about 32 hours. An old
   worker on the new database saves them as before, without the lock.
+- **`save_imported_runs` ships `backend@*` first, but no order loses a run**
+  (migration `20280706100000`, [decisions § 3448](../architecture/decisions.md)).
+  A web or phone importer that does not find it saves as before, without the
+  lock.
 - **The import changes of issue #1638 ship `worker@*`, then `backend@*`**
   (migrations `20280217100000`–`…150000`, [decisions
   § 3018](../architecture/decisions.md)). It is the order route coverage

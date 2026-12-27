@@ -46,6 +46,10 @@ class _FakeServer extends http.BaseClient {
           },
       ], 200, request);
     }
+    // An older database, so these also hold for the write it falls back to.
+    if (request.url.path.endsWith('/rpc/save_imported_runs')) {
+      return _json(const {'code': 'PGRST202', 'message': 'no such function'}, 404, request);
+    }
     if (request.url.path.endsWith('/rest/v1/events')) {
       return _json([for (final id in events) {'id': id}], 200, request);
     }
