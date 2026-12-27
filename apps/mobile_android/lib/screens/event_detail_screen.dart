@@ -1944,8 +1944,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   void _takeRaceWrite(RaceSessionRow row, DateTime inst) {
-    _raceLandedSeq = ++_raceSeq;
     if (!mounted || inst != _shownInstance) return;
+    _raceLandedSeq = ++_raceSeq;
     setState(() {
       _raceSession = row;
       _raceSessionFailed = _raceReading = false;
