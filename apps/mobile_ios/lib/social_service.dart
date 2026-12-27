@@ -2739,7 +2739,8 @@ class SocialService extends ChangeNotifier {
       final data = res.data;
       return data is Map<String, dynamic> ? data : const {};
     } on FunctionException catch (e) {
-      throw EventCancelRefused(eventCancelErrorCode(e.details));
+      throw EventCancelRefused(eventCancelErrorCode(e.details),
+          status: e.status);
     }
   }
 

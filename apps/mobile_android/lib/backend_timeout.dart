@@ -1,6 +1,8 @@
 import 'dart:async' show TimeoutException;
 import 'dart:io' show HttpException, SocketException;
 
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
 /// Hard cap on `await`s that hit Supabase / an Edge Function. When the
 /// backend is unreachable, supabase-dart's HTTP calls don't resolve on
 /// their own for minutes — the timeout converts that into a visible
@@ -9,10 +11,14 @@ const kBackendLoadTimeout = Duration(seconds: 15);
 
 /// Whether a write that failed with [error] may still have reached the server:
 /// no answer in time, or a connection lost part-way. One that was never made
-/// (no network, no such host) sent nothing. An answer from the server, a
-/// refusal included, is not a doubt (decisions § 3456).
+/// (no network, no such host) sent nothing. An answer from the database, a
+/// refusal included, is not a doubt; one from a gateway that gave up on it is
+/// (decisions § 3456).
 bool writeMayHaveLanded(Object error) {
   if (error is TimeoutException) return true;
+  if (error is PostgrestException) {
+    return const {'502', '503', '504'}.contains(error.code);
+  }
   final text = error.toString().toLowerCase();
   if (error is! SocketException &&
       error is! HttpException &&
