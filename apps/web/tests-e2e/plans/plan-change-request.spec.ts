@@ -192,7 +192,7 @@ test.describe('athlete — send a change to the coach', () => {
 		expect((await readWorkout(easyId)).scheduled_date).toBe(browserDate(1));
 	});
 
-	test('the athlete withdraws a pending request from the conversation\', async ({ page }) => {
+	test('the athlete withdraws a pending request from the conversation', async ({ page }) => {
 		const id = await seedRequest();
 		await page.goto(`/messages/${USER_C_PRO.id}`);
 		const card = page.getByTestId('plan-change-request');
