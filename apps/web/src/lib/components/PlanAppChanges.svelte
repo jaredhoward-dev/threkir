@@ -74,8 +74,11 @@
 		}
 	}
 
+	// Derived, so the page re-reading the same plan is not a change of plan.
+	const shownPlanId = $derived(planId);
+
 	$effect(() => {
-		const id = planId;
+		const id = shownPlanId;
 		cards = [];
 		failed = false;
 		refusals = {};

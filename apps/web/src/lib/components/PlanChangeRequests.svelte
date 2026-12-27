@@ -3,6 +3,7 @@
 	// and one other person (the DM thread) or on one plan (the plan page),
 	// issue #1215 Phase 2, decisions § 2382. Pending requests first, then the
 	// three most recent decided ones. Renders nothing when there are none.
+	import { untrack } from 'svelte';
 	import PlanChangeRequestCard from '#lib/components/PlanChangeRequestCard.svelte';
 	import {
 		fetchPlanChangeRequests,
@@ -66,7 +67,9 @@
 		const key = scopeKey;
 		items = [];
 		failed = false;
-		if (auth.user) void load(key);
+		// `load` reads `scope`, a new object each time the page re-reads its plan:
+		// tracked, that emptied the list and dropped the focus an answer had just set.
+		if (auth.user) untrack(() => void load(key));
 	});
 
 	async function changed(): Promise<void> {
