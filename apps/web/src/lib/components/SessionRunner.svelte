@@ -547,7 +547,7 @@
 					type="button"
 					class="btn btn-primary"
 					onclick={save}
-					disabled={saving}
+					aria-disabled={saving}
 					data-testid="session-summary-save"
 				>
 					{m('session.run.save')}

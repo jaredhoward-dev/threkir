@@ -114,7 +114,6 @@
 		} catch (e) {
 			console.error('meal plan save failed', e);
 			error = errorCopy(e, m, 'nutrition.plan.saveFailed', 'nutrition.plan.saveFailed');
-		} finally {
 			saving = false;
 		}
 	}
@@ -228,7 +227,7 @@
 
 	<div class="actions">
 		<button class="btn btn-outline" type="button" onclick={oncancel} disabled={saving}>{m('nutrition.cancel')}</button>
-		<button class="btn btn-primary" type="submit" disabled={saving} data-testid="plan-save">{m('nutrition.plan.save')}</button>
+		<button class="btn btn-primary" type="submit" aria-disabled={saving} data-testid="plan-save">{m('nutrition.plan.save')}</button>
 	</div>
 </form>
 

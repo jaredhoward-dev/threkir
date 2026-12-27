@@ -1997,13 +1997,17 @@
 					text={tr('clubHome.emptyMembersBody')}
 				/>
 			{:else}
-				<div class="member-list">
+				{@const setsRoles = isAdmin && members.some((m) => m.role !== 'owner' && m.user_id !== club?.owner_id)}
+				{#if setsRoles}
+					<p class="section-label role-heading" id="member-role-heading">{tr('clubHome.changeRoleAria')}</p>
+				{/if}
+				<div class="member-list" class:one-column={setsRoles}>
 					{#each members as m (m.user_id)}
 						<div class="member">
 							<a href="/u/{m.user_id}" class="member-link">
 								<Avatar url={m.avatar_url} name={shownName(m.display_name, m.user_id)} size="2.1rem" font="0.9rem" bg="seed" seedHue={hashHue(m.user_id)} />
 								<div class="member-name">
-									<strong>{shownName(m.display_name, m.user_id)}</strong>
+									<strong id="member-name-{m.user_id}">{shownName(m.display_name, m.user_id)}</strong>
 									{#if m.role !== 'member' && (!isAdmin || m.role === 'owner' || m.user_id === club?.owner_id)}
 										<span class="role-badge role-{m.role}">{clubRoleLabel(m.role)}</span>
 									{/if}
@@ -2014,7 +2018,7 @@
 									<select
 										class="role-select"
 										value={m.role}
-										aria-label={tr('clubHome.changeRoleAria')}
+										aria-labelledby="member-role-heading member-name-{m.user_id}"
 										onchange={async (e) => {
 											const target = e.currentTarget as HTMLSelectElement;
 											const newRole = target.value as 'admin' | 'event_organiser' | 'race_director' | 'member';
@@ -2752,6 +2756,18 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
 		gap: 0.6rem;
+	}
+
+	.member-list.one-column {
+		grid-template-columns: 1fr;
+		max-width: 40rem;
+	}
+
+	.role-heading {
+		max-width: 40rem;
+		margin: 0 0 0.4rem;
+		padding-inline: 0.8rem;
+		text-align: end;
 	}
 
 	.load-more {

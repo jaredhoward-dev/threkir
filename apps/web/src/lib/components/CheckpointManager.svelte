@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import Modal from './Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { focusWasDropped } from '#lib/util/focus_handoff.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import {
 		fetchEventCheckpoints,
@@ -12,7 +14,7 @@
 		deleteEventCheckpoint,
 		type EventCheckpoint
 	} from '#lib/core/data.ts';
-	import { swapCheckpointOrdinals } from '#lib/runs/checkpoint_reorder.ts';
+	import { buttonAfterMove, swapCheckpointOrdinals } from '#lib/runs/checkpoint_reorder.ts';
 
 	interface Props {
 		eventId: string;
@@ -36,15 +38,17 @@
 
 	const unitLabel = $derived(getUnit() === 'mi' ? 'mi' : 'km');
 
-	async function load() {
-		loading = true;
+	async function read() {
 		try {
 			checkpoints = await fetchEventCheckpoints(eventId);
 		} catch (e) {
 			showToast(errorCopy(e, m, 'checkpoint.loadFailed', 'checkpoint.loadFailed'), 'error');
-		} finally {
-			loading = false;
 		}
+	}
+	async function load() {
+		loading = true;
+		await read();
+		loading = false;
 	}
 	$effect(() => {
 		void load();
@@ -150,20 +154,34 @@
 		}
 	}
 
-	async function move(index: number, dir: -1 | 1) {
+	/// At either end focus goes to the other button, which a held Enter would
+	/// press straight back.
+	function ignoreRepeat(e: KeyboardEvent) {
+		if (e.repeat && e.key === 'Enter') e.preventDefault();
+	}
+
+	let list = $state<HTMLElement | null>(null);
+
+	async function move(index: number, dir: -1 | 1, button: HTMLElement) {
 		const other = index + dir;
 		if (busy || other < 0 || other >= checkpoints.length) return;
 		busy = true;
+		const { id } = checkpoints[index];
 		try {
 			await swapCheckpointOrdinals(checkpoints, index, dir, {
 				update: updateEventCheckpoint,
-				reload: load
+				reload: read
 			});
 		} catch (e) {
 			showToast(errorCopy(e, m, 'checkpoint.saveFailed', 'checkpoint.saveFailed'), 'error');
 		} finally {
 			busy = false;
 		}
+		await tick();
+		if (document.activeElement !== button && !focusWasDropped(null, document)) return;
+		const next = buttonAfterMove(checkpoints, id, dir);
+		const target = next && list?.children[next.row]?.querySelector<HTMLElement>(`[data-move="${next.dir}"]`);
+		target?.focus();
 	}
 </script>
 
@@ -184,7 +202,7 @@
 	{:else if checkpoints.length === 0}
 		<p class="muted">{m('checkpoint.none')}</p>
 	{:else}
-		<ol class="cp-list">
+		<ol class="cp-list" bind:this={list}>
 			{#each checkpoints as cp, i (cp.id)}
 				<li class="cp-row" data-testid="checkpoint-row">
 					<span class="cp-ordinal" aria-hidden="true">{cp.ordinal}</span>
@@ -205,10 +223,10 @@
 						</span>
 					</div>
 					<div class="cp-actions">
-						<button type="button" class="icon-btn" onclick={() => move(i, -1)} aria-disabled={busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
+						<button type="button" class="icon-btn" data-move="-1" onclick={(e) => move(i, -1, e.currentTarget)} onkeydown={ignoreRepeat} aria-disabled={busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
 							<span class="material-symbols" aria-hidden="true">arrow_upward</span>
 						</button>
-						<button type="button" class="icon-btn" onclick={() => move(i, 1)} aria-disabled={busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
+						<button type="button" class="icon-btn" data-move="1" onclick={(e) => move(i, 1, e.currentTarget)} onkeydown={ignoreRepeat} aria-disabled={busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
 							<span class="material-symbols" aria-hidden="true">arrow_downward</span>
 						</button>
 						<button type="button" class="btn-link" onclick={() => openEdit(cp)}>{m('checkpoint.edit')}</button>

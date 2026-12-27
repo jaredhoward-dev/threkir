@@ -25,8 +25,7 @@
 /// `aria-disabled` and returns early in its handler, never `disabled`. So does a
 /// follow, kudos, reaction, RSVP, mute or push button for its own request
 /// (`disabled` still says what the viewer may not do), and a save, send, post or
-/// sign-in button, unless its press closes the dialog or leaves the page
-/// (`SAVE_LEAVES`). The last rule fails an `aria-disabled` button whose handler
+/// sign-in button (`SAVE_LEAVES` holds the exceptions). The last rule fails an `aria-disabled` button whose handler
 /// does not refuse the second press, or whose condition it cannot read.
 ///
 /// `STILL_DISABLING` holds every other button to the same rule, whatever its
@@ -389,21 +388,13 @@ const SELF_DISABLING: Record<string, number> = {
 };
 
 const CLOSES_DIALOG = 'it closes its dialog';
-const CALLER_CLOSES = 'the caller closes the editor or opens what was saved';
 const LEAVES_PAGE = 'it leaves the page';
 const ATTACH_OPENS_PICKER = 'it opens the file picker, and Send starts the request it waits for';
 
-/// Save and send buttons where `disabled` costs nothing on success, because
-/// the press ends the surface the button is on. A save that fails leaves the
-/// dialog open with focus lost, so an entry here is still one to move.
+/// Save and send buttons that are `disabled` for something other than their own
+/// request. One whose press closes its dialog is not such a button: a save that
+/// fails leaves the dialog open with focus lost (decisions § 3444).
 const SAVE_LEAVES: Record<string, { count: number; why: string }> = {
-	'lib/components/FoodEntryEditor.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/MealPlanEditor.svelte': { count: 1, why: CALLER_CLOSES },
-	'lib/components/PlatePhotoLogger.svelte': { count: 1, why: CALLER_CLOSES },
-	'lib/components/RunGearChips.svelte': { count: 1, why: CLOSES_DIALOG },
-	'lib/components/SessionRunner.svelte': { count: 1, why: 'the runner ends' },
-	'routes/dashboard/DashboardView.svelte': { count: 1, why: CLOSES_DIALOG },
-	'routes/gym/session/[routineId]/+page.svelte': { count: 1, why: LEAVES_PAGE },
 	'routes/routes/new/+page.svelte': { count: 1, why: 'it waits for a route to be drawn, then opens the save dialog' },
 };
 
@@ -414,17 +405,7 @@ const UNMIGRATED: Record<string, number> = {};
 
 /// Buttons `otherSelfDisabling` finds that are not moved yet. A count may only
 /// go down, and a file that is not here may not gain one.
-const STILL_DISABLING: Record<string, number> = {
-	'lib/components/ExerciseCataloguePicker.svelte': 1,
-	'lib/components/FoodLogEditor.svelte': 2,
-	'lib/components/GymSessionRunner.svelte': 2,
-	'routes/coaching/+page.svelte': 1,
-	'routes/gym/[id]/+page.svelte': 1,
-	'routes/gym/routines/[id]/+page.svelte': 2,
-	'routes/gym/routines/library/[id]/+page.svelte': 1,
-	'routes/plans/library/[id]/+page.svelte': 1,
-	'routes/sessions/[id]/+page.svelte': 2,
-};
+const STILL_DISABLING: Record<string, number> = {};
 
 const OTHER_STARTS_IT = 'another control starts the request, so focus is there';
 const OPENS_CHECK = 'it checks, then opens a dialog, which takes focus';
@@ -484,6 +465,7 @@ const BUTTON_STARTS_IT = 'a button starts the request, so focus is on the button
 /// that starts the request.
 const FIELD_NEVER_HOLDS: Record<string, { count: number; why: string }> = {
 	'lib/components/CoachPlanEditCard.svelte': { count: 2, why: BUTTON_STARTS_IT },
+	'lib/components/FoodEntryEditor.svelte': { count: 1, why: 'Enter does not submit from a select, so focus is on a text field or Save' },
 	'lib/components/GearBackfillModal.svelte': { count: 2, why: BUTTON_STARTS_IT },
 	'lib/components/PlanChangeRequestCard.svelte': { count: 2, why: BUTTON_STARTS_IT },
 	'lib/components/RunShareImageDialog.svelte': { count: 1, why: BUTTON_STARTS_IT },

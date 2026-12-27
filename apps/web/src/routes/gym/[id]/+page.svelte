@@ -435,7 +435,7 @@
 					<button
 						class="btn btn-secondary btn-sm"
 						onclick={startShare}
-						disabled={shareBusy}
+						aria-disabled={shareBusy}
 						data-testid="gym-copy-share-link"
 					>
 						<span class="material-symbols" aria-hidden="true">share</span>

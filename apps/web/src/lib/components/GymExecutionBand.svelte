@@ -319,7 +319,13 @@
 		<button
 			type="button"
 			class="btn btn-primary btn-sm complete"
-			onclick={() => onComplete(currentEntered())}
+			onclick={(e) => {
+				if (e.detail > 1) return;
+				onComplete(currentEntered());
+			}}
+			onkeydown={(e) => {
+				if (e.repeat && e.key === 'Enter') e.preventDefault();
+			}}
 			data-testid="gym-step-complete"
 		>
 			<span class="material-symbols" aria-hidden="true">check</span>

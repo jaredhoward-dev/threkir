@@ -65,6 +65,8 @@ test.describe('/clubs/[slug] — admin role change', () => {
 		// Starting role is 'member' (planted by beforeEach).
 		const select = morganRow.locator('select.role-select');
 		await expect(select).toHaveValue('member');
+		await expect(page.locator('#member-role-heading')).toBeVisible();
+		await expect(select).toHaveAccessibleName(/^Change member role .*Morgan/);
 
 		await select.selectOption('admin');
 

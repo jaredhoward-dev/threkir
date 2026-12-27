@@ -54,6 +54,7 @@
 	}
 
 	async function save() {
+		if (saving) return;
 		saving = true;
 		try {
 			await setRunGear(runId, Array.from(selected));
@@ -131,7 +132,7 @@
 	{/if}
 	<footer class="footer">
 		<button class="btn-outline" onclick={() => (editing = false)}>{m('runGearChips.cancel')}</button>
-		<button class="btn-primary" onclick={save} disabled={saving}>
+		<button class="btn-primary" onclick={save} aria-disabled={saving}>
 			{saving ? m('runGearChips.saving') : m('runGearChips.save')}
 		</button>
 	</footer>

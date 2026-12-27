@@ -240,7 +240,7 @@
 					type="button"
 					class="btn btn-secondary"
 					onclick={publishToClub}
-					disabled={!publishingTo || publishBusy}
+					aria-disabled={publishBusy || !publishingTo}
 					data-testid="routine-publish"
 				>
 					{t('gym.routine.publish')}
@@ -265,7 +265,7 @@
 					type="button"
 					class="btn btn-secondary"
 					onclick={togglePublic}
-					disabled={publicBusy}
+					aria-disabled={publicBusy}
 					data-testid="routine-toggle-public"
 				>
 					{detail.routine.is_public_template

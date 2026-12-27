@@ -259,7 +259,7 @@
 					class="btn btn-primary"
 					type="button"
 					onclick={save}
-					disabled={saving || saveable.length === 0}
+					aria-disabled={saving || saveable.length === 0}
 					data-testid="plate-photo-save"
 				>
 					{saving ? m('nutrition.platePhotoSaving') : m('nutrition.platePhotoSave', { n: saveable.length })}

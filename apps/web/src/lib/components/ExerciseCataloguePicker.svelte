@@ -79,7 +79,6 @@
 	let creating = $state(false);
 
 	const trimmed = $derived(query.trim());
-	const canCreate = $derived(view.canCreate && !creating);
 
 	async function create() {
 		const name = trimmed;
@@ -152,12 +151,12 @@
 				category: categoryLabel(view.hiddenExact.category),
 			})}
 		</p>
-	{:else if !canCreate && !view.unavailable}
+	{:else if !view.canCreate && !view.unavailable}
 		<p class="empty">{t('gym.catalogue.empty')}</p>
 	{/if}
 
-	{#if canCreate}
-		<button type="button" class="btn btn-outline create" onclick={create} disabled={creating} data-testid="catalogue-create">
+	{#if view.canCreate}
+		<button type="button" class="btn btn-outline create" onclick={create} aria-disabled={creating} data-testid="catalogue-create">
 			<span class="material-symbols" aria-hidden="true">add</span>
 			{t('gym.catalogue.create', { name: trimmed })}
 		</button>

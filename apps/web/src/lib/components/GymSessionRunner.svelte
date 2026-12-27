@@ -407,6 +407,7 @@
 	}
 
 	async function discardSession() {
+		if (leaveSaving || abandoned) return;
 		const target = leaveTarget;
 		abandoned = true;
 		await inTurn(async () => {
@@ -433,6 +434,7 @@
 	}
 
 	async function finish() {
+		if (saving || abandoned) return;
 		saving = true;
 		saveFailed = false;
 		try {
@@ -495,7 +497,7 @@
 					type="button"
 					class="btn btn-primary"
 					onclick={finish}
-					disabled={saving}
+					aria-disabled={saving}
 					data-testid="gym-session-finish-save"
 				>
 					{t('gym.session.finish')}
@@ -539,7 +541,7 @@
 				type="button"
 				class="btn btn-danger"
 				onclick={discardSession}
-				disabled={leaveSaving}
+				aria-disabled={leaveSaving}
 				data-testid="gym-leave-discard"
 			>
 				{t('gym.session.discardConfirm')}

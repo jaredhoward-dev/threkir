@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { swapCheckpointOrdinals, type OrdinalCheckpoint } from './checkpoint_reorder';
+import { buttonAfterMove, swapCheckpointOrdinals, type OrdinalCheckpoint } from './checkpoint_reorder';
 
 const checkpoints: OrdinalCheckpoint[] = [
 	{ id: 'cp1', ordinal: 1 },
@@ -64,4 +64,12 @@ test('re-syncs via reload when the 3rd write fails mid-sequence', async () => {
 	);
 	assert.equal(writes, 3);
 	assert.equal(reloads, 1);
+});
+
+test('focus follows the moved checkpoint, to the other button at either end', () => {
+	assert.deepEqual(buttonAfterMove(checkpoints, 'cp2', 1), { row: 1, dir: 1 });
+	assert.deepEqual(buttonAfterMove(checkpoints, 'cp3', 1), { row: 2, dir: -1 });
+	assert.deepEqual(buttonAfterMove(checkpoints, 'cp1', -1), { row: 0, dir: 1 });
+	assert.deepEqual(buttonAfterMove(checkpoints, 'cp1', 1), { row: 0, dir: 1 });
+	assert.equal(buttonAfterMove(checkpoints, 'gone', 1), null);
 });

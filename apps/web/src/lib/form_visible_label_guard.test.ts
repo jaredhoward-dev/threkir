@@ -13,6 +13,9 @@
 //    other branch of an `{#if}` is the same one control);
 //  - its `id` is the target of a `<label for>` with content, or of a
 //    `MetricLabel`'s `labelFor`;
+//  - its `aria-labelledby` names an element with content and a fixed id,
+//    such as one heading over a column of controls (decisions § 3444). The name
+//    of the control's own row is not enough;
 //  - it is a cell of a set grid: it carries an `aria-label`, sits inside a
 //    GRID_ROW, and the file has a caption row (GRID_HEAD holding GRID_CAP).
 //    The guard checks that the caption row exists, not which cell it is over.
@@ -87,6 +90,7 @@ const FORMS = [
 	'routes/admin/reports/+page.svelte',
 	'routes/auth/confirm-age/+page.svelte',
 	'routes/clubs/[slug]/events/[id]/board/+page.svelte',
+	'routes/clubs/[slug]/+page.svelte',
 	'routes/clubs/join/[token]/+page.svelte',
 	'routes/coaching/athletes/[id]/+page.svelte',
 	'routes/fundraisers/[id]/+page.svelte',
@@ -124,6 +128,14 @@ const TOOLBAR_FILTERS_AWAITING_OWNER: Record<string, { control: string; why: str
 			control: 'bind:value={rotationFilter}',
 			why: 'the rotation filter on the gear list bar; its only label is sr-only'
 		}
+	]
+};
+
+// A one-box composer whose send button says what it is needs no label
+// (conventions § Every field has a visible label).
+const COMPOSERS: typeof TOOLBAR_FILTERS_AWAITING_OWNER = {
+	'routes/clubs/[slug]/+page.svelte': [
+		{ control: 'bind:value={draftPost}', why: 'the club post box, beside its Post button' }
 	]
 };
 
@@ -284,6 +296,12 @@ export function unlabelledControls(source: string): string[] {
 		);
 	const groupOf = (el: El): El | undefined =>
 		[...el.ancestors].reverse().find((a) => a.name === 'fieldset' || attr(a, 'role') === 'group');
+	const seenIds = new Set(
+		els
+			.filter((el) => !el.ancestors.some(hidden) && hasContent(el, src, els))
+			.map((el) => attr(el, 'id'))
+			.filter((name) => name !== null && !name.includes('{'))
+	);
 	const failures: string[] = [];
 	for (const el of els) {
 		if (!CONTROLS.has(el.name)) continue;
@@ -306,6 +324,7 @@ export function unlabelledControls(source: string): string[] {
 		}
 		const id = attr(el, 'id');
 		if (id && labelFor.has(id)) continue;
+		if ((attr(el, 'aria-labelledby') ?? '').split(/\s+/).some((name) => name !== '' && seenIds.has(name))) continue;
 		if (
 			hasCaptionRow &&
 			attr(el, 'aria-label') &&
@@ -477,8 +496,17 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 	assert.deepEqual(unlabelledControls('<script>const a = "<input />";</script><p>hi</p>'), []);
 });
 
-test('every toolbar filter awaiting the owner is on a registered form', () => {
-	for (const file of Object.keys(TOOLBAR_FILTERS_AWAITING_OWNER)) {
+test('a control under a visible heading that names it passes, a hidden or missing heading does not', () => {
+	const page = (heading: string) =>
+		unlabelledControls(`${heading}{#each rows as r}<b id="n-{r.id}">{r.name}</b><select aria-labelledby="roles n-{r.id}"></select>{/each}`).length;
+	assert.equal(page(`<p id="roles">{t('a')}</p>`), 0);
+	assert.equal(page(`<p id="roles" class="sr-only">{t('a')}</p>`), 1);
+	assert.equal(page(`<div class="sr-only"><p id="roles">{t('a')}</p></div>`), 1);
+	assert.equal(page(`<p id="other">{t('a')}</p>`), 1);
+});
+
+test('every toolbar filter awaiting the owner, and every composer, is on a registered form', () => {
+	for (const file of Object.keys({ ...TOOLBAR_FILTERS_AWAITING_OWNER, ...COMPOSERS })) {
 		assert.ok(FORMS.includes(file), `${file} is not in FORMS`);
 	}
 });
@@ -488,12 +516,12 @@ for (const file of FORMS) {
 		const source = readFileSync(join(SRC, file), 'utf8');
 		assert.ok(/<(input|select|textarea)\b/.test(markup(source)), 'the form has no fields to check');
 		let failures = unlabelledControls(source);
-		for (const { control, why } of TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []) {
+		for (const { control, why } of [...(TOOLBAR_FILTERS_AWAITING_OWNER[file] ?? []), ...(COMPOSERS[file] ?? [])]) {
 			const waiting = failures.filter((f) => f.includes(control));
 			assert.equal(
 				waiting.length,
 				1,
-				`TOOLBAR_FILTERS_AWAITING_OWNER names "${control}" (${why}), which now has a visible ` +
+				`An exemption names "${control}" (${why}), which now has a visible ` +
 					'label or is gone: remove the entry.'
 			);
 			failures = failures.filter((f) => !f.includes(control));

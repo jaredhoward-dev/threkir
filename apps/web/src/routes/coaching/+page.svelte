@@ -175,6 +175,7 @@
 	}
 
 	async function mintInvite() {
+		if (minting) return;
 		minting = true;
 		try {
 			const token = await createCoachInvite();
@@ -407,7 +408,7 @@
 					<h2 id="coaching-athletes-heading">{m('coaching.myAthletes')}</h2>
 					<p class="muted">{m('coaching.myAthletesSub')}</p>
 				</div>
-				<button class="btn btn-primary" onclick={mintInvite} disabled={minting}>
+				<button class="btn btn-primary" onclick={mintInvite} aria-disabled={minting}>
 					{minting ? m('coaching.creating') : m('coaching.inviteAnAthlete')}
 				</button>
 			</div>

@@ -3,6 +3,19 @@ export interface OrdinalCheckpoint {
 	ordinal: number;
 }
 
+/** Which button of a moved checkpoint takes focus: the one pressed, or the
+ *  other one when the row now stands at that end. Null when it is gone. */
+export function buttonAfterMove(
+	checkpoints: readonly OrdinalCheckpoint[],
+	id: string,
+	dir: -1 | 1
+): { row: number; dir: -1 | 1 } | null {
+	const row = checkpoints.findIndex((c) => c.id === id);
+	if (row === -1) return null;
+	if (row === (dir === -1 ? 0 : checkpoints.length - 1)) return { row, dir: dir === -1 ? 1 : -1 };
+	return { row, dir };
+}
+
 export interface ReorderDeps {
 	update: (id: string, patch: { ordinal: number }) => Promise<unknown>;
 	reload: () => Promise<void>;

@@ -156,7 +156,7 @@
 	);
 
 	async function confirmLog() {
-		if (!picked || !portionMacros) return;
+		if (saving || !picked || !portionMacros) return;
 		saving = true;
 		try {
 			await createFoodEntry({
@@ -237,7 +237,7 @@
 
 	async function saveManual() {
 		const name = manualName.trim();
-		if (!name) return;
+		if (saving || !name) return;
 		saving = true;
 		try {
 			await createFoodEntry({
@@ -326,7 +326,7 @@
 			{/if}
 			<div class="portion-actions">
 				<button class="btn btn-outline" type="button" onclick={() => void unpick()}>{m('nutrition.cancel')}</button>
-				<button class="btn btn-primary" type="button" disabled={saving} onclick={confirmLog} data-testid="confirm-log">
+				<button class="btn btn-primary" type="button" aria-disabled={saving} onclick={confirmLog} data-testid="confirm-log">
 					{m('nutrition.add')}
 				</button>
 			</div>
@@ -520,7 +520,7 @@
 							/></label>
 					</div>
 					<span class="field-hint" id="food-macro-hint">{m('nutrition.macroHint')}</span>
-					<button class="btn btn-primary manual-save" type="button" disabled={saving || !manualName.trim()} onclick={saveManual}>
+					<button class="btn btn-primary manual-save" type="button" disabled={!manualName.trim()} aria-disabled={saving} onclick={saveManual}>
 						{m('nutrition.add')}
 					</button>
 				</section>

@@ -3,7 +3,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
 	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import {
@@ -283,6 +283,7 @@
 	}
 
 	function startFresh() {
+		if (startBusy) return;
 		resumeOffer = null;
 		resumeFrom = null;
 		void startSession();
@@ -458,9 +459,16 @@
 			showToast(t('session.run.saveFailed'), 'error');
 			return false;
 		} finally {
+			const fromRunner = running;
 			savingFinish = false;
 			running = false;
 			resumeFrom = null;
+			// The player gives focus back to Start as it closes, and Start would
+			// begin another session.
+			if (fromRunner && failedFinish) {
+				await tick();
+				document.querySelector<HTMLElement>('[data-testid="session-retry-save"]')?.focus();
+			}
 		}
 	}
 
@@ -694,7 +702,7 @@
 					type="button"
 					class="btn {resumeOffer ? 'btn-outline' : 'btn-primary'}"
 					onclick={startFresh}
-					disabled={startBusy}
+					aria-disabled={startBusy}
 					data-testid="session-start"
 				>
 					{t('session.run.start')}
@@ -777,7 +785,7 @@
 					type="button"
 					class="btn btn-secondary"
 					onclick={publishToClub}
-					disabled={!publishingTo || publishBusy}
+					aria-disabled={publishBusy || !publishingTo}
 					data-testid="session-publish"
 				>
 					{t('session.publish')}
