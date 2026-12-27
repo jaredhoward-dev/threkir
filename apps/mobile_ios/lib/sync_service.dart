@@ -472,7 +472,7 @@ class SyncService with WidgetsBindingObserver {
         if (!ok) anyFailure = true;
         if (moved) {
           final now = {for (final r in runStore.unsyncedRuns) r.id: r};
-          unsynced = [for (final r in unsynced) now[r.id] ?? r];
+          unsynced = unsynced.map((r) => now[r.id] ?? r).toList();
         }
       }
       if (store != null && store.pendingEdits.isNotEmpty) {
