@@ -282,6 +282,14 @@ test('one failed read on the live race page leaves the others up, and Retry read
 	assert.equal(page.split('handsFocus(load,').length - 1, 1, 'only the whole-page error reloads the page');
 });
 
+test('a race that could not be asked for is not "not open yet"', () => {
+	assert.match(body('ensureRaceSession'), /return await raceSessionAsks\.ask\(eventId, instanceStart\);/);
+	assert.match(
+		body('fetchRaceSession'),
+		/if \(data\) return data as RaceSessionRow;\s*if \(await raceSessionAsks\.askIfOwed\(eventId, instanceStart\)\) \{\s*return fetchRaceSession\(eventId, instanceStart\);\s*\}\s*return null;/
+	);
+});
+
 test('no race control is drawn for a date whose race was not read', () => {
 	const page = read(EVENT_PAGE);
 	assert.match(page, /let raceKnown = \$derived\(raceFor !== null && raceFor === activeInstance\);/);
