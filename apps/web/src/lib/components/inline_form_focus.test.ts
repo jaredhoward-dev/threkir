@@ -21,6 +21,7 @@ const PAGE = `
 	import CaptionEditForm from './CaptionEditForm.svelte';
 	import ConnectorLevelPicker from './ConnectorLevelPicker.svelte';
 	import GroupPeoplePicker from './GroupPeoplePicker.svelte';
+	import ListRow from './ListRow.svelte';
 	import RunSocial from './RunSocial.svelte';
 	let { show, onSave } = $props();
 	let editing = $state(false);
@@ -28,6 +29,7 @@ const PAGE = `
 	let selected = $state([]);
 	let level = $state('read');
 	let busy = $state(false);
+	let on = $state(false);
 </script>
 <main id="main-content">
 	{#if show === 'caption'}
@@ -49,6 +51,8 @@ const PAGE = `
 		{/if}
 	{:else if show === 'level'}
 		<ConnectorLevelPicker value={level} disabled={busy} onpick={(next) => { level = next; busy = true; }} />
+	{:else if show === 'row'}
+		<ListRow kind="toggle" title="Private" bind:checked={on} {busy} onchange={() => (busy = true)} />
 	{:else}
 		<RunSocial runId="r" runOwnerId="owner" />
 	{/if}
@@ -230,6 +234,18 @@ test('a level being saved keeps focus and refuses another pick', async () => {
 	third.click();
 	await settle();
 	assert.ok(second.checked && !third.checked && document.activeElement === third);
+});
+
+test('a settings switch being saved keeps focus and refuses a second flip (decisions § 3429)', async () => {
+	await open({ show: 'row' });
+	await press('.lr-switch');
+	const row = find('.lr-switch') as HTMLInputElement;
+	assert.ok(row.checked && row.getAttribute('aria-disabled') === 'true');
+	holds('.lr-switch');
+	row.click();
+	await settle();
+	assert.ok(row.checked);
+	holds('.lr-switch');
 });
 
 const comment = { id: 'c1', author_id: 'other', body: 'hi', created_at: '2026-01-01T00:00:00Z', parent_comment_id: null, author: { display_name: 'Ann', avatar_url: null } };
