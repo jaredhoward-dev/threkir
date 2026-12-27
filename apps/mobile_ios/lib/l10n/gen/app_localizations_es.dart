@@ -21186,8 +21186,85 @@ class AppLocalizationsEs extends AppLocalizations {
       other: 'pudieron iniciar $count reembolsos',
       one: 'pudo iniciar 1 reembolso',
     );
-    return 'Cancelado, pero no se $_temp0. Vuelve a intentarlo desde la página del evento en la web.';
+    return 'Cancelado, pero no se $_temp0. Usa «Reembolsar ahora» en esta página para volver a intentarlo.';
   }
+
+  @override
+  String get eventRefundsTitle => 'Reembolsos';
+
+  @override
+  String eventRefundsOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personas inscritas aún no han recibido',
+      one: '$count persona inscrita aún no ha recibido',
+    );
+    return '$_temp0 el reembolso.';
+  }
+
+  @override
+  String eventRefundsInFlight(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reembolsos en curso',
+      one: '$count reembolso en curso',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String eventRefundsReturned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reembolsos, que todavía hay',
+      one: '$count reembolso, que todavía hay',
+    );
+    return 'El banco devolvió $_temp0 que devolver por otra vía.';
+  }
+
+  @override
+  String eventRefundsDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personas inscritas pagaron',
+      one: '$count persona inscrita pagó',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'han',
+      one: 'ha',
+    );
+    return '$_temp0 por esta fecha, que ya no está en el calendario, y no $_temp1 recibido el reembolso. Vuelve a poner la fecha o escríbenos para hacer el reembolso.';
+  }
+
+  @override
+  String eventRefundsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reembolsos completados',
+      one: '$count reembolso completado',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String get eventRefundsAuto => 'Lo volvemos a intentar cada hora.';
+
+  @override
+  String get eventRefundsRetry => 'Reembolsar ahora';
+
+  @override
+  String get eventRefundsRetrying => 'Reembolsando…';
+
+  @override
+  String get eventRefundsLoadFailed =>
+      'No se pudieron comprobar los reembolsos de este evento.';
 
   @override
   String get eventCancelledToast => 'Cancelado.';

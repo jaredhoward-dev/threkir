@@ -56,4 +56,94 @@ void main() {
     expect(eventCancelErrorCode('boom'), 'cancel_failed');
     expect(eventCancelErrorCode(null), 'cancel_failed');
   });
+
+  final at = DateTime.utc(2026, 7, 8, 18);
+  RefundableOrder order(String status,
+          {bool owed = false,
+          bool sent = false,
+          bool dropped = false,
+          DateTime? on}) =>
+      RefundableOrder(
+          instanceStart: on ?? at,
+          status: status,
+          refundOwed: owed,
+          refundInitiated: sent,
+          dateDropped: dropped);
+  const none = (owed: 0, inFlight: 0, returned: 0, dropped: 0, done: 0);
+  const owed = (owed: 1, inFlight: 0, returned: 0, dropped: 0, done: 0);
+  const inFlight = (owed: 0, inFlight: 1, returned: 0, dropped: 0, done: 0);
+  const returned = (owed: 0, inFlight: 0, returned: 1, dropped: 0, done: 0);
+  const dropped = (owed: 0, inFlight: 0, returned: 0, dropped: 1, done: 0);
+  const done = (owed: 0, inFlight: 0, returned: 0, dropped: 0, done: 1);
+
+  test('occurrenceRefundState: every status lands in one bucket or none', () {
+    for (final (o, cancelled, on) in [
+      (order('pending'), owed, none),
+      (order('paid'), owed, none),
+      (order('partially_refunded'), owed, none),
+      (order('paid', owed: true), owed, owed),
+      (order('paid', owed: true, sent: true), inFlight, inFlight),
+      (order('partially_refunded', owed: true, sent: true), inFlight, inFlight),
+      (order('refund_failed', owed: true, sent: true), returned, returned),
+      (order('refunded', owed: true, sent: true), done, done),
+      (order('refunded'), done, done),
+      (order('paid', dropped: true), owed, dropped),
+      (order('partially_refunded', dropped: true), owed, dropped),
+      (order('paid', owed: true, dropped: true), owed, owed),
+      (order('paid', owed: true, sent: true, dropped: true), inFlight, inFlight),
+      (order('refunded', dropped: true), done, done),
+      (order('canceled'), none, none),
+      (order('failed'), none, none),
+    ]) {
+      expect(occurrenceRefundState([o], cancelled: true), cancelled,
+          reason: '${o.status} on a cancelled date');
+      expect(occurrenceRefundState([o], cancelled: false), on,
+          reason: '${o.status} on a date still on');
+    }
+    expect(
+        occurrenceRefundState(
+            [order('paid'), order('paid', owed: true), order('refunded')],
+            cancelled: true),
+        (owed: 2, inFlight: 0, returned: 0, dropped: 0, done: 1));
+  });
+
+  test('occurrenceRefunds: one entry per date with a refund, in date order, '
+      'matched on the instant', () {
+    final next = DateTime.utc(2026, 7, 15, 18);
+    final quiet = DateTime.utc(2026, 7, 22, 18);
+    expect(
+        occurrenceRefunds([
+          order('paid', owed: true, on: next),
+          order('paid', on: next.toLocal()),
+          order('paid'),
+          order('paid', on: quiet),
+        ], {
+          at,
+          DateTime.utc(2026, 7, 29, 18),
+        }),
+        [
+          (instanceStart: at, cancelled: true, state: owed),
+          (instanceStart: next, cancelled: false, state: owed),
+        ]);
+    expect(occurrenceRefunds([order('paid', dropped: true)], {}),
+        [(instanceStart: at, cancelled: false, state: dropped)]);
+    expect(occurrenceRefunds([], {}), isEmpty);
+  });
+
+  test('an order row is read by its instant, and one with no date is skipped',
+      () {
+    final o = RefundableOrder.fromRow({
+      'instance_start': '2026-07-08T20:00:00+02:00',
+      'status': 'paid',
+      'refund_owed_at': '2026-07-09T00:00:00+00:00',
+      'refund_initiated_at': null,
+      'date_dropped_at': null,
+    })!;
+    expect((o.instanceStart, o.refundOwed, o.refundInitiated, o.dateDropped),
+        (at, true, false, false));
+    expect(
+        RefundableOrder.fromRow(
+            {'instance_start': 'not a date', 'status': 'refunded'}),
+        isNull);
+  });
 }

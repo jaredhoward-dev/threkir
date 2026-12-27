@@ -21254,8 +21254,85 @@ class AppLocalizationsFr extends AppLocalizations {
       other: '$count remboursements n\'ont pas pu être lancés',
       one: '$count remboursement n\'a pas pu être lancé',
     );
-    return 'Annulé, mais $_temp0. Réessayez depuis la page de l\'événement sur le web.';
+    return 'Annulé, mais $_temp0. Utilisez « Rembourser maintenant » sur cette page pour réessayer.';
   }
+
+  @override
+  String get eventRefundsTitle => 'Remboursements';
+
+  @override
+  String eventRefundsOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personnes inscrites n\'ont pas encore été remboursées',
+      one: '$count personne inscrite n\'a pas encore été remboursée',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String eventRefundsInFlight(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count remboursements sont en cours',
+      one: '$count remboursement est en cours',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String eventRefundsReturned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count remboursements ont été renvoyés par la banque et doivent',
+      one: '$count remboursement a été renvoyé par la banque et doit',
+    );
+    return '$_temp0 encore être restitués autrement.';
+  }
+
+  @override
+  String eventRefundsDropped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personnes inscrites ont',
+      one: '$count personne inscrite a',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'remboursées',
+      one: 'remboursée',
+    );
+    return '$_temp0 payé pour cette date, qui n\'est plus au programme, sans être $_temp1. Remettez la date au programme ou contactez-nous pour le remboursement.';
+  }
+
+  @override
+  String eventRefundsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count remboursements sont terminés',
+      one: '$count remboursement est terminé',
+    );
+    return '$_temp0.';
+  }
+
+  @override
+  String get eventRefundsAuto => 'Nous réessayons toutes les heures.';
+
+  @override
+  String get eventRefundsRetry => 'Rembourser maintenant';
+
+  @override
+  String get eventRefundsRetrying => 'Remboursement…';
+
+  @override
+  String get eventRefundsLoadFailed =>
+      'Impossible de vérifier les remboursements de cet événement.';
 
   @override
   String get eventCancelledToast => 'Annulé.';

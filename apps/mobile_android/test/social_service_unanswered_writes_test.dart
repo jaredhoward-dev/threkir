@@ -15,6 +15,8 @@ import '../lib/social_service.dart';
 
 class _FakeHttp extends http.BaseClient {
   final asked = <String>[];
+  final sent = <String>[];
+  final queries = <Map<String, String>>[];
 
   /// Answers by table or function; one with no entry never answers.
   final answers = <String, (int, Object)>{};
@@ -23,6 +25,8 @@ class _FakeHttp extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final name = request.url.pathSegments.last;
     asked.add(name);
+    queries.add(request.url.queryParameters);
+    if (request is http.Request) sent.add(request.body);
     final answer = answers[name];
     if (answer == null) return Completer<http.StreamedResponse>().future;
     return http.StreamedResponse(
@@ -83,5 +87,65 @@ void main() {
         throwsA(isA<EventCancelRefused>()
             .having((e) => e.status, 'status', 504)
             .having((e) => e.mayHaveLanded, 'mayHaveLanded', isTrue)));
+  });
+
+  test("Refund now sends web's request, and nothing before it", () async {
+    fake.answers['events-cancel'] = (
+      200,
+      {
+        'refunds': {
+          'outcome': 'complete',
+          'initiated': 1,
+          'already_refunded': 1,
+          'released': 0,
+          'failed': 0,
+          'failed_order_ids': <String>[],
+        },
+      },
+    );
+    final refunds = await social.retryOccurrenceRefunds('e1', at);
+    expect(refunds.refunded, 2);
+    expect(fake.asked, ['events-cancel']);
+    expect(jsonDecode(fake.sent.single), {
+      'event_id': 'e1',
+      'instance_start': '2027-01-02T08:00:00.000Z',
+      'scope': 'occurrence',
+      'reason': null,
+    });
+  });
+
+  test('a Refund now answer that cannot be read is not taken for success',
+      () async {
+    fake.answers['events-cancel'] = (200, {'ok': true});
+    await expectLater(
+        social.retryOccurrenceRefunds('e1', at),
+        throwsA(isA<EventCancelRefused>()
+            .having((e) => e.mayHaveLanded, 'mayHaveLanded', isTrue)));
+  });
+
+  test("the refunds read asks for web's rows, and a failed one throws",
+      () async {
+    fake.answers['event_orders'] = (
+      200,
+      [
+        {
+          'id': 'o1',
+          'instance_start': '2027-01-02T08:00:00+00:00',
+          'status': 'paid',
+          'refund_owed_at': null,
+          'refund_initiated_at': null,
+          'date_dropped_at': null,
+        },
+      ],
+    );
+    final orders = await social.fetchRefundOrders('e1');
+    expect(orders.single.instanceStart, at);
+    final q = fake.queries.first;
+    expect(q['event_id'], 'eq.e1');
+    for (final status in refundOrderStatuses) {
+      expect(q['status'], contains(status));
+    }
+    fake.answers['event_orders'] = (500, {'message': 'boom', 'code': 'XX000'});
+    await expectLater(social.fetchRefundOrders('e1'), throwsA(anything));
   });
 }

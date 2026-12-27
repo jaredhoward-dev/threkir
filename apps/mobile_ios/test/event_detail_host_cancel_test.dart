@@ -63,6 +63,30 @@ class _CancelSocial extends SocialService {
   Object? cancelFails;
   Completer<void>? holdReinstate;
   Completer<void>? holdFunction;
+  List<RefundableOrder> orders = const [];
+  bool ordersFail = false;
+  bool datesFail = false;
+  int orderReads = 0;
+  final List<DateTime> refundRetries = [];
+  Object? retryFails;
+  Completer<void>? holdRetry;
+  List<RefundableOrder>? ordersAfterRetry;
+
+  @override
+  Future<List<RefundableOrder>> fetchRefundOrders(String eventId) async {
+    orderReads++;
+    return ordersFail ? throw Exception('offline') : orders;
+  }
+
+  @override
+  Future<OccurrenceRefundSummary> retryOccurrenceRefunds(
+      String eventId, DateTime instance) async {
+    refundRetries.add(instance);
+    orders = ordersAfterRetry ?? orders;
+    await holdRetry?.future;
+    if (retryFails case final err?) throw err;
+    return refunds!;
+  }
 
   final List<DateTime> occurrenceCancels = [];
   int seriesCancels = 0;
@@ -94,8 +118,8 @@ class _CancelSocial extends SocialService {
         nextInstanceStart: startsAt,
       );
   @override
-  Future<Set<DateTime>> fetchCancelledInstances(String eventId) async =>
-      cancelled;
+  Future<Set<DateTime>?> fetchCancelledInstances(String eventId) async =>
+      datesFail ? null : cancelled;
   @override
   Future<List<AttendeeView>> fetchAttendees(
           String eventId, DateTime instance) async =>
@@ -560,6 +584,269 @@ void main() {
       await tester.pump();
       await clearBanners(tester);
       expect(find.text('This event was cancelled.'), findsOneWidget);
+    });
+  });
+
+  group('EventDetailScreen — refunds of a paid date (decisions § 3462)', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final list = find.byKey(const Key('event-refunds'));
+    final failed = find.byKey(const Key('event-refunds-error'));
+    const summary = OccurrenceRefundSummary(
+      complete: true,
+      initiated: 2,
+      alreadyRefunded: 0,
+      released: 0,
+      failed: 0,
+      failedOrderIds: [],
+    );
+    RefundableOrder order(DateTime at, String status,
+            {bool owed = false, bool sent = false, bool dropped = false}) =>
+        RefundableOrder(
+            instanceStart: at,
+            status: status,
+            refundOwed: owed,
+            refundInitiated: sent,
+            dateDropped: dropped);
+    Finder refundNow(DateTime at) =>
+        find.byKey(Key('event-refund-now-${at.toIso8601String()}'));
+    bool enabled(WidgetTester tester, Finder button) =>
+        tester.widget<ButtonStyleButton>(button).onPressed != null;
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+    }
+
+    realtimeWidgetTest('a cancelled date lists each kind and offers Refund now',
+        (tester) async {
+      final start = aheadBy(7);
+      await pump(
+        tester,
+        _CancelSocial(startsAt: start, cancelled: {start})
+          ..orders = [
+            order(start, 'paid'),
+            order(start, 'pending'),
+            order(start, 'paid', owed: true, sent: true),
+            order(start, 'refund_failed'),
+            order(start, 'refunded'),
+          ],
+      );
+      expect(find.text(l10n.eventRefundsOwed(2)), findsOneWidget);
+      expect(find.text(l10n.eventRefundsInFlight(1)), findsOneWidget);
+      expect(find.text(l10n.eventRefundsReturned(1)), findsOneWidget);
+      expect(find.text(l10n.eventRefundsDone(1)), findsOneWidget);
+      expect(find.text(l10n.eventRefundsAuto), findsNothing);
+      expect(refundNow(start), findsOneWidget);
+    });
+
+    realtimeWidgetTest(
+        'a date still on, or off the schedule, offers no Refund now, which '
+        'would call it off', (tester) async {
+      final on = aheadBy(7);
+      final gone = aheadBy(9);
+      await pump(
+        tester,
+        _CancelSocial(startsAt: on, freq: 'weekly')
+          ..orders = [
+            order(on, 'paid', owed: true),
+            order(on, 'paid'),
+            order(gone, 'paid', dropped: true),
+          ],
+      );
+      expect(find.text(l10n.eventRefundsOwed(1)), findsOneWidget);
+      expect(find.text(l10n.eventRefundsAuto), findsOneWidget);
+      expect(find.text(l10n.eventRefundsDropped(1)), findsOneWidget);
+      expect(find.text(l10n.eventRefundsRetry), findsNothing);
+    });
+
+    for (final (role, sees) in [
+      ('owner', true),
+      ('admin', true),
+      ('event_organiser', true),
+      ('race_director', false),
+      ('member', false),
+    ]) {
+      realtimeWidgetTest('$role ${sees ? 'sees' : 'neither sees nor reads'} them',
+          (tester) async {
+        final start = aheadBy(7);
+        final social =
+            _CancelSocial(startsAt: start, role: role, cancelled: {start})
+              ..orders = [order(start, 'paid')];
+        await pump(tester, social);
+        expect(list, sees ? findsOneWidget : findsNothing);
+        expect(social.orderReads, sees ? 1 : 0);
+      });
+    }
+
+    realtimeWidgetTest('an event nobody paid for says nothing of refunds',
+        (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(startsAt: start, cancelled: {start});
+      await pump(tester, social);
+      expect(social.orderReads, 1);
+      expect(list, findsNothing);
+    });
+
+    realtimeWidgetTest('a failed read says so, and Retry reads them',
+        (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(startsAt: start, cancelled: {start})
+        ..orders = [order(start, 'paid')]
+        ..ordersFail = true;
+      await pump(tester, social);
+      expect(failed, findsOneWidget);
+      expect(find.text(l10n.eventRefundsLoadFailed), findsOneWidget);
+      social.ordersFail = false;
+      await tester.tap(find.descendant(
+          of: failed, matching: find.text(l10n.errorStateRetry)));
+      await tester.pumpAndSettle();
+      expect(failed, findsNothing);
+      expect(find.text(l10n.eventRefundsOwed(1)), findsOneWidget);
+    });
+
+    realtimeWidgetTest('payments with no word of which dates are off are not '
+        'counted as fine', (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(startsAt: start, cancelled: {start})
+        ..orders = [order(start, 'paid')]
+        ..datesFail = true;
+      await pump(tester, social);
+      expect(failed, findsOneWidget);
+      social.datesFail = false;
+      await tester.tap(find.descendant(
+          of: failed, matching: find.text(l10n.errorStateRetry)));
+      await tester.pumpAndSettle();
+      expect(failed, findsNothing);
+      expect(refundNow(start), findsOneWidget);
+    });
+
+    realtimeWidgetTest('Refund now sends one run for that date and redraws it',
+        (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(
+          startsAt: start, cancelled: {start}, refunds: summary)
+        ..orders = [order(start, 'paid'), order(start, 'paid')]
+        ..ordersAfterRetry = [
+          order(start, 'paid', sent: true),
+          order(start, 'paid', sent: true),
+        ]
+        ..holdRetry = Completer<void>();
+      await pump(tester, social);
+      await reveal(tester, refundNow(start));
+      await tester.tap(refundNow(start));
+      await tester.pump();
+      expect(find.text(l10n.eventRefundsRetrying), findsOneWidget);
+      expect(enabled(tester, refundNow(start)), isFalse);
+      expect(
+          enabled(tester, find.byKey(const Key('reinstate-occurrence'))),
+          isFalse);
+      await tester.tap(refundNow(start), warnIfMissed: false);
+      social.holdRetry!.complete();
+      await tester.pumpAndSettle();
+      expect(social.refundRetries, [start]);
+      expect(social.occurrenceCancels, isEmpty);
+      expect(find.text(l10n.eventRefundsInFlight(2)), findsOneWidget);
+      expect(refundNow(start), findsNothing);
+      await settle(tester);
+    });
+
+    realtimeWidgetTest('Refund now that leaves some says how many',
+        (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(
+        startsAt: start,
+        cancelled: {start},
+        refunds: const OccurrenceRefundSummary(
+          complete: false,
+          initiated: 1,
+          alreadyRefunded: 0,
+          released: 0,
+          failed: 1,
+          failedOrderIds: ['o1'],
+        ),
+      )..orders = [order(start, 'paid')];
+      await pump(tester, social);
+      await reveal(tester, refundNow(start));
+      await tester.tap(refundNow(start));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(l10n.eventCancelRefundsIncomplete(1)), findsOneWidget);
+      expect(enabled(tester, refundNow(start)), isTrue);
+      await settle(tester);
+    });
+
+    realtimeWidgetTest('a Refund now nobody answers may have gone through, and '
+        'the list is read again', (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(startsAt: start, cancelled: {start})
+        ..orders = [order(start, 'paid')]
+        ..holdRetry = Completer<void>();
+      await pump(tester, social);
+      await reveal(tester, refundNow(start));
+      await tester.tap(refundNow(start));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 149));
+      expect(find.text(l10n.eventWriteNoAnswer), findsNothing);
+      final reads = social.orderReads;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(l10n.eventWriteNoAnswer), findsOneWidget);
+      expect(social.orderReads, reads + 1);
+      expect(enabled(tester, refundNow(start)), isTrue);
+      await settle(tester);
+    });
+
+    realtimeWidgetTest('a refused Refund now says why and keeps the list',
+        (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(startsAt: start, cancelled: {start})
+        ..orders = [order(start, 'paid')]
+        ..retryFails = const EventCancelRefused('stripe_not_configured');
+      await pump(tester, social);
+      await reveal(tester, refundNow(start));
+      await tester.tap(refundNow(start));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(l10n.eventCancelNotConfigured), findsOneWidget);
+      expect(find.text(l10n.eventRefundsOwed(1)), findsOneWidget);
+      await settle(tester);
+    });
+
+    realtimeWidgetTest('a cancel whose answer is lost still shows what is owed',
+        (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(startsAt: start)
+        ..orders = [order(start, 'paid')]
+        ..cancelFails = ClientException(
+            'Connection closed before full header was received');
+      await pump(tester, social);
+      expect(list, findsNothing);
+      await reveal(tester, find.byKey(const Key('cancel-occurrence')));
+      await tester.tap(find.byKey(const Key('cancel-occurrence')));
+      await tester.pumpAndSettle();
+      social.cancelled = {start};
+      await confirm(tester);
+      await settle(tester);
+      expect(find.text(l10n.eventRefundsOwed(1)), findsOneWidget);
+      expect(refundNow(start), findsOneWidget);
+    });
+
+    realtimeWidgetTest('a cancel that landed counts no order read before it, '
+        'and a page that cannot be read again says so', (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(startsAt: start, refunds: summary)
+        ..orders = [order(start, 'paid')];
+      await pump(tester, social);
+      await reveal(tester, find.byKey(const Key('cancel-occurrence')));
+      await tester.tap(find.byKey(const Key('cancel-occurrence')));
+      await tester.pumpAndSettle();
+      social
+        ..offline = true
+        ..ordersFail = true;
+      await confirm(tester);
+      expect(find.text(l10n.eventRefundsOwed(1)), findsNothing);
+      expect(failed, findsOneWidget);
+      await settle(tester);
     });
   });
 

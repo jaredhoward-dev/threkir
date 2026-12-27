@@ -32515,8 +32515,68 @@ abstract class AppLocalizations {
   /// Banner after a host cancel where some refunds could not be started
   ///
   /// In en, this message translates to:
-  /// **'Cancelled, but {count, plural, one{1 refund couldn\'t be started. Retry it} other{{count} refunds couldn\'t be started. Retry them}} from the event on the web.'**
+  /// **'Cancelled, but {count, plural, one{1 refund} other{{count} refunds}} couldn\'t be started. Use Refund now on this page to try again.'**
   String eventCancelRefundsIncomplete(int count);
+
+  /// Heading of the organiser-only refunds list on the event page
+  ///
+  /// In en, this message translates to:
+  /// **'Refunds'**
+  String get eventRefundsTitle;
+
+  /// Refunds list: people whose money has not started on its way back
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} registrant hasn\'t} other{{count} registrants haven\'t}} been refunded yet.'**
+  String eventRefundsOwed(int count);
+
+  /// Refunds list: refunds sent and not confirmed yet
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} refund is} other{{count} refunds are}} in progress.'**
+  String eventRefundsInFlight(int count);
+
+  /// Refunds list: refunds the bank sent back
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} refund was} other{{count} refunds were}} sent back by the bank and still need to be returned another way.'**
+  String eventRefundsReturned(int count);
+
+  /// Refunds list: people who paid for a date an edit took off the schedule
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} registrant} other{{count} registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or contact us to refund them.'**
+  String eventRefundsDropped(int count);
+
+  /// Refunds list: refunds that arrived
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} refund is} other{{count} refunds are}} done.'**
+  String eventRefundsDone(int count);
+
+  /// Refunds list, under a date that is still on: owed refunds are retried by the server
+  ///
+  /// In en, this message translates to:
+  /// **'We try again every hour.'**
+  String get eventRefundsAuto;
+
+  /// Button on a cancelled date with refunds still owed
+  ///
+  /// In en, this message translates to:
+  /// **'Refund now'**
+  String get eventRefundsRetry;
+
+  /// The same button while the refunds are being sent
+  ///
+  /// In en, this message translates to:
+  /// **'Refunding…'**
+  String get eventRefundsRetrying;
+
+  /// In place of the refunds list when it could not be read; Retry follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the refunds for this event.'**
+  String get eventRefundsLoadFailed;
 
   /// Banner after a host cancelled an occurrence or event with no refunds involved
   ///

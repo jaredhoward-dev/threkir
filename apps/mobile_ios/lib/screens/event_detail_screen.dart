@@ -54,6 +54,7 @@ import '../widgets/option_dialog.dart';
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/event_park_course_block.dart';
 import '../widgets/event_photos.dart';
+import '../widgets/event_refunds_section.dart';
 import '../widgets/fundraiser_section.dart';
 import '../widgets/finisher_certificate_card.dart';
 import '../widgets/gym_compose_sheet.dart';
@@ -240,6 +241,10 @@ class EventDetailScreen extends StatefulWidget {
   State<EventDetailScreen> createState() => _EventDetailScreenState();
 }
 
+/// How long "Refund now" waits. The platform ends a function's request at 150
+/// seconds, so nothing can answer later; the refunds list is read again then.
+const kRefundAnswerLimit = Duration(seconds: 150);
+
 enum _ContentRead { loading, loaded, missing, failed }
 
 class _EventDetailScreenState extends State<EventDetailScreen> {
@@ -251,6 +256,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   int _paymentSeq = 0;
   int _paymentLandedSeq = 0;
   bool _returnedPaymentFailed = false;
+
+  /// What the organiser's Refunds list is drawn from; null until it is read.
+  List<RefundableOrder>? _refundOrders;
+  bool _refundsFailed = false;
+  int _refundsSeq = 0;
+  Future<void>? _refundsRead;
+
+  /// The date whose refunds are being sent again.
+  DateTime? _refundingFor;
   ClubView? _club;
   List<AttendeeView> _attendees = const [];
   String? _markingAttendance;
@@ -1013,6 +1027,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       unawaited(_loadCourseTimes());
       unawaited(_loadGoingStarted(event));
       unawaited(_loadReturnedPayment());
+      unawaited(_loadRefunds());
       if (!_priceRead) unawaited(_readPrice(event.row.id));
       if (isAthleticEventCategory(event.row.category)) {
         unawaited(_loadCourses(event.row.id));
@@ -1160,7 +1175,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (!mounted || e == null) return;
     final now = DateTime.now();
     final seq = ++_readSeq;
+    _refundsSeq++;
     setState(() {
+      // Orders read before the date changed would be counted by the new state.
+      if (dates.any((d) => _cancelled.contains(d.toUtc()) != off)) {
+        _refundOrders = null;
+      }
       _cancelled = {..._cancelled};
       for (final d in dates) {
         final at = d.toUtc();
@@ -1231,8 +1251,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       });
       return;
     }
+    unawaited(_loadRefunds());
+    _sayLoadFailed(seq, error);
+  }
+
+  void _sayLoadFailed(int seq, _EventLoadError error) {
+    if (!mounted || seq != _readSeq) return;
     if (_outcomeUp?.isActive ?? false) {
-      _heldFailure = () => _loadFailed(seq, error);
+      _heldFailure = () => _sayLoadFailed(seq, error);
       return;
     }
     if (ModalRoute.of(context)?.isCurrent == false) return;
@@ -1746,6 +1772,37 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       _returnedPaymentFailed = failed && uid != null;
     });
     if (failed && !_hasPrice) await _readPrice(e.row.id);
+  }
+
+  /// The refunds of every date of the event, for its organisers. Read whether
+  /// or not it has a price: one removed after people paid is still money owed.
+  Future<void> _loadRefunds() => _refundsRead = _readRefunds();
+
+  Future<void> _readRefunds() async {
+    final e = _event;
+    final seq = ++_refundsSeq;
+    if (e == null || _club?.isEventOrganiser != true) {
+      if (mounted) {
+        setState(() {
+          _refundOrders = null;
+          _refundsFailed = false;
+        });
+      }
+      return;
+    }
+    List<RefundableOrder>? orders;
+    try {
+      orders = await widget.social
+          .fetchRefundOrders(e.row.id)
+          .timeout(kBackendLoadTimeout);
+    } catch (err) {
+      debugPrint('EventDetailScreen refunds read failed: $err');
+    }
+    if (!mounted || seq != _refundsSeq) return;
+    setState(() {
+      if (orders != null) _refundOrders = orders;
+      _refundsFailed = orders == null;
+    });
   }
 
   /// Whether the event has a price, read once as the page opens so it is known
@@ -2497,6 +2554,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             ..._buildWaitlistOffer(theme, e),
             ..._buildCalendarActions(theme, e),
             ..._buildHostCancelActions(theme, e),
+            ..._buildRefunds(e),
             if (athletic && e.parkCourse != null) ...[
               const SizedBox(height: 16),
               EventParkCourseBlock(
@@ -2928,6 +2986,60 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         ],
       ),
     ];
+  }
+
+  /// Web's Refunds section, to the same people. Which dates are off decides
+  /// what is owed, so without them nothing is counted.
+  List<Widget> _buildRefunds(EventView e) {
+    if (_club?.isEventOrganiser != true) return const [];
+    final orders = _refundOrders ?? const <RefundableOrder>[];
+    final datesUnread = !_cancellationsKnown && orders.isNotEmpty;
+    final rows = datesUnread
+        ? const <OccurrenceRefunds>[]
+        : occurrenceRefunds(orders, _cancelled);
+    final failed = datesUnread || _refundsFailed;
+    if (rows.isEmpty && !failed) return const [];
+    return [
+      const SizedBox(height: 16),
+      EventRefundsSection(
+        rows: rows,
+        failed: failed,
+        onReload: datesUnread ? _load : _loadRefunds,
+        refundingFor: _refundingFor,
+        onRefund: _cancelBusy ? null : (at) => _refundAgain(e, at),
+      ),
+    ];
+  }
+
+  Future<void> _refundAgain(EventView e, DateTime at) async {
+    if (_cancelBusy) return;
+    setState(() {
+      _cancelBusy = true;
+      _refundingFor = at;
+    });
+    try {
+      final refunds = await widget.social
+          .retryOccurrenceRefunds(e.row.id, at)
+          .timeout(kRefundAnswerLimit);
+      if (!mounted) return;
+      if (!refunds.complete || refunds.refunded > 0) {
+        _reportCancel(refunds, series: false);
+      }
+      _callOffLanded([at], off: true);
+      await _load();
+      await _refundsRead;
+    } catch (err) {
+      debugPrint('EventDetailScreen refund retry failed: $err');
+      await _cancelFailed(err);
+      await _refundsRead;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _cancelBusy = false;
+          _refundingFor = null;
+        });
+      }
+    }
   }
 
   /// Asks for confirmation and an optional reason. Null when the organiser
