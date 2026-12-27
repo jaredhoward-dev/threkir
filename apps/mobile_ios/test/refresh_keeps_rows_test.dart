@@ -52,17 +52,24 @@ Map<String, dynamic> _row(String id, {DateTime? at, DateTime? changedAt}) => {
 
 class _Refusing extends ApiClient {
   @override
-  Future<GymWorkoutRow> createGymWorkout({
+  Future<FoodLogRow> logFood({
     String? id,
-    String? title,
     required DateTime startedAt,
-    int? durationS,
-    String? notes,
+    required String itemName,
+    String? mealSlot,
+    double? calories,
+    double? proteinG,
+    double? carbsG,
+    double? fatG,
+    double? fiberG,
+    double? sugarG,
+    double? sodiumMg,
+    double? saturatedFatG,
+    double? cholesterolMg,
+    bool isEstimate = false,
     bool isPublic = false,
-    String? externalId,
+    String? productRef,
     DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput> sets = const [],
   }) async =>
       throw StateError('offline');
 }
@@ -139,23 +146,30 @@ void main() {
     });
 
     test('keeps a later edit another open store holds, over an older unsent '
-        'copy of the same workout', () async {
-      final second = await open();
-      final made = await second.createLocal(title: 'Mine', startedAt: _june);
-      final first = await open();
+        'copy of the same entry', () async {
+      Future<LocalFoodStore> openFood() async {
+        final store = LocalFoodStore();
+        await store.init(overrideDirectory: dir);
+        return store;
+      }
+
+      final second = await openFood();
+      final made =
+          await second.createLocal(startedAt: _june, itemName: 'Mine');
+      final first = await openFood();
       // Marks the create as sent in both stores, so the first one's record is
       // no longer what it last wrote.
       await second.syncWithServer(_Refusing());
-      await second.persist(StoredGymWorkout(
-        row: {...made.row, 'title': 'Edited'},
-        sets: const [],
+      await second.persist(StoredFood(
+        row: {...made.row, 'item_name': 'Edited'},
         syncState: SyncState.pendingCreate,
         lastModifiedAt: made.lastModifiedAt.add(const Duration(minutes: 1)),
       ));
 
-      await first.replaceFromServer([_workout('w1')]);
+      await first.replaceFromServer([_row('f1')]);
 
-      expect((await open()).byId(made.id)!.row['title'], 'Edited');
+      final relaunched = await openFood();
+      expect(relaunched.rowsById[made.id]!.row['item_name'], 'Edited');
     });
 
     test('still drops a workout sent by another store and gone from the '
