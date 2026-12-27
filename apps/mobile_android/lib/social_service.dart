@@ -3098,7 +3098,14 @@ class SocialService extends ChangeNotifier {
         .eq(RaceSessionRow.colEventId, eventId)
         .eq(RaceSessionRow.colInstanceStart, instanceStartKey(instance))
         .maybeSingle();
-    return row == null ? null : RaceSessionRow.fromJson(row);
+    if (row != null) return RaceSessionRow.fromJson(row);
+    // No row after a failed [ensureRaceSession] is not "not open yet": ask
+    // again, and let that failure be this read's (decisions § 3452).
+    if (_sessionsOwed.contains(_occurrenceKey(eventId, instance)) &&
+        await _askForRaceSession(eventId, instance)) {
+      return fetchRaceSession(eventId, instance);
+    }
+    return null;
   }
 
   /// Put the race session into the `armed` state. Upsert on the
@@ -3192,17 +3199,39 @@ class SocialService extends ChangeNotifier {
   /// Create the session of a scheduled or self-timed occurrence that is due
   /// within a day (`ensure_race_session`, #1306), so the event screen's first
   /// read finds it. False for a Host GO event, a cancelled or not-yet-due
-  /// occurrence, or a failed call: the screen then shows the race as not yet
-  /// open, which the next read fixes.
+  /// occurrence, or a failed call. A failed call is remembered, and the
+  /// [fetchRaceSession] that finds no row then asks again and throws if that
+  /// fails too, so the race is said to be unread and not "not open yet".
   Future<bool> ensureRaceSession(String eventId, DateTime instance) async {
+    try {
+      return await _askForRaceSession(eventId, instance);
+    } catch (e) {
+      debugPrint('[SocialService.ensureRaceSession] ${safeErrorLabel(e)}');
+      return false;
+    }
+  }
+
+  /// Occurrences whose `ensure_race_session` has not been answered.
+  final _sessionsOwed = <String>{};
+
+  static String _occurrenceKey(String eventId, DateTime instance) =>
+      '$eventId|${instanceStartKey(instance)}';
+
+  Future<bool> _askForRaceSession(String eventId, DateTime instance) async {
+    final key = _occurrenceKey(eventId, instance);
+    _sessionsOwed.add(key);
     try {
       final ok = await _c.rpc('ensure_race_session', params: {
         'p_event_id': eventId,
         'p_instance_start': instanceStartKey(instance),
       });
+      _sessionsOwed.remove(key);
       return ok == true;
-    } catch (e) {
-      debugPrint('[SocialService.ensureRaceSession] ${safeErrorLabel(e)}');
+    } on PostgrestException catch (e) {
+      // Not an occurrence, or a reader who may not ask (signed out): the
+      // server's answer, which asking again would not change.
+      if (e.code != '23514' && e.code != '42501') rethrow;
+      _sessionsOwed.remove(key);
       return false;
     }
   }
