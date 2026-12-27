@@ -7445,6 +7445,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nenhum resultado ainda. Envie o seu tempo após o evento e os outros verão aqui.';
 
   @override
+  String get eventResultsLoadFailed =>
+      'Não foi possível carregar os resultados.';
+
+  @override
+  String get eventResultsCheckEnded =>
+      'Esta página deixou de procurar novos resultados. A lista pode estar desatualizada.';
+
+  @override
   String get eventResultRunner => 'Corredor';
 
   @override
@@ -36758,6 +36766,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get eventNoResults =>
       'Nenhum resultado ainda. Envie seu tempo após o evento e os outros verão aqui.';
+
+  @override
+  String get eventResultsLoadFailed =>
+      'Não foi possível carregar os resultados.';
+
+  @override
+  String get eventResultsCheckEnded =>
+      'Esta página parou de buscar novos resultados. A lista pode estar desatualizada.';
 
   @override
   String get eventResultRunner => 'Corredor';

@@ -1916,6 +1916,8 @@
   "eventSubmitMyTime": "Meine Zeit einreichen",
   "eventSubmitting": "Wird gesendet …",
   "eventNoResults": "Noch keine Ergebnisse. Reiche deine Zeit nach dem Event ein und andere sehen sie hier.",
+  "eventResultsLoadFailed": "Die Ergebnisse konnten nicht geladen werden.",
+  "eventResultsCheckEnded": "Diese Seite sucht nicht mehr nach neuen Ergebnissen. Die Liste ist möglicherweise veraltet.",
   "eventResultRunner": "Läufer",
   "eventResultYou": "(du)",
   "eventSubmitTimeTitle": "Deine Zeit einreichen",

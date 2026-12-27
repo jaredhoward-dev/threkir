@@ -405,7 +405,9 @@ class _EventSocial extends SocialService {
   Future<List<EventResultView>> fetchEventResults(
     String eventId,
     DateTime instance,
-  ) async => results;
+  ) async =>
+      resultsFail ? throw const SocketException('offline') : results;
+  bool resultsFail = false;
   List<EventResultView> results = const [];
   @override
   Future<RaceSessionRow?> fetchRaceSession(
@@ -924,6 +926,80 @@ void main() {
       expect(find.byType(AppBar), findsOneWidget);
       expect(find.byType(BackButton), findsNothing,
           reason: 'a pumped root route has nothing to go back to');
+    });
+  });
+
+  group('EventDetailScreen — a finished race without realtime', () {
+    Future<_EventSocial> pumpWith(WidgetTester tester, String? status) async {
+      final social = _EventSocial(club: _club('member'), raceStatus: status);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: EventDetailScreen(
+            social: social,
+            clubSlug: 'fake-slug',
+            eventId: 'fake-event-id',
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      return social;
+    }
+
+    List<EventResultView> lateResult() => [
+          EventResultView(
+            id: 'r-late',
+            userId: 'u-late',
+            displayName: 'Late Finisher',
+            runId: null,
+            durationS: 1500,
+            distanceM: 5000,
+            rank: 1,
+            finisherStatus: 'finished',
+            organiserApproved: true,
+            ageGradePct: null,
+            note: null,
+            createdAt: DateTime.utc(2026, 6, 20, 9),
+          ),
+        ];
+
+    _tallTest('a result filed after the finish appears by itself',
+        (tester) async {
+      final social = await pumpWith(tester, 'finished');
+      social.results = lateResult();
+      await tester.pump(const Duration(seconds: 151));
+      await tester.pump();
+      expect(find.text('Late Finisher', skipOffstage: false), findsOneWidget);
+    });
+
+    _tallTest('results that cannot be read again stay, and it says so',
+        (tester) async {
+      final social = await pumpWith(tester, 'finished');
+      social
+        ..results = lateResult()
+        ..resultsFail = true;
+      await tester.pump(const Duration(seconds: 151));
+      await tester.pump();
+      final stale = find.byKey(const Key('event-results-stale'));
+      expect(stale, findsOneWidget);
+
+      social.resultsFail = false;
+      await tester.ensureVisible(stale);
+      await tester.tap(
+          find.descendant(of: stale, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(stale, findsNothing);
+      expect(find.text('Late Finisher', skipOffstage: false), findsOneWidget);
+    });
+
+    _tallTest('an event with no race is not polled', (tester) async {
+      final social = await pumpWith(tester, null);
+      social.resultsFail = true;
+      await tester.pump(const Duration(minutes: 10));
+      expect(find.byKey(const Key('event-results-stale')), findsNothing);
     });
   });
 

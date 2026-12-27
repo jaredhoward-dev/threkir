@@ -6837,6 +6837,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventNoResults => 'まだ結果がありません。イベント後にタイムを送信すると、ここに表示されます。';
 
   @override
+  String get eventResultsLoadFailed => '結果を読み込めませんでした。';
+
+  @override
+  String get eventResultsCheckEnded =>
+      'このページは新しい結果の確認を終了しました。一覧は最新ではない可能性があります。';
+
+  @override
   String get eventResultRunner => 'ランナー';
 
   @override

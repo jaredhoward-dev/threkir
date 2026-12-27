@@ -7447,6 +7447,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Noch keine Ergebnisse. Reiche deine Zeit nach dem Event ein und andere sehen sie hier.';
 
   @override
+  String get eventResultsLoadFailed =>
+      'Die Ergebnisse konnten nicht geladen werden.';
+
+  @override
+  String get eventResultsCheckEnded =>
+      'Diese Seite sucht nicht mehr nach neuen Ergebnissen. Die Liste ist möglicherweise veraltet.';
+
+  @override
   String get eventResultRunner => 'Läufer';
 
   @override

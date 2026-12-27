@@ -1916,6 +1916,8 @@
   "eventSubmitMyTime": "Soumettre mon temps",
   "eventSubmitting": "Envoi…",
   "eventNoResults": "Aucun résultat pour le moment. Soumettez votre temps après l'événement et les autres le verront ici.",
+  "eventResultsLoadFailed": "Impossible de charger les résultats.",
+  "eventResultsCheckEnded": "Cette page ne recherche plus de nouveaux résultats. La liste est peut-être obsolète.",
   "eventResultRunner": "Coureur",
   "eventResultYou": "(vous)",
   "eventSubmitTimeTitle": "Soumettez votre temps",

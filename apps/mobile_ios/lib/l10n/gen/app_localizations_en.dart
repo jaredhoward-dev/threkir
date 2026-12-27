@@ -7360,6 +7360,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'No results yet. Submit your time after the event and others will see it here.';
 
   @override
+  String get eventResultsLoadFailed => 'Couldn\'t load the results.';
+
+  @override
+  String get eventResultsCheckEnded =>
+      'This page has stopped checking for new results. The list may be out of date.';
+
+  @override
   String get eventResultRunner => 'Runner';
 
   @override

@@ -40,6 +40,7 @@ import '../recurrence.dart';
 import '../session_step_label.dart';
 import '../session_step_rounds.dart';
 import '../session_steps.dart';
+import '../race_results_poll.dart';
 import '../race_start_modes.dart';
 import '../social_service.dart';
 import '../backend_timeout.dart';
@@ -352,6 +353,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// Rebuilds a scheduled or self-timed race's panel as the server clock
   /// passes its instants, so GO and the window's close show without a poll.
   Timer? _raceClock;
+
+  /// Reads the results behind realtime, which does not carry them here, while
+  /// the race runs and for a time after it finishes (decisions § 3459).
+  late final RaceResultsPoll _resultsPoll = RaceResultsPoll(
+    ask: _askResults,
+    onNote: () {
+      if (mounted) setState(() {});
+    },
+  );
 
   /// The server clock minus this device's, sampled when the screen loads a
   /// scheduled or self-timed race (#1306 m3).
@@ -978,6 +988,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           _dateDropped = false;
           _attendees = read.attendees;
           _results = read.results;
+          _resultsPoll.readElsewhere();
           raceKept = _drawRace(read.race, read.raceLater, read.at, read.raceSeq);
           _shownInstance = read.at;
         }
@@ -1520,6 +1531,39 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
   }
 
+  /// The results of the date on screen, and the race row, which realtime may
+  /// have missed. A race that cannot be read stays as it was. False when the
+  /// results were not read.
+  Future<bool> _askResults() async {
+    final e = _event;
+    final at = _shownInstance;
+    if (!mounted || e == null || at == null) return true;
+    final landed = _landedSeq;
+    final raceSeq = ++_raceSeq;
+    try {
+      final raceLater = _readRaceSession(e.row.id, at);
+      final results = await widget.social
+          .fetchEventResults(e.row.id, at)
+          .timeout(kBackendLoadTimeout);
+      final race = await raceLater;
+      if (!mounted || _shownInstance != at) return true;
+      setState(() {
+        // A load that landed while this was out may have read them later.
+        if (_landedSeq == landed) _results = results;
+        if (!race.failed) _takeRaceSession(race, at, raceSeq);
+      });
+      return true;
+    } catch (err) {
+      debugPrint('EventDetailScreen results poll failed: ${safeErrorLabel(err)}');
+      return false;
+    }
+  }
+
+  void _checkResultsAgain() {
+    setState(_resultsPoll.restart);
+    unawaited(_load());
+  }
+
   void _onRealtimeChange() {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 250), () {
@@ -1556,6 +1600,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   @override
   void dispose() {
     _raceClock?.cancel();
+    _resultsPoll.dispose();
     _debounce?.cancel();
     _outcomeUp?.cancel();
     final channel = _channel;
@@ -2186,6 +2231,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget build(BuildContext context) {
     // An idempotent start or stop of the panel's clock tick; no rebuild.
     _syncRaceClock();
+    final raceStatus = _raceStatus;
+    _resultsPoll.follow(
+      _dateRead && (raceStatus == 'running' || raceStatus == 'finished')
+          ? _shownInstance!.toIso8601String()
+          : null,
+      finished: raceStatus == 'finished',
+    );
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     if (_loading) {
@@ -2562,6 +2614,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 _attendeeRow(theme, l10n, a, canMarkAttendance),
             if (athletic) ...[
               const SizedBox(height: 24),
+              if (_resultsPoll.note case final note?)
+                AppErrorState.inline(
+                  key: const Key('event-results-stale'),
+                  message: note == RaceResultsNote.failed
+                      ? l10n.eventResultsLoadFailed
+                      : l10n.eventResultsCheckEnded,
+                  onRetry: _checkResultsAgain,
+                ),
               EventResultsSection(
                 results: _results,
                 myUserId: widget.social.currentUserId,

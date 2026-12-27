@@ -11173,6 +11173,18 @@ abstract class AppLocalizations {
   /// **'No results yet. Submit your time after the event and others will see it here.'**
   String get eventNoResults;
 
+  /// Event page: the results of a race could not be read again, so the list may be old; a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the results.'**
+  String get eventResultsLoadFailed;
+
+  /// Event page, two hours after a race finished: the page no longer looks for new results; a Retry button follows
+  ///
+  /// In en, this message translates to:
+  /// **'This page has stopped checking for new results. The list may be out of date.'**
+  String get eventResultsCheckEnded;
+
   /// Fallback name in a result row
   ///
   /// In en, this message translates to:
