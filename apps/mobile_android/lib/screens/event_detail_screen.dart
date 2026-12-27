@@ -1518,27 +1518,28 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     setState(() => _raceBusy = true);
     try {
       final social = widget.social;
-      final row = switch (action) {
-        _RaceAction.arm => await social.armRace(
+      final row = await (switch (action) {
+        _RaceAction.arm => social.armRace(
             eventId: e.row.id,
             instance: inst,
             isAutoApprove: _autoApproveOnArm,
           ),
-        _RaceAction.go => await social.startRace(
+        _RaceAction.go => social.startRace(
             eventId: e.row.id,
             instance: inst,
           ),
-        _RaceAction.end => await social.endRace(
+        _RaceAction.end => social.endRace(
             eventId: e.row.id,
             instance: inst,
             status: 'finished',
           ),
-        _RaceAction.cancel => await social.endRace(
+        _RaceAction.cancel => social.endRace(
             eventId: e.row.id,
             instance: inst,
             status: 'cancelled',
           ),
-      };
+      })
+          .timeout(kBackendLoadTimeout);
       if (mounted) {
         _takeRaceWrite(row, inst);
         unawaited(_loadFrozenCourses());
@@ -3025,7 +3026,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (inst != _shownInstance) return;
     setState(() => _raceBusy = true);
     try {
-      final row = await write();
+      final row = await write().timeout(kBackendLoadTimeout);
       _takeRaceWrite(row, inst);
     } catch (err) {
       debugPrint('event race control failed: ${safeErrorLabel(err)}');

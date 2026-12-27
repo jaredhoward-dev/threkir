@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart' show TextLane;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
+import '../lib/backend_timeout.dart' show kBackendLoadTimeout;
 import '../lib/course_gates.dart' show CourseGate, GateSource;
 import '../lib/event_category.dart';
 import '../lib/event_gym_template.dart';
@@ -3357,6 +3358,21 @@ void main() {
       expect(find.text(l10n.eventLoadError), findsNothing);
       await endRace(tester);
       expect(social.ended, hasLength(1));
+      expect(find.text(l10n.eventRaceFinished), findsOneWidget);
+    });
+
+    _tallTest('an End nobody answers can be pressed again', (tester) async {
+      final social = _EventSocial(club: _club('owner'), raceStatus: 'running')
+        ..holdEnd = Completer<void>();
+      await pumpEvent(tester, social);
+      await endRace(tester);
+      expect(social.ended, hasLength(1));
+      await tester.pump(kBackendLoadTimeout);
+      await tester.pump(const Duration(milliseconds: 300));
+      await clearBanner(tester);
+      social.holdEnd = null;
+      await endRace(tester);
+      expect(social.ended, hasLength(2));
       expect(find.text(l10n.eventRaceFinished), findsOneWidget);
     });
 
