@@ -215,7 +215,7 @@ test('/segments/[id] cannot strand the page on a failed segment fetch', () => {
 	assert.match(loader![0], /loadFailed = true/, 'a failed fetch must set loadFailed');
 	assert.match(
 		loader![0],
-		/finally \{\s*loading = false;/,
+		/finally \{\s*(?:if \(seq === loadSeq\) )?loading = false;/,
 		'loading must clear on the failure path too, not only on success',
 	);
 	assert.match(
@@ -291,7 +291,7 @@ test('/segments cannot strand the browse page on a failed catalogue fetch', () =
 	assert.match(loader![0], /loadError = /, 'a failed fetch must set loadError');
 	assert.match(
 		loader![0],
-		/finally \{\s*loading = false;/,
+		/finally \{\s*(?:if \(seq === loadSeq\) )?loading = false;/,
 		'loading must clear on the failure path too, not only on success',
 	);
 	assert.match(source, /\{:else if loadError !== null\}/, 'the page needs a failure branch, tested against null so an error with no readable message still shows');

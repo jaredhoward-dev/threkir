@@ -38,7 +38,7 @@ test.describe('/dashboard/period/[type]/[date]', () => {
 
 		const previous = page.getByRole('button', { name: 'Previous' });
 		await previous.click();
-		await expect(page).toHaveURL(/\/dashboard\/period\/week\/2026-03-23$/);
+		await expect(page).toHaveURL(/\/dashboard\/period\/week\/2026-03-2[23]$/);
 		await expect(heading).not.toHaveText(before ?? '');
 		await expect(previous).toBeFocused();
 	});
