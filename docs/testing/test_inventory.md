@@ -117,7 +117,7 @@ Round-trips the canonical `metadata.laps` shape through `lapsToCanonicalJson` an
 
 Static source-level guards on the recorder package itself: no banned imports, no `print` in production, the public-API surface stays minimal, etc. Same shape as `apps/mobile_android/test/architecture_guards_test.dart` — read the `reason:` strings before rubber-stamping a fix; failures usually mean a recent change reversed an optimisation we deliberately codified.
 
-### `packages/run_recorder/test/workout_runner_test.dart` — 62 tests
+### `packages/run_recorder/test/workout_runner_test.dart` — 63 tests
 
 The structured-workout step engine — step expansion (warmup → reps → recovery → cooldown), auto-advance, halfway / last-50 m progress signals, skip / abandon, and pace-adherence "wayBehind" classification. Five cases pin the warm-up gate (decisions § 2361): a standing start 15 s into a 5 mi block is not graded, each of the 50 m and 20 s floors holds alone, both met grade and fire the drift cue, and the floors restart with each step. Seven pin the step's live pace (decisions § 2364): it follows the runner past a slow start instead of averaging it in, never reaches into the previous step, restarts on a rewind and on a carried overshoot, takes a same-moment snapshot as an update, ignores timer ticks that carry no new distance, and keeps a pace for a mover past 10 m/s. Three cases pin the walk-run contract (decisions § 2074): every step of a walk-run session expands unpaced in both repeat shapes and the graduation week, an interval session stays paced, and an unpaced step reads on pace and emits no drift cue. One more pins where the halfway cue plays (paced reps only), and the duration-step countdown asserts `lastTenSeconds`, never `lastFiftyMetres`. `ownsPaceCues` is pinned true from arming until complete or abandon, the window in which the run screen's general pace alert stands down (decisions § 2076). See [workout_execution.md](../features/workout_execution.md) for the runner state machine + UI contract.
 
@@ -139,7 +139,7 @@ The reader the apps hand `RunRecorder(batteryReader:)`, over a mocked `battery_p
 
 `private.battery_drain_summary` (migration `20280217113100`): withheld from `anon` and `authenticated` and granted to `service_role`, a signed-in runner refused with 42501; six recordings grouped into full / mixed / sparse by `location_provider` with the three percentiles and the median foreground share (exactly half sparse counts as sparse, exactly 30 minutes counts); a charged recording, a 1799 s span, one before the window, a non-object value, a string span, a missing `charged` and a run with no key all left out; nothing returned for a later date.
 
-### `apps/web/src/lib/social/session_pacing.test.ts` — 29 tests · `apps/mobile_android/test/session_pacing_test.dart` — 29 tests
+### `apps/web/src/lib/social/session_pacing.test.ts` — 30 tests · `apps/mobile_android/test/session_pacing_test.dart` — 30 tests
 
 The `session_pacing` parity pair, the follow-along runner's clock-free state machine (issue #1653, [decisions § 3037](../architecture/decisions.md)); both files carry the same cases. The first timed step waits for Start when the plan sets `wait_between_steps`, and leads in when it does not; Start runs the 3 s lead-in, then the step clock; a phase ends at its exact boundary, not at the late tick that noticed it; a timed step that runs out waits on the next one; the right side of a per-side item gets the "Switch sides" pause instead of a wait (none at 0 s); rest and reps steps run at once and a reps step has no deadline; a second tap inside the guard window is ignored, but Done never is; pause freezes the clock and resume picks it up, and a waiting or reps step cannot be paused; Skip records skipped and Done records completed with the seconds actually run; Back restarts the step past the threshold, goes to the previous one (clearing its outcome) before it, and restarts the first; Restart returns to the lead-in; an empty plan is done at once; the issue's three movements (leg swings as two per-side items, a curl-up with repeats and rests, a bird dog with repeats and sides) need exactly one Start per item with the wait on (decisions § 3246).
 
@@ -249,7 +249,7 @@ End-to-end workflows that pin the "Fully offline mode — record without an acco
 
 **SyncService gate clauses (2 tests):** no api configured → no drain attempt; signed-out api → no drain attempt.
 
-### `apps/mobile_android/test/backup_format_compat_test.dart` — 13 tests
+### `apps/mobile_android/test/backup_format_compat_test.dart` — 14 tests
 
 Cross-language wire-format compatibility test. The Go service at `apps/job_worker/internal/dataexport/server.go` produces `run-app-backup` v1 archives via `BuildBackupZip`; the mobile `BackupService.restore` reads them. These two implementations live in different languages and can drift on JSON shape, ZIP entry encoding, or manifest fields. This file hand-crafts an archive that mirrors what the Go writer produces — `json.MarshalIndent` 2-space encoding, `zip.Store` for raw gzipped tracks, manifest emitted last — and runs the Dart reader against it.
 
@@ -335,7 +335,7 @@ Mirror suite for the `cloud_export_helpers` ↔ `export_job.dart` parity pair: t
 
 Widget coverage of the queued Art 20 export on Download my data (moved off the Account screen, decisions § 3083), driving a scripted export service through the injected `exportClient` seam. The case they exist for is the ordinary one on a phone: the runner asks and the screen goes dark. **Resume** — an export that finished while the app was closed is simply waiting on mount, found through a status read with no POST and nothing persisted on the device. **Silence** — a subject who never asked is shown nothing about an export, and a resume read that fails is silent rather than claiming a failure. **Enqueue** — the tile POSTs to `/v1/export/jobs`, renders the building notice, and downloads nothing (the archive does not exist yet). **No silent demotion** — a refused enqueue surfaces its retry window and does NOT produce the on-device archive in its place. **Fail-closed rendering** — a `ready` job with no URL renders as a failure, a `stalled` one says so rather than claiming to still be building, and a truncated one discloses both counts. **Fresh signing** — tapping Download re-reads the status endpoint rather than reusing the URL the card was drawn with, which is signed for ten minutes from the read that produced it. Plus a copy assertion that the on-device notice names what that archive does not carry. **Download my data** — a ready Everything says its size, the day it goes and what is inside, opens the Strava steps and shares; a list of runs is made on the phone and spends no export; a failure offers Try again.
 
-### `apps/mobile_android/test/backup_test.dart` — 106 tests
+### `apps/mobile_android/test/backup_test.dart` — 104 tests
 
 Round-trip + invariant coverage for `BackupService.createBackup` + `restore`. Manifest / offline-restore / progress / api:null tests; **writeBackupZipStreaming** tests added with the streaming + parallel writer refactor in May 2026 (see `decisions.md § 66`); and a 3-test **BackupOutcome** group covering what a finished archive may claim about itself. The former **tryServerBackup** orchestration group is gone with the helper ([decisions § 724](../architecture/decisions.md)): this class no longer reaches for the server rail at all, so there is no server-first / local-fallback dance left to test — the queued rail lives on the surface and is covered by `settings_account_export_test.dart`.
 
@@ -425,7 +425,7 @@ Idle GPS preview handoff (decisions § 2520), one more: the idle page's preview 
 
 The map control stack (decisions § 2956), two more: the stack is off during the countdown, whose tap-anywhere would discard the start, and back once the run records; with the race-undo card over the stats panel the zoom pair and Re-centre lie above the card and a tap at their centre lands on them.
 
-### `apps/mobile_android/test/run_screen_idle_setup_test.dart` — 35 tests
+### `apps/mobile_android/test/run_screen_idle_setup_test.dart` — 43 tests
 
 The Run start screen's setup state (issue #1226), driven through the real recorder under a `RunStopDock` with a capturing run store. **A loaded plan workout (2):** a second run recorded after a workout run carries no `plan_workout_id`, `workout_step_results` or `workout_adherence`, and a cancelled countdown keeps the workout loaded so the run after it is still linked. **The followed route (4):** backing out of the picker (system back) keeps the route and its FOLLOWING card; "No route" clears it; the card's x clears it with no confirm on a 48 dp target; a tap on the card opens the picker. **The loaded-workout card (3):** "Workout loaded: Intervals" shows for an `initialWorkout`; its x (48 dp, no confirm) unloads it and the next saved run has no workout keys; loading today's workout replaces the today card and unloading brings it back. **The setup row (3):** every item is an `IdleSetupChip` with no `TextButton` / `OutlinedButton` left in the row, and a set item's fill differs from an unset one's; an armed guided run and a race strategy each look set and their 48 dp x clears them. **A live link shared before the run (1):** with a signed-in fake `ApiClient`, Share live link turns the chip into "Live link shared", a tap opens the re-share / stop sheet, and Stop sharing concludes the broadcast and restores the chip. **The card stack (1):** a followed route no longer hides today's workout card. **Leaving the screen (1):** disposing the Run screen inside a frame resets the shell's run signals once the frame ends, with no "widget tree was locked" assertion (decisions § 3088).
 
@@ -778,7 +778,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,200 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,204 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1022,7 +1022,7 @@ TypeScript unit tests for the pure privacy-zone clipper (`lib/privacy.ts`, decis
 
 The pure-JS clipper drives owner-side previews; non-owner viewers go through the `clip_track_for_user` SECURITY DEFINER RPC so zones never leave the database.
 
-### `apps/web/src/lib/backup/backup.test.ts` — 13 tests
+### `apps/web/src/lib/backup/backup.test.ts` — 14 tests
 
 TypeScript unit tests for the streaming + parallel-download backup writer (`lib/backup_writer.ts`). Run with `npx tsx --test src/lib/backup.test.ts` from `apps/web`. Exercises the pure writer seam without supabase-js: round-trip through JSZip to confirm manifest + runs + routes + profile + tracks all land; bounded-concurrency contract observed via a counter-tracking fetcher (peak in-flight ≤ `concurrency`, observable parallelism); single-track failure doesn't sink the rest (manifest counts reflect what landed); empty `runsWithTracks` produces a valid manifest-only archive; `concurrency < 1` rejected; progress events ordered (`tracks` → `writing` → `done`); profile `id` field stripped to keep the archive re-homeable.
 
@@ -1269,7 +1269,7 @@ No park course, segment, share-course or Run-any-time string calls a time a reco
 
 What `/settings/account` may say about a backup that came up short ([decisions § 845](../architecture/decisions.md)). `buildBackupZip` merges the writer's own shortfall (a track blob that would not download) with the caller's (a row read that died half-way, § 675/§ 676) into one `incomplete` list, and the page read only the blob counts off it — so an archive short of two thousand runs whose tracks all downloaded rendered "missing 0 of 0 GPS tracks". Covers: a whole archive discloses nothing; a tracks-only shortfall states the count and names no section; a short `runs` or `routes` read is disclosed with the section named and NO track sentence; both kinds together; dedupe + sort; `tracks` named with no count to state falls back to being listed rather than disclosed as silence; a table-driven case that every shortfall earns at least one sentence; nonsense counts clamp; and a source guard that the page routes through the grader and both message keys stay reachable.
 
-### `apps/web/src/lib/backup/backup.test.ts` — 13 tests
+### `apps/web/src/lib/backup/backup.test.ts` — 14 tests
 
 The streaming + parallel-download writer and its walked row reads (was 14, then 15; 12 since [decisions § 1936](../architecture/decisions.md) moved the five `readAllRows` paging cases to `walkKeyset` in `core/keyset_page.test.ts` and added two source guards: both reads are `walkKeyset` walks over a total order sorted by the cursor's own key spec with no `.range()`, and a short walk names its section). The added case is a source guard on `createBackup`, which needs supabase-js and cannot be executed here: every `supabase` read behind the archive must bind its `error`, and the graded errors must reach `incompleteSections`. § 675/§ 676 paged and flagged the runs + routes reads and left the `get_my_profile` RPC and the `user_settings` read discarding theirs, so a failed read shipped a null profile and an empty prefs bag under a manifest still claiming `complete: true`.
 
@@ -1401,7 +1401,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1345 tests across 143 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1346 tests across 144 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1708,7 +1708,7 @@ Pins migration `20271111000001` (decisions § 2353, issue #1300 BUG-015). An org
 
 Pins migration `20271112000001` (decisions § 2356, issue #1300 BUG-005). `private.is_event_visible_to` agrees with the events SELECT policy, evaluated as each of five viewers (owner, active member, pending, stranger, private-club member) over public / private / shadow-hidden clubs and public / members-only events, the matrix holds both outcomes, and a shadow-hidden club's public event is seen by its owner and members only. Rejecting a pending request leaves its RSVPs. The owner removing an active member from their own session drops the member's upcoming members-only RSVP and waitlist entry and promotes the next waitlister into the capped seat, while a past occurrence's RSVP and a public event in a public club stay. A member holding a paid seat keeps it and the order is untouched, and a member with a checkout still in flight keeps their waitlist row. A member leaving a private club on their own loses the RSVP to its public event; a status change out of `active` is an exit too, and a role change is not. Neither function is executable by clients, and a club delete cascading through its members still succeeds. Removing the two triggers fails five of the assertions.
 
-### `apps/backend/supabase/functions/**/*.test.ts` — 2531 deno tests across 189 files
+### `apps/backend/supabase/functions/**/*.test.ts` — 2532 deno tests across 189 files
 
 Run the pure-helper slices with `cd apps/backend && deno test --no-check supabase/functions/_shared/*.test.ts` plus the per-function `lib.test.ts` / `wiring.test.ts` / `handler.test.ts` files (`auth-email`, `delete-account`, `donations-checkout`, `events-cancel`, `events-checkout`, `events-connect-onboard`, `events-refund-sweep`, `export-data`, `race-results-import`, `refresh-tokens`, `revenuecat-webhook`, `strava-clubs`, `strava-import`, `strava-webhook`, `stripe-events-webhook`); the network-touching ones (e.g. `_shared/handler_envelope.test.ts`) need `SUPABASE_TEST_URL=http://127.0.0.1:24321 supabase functions serve --env-file .env.local` and the `--allow-net --allow-env` flags. The `edge-functions` CI job runs all of them on every PR.
 
@@ -1764,7 +1764,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 3,261 declared tests across 784 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 3,276 declared tests across 784 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3773,7 +3773,7 @@ Pins migration `20280423100200` (decisions § 3212): with the switch missing or 
 
 Pins migrations `20280501090000` to `20280501100400` (decisions § 3224). A run with a row in every kept table goes in the trash and comes back with every row, record, plan tick, badge, challenge total, route count and shoe identical, and with no notice, email or rescore. Every column that points at a run and every insert or delete trigger on `runs` is read from the catalogue and must be named. Also both switches, the refusals, the conflict, a plan tick changed or taken meanwhile, ends that have gone, a deleted commenter, the skipped re-import, the closed files, their erasure after a purge or delete for good, and consent withdrawn or given meanwhile. The worker's list of trashed runs is capped, and its pages hold each of 1,203 runs once.
 
-### `apps/mobile_android/test/gym_older_history_test.dart` — 27 tests
+### `apps/mobile_android/test/gym_older_history_test.dart` — 31 tests
 
 The sets behind the newest hundred workouts (decisions § 3230): no read when the store holds everything, one read without the overlap when it may not, dropped at sign-out, when the workout is deleted (here, elsewhere, through another store, or during the read) and on a pull to refresh; records and an exercise's figures wait for that read and are hidden with a Retry when it fails; and an older session is fetched before it opens, or says why not.
 
@@ -3801,7 +3801,7 @@ The counts a published recap carries: this runner's, in the UTC year, and an err
 
 `trash_deletes_test.dart` (each store's queued delete against the switch, failures, for good, two phones, a restore elsewhere, and that only `sendDelete` deletes), `delete_item_dialog_test.dart` (the dialog in each state, 320 dp at 2x in every language), `delete_dialog_guard_test.dart` (no plain delete dialog) and `packages/api_client/test/move_to_trash_test.dart`. `undo_bar_test.dart` and `nutrition_screen_test.dart` cover the second button on the food bar.
 
-### `apps/web/src/lib/core/capped_reads.test.ts` — 17 tests
+### `apps/web/src/lib/core/capped_reads.test.ts` — 18 tests
 
 The dashboard's runs, the gym set history, the food log and the recap, run against a PostgREST stand-in that caps every response at 1,000 rows (decisions § 3220): whole past the cap, one request below it, an error when a page fails. `packages/api_client/test/capped_reads_test.dart` does the same for the phone's gym sessions, food diary and activities, and `apps/mobile_android/test/training_service_run_walk_test.dart` for the plan wizard's and plan recap's runs. An exercise history of 2,500 sets keeps a record at the 2,400th, a failed page is an error, and an unread recap count is null (decisions § 3230). `fetchRunsWithTrack`, the personal heat's read, is one request for `track_url` alone, picks the same tracks in the same order as the old whole-history walk, throws on a failed read and refuses a limit past 1,000 (decisions § 3298).
 
@@ -3821,7 +3821,7 @@ Decisions § 3238 to § 3243. The Dart files are mirrored byte for byte under `a
 
 Three added (5 to 8) for member names written with backslashes ([decisions § 3238](../architecture/decisions.md)): they are listed with slashes and a folder written that way is no member; a backslash-named member is found by either spelling, in every read form; two members whose names differ only by separator are one path and the first is read.
 
-### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 38 tests
+### `apps/web/src/lib/integrations/strava_archive_import.test.ts` — 42 tests
 
 Three added (25 to 28): an archive whose member names use backslashes imports what the same archive with slashes does; a gzip track cut short is a run without a map, wherever the cut falls; a row with no Activity ID fails alone. Three more for decisions § 3327: a FIT with no session keeps its points (two positions are enough), one with no positions keeps its heart rate and is listed as an unreadable map, and a run imported before without a map gets its track from such a file on a second import.
 
