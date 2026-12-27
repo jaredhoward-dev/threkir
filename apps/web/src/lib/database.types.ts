@@ -10408,6 +10408,7 @@ export type Database = {
         Args: { p_before?: string; p_limit?: number }
         Returns: {
           deleted_at: string
+          distance_m: number
           expires_at: string
           gone_on_strava: boolean
           item_date: string
