@@ -105,7 +105,10 @@
 	// button toggles between Block and Unblock; a confirm dialog
 	// gates the destructive direction (block drains follows on both
 	// sides, so it's not a no-cost click).
-	let viewerHasBlocked = $state(false);
+	// Null until it has been read. Block stays on offer then, because a second
+	// block changes nothing, but the button claims no state.
+	let viewerHasBlocked = $state<boolean | null>(null);
+	let blockCheckFailed = $state(false);
 	let blockBusy = $state(false);
 	let showBlockConfirm = $state(false);
 
@@ -176,7 +179,7 @@
 	// The header summary is the only fetch that gates the page — nothing renders
 	// without it. The block-state check rides along here (the header's Block /
 	// Unblock button needs it) but must never gate the page, so its failure is
-	// swallowed to a default of not-blocked.
+	// told on a line of its own.
 	async function loadSummary() {
 		loading = true;
 		loadError = null;
@@ -185,11 +188,7 @@
 			profile = p.profile;
 			loadError = p.error ? errorCopy(p.error, m, 'u/[id]: loadError') : null;
 			if (auth.loggedIn && auth.user?.id !== userId) {
-				try {
-					viewerHasBlocked = await isBlockedByViewer(userId);
-				} catch (e) {
-					console.warn('profile block check failed', e);
-				}
+				await loadBlockState();
 			}
 		} catch (e) {
 			// A rejected fetch would otherwise leave the profile stuck on its
@@ -197,6 +196,24 @@
 			loadError = errorCopy(e, m, 'u/[id]: loadError');
 		} finally {
 			loading = false;
+		}
+	}
+
+	// Bumped by a completed block or unblock, so a read that started before it
+	// cannot undo what the viewer just did.
+	let blockVersion = 0;
+
+	async function loadBlockState() {
+		const forUser = userId;
+		const versionAtStart = blockVersion;
+		try {
+			const blocked = await isBlockedByViewer(forUser);
+			if (forUser !== userId || versionAtStart !== blockVersion) return;
+			viewerHasBlocked = blocked;
+			blockCheckFailed = false;
+		} catch (e) {
+			console.warn('profile block check failed', e);
+			if (forUser === userId) blockCheckFailed = viewerHasBlocked === null;
 		}
 	}
 
@@ -406,7 +423,9 @@
 		blockBusy = true;
 		try {
 			await blockUser(profile.id);
+			blockVersion++;
 			viewerHasBlocked = true;
+			blockCheckFailed = false;
 			// Block subsumes unfollow on both sides — the RPC also
 			// drains existing follow rows, so the local follow state
 			// must reflect that or the Follow button would lie until
@@ -429,6 +448,7 @@
 		blockBusy = true;
 		try {
 			await unblockUser(profile.id);
+			blockVersion++;
 			viewerHasBlocked = false;
 			showToast(m('profile.unblockedToast', { name: profile.display_name ?? m('profile.thisRunner') }), 'success');
 		} catch (e) {
@@ -708,7 +728,7 @@
 					</button>
 					<button
 						class="btn btn-outline btn-icon-only btn-block"
-						class:active={viewerHasBlocked}
+						class:active={viewerHasBlocked === true}
 						type="button"
 						aria-disabled={blockBusy}
 						onclick={() => {
@@ -718,7 +738,8 @@
 						}}
 						aria-label={viewerHasBlocked ? m('profile.unblockProfile') : m('profile.blockProfile')}
 						title={viewerHasBlocked ? m('profile.unblockProfile') : m('profile.blockProfile')}
-						aria-pressed={viewerHasBlocked}
+						aria-pressed={viewerHasBlocked ?? undefined}
+						data-testid="profile-block-toggle"
 					>
 						<span class="material-symbols" aria-hidden="true">block</span>
 					</button>
@@ -735,6 +756,19 @@
 				{/if}
 			</div>
 		</header>
+
+		{#if blockCheckFailed}
+			<p class="block-unknown" role="status" data-testid="profile-block-unknown">
+				{m('profile.blockCheckFailed')}
+				<button
+					type="button"
+					class="btn btn-outline btn-sm"
+					onclick={handsFocus(loadBlockState, ['[data-testid="profile-block-unknown"] button', '[data-testid="profile-block-toggle"]'])}
+				>
+					{m('profile.retry')}
+				</button>
+			</p>
+		{/if}
 
 		<!-- tabindex=-1: keydown bubbles here from the focused tab; the tabs
 		     carry the roving tabindex. Satisfies a11y_interactive_supports_focus. -->
@@ -1058,6 +1092,15 @@
 />
 
 <style>
+	.block-unknown {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		margin: 0 0 var(--space-md);
+		color: var(--color-text-secondary);
+		font-size: 0.875rem;
+	}
 	.page {
 		padding: var(--page-padding-y) var(--page-padding-x);
 	}

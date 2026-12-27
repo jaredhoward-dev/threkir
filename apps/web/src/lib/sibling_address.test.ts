@@ -320,7 +320,8 @@ test('/u/[id] does not carry a block, or the question about one, to the next run
 	const block = () => find('button[title="profile.blockProfile"], button[title="profile.unblockProfile"]');
 	assert.equal(block().getAttribute('aria-pressed'), 'true');
 	await goTo('/u/bea', {});
-	assert.equal(block().getAttribute('aria-pressed'), 'false');
+	assert.equal(block().getAttribute('aria-pressed'), null, 'an unread block is not "not blocked"');
+	find('[data-testid="profile-block-unknown"]');
 	block().click();
 	await settle();
 	find('.confirm');

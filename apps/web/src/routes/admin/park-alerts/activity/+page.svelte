@@ -2,13 +2,13 @@
 	// What the park course jobs closed and reopened, what they would have
 	// closed or reopened with a switch off, and where the alerts stand (issue
 	// #1647, decisions § 3207, § 3344). Read-only. The RPC hard-denies a non-admin at the
-	// database; amIAdmin only picks the page chrome.
-	import { onMount, tick } from 'svelte';
-	import { auth } from '#lib/stores/auth.svelte.ts';
+	// database; AdminGate only picks the page chrome.
+	import { tick } from 'svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import AdminGate from '#lib/components/AdminGate.svelte';
 	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
-	import { amIAdmin, fetchParkAlertActivity } from '#lib/core/data.ts';
+	import { fetchParkAlertActivity } from '#lib/core/data.ts';
 	import { m as t, currentLocale } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { regionSlug } from '#lib/parks/park_courses.ts';
@@ -26,8 +26,6 @@
 	} from '#lib/parks/alert_activity.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 
-	let isAdmin = $state(false);
-	let booting = $state(true);
 	let period = $state<ActivityPeriod>(30);
 	let loading = $state(false);
 	let activity = $state<ParkAlertActivity | null>(null);
@@ -89,13 +87,6 @@
 		period = next;
 		await load();
 	}
-
-	onMount(async () => {
-		await auth.ready();
-		isAdmin = await amIAdmin();
-		booting = false;
-		if (isAdmin) await load();
-	});
 </script>
 
 <svelte:head><title>{t('admin.parkAlerts.activity.title')}</title></svelte:head>
@@ -115,13 +106,13 @@
 {/snippet}
 
 <div class="page" data-testid="park-activity-page">
-	{#if booting}
-		<p class="muted" role="status">{t('admin.reports.loading')}</p>
-	{:else if !isAdmin}
-		<div class="card-elevated not-authorized" data-testid="park-activity-not-authorized">
-			<PageHeader flush title={t('admin.reports.notAuthorized')} subtitle={t('admin.reports.notAuthorizedHint')} />
-		</div>
-	{:else}
+	<AdminGate
+		title={t('admin.parkAlerts.activity.title')}
+		refusedTitle={t('admin.reports.notAuthorized')}
+		refusedHint={t('admin.reports.notAuthorizedHint')}
+		refusedTestid="park-activity-not-authorized"
+		onadmin={() => void load()}
+	>
 		<PageHeader
 			flush
 			title={t('admin.parkAlerts.activity.title')}
@@ -261,7 +252,7 @@
 				</section>
 			{/if}
 		{/if}
-	{/if}
+	</AdminGate>
 </div>
 
 <style>
@@ -274,9 +265,6 @@
 	}
 	.muted {
 		color: var(--color-text-secondary);
-	}
-	.not-authorized {
-		padding: var(--space-xl);
 	}
 	.periods {
 		display: flex;

@@ -93,7 +93,7 @@
 		fetchSessionPlans,
 		setEventSessionPlan,
 		fetchGymRoutineDetail,
-		fetchClubGymRoutineTemplates,
+		fetchClubGymRoutineTemplatesWithError,
 		setEventGymRoutine,
 		type GymRoutineDetail,
 		type GymRoutineSummary,
@@ -273,6 +273,10 @@
 	// The Arm preflight's findings, shown before the race is armed.
 	let preflightIssues = $state<PreflightIssue[] | null>(null);
 	let courseChoice = $state('');
+	/// The date `courseChoice` was read or picked for. Another date's choice is
+	/// not this one's, and an unread one is not "none picked".
+	let courseChoiceFor = $state<string | null>(null);
+	let courseChoiceFailed = $state(false);
 	let courseError = $state<string | null>(null);
 	let resultBoards = $derived(groupResultsByCourse(results, courses));
 	// End-race preview: how many racers End will mark DNF (null = unknown).
@@ -593,7 +597,14 @@
 
 	async function openRoutineAttach() {
 		if (!event) return;
-		clubRoutines = await fetchClubGymRoutineTemplates(event.club_id);
+		const read = await fetchClubGymRoutineTemplatesWithError(event.club_id);
+		if (read.error) {
+			// Over an unread list the picker shows None, and saving that would
+			// detach the class's routine.
+			showToast(m('clubHome.templatesLoadFailed'), 'error');
+			return;
+		}
+		clubRoutines = read.routines;
 		routineChoice = event.gym_routine_id ?? '';
 		showRoutineAttach = true;
 	}
@@ -886,13 +897,7 @@
 			money.read(fetchEventPricing(ev.id, instance)),
 			// Members only: null for anyone else, or with no point set.
 			details.read(fetchEventMeetPoint(ev.id)),
-			fetchMyEventCourse(ev.id, instance).then(
-				(id) => ({ value: id ?? '' }),
-				(ce: unknown) => {
-					console.warn('fetchMyEventCourse failed', ce);
-					return null;
-				}
-			)
+			details.read(fetchMyEventCourse(ev.id, instance))
 		]);
 		if (moved()) return;
 		// Rows already on screen stay through a failed re-read of the same date,
@@ -934,7 +939,13 @@
 		eventPhotos = photos.photos;
 		eventPhotosError = photos.error ? errorCopy(photos.error, m, 'clubEvent.photosLoadFailed') : null;
 		photoSteward = steward;
-		if (course) courseChoice = course.value;
+		if (course) {
+			courseChoice = course.value ?? '';
+			courseChoiceFor = instance;
+		} else if (courseChoiceFor !== instance) {
+			courseChoice = '';
+		}
+		courseChoiceFailed = course === null && courseChoiceFor !== instance;
 		// The buyer's own order for this instance, so the registered-state
 		// surface can offer Cancel + reflect an in-flight refund (P2). Only
 		// meaningful on a priced event with a signed-in viewer.
@@ -2042,6 +2053,8 @@
 	// without one the pick is held for the next RSVP click.
 	async function chooseCourse(id: string) {
 		courseChoice = id;
+		courseChoiceFor = activeInstance;
+		courseChoiceFailed = false;
 		courseError = null;
 		if (!event || !activeInstance || !viewerRsvpForActive || viewerRsvpForActive === 'declined') return;
 		busy = true;
@@ -2813,7 +2826,7 @@
 								data-testid="rsvp-course-select"
 								aria-describedby={courseError ? 'rsvp-course-error' : undefined}
 							>
-								<option value="" disabled>{m('clubEvent.pickCourse')}</option>
+								<option value="" disabled>{courseChoiceFailed ? m('clubEvent.courseChoiceLoadFailed') : m('clubEvent.pickCourse')}</option>
 								{#each courses as c (c.id)}
 									<option value={c.id}>{courseLabel(c)}</option>
 								{/each}

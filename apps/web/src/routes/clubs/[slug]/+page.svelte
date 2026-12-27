@@ -329,7 +329,15 @@
 			// projection has no slug to join — so a uuid can arrive in this
 			// slot from an email or push CTA. Resolve it and forward to the
 			// canonical slug URL rather than showing "club not found".
-			const canonical = isEntityId(target) ? await fetchClubSlugById(target) : null;
+			let canonical: string | null = null;
+			try {
+				canonical = isEntityId(target) ? await fetchClubSlugById(target) : null;
+			} catch (e) {
+				if (lifetime.aborted) return;
+				loadError = e instanceof Error ? e : new Error(String(e));
+				loading = false;
+				return;
+			}
 			if (lifetime.aborted) return;
 			if (canonical && canonical !== target) {
 				await goto(`/clubs/${canonical}`, { replace: true });

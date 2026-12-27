@@ -1,12 +1,11 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import AdminGate from '#lib/components/AdminGate.svelte';
 	import {
-		amIAdmin,
 		fetchPendingReports,
 		fetchReportsForTarget,
 		resolveTargetReports,
@@ -75,8 +74,6 @@
 	type DisputeAction = 'takedown' | 'rename_notice' | 'dismiss';
 	const DISPUTE_KINDS: readonly string[] = ['club', 'route', 'training_plan', 'gym_routine', 'challenge', 'race_listing'];
 
-	let isAdmin = $state<boolean | null>(null);
-	let loading = $state(true);
 	let view = $state<'pending' | 'resolved'>('pending');
 	let queue = $state<PendingReportTarget[]>([]);
 	let queueError = $state<string | null>(null);
@@ -483,27 +480,22 @@
 		}
 	});
 
-	onMount(async () => {
-		await auth.ready();
-		isAdmin = await amIAdmin();
-		if (isAdmin) {
-			void loadNpsPending();
-			await loadQueue();
-		}
-		loading = false;
-	});
+	async function loadPage() {
+		void loadNpsPending();
+		await loadQueue();
+	}
 </script>
 
 <svelte:head><title>{t('admin.reports.title')}</title></svelte:head>
 
 <div class="page">
-	{#if loading}
-		<p class="muted">…</p>
-	{:else if !isAdmin}
-		<div class="card-elevated not-authorized" data-testid="admin-not-authorized">
-			<PageHeader flush title={t('admin.reports.notAuthorized')} subtitle={t('admin.reports.notAuthorizedHint')} />
-		</div>
-	{:else}
+	<AdminGate
+		title={t('admin.reports.title')}
+		refusedTitle={t('admin.reports.notAuthorized')}
+		refusedHint={t('admin.reports.notAuthorizedHint')}
+		refusedTestid="admin-not-authorized"
+		onadmin={loadPage}
+	>
 		<PageHeader flush title={t('admin.reports.title')} subtitle={t('admin.reports.subtitle')}>
 			{#if npsPending > 0}
 				<p class="nps-pending">
@@ -746,7 +738,7 @@
 				</table>
 			</div>
 		{/if}
-	{/if}
+	</AdminGate>
 </div>
 
 {#if selected}
@@ -1191,9 +1183,6 @@
 	}
 	.muted {
 		color: var(--color-text-secondary);
-	}
-	.not-authorized {
-		padding: var(--space-xl);
 	}
 	table {
 		width: 100%;

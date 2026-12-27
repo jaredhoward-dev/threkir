@@ -24,9 +24,14 @@ test('adminCheckCache: one read per user, none without one', async () => {
 	assert.equal(calls, 2);
 });
 
-test('adminCheckCache: a failed read hides the link', async () => {
+test('adminCheckCache: a failed read hides the link and is asked again, once for all links', async () => {
+	let calls = 0;
 	const isAdmin = adminCheckCache(async () => {
-		throw new Error('offline');
+		if (++calls === 1) throw new Error('offline');
+		return true;
 	});
-	assert.equal(await isAdmin('u1'), false);
+	assert.deepEqual(await Promise.all([isAdmin('u1'), isAdmin('u1')]), [false, false]);
+	assert.equal(calls, 1);
+	assert.equal(await isAdmin('u1'), true);
+	assert.equal(calls, 2);
 });

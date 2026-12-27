@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { stripComments } from './strip_comments.ts';
@@ -63,6 +63,10 @@ const THROWING = [
 	'fetchLatestRacePings',
 	'fetchPlanOwnerId',
 	'fetchEventMeetPoint',
+	'isBlockedByViewer',
+	'amIAdmin',
+	'fetchClubSlugById',
+	'fetchMyEventCourse',
 	'fetchRunAllTimeStats',
 ];
 
@@ -405,4 +409,85 @@ test('the bell, the run form and the club route picker say a read failed', () =>
 	const transfer = fnOf(read('routes/clubs/[slug]/+page.svelte'), 'openTransferModal');
 	const refused = transfer.search(/if \(read\.error\) \{[^}]*return;/);
 	assert.ok(refused > 0 && refused < transfer.indexOf('showTransferModal = true'));
+});
+
+// The six whose failure was a definite, wrong answer (decisions § 3460).
+
+test('every admin page is drawn by AdminGate, which draws it on a yes alone', () => {
+	const gate = read('lib/components/AdminGate.svelte');
+	assert.equal(gate.split('{@render children()}').length - 1, 1);
+	assert.match(gate, /\{#if access === 'admin'\}\s*\{@render children\(\)\}\s*\{:else if/);
+	assert.match(gate, /catch \(e\) \{[^}]*access = 'failed';\s*return;/);
+	assert.match(gate, /if \(admin\) await onadmin\(\);\s*access = admin \? 'admin' : 'refused';/);
+	assert.match(gate, /\{:else if access === 'failed'\}[\s\S]*?handsFocus\(check,/);
+
+	const pages = globSync('routes/admin/**/+page.svelte', { cwd: SRC });
+	assert.ok(pages.length >= 7, String(pages));
+	for (const path of pages) {
+		const page = read(path);
+		assert.doesNotMatch(page, /\bamIAdmin\b|\bonMount\b/, `${path}: its reads start from the gate`);
+		const markup = page.slice(page.lastIndexOf('</script>'), page.indexOf('<style'));
+		const body = markup.slice(markup.indexOf('<div class="page"'));
+		assert.match(body, /^<div class="page"[^>]*>\s*<AdminGate\s[\s\S]*<\/AdminGate>\s*<\/div>/, path);
+	}
+});
+
+test('a feed whose kudos could not be read claims neither 0 nor "not given"', () => {
+	const fn = body('fetchEngagementSummaries');
+	const filled = fn.indexOf('for (const id of runIds) out.set(');
+	for (const name of ['counts', 'viewerKudos']) {
+		const at = fn.indexOf(`if (${name}.error) throw dbError(${name}.error);`);
+		assert.ok(at > 0 && at < filled, name);
+	}
+	const feed = read('lib/components/SocialFeed.svelte');
+	assert.doesNotMatch(feed, /viewer_has_kudos: false,\s*comment_count: 0/);
+	assert.match(feed, /<span>\{eng \? eng\.kudos_count : '—'\}<\/span>/);
+	assert.match(feed, /<span>\{eng \? eng\.comment_count : '—'\}<\/span>/);
+	assert.match(feed, /\{#if engagementUnread\}[\s\S]{0,300}handsFocus\(readEngagement,/);
+
+	const press = fnOf(feed, 'toggleKudos');
+	const kept = press.indexOf('if (!shown && current.viewer_has_kudos)');
+	assert.ok(kept > 0 && kept < press.indexOf('rescindKudos('), 'kudos already given is kept when the card had not been read');
+});
+
+test('a feed that could not count follows does not say it follows nobody', () => {
+	const feed = read('lib/components/SocialFeed.svelte');
+	assert.match(fnOf(feed, 'refreshFollowingCount'), /if \(error\) throw error;\s*followingCount = count \?\? 0;/);
+	assert.match(feed, /\{#if followingCount === 0\}\s*<div class="feed-empty">/);
+	before(feed, '{:else if followingCount === null}', "m('socialFeed.noActivityTitle')");
+});
+
+test('an unread block is neither "blocked" nor "not blocked"', () => {
+	const profile = read('routes/u/[id]/+page.svelte');
+	assert.match(profile, /let viewerHasBlocked = \$state<boolean \| null>\(null\);/);
+	assert.match(profile, /aria-pressed=\{viewerHasBlocked \?\? undefined\}/);
+	assert.match(profile, /\{#if blockCheckFailed\}[\s\S]{0,300}handsFocus\(loadBlockState,/);
+
+	const thread = read('routes/messages/[[id]]/+page.svelte');
+	assert.match(thread, /let blockedByMe = \$state<boolean \| null>\(null\);/);
+	assert.match(thread, /aria-pressed=\{blockedByMe \?\? undefined\}/);
+	assert.match(thread, /\{#if blockCheckFailed && activePartnerId && !deleted\}[\s\S]{0,400}loadBlockState\(activePartnerId\)/);
+});
+
+test('a club opened by id whose slug could not be read is an error, not "not found"', () => {
+	const page = read('routes/clubs/[slug]/+page.svelte');
+	assert.match(page, /await fetchClubSlugById\(target\) : null;\s*\} catch \(e\) \{[^}]*?loadError = /);
+});
+
+test('an unread course pick is said, and never another date\'s', () => {
+	const page = read(EVENT_PAGE);
+	assert.match(page, /details\.read\(fetchMyEventCourse\(ev\.id, instance\)\)/);
+	assert.match(page, /else if \(courseChoiceFor !== instance\) \{\s*courseChoice = '';/);
+	assert.match(page, /courseChoiceFailed \? m\('clubEvent\.courseChoiceLoadFailed'\) : m\('clubEvent\.pickCourse'\)/);
+});
+
+test('a club\'s routines that could not be read are not "no routines", and nothing is detached', () => {
+	assert.doesNotMatch(source, /export async function fetchClubGymRoutineTemplates\(/);
+	const form = read('lib/components/EventEditor.svelte');
+	before(form, '{#if gymRoutinesFailed}', "m('eventEditor.gymRoutineEmptyHint')");
+	assert.match(form, /handsFocus\(loadGymRoutines,/);
+
+	const open = fnOf(read(EVENT_PAGE), 'openRoutineAttach');
+	const refused = open.search(/if \(read\.error\) \{[^}]*return;/);
+	assert.ok(refused > 0 && refused < open.indexOf('showRoutineAttach = true'));
 });

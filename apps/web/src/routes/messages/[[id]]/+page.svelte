@@ -125,7 +125,9 @@
 	// runs at once. `user_blocks` is owner-read, so this knows only the
 	// viewer's own block — a partner who blocked the viewer still reads as the
 	// composer's send refusal, the one sentence § 1916 keeps for both gates.
-	let blockedByMe = $state(false);
+	// Null until it has been read.
+	let blockedByMe = $state<boolean | null>(null);
+	let blockCheckFailed = $state(false);
 	let blockBusy = $state(false);
 	let showBlockConfirm = $state(false);
 	const partnerName = $derived(activeThread?.partnerName ?? tr('messages.runnerFallback'));
@@ -374,14 +376,15 @@
 
 	$effect(() => {
 		const partner = activePartnerId;
-		blockedByMe = false;
+		blockedByMe = null;
+		blockCheckFailed = false;
 		showBlockConfirm = false;
 		if (!partner || !auth.user) return;
 		void loadBlockState(partner);
 	});
 
-	// The block check must never gate the conversation, so a failure leaves
-	// the composer up: the server still refuses a blocked send (the INSERT
+	// The block check must never gate the conversation, so a failure is told
+	// above the composer and leaves it up: the server still refuses a blocked send (the INSERT
 	// policy's is_blocked_either_way), and the composer shows that refusal.
 	// Bumped by a completed block or unblock, so a state read that started
 	// before it cannot undo what the viewer just did.
@@ -421,9 +424,12 @@
 		const versionAtStart = blockVersion;
 		try {
 			const blocked = await isBlockedByViewer(partner);
-			if (partner === activePartnerId && versionAtStart === blockVersion) blockedByMe = blocked;
+			if (partner !== activePartnerId || versionAtStart !== blockVersion) return;
+			blockedByMe = blocked;
+			blockCheckFailed = false;
 		} catch (e) {
 			console.warn('message thread block check failed', e);
+			if (partner === activePartnerId && versionAtStart === blockVersion) blockCheckFailed = true;
 		}
 	}
 
@@ -479,7 +485,10 @@
 		try {
 			await blockUser(partner);
 			blockVersion++;
-			if (partner === activePartnerId) blockedByMe = true;
+			if (partner === activePartnerId) {
+				blockedByMe = true;
+				blockCheckFailed = false;
+			}
 			showToast(tr('profile.blockedToast', { name }), 'success');
 		} catch (e) {
 			showToast(tr('profile.blockError', { error: errorCopy(e, tr, 'profile.blockError') }), 'error');
@@ -814,7 +823,7 @@
 				type="button"
 				class="btn btn-secondary btn-sm head-action"
 				data-testid="dm-block-toggle"
-				aria-pressed={blockedByMe}
+				aria-pressed={blockedByMe ?? undefined}
 				aria-disabled={blockBusy}
 				onclick={() => {
 					if (blockBusy) return;
@@ -963,6 +972,23 @@
 			{/each}
 		{/if}
 	</div>
+	{#if blockCheckFailed && activePartnerId && !deleted}
+		<p class="muted closed" role="status" data-testid="dm-block-unknown">
+			{tr('profile.blockCheckFailed')}
+			<button
+				type="button"
+				class="btn btn-secondary btn-sm"
+				onclick={handsFocus(() => activePartnerId && loadBlockState(activePartnerId), [
+					'[data-testid="dm-block-unknown"] button',
+					'.composer textarea',
+					'[data-testid="dm-blocked-notice"] button',
+					'[data-testid="dm-block-toggle"]'
+				])}
+			>
+				{tr('messages.retry')}
+			</button>
+		</p>
+	{/if}
 	{#if actionError}<p class="send-error" role="alert">{actionError}</p>{/if}
 	{#if sendError}<p class="send-error" role="alert">{sendError}</p>{/if}
 	{#if deleted}

@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
-	import { onMount, tick } from 'svelte';
-	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { tick } from 'svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import AdminGate from '#lib/components/AdminGate.svelte';
 	import {
-		amIAdmin,
 		fetchSignalQualityFlagged,
 		fetchSignalQualitySummary,
 		type SignalQualityFlaggedRun,
@@ -33,8 +32,6 @@
 
 	const PAGE_SIZE = 50;
 
-	let isAdmin = $state<boolean | null>(null);
-	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let retrying = $state(false);
 	let retryButton = $state<HTMLButtonElement | null>(null);
@@ -163,29 +160,18 @@
 		await tick();
 		(runsError ? runsRetryButton : runsHeading)?.focus();
 	}
-
-	onMount(async () => {
-		await auth.ready();
-		isAdmin = await amIAdmin();
-		if (isAdmin) await load();
-		loading = false;
-	});
 </script>
 
 <svelte:head><title>{t('admin.signalQuality.title')}</title></svelte:head>
 
 <div class="page">
-	{#if loading}
-		<p class="muted">…</p>
-	{:else if !isAdmin}
-		<div class="card-elevated not-authorized" data-testid="signal-quality-not-authorized">
-			<PageHeader
-				flush
-				title={t('admin.signalQuality.notAuthorized')}
-				subtitle={t('admin.signalQuality.notAuthorizedHint')}
-			/>
-		</div>
-	{:else}
+	<AdminGate
+		title={t('admin.signalQuality.title')}
+		refusedTitle={t('admin.signalQuality.notAuthorized')}
+		refusedHint={t('admin.signalQuality.notAuthorizedHint')}
+		refusedTestid="signal-quality-not-authorized"
+		onadmin={load}
+	>
 		<PageHeader flush title={t('admin.signalQuality.title')} subtitle={t('admin.signalQuality.subtitle')}>
 			{#if version !== null}
 				<p class="muted note" data-testid="signal-quality-version">
@@ -344,7 +330,7 @@
 				{/if}
 			</section>
 		{/if}
-	{/if}
+	</AdminGate>
 </div>
 
 <style>
@@ -377,9 +363,6 @@
 	.unknown {
 		color: var(--color-warning-text);
 		font-weight: 600;
-	}
-	.not-authorized {
-		padding: var(--space-xl);
 	}
 	.table-scroll {
 		overflow-x: auto;
