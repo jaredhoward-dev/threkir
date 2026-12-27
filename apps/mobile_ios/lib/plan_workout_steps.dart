@@ -1,6 +1,6 @@
 import 'package:core_models/core_models.dart'
     show PlanWorkoutRow, TrainingPlanRow;
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 import 'package:run_recorder/run_recorder.dart'
     show WorkoutStep, expandWorkoutSteps;
 
@@ -40,6 +40,24 @@ Map<String, int> planPaceBag(TrainingPlanRow? plan) {
     debugPrint('planPaceBag failed for plan ${plan.id}: $e\n$st');
     return const {};
   }
+}
+
+/// Whether any paced step of [workout] takes its target from [planPaceBag],
+/// so it runs to a stand-in pace when the plan could not be read.
+bool workoutUsesPlanPaces(PlanWorkoutRow workout) {
+  List<int> targets(Map<String, int> paces) => [
+        for (final s in expandPlanWorkoutSteps(workout, paces: paces))
+          if (s.paced) s.targetPaceSecPerKm,
+      ];
+  const marked = {
+    'easy': 1,
+    'jog': 1,
+    'marathon': 1,
+    'tempo': 1,
+    'interval': 1,
+    'repetition': 1,
+  };
+  return !listEquals(targets(const {}), targets(marked));
 }
 
 /// Expand a planned workout into the steps a runner executes, with its own

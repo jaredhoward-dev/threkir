@@ -2977,6 +2977,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'O seu plano mudou. Verifique o treino de hoje e comece de novo.';
 
   @override
+  String get runWorkoutPacesUnread =>
+      'Não foi possível carregar os ritmos do seu plano, por isso algumas etapas usam um ritmo predefinido.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -7136,6 +7140,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventNotFound => 'Evento não encontrado.';
+
+  @override
+  String get upcomingEventLoadFailed =>
+      'Não foi possível carregar o seu próximo evento.';
 
   @override
   String get upcomingEventOpenFailed => 'Não foi possível abrir este evento.';
@@ -17894,6 +17902,18 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get challengesTeamPrivateClub => 'Clube privado';
+
+  @override
+  String get fundraiserLoadFailed =>
+      'Não foi possível carregar esta angariação. Verifique a sua ligação e tente novamente.';
+
+  @override
+  String get fundraiserTotalsFailed =>
+      'Não foi possível carregar o valor angariado. Este não é o total da campanha.';
+
+  @override
+  String get fundraiserFeedFailed =>
+      'Não foi possível carregar a lista de apoiantes.';
 
   @override
   String fundraiserRaisedOfGoal(String raised, String goal) {
@@ -32275,6 +32295,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Seu plano mudou. Confira o treino de hoje e comece de novo.';
 
   @override
+  String get runWorkoutPacesUnread =>
+      'Não foi possível carregar os ritmos do seu plano, então algumas etapas usam um ritmo padrão.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -36432,6 +36456,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventNotFound => 'Evento não encontrado.';
+
+  @override
+  String get upcomingEventLoadFailed =>
+      'Não foi possível carregar seu próximo evento.';
 
   @override
   String get upcomingEventOpenFailed => 'Não foi possível abrir este evento.';
@@ -47180,6 +47208,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get challengesTeamPrivateClub => 'Clube privado';
+
+  @override
+  String get fundraiserLoadFailed =>
+      'Não foi possível carregar esta arrecadação. Verifique sua conexão e tente de novo.';
+
+  @override
+  String get fundraiserTotalsFailed =>
+      'Não foi possível carregar o valor arrecadado. Este não é o total da campanha.';
+
+  @override
+  String get fundraiserFeedFailed =>
+      'Não foi possível carregar a lista de apoiadores.';
 
   @override
   String fundraiserRaisedOfGoal(String raised, String goal) {

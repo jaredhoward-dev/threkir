@@ -218,7 +218,8 @@ int _overviewReads = 0;
 class _IdleTraining extends TrainingService {
   final cm.PlanWorkoutRow? today;
   final Future<cm.PlanWorkoutRow?> Function(String id)? workoutNow;
-  _IdleTraining({this.today, this.workoutNow});
+  final Future<cm.TrainingPlanRow?> Function()? planRead;
+  _IdleTraining({this.today, this.workoutNow, this.planRead});
 
   @override
   Future<cm.PlanWorkoutRow?> fetchWorkout(String id) =>
@@ -226,7 +227,7 @@ class _IdleTraining extends TrainingService {
 
   @override
   Future<cm.TrainingPlanRow?> fetchPlanForWorkout(cm.PlanWorkoutRow wo) async =>
-      null;
+      planRead?.call();
 
   @override
   Future<ActivePlanOverview?> fetchActiveOverview() async {
@@ -410,6 +411,7 @@ void main() {
     ApiClient? api,
     Locale? worstCaseLocale,
     Future<cm.PlanWorkoutRow?> Function(String id)? workoutNow,
+    Future<cm.TrainingPlanRow?> Function()? planRead,
   }) async {
     _overviewReads = 0;
     SharedPreferences.setMockInitialValues({});
@@ -431,7 +433,8 @@ void main() {
         audioCues: AudioCues(),
         social: social,
         raceController: RaceController(social),
-        training: _IdleTraining(today: todayWorkout, workoutNow: workoutNow),
+        training: _IdleTraining(
+            today: todayWorkout, workoutNow: workoutNow, planRead: planRead),
         heartRate: BleHeartRate(),
         treadmill: BleTreadmill(),
         initialWorkout: initialWorkout,
@@ -543,6 +546,99 @@ void main() {
       await recordAndFinish(tester, store);
       expect(store.captured.single.metadata?[cm.MetadataKeys.planWorkoutId],
           _workout.id);
+      await unmount(tester);
+    });
+  });
+
+  group('a workout whose plan could not be read (decisions § 3452)', () {
+    final unread = find.textContaining("Couldn't load your plan's paces");
+    // Its rep has its own pace; its warm-up runs to the plan's easy pace.
+    cm.PlanWorkoutRow symbolic(String weekId) => cm.PlanWorkoutRow(
+          id: 'wo-paces',
+          weekId: weekId,
+          scheduledDate: DateTime.now(),
+          kind: 'interval',
+          manuallyCompleted: false,
+          structure: _workout.structure,
+        );
+
+    Future<void> start(WidgetTester tester, cm.PlanWorkoutRow wo) async {
+      requestPlannedWorkoutStart(wo);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<void> countIn(WidgetTester tester) async {
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+    }
+
+    testWidgets('the run still starts, and says its paces are not the plan\'s',
+        (tester) async {
+      final wo = symbolic('wk-elsewhere');
+      await pumpRunScreen(tester,
+          workoutNow: (_) async => wo,
+          planRead: () async => throw const SocketException('offline'));
+      await start(tester, wo);
+      expect(unread, findsOneWidget);
+      await countIn(tester);
+      expect(runRecordingActive.value, isTrue);
+      await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+    });
+
+    testWidgets('a read that never answers holds the start four seconds, not '
+        'fifteen', (tester) async {
+      final wo = symbolic('wk-elsewhere');
+      await pumpRunScreen(tester,
+          workoutNow: (_) async => wo,
+          planRead: () => Completer<cm.TrainingPlanRow?>().future);
+      await start(tester, wo);
+      expect(runIdleShowing.value, isTrue);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 50));
+      await countIn(tester);
+      expect(runRecordingActive.value, isTrue);
+      await tester.pump(const Duration(seconds: 15));
+      await unmount(tester);
+    });
+
+    testWidgets('the plan the page already holds answers for it',
+        (tester) async {
+      final wo = symbolic('wk-1');
+      await pumpRunScreen(tester,
+          todayWorkout: wo,
+          workoutNow: (_) async => wo,
+          planRead: () async => throw const SocketException('offline'));
+      await tester.pump();
+      await start(tester, wo);
+      expect(unread, findsNothing);
+      expect(find.textContaining('Workout loaded'), findsWidgets);
+      await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+    });
+
+    testWidgets('a workout with its own paces has nothing to say',
+        (tester) async {
+      final wo = cm.PlanWorkoutRow(
+        id: 'wo-own',
+        weekId: 'wk-elsewhere',
+        scheduledDate: DateTime.now(),
+        kind: 'easy',
+        targetDistanceM: 5000,
+        targetPaceSecPerKm: 330,
+        manuallyCompleted: false,
+      );
+      await pumpRunScreen(tester,
+          workoutNow: (_) async => wo,
+          planRead: () async => throw const SocketException('offline'));
+      await start(tester, wo);
+      expect(unread, findsNothing);
+      await tester.pump(kTopBannerMaxDuration);
       await unmount(tester);
     });
   });

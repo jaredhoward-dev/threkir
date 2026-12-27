@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:ui_kit/ui_kit.dart'
     show DetailHero, DetailMeta, DetailPage, HeroCta, SectionHeader;
 
+import '../backend_timeout.dart';
 import '../course_drive.dart' show DriveMarkerInput, DrivePoint;
 import '../course_drive_flag.dart';
 import '../l10n/date_format.dart' show formatIsoDay, formatIsoInstantDay;
@@ -115,7 +116,11 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
   bool _loadFailed = false;
   List<RaceListingRun>? _runs;
   bool _runsFailed = false;
-  List<RacePlanOwnPlan> _ownPlans = const [];
+  /// The runner's plans, null until a read has answered: what the train
+  /// action offers rests on them.
+  List<RacePlanOwnPlan>? _ownPlans;
+  bool _plansFailed = false;
+  int _plansSeq = 0;
   RacePlanEffort? _recentEffort;
   // Fail-closed: the AI action stays hidden until the deploy says the
   // assistant is live.
@@ -640,12 +645,16 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     );
   }
 
-  // Auxiliary to the race-to-plan actions: a failed read leaves the plain
-  // "Build a plan" action, never an error on the race screen.
-  Future<void> _loadPlanContext() async {
+  // Plans that could not be read are said in the train actions' place: a
+  // plain "Build a plan" would tell a runner who has one that they do not
+  // (decisions § 3452).
+  Future<void> _loadPlans() async {
+    final seq = ++_plansSeq;
+    if (_plansFailed) setState(() => _plansFailed = false);
     try {
-      final plans = await _training.fetchMyPlans();
-      if (!mounted) return;
+      final plans =
+          await _training.fetchMyPlans().timeout(kBackendLoadTimeout);
+      if (!mounted || seq != _plansSeq) return;
       setState(() => _ownPlans = [
             for (final p in plans)
               RacePlanOwnPlan(
@@ -659,7 +668,13 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
           ]);
     } catch (e) {
       debugPrint('RaceDetailScreen: plan read failed: $e');
+      if (!mounted || seq != _plansSeq || _ownPlans != null) return;
+      setState(() => _plansFailed = true);
     }
+  }
+
+  Future<void> _loadPlanContext() async {
+    await _loadPlans();
     var ai = false;
     try {
       ai = await (widget.loadAiPlanAvailable ?? fetchAiPlanAvailable)();
@@ -811,11 +826,13 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     // A result exists only from race day on; before that the screen says when
     // the import opens rather than offer one that can only come back empty.
     final canImport = race.raceDate.compareTo(today) <= 0;
-    final canTrainFor = racePlanPreset(
+    final trainable = racePlanPreset(
       raceDateIso: race.raceDate,
       distanceM: race.distanceM,
       todayIso: today,
     ).ok;
+    final ownPlans = _ownPlans ?? const <RacePlanOwnPlan>[];
+    final canTrainFor = trainable && !_plansFailed;
     final planRace = RacePlanRace(
       name: race.name,
       raceDateIso: race.raceDate,
@@ -823,12 +840,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     );
     // A plan ending before this race: the new plan queues behind it rather
     // than replacing or trimming it (decisions § 2008, § 2154).
-    final chain = canTrainFor ? racePlanChain(_ownPlans, planRace, today) : null;
+    final chain = canTrainFor ? racePlanChain(ownPlans, planRace, today) : null;
     final course = race.course;
     final describe = canTrainFor && _aiPlan
         ? racePlanDescribe(
             race: planRace,
-            goalTimeS: racePlanGoalTimeS(_ownPlans, race.raceDate),
+            goalTimeS: racePlanGoalTimeS(ownPlans, race.raceDate),
             recentEffort: _recentEffort,
             course: course == null
                 ? null
@@ -880,7 +897,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
             ? HeroCta(
                 key: const Key('race-detail-train'),
                 label: l.racesBuildPlan,
-                onPressed: () => _trainFor(race),
+                onPressed: _ownPlans == null ? null : () => _trainFor(race),
               )
             : canImport
                 ? HeroCta(
@@ -958,6 +975,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
           ],
           cta: primary,
         ),
+        if (trainable && _plansFailed)
+          AppErrorState.inline(
+            key: const Key('race-detail-plans-error'),
+            message: l.plansLoadError,
+            onRetry: _loadPlans,
+          ),
         if (secondary.isNotEmpty) ...[
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: secondary),

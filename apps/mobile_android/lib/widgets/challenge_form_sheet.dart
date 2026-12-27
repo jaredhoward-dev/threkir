@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../activity_type_labels.dart';
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../challenge_goal.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -16,6 +17,7 @@ import '../rate_limit_message.dart';
 import '../social_service.dart';
 import '../typed_decimal.dart';
 import 'challenge_progress_bar.dart';
+import 'error_state.dart';
 import 'full_screen_form.dart';
 import '../screen_names.dart';
 
@@ -116,6 +118,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   /// admits a club anchor from an admin of that club, so offering the rest
   /// would offer a choice the server refuses.
   List<ClubView> _adminClubs = const [];
+  bool _clubsFailed = false;
 
   String? _parkCollectionId;
   List<ParkCollection> _collections = const [];
@@ -153,15 +156,18 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     }
   }
 
-  /// L4 auxiliary: the club anchor is optional, so a failed read leaves the
-  /// picker absent rather than blocking the form or raising an error.
+  /// L4 auxiliary: the club anchor is optional, so a failed read is said in
+  /// the picker's place and blocks nothing.
   Future<void> _loadClubs() async {
+    if (_clubsFailed) setState(() => _clubsFailed = false);
     try {
-      final clubs = await widget.social.fetchMyClubs();
+      final clubs =
+          await widget.social.fetchMyClubs().timeout(kBackendLoadTimeout);
       if (!mounted) return;
       setState(() => _adminClubs = clubs.where((c) => c.isAdmin).toList());
     } catch (e) {
       debugPrint('challenge form: club load failed: $e');
+      if (mounted) setState(() => _clubsFailed = true);
     }
   }
 
@@ -472,7 +478,12 @@ class _ChallengeFormState extends State<_ChallengeForm> {
               ],
               onChanged: (v) => setState(() => _clubId = v),
             ),
-          ],
+          ] else if (_scope != 'club_vs_club' && _clubsFailed)
+            AppErrorState.inline(
+              key: const Key('challenge-clubs-error'),
+              message: l10n.routeDetailClubsLoadFailed,
+              onRetry: _loadClubs,
+            ),
           _windowRow(
             label: l10n.challengesStartLabel,
             value: formatDateTime(_starts, tag),
