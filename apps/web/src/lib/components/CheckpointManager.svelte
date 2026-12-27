@@ -6,6 +6,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { focusWasDropped } from '#lib/util/focus_handoff.ts';
+	import { refuseHeldEnter } from '#lib/util/held_enter.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import {
 		fetchEventCheckpoints,
@@ -154,14 +155,10 @@
 		}
 	}
 
-	/// At either end focus goes to the other button, which a held Enter would
-	/// press straight back.
-	function ignoreRepeat(e: KeyboardEvent) {
-		if (e.repeat && e.key === 'Enter') e.preventDefault();
-	}
-
 	let list = $state<HTMLElement | null>(null);
 
+	/// At either end focus goes to the other button, so its buttons refuse a held
+	/// Enter, which would press straight back.
 	async function move(index: number, dir: -1 | 1, button: HTMLElement) {
 		const other = index + dir;
 		if (busy || other < 0 || other >= checkpoints.length) return;
@@ -223,10 +220,10 @@
 						</span>
 					</div>
 					<div class="cp-actions">
-						<button type="button" class="icon-btn" data-move="-1" onclick={(e) => move(i, -1, e.currentTarget)} onkeydown={ignoreRepeat} aria-disabled={busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
+						<button type="button" class="icon-btn" data-move="-1" onclick={(e) => move(i, -1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
 							<span class="material-symbols" aria-hidden="true">arrow_upward</span>
 						</button>
-						<button type="button" class="icon-btn" data-move="1" onclick={(e) => move(i, 1, e.currentTarget)} onkeydown={ignoreRepeat} aria-disabled={busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
+						<button type="button" class="icon-btn" data-move="1" onclick={(e) => move(i, 1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
 							<span class="material-symbols" aria-hidden="true">arrow_downward</span>
 						</button>
 						<button type="button" class="btn-link" onclick={() => openEdit(cp)}>{m('checkpoint.edit')}</button>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { refuseHeldEnter } from '#lib/util/held_enter.ts';
 	import type { PacingPhase } from '#lib/social/session_pacing.ts';
 	import type { SessionStep } from '#lib/social/session_steps.ts';
 	import { sessionAmount } from '#lib/social/session_step_label.ts';
@@ -150,7 +151,7 @@
 		{#if step.tempo}<p class="cue">{step.tempo}</p>{/if}
 
 		{#if canPause}
-			<button type="button" class="btn btn-outline pause" onclick={onPause} data-testid="session-pause">
+			<button type="button" class="btn btn-outline pause" onclick={onPause} onkeydown={refuseHeldEnter} data-testid="session-pause">
 				{paused ? m('session.run.resume') : m('session.run.pause')}
 			</button>
 		{/if}
@@ -161,16 +162,16 @@
 			<!-- Start is the one filled button while the step waits; a Done before
 			     it has run would only record a skip. -->
 			{#if waiting}
-				<button type="button" class="btn btn-primary" onclick={onStart} data-testid="session-start-step">
+				<button type="button" class="btn btn-primary" onclick={onStart} onkeydown={refuseHeldEnter} data-testid="session-start-step">
 					{m('session.run.startStep')}
 				</button>
 			{:else}
-				<button type="button" class="btn btn-primary" onclick={onDone} data-testid="session-done">
+				<button type="button" class="btn btn-primary" onclick={onDone} onkeydown={refuseHeldEnter} data-testid="session-done">
 					{doneLabel}
 				</button>
 			{/if}
 			{#if !isRest}
-				<button type="button" class="btn btn-outline" onclick={onSkip} data-testid="session-skip">
+				<button type="button" class="btn btn-outline" onclick={onSkip} onkeydown={refuseHeldEnter} data-testid="session-skip">
 					{m('session.run.skip')}
 				</button>
 			{/if}
