@@ -69,6 +69,12 @@ class WatchIngestQueue {
 
   static const _uuid = Uuid();
   static const _linkKey = 'route_link';
+
+  /// The payload's route when this phone had sent it to the watch, else null.
+  /// Settled as the run arrives: a sign-out empties the list of what was sent,
+  /// and the run may wait past one. Absent from a run with no route, and from
+  /// files written before the key.
+  static const _sentRouteKey = 'sent_route_id';
   static const _historyFilename = 'account_history.txt';
 
   /// What builds before the history kept: the last signed-in user alone.
@@ -254,6 +260,9 @@ class WatchIngestQueue {
   /// write that did not land. The one exception is a deleted account's run,
   /// which is dropped so the watch forgets it too (decisions § 3177).
   Future<bool> enqueue(Map<String, dynamic> payload, {String? owner}) async {
+    final route = payload['route_id'];
+    final wasSent = route is String &&
+        (await WatchSentRoutes.load()).contains(route.toLowerCase());
     final whose = _ownerOf(payload, owner);
     if (whose.erased) {
       debugPrint('WatchIngestQueue.enqueue: dropped a deleted account\'s run');
@@ -263,6 +272,7 @@ class WatchIngestQueue {
     final file = File('${_queueDir.path}/$filename');
     final envelope = <String, dynamic>{
       'intended_owner_user_id': ?whose.owner,
+      if (route != null) _sentRouteKey: wasSent ? route.toLowerCase() : null,
       'payload': payload,
     };
     try {
@@ -372,19 +382,25 @@ class WatchIngestQueue {
           continue;
         }
         if (link != null) {
+          if (api.userId != currentUserId) return;
           await _makeLink(api, file, link['run_id'] as String,
               link['route_id'] as String);
           continue;
         }
         run = runFromWatchPayload(
           payload,
-          sentRouteIds: await WatchSentRoutes.load(),
+          sentRouteIds: raw['payload'] is Map && raw.containsKey(_sentRouteKey)
+              ? {?raw[_sentRouteKey] as String?}
+              : await WatchSentRoutes.load(),
         );
         isPublic = isPublicFromWatchPayload(payload);
       } catch (e) {
         _reject(file, e);
         continue;
       }
+      // The file was read since the check above, and saveRun writes to whoever
+      // is signed in when it is called.
+      if (api.userId != currentUserId) return;
       final String? leftOff;
       try {
         leftOff = await send(api, run, isPublic: isPublic);
@@ -426,7 +442,11 @@ class WatchIngestQueue {
 
   Future<bool> _writeLink(
       File file, String runId, String routeId, String owner) async {
-    if (_erasedOwners.contains(owner)) return true;
+    if (_erasedOwners.contains(owner)) {
+      // The run's own file may carry no owner, and so have outlived them.
+      if (file.existsSync()) await _done(file);
+      return true;
+    }
     try {
       await cm.writeStringAtomic(
           file,

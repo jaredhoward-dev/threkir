@@ -288,6 +288,14 @@ Route _route(String id,
 Route _pulled(String id, {String userId = _me}) =>
     _route(id, userId: userId, createdAt: DateTime.utc(2026, 11, 1));
 
+const _watchRun = {
+  'id': 'w',
+  'started_at': '2026-12-01T08:00:00Z',
+  'duration_s': 1500,
+  'distance_m': 5000.0,
+  'source': 'watch',
+};
+
 Run _run(String id, {String? routeId}) => Run(
       id: id,
       startedAt: DateTime.utc(2026, 12, 1, 8),
@@ -489,6 +497,83 @@ void main() {
       await watchCycle();
       expect(server.runs['w']!.routeId, 'chosen');
       expect(watch.pendingCount, 0);
+    });
+
+    test('keeps its route when it waits here past a sign-out', () async {
+      server.addRoute(_route(_watched));
+      await deliver();
+      await WatchSentRoutes.clear();
+      await watch.drain(server);
+      expect(server.runs['w']!.routeId, _watched);
+    });
+
+    test('is not linked to a route only sent to the watch after it arrived',
+        () async {
+      server.addRoute(_route(_watched));
+      await watch.enqueue({..._watchRun, 'route_id': _watched}, owner: _me);
+      await WatchSentRoutes.record([_watched]);
+      await watch.drain(server);
+      expect(server.runs['w']!.routeId, isNull);
+    });
+
+    test('in a file an older build queued is asked about when it is sent',
+        () async {
+      server.addRoute(_route(_watched));
+      for (final (id, body) in [
+        ('envelope', {
+          'intended_owner_user_id': _me,
+          'payload': {..._watchRun, 'id': 'envelope', 'route_id': _watched},
+        }),
+        ('bare', {..._watchRun, 'id': 'bare', 'route_id': _watched}),
+      ]) {
+        File('${root.path}/watch_ingest_queue/$id.json')
+            .writeAsStringSync(jsonEncode(body));
+      }
+      await WatchSentRoutes.record([_watched]);
+      await watch.drain(server);
+      expect(server.runs['envelope']!.routeId, _watched);
+      expect(server.runs['bare']!.routeId, _watched);
+    });
+
+    test('waits when the account changes while its file is read', () async {
+      server.addRoute(_route(_watched));
+      File('${root.path}/watch_ingest_queue/old.json')
+          .writeAsStringSync(jsonEncode({
+        'intended_owner_user_id': _me,
+        'payload': {..._watchRun, 'route_id': _watched},
+      }));
+      final draining = watch.drain(server);
+      server.session = 'user-b';
+      await draining;
+      expect(server.log, isEmpty);
+      expect(watch.pendingCount, 1);
+    });
+
+    test('a waiting link waits when the account changes while it is read',
+        () async {
+      server.addRoute(_route(_watched));
+      server._land(_run('w'), null);
+      await watch.keepRouteLink('w', _watched, _me);
+      final draining = watch.drain(server);
+      server.session = 'user-b';
+      await draining;
+      expect(server.log, isEmpty);
+      expect(watch.pendingCount, 1);
+    });
+
+    test('nobody\'s run goes with the account that was sending it', () async {
+      await routes.save(_route(_watched));
+      await WatchSentRoutes.record([_watched]);
+      RouteLinkKeeper(runs, routes).listen();
+      await watch.enqueue({..._watchRun, 'route_id': _watched});
+      server.duringRunSave = () => watch.eraseOwner(_me);
+      await watch.drain(server);
+      expect(watch.pendingCount, 0);
+      server
+        ..duringRunSave = null
+        ..session = 'user-b';
+      await watch.drain(server);
+      expect(pushes(), 1);
     });
 
     test('an account erased while its run goes up leaves nothing behind',
