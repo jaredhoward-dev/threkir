@@ -234,8 +234,13 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
   Future<void> replaceFromServer(
     List<({Map<String, dynamic> recipe, List<StoredRecipeIngredient> ingredients})>
         serverRecipes,
+  ) =>
+      takeAnswer(() => _takeRecipes(serverRecipes));
+
+  Future<void> _takeRecipes(
+    List<({Map<String, dynamic> recipe, List<StoredRecipeIngredient> ingredients})>
+        serverRecipes,
   ) async {
-    requireInitialised('replaceFromServer');
     final preserved = <String, StoredRecipe>{};
     final syncedLocal = <String, StoredRecipe>{};
     for (final entry in rowsById.entries) {
@@ -245,11 +250,11 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
         syncedLocal[entry.key] = entry.value;
       }
     }
-    rowsById.clear();
+    final next = <String, StoredRecipe>{};
     for (final r in serverRecipes) {
       final id = r.recipe['id'] as String;
       if (preserved.containsKey(id)) {
-        rowsById[id] = preserved.remove(id)!;
+        next[id] = preserved.remove(id)!;
         continue;
       }
       final local = syncedLocal[id];
@@ -257,9 +262,9 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
       if (local != null &&
           serverTs != null &&
           local.lastModifiedAt.isAfter(serverTs)) {
-        rowsById[id] = local;
+        next[id] = local;
       } else {
-        rowsById[id] = StoredRecipe(
+        next[id] = StoredRecipe(
           row: r.recipe,
           ingredients: r.ingredients,
           syncState: SyncState.synced,
@@ -267,7 +272,10 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
         );
       }
     }
-    rowsById.addAll(preserved);
+    rowsById
+      ..clear()
+      ..addAll(next)
+      ..addAll(preserved);
     await rewriteAll();
     notifyListeners();
   }

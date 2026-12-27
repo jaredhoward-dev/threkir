@@ -232,8 +232,13 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
   Future<void> replaceFromServer(
     List<({Map<String, dynamic> template, List<StoredMealTemplateItem> items})>
         serverTemplates,
+  ) =>
+      takeAnswer(() => _takeTemplates(serverTemplates));
+
+  Future<void> _takeTemplates(
+    List<({Map<String, dynamic> template, List<StoredMealTemplateItem> items})>
+        serverTemplates,
   ) async {
-    requireInitialised('replaceFromServer');
     final preserved = <String, StoredMealTemplate>{};
     final syncedLocal = <String, StoredMealTemplate>{};
     for (final entry in rowsById.entries) {
@@ -243,11 +248,11 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
         syncedLocal[entry.key] = entry.value;
       }
     }
-    rowsById.clear();
+    final next = <String, StoredMealTemplate>{};
     for (final t in serverTemplates) {
       final id = t.template['id'] as String;
       if (preserved.containsKey(id)) {
-        rowsById[id] = preserved.remove(id)!;
+        next[id] = preserved.remove(id)!;
         continue;
       }
       final local = syncedLocal[id];
@@ -255,9 +260,9 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
       if (local != null &&
           serverTs != null &&
           local.lastModifiedAt.isAfter(serverTs)) {
-        rowsById[id] = local;
+        next[id] = local;
       } else {
-        rowsById[id] = StoredMealTemplate(
+        next[id] = StoredMealTemplate(
           row: t.template,
           items: t.items,
           syncState: SyncState.synced,
@@ -265,7 +270,10 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
         );
       }
     }
-    rowsById.addAll(preserved);
+    rowsById
+      ..clear()
+      ..addAll(next)
+      ..addAll(preserved);
     await rewriteAll();
     notifyListeners();
   }

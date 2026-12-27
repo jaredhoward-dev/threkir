@@ -615,8 +615,14 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     List<({Map<String, dynamic> routine, List<StoredRoutineExercise> exercises})>
         serverRoutines, {
     int? fetchLimit,
-  }) async {
-    requireInitialised('replaceFromServer');
+  }) =>
+      takeAnswer(() => _takePage(serverRoutines, fetchLimit));
+
+  Future<void> _takePage(
+    List<({Map<String, dynamic> routine, List<StoredRoutineExercise> exercises})>
+        serverRoutines,
+    int? fetchLimit,
+  ) async {
     DateTime? windowStart;
     if (fetchLimit != null && serverRoutines.length >= fetchLimit) {
       for (final r in serverRoutines) {
@@ -626,23 +632,26 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         }
       }
     }
+    // A routine the page holds is taken from it: a change made elsewhere brings
+    // one held here from before the bound back into it.
+    final inPage = {for (final r in serverRoutines) r.routine['id']};
     final preserved = <String, StoredRoutine>{};
     final syncedLocal = <String, StoredRoutine>{};
     for (final entry in rowsById.entries) {
       if (entry.value.syncState != SyncState.synced) {
         preserved[entry.key] = entry.value;
-      } else if (outsideFetchWindow(
-          entry.value.lastModifiedAt, windowStart, null)) {
+      } else if (!inPage.contains(entry.key) &&
+          outsideFetchWindow(entry.value.lastModifiedAt, windowStart, null)) {
         preserved[entry.key] = entry.value;
       } else {
         syncedLocal[entry.key] = entry.value;
       }
     }
-    rowsById.clear();
+    final next = <String, StoredRoutine>{};
     for (final r in serverRoutines) {
       final id = r.routine['id'] as String;
       if (preserved.containsKey(id)) {
-        rowsById[id] = preserved.remove(id)!;
+        next[id] = preserved.remove(id)!;
         continue;
       }
       final local = syncedLocal[id];
@@ -650,9 +659,9 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
       if (local != null &&
           serverTs != null &&
           local.lastModifiedAt.isAfter(serverTs)) {
-        rowsById[id] = local;
+        next[id] = local;
       } else {
-        rowsById[id] = StoredRoutine(
+        next[id] = StoredRoutine(
           row: r.routine,
           exercises: r.exercises,
           syncState: SyncState.synced,
@@ -660,7 +669,10 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         );
       }
     }
-    rowsById.addAll(preserved);
+    rowsById
+      ..clear()
+      ..addAll(next)
+      ..addAll(preserved);
     await rewriteAll();
     notifyListeners();
   }

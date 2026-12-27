@@ -401,8 +401,16 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     DateTime? windowStart,
     DateTime? windowEnd,
     int? fetchLimit,
-  }) async {
-    requireInitialised('replaceFromServer');
+  }) =>
+      takeAnswer(
+          () => _takeRows(serverRows, windowStart, windowEnd, fetchLimit));
+
+  Future<void> _takeRows(
+    List<Map<String, dynamic>> serverRows,
+    DateTime? windowStart,
+    DateTime? windowEnd,
+    int? fetchLimit,
+  ) async {
     if (windowStart == null &&
         fetchLimit != null &&
         serverRows.length >= fetchLimit) {
@@ -415,23 +423,26 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       // through them: rows at the bound itself may be past the page too.
       windowStart = oldest?.add(const Duration(microseconds: 1));
     }
+    // An entry the answer holds is taken from it, whatever day the copy held
+    // here is dated.
+    final inPage = {for (final row in serverRows) row['id']};
     final preserved = <String, StoredFood>{};
     final syncedLocal = <String, StoredFood>{};
     for (final entry in rowsById.entries) {
       if (entry.value.syncState != SyncState.synced) {
         preserved[entry.key] = entry.value;
-      } else if (outsideFetchWindow(
-          entry.value.startedAt, windowStart, windowEnd)) {
+      } else if (!inPage.contains(entry.key) &&
+          outsideFetchWindow(entry.value.startedAt, windowStart, windowEnd)) {
         preserved[entry.key] = entry.value;
       } else {
         syncedLocal[entry.key] = entry.value;
       }
     }
-    rowsById.clear();
+    final next = <String, StoredFood>{};
     for (final row in serverRows) {
       final id = row['id'] as String;
       if (preserved.containsKey(id)) {
-        rowsById[id] = preserved.remove(id)!;
+        next[id] = preserved.remove(id)!;
         continue;
       }
       // Newer-wins: keep the local synced copy when its modification clock
@@ -443,19 +454,22 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       if (local != null &&
           serverTs != null &&
           local.lastModifiedAt.isAfter(serverTs)) {
-        rowsById[id] = local;
+        next[id] = local;
       } else {
         // Build the synced row's clock from the server's last_modified_at
         // (not wall-clock now) so the next refresh's newer-wins compares
         // like-for-like.
-        rowsById[id] = StoredFood(
+        next[id] = StoredFood(
           row: row,
           syncState: SyncState.synced,
           lastModifiedAt: serverTs,
         );
       }
     }
-    rowsById.addAll(preserved);
+    rowsById
+      ..clear()
+      ..addAll(next)
+      ..addAll(preserved);
     await rewriteAll();
     notifyListeners();
   }

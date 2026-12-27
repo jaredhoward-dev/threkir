@@ -333,6 +333,19 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     });
   }
 
+  /// Runs [change], which puts a server answer in this store, in one turn of
+  /// the write chain, so a load queued ahead of it cannot undo it in memory.
+  /// Nothing happens when [clear] emptied the store while it waited: the
+  /// answer is the departed account's.
+  @protected
+  Future<void> takeAnswer(Future<void> Function() change) async {
+    requireInitialised('replaceFromServer');
+    final before = _wipes;
+    await _serialised(() async {
+      if (before == _wipes) await change();
+    });
+  }
+
   int _revision = 0;
 
   /// Monotonic counter bumped on every mutation (every [notifyListeners]).
@@ -1123,9 +1136,12 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// the prior file or the fully written new one, never a partial or a wiped
   /// directory (which would silently lose unsynced pendingCreate rows). Only
   /// once the new state is durably on disk do we delete files for ids that no
-  /// longer exist. Both passes isolate per-file failures so one bad row can't
-  /// abort the rest; a row whose write throws is still kept so its prior file
-  /// (left intact by the atomic write) isn't then deleted as an orphan.
+  /// longer exist. A file holding work not sent yet that this store does not
+  /// know of is neither written over nor deleted: it is another store's, and
+  /// the only copy once the app is killed (decisions § 3437). Both passes
+  /// isolate per-file failures so one bad row can't abort the rest; a row whose
+  /// write throws is still kept so its prior file (left intact by the atomic
+  /// write) isn't then deleted as an orphan.
   ///
   /// Refuses on an uninitialised store like every other write path (§ 660).
   /// The callers are the subclasses' `replaceFromServer`, which have already
@@ -1166,6 +1182,15 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       // the common refresh case where the server returned identical rows. The
       // file is in `keep`, so the prune pass below won't touch it.
       if (_writtenJson[stored.id] == encoded) continue;
+      final unsent = _unsentIn(file);
+      if (unsent != null &&
+          (stored.syncState == SyncState.synced ||
+              unsent.at.isAfter(stored.lastModifiedAt))) {
+        // Counted as written, or a later refresh would write this row back
+        // once that work, a delete perhaps, has been sent and its file is gone.
+        _writtenJson[stored.id] = encoded;
+        continue;
+      }
       try {
         await writeJsonAtomic(file, json);
         _writtenJson[stored.id] = encoded;
@@ -1179,6 +1204,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       if (entity is! File || !entity.path.endsWith('.json')) continue;
       if (entity.path.endsWith(_indexFilename)) continue;
       if (keep.contains(entity.path)) continue;
+      final unsent = _unsentIn(entity);
+      if (unsent != null && !rowsById.containsKey(unsent.id)) continue;
       try {
         await entity.delete();
         // And forget what that file held. The diff-skip above trusts
@@ -1194,6 +1221,27 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _rebuildSummaries();
     await _persistIndex();
     _lastRewriteLanded = landed;
+  }
+
+  /// The row whose unsent work [file] holds, or null when it holds none or
+  /// cannot be read as a row. Asked of the file, because whoever wrote it may
+  /// have closed, or be in an isolate of its own.
+  ({String id, DateTime at})? _unsentIn(File file) {
+    if (!file.existsSync()) return null;
+    try {
+      final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      if (syncStateFromWire(json['sync_state'] as String?) ==
+          SyncState.synced) {
+        return null;
+      }
+      return (
+        id: (json['row'] as Map)['id'] as String,
+        at: storedClockOrEpoch(json['last_modified_at']),
+      );
+    } catch (e) {
+      debugPrint('$debugLabel: unreadable row ${file.path}: $e');
+      return null;
+    }
   }
 
   /// Bring every other open store over these files up to what this one has just

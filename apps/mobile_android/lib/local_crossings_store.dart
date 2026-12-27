@@ -222,8 +222,14 @@ class LocalCrossingsStore extends OfflineSyncStore<StoredCrossing> {
     List<Map<String, dynamic>> serverRows, {
     String? eventId,
     DateTime? instanceStart,
-  }) async {
-    requireInitialised('replaceFromServer');
+  }) =>
+      takeAnswer(() => _takeRows(serverRows, eventId, instanceStart));
+
+  Future<void> _takeRows(
+    List<Map<String, dynamic>> serverRows,
+    String? eventId,
+    DateTime? instanceStart,
+  ) async {
     final now = DateTime.now().toUtc();
     final at = instanceStart?.toUtc();
     bool outOfScope(Map<String, dynamic> row) =>
@@ -242,17 +248,20 @@ class LocalCrossingsStore extends OfflineSyncStore<StoredCrossing> {
       if (_beyondRetention(entry.value.row['recorded_at'], now)) continue;
       preserved[entry.key] = entry.value;
     }
-    rowsById.clear();
+    final next = <String, StoredCrossing>{};
     for (final row in serverRows) {
       final id = row['id'] as String;
       if (preserved.containsKey(id)) {
-        rowsById[id] = preserved.remove(id)!;
+        next[id] = preserved.remove(id)!;
         continue;
       }
       if (_beyondRetention(row['recorded_at'], now)) continue;
-      rowsById[id] = StoredCrossing(row: row, syncState: SyncState.synced);
+      next[id] = StoredCrossing(row: row, syncState: SyncState.synced);
     }
-    rowsById.addAll(preserved);
+    rowsById
+      ..clear()
+      ..addAll(next)
+      ..addAll(preserved);
     await rewriteAll();
     notifyListeners();
   }
