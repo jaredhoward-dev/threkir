@@ -141,7 +141,10 @@ class _Server extends ApiClient {
   }) async {
     for (final run in runs) {
       log.add('upsert run ${run.id}');
-      final dead = run.routeId != null && !routes.containsKey(run.routeId);
+      final route = run.routeId;
+      final dead = route != null &&
+          (!routes.containsKey(route) ||
+              (ApiClient.runRouteLinkWaits?.call(route) ?? false));
       _land(run, dead ? null : run.routeId);
       if (dead) ApiClient.onRunRouteLinkDropped?.call(run.id, run.routeId!);
     }
@@ -174,6 +177,18 @@ class _Server extends ApiClient {
         fields.contains(RunEditField.routeId)
             ? route
             : runs[run.id]!.routeId);
+  }
+}
+
+class _StuckPacks extends OfflineTilePackStore {
+  _StuckPacks(Future<Directory> Function() root, {this.onMove})
+      : super(root: root);
+  final void Function()? onMove;
+
+  @override
+  Future<void> movePack(String oldRouteId, String newRouteId) async {
+    onMove?.call();
+    throw const FileSystemException('disk full');
   }
 }
 
@@ -257,6 +272,7 @@ void main() {
 
   tearDown(() async {
     ApiClient.onRunRouteLinkDropped = null;
+    ApiClient.runRouteLinkWaits = null;
     await routes.debugWritesSettled();
     await runs.debugWritesSettled();
     root.deleteSync(recursive: true);
@@ -866,10 +882,67 @@ void main() {
       recording = true;
       await cycle();
       expect(routes.routes.single.id, 'taken');
+      expect(server.runs['unsent']!.routeId, isNull);
       expect(sync.debugBackoffState().failures, 0);
       await runBackgroundSyncCycle(server, runs, routes);
       expect(routes.routes.single.id, 'taken');
       expect(journal.existsSync(), isFalse);
+    });
+
+    /// Nothing went up under the new id, and no run names the other account's.
+    void expectHeld() {
+      expect(server.log, isNot(contains('insert route $own')));
+      expect(server.runs.values.map((r) => r.routeId), everyElement(isNull));
+      expect(routes.openMoves, hasLength(1));
+    }
+
+    test('does not go up while what named it could not follow', () async {
+      await hold();
+      final packs = sync.tilePacks;
+      sync.tilePacks = _StuckPacks(() async => packDir);
+      await cycle();
+      expectHeld();
+      expect(sync.debugBackoffState().failures, greaterThan(0));
+      await cycle();
+      expectHeld();
+      sync.tilePacks = packs;
+      await cycle();
+      await expectMoved();
+    });
+
+    test('does not go up when a run starts before all has followed', () async {
+      await hold();
+      sync.tilePacks =
+          _StuckPacks(() async => packDir, onMove: () => recording = true);
+      await cycle();
+      expectHeld();
+      await cycle();
+      expectHeld();
+      await runBackgroundSyncCycle(server, runs, routes);
+      expectHeld();
+      recording = false;
+      sync.tilePacks = OfflineTilePackStore(root: () async => packDir);
+      await cycle();
+      await expectMoved();
+    });
+
+    test('a run pushed from elsewhere never names the other account\'s route',
+        () async {
+      await hold();
+      RouteLinkKeeper(runs, routes).listen();
+      await server.saveRunsBatch(runs.unsyncedRuns);
+      expect(server.runs['unsent']!.routeId, isNull);
+    });
+
+    test('a run on its way up while the route gets its new id is linked to '
+        'that', () async {
+      await hold();
+      final going = stored('unsent');
+      await cycle();
+      await server.saveRunsBatch([going]);
+      expect(server.runs['unsent']!.routeId, isNull);
+      await cycle();
+      expect(server.runs['unsent']!.routeId, own);
     });
 
     test('another account\'s runs on it are left alone', () async {

@@ -137,6 +137,7 @@ void main() {
 
   tearDown(() {
     ApiClient.onRunRouteLinkDropped = null;
+    ApiClient.runRouteLinkWaits = null;
     client.dispose();
   });
 
@@ -161,6 +162,24 @@ void main() {
     expect(fake.runWrites, hasLength(1));
     expect(fake.landed.single['route_id'], _liveRoute);
     expect(dropped, isEmpty);
+  });
+
+  test('a route still to be sent is never named, though the server has a row '
+      'under its id', () async {
+    ApiClient.runRouteLinkWaits = (route) => route == _liveRoute;
+
+    await api.saveRun(_run('one', routeId: _liveRoute));
+    await api.saveRunsBatch([
+      _run('two', routeId: _liveRoute),
+      _run('plain'),
+      _run('three', routeId: _liveRoute),
+    ]);
+
+    expect(fake.landed.map((r) => r['id']), ['one', 'two', 'plain', 'three']);
+    expect(fake.landed.any((r) => r.containsKey('route_id')), isFalse);
+    expect(dropped, [
+      for (final id in ['one', 'two', 'three']) (id, _liveRoute),
+    ]);
   });
 
   test('a batch loses only the dead links, and every run lands once',

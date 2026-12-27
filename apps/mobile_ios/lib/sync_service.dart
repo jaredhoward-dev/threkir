@@ -467,9 +467,14 @@ class SyncService with WidgetsBindingObserver {
           if (own == null) return null;
           moved = true;
           await _finishRouteMoves(store);
-          return own;
+          return _moving(store).contains(own.id) ? null : own;
         });
         if (!ok) anyFailure = true;
+        // One that could not be finished is tried again soon, not only on the
+        // next trigger. A run under way holds it back on purpose.
+        if (_moving(store).isNotEmpty && !(recording?.call() ?? false)) {
+          anyFailure = true;
+        }
         if (moved) {
           final now = {for (final r in runStore.unsyncedRuns) r.id: r};
           unsynced = unsynced.map((r) => now[r.id] ?? r).toList();
@@ -616,7 +621,7 @@ Future<bool> drainPendingDeletes(
 
 /// Push every pending field edit to a synced run of the signed-in runner's
 /// (decisions § 2147), skipping a run queued for remote deletion. Returns
-/// `true` iff every edit landed. Shared by the foreground [SyncService] and
+/// `true` iff every edit landed, or only waits for its route to. Shared by the foreground [SyncService] and
 /// the WorkManager cycle for the same reason [drainPendingDeletes] is.
 Future<bool> pushPendingRunEdits(
   ApiClient api,
@@ -632,12 +637,26 @@ Future<bool> pushPendingRunEdits(
   debugPrint('Sync: pushing ${ids.length} pending run edits ($reason)');
   var settled = true;
   for (final id in ids) {
-    if (!await pushPendingRunEdit(api, runStore, id, routeStore: routeStore)) {
-      settled = false;
+    if (await pushPendingRunEdit(api, runStore, id, routeStore: routeStore)) {
+      continue;
     }
+    // A link waiting on its route is not a failure of its own: what keeps the
+    // route here says whether to try again soon.
+    final left = runStore.pendingEdit(id)?.fields ?? const {};
+    final route = (await runStore.runById(id))?.routeId;
+    if (left.length == 1 &&
+        left.contains(RunEditField.routeId) &&
+        route != null &&
+        (routeStore?.awaitsPush(route) ?? false)) {
+      continue;
+    }
+    settled = false;
   }
   return settled;
 }
+
+Set<String> _moving(LocalRouteStore routes) =>
+    {for (final move in routes.openMoves) move.to};
 
 /// Push [runId]'s pending field edit as a compare-and-swap on the server
 /// `updated_at` it was made on, so no device clock decides which edit wins
@@ -751,11 +770,32 @@ class RouteLinkKeeper {
   /// cycle returns, and a link not on disk by then is lost.
   Future<void> get kept => _kept;
 
-  void listen() => ApiClient.onRunRouteLinkDropped = _onDropped;
+  void listen() {
+    ApiClient.onRunRouteLinkDropped = _onDropped;
+    ApiClient.runRouteLinkWaits = _waits;
+  }
+
+  /// Routes a link was left off for. The route can land, or get a new id, while
+  /// the run is being sent, so by then it may no longer look unsent.
+  final Set<String> _waited = {};
+
+  /// A run saved before its route got a new id can still be on its way up
+  /// naming the old one, which is another account's.
+  bool _waits(String routeId) {
+    final routes = routeStore;
+    if (routes == null ||
+        !routes.holdsUnsent(routeId) &&
+            routes.currentRouteId(routeId) == routeId) {
+      return false;
+    }
+    _waited.add(routeId);
+    return true;
+  }
 
   void stop() {
     if (ApiClient.onRunRouteLinkDropped == _onDropped) {
       ApiClient.onRunRouteLinkDropped = null;
+      ApiClient.runRouteLinkWaits = null;
     }
   }
 
@@ -771,7 +811,10 @@ class RouteLinkKeeper {
     try {
       final routes = routeStore;
       if (routes == null) return;
-      if (!await routes.requeueUnlessOnServer(routeId)) return;
+      if (!_waited.contains(routeId) &&
+          !await routes.requeueUnlessOnServer(routeId)) {
+        return;
+      }
       await runStore.queueRouteLink(runId);
     } catch (e) {
       debugPrint('Sync: could not queue the route link of $runId: $e');
@@ -895,8 +938,11 @@ Future<bool> drainUnsyncedRoutes(
   // Filtered here (inside the shared drain) rather than at each call
   // site so the foreground and background paths can't drift.
   final pendingDeleteIds = routeStore.pendingRemoteDeletesForUser(api.userId);
+  // One given a new id waits until all that named the old one has followed:
+  // sent before that, a stop would leave runs naming another account's route.
+  final moving = _moving(routeStore);
   final unsyncedRoutes = routeStore.unsyncedRoutes
-      .where((r) => !pendingDeleteIds.contains(r.id))
+      .where((r) => !pendingDeleteIds.contains(r.id) && !moving.contains(r.id))
       .toList();
   if (unsyncedRoutes.isEmpty) return true;
   debugPrint(
