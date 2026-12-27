@@ -143,11 +143,11 @@
 		<fieldset class="field">
 			<legend class="field-label">{m('planMeta.goalTime')} <span class="optional">{m('planMeta.optional')}</span></legend>
 			<div class="time-row">
-				<input type="number" min="0" max={RACE_GOAL_MAX_HOURS} bind:value={goalTimeHours} placeholder={m('planMeta.hoursAbbr')} aria-describedby="plan-meta-goal-time-hint" />
+				<input type="number" min="0" max={RACE_GOAL_MAX_HOURS} bind:value={goalTimeHours} placeholder={m('planMeta.hoursAbbr')} aria-label={m('workoutEditor.raceGoalHours')} aria-describedby="plan-meta-goal-time-hint" />
 				<span>:</span>
-				<input type="number" min="0" max="59" bind:value={goalTimeMin} placeholder={m('planMeta.minutesAbbr')} aria-describedby="plan-meta-goal-time-hint" />
+				<input type="number" min="0" max="59" bind:value={goalTimeMin} placeholder={m('planMeta.minutesAbbr')} aria-label={m('workoutEditor.raceGoalMinutes')} aria-describedby="plan-meta-goal-time-hint" />
 				<span>:</span>
-				<input type="number" min="0" max="59" bind:value={goalTimeSec} placeholder={m('planMeta.secondsAbbr')} aria-describedby="plan-meta-goal-time-hint" />
+				<input type="number" min="0" max="59" bind:value={goalTimeSec} placeholder={m('planMeta.secondsAbbr')} aria-label={m('workoutEditor.raceGoalSeconds')} aria-describedby="plan-meta-goal-time-hint" />
 			</div>
 			<span class="field-hint" id="plan-meta-goal-time-hint">
 				{m('planMeta.goalTimeHint')}

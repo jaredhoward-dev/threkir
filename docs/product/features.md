@@ -742,7 +742,7 @@ The `monthly_funding` table stays in the schema but is no longer read by the pag
 **Spec:**
 
 - A plan is a name, a goal phase, a daily calorie target with optional protein / carbs / fat, and an optional training-day override for calories and carbs.
-- Following a plan from today makes it govern every day until stopped; on a governed day `/nutrition`'s rings use the plan's numbers instead of the computed target, the training override applies on a day a run or gym session is logged, and the card names the plan.
+- Following a plan from today makes it govern every day until stopped; on a governed day `/nutrition`'s rings use the plan's numbers instead of the computed target, the training override applies on a day a run or gym session is logged (and the overridden targets are withheld when that day's workouts could not be read), and the card names the plan.
 - The adherence panel judges each prescribed macro met / under / over — ceilings (calories, fat) at up to +10 %, floors (protein, carbs) from −10 % — and the day on target / off target, or partial when under half the calories were logged. Glyph and label carry each verdict, never colour alone.
 - Everything self-hides until a plan exists. Before then the only entry is Save as plan (seeded from the rest-day target) or, without body metrics, a blank plan.
 - `/nutrition/plans/[id]` follows, stops following (today reverts to the computed target), edits, and deletes behind a confirm; deleting never touches the food diary.

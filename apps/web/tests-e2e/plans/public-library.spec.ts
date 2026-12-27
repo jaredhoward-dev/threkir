@@ -263,7 +263,7 @@ test.describe('Public plan library — publish → browse → clone', () => {
 
 		// USER_A owns clubs, so the club picker drawing is the mount finishing.
 		release();
-		await expect(page.getByRole('combobox', { name: 'Club to publish to' })).toBeVisible({
+		await expect(page.getByRole('combobox', { name: 'Publish as a club template' })).toBeVisible({
 			timeout: 10_000
 		});
 		await expect(libraryRow.getByText('This plan is in the public library.')).toBeVisible();

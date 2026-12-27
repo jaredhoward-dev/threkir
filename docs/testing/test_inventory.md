@@ -983,9 +983,9 @@ The stated minimum-browser floor and its exceptions (decisions § 1670). Reads `
 
 Every control on a swept surface carries a one-line explanation (#905 workstream 5): one declared test run per surface that each `<select>`, `<input>` and toggle group has an `aria-describedby` naming an element that exists, or, for a checkbox, a `.hint` / `.field-hint` inside its label; every rendered hint key exists in `en`; and the hint copy spells out the abbreviations the labels print (HR, bpm, kg, lbs, km/h, mph, cm, AI, ml, g). `SURFACES` is the sweep's boundary, and since decisions § 1659 it names every surface the sweep set out to cover — the six preference pages from #919, the plan-and-run path from § 1651, the five creator editors, the five gym / session editors, `/nutrition/targets`, `/segments`, `/races`, `/routes/new` and `/onboarding`. A `<textarea>` is deliberately not a control here. Was `src/routes/settings/prefs_hints_guard.test.ts`.
 
-### `apps/web/src/lib/form_visible_label_guard.test.ts` — 3 tests
+### `apps/web/src/lib/form_visible_label_guard.test.ts` — 4 tests
 
-Every field on a swept form has a visible label that stays (decisions § 3250): two scanner self-tests, then one declaration run per form in `FORMS` (`GymEditor.svelte`, `RoutineEditor.svelte`, `RunEditor.svelte`, the run page's edit form) that fails a field with no wrapping `<label>` with content, no `<label for>` or `MetricLabel labelFor` naming its id, and that is not an `aria-label`led cell of a set grid with a caption row. It reads markup, so it proves a caption exists and not that CSS shows it.
+Every field on a swept form has a visible label that stays (decisions § 3250): two scanner self-tests, one test that every entry of `TOOLBAR_FILTERS_AWAITING_OWNER` still names a control with no visible label, then one declaration run per form in `FORMS` (68 files, decisions § 3323) that fails a field with no wrapping `<label>` with content (a label names only its first control), no `<label for>` or `MetricLabel labelFor` naming its id, that is not an `aria-label`led cell of a set grid with a caption row, and that is not one of two or more `aria-label`led boxes under a visible legend or group name. Text inside `sr-only` or `visually-hidden`, and a select's own options, do not count as a label. It reads markup, so it proves a caption exists and not that CSS shows it.
 
 ### `apps/web/tests-e2e/cross-cutting/full-height-panels.spec.ts` — 3 tests
 
@@ -3908,6 +3908,6 @@ The shipped `importGarminBundle` over zips built in the test, through jsdom's `D
 
 The Strava tile's Disconnect on the phone: what it says when the call succeeds, when the function refuses with a worded reason and when it fails any other way, with the tile left connected on a failure.
 
-### Export worker's conditional writes (decisions § 3265) — `apps/job_worker/internal/supabase_dataexport_jobs_test.go` (30) · `apps/job_worker/internal/handler_data_export_lifecycle_test.go` (23)
+### Export worker's conditional writes (decisions § 3265) — `apps/job_worker/internal/supabase_dataexport_jobs_test.go` (30) · `apps/job_worker/internal/handler_data_export_lifecycle_test.go` (25)
 
 The running stamp and the outcome write carry their state filter and ask for the row back; no row matched is false and not an error, an unreadable answer is an error. In the handler, a row closed as stalled before the stamp is not built, one closed while building does not become ready, and a failure against a closed row is neither recorded nor announced.
