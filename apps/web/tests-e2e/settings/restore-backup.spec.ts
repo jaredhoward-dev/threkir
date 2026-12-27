@@ -259,14 +259,9 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 			expect(data).toHaveLength(0);
 		});
 
-	test('a ZIP missing manifest.json surfaces the documented error string', async ({
+	test('a ZIP that is not a copy from Download my data is refused in plain words', async ({
 		page
 	}) => {
-		// `restoreBackup` throws `Not a valid backup — missing manifest.json`
-		// (apps/web/src/lib/backup/backup.ts:154). The account page catches this
-		// and renders it in the .error-text banner. Pin the exact copy
-		// so an end-user troubleshooting a malformed export gets a
-		// consistent error to search for.
 		const JSZip = (await import('jszip')).default;
 		const zip = new JSZip();
 		// runs.json exists but manifest.json is deliberately absent.
@@ -284,23 +279,60 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		await dialog.getByRole('button', { name: /^Restore$/ }).click();
 
-		await expect(page.locator('.error-text')).toContainText(
-			/missing manifest\.json/i,
-			{ timeout: 10_000 }
-		);
+		const error = page.locator('.error-text');
+		await expect(error).toContainText(/was not saved by Download my data/, { timeout: 10_000 });
+		await expect(error).toContainText(/Everything download or a full backup/);
+		await expect(error).not.toContainText(/manifest/i);
 		// Nothing was imported.
 		await expect(page.getByText(/Restored \d+ runs?\b/)).toHaveCount(0);
 	});
 
-	test('a ZIP with the wrong manifest.format surfaces the "Unexpected format" error', async ({
+	test('the GPX-only download is refused by what it is, with what to use instead', async ({
 		page
 	}) => {
-		// Guards against importing some-other-app's backup ZIP by
-		// accident. `restoreBackup` throws `Unexpected format: <value>`
-		// (apps/web/src/lib/backup/backup.ts:157). The check is
-		// `manifest.format !== 'run-app-backup'`, so any other string
-		// (a sibling product's slug, an empty string, a typo) hits the
-		// same branch — pin one representative case.
+		const JSZip = (await import('jszip')).default;
+		const zip = new JSZip();
+		zip.file('manifest.json', JSON.stringify({ format: 'threkir-gpx', version: 1, count: 1 }));
+		zip.file('2026-04-10-0800-morning-run.gpx', '<gpx/>');
+		const buf = Buffer.from(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
+
+		await page.goto('/settings/integrations');
+		await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
+			name: 'threkir-gpx.zip',
+			mimeType: 'application/zip',
+			buffer: buf
+		});
+		const dialog = page.locator('.modal', { hasText: /Restore from backup/i });
+		await expect(dialog).toBeVisible({ timeout: 5_000 });
+		await dialog.getByRole('button', { name: /^Restore$/ }).click();
+
+		const error = page.locator('.error-text');
+		await expect(error).toContainText(/GPX download for other running apps/, { timeout: 10_000 });
+		await expect(error).toContainText(/Everything download or a full backup/);
+		await expect(error).not.toContainText(/Unexpected format|threkir-gpx/);
+		await expect(page.getByText(/Restored \d+ runs?\b/)).toHaveCount(0);
+	});
+
+	test('a file that is not a zip is refused with what Restore takes', async ({ page }) => {
+		await page.goto('/settings/integrations');
+		await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
+			name: 'morning-run.gpx',
+			mimeType: 'application/gpx+xml',
+			buffer: Buffer.from('<?xml version="1.0"?><gpx version="1.1" creator="Threkir"></gpx>')
+		});
+		const dialog = page.locator('.modal', { hasText: /Restore from backup/i });
+		await expect(dialog).toBeVisible({ timeout: 5_000 });
+		await dialog.getByRole('button', { name: /^Restore$/ }).click();
+
+		const error = page.locator('.error-text');
+		await expect(error).toContainText(/is not a zip/, { timeout: 10_000 });
+		await expect(error).toContainText(/Everything or a full backup/);
+		await expect(page.getByText(/Restored \d+ runs?\b/)).toHaveCount(0);
+	});
+
+	test('a ZIP whose manifest names another format is refused in the same plain words', async ({
+		page
+	}) => {
 		const JSZip = (await import('jszip')).default;
 		const zip = new JSZip();
 		zip.file(
@@ -327,15 +359,9 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 		await expect(dialog).toBeVisible({ timeout: 5_000 });
 		await dialog.getByRole('button', { name: /^Restore$/ }).click();
 
-		await expect(page.locator('.error-text')).toContainText(
-			/Unexpected format/i,
-			{ timeout: 10_000 }
-		);
-		// Surface the rejected format string in the error message so a
-		// user filing a support ticket can quote it back.
-		await expect(page.locator('.error-text')).toContainText(
-			/some-other-backup-format/,
-		);
+		const error = page.locator('.error-text');
+		await expect(error).toContainText(/was not saved by Download my data/, { timeout: 10_000 });
+		await expect(error).not.toContainText(/some-other-backup-format|Unexpected format/);
 		await expect(page.getByText(/Restored \d+ runs?\b/)).toHaveCount(0);
 	});
 

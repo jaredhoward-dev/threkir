@@ -44,6 +44,11 @@ test.describe('/clubs/[slug] — plain member cannot reach admin affordances', (
 		});
 
 		// None of the admin/owner action buttons in the hero.
+		await page.getByTestId('club-actions-trigger').click();
+		await expect(page.getByRole('menuitem', { name: 'Leave' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: 'Edit club' })).toHaveCount(0);
+		await expect(page.getByRole('menuitem', { name: /logo/ })).toHaveCount(0);
+		await page.keyboard.press('Escape');
 		await expect(page.getByRole('button', { name: 'Edit club' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Delete club' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /New event/ })).toHaveCount(0);
@@ -77,9 +82,8 @@ test.describe('/clubs/[slug] — plain member cannot reach admin affordances', (
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Richmond Run Club' })
 		).toBeVisible({ timeout: 10_000 });
-		await expect(
-			page.getByRole('button', { name: 'Report this club' })
-		).toBeVisible({ timeout: 10_000 });
+		await page.getByTestId('club-actions-trigger').click({ timeout: 10_000 });
+		await expect(page.getByRole('menuitem', { name: 'Report this club' })).toBeVisible();
 	});
 });
 
@@ -133,9 +137,10 @@ test.describe('/clubs/[slug] — promoted (non-owner) admin gets admin powers bu
 		).toBeVisible({ timeout: 10_000 });
 
 		// Admin affordances present.
-		await expect(
-			page.getByRole('button', { name: 'Edit club' })
-		).toBeVisible({ timeout: 10_000 });
+		await page.getByTestId('club-actions-trigger').click({ timeout: 10_000 });
+		await expect(page.getByRole('menuitem', { name: 'Edit club' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: 'Report this club' })).toHaveCount(0);
+		await page.keyboard.press('Escape');
 		await expect(
 			page.getByRole('button', { name: /New event/ }).first()
 		).toBeVisible();

@@ -113,19 +113,21 @@ test.describe('saga: club create → 2 users join → owner sees members → del
 			const bobJoinBtn = bobPage.getByRole('button', { name: /Join club/ });
 			await expect(bobJoinBtn).toBeVisible({ timeout: 10_000 });
 			await bobJoinBtn.click();
-			// Successful join flips the button to "Leave".
-			await expect(
-				bobPage.getByRole('button', { name: /Leave/ })
-			).toBeVisible({ timeout: 10_000 });
+			// A successful join takes the Join button away and puts Leave in the menu.
+			await expect(bobJoinBtn).toHaveCount(0, { timeout: 10_000 });
+			await bobPage.getByTestId('club-actions-trigger').click();
+			await expect(bobPage.getByRole('menuitem', { name: 'Leave' })).toBeVisible();
+			await bobPage.keyboard.press('Escape');
 
 			// ── 3. CARL same flow ──
 			await carlPage.goto(`/clubs/${slug}`);
 			const carlJoinBtn = carlPage.getByRole('button', { name: /Join club/ });
 			await expect(carlJoinBtn).toBeVisible({ timeout: 10_000 });
 			await carlJoinBtn.click();
-			await expect(
-				carlPage.getByRole('button', { name: /Leave/ })
-			).toBeVisible({ timeout: 10_000 });
+			await expect(carlJoinBtn).toHaveCount(0, { timeout: 10_000 });
+			await carlPage.getByTestId('club-actions-trigger').click();
+			await expect(carlPage.getByRole('menuitem', { name: 'Leave' })).toBeVisible();
+			await carlPage.keyboard.press('Escape');
 
 			// ── 4. ALICE checks the Members tab ──
 			// Reload so the realtime member-count + Members tab list

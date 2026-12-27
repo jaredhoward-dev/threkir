@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show MapRoundButton;
 
 final Finder _controls = find.byWidgetPredicate((w) =>
     w is ButtonStyleButton ||
     w is IconButton ||
     w is FloatingActionButton ||
     w is RawChip);
+
+/// A button with words on it: what a card may hold two of (issue #1631,
+/// rule 4), and what a page does not float or put in its app bar (rule 5).
+bool labelledButton(Widget w) =>
+    w is FilledButton ||
+    w is OutlinedButton ||
+    w is TextButton ||
+    w is ElevatedButton;
 
 /// The filled buttons a page draws outside its dialogs and sheets (issue
 /// #1631, rule 6), under the theme the test pumped: pump `AppTheme`, since a
@@ -62,3 +71,12 @@ List<Widget> pageControlsOver(WidgetTester tester, Finder map) {
   }
   return over;
 }
+
+/// What [map] itself draws for the reader to press besides its round stack
+/// (issue #1631, rule 3): a labelled button, a chip, a bare icon button.
+List<Widget> controlsOnMapBesidesTheStack(WidgetTester tester, Finder map) => [
+      for (final element
+          in find.descendant(of: map, matching: _controls).evaluate())
+        if (element.findAncestorWidgetOfExactType<MapRoundButton>() == null)
+          element.widget,
+    ];

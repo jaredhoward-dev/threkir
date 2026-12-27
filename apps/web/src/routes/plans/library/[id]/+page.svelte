@@ -2,6 +2,9 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
+	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -39,7 +42,24 @@
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
 	let cloning = $state(false);
+	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
+	let disputeAvailable = $state(false);
 	let shareEnabled = $state(false);
+	// The actions about the page, in the header's menu (issue #1631 rule 5).
+	const pageActions = $derived<ActionMenuItem[]>([
+		...(shareEnabled
+			? [
+					{
+						id: 'share',
+						label: m('session.copyShareLink'),
+						icon: 'link',
+						onSelect: () => void copyShareLink(),
+						testid: 'plan-library-copy-share',
+					},
+				]
+			: []),
+		...organiserDisputeMenuItems(disputeAvailable, m, () => dispute?.open()),
+	]);
 	let shareRef = $state<string | null>(null);
 	let startDate = $state(defaultStartDate());
 
@@ -168,8 +188,12 @@
 	{:else if notFound || !plan}
 		<p class="state">{m('planLibrary.notFound')}</p>
 	{:else}
+		{#snippet headerActions()}
+			<ActionMenu items={pageActions} label={m('session.menu')} icon="more_horiz" testid="plan-library-actions" />
+		{/snippet}
 		<PageHeader
 			flush
+			actions={pageActions.length > 0 ? headerActions : undefined}
 			title={plan.name}
 			subtitle={m('planLibrary.byAuthor', {
 				author: authorHandle ?? m('planLibrary.anonymousAuthor'),
@@ -190,18 +214,10 @@
 			<button class="btn btn-primary" type="button" disabled={cloning} onclick={() => clone()}>
 				{cloning ? m('planLibrary.cloning') : m('planLibrary.clone')}
 			</button>
-			{#if shareEnabled}
-				<button
-					class="btn btn-outline"
-					type="button"
-					onclick={copyShareLink}
-					data-testid="plan-library-copy-share"
-				>
-					<span class="material-symbols" aria-hidden="true">link</span>
-					{m('session.copyShareLink')}
-				</button>
-			{/if}
 			<OrganiserDisputeAction
+				bind:this={dispute}
+				bind:available={disputeAvailable}
+				menuRow
 				targetKind="training_plan"
 				targetId={plan.id}
 				targetLabel={plan.name}

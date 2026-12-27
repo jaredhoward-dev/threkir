@@ -29,7 +29,7 @@ export function stravaArchiveStore(): StravaArchiveStore {
 			const walk = await walkKeyset(RUN_DEDUPE_ORDER, (after, limit) => {
 				let q = supabase
 					.from(TABLES.runs)
-					.select('id, source, started_at, distance_m, external_id, track_url, metadata')
+					.select('id, source, started_at, distance_m, duration_s, external_id, track_url, metadata')
 					.eq('user_id', uid!);
 				if (after) q = q.or(after);
 				for (const k of RUN_DEDUPE_ORDER) {

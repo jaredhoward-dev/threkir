@@ -19,6 +19,7 @@
 	} from '#lib/core/data.ts';
 	import { NEARBY_RUNNERS_ENABLED } from '#lib/social/nearby_flag.ts';
 	import { geocodePlace } from '#lib/routes/geocoding.ts';
+	import { MIN_PLACE_QUERY_LENGTH } from '#lib/routes/geocoding_math.ts';
 	import { PRIVACY_ZONES_KEY, effectiveZoneRadius, type PrivacyZone } from '#lib/routes/privacy.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -125,10 +126,16 @@
 	// the definer RPC which rounds it to ~1 km before storing. Never live GPS.
 	async function saveNearbyArea() {
 		const q = nearbyAreaInput.trim();
-		if (!q || nearbySavingArea) return;
+		if (q.length < MIN_PLACE_QUERY_LENGTH || nearbySavingArea) return;
 		nearbySavingArea = true;
 		try {
-			const place = await geocodePlace(q);
+			const outcome = await geocodePlace(q);
+			if (outcome.status === 'too_short' || outcome.status === 'aborted') return;
+			if (outcome.status === 'unavailable') {
+				showToast(m('discover.nearUnavailable'), 'error');
+				return;
+			}
+			const place = outcome.place;
 			if (!place) {
 				showToast(m('prefs.nearbyAreaNotFound'), 'error');
 				return;
@@ -272,7 +279,7 @@
 						<button
 							type="button"
 							class="btn btn-outline btn-sm"
-							disabled={nearbySavingArea || nearbyAreaInput.trim().length === 0}
+							disabled={nearbySavingArea || nearbyAreaInput.trim().length < MIN_PLACE_QUERY_LENGTH}
 							onclick={saveNearbyArea}
 						>
 							{m('prefs.nearbyAreaSet')}

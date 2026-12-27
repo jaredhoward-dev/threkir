@@ -11,12 +11,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show ListSkeleton, PageHeading;
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
+import '../lib/exercise_demo_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/screens/session_detail_screen.dart';
 import '../lib/session_outline.dart';
 import '../lib/widgets/session_progress_strip.dart';
 
+import 'exercise_demo_gate_on.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart';
 
@@ -409,6 +411,26 @@ Future<LocalGymStore> _gymStore(Directory dir) async {
 void main() {
   // The plugin keeps the instance it first sees, so this precedes every test.
   setUpAll(() => WakelockPlusPlatformInterface.instance = _NoOpWakelock());
+
+  testWidgets('the plan page offers a how-to for a movement with a drawing, '
+      'only behind the gate', (tester) async {
+    final gym = LocalGymStore();
+    await tester.pumpWidget(_wrap(SessionDetailScreen(
+        api: _CircuitFakeApi(), gymStore: gym, planId: 'p1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Squat'), findsOneWidget);
+    expect(find.text('Lunge'), findsOneWidget);
+    expect(exerciseHowToEntry, findsNothing);
+
+    exerciseDemosOnFor(['Squat']);
+    await tester.pump();
+    expect(exerciseHowToEntry, findsOneWidget);
+    expect(find.byKey(const Key('exercise-demo-figure')), findsNothing);
+
+    exerciseDemosGateValue.value = false;
+    await tester.pump();
+    expect(exerciseHowToEntry, findsNothing);
+  });
 
   testWidgets('the loading frame stands step rows, not a bare spinner',
       (tester) async {

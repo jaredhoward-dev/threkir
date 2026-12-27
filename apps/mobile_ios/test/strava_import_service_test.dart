@@ -286,6 +286,37 @@ void main() {
     expect(server.rows['strava:1'], 'web-id');
   });
 
+  test('the repeat after one already here from Strava is added, on this '
+      'phone and on the account', () async {
+    final held = Run(
+      id: 'held',
+      startedAt: DateTime.utc(2020, 1, 1),
+      duration: const Duration(seconds: 90),
+      distanceMetres: 400,
+      track: const [],
+      source: RunSource.strava,
+      externalId: 'strava:900',
+    );
+    await store.save(held);
+    final server = _FakeServer()
+      ..rows['strava:900'] = 'held'
+      ..identities.add((
+        id: 'held',
+        startedAt: held.startedAt,
+        distanceMetres: 400,
+        externalId: 'strava:900',
+      ));
+    final service = await run(
+        archive(0,
+            extra: '901,2020-01-01T00:02:30.000Z,Rep 2,Run,90,0.4,150,\n'
+                '902,2020-01-01T00:00:20.000Z,Rep 1 again,Run,90,0.4,150,\n'),
+        server);
+    expect(service.progress.added, 1);
+    expect(service.progress.alreadyHere, 1);
+    expect(server.sent.map((r) => r.externalId), contains('strava:901'));
+    expect(server.sent.map((r) => r.externalId), isNot(contains('strava:902')));
+  });
+
   test('imported offline over a web copy, the server row wins at upload',
       () async {
     final server = _FakeServer()

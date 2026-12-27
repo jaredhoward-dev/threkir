@@ -1,7 +1,11 @@
 <script lang="ts">
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
+	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
+	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import OrganiserDisputeAction from '#lib/components/OrganiserDisputeAction.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -18,6 +22,8 @@
 
 	const routineId = $derived(page.params.id ?? '');
 
+	const demos = exerciseDemoLibrary();
+
 	let detail = $state<GymRoutineDetail | null>(null);
 	let authorHandle = $state<string | null>(null);
 	let isOfficial = $state(false);
@@ -25,6 +31,9 @@
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
 	let adopting = $state(false);
+	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
+	let disputeAvailable = $state(false);
+	const pageActions = $derived(organiserDisputeMenuItems(disputeAvailable, t, () => dispute?.open()));
 
 	async function load() {
 		loading = true;
@@ -130,8 +139,12 @@
 	{:else if notFound || !detail}
 		<p class="state" data-testid="gym-library-not-found">{t('gymLibrary.notFound')}</p>
 	{:else}
+		{#snippet headerActions()}
+			<ActionMenu items={pageActions} label={t('session.menu')} icon="more_horiz" testid="gym-library-actions" />
+		{/snippet}
 		<PageHeader
 			flush
+			actions={pageActions.length > 0 ? headerActions : undefined}
 			title={detail.routine.title}
 			subtitle={t('gymLibrary.byAuthor', {
 				author: authorHandle ?? t('gymLibrary.anonymousAuthor'),
@@ -157,6 +170,9 @@
 				{adopting ? t('gymLibrary.adopting') : t('gymLibrary.adopt')}
 			</button>
 			<OrganiserDisputeAction
+				bind:this={dispute}
+				bind:available={disputeAvailable}
+				menuRow
 				targetKind="gym_routine"
 				targetId={detail.routine.id}
 				targetLabel={detail.routine.title}
@@ -171,6 +187,7 @@
 				{#each detail.exercises as ex (ex.id)}
 					<li class="exercise-card">
 						<span class="exercise-name">{ex.exercise_name}</span>
+						<ExerciseDemoLink library={demos.current} name={ex.exercise_name} />
 						<table class="set-table">
 							<thead>
 								<tr>
@@ -255,6 +272,9 @@
 	}
 	.exercise-name {
 		font-weight: 600;
+	}
+	.exercise-card :global(.demo-link) {
+		align-self: flex-start;
 	}
 	.set-table {
 		border-collapse: collapse;

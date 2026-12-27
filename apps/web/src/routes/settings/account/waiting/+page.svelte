@@ -21,11 +21,18 @@
 		deleteFacts,
 		kindKey,
 		parseChangeRequests,
+		settingChanged,
 		undoSaid,
 		type ChangeRequest,
 		type Wording,
 	} from '#lib/settings/change_requests.ts';
-	import { fetchChangeRows, isWaitingOff, sendAnswer, sendUndo } from '#lib/settings/change_requests_api.ts';
+	import {
+		fetchChangeRows,
+		isWaitingOff,
+		sendAnswer,
+		sendUndo,
+		showChangedSettings,
+	} from '#lib/settings/change_requests_api.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 
 	type Press = 'approve' | 'refuse' | 'undo';
@@ -118,8 +125,10 @@
 		problem = null;
 		const name = nameOf(r);
 		let failed: string | null = null;
+		let settingsChanged = false;
 		try {
 			const answer = press === 'undo' ? await sendUndo(r.id) : await sendAnswer(r.id, press === 'approve');
+			settingsChanged = settingChanged(r.kind, press, answer);
 			const said = press === 'undo' ? undoSaid(answer) : answerSaid(answer, r.action);
 			if (said) showToast(m(said.key, { name }), said.tone);
 			else failed = failure(null, press);
@@ -133,9 +142,17 @@
 			// A lost reply can hide an answer that did arrive: the row says to try
 			// again only while its button is still there to press.
 			if (items.some((i) => i.id === r.id && i.applied === r.applied)) problem = { id: r.id, text: failed };
-			else showToast(m('waiting.unsure'), 'info');
+			else {
+				showToast(m('waiting.unsure'), 'info');
+				settingsChanged = r.kind === 'setting' && press !== 'refuse';
+			}
 		} else if (!fresh) {
 			view = 'failed';
+		}
+		// The change is saved whatever happens here: a failed read leaves the
+		// old units showing until the settings are next loaded.
+		if (settingsChanged) {
+			await showChangedSettings().catch((e) => console.error('waiting for you: settings not refreshed', e));
 		}
 		busy = null;
 		await tick();

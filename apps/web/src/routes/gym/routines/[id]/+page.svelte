@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { gymRoutineEditEnabled } from '#lib/gym/routine_edit_flag.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
+	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { smartBack } from '#lib/util/smart_back.ts';
@@ -23,6 +25,8 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
+
+	const demos = exerciseDemoLibrary();
 
 	let detail = $state<GymRoutineDetail | null>(null);
 	let loading = $state(true);
@@ -279,6 +283,7 @@
 				<li class="card-elevated exercise-card" class:supersetted={ex.superset_group != null}>
 					<div class="exercise-head">
 						<span class="exercise-name">{ex.exercise_name}</span>
+						<ExerciseDemoLink library={demos.current} name={ex.exercise_name} />
 						{#if ex.superset_group != null}
 							<span class="chip chip-superset" data-testid="routine-superset-badge">
 								<span class="material-symbols" aria-hidden="true">repeat</span>

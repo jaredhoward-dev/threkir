@@ -433,6 +433,12 @@ test.describe('/share/run/[id] — a still-running broadcast (issue #666 A2)', (
 		const cta = page.getByTestId('share-run-live-cta');
 		await expect(cta).toBeVisible({ timeout: 10_000 });
 		await expect(cta.locator('a')).toHaveAttribute('href', `/live/${liveRunId}`);
+
+		// One filled button (issue #1631 rule 6): Watch live, so the sign-up
+		// card at the foot is outlined beside it.
+		await expect(page.getByTestId('share-run-live-watch')).toHaveClass(/btn-primary/);
+		await expect(page.getByTestId('share-run-signup')).toHaveClass(/btn-outline/);
+		await expect(page.getByTestId('share-run-signup')).not.toHaveClass(/btn-primary/);
 	});
 
 	test('a finished run shows no live CTA', async ({ page, mockRoute }) => {
@@ -447,6 +453,7 @@ test.describe('/share/run/[id] — a still-running broadcast (issue #666 A2)', (
 
 		await expect(page.locator('.run-meta')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('share-run-live-cta')).toHaveCount(0);
+		await expect(page.getByTestId('share-run-signup')).toHaveClass(/btn-primary/);
 	});
 });
 

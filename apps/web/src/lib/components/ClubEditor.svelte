@@ -92,11 +92,12 @@
 			}
 			// Geocode the location string so the new club is searchable
 			// by region (see `searchClubs` + migration 20260905_001).
-			// Null is fine — the club still appears via the ILIKE branch
+			// No place is fine — the club still appears via the ILIKE branch
 			// and the column can be filled by a later edit.
 			let locationPointWkt: string | undefined;
 			if (location.trim()) {
-				const place = await geocodePlace(location.trim());
+				const outcome = await geocodePlace(location.trim());
+				const place = outcome.status === 'ok' ? outcome.place : null;
 				if (place) {
 					locationPointWkt = `SRID=4326;POINT(${place.center.lng} ${place.center.lat})`;
 				}

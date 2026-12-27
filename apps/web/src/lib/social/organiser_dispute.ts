@@ -8,6 +8,7 @@
 import type { MessageKey } from '#lib/i18n/messages.ts';
 import type { OrganiserDisputeTargetKind } from '#lib/types.ts';
 import type { OrganiserClubCandidate } from '#lib/integrations/race_course_access.ts';
+import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 
 /** Mirrors resolve_organiser_dispute's default and bounds. */
 export const DISPUTE_DEADLINE_DEFAULT_DAYS = 14;
@@ -24,6 +25,27 @@ export function disputeClubsFor(
 	targetClubId: string | null,
 ): OrganiserClubCandidate[] {
 	return myOrganiserClubs.filter((c) => c.id !== targetClubId);
+}
+
+/** The page menu's "Report as your organisation" row, or none when the runner
+ *  has no club to report for. A report, so it is never a visible button and
+ *  sits last in the menu (issue #1631 rule 5). */
+export function organiserDisputeMenuItems(
+	available: boolean,
+	t: (key: MessageKey) => string,
+	open: () => void,
+): ActionMenuItem[] {
+	if (!available) return [];
+	return [
+		{
+			id: 'organiser-dispute',
+			label: t('organiserDispute.action'),
+			icon: 'flag',
+			onSelect: open,
+			destructive: true,
+			testid: 'organiser-dispute-open',
+		},
+	];
 }
 
 /** A whole number of days the RPC accepts, or null when the input is not one. */

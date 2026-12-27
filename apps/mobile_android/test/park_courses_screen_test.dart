@@ -22,7 +22,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:ui_kit/ui_kit.dart'
-    show DetailPage, MapControlSeat, MapRoundButton;
+    show DetailHero, DetailPage, MapControlSeat, MapRoundButton, PageBarTitle;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
@@ -41,6 +41,8 @@ import '../lib/widgets/elevation_chart.dart';
 import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
 import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
+import 'map_page_actions.dart';
+import 'map_page_seat.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart' show pumpUntilStoreWritesSettle;
 import 'shell_harness.dart';
@@ -733,6 +735,59 @@ void main() {
       await walkScrollable(tester, primaryScrollable(), 'Park course');
       await _unmount(tester);
     }, layoutOnly: true);
+
+    Future<void> signedOutBoardShowsSignIn(
+      WidgetTester tester,
+      Locale locale, {
+      double? textScale,
+    }) async {
+      final Widget board = ParkCourseBoardScreen(
+        api: _ParksApi(viewer: null),
+        listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+        course: _course(name: 'Beaver Lake Trail', distanceM: 3595),
+      );
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: textScale == null
+            ? board
+            : Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: board,
+                ),
+              ),
+      ));
+      await _settle(tester);
+      final signIn = find.widgetWithText(
+          FilledButton, l10nFor(locale).signInRequiredAction);
+      expect(signIn, findsOneWidget);
+      expect(
+        find.ancestor(of: signIn, matching: find.byType(Scrollable)),
+        findsOneWidget,
+        reason: 'Sign in must scroll with the page, not in a box of its own',
+      );
+      await walkScrollable(tester, primaryScrollable(), 'Signed-out board');
+      final page = tester.getRect(primaryScrollable());
+      final button = tester.getRect(signIn);
+      expect(button.top, greaterThanOrEqualTo(page.top));
+      expect(button.bottom, lessThanOrEqualTo(page.bottom),
+          reason: 'Sign in is cut off at the end of the page');
+      expect(button.left, greaterThanOrEqualTo(0));
+      expect(button.right, lessThanOrEqualTo(kWorstCasePhone.width));
+      await _unmount(tester);
+    }
+
+    worstCaseTestWidgets('the signed-out board and its Sign in',
+        signedOutBoardShowsSignIn);
+
+    testWidgets('the signed-out board shows Sign in whole at 320 dp and 1.5x',
+        (tester) async {
+      useWorstCasePhone(tester);
+      await signedOutBoardShowsSignIn(tester, const Locale('en'),
+          textScale: 1.5);
+      expectNoOverflow(tester, 'Signed-out board at 1.5x');
+    });
 
     worstCaseTestWidgets('a closed course and its notices',
         (tester, locale) async {
@@ -1692,6 +1747,120 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('over a 3-button bar the stack keeps its seat and the sheet '
+        'ends above the bar, at rest and with a course picked; nothing is '
+        'filled at rest and Run this course is the one filled button, in the '
+        'sheet (issue #1631 rules 1 and 4 to 7)', (tester) async {
+      simulateThreeButtonBar(tester);
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(
+          courses: [
+            _course(id: 'a', name: 'Lake Loop', routeId: 'route-1'),
+            _course(id: 'b', name: 'Bluff', distanceM: 4000),
+          ],
+        ),
+        listing: _park(
+          id: 'p1',
+          name: 'Pocahontas State Park',
+          websiteUrl: 'https://example.org/park',
+        ),
+      )));
+      await _settle(tester);
+      expectMapPageSeat(tester);
+      expectMapPageActions(tester, filled: null);
+      // The park's website is a row of the bar's menu, the bar's one action.
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byWidgetPredicate(_labelledButton),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('park-menu')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('park-course-a')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      final picked = find.byKey(const Key('park-picked-course'));
+      expect(picked, findsOneWidget);
+      expectMapPageSeat(tester);
+      expectMapPageActions(
+        tester,
+        filled: find.byKey(const Key('park-picked-run')),
+      );
+      expect(
+        find.descendant(
+            of: picked, matching: find.byWidgetPredicate(_labelledButton)),
+        findsNWidgets(2),
+      );
+      final barTop = kSeatScreen.height - kThreeButtonBar.bottom;
+      expect(
+        tester.getRect(find.byKey(const Key('park-picked-run'))).bottom,
+        lessThanOrEqualTo(barTop),
+      );
+
+      await tester.tap(find.byKey(const Key('park-picked-close')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      expect(picked, findsNothing);
+      expectMapPageSeat(tester);
+      expectMapPageActions(tester, filled: null);
+      await _unmount(tester);
+    });
+
+    testWidgets('a pick moves the screen reader to the picked course\'s '
+        'heading, and closing it returns to the card picked from', (
+      tester,
+    ) async {
+      tallView(tester);
+      final handle = tester.ensureSemantics();
+      final moved = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, (m) async {
+        if (m is Map && m['type'] == 'focus') moved.add(m['nodeId']);
+        return null;
+      });
+      addTearDown(() => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, null));
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(
+          courses: [
+            _course(id: 'a', name: 'Lake Loop'),
+            _course(id: 'b', name: 'Bluff', distanceM: 4000),
+          ],
+        ),
+        listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+      )));
+      await _settle(tester);
+      expect(moved, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('park-course-b')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      final heading =
+          tester.getSemantics(find.byKey(const Key('park-picked-name')));
+      expect(heading.flagsCollection.isHeader, isTrue);
+      expect(moved, [heading.id]);
+
+      moved.clear();
+      await tester.tap(find.byKey(const Key('park-picked-close')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      final card = tester
+          .getSemantics(find.byKey(const ValueKey('park-course-name-b')));
+      expect(card.label, contains('Bluff'));
+      expect(moved, [card.id]);
+      expect(
+        card.id,
+        isNot(tester
+            .getSemantics(find.byKey(const ValueKey('park-course-name-a')))
+            .id),
+      );
+      handle.dispose();
+      await _unmount(tester);
+    });
+
     testWidgets('a second tap on the picked card opens its course', (
       tester,
     ) async {
@@ -2580,6 +2749,46 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('park-picked-name'))).data,
         'River Trail',
       );
+      await _unmount(tester);
+    });
+
+    testWidgets(
+        'closing a course whose card moved when fresh courses replaced the '
+        'saved copy returns the screen reader to that course\'s own card', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final moved = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, (m) async {
+        if (m is Map && m['type'] == 'focus') moved.add(m['nodeId']);
+        return null;
+      });
+      addTearDown(() => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, null));
+      final api = await pickOnSavedCopy(tester);
+      api.courses.addAll([
+        _course(id: 'c0', name: 'Short Spur', distanceM: 400),
+        _course(id: 'c1', name: 'Lake Loop'),
+        _course(id: 'c2', name: 'River Trail', distanceM: 3000),
+      ]);
+      api.offline = false;
+      connectivity.add([ConnectivityResult.none]);
+      await _settle(tester);
+      connectivity.add([ConnectivityResult.wifi]);
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+
+      moved.clear();
+      await tester.tap(find.byKey(const Key('park-picked-close')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      final card = tester
+          .getSemantics(find.byKey(const ValueKey('park-course-name-c2')));
+      expect(card.label, contains('River Trail'));
+      expect(moved, [card.id]);
+      handle.dispose();
       await _unmount(tester);
     });
 
@@ -4710,6 +4919,58 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('Share GPX names the file after the course, keeping its '
+        'letters and dropping what a file name cannot hold', (tester) async {
+      tallView(tester);
+      final tmp = Directory.systemTemp.createTempSync('park_course_gpx_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPathProvider(tmp);
+      addTearDown(() => PathProviderPlatform.instance = previous);
+      const share = MethodChannel('dev.fluttercommunity.plus/share');
+      final shared = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(share, (call) async {
+        final args = call.arguments as Map;
+        shared.addAll((args['paths'] as List).cast<String>());
+        return 'dev.fluttercommunity.plus/share/success';
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(share, null));
+
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(name: 'Sentier du Lac: Été / 東山'),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final row = find.byKey(const Key('park-course-share-gpx'));
+      await _openCourseMenu(tester);
+      await tester.runAsync(() async => tester.tap(row));
+      await pumpUntil(
+        tester,
+        () => shared.isNotEmpty,
+        describe: 'Share GPX to hand its file to the share sheet',
+      );
+      expect(shared, ['${tmp.path}/Sentier_du_Lac_Été_東山.gpx']);
+      expect(File(shared.single).existsSync(), isTrue);
+      await pumpUntil(
+        tester,
+        () => tester
+            .widget<DetailPage>(find.byType(DetailPage))
+            .actions
+            .any((a) =>
+                a.key == const Key('park-course-share-gpx') &&
+                a.onPressed != null),
+        describe: 'Share GPX to come back once the share sheet closes',
+      );
+      await _unmount(tester);
+    });
+
     testWidgets('an empty board is an invitation, with its filters hidden', (
       tester,
     ) async {
@@ -4891,6 +5152,83 @@ void main() {
       await _settle(tester);
       expect(api.leaderboardSeasons, isEmpty);
       expect(find.text("Sign in to see this course's boards."), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('over a 3-button bar Run this course is pinned above the bar '
+        'and the page ends above it; the name is the bar\'s title and heads '
+        'the page (issue #1631 rules 1 and 2)', (tester) async {
+      simulateThreeButtonBar(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(name: 'Lake Loop', routeId: 'route-1'),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final barTop = kSeatScreen.height - kThreeButtonBar.bottom;
+      final run = tester.getRect(find.byKey(const Key('park-course-run')));
+      expect(run.bottom, lessThanOrEqualTo(barTop));
+      final page = find.ancestor(
+          of: find.byType(DetailHero), matching: find.byType(ListView));
+      expect(tester.getRect(page).bottom, lessThanOrEqualTo(run.top));
+      // One title: the bar's, which the hero under it says in full until it
+      // scrolls away. Nothing but the bar is above the page.
+      final bar = find.byType(AppBar);
+      expect(tester.getRect(bar).top, 0);
+      expect(
+        tester
+            .widget<PageBarTitle>(
+                find.descendant(of: bar, matching: find.byType(PageBarTitle)))
+            .text,
+        'Lake Loop',
+      );
+      expect(tester.getRect(page).top, tester.getRect(bar).bottom);
+      final hero = find.descendant(
+          of: find.byType(DetailHero), matching: find.text('Lake Loop'));
+      expect(hero, findsOneWidget);
+      expect(
+        find.descendant(
+          of: bar,
+          matching: find.byWidgetPredicate(_labelledButton),
+        ),
+        findsNothing,
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('with nothing pinned the page itself ends above a 3-button '
+        'bar, scrolled to its last line (issue #1631 rule 1)', (tester) async {
+      simulateThreeButtonBar(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(name: 'Lake Loop'),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-run')), findsNothing);
+      final barTop = kSeatScreen.height - kThreeButtonBar.bottom;
+      final page = find.ancestor(
+          of: find.byType(DetailHero), matching: find.byType(ListView));
+      expect(tester.getRect(page).bottom, closeTo(barTop, 0.5));
+      await tester.drag(page, const Offset(0, -6000));
+      await _settle(tester);
+      for (final e in find
+          .descendant(of: page, matching: find.byType(Text))
+          .hitTestable()
+          .evaluate()) {
+        expect(
+          tester.getRect(find.byWidget(e.widget)).bottom,
+          lessThanOrEqualTo(barTop + 0.5),
+        );
+      }
       await _unmount(tester);
     });
 

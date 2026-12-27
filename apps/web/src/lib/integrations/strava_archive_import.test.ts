@@ -21,6 +21,10 @@ import {
 } from './strava-zip';
 import { toExistingRun } from './strava-zip-dedupe';
 import type { ShoeLike } from './strava_gear';
+import { installDomParser } from './xml_test_dom';
+
+// node has no DOMParser; the GPX members below need one.
+installDomParser();
 
 const HEADER =
 	'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Activity Gear,Filename,Elapsed Time,Distance,Elapsed Time,Moving Time,Distance,Elevation Gain,Media';
@@ -34,6 +38,7 @@ interface Row {
 	gear?: string;
 	file?: string;
 	metres?: number;
+	seconds?: number;
 	media?: string;
 }
 
@@ -56,10 +61,10 @@ function csv(rows: Row[], header = HEADER): string {
 				q(r.description ?? ''),
 				q(r.gear ?? ''),
 				r.file ?? '',
-				2400,
+				r.seconds ?? 2400,
 				((r.metres ?? 5000) / 1000).toFixed(2),
-				2400,
-				1800,
+				r.seconds ?? 2400,
+				r.seconds ?? 1800,
 				r.metres ?? 5000,
 				42,
 				q(r.media ?? ''),
@@ -98,6 +103,7 @@ class Account implements StravaArchiveStore {
 				source: r.input.source,
 				started_at: r.input.started_at,
 				distance_m: r.input.distance_m,
+				duration_s: r.input.duration_s,
 				external_id: r.input.external_id,
 				track_url: r.track ? 'x' : null,
 				metadata: { ...r.input.metadata, import_pending_photos: r.pending },
@@ -156,6 +162,7 @@ test('a run recorded in the app two seconds and a few metres apart is not import
 			source: 'app',
 			started_at: '2019-03-10T01:15:02+00:00',
 			distance_m: 4993,
+			duration_s: 1800,
 			stravaId: null,
 			hasTrack: true,
 			pendingPhotos: [],
@@ -171,13 +178,77 @@ test('a run recorded in the app two seconds and a few metres apart is not import
 	assert.deepEqual(account.runs.map((r) => r.input.external_id), ['strava:2']);
 });
 
-test('two Strava activities close together are two activities', async () => {
+test('repeats of a track session, one after another, are each their own run', async () => {
 	const account = new Account();
-	const rows = [{ id: '1' }, { id: '2', date: 'Mar 10, 2019, 1:16:00 AM' }];
+	const rep = { metres: 400, seconds: 90 };
+	const rows = [
+		{ id: '1', ...rep },
+		{ id: '2', date: 'Mar 10, 2019, 1:17:30 AM', ...rep },
+		{ id: '3', date: 'Mar 10, 2019, 1:20:00 AM', ...rep },
+	];
 	const file = await zipOf({ 'activities.csv': csv(rows) });
-	assert.equal((await importStravaZip(file, account)).imported, 2);
+	assert.equal((await importStravaZip(file, account)).imported, 3);
 	const again = await importStravaZip(file, account);
-	assert.deepEqual([again.imported, again.skipped], [0, 2]);
+	assert.deepEqual([again.imported, again.skipped], [0, 3]);
+});
+
+test('one run uploaded to Strava twice, by a watch and by a phone, is added once', async () => {
+	const account = new Account();
+	const rows = [{ id: '1' }, { id: '2', date: 'Mar 10, 2019, 1:15:20 AM', metres: 5050 }];
+	const file = await zipOf({ 'activities.csv': csv(rows) });
+	const out = await importStravaZip(file, account);
+	assert.deepEqual([out.imported, out.skipped], [1, 1]);
+	assert.deepEqual(account.runs.map((r) => r.input.external_id), ['strava:1']);
+
+	// The other upload of a run that is already here from Strava, and the
+	// repeat that follows one already here.
+	const later = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '3', date: 'Mar 10, 2019, 1:14:50 AM', metres: 4980 },
+				{ id: '4', date: 'Mar 12, 2019, 1:15:00 AM', metres: 400, seconds: 90 },
+				{ id: '5', date: 'Mar 12, 2019, 1:17:30 AM', metres: 400, seconds: 90 },
+			]),
+		}),
+		account,
+	);
+	assert.deepEqual([later.imported, later.skipped], [2, 1]);
+});
+
+const GPX_HALF_HOUR = `<?xml version="1.0"?>
+<gpx version="1.1" creator="test"><trk><trkseg>
+  <trkpt lat="47.37" lon="8.54"><ele>400</ele><time>2019-03-10T01:15:00Z</time></trkpt>
+  <trkpt lat="47.371" lon="8.541"><ele>405</ele><time>2019-03-10T01:45:00Z</time></trkpt>
+</trkseg></trk></gpx>`;
+
+test('one run uploaded twice with no time in either row is added once, by the time its file spans', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', seconds: 0, file: 'activities/1.gpx' },
+				{ id: '2', seconds: 0, file: 'activities/2.gpx' },
+			]),
+			'activities/1.gpx': GPX_HALF_HOUR,
+			'activities/2.gpx': GPX_HALF_HOUR,
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.skipped], [1, 1]);
+	assert.deepEqual(account.runs.map((r) => [r.input.external_id, r.input.duration_s]), [['strava:1', 1800]]);
+
+	// With no file there is no span: neither lasted any time, so both are kept.
+	const bare = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '3', date: 'Mar 12, 2019, 1:15:00 AM', seconds: 0 },
+				{ id: '4', date: 'Mar 12, 2019, 1:15:00 AM', seconds: 0 },
+			]),
+		}),
+		account,
+	);
+	assert.deepEqual([bare.imported, bare.skipped], [2, 0]);
+	assert.deepEqual(account.runs.slice(1).map((r) => r.input.duration_s), [0, 0]);
 });
 
 test('a map that did not upload is reported, and running the archive again fills it in', async () => {
@@ -752,6 +823,7 @@ function accountWithHistory(): Account {
 			source: 'garmin',
 			started_at: '2024-03-13T06:30:40+00:00',
 			distance_m: 10120,
+			duration_s: 3600,
 			stravaId: null,
 			hasTrack: true,
 			pendingPhotos: [],
@@ -761,6 +833,7 @@ function accountWithHistory(): Account {
 			source: 'strava',
 			started_at: '2024-03-14T06:30:00+00:00',
 			distance_m: 5000,
+			duration_s: 1800,
 			stravaId: '9000000014',
 			hasTrack: false,
 			pendingPhotos: [],

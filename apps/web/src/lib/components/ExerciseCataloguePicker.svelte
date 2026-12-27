@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Exercise, ExerciseCategory } from '#lib/types.ts';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
+	import ExerciseDemoLink from '#lib/components/ExerciseDemoLink.svelte';
+	import { exerciseDemoLibrary } from '#lib/exercise_demos/use_library.svelte.ts';
 	import { createCustomExercise } from '#lib/core/data.ts';
 	import { cataloguePickerView, shadowsSeededGlobal } from './exercise_catalogue_picker';
 	import { dedupeShadowedExercises } from '#lib/gym/exercise_catalogue.ts';
@@ -40,6 +42,8 @@
 		'full_body',
 		'other',
 	];
+
+	const demos = exerciseDemoLibrary();
 
 	let query = $state('');
 	let category = $state<ExerciseCategory | 'all'>('all');
@@ -137,6 +141,7 @@
 							<span class="cat">{categoryLabel(e.category)}</span>
 						</span>
 					</button>
+					<ExerciseDemoLink library={demos.current} name={e.name} />
 				</li>
 			{/each}
 		</ul>
@@ -188,8 +193,14 @@
 		max-height: 22rem;
 		overflow-y: auto;
 	}
+	.results li {
+		display: flex;
+		align-items: center;
+		gap: var(--space-xs);
+	}
 	.result {
-		width: 100%;
+		flex: 1;
+		min-width: 0;
 		display: flex;
 		justify-content: space-between;
 		align-items: center;

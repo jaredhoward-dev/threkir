@@ -162,10 +162,10 @@
 					disabled={uploading}
 				/>
 				<div class="pending-actions">
-					<button class="btn btn-secondary btn-sm" type="button" onclick={cancelPending} disabled={uploading}>
+					<button class="btn btn-outline btn-sm" type="button" onclick={cancelPending} disabled={uploading}>
 						{m('routePhotos.cancel')}
 					</button>
-					<button class="btn btn-primary btn-sm" type="button" onclick={uploadPending} disabled={uploading}>
+					<button class="btn btn-secondary btn-sm" type="button" onclick={uploadPending} disabled={uploading}>
 						{uploading ? m('routePhotos.uploading') : m('routePhotos.upload')}
 					</button>
 				</div>

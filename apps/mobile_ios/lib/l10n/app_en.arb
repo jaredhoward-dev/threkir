@@ -459,6 +459,10 @@
   "@importRefusedNotBackup": {
     "description": "Error detail inside a restore-failed status when the chosen ZIP is not a backup written by this app"
   },
+  "importRefusedGpxDownload": "This zip is a GPX download for other running apps, which cannot be restored here. Use an Everything download or a full backup instead.",
+  "@importRefusedGpxDownload": {
+    "description": "Error detail inside a restore-failed status when the chosen ZIP is this app's GPX-only download, which holds files for other apps and no copy to restore. Everything is the name of the main download choice."
+  },
   "importRefusedBackupTooNew": "This backup was made by a newer version of the app. Update the app, then restore it.",
   "@importRefusedBackupTooNew": {
     "description": "Error detail inside a restore-failed status when the backup was written by a newer app version than this one"
@@ -1050,6 +1054,18 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "importHealthCopiesAddedOnce": "{count, plural, one{{count} run was in {label} twice and was added once.} other{{count} runs were in {label} twice and were added once.}}",
+  "@importHealthCopiesAddedOnce": {
+    "description": "Line under a Health Connect or Apple Health import's result: how many of the runs added were in the health store twice (written by two apps) and were added as one run. label is the store's name.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "label": {
+        "type": "String"
       }
     }
   },
@@ -13135,7 +13151,7 @@
   "@dataDownloadList": {
     "description": "Choice: a spreadsheet of runs"
   },
-  "dataDownloadListHint": "A spreadsheet file, in your units and your local time.",
+  "dataDownloadListHint": "A spreadsheet file, in your units and your local time. Import runs can read it back only as plain entries with no map; for a copy you can restore, choose Everything.",
   "@dataDownloadListHint": {
     "description": "What A list of my runs is"
   },
@@ -17477,6 +17493,10 @@
   "shareCardExport": "Export",
   "@shareCardExport": {
     "description": "Button to export a run to a file format"
+  },
+  "shareCardExportGpxNote": "Comes back in as a route, not as a run",
+  "@shareCardExportGpxNote": {
+    "description": "Second line under GPX in the run share card's Export menu: the file can be imported again only as a route"
   },
   "shareCardShareLink": "Share link",
   "@shareCardShareLink": {
@@ -22598,6 +22618,10 @@
   "racesAnyTimeNoFilterMatch": "No park courses match these filters.",
   "@racesAnyTimeNoFilterMatch": {
     "description": "Run any time empty state when the course filters leave no park course"
+  },
+  "racesClearFilters": "Clear filters",
+  "@racesClearFilters": {
+    "description": "Button on the race calendar empty state that turns the race filters and the search off. Mirrors web races.clearFilters"
   },
   "racesClearCourseFilters": "Clear course filters",
   "@racesClearCourseFilters": {
@@ -33749,6 +33773,16 @@
   "runCourseInStartBox": "In the start box",
   "@runCourseInStartBox": {
     "description": "The run screen's top chip while the runner stands in a park course's start box, before timing starts."
+  },
+  "runCourseChipName": "{name} ·",
+  "@runCourseChipName": {
+    "description": "The run screen's top chip while following a park course: the course's short name and the mark that separates it from the distance to go, which follows it on the same line (or wraps under it).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Deep Run 10K"
+      }
+    }
   },
   "runCourseTimingHint": "Timing starts when you leave the start box.",
   "@runCourseTimingHint": {

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 
 import { parseBackupArchive } from './backup_reader';
+import { AppError } from '../core/app_error';
 import { restoreOrchestrate, type RestoreBackend } from './restore_orchestrator';
 import { BACKUP_FORMAT, BACKUP_VERSION } from './backup_writer';
 import type { ParsedBackup } from './backup_reader';
@@ -45,7 +46,7 @@ test('parseBackupArchive: a manifest that is not an object is not a valid backup
 	zip.file('manifest.json', 'null');
 	await assert.rejects(
 		parseBackupArchive(await zip.generateAsync({ type: 'uint8array' })),
-		/Not a valid backup|Unexpected format/,
+		(e: unknown) => e instanceof AppError && e.key === 'settingsAccount.restoreNotBackup',
 	);
 });
 

@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
-import 'package:ui_kit/ui_kit.dart' show MapOverlayChip;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, MapOverlayChip;
 
 import '../lib/backend_timeout.dart';
 import '../lib/gate_crossing.dart' show Gate;
@@ -31,6 +31,7 @@ import '../lib/tile_cache.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/pre_run_status.dart';
 import 'pump_until.dart';
+import 'screen_rules.dart';
 import 'worst_case_layout.dart';
 
 // The idle Run page used to end at its setup row, so a phone with location
@@ -442,6 +443,76 @@ void main() {
       await _settleChecks(tester);
       expect(find.byKey(const ValueKey('pre-run-permission-blocked')),
           findsOneWidget);
+    });
+  });
+
+  // Issue #1631 rule 6: Start is the idle Run page's one filled button, so
+  // the way past whatever stands in its way is a tonal button under it.
+  group('what stands in the way leaves Start the one filled button', () {
+    final states = <String, (_FakeProbe Function(), String)>{
+      'pre-run-services-off': (
+        () => _FakeProbe()..servicesOn = false,
+        _l10n.runPreRunTurnOnLocation,
+      ),
+      'pre-run-permission': (
+        () => _FakeProbe()..permission = LocationPermission.denied,
+        _l10n.runPreRunAllowLocation,
+      ),
+      'pre-run-permission-blocked': (
+        () => _FakeProbe()..permission = LocationPermission.deniedForever,
+        _l10n.runOpenSettings,
+      ),
+    };
+    for (final MapEntry(key: key, value: (probe, action)) in states.entries) {
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        testWidgets('$key (${theme.brightness.name})', (tester) async {
+          await tester.pumpWidget(MaterialApp(
+            theme: theme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: _host(probe())),
+          ));
+          await _settleChecks(tester);
+          final message = find.byKey(ValueKey(key));
+          expect(message, findsOneWidget);
+          expect(
+            find.descendant(
+                of: message,
+                matching:
+                    find.byWidgetPredicate(labelledButton)),
+            findsOneWidget,
+            reason: 'one thing fixes it',
+          );
+          expect(find.widgetWithText(FilledButton, action), findsOneWidget);
+          expect(filledPrimaries(tester), isEmpty);
+        });
+      }
+    }
+
+    testWidgets('an armed indoor run with steps refused: two text buttons',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] =
+            ph.PermissionStatus.permanentlyDenied;
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: _host(probe, indoorArmed: true, onIndoorChanged: (_) {}),
+        ),
+      ));
+      await _settleChecks(tester);
+      final armed = find.byKey(const ValueKey('pre-run-indoors-armed'));
+      expect(armed, findsOneWidget);
+      expect(
+        find.descendant(
+            of: armed,
+            matching: find.byWidgetPredicate(labelledButton)),
+        findsNWidgets(2),
+        reason: 'rule 4: a card has at most two buttons',
+      );
+      expect(filledPrimaries(tester), isEmpty);
     });
   });
 

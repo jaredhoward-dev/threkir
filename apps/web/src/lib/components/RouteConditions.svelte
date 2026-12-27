@@ -208,7 +208,7 @@
 				<button type="button" class="btn btn-outline btn-sm" onclick={() => (composerOpen = false)}>
 					{m('routeConditions.cancel')}
 				</button>
-				<button type="submit" class="btn btn-primary btn-sm" disabled={submitting}>
+				<button type="submit" class="btn btn-secondary btn-sm" disabled={submitting}>
 					{submitting ? m('routeConditions.reporting') : m('routeConditions.report')}
 				</button>
 			</div>

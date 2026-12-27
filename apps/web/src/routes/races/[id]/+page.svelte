@@ -38,6 +38,9 @@
 	import { raceCourseProvenance, raceListingProvenance } from '#lib/social/provenance.ts';
 	import { buildRaceShareCanonical } from '#lib/share/share_race_meta.ts';
 	import RaceImportDialog from '#lib/components/RaceImportDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
+	import { organiserDisputeMenuItems } from '#lib/social/organiser_dispute.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { safeHref } from '#lib/util/html_escape.ts';
@@ -309,6 +312,47 @@
 	let entryHref = $derived(race?.entry_url ? safeHref(race.entry_url) : null);
 	let resultsHref = $derived(race?.results_url ? safeHref(race.results_url) : null);
 
+	// The actions about the page, in the header's menu; what a runner does
+	// with the race (plan for it, import a result) stays in the row under the
+	// title (issue #1631 rule 5).
+	let dispute = $state<ReturnType<typeof OrganiserDisputeAction> | null>(null);
+	let disputeAvailable = $state(false);
+
+	const pageActions = $derived<ActionMenuItem[]>([
+		...(entryHref && entryHref !== '#'
+			? [
+					{
+						id: 'race-page',
+						label: m('races.racePage'),
+						icon: 'open_in_new',
+						href: entryHref,
+						external: true,
+						testid: 'race-detail-register',
+					},
+				]
+			: []),
+		...(resultsHref && resultsHref !== '#'
+			? [
+					{
+						id: 'results',
+						label: m('races.viewResults'),
+						icon: 'leaderboard',
+						href: resultsHref,
+						external: true,
+						testid: 'race-detail-results',
+					},
+				]
+			: []),
+		{
+			id: 'share',
+			label: m('races.detailShare'),
+			icon: 'share',
+			onSelect: () => void share(),
+			testid: 'race-detail-share',
+		},
+		...organiserDisputeMenuItems(disputeAvailable, m, () => dispute?.open()),
+	]);
+
 	async function share() {
 		if (!race) return;
 		const url = buildRaceShareCanonical(location.origin, race.id);
@@ -348,7 +392,10 @@
 		<p class="state" data-testid="race-detail-not-found">{m('races.detailNotFound')}</p>
 	{:else}
 		<header class="race-header">
-			<h1 data-testid="race-detail-name">{race.name}</h1>
+			<div class="title-row">
+				<h1 data-testid="race-detail-name">{race.name}</h1>
+				<ActionMenu items={pageActions} label={m('races.pageActions')} icon="more_horiz" testid="race-actions" />
+			</div>
 			<p class="meta">
 				{formatDate(race.race_date)}
 				{#if race.distance_m}· {formatDistance(race.distance_m)}{/if}
@@ -387,31 +434,6 @@
 					{m('races.tailorWithAi')}
 				</a>
 			{/if}
-			{#if entryHref && entryHref !== '#'}
-				<a
-					class="btn btn-outline"
-					href={entryHref}
-					target="_blank"
-					rel="noopener noreferrer"
-					data-testid="race-detail-register"
-				>
-					{m('races.racePage')}
-				</a>
-			{/if}
-			{#if resultsHref && resultsHref !== '#'}
-				<a
-					class="btn btn-outline"
-					href={resultsHref}
-					target="_blank"
-					rel="noopener noreferrer"
-					data-testid="race-detail-results"
-				>
-					{m('races.viewResults')}
-				</a>
-			{/if}
-			<button type="button" class="btn btn-outline" onclick={share} data-testid="race-detail-share">
-				{m('races.detailShare')}
-			</button>
 			{#if canImport}
 				<button
 					type="button"
@@ -503,14 +525,15 @@
 		/>
 
 		{#if race.organiser}
-			<div class="dispute-row">
-				<OrganiserDisputeAction
-					targetKind="race_listing"
-					targetId={race.id}
-					targetLabel={race.name}
-					targetClubId={race.organiser.id}
-				/>
-			</div>
+			<OrganiserDisputeAction
+				bind:this={dispute}
+				bind:available={disputeAvailable}
+				menuRow
+				targetKind="race_listing"
+				targetId={race.id}
+				targetLabel={race.name}
+				targetClubId={race.organiser.id}
+			/>
 		{/if}
 
 		<section class="section" aria-labelledby="race-runs-heading">
@@ -572,9 +595,6 @@
 />
 
 <style>
-	.dispute-row {
-		margin-block: 0.5rem;
-	}
 	.race-page {
 		display: flex;
 		flex-direction: column;
@@ -587,8 +607,16 @@
 		color: var(--color-text-secondary);
 		font-size: 0.9rem;
 	}
+	.title-row {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+	}
 	.race-header h1 {
+		flex: 1;
+		min-width: 0;
 		margin: 0;
+		overflow-wrap: anywhere;
 	}
 	.meta {
 		margin: 0.35rem 0 0;

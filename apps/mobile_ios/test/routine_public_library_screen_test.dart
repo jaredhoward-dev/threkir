@@ -5,11 +5,13 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/exercise_demo_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/local_routine_store.dart';
 import '../lib/screens/routine_public_library_screen.dart';
 import '../lib/widgets/official_badge.dart';
+import 'exercise_demo_gate_on.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
 
@@ -154,6 +156,42 @@ Widget _app(ApiClient api, LocalRoutineStore store, LocalGymStore gym) =>
     );
 
 void main() {
+  testWidgets('the preview offers a how-to for an exercise with a drawing, '
+      'only behind the gate', (tester) async {
+    final f = await _fixture('howto');
+    try {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RoutinePublicPreviewScreen(
+          api: _AdoptApi('r-adopted'),
+          store: f.store,
+          gymStore: f.gym,
+          entry: (
+            routine: _routine('r-off', 'Strength for runners'),
+            authorHandle: 'Threkir',
+            isOfficial: true,
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Squat'), findsOneWidget);
+      expect(exerciseHowToEntry, findsNothing);
+
+      exerciseDemosOnFor(['Squat']);
+      await tester.pump();
+      expect(exerciseHowToEntry, findsOneWidget);
+      expect(find.byKey(const Key('exercise-demo-figure')), findsNothing);
+
+      exerciseDemosGateValue.value = false;
+      await tester.pump();
+      expect(exerciseHowToEntry, findsNothing);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   worstCaseTestWidgets('the library cards', (tester, locale) async {
     final f = await _fixture('wc');
     addTearDown(() => f.dir.deleteSync(recursive: true));

@@ -6,7 +6,7 @@
 	import { onMount } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
-	import { getDeviceId } from '#lib/settings/settings.ts';
+	import { deviceIdentity } from '#lib/settings/device_identity.ts';
 	import {
 		isPushSupported,
 		pushPermission,
@@ -38,6 +38,7 @@
 	let devices = $state<DeviceRow[]>([]);
 	let loading = $state(true);
 	let currentDeviceId = $state('');
+	let storageOff = $state(false);
 	let confirmingRemove = $state<string | null>(null);
 
 	let pushSupported = $state(false);
@@ -51,7 +52,10 @@
 		// devices list stalls on "Loading…".
 		await auth.ready();
 		if (!auth.user) return;
-		currentDeviceId = getDeviceId();
+		// With storage off this browser has no row, so none is "this device".
+		const identity = deviceIdentity();
+		storageOff = !identity.saved;
+		currentDeviceId = identity.saved ? identity.id : '';
 		const { data } = await supabase
 			.from('user_device_settings')
 			.select('device_id, platform, label, last_seen_at, prefs, updated_at')
@@ -415,6 +419,10 @@
 <div class="page">
 	<PageHeader kicker={m('shell.settings')} title={m('settingsDevices.title')} subtitle={m('settingsDevices.tagline')} />
 
+	{#if storageOff && !loading}
+		<p class="storage-off" role="status" data-testid="device-storage-off">{m('settingsDevices.storageOffNotice')}</p>
+	{/if}
+
 	{#if loading}
 		<div class="skeleton-stack" aria-hidden="true">
 			{#each Array(3) as _, i (i)}
@@ -709,6 +717,11 @@
 		margin-top: 0.4rem;
 	}
 	.device-push .material-symbols { font-size: 1.05rem; }
+	.storage-off {
+		margin: 0 0 0.75rem;
+		font-size: 0.9rem;
+		color: var(--color-text-secondary);
+	}
 	.push-hint {
 		font-size: 0.78rem;
 		color: var(--color-text-tertiary);

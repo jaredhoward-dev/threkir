@@ -569,6 +569,12 @@ abstract class AppLocalizations {
   /// **'This isn\'t a backup made by this app.'**
   String get importRefusedNotBackup;
 
+  /// Error detail inside a restore-failed status when the chosen ZIP is this app's GPX-only download, which holds files for other apps and no copy to restore. Everything is the name of the main download choice.
+  ///
+  /// In en, this message translates to:
+  /// **'This zip is a GPX download for other running apps, which cannot be restored here. Use an Everything download or a full backup instead.'**
+  String get importRefusedGpxDownload;
+
   /// Error detail inside a restore-failed status when the backup was written by a newer app version than this one
   ///
   /// In en, this message translates to:
@@ -1126,6 +1132,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{No maps could be added.} one{Added a map to 1 activity.} other{Added maps to {count} activities.}}'**
   String importHealthRoutesAdded(int count);
+
+  /// Line under a Health Connect or Apple Health import's result: how many of the runs added were in the health store twice (written by two apps) and were added as one run. label is the store's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was in {label} twice and was added once.} other{{count} runs were in {label} twice and were added once.}}'**
+  String importHealthCopiesAddedOnce(int count, String label);
 
   /// Error banner when toggling follow on a person fails
   ///
@@ -15303,7 +15315,7 @@ abstract class AppLocalizations {
   /// What A list of my runs is
   ///
   /// In en, this message translates to:
-  /// **'A spreadsheet file, in your units and your local time.'**
+  /// **'A spreadsheet file, in your units and your local time. Import runs can read it back only as plain entries with no map; for a copy you can restore, choose Everything.'**
   String get dataDownloadListHint;
 
   /// The one button that starts a download
@@ -20558,6 +20570,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export'**
   String get shareCardExport;
+
+  /// Second line under GPX in the run share card's Export menu: the file can be imported again only as a route
+  ///
+  /// In en, this message translates to:
+  /// **'Comes back in as a route, not as a run'**
+  String get shareCardExportGpxNote;
 
   /// Button in the run share sheet that shares the run's web link; it asks who may see the run first
   ///
@@ -27210,6 +27228,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No park courses match these filters.'**
   String get racesAnyTimeNoFilterMatch;
+
+  /// Button on the race calendar empty state that turns the race filters and the search off. Mirrors web races.clearFilters
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get racesClearFilters;
 
   /// Button on the Run any time empty state that turns every course filter off
   ///
@@ -40336,6 +40360,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In the start box'**
   String get runCourseInStartBox;
+
+  /// The run screen's top chip while following a park course: the course's short name and the mark that separates it from the distance to go, which follows it on the same line (or wraps under it).
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ·'**
+  String runCourseChipName(String name);
 
   /// Shown big over the map, spoken and announced once when a recording starts on a followed park course whose timing has not started: the course time starts on leaving the start box, not at Start.
   ///

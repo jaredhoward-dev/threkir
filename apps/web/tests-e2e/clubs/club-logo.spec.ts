@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { FileChooser, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
@@ -8,14 +8,19 @@ import { readRow, readRows } from '../fixtures/db-read';
 
 /**
  * Club logo — an owner sets the picture behind `clubs.avatar_url`
- * (ClubLogoControl → uploadClubLogo / removeClubLogo → the public `avatars`
- * bucket at clubs/{club_id}/logo.{ext}, migration 20270918000007).
+ * (the club page's actions → ClubLogoControl → uploadClubLogo /
+ * removeClubLogo → the public `avatars` bucket at clubs/{club_id}/logo.{ext},
+ * migration 20270918000007).
  *
- *   1. USER_A (owner) picks a PNG on the club page, confirms the crop, and the
- *      header circle and the club's card on /clubs both show the stored logo.
- *   2. USER_B (an active member) sees the logo but no logo control.
- *   3. Remove is confirmed, then clears avatar_url and the header falls back
- *      to the initial.
+ *   1. USER_A (owner) opens Club actions, picks Add logo and a PNG, confirms
+ *      the crop, and the header circle and the club's card on /clubs both
+ *      show the stored logo. The menu's trigger holds the focus and the menu
+ *      now ends with Remove logo.
+ *   2. USER_B (an active member) sees the logo; their Club actions menu has
+ *      no logo row and ends with Leave.
+ *   3. Remove logo, in the menu, is confirmed, then clears avatar_url and the
+ *      header falls back to the initial; the trigger holds the focus and the
+ *      menu offers Add logo again.
  */
 
 const LOGO_PATHS = (clubId: string) =>
@@ -81,16 +86,32 @@ test.describe('/clubs/[slug] — club logo', () => {
 		const headerAvatar = page.locator('.hero').getByTestId('club-avatar');
 
 		await test.step('owner uploads a logo', async () => {
+			// Listened for before the page loads: the browser is asked to
+			// intercept file dialogs when the first listener is added, and a
+			// listener added just before the click can lose that race.
+			const choosers: FileChooser[] = [];
+			page.on('filechooser', (c) => choosers.push(c));
 			await page.goto(`/clubs/${slug}`);
 			await expect(page.getByRole('heading', { level: 1, name })).toBeVisible({
 				timeout: 10_000,
 			});
 			await expect(headerAvatar).toHaveAttribute('data-has-logo', 'false');
+			await expect(page.locator('.hero-logo').getByRole('button')).toHaveCount(0);
+			await expect(page.getByRole('button', { name: 'Edit club' })).toHaveCount(0);
+			const actions = page.getByTestId('club-actions-trigger');
+			await actions.click();
+			await expect(
+				page.getByRole('menu', { name: 'Club actions' }).getByRole('menuitem'),
+			).toHaveText([/Edit club/, /Add logo/, /Share club/]);
 			await expect(page.getByTestId('club-logo-remove')).toHaveCount(0);
 
-			await page
-				.getByTestId('club-logo-file-input')
-				.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await solidPng(page) });
+			await page.getByRole('menuitem', { name: 'Add logo' }).click();
+			await expect.poll(() => choosers.length, { timeout: 10_000 }).toBe(1);
+			await choosers[0].setFiles({
+				name: 'logo.png',
+				mimeType: 'image/png',
+				buffer: await solidPng(page),
+			});
 			const dialog = page.getByTestId('avatar-crop-dialog');
 			await expect(dialog).toBeVisible();
 			await expect(dialog.getByRole('heading', { name: 'Adjust club logo' })).toBeVisible();
@@ -114,6 +135,16 @@ test.describe('/clubs/[slug] — club logo', () => {
 			expect(objects.map((o) => o.name)).toEqual(['logo.jpg']);
 			await expect(headerAvatar).toHaveAttribute('data-has-logo', 'true');
 			await expect(headerAvatar.locator('img')).toHaveAttribute('src', url!);
+
+			const trigger = page.getByTestId('club-actions-trigger');
+			await expect(trigger).toBeFocused();
+			await expect(page.getByRole('button', { name: 'Edit club' })).toHaveCount(0);
+			await trigger.click();
+			const menu = page.getByRole('menu', { name: 'Club actions' });
+			await expect(menu.getByRole('menuitem')).toHaveText([/Edit club/, /Change logo/, /Share club/, /Remove logo/]);
+			await expect(menu.getByRole('separator')).toHaveCount(1);
+			await page.keyboard.press('Escape');
+			await expect(menu).toHaveCount(0);
 		});
 
 		await test.step('the club card on /clubs shows the logo', async () => {
@@ -137,7 +168,11 @@ test.describe('/clubs/[slug] — club logo', () => {
 					'data-has-logo',
 					'true',
 				);
-				await expect(member.getByTestId('club-logo-control')).toHaveCount(0);
+				await member.getByTestId('club-actions-trigger').click();
+				await expect(
+					member.getByRole('menu', { name: 'Club actions' }).getByRole('menuitem'),
+				).toHaveText([/Share club/, /Report this club/, /Leave/]);
+				await expect(member.getByTestId('club-logo-file-input')).toHaveCount(0);
 			} finally {
 				await ctx.close();
 			}
@@ -145,9 +180,19 @@ test.describe('/clubs/[slug] — club logo', () => {
 
 		await test.step('owner removes the logo after confirming', async () => {
 			await page.goto(`/clubs/${slug}`);
-			await page.getByTestId('club-logo-remove').click();
+			const trigger = page.getByTestId('club-actions-trigger');
+			await expect(trigger).toBeVisible({ timeout: 10_000 });
+			await trigger.click();
+			await page.getByRole('menuitem', { name: 'Remove logo' }).click();
 			const confirm = page.getByRole('dialog', { name: 'Remove club logo?' });
 			await expect(confirm).toBeVisible();
+			await confirm.getByRole('button', { name: 'Cancel' }).click();
+			await expect(confirm).toHaveCount(0);
+			await expect(trigger).toBeFocused();
+			await expect(headerAvatar).toHaveAttribute('data-has-logo', 'true');
+
+			await trigger.click();
+			await page.getByRole('menuitem', { name: 'Remove logo' }).click();
 			await confirm.getByRole('button', { name: 'Remove logo' }).click();
 			await expect(page.locator('.toast-success')).toContainText('Club logo removed.', {
 				timeout: 10_000,
@@ -159,6 +204,11 @@ test.describe('/clubs/[slug] — club logo', () => {
 				admin.storage.from('avatars').list(`clubs/${id}`),
 			);
 			expect(remaining.map((o) => o.name)).toEqual([]);
+			await expect(trigger).toBeFocused();
+			await trigger.click();
+			await expect(
+				page.getByRole('menu', { name: 'Club actions' }).getByRole('menuitem'),
+			).toHaveText([/Edit club/, /Add logo/, /Share club/]);
 		});
 	});
 });

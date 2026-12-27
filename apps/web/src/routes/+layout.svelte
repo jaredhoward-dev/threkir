@@ -10,14 +10,12 @@
 	import { accountLabel } from '#lib/format/account_label.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { initTheme } from '#lib/settings/theme.ts';
-	import { setMapStyle, type MapStyle } from '#lib/routes/map-style.svelte.ts';
-	import { setUnit, setWeightUnit } from '#lib/format/units.svelte.ts';
-	import { defaultWeightUnitForDistanceUnit } from '#lib/format/weight.ts';
+	import { applyShellSettings } from '#lib/settings/shell_settings.ts';
 	import BillingIssueBanner from '#lib/components/BillingIssueBanner.svelte';
 	import CookieConsentBanner from '#lib/components/CookieConsentBanner.svelte';
 	import ToastContainer from '#lib/components/ToastContainer.svelte';
 	import UndoBar from '#lib/components/UndoBar.svelte';
-	import { setUndoOwner, setUndoWindowS, undoStore } from '#lib/stores/undo.svelte.ts';
+	import { setUndoOwner, undoStore } from '#lib/stores/undo.svelte.ts';
 	import { dmPendingHides } from '#lib/stores/dm_pending_hides.svelte.ts';
 	import NotificationBell from '#lib/components/NotificationBell.svelte';
 	import { notificationStore } from '#lib/stores/notifications.svelte.ts';
@@ -161,9 +159,7 @@
 		}
 		(async () => {
 			try {
-				const { loadSettings, effective, effectivePreferredUnit, updateUniversal } = await import(
-					'#lib/settings/settings.ts'
-				);
+				const { loadSettings, updateUniversal } = await import('#lib/settings/settings.ts');
 				const settings = await loadSettings(uid);
 				// The coach roster picks this runner's current plan by their local
 				// date (issue #1182); keep the server's copy of their zone current.
@@ -182,18 +178,7 @@
 				void hydrateModalityVisibility(uid, settings).catch((e) =>
 					console.warn('modality visibility hydrate failed', e),
 				);
-				const ms = effective<MapStyle>(settings, 'map_style');
-				setMapStyle(ms);
-				const distanceUnit = effectivePreferredUnit(settings, auth.user?.preferred_unit);
-				setUnit(distanceUnit);
-				// When `weight_unit` was never explicitly set (e.g. a US user
-				// who skipped onboarding), follow the distance unit — lbs for
-				// imperial — rather than snapping back to kg (issue #488).
-				setWeightUnit(
-					effective<string>(settings, 'weight_unit') ??
-						defaultWeightUnitForDistanceUnit(distanceUnit),
-				);
-				setUndoWindowS(effective<number>(settings, 'undo_window_s'));
+				applyShellSettings(settings, auth.user?.preferred_unit);
 			} catch (_) {
 				/* silent — falls back to default */
 			}

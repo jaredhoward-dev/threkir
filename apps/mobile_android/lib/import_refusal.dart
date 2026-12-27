@@ -7,6 +7,7 @@ enum ImportRefusalKind {
   notStravaExport,
   stravaColumnsMissing,
   notBackup,
+  gpxDownload,
   backupTooNew,
 }
 
@@ -33,6 +34,8 @@ String importErrorText(AppLocalizations l10n, Object error) {
         return l10n.importRefusedColumnsMissing;
       case ImportRefusalKind.notBackup:
         return l10n.importRefusedNotBackup;
+      case ImportRefusalKind.gpxDownload:
+        return l10n.importRefusedGpxDownload;
       case ImportRefusalKind.backupTooNew:
         return l10n.importRefusedBackupTooNew;
     }

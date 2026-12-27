@@ -4,6 +4,7 @@
 	import { fetchClublessGroupRunsEnabled, fetchHappeningNear, type HappeningNearRow } from '#lib/core/data.ts';
 	import { isNearYouHostRun, nearYouHref, pickNearYouRows, type NearYouKind } from '#lib/explore/near_you.ts';
 	import { NEAR_YOU_KIND_ICON, nearYouMetaLine } from '#lib/explore/near_you_text.ts';
+	import { MIN_PLACE_QUERY_LENGTH } from '#lib/routes/geocoding_math.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, opensOn, quietFix, type MapOpening } from '#lib/routes/map_view_memory.ts';
 	import AppSearchField from './AppSearchField.svelte';
 	import SkeletonBlock from './SkeletonBlock.svelte';
@@ -126,18 +127,20 @@
 	async function submitPlace(e: SubmitEvent) {
 		e.preventDefault();
 		const term = typed.trim();
-		if (!term || looking) return;
+		if (term.length < MIN_PLACE_QUERY_LENGTH || looking) return;
 		chosen = true;
 		looking = true;
 		placeError = '';
 		try {
 			const { geocodePlace } = await import('#lib/routes/geocoding.ts');
-			const place = await geocodePlace(term);
+			const outcome = await geocodePlace(term);
+			const place = outcome.status === 'ok' ? outcome.place : null;
 			if (place) lookAt({ lat: place.center.lat, lng: place.center.lng }, 'typed', term);
-			else placeError = m('discover.nearNoMatch');
+			else if (outcome.status === 'ok') placeError = m('discover.nearNoMatch');
+			else if (outcome.status === 'unavailable') placeError = m('discover.nearUnavailable');
 		} catch (err) {
 			console.warn('[near-you] place lookup failed', err);
-			placeError = m('discover.nearNoMatch');
+			placeError = m('discover.nearUnavailable');
 		} finally {
 			looking = false;
 		}
@@ -191,7 +194,7 @@
 				maxlength={120}
 			/>
 			<div class="near-you-form-actions">
-				<button type="submit" class="btn btn-primary" disabled={looking} data-testid="near-you-place-submit">
+				<button type="submit" class="btn btn-primary" disabled={looking || typed.trim().length < MIN_PLACE_QUERY_LENGTH} data-testid="near-you-place-submit">
 					{m('nearYou.placeSubmit')}
 				</button>
 				{#if center}

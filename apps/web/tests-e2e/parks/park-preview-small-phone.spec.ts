@@ -169,6 +169,46 @@ test.describe('park course preview on a small phone at large text', () => {
 			});
 		}
 
+		test(`${screen.width}x${screen.height}: a course card that takes focus under the floating card scrolls clear of it`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(screen);
+			await page.goto(PARK_PATH);
+			const cards = page.getByTestId('park-course-card');
+			await expect(cards).toHaveCount(1, { timeout: 15_000 });
+			const scrollPadding = () =>
+				page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom);
+			expect(['auto', '0px']).toContain(await scrollPadding());
+
+			const tap = cards.first().locator('button.lc-tap');
+			await tap.click();
+			const preview = page.getByTestId('park-course-preview');
+			await expect(preview).toBeVisible();
+			await expectMapClearOfCard(page, `${screen.width}x${screen.height}`);
+			await expect
+				.poll(async () => {
+					const height = await preview.evaluate((el) => (el as HTMLElement).offsetHeight);
+					return (await scrollPadding()) === `${height}px`;
+				})
+				.toBe(true);
+
+			await tap.focus();
+			await expect
+				.poll(
+					async () => {
+						const card = await tap.boundingBox();
+						const over = await preview.boundingBox();
+						return card !== null && over !== null && card.y + card.height > 0 && card.y + card.height <= over.y + 1;
+					},
+					{ message: 'the focused course card is under the floating card' },
+				)
+				.toBe(true);
+
+			await preview.getByTestId('park-course-preview-close').click();
+			await expect(preview).toBeHidden();
+			await expect.poll(scrollPadding).toBe('0px');
+		});
+
 		test(`${screen.width}x${screen.height}: a shared link to a picked course opens with the map clear of the card`, async ({
 			page,
 		}) => {

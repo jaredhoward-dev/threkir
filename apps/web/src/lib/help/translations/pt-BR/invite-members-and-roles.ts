@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'A forma de entrar depende da política de adesão do clube, que você escolheu ao criá-lo e pode mudar com **Editar clube** na web.',
+					text: 'A forma de entrar depende da política de adesão do clube, que você escolheu ao criá-lo e pode mudar na web com **Editar clube**, em **Ações do clube**.',
 				},
 				{
 					type: 'list',
@@ -49,7 +49,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Um clube público também tem um botão **Compartilhar clube** que qualquer pessoa pode usar. Ele compartilha a página pública do clube, que mostra do que se trata sem deixar ninguém entrar, então as pessoas continuam entrando do jeito de sempre. Clubes privados não têm página pública, então compartilhe o link de convite.',
+					text: 'Um clube público também tem **Compartilhar clube**, que qualquer pessoa pode usar; com a sessão iniciada, fica em **Ações do clube**. Ele compartilha a página pública do clube, que mostra do que se trata sem deixar ninguém entrar, então as pessoas continuam entrando do jeito de sempre. Clubes privados não têm página pública, então compartilhe o link de convite.',
 				},
 			],
 		},
@@ -105,7 +105,7 @@ export const translation: GuideTranslation = {
 		title: '7a795179c19e9ede',
 		summary: '6bd8f063f9b47e9c',
 		's0.heading': 'a0b11759509dec45',
-		's0.b0': '6373b2a85a1609f6',
+		's0.b0': '2277cf315516d7e0',
 		's0.b1.i0': 'ee27e4b5847787d3',
 		's0.b1.i1': 'b3ca923e10bea1a6',
 		's0.b1.i2': '43f232607a69a9eb',
@@ -116,7 +116,7 @@ export const translation: GuideTranslation = {
 		's1.b1': '71a8c58fdf04e4c7',
 		's1.b2': 'ac04b52b16128c47',
 		's1.b3': '95001612b9e89408',
-		's1.b4': 'fe0f03aad3f43baa',
+		's1.b4': '0a3c8b52135f6fc1',
 		's2.heading': 'ac0d31b6960aec87',
 		's2.b0': '5e020c1365ade658',
 		's2.b1.i0': '001fdb020367ef82',

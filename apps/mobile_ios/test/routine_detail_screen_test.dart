@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart' show PageHeading;
 
 import '../lib/auth_stream_error.dart' show appNavigatorKey;
 import '../lib/backend_timeout.dart' show kLocalSaveSyncWait;
+import '../lib/exercise_demo_gate.dart';
 import '../lib/gym_routine_edit_gate.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
@@ -17,6 +18,7 @@ import '../lib/local_routine_store.dart';
 import '../lib/routine_delete_refused.dart';
 import '../lib/screens/routine_detail_screen.dart';
 import '../lib/social_service.dart';
+import 'exercise_demo_gate_on.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
 
@@ -242,6 +244,52 @@ List<({Map<String, dynamic> routine, List<StoredRoutineExercise> exercises})>
         ];
 
 void main() {
+  testWidgets('an exercise with a drawing gets the way to its how-to, only '
+      'behind the gate', (tester) async {
+    final f = await _fixture('howto');
+    try {
+      await tester.runAsync(() => f.store.replaceFromServer([
+            (
+              routine: <String, dynamic>{
+                'id': 'r-1',
+                'title': 'Leg day',
+                'exercise_count': 2,
+                'last_modified_at': DateTime.utc(2026, 5, 1).toIso8601String(),
+                'created_at': DateTime.utc(2026, 5, 1).toIso8601String(),
+              },
+              exercises: [
+                StoredRoutineExercise(
+                  exerciseName: 'Squat',
+                  exerciseKey: 'squat',
+                  sets: [StoredRoutineSet(targetRepsMin: 5)],
+                ),
+                StoredRoutineExercise(
+                  exerciseName: 'Hip Thrust',
+                  exerciseKey: 'hip thrust',
+                  sets: [StoredRoutineSet(targetRepsMin: 5)],
+                ),
+              ],
+            ),
+          ]));
+      await tester.pumpWidget(_app(f.store, f.gym, 'r-1'));
+      await tester.pump();
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.text('Hip Thrust'), findsOneWidget);
+      expect(exerciseHowToEntry, findsNothing);
+
+      exerciseDemosOnFor(['Squat']);
+      await tester.pump();
+      expect(exerciseHowToEntry, findsOneWidget);
+      expect(find.byKey(const Key('exercise-demo-figure')), findsNothing);
+
+      exerciseDemosGateValue.value = false;
+      await tester.pump();
+      expect(exerciseHowToEntry, findsNothing);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   worstCaseTestWidgets('Routine detail', (tester, locale) async {
     final f = await _fixture('wc');
     addTearDown(() => f.dir.deleteSync(recursive: true));

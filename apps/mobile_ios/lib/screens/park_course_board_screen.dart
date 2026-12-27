@@ -356,13 +356,11 @@ class _ParkCourseBoardScreenState extends State<ParkCourseBoardScreen> {
     final api = widget.api;
     if (api == null || api.userId == null) {
       return [
-        SizedBox(
-          height: 220,
-          child: SignInRequiredState(
-            api: api,
-            message: l10n.parksSignInForBoards,
-            onSignedIn: _refreshBoard,
-          ),
+        SignInRequiredState(
+          api: api,
+          message: l10n.parksSignInForBoards,
+          onSignedIn: _refreshBoard,
+          inline: true,
         ),
       ];
     }

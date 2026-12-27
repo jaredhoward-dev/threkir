@@ -101,6 +101,10 @@ test.describe('multi-modal Home + History', () => {
 		// standalone Add-run button on the unified timeline.
 		const logBtn = page.getByRole('button', { name: 'Log', exact: true });
 		await expect(logBtn).toBeVisible({ timeout: 15_000 });
+		// It is on the title row, where Gym and Nutrition keep theirs, not in a
+		// row of its own beside the kind chips.
+		const header = page.getByTestId('history-page-header');
+		await expect(header.getByRole('button', { name: 'Log', exact: true })).toBeVisible();
 		await logBtn.click();
 		await expect(page.getByRole('menuitem', { name: 'Log run' })).toBeVisible();
 		await expect(page.getByRole('menuitem', { name: 'Log workout' })).toBeVisible();
@@ -118,9 +122,10 @@ test.describe('multi-modal Home + History', () => {
 		await page.getByRole('button', { name: 'Lifts', exact: true }).click();
 		// Under a single-modality chip the one matching action shows directly,
 		// not behind the All-view menu — and that menu trigger is gone.
-		await expect(page.getByRole('button', { name: 'Log workout', exact: true })).toBeVisible({
-			timeout: 10_000,
-		});
+		await expect(
+			page.getByTestId('history-page-header').getByRole('button', { name: 'Log workout', exact: true }),
+		).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByRole('button', { name: 'Log workout', exact: true })).toHaveCount(1);
 		await expect(page.getByRole('button', { name: 'Log', exact: true })).toHaveCount(0);
 	});
 

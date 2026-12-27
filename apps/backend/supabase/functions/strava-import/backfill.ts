@@ -6,15 +6,18 @@ import {
 	type ServiceRunWriter,
 	type RunIdentity,
 	type StravaActivity,
+	type StravaEffort,
 	fetchAndStoreStravaTrack,
 	ActivityNotKept,
 	ingestActivity,
 	isCrossProviderDuplicate,
+	isOtherStravaUpload,
 	isStravaRunFamily,
 	RUN_DEDUPE_ORDER,
 	recordStravaAudienceAtSync,
 	runExceedsStravaAudience,
 	stravaAudienceRecordableAtSync,
+	storedStravaDurationS,
 	StravaGearLinker,
 	stravaSport,
 } from '../_shared/strava.ts';
@@ -51,6 +54,8 @@ interface ExistingRun {
 	id: string;
 	started_at: string;
 	distance_m: number | null;
+	duration_s?: number | null;
+	source?: string | null;
 	external_id: string | null;
 	is_public: boolean | null;
 	followers_only: boolean | null;
@@ -168,11 +173,12 @@ export async function backfill(
 	// closed to owner-only (`_shared/privacy_default.ts`).
 	const audience = await resolveImportAudience(supabase, userId);
 
-	// Every run already here, across all sources, read once. Two guards use it:
-	// the Strava id (from the metadata key, or the `strava:<id>` external_id
-	// every path writes, which is all a phone archive import has) and the
+	// Every run already here, across all sources, read once. Three guards use
+	// it: the Strava id (from the metadata key, or the `strava:<id>` external_id
+	// every path writes, which is all a phone archive import has), the
 	// cross-provider one, for an effort that arrived under another source (a
-	// Garmin watch that also uploads to Strava, an Apple HealthKit copy).
+	// Garmin watch that also uploads to Strava, an Apple HealthKit copy), and
+	// the one for a run that is on Strava under two ids.
 	//
 	// WALK the read: PostgREST caps an unbounded SELECT at 1000 rows, so a pro
 	// with 1000+ runs would otherwise compare against an arbitrary slice and
@@ -180,7 +186,7 @@ export async function backfill(
 	const walk = await walkKeyset<ExistingRun>(RUN_DEDUPE_ORDER, (after, limit) => {
 		let q = supabase.from('runs')
 			.select(
-				'id, started_at, distance_m, external_id, is_public, followers_only, ' +
+				'id, started_at, distance_m, duration_s, source, external_id, is_public, followers_only, ' +
 					'strava_id:metadata->>strava_id, strava_audience:metadata->>strava_audience, run_gear(gear_id)',
 			)
 			.eq('user_id', userId);
@@ -195,13 +201,19 @@ export async function backfill(
 	// unfinished instead (decisions § 3179).
 	if (!walk.complete) console.error('strava backfill: the history read failed; nothing imported');
 	const seen = new Map<string, ExistingRun>();
-	const existingIdentities: RunIdentity[] = [];
+	const fromElsewhere: RunIdentity[] = [];
+	// Grows with every run this sync adds, so the second upload of a run is
+	// compared with the first even when both arrive in one sync.
+	const fromStrava: StravaEffort[] = [];
 	for (const r of walk.rows) {
 		const sid = r.strava_id ??
 			(r.external_id?.startsWith('strava:') ? r.external_id.slice('strava:'.length) : null);
 		if (sid) seen.set(String(sid), r);
 		const ms = Date.parse(r.started_at ?? '');
-		if (Number.isFinite(ms)) existingIdentities.push({ startedAtMs: ms, distanceM: Number(r.distance_m ?? 0) });
+		if (!Number.isFinite(ms)) continue;
+		const identity = { startedAtMs: ms, distanceM: Number(r.distance_m ?? 0) };
+		if (r.source === 'strava') fromStrava.push({ ...identity, durationS: Number(r.duration_s ?? 0) });
+		else fromElsewhere.push(identity);
 	}
 
 	// Resume where the last walk stopped. A stored cursor is honoured only when
@@ -320,15 +332,16 @@ export async function backfill(
 				continue;
 			}
 			const startMs = Date.parse(act.start_date);
+			const effort: StravaEffort = {
+				startedAtMs: startMs,
+				distanceM: Math.round(act.distance),
+				durationS: storedStravaDurationS(act) || 0,
+			};
 			if (
 				Number.isFinite(startMs) &&
-				isCrossProviderDuplicate(
-					{ startedAtMs: startMs, distanceM: Math.round(act.distance) },
-					existingIdentities,
-				)
+				(isCrossProviderDuplicate(effort, fromElsewhere) || isOtherStravaUpload(effort, fromStrava))
 			) {
-				// Already present under another source — skip so we don't
-				// double-insert the same physical activity.
+				// Already here under another source, or under another Strava id.
 				skipped++;
 				continue;
 			}
@@ -344,6 +357,7 @@ export async function backfill(
 					throttled || outOfTime(),
 				);
 				imported++;
+				if (Number.isFinite(startMs)) fromStrava.push(effort);
 				if (ingested.track === 'rate_limited') throttled = true;
 				if (gear && !throttled) {
 					throttled = (await gear.link(ingested.runId, act.gear_id)) === 'rate_limited';

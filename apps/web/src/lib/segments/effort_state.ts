@@ -1,4 +1,5 @@
 import type { MessageKey } from '../i18n/messages.ts';
+import type { SegmentEffortState } from '../types.ts';
 
 // What a catalogue effort's standing pill says on run detail (issue #1494).
 // The owner can read their own `excluded` and `under_review` efforts
@@ -45,4 +46,23 @@ export function effortStanding(
 	}
 	if (state === 'unclaimed') return { kind: 'unclaimed', labelKey: 'courseClaim.notOnBoard' };
 	return { kind: 'rank', rank };
+}
+
+/**
+ * An effort's state as the admin panel reads it. `unknown` is a value this
+ * build has no name for (a state added by a later migration, or a malformed
+ * answer): it must never read as `ok`, which would say the time is on the
+ * boards and offer exclude and hold on it.
+ */
+export type ReadSegmentEffortState = SegmentEffortState | 'unknown';
+
+const KNOWN_STATES: Record<SegmentEffortState, true> = {
+	ok: true,
+	excluded: true,
+	under_review: true,
+	unclaimed: true,
+};
+
+export function parseSegmentEffortState(raw: unknown): ReadSegmentEffortState {
+	return typeof raw === 'string' && Object.hasOwn(KNOWN_STATES, raw) ? (raw as SegmentEffortState) : 'unknown';
 }
