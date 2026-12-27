@@ -9964,13 +9964,18 @@ const PHOTO_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 const PHOTO_SIGNED_URL_TTL_S = 15 * 60;
 
 async function signRunPhotoPaths(paths: string[]): Promise<Record<string, string>> {
+	return signRunPhotoPathsOrThrow(paths).catch(() => ({}));
+}
+
+/// A photo whose file is gone has no entry; only the request failing throws.
+async function signRunPhotoPathsOrThrow(paths: string[]): Promise<Record<string, string>> {
 	if (paths.length === 0) return {};
 	const { data, error } = await supabase.storage
 		.from(BUCKETS.run_photos)
 		.createSignedUrls(paths, PHOTO_SIGNED_URL_TTL_S);
 	if (error || !data) {
 		console.error('signRunPhotoPaths failed', error);
-		return {};
+		throw new Error('race photos could not be signed');
 	}
 	const out: Record<string, string> = {};
 	for (const row of data) {
@@ -10141,8 +10146,7 @@ export async function fetchRaceListingPhotos(
 	if (error) throw dbError(error);
 	const rows = data ?? [];
 	if (rows.length === 0) return [];
-	const signed = await signRunPhotoPaths(rows.map((r) => r.thumb_512_path));
-	if (Object.keys(signed).length === 0) throw new Error('race photos could not be signed');
+	const signed = await signRunPhotoPathsOrThrow(rows.map((r) => r.thumb_512_path));
 	const out: RaceListingPhoto[] = [];
 	for (const r of rows) {
 		const thumbUrl = signed[r.thumb_512_path];

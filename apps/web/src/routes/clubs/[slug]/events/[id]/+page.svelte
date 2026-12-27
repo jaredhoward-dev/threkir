@@ -242,6 +242,7 @@
 	// the RSVP course select — seeded from their stored RSVP and written with
 	// the next RSVP (or straight away when they already have one).
 	let courses = $state<EventCourse[]>([]);
+	let coursesKnown = $state(false);
 	// Each course's start and finish lines for the occurrence on screen
 	// (#1305): the race's frozen copy once it is armed, else the courses as
 	// they stand. Auxiliary: a failed read leaves the page as it was.
@@ -805,9 +806,10 @@
 			// failing the whole load.
 			try {
 				courses = await fetchEventCourses(event.id);
+				coursesKnown = true;
 			} catch (ce) {
 				console.warn('fetchEventCourses failed', ce);
-				courses = [];
+				if (!coursesKnown) courses = [];
 			}
 			await Promise.all([loadSessionPlan(), loadGymRoutine()]);
 			await reloadInstance();
@@ -1288,12 +1290,29 @@
 		}
 	}
 
+	/// A race action's answer belongs to the date it was pressed on. The reader
+	/// may be on another by the time it comes.
+	async function setRace(
+		eventId: string,
+		instance: string,
+		act: (eventId: string, instance: string) => Promise<RaceSessionRow>
+	) {
+		const session = await act(eventId, instance);
+		if (activeInstance === instance) raceSession = session;
+	}
+
 	/// Arm, after #1305's preflight: findings open the preflight dialog, whose
 	/// "Arm anyway" comes back here with `checked`.
 	async function handleArm(checked = false) {
 		if (!event || !activeInstance || raceBusy) return;
 		raceBusy = true;
 		try {
+			// Unread courses are not "none": the preflight below would pass a
+			// race whose finish line is missing.
+			if (!coursesKnown) {
+				courses = await fetchEventCourses(event.id);
+				coursesKnown = true;
+			}
 			if (!checked && courses.length > 0) {
 				const issues = await preflightFor(event.id);
 				if (issues.length > 0) {
@@ -1301,7 +1320,7 @@
 					return;
 				}
 			}
-			raceSession = await armRace(event.id, activeInstance, autoApproveOnArm);
+			await setRace(event.id, activeInstance, (eventId, instance) => armRace(eventId, instance, autoApproveOnArm));
 			broadcastRaceStateChanged();
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.armFailed', 'clubEvent.armFailed');
@@ -1331,7 +1350,7 @@
 		if (!event || !activeInstance || raceBusy) return;
 		raceBusy = true;
 		try {
-			raceSession = await startRace(event.id, activeInstance);
+			await setRace(event.id, activeInstance, (eventId, instance) => startRace(eventId, instance));
 			broadcastRaceStateChanged();
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.startFailed', 'clubEvent.startFailed');
@@ -1342,7 +1361,10 @@
 
 	async function handleEnd(status: 'finished' | 'cancelled') {
 		if (!event || !activeInstance || raceBusy) return;
-		dnfPreview = status === 'finished' ? await fetchRaceDnfPreview(event.id, activeInstance) : null;
+		const instance = activeInstance;
+		const preview = status === 'finished' ? await fetchRaceDnfPreview(event.id, instance) : null;
+		if (activeInstance !== instance) return;
+		dnfPreview = preview;
 		showEndRaceConfirm = status;
 	}
 
@@ -1352,7 +1374,7 @@
 		showEndRaceConfirm = null;
 		raceBusy = true;
 		try {
-			raceSession = await endRace(event.id, activeInstance, status);
+			await setRace(event.id, activeInstance, (eventId, instance) => endRace(eventId, instance, status));
 			broadcastRaceStateChanged();
 			// Ending files the host DNFs server-side; show them.
 			if (status === 'finished') await reloadInstance();

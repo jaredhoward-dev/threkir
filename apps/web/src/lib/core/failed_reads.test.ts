@@ -286,6 +286,15 @@ test('no race control is drawn for a date whose race was not read', () => {
 	assert.match(page, /const session = raceKnown \? raceSession : await fetchRaceSession\(event\.id, instance\);/);
 });
 
+test('a race is not armed on courses that were never read, and its answer stays with its date', () => {
+	const page = read('routes/clubs/[slug]/events/[id]/+page.svelte');
+	const arm = fnOf(page, 'handleArm');
+	const reread = arm.search(/if \(!coursesKnown\) \{\s*courses = await fetchEventCourses\(event\.id\);/);
+	assert.ok(reread > 0 && reread < arm.indexOf('preflightFor('), 'read before the preflight, inside the try that reports a failure');
+	assert.match(fnOf(page, 'setRace'), /if \(activeInstance === instance\) raceSession = session;/);
+	assert.doesNotMatch(page, /raceSession = await (?:arm|start|end)Race\(/);
+});
+
 test('the run picker, the meeting point and the race photos say a read failed', () => {
 	const page = read(EVENT_PAGE);
 	before(page, '{#if runOptionsError !== null}', "m('clubEvent.noRecentRuns')");
