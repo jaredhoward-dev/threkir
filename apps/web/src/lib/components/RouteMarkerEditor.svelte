@@ -460,6 +460,7 @@
 	}
 
 	async function save() {
+		if (saving) return;
 		if (!draftLabel.trim()) {
 			showToast(m('routeMarker.labelRequired'), 'error');
 			return;
@@ -840,7 +841,7 @@
 				<button type="button" class="btn btn-outline btn-sm" onclick={closeForm}>
 					{m('routeMarker.cancel')}
 				</button>
-				<button type="submit" class="btn btn-secondary btn-sm" disabled={saving}>
+				<button type="submit" class="btn btn-secondary btn-sm" aria-disabled={saving}>
 					{saving ? m('routeMarker.saving') : m('routeMarker.save')}
 				</button>
 			</div>

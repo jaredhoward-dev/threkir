@@ -68,7 +68,7 @@
 	}
 
 	async function uploadPending() {
-		if (!pendingFile) return;
+		if (!pendingFile || uploading) return;
 		uploading = true;
 		try {
 			const photo = await addRoutePhoto({
@@ -170,7 +170,7 @@
 					<button class="btn btn-outline btn-sm" type="button" onclick={cancelPending} disabled={uploading}>
 						{m('routePhotos.cancel')}
 					</button>
-					<button class="btn btn-secondary btn-sm" type="button" onclick={uploadPending} disabled={uploading}>
+					<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(uploadPending, '.photos .hd button')} aria-disabled={uploading}>
 						{uploading ? m('routePhotos.uploading') : m('routePhotos.upload')}
 					</button>
 				</div>

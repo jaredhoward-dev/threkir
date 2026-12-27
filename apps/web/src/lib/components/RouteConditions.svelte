@@ -216,7 +216,7 @@
 				<button type="button" class="btn btn-outline btn-sm" onclick={closeComposer}>
 					{m('routeConditions.cancel')}
 				</button>
-				<button type="submit" class="btn btn-secondary btn-sm" disabled={submitting}>
+				<button type="submit" class="btn btn-secondary btn-sm" aria-disabled={submitting}>
 					{submitting ? m('routeConditions.reporting') : m('routeConditions.report')}
 				</button>
 			</div>

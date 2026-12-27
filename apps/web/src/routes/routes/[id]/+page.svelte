@@ -1435,7 +1435,7 @@
 					{/snippet}
 					{#snippet trailing()}
 						{#if auth.loggedIn}
-							<button class="btn btn-outline btn-sm" onclick={() => showReviewForm = !showReviewForm}>
+							<button class="btn btn-outline btn-sm" onclick={() => showReviewForm = !showReviewForm} data-testid="route-review-toggle">
 								{showReviewForm ? m('routeDetail.cancel') : m('routeDetail.rate')}
 							</button>
 						{/if}
@@ -1465,7 +1465,7 @@
 							class="review-textarea"
 							rows="2"
 						></textarea>
-						<button class="btn {editingDetails ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick={submitReview} disabled={reviewSubmitting} data-testid="route-review-submit">{m('routeDetail.submit')}</button>
+						<button class="btn {editingDetails ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick={handsFocus(submitReview, '[data-testid="route-review-toggle"]')} aria-disabled={reviewSubmitting} data-testid="route-review-submit">{m('routeDetail.submit')}</button>
 					</div>
 				{/if}
 

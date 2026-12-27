@@ -2715,7 +2715,7 @@
 						type="number"
 						bind:value={shiftDays}
 						step="1"
-						disabled={bulkBusy}
+						readonly={bulkBusy}
 					/>
 					<span class="shift-unit">{m('planDetail.days')}</span>
 					<button

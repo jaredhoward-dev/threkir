@@ -387,17 +387,9 @@ const SAVE_LEAVES: Record<string, { count: number; why: string }> = {
 
 /// Save and send buttons not judged yet, in files other open pull requests
 /// hold. A count may only go down.
-const SAVES_DISABLING: Record<string, number> = {
-	'lib/components/CourseAlerts.svelte': 1,
-	'lib/components/NearYouSection.svelte': 1,
-	'lib/components/RouteMarkerEditor.svelte': 1,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 3,
-	'routes/routes/[id]/+page.svelte': 1,
-};
+const SAVES_DISABLING: Record<string, number> = {};
 
-const UNMIGRATED: Record<string, number> = {
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 1,
-};
+const UNMIGRATED: Record<string, number> = {};
 
 /// Openers not moved yet. A count may only go down.
 const OPENERS: Record<string, number> = {};
@@ -408,12 +400,7 @@ const OPENER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 
 /// Buttons that close the form they are in and drop focus, not moved yet. A
 /// count may only go down.
-const CLOSERS: Record<string, number> = {
-	'lib/components/RoutePhotos.svelte': 1,
-	'lib/components/StravaClubsSection.svelte': 1,
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 1,
-	'routes/routes/[id]/+page.svelte': 1,
-};
+const CLOSERS: Record<string, number> = {};
 
 const CLOSER_MOVES_FOCUS: Record<string, { count: number; why: string }> = {
 	'lib/components/FoodLogEditor.svelte': { count: 2, why: 'unpick puts focus back on the food that was picked' },
@@ -432,9 +419,7 @@ const ANSWER_LEAVES: Record<string, { count: number; why: string }> = {
 };
 
 /// Fields in files other open pull requests hold. A count may only go down.
-const FIELDS_DISABLING: Record<string, number> = {
-	'routes/plans/[id]/+page.svelte': 1,
-};
+const FIELDS_DISABLING: Record<string, number> = {};
 
 const BUTTON_STARTS_IT = 'a button starts the request, so focus is on the button';
 

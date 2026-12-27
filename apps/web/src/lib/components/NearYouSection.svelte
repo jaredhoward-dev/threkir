@@ -41,6 +41,7 @@
 	let looking = $state(false);
 	let placeInput = $state<HTMLInputElement | null>(null);
 	let placeForm = $state<HTMLFormElement>();
+	let askBlock = $state<HTMLElement>();
 
 	const shown = $derived(pickNearYouRows(rows));
 	const placeLine = $derived(
@@ -71,7 +72,7 @@
 	}
 
 	function closeTyping() {
-		void handsFocusOnLeave([placeForm], ['[data-testid="near-you-change"]', '[data-testid="near-you-type-place"]']);
+		void handsFocusOnLeave([placeForm, askBlock], ['[data-testid="near-you-change"]', '[data-testid="near-you-type-place"]']);
 		typing = false;
 	}
 
@@ -105,6 +106,7 @@
 	});
 
 	function useMyLocation() {
+		if (looking) return;
 		placeError = '';
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
 			placeError = m('discover.geoNeedsHttps');
@@ -172,14 +174,14 @@
 			</button>
 		</p>
 	{:else}
-		<div class="near-you-ask" data-testid="near-you-ask">
+		<div class="near-you-ask" bind:this={askBlock} data-testid="near-you-ask">
 			<p>{m('nearYou.askBody')}</p>
 			<div class="near-you-ask-actions">
 				<button
 					type="button"
 					class="btn btn-primary"
 					onclick={useMyLocation}
-					disabled={looking}
+					aria-disabled={looking}
 					data-testid="near-you-use-location"
 				>
 					{m('nearYou.useLocation')}
@@ -201,7 +203,7 @@
 				maxlength={120}
 			/>
 			<div class="near-you-form-actions">
-				<button type="submit" class="btn btn-primary" disabled={looking || typed.trim().length < MIN_PLACE_QUERY_LENGTH} data-testid="near-you-place-submit">
+				<button type="submit" class="btn btn-primary" aria-disabled={looking || (typed.trim().length < MIN_PLACE_QUERY_LENGTH)} data-testid="near-you-place-submit">
 					{m('nearYou.placeSubmit')}
 				</button>
 				{#if center}
@@ -209,7 +211,7 @@
 						type="button"
 						class="btn btn-outline"
 						onclick={useMyLocation}
-						disabled={looking}
+						aria-disabled={looking}
 						data-testid="near-you-use-location"
 					>
 						{m('nearYou.useLocation')}

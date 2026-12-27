@@ -280,7 +280,7 @@
 						<button
 							type="button"
 							class="btn btn-outline btn-sm"
-							disabled={nearbySavingArea || nearbyAreaInput.trim().length < MIN_PLACE_QUERY_LENGTH}
+							aria-disabled={nearbySavingArea || (nearbyAreaInput.trim().length < MIN_PLACE_QUERY_LENGTH)}
 							onclick={saveNearbyArea}
 						>
 							{m('prefs.nearbyAreaSet')}
