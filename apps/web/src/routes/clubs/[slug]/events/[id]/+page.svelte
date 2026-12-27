@@ -2365,6 +2365,7 @@
 			// still is: another organiser may have put it back since the page read.
 			if (!(await isOccurrenceCalledOff(event.id, instanceStart))) {
 				await load({ inPlace: true });
+				retryingRefundsFor = null;
 				return;
 			}
 		} catch (e) {

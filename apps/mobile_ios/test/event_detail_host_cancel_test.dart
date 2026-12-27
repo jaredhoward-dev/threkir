@@ -786,6 +786,9 @@ void main() {
       await pump(tester, social);
       await reveal(tester, refundNow(start));
       await tester.tap(refundNow(start));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(l10n.eventRefundsLoadFailed), findsOneWidget);
       await tester.pumpAndSettle();
       expect(social.refundRetries, isEmpty);
       expect(enabled(tester, refundNow(start)), isTrue);

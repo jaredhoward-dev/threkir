@@ -3027,6 +3027,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             .timeout(kBackendLoadTimeout);
       } catch (err) {
         debugPrint('EventDetailScreen refund date check failed: $err');
+        if (mounted) {
+          showTopBanner(
+              context, AppLocalizations.of(context).eventRefundsLoadFailed);
+        }
       }
       if (!mounted) return;
       if (!stillOff) {

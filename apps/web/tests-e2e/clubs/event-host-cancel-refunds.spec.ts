@@ -219,9 +219,12 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 	test('Refund now sends nothing for a date put back since the page was read', async ({ page }) => {
 		const title = `e2e-hostcancel-putback ${Date.now()}`;
 		const startsAt = weeksOut(1);
+		const other = new Date(Date.parse(startsAt) + WEEK_MS).toISOString();
 		const id = await pricedClass(title, startsAt);
 		await insertOrder(id, startsAt, USER_B.id, 'paid', false);
 		await cancelAsService(id, startsAt);
+		await insertOrder(id, other, USER_C_PRO.id, 'paid', false);
+		await cancelAsService(id, other);
 		let sent = 0;
 		page.on('request', (r) => {
 			if (r.method() === 'POST' && r.url().includes('/functions/v1/events-cancel')) sent++;
@@ -229,15 +232,23 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		const retry = page.getByTestId('occurrence-refunds-retry');
-		await expect(retry).toBeVisible({ timeout: 10_000 });
-		const { error } = await getAdminClient().from('event_exceptions').delete().eq('event_id', id);
+		await expect(retry).toHaveCount(2, { timeout: 10_000 });
+		const { error } = await getAdminClient()
+			.from('event_exceptions')
+			.delete()
+			.eq('event_id', id)
+			.eq('instance_start', startsAt);
 		if (error) throw new Error(`putting the date back failed: ${error.message}`);
 
-		await retry.click();
-		await expect(retry).toHaveCount(0, { timeout: 10_000 });
+		await page.locator(`[data-refunds="${startsAt}"]`).getByTestId('occurrence-refunds-retry').click();
+		await expect(retry).toHaveCount(1, { timeout: 10_000 });
 		expect(sent).toBe(0);
-		const off = await getAdminClient().from('event_exceptions').select('event_id').eq('event_id', id);
-		expect(off.data).toEqual([]);
+		const off = await getAdminClient().from('event_exceptions').select('instance_start').eq('event_id', id);
+		expect(off.data?.map((row) => Date.parse(row.instance_start))).toEqual([Date.parse(other)]);
+		// The date that is still off can be refunded next.
+		await expect(retry).toHaveAttribute('aria-disabled', 'false');
+		await retry.click();
+		await expect.poll(() => sent).toBe(1);
 	});
 
 	test('a cancelled occurrence with every order refunded says the refunds are done and offers nothing to press', async ({ page }) => {
