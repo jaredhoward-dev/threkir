@@ -512,6 +512,121 @@ void main() {
       expect(store.rowsById['waiting']!.syncState, SyncState.pendingCreate);
     });
 
+    group('food moved or deleted elsewhere,', () {
+      final d1 = DateTime.utc(2026, 6, 1);
+      final d8 = DateTime.utc(2026, 6, 8);
+
+      /// Holds an entry of 8 June. The week of 1 June is asked for first and
+      /// answers [week] last, after [newer].
+      Future<LocalFoodStore> lastWeek(
+        List<Map<String, dynamic>> week,
+        Future<void> Function(LocalFoodStore store) newer,
+      ) async {
+        final store = LocalFoodStore();
+        await store.init(overrideDirectory: dir);
+        await store.replaceFromServer([_row('m', at: d8)]);
+        final slow = Completer<void>();
+        final first = store.refreshWith(() async {
+          await slow.future;
+          return week;
+        },
+            (rows) => store.replaceFromServer(rows,
+                windowStart: d1, windowEnd: d8),
+            partial: true);
+        await newer(store);
+        expect(store.rowsById.containsKey('m'), isFalse);
+        slow.complete();
+        await first;
+        final relaunched = LocalFoodStore();
+        await relaunched.init(overrideDirectory: dir);
+        expect(
+            relaunched.rowsById.keys, unorderedEquals(store.rowsById.keys));
+        return store;
+      }
+
+      Future<void> nextWeek(LocalFoodStore store) =>
+          store.refreshWith<List<Map<String, dynamic>>>(
+          () async => <Map<String, dynamic>>[],
+          (rows) => store.replaceFromServer(rows,
+              windowStart: d8, windowEnd: d8.add(const Duration(days: 7))),
+          partial: true);
+
+      Future<void> fullPage(LocalFoodStore store) =>
+          store.refreshWith<List<Map<String, dynamic>>>(
+          () async => [_row('n', at: d8.subtract(const Duration(hours: 1)))],
+          (rows) => store.replaceFromServer(rows, fetchLimit: 1));
+
+      Future<void> whole(LocalFoodStore store) =>
+          store.refreshWith<List<Map<String, dynamic>>>(
+          () async => <Map<String, dynamic>>[],
+          (rows) => store.replaceFromServer(rows));
+
+      for (final (name, newer) in [
+        ('the week it left', nextWeek),
+        ('a full page', fullPage),
+      ]) {
+        test('is shown on its new day after $name dropped it', () async {
+          final store =
+              await lastWeek([_row('m', at: d1, changedAt: _july)], newer);
+          expect(store.rowsById['m']!.startedAt, d1);
+        });
+
+        test('stays gone after $name dropped it, over the version dropped',
+            () async {
+          final store = await lastWeek([_row('m', at: d8)], newer);
+          expect(store.rowsById.containsKey('m'), isFalse);
+        });
+      }
+
+      test('stays gone after a read of everything, whatever the older holds',
+          () async {
+        final store =
+            await lastWeek([_row('m', at: d1, changedAt: _july)], whole);
+        expect(store.rowsById, isEmpty);
+      });
+
+      test('stays gone when it was deleted here', () async {
+        final store = await lastWeek(
+            [_row('m', at: d1, changedAt: _july)], (s) => s.dropRow('m'));
+        expect(store.rowsById, isEmpty);
+      });
+    });
+
+    for (final MapEntry(key: name, value: (make, page)) in {
+      'gym': (
+        LocalGymStore.new as OfflineSyncStore Function(),
+        (OfflineSyncStore s, List<Map<String, dynamic>> rows) =>
+            (s as LocalGymStore).replaceFromServer(
+                [for (final r in rows) (workout: r, sets: const [])],
+                fetchLimit: 1),
+      ),
+      'routines': (
+        LocalRoutineStore.new as OfflineSyncStore Function(),
+        (OfflineSyncStore s, List<Map<String, dynamic>> rows) =>
+            (s as LocalRoutineStore).replaceFromServer(
+                [for (final r in rows) (routine: r, exercises: const [])],
+                fetchLimit: 1),
+      ),
+    }.entries) {
+      test('$name: brings a later version of a row another store\'s full page '
+          'dropped', () async {
+        final august = DateTime.utc(2026, 8, 1);
+        for (final (changedAt, shown) in [(_july, false), (august, true)]) {
+          final store = await open(make);
+          await page(store, [_row('m', at: _july, changedAt: _july)]);
+          final other = await open(make);
+          await outOfOrder(
+              store,
+              page,
+              [_row('m', at: _july, changedAt: changedAt)],
+              [_row('w1')],
+              through: other);
+          expect(store.rowsById.containsKey('m'), shown);
+          await store.clear();
+        }
+      });
+    }
+
     test('of other days than the newer one is still taken', () async {
       final store = LocalFoodStore();
       await store.init(overrideDirectory: dir);
@@ -529,6 +644,43 @@ void main() {
       await first;
       expect(store.rowsById.keys, unorderedEquals(['july', 'june']));
     });
+  });
+
+  test('an edit from a phone whose clock is behind stands, and gives way to a '
+      'later one', () async {
+    final store = LocalFoodStore();
+    await store.init(overrideDirectory: dir);
+    Map<String, dynamic> food(String name, int minute) => _row('f',
+        name: name, changedAt: _july.add(Duration(minutes: minute)));
+    await store.replaceFromServer([_row('f')]);
+    String name() => store.rowsById['f']!.row['item_name'] as String;
+
+    await store.refreshWith(() async {
+      await _keep(store, food('Mine', 50), SyncState.pendingUpdate,
+          at: _july.add(const Duration(minutes: 50)));
+      await _send(store, 'f');
+      return [food('Web', 60)];
+    }, store.replaceFromServer);
+    expect(name(), 'Mine');
+    await store.refreshWith(
+        () async => [food('Mine', 50)], store.replaceFromServer);
+    expect(name(), 'Mine');
+    await store.refreshWith(
+        () async => [food('Web later', 90)], store.replaceFromServer);
+    expect(name(), 'Web later');
+  });
+
+  test('an edit to a shoe no refresh has brought back yet stands', () async {
+    final store = LocalGearStore();
+    await store.init(overrideDirectory: dir);
+    final made = await store.createLocal(kind: 'shoe', name: 'Old');
+    await _send(store, made.id);
+    await store.refreshWith(() async {
+      await store.updateLocal(made.id, {'name': 'New'});
+      await _send(store, made.id);
+      return [_row(made.id, name: 'Old')];
+    }, store.replaceFromServer);
+    expect(store.rows.single['name'], 'New');
   });
 
   test('a routine made private while the read is out stays private', () async {

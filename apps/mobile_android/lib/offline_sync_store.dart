@@ -384,13 +384,18 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// one deleted since is gone though the answer holds it. An answer read
   /// later, taken while this one was out, counts the same way (decisions
   /// § 3449).
+  ///
+  /// [whole] is false for a window of dates or a full page: a row missing from
+  /// one may have moved out of it, so only the version it had is known gone.
   @protected
-  void installAnswer(Map<String, S> taken, Map<String, S> kept) {
+  void installAnswer(Map<String, S> taken, Map<String, S> kept,
+      {bool whole = true}) {
     final next = {...taken, ...kept};
     final read = _taking;
     if (read != null) {
       next.removeWhere((id, row) =>
-          row.syncState == SyncState.synced && read.gone.contains(id));
+          row.syncState == SyncState.synced &&
+          (read.gone.contains(id) || _sameVersion(read.left[id], row)));
       for (final MapEntry(key: id, value: sent) in read.sent.entries) {
         final merged = next.containsKey(id) ? null : mergedInto(next, sent);
         if (merged != null) {
@@ -399,7 +404,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         }
         final row = next[id] ?? rowsById[id];
         next[id] = row == null ||
-                row.syncState == SyncState.synced && supersedes(sent, row)
+                row.syncState == SyncState.synced &&
+                    (read.written.contains(id) || supersedes(sent, row))
             ? sent
             : row;
       }
@@ -408,7 +414,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
       final pruned = [
         for (final row in rowsById.values)
           if (row.syncState == SyncState.synced && !next.containsKey(row.id))
-            row.id,
+            row,
       ];
       _noteMeanwhile((older) {
         if (older.began >= read.began) return;
@@ -420,11 +426,16 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
           final row = next[id];
           if (row == null || row.syncState != SyncState.synced) continue;
           older.gone.remove(id);
+          older.left.remove(id);
           older.sent[id] = row;
         }
-        for (final id in pruned) {
-          older.sent.remove(id);
-          older.gone.add(id);
+        for (final row in pruned) {
+          older.sent.remove(row.id);
+          if (whole) {
+            older.gone.add(row.id);
+          } else {
+            older.left[row.id] = row;
+          }
         }
       });
     }
@@ -438,10 +449,19 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   @protected
   S? mergedInto(Map<String, S> answered, S sent) => null;
 
-  /// Whether [sent], a row written here while an answer was being read, stands
-  /// over [answered], the version in that answer. On equal clocks it does: a
-  /// change that moves none, a routine made private, is still later than an
-  /// answer read before it.
+  /// Whether [row] is no later than [dropped] and dated the same.
+  bool _sameVersion(S? dropped, S row) {
+    if (dropped == null) return false;
+    final key = summaryTimestampKey;
+    DateTime? dated(S entry) =>
+        key == null ? null : parseServerTimestamp(summaryOf(entry)[key]);
+    return !row.lastModifiedAt.isAfter(dropped.lastModifiedAt) &&
+        dated(row) == dated(dropped);
+  }
+
+  /// Whether [sent], a row a later answer brought, stands over [answered], the
+  /// version in the one being taken. A row written here during the read does so
+  /// without asking: this phone's clock may be behind the server's.
   @protected
   bool supersedes(S sent, S answered) =>
       !answered.lastModifiedAt.isAfter(sent.lastModifiedAt);
@@ -1303,6 +1323,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     } else if (stored.syncState == SyncState.synced) {
       _noteMeanwhile((read) => read
         ..gone.remove(stored.id)
+        ..left.remove(stored.id)
+        ..written.add(stored.id)
         ..sent[stored.id] = stored);
     }
     // Only once the row is written: a tombstone that stays must keep its word.
@@ -1714,6 +1736,13 @@ class _Meanwhile<S extends SyncEntry> {
   /// Rows the server came to hold, or a later answer brought, as they are now.
   final Map<String, S> sent = {};
 
-  /// Rows deleted here, or that a later answer no longer had.
+  /// Those of [sent] written here, and not only read.
+  final Set<String> written = {};
+
+  /// Rows deleted here, or that a later answer for everything no longer had.
   final Set<String> gone = {};
+
+  /// Rows a later answer for some dates or one page no longer had, as they
+  /// were.
+  final Map<String, S> left = {};
 }

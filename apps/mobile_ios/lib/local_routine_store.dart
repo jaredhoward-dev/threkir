@@ -671,7 +671,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
         );
       }
     }
-    installAnswer(next, preserved);
+    installAnswer(next, preserved, whole: windowStart == null);
     await rewriteAll();
     notifyListeners();
   }

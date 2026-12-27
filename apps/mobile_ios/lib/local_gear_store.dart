@@ -198,8 +198,8 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
     await takeAnswer(() => _takeRows(serverRows));
   }
 
-  /// Both carry `gear.updated_at` as the server last gave it, so an answer
-  /// that has not moved on was read before the edit reached it.
+  /// By `gear.updated_at`, the server's own clock: a row taken from an answer
+  /// is stamped with the time it was taken, which says nothing of its age.
   @override
   bool supersedes(StoredGear sent, StoredGear answered) {
     final base = parseServerTimestamp(sent.row['updated_at']);
