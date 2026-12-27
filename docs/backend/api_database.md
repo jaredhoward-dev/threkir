@@ -3200,7 +3200,7 @@ select * from claim_next_job('worker-1', null);
 
 ### `export_job_counts(p_user_id)`
 
-SECURITY INVOKER, `service_role` only (migration `20280629130000`, [decisions § 3423](../architecture/decisions.md)). Returns `(kind, count)`: how many [`jobs`](#jobs) of each kind, in any status, are about the runner. A job is theirs by `payload->>user_id`, `payload->>owner_id` (photo jobs) or `jobs.owner`, or because the run (`run_id`, `coverage_run_id`) or route (`coverage_route_id`) it names is theirs. Both export paths read it into `jobs_summary.json` (`jobsSummarySpec` in `export-data/backup_spec.ts`, `jobsSummaryRPC` in the Go worker). One pass over `jobs` per export; nothing is stored, so a job whose run was erased is about nobody. pgtap: `export_job_counts_test.sql`.
+SECURITY INVOKER, `service_role` only (migration `20280629130000`, [decisions § 3423](../architecture/decisions.md)). Returns `(kind, count)`: how many [`jobs`](#jobs) of each kind, in any status, are about the runner. A job is theirs by `payload->>user_id`, `payload->>owner_id` (photo jobs) or `jobs.owner`, or because the run (`run_id`, `coverage_run_id`) or route (`coverage_route_id`) it names is theirs. Since `20280703100000` ([decisions § 3433](../architecture/decisions.md)) also because the notification it names (`notification_id`) is in their inbox or the message picture (`image_id`) is one they sent. Both export paths read it into `jobs_summary.json` (`jobsSummarySpec` in `export-data/backup_spec.ts`, `jobsSummaryRPC` in the Go worker). One pass over `jobs` per export; nothing is stored, so a job whose run was erased is about nobody. pgtap: `export_job_counts_test.sql`.
 
 ### `finish_job(job_id, result_status, err)`
 
