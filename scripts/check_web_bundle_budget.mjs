@@ -641,7 +641,12 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // yet: 2976 + the 7 KB between a Mac and CI noted above + 30 KB of cover.
 // The cover is wider than the usual 6 because this PR still has rounds of
 // small fixes to land; the other 43 KB is not kept as room for the next dep.
-export const MAX_CODE_KB = 3013;
+// Raised for PR #1727, merged into PR #1725: photo links, failed-read notices,
+// form labels and the import fixes. No dependency change; the largest chunk
+// still reads 299 KB. Local builds on a Mac: 3007 KB before the merge, 3011
+// after. 3011 + the 7 KB between a Mac and CI + the usual 6 KB of cover, which
+// is still 19 KB under main's 3043.
+export const MAX_CODE_KB = 3024;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each
