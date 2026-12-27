@@ -26,6 +26,7 @@ import {
 	withDeviceDistances,
 	type EmbeddedBestColumn,
 } from './garmin-fit';
+import type { AlreadyHere } from '../core/imported_run_save';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
 import { recordMapNotStored } from './import_maps';
@@ -145,11 +146,11 @@ export interface StravaArchiveStore {
 		distancesM: readonly number[];
 	}): Promise<'skipped' | 'trashed' | null>;
 	/// Null when the runner deleted the activity and can still restore it;
-	/// `'already_here'` when the account got it after `existingRuns` was read.
+	/// `alreadyHere` is the run the account got after `existingRuns` was read.
 	saveRun(
 		run: StravaRunInput,
 	): Promise<
-		{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | 'already_here' | null
+		{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | AlreadyHere | null
 	>;
 	/// False when the run has a map by now, or is gone.
 	attachTrack(
@@ -159,7 +160,8 @@ export interface StravaArchiveStore {
 	/// Uploading the same archive path to the same run twice adds it once.
 	/// 'unusable' is a file that can never be stored; a failed upload throws.
 	addPhoto(runId: string, archivePath: string, file: File): Promise<'added' | 'already_there' | 'unusable'>;
-	setPendingPhotos(runId: string, archivePaths: readonly string[]): Promise<void>;
+	/// With [own], metadata the run is also given where it has none.
+	setPendingPhotos(runId: string, archivePaths: readonly string[], own?: JsonObject): Promise<void>;
 	setShoe(runId: string, shoeId: string): Promise<void>;
 }
 
@@ -456,12 +458,19 @@ async function importOne(
 		}
 		throw err;
 	}
-	if (saved === 'already_here') {
-		progress.skipped++;
-		return null;
-	}
 	if (saved === null) {
 		progress.trashed++;
+		return null;
+	}
+	if ('alreadyHere' in saved) {
+		const id = saved.alreadyHere;
+		await store.setPendingPhotos(id, photos.kept, {
+			[METADATA_KEYS.title]: row.name,
+			[METADATA_KEYS.notes]: row.description,
+		});
+		await fillGaps(store, archive, row, activityType, { id, hasTrack: false, pendingPhotos: photos.kept }, progress);
+		progress.skipped++;
+		progress.droppedPhotos += photos.dropped;
 		return null;
 	}
 	progress.imported++;
@@ -485,14 +494,14 @@ async function importOne(
 	return durationS;
 }
 
-/// A run already here under its Strava id, given what an earlier import or a
-/// rate-limited sync could not bring.
+/// A run already here, given what an earlier import, a rate-limited sync or a
+/// Strava event could not bring.
 async function fillGaps(
 	store: StravaArchiveStore,
 	archive: Archive,
 	row: StravaExportRow,
 	activityType: StravaFootActivity,
-	existing: ExistingRun,
+	existing: Pick<ExistingRun, 'id' | 'hasTrack' | 'pendingPhotos'>,
 	progress: StravaZipProgress,
 ): Promise<void> {
 	const entry = { name: row.name || row.id, startedAt: row.startedAt };

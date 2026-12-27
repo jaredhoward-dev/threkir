@@ -148,7 +148,7 @@ class Account implements StravaArchiveStore {
 		return 'added';
 	};
 	knownRun = async () => null;
-	setPendingPhotos = async (runId: string, paths: readonly string[]) => {
+	setPendingPhotos: StravaArchiveStore['setPendingPhotos'] = async (runId, paths) => {
 		if (this.clearsFailing > 0) {
 			this.clearsFailing--;
 			throw new Error('Failed to fetch');
@@ -318,7 +318,7 @@ test('a map too large for the account is kept apart from the maps to try again, 
 	account.saveRun = async (input) => {
 		account.online = false;
 		const saved = await saveRun(input);
-		return saved === null || saved === 'already_here' ? saved : { ...saved, trackError: new TrackTooLargeError() };
+		return saved === null || 'alreadyHere' in saved ? saved : { ...saved, trackError: new TrackTooLargeError() };
 	};
 	account.attachTrack = async () => {
 		throw new TrackTooLargeError();
@@ -340,15 +340,50 @@ test('a map too large for the account is kept apart from the maps to try again, 
 	}
 });
 
-test('an activity the account got while the import ran is already here, not added (decisions § 3448)', async () => {
+test('an activity the account got while the import ran is given its map, photos and words (decisions § 3448)', async () => {
 	const account = new Account();
-	account.saveRun = async () => 'already_here';
-	const out = await importStravaZip(
-		await zipOf({ 'activities.csv': csv([{ id: '1', media: 'media/a.jpg' }]), 'media/a.jpg': 'a' }),
-		account,
-	);
+	const arrive = (id: string, track: boolean, metadata: StravaRunInput['metadata']) => {
+		account.runs = [{ id, input: { ...arrived, metadata }, track, photos: [], pending: [] }];
+		account.saveRun = async () => ({ alreadyHere: id });
+	};
+	const arrived: StravaRunInput = {
+		started_at: '2026-05-01T10:00:00Z',
+		distance_m: 5000,
+		duration_s: 1500,
+		elevation_m: null,
+		source: 'strava',
+		activity_type: 'run',
+		metadata: {},
+		title: null,
+		external_id: 'other:1',
+		isPublic: false,
+		followersOnly: false,
+	};
+	const file = await zipOf({
+		'activities.csv': csv([{ id: '1', file: 'activities/1.geojson', media: 'media/a.jpg|media/b.jpg' }]),
+		'activities/1.geojson': TRACK,
+		'media/a.jpg': 'a',
+		'media/b.jpg': 'b',
+	});
+	const spy: Array<[string, readonly string[], unknown]> = [];
+	const setPending = account.setPendingPhotos;
+	account.setPendingPhotos = async (id, paths, own) => {
+		spy.push([id, [...paths], own]);
+		return setPending(id, paths, own);
+	};
+	account.failPhoto = (p) => p === 'media/b.jpg';
+	arrive('by-event', false, {});
+	// The list this import compares with is read before the event lands.
+	account.existingRuns = async () => [];
+	const out = await importStravaZip(file, account);
 	assert.deepEqual([out.imported, out.skipped, out.trashed, out.failed], [0, 1, 0, 0]);
-	assert.equal(account.runs.length, 0);
+	assert.equal(out.filledMaps, 1);
+	assert.equal(account.runs[0].track, true);
+	assert.deepEqual(account.runs[0].photos, ['media/a.jpg']);
+	assert.deepEqual(account.runs[0].pending, ['media/b.jpg']);
+	assert.equal(out.missingPhotos.items.length, 1);
+	assert.deepEqual(spy[0].slice(0, 2), ['by-event', ['media/a.jpg', 'media/b.jpg']]);
+	assert.equal((spy[0][2] as { title?: string }).title, 'Run 1');
 });
 
 test('photos that did not upload are remembered and only they are tried again', async () => {
