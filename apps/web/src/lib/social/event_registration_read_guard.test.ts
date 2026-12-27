@@ -58,8 +58,9 @@ test('the event page keeps a failed instance read apart from a loaded one', () =
 		/if \(instanceError !== null\) return 'unknown';/,
 		'regState must not fall through to registrationOpen with an unknown RSVP state',
 	);
-	const unknownAt = page.indexOf("regState === 'unknown'");
-	const registerCtaAt = page.indexOf('data-testid="register-cta"');
+	const markup = page.slice(page.indexOf('</script>'));
+	const unknownAt = markup.indexOf("regState === 'unknown'");
+	const registerCtaAt = markup.indexOf('data-testid="register-cta"');
 	assert.ok(unknownAt > 0, 'the register box needs an explicit unknown branch');
 	assert.ok(
 		unknownAt < registerCtaAt,
