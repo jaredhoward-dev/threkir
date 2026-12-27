@@ -21,6 +21,7 @@ import { knownRun } from './exported_run_id';
 import { ImportRefusedError } from './import_refusal';
 import { toExistingRun } from './strava-zip-dedupe';
 import type { StravaArchiveStore } from './strava-zip';
+import { NEAR_RUN_RULE } from './strava_other_upload';
 import { stravaPhotoId } from './strava_photo_id';
 
 /// The signed-in account, held for the whole import: a sign-out part-way must
@@ -58,7 +59,7 @@ export function stravaArchiveStore(): StravaArchiveStore {
 		},
 		knownRun: (file) => knownRun(uid!, file, owned, deleted),
 		shoes: fetchMyGear,
-		saveRun,
+		saveRun: (run) => saveRun({ ...run, near: NEAR_RUN_RULE }),
 		attachTrack: attachRunTrack,
 		addPhoto: async (runId, archivePath, file) => {
 			try {
