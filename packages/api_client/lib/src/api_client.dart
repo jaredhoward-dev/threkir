@@ -11304,7 +11304,7 @@ class ApiClient {
   /// the unified History timeline. RLS (`security_invoker` on the `activities`
   /// view) scopes it to the caller. Always bounded — the timeline paginates
   /// like the run list rather than pulling an unbounded history (multi_modal.md
-  /// § "activities view at scale"). Mirrors web `fetchActivities`
+  /// § "activities view at scale"). Mirrors web `fetchGen`
   /// (core/data.ts).
   Future<List<ActivityRow>> fetchActivities({int limit = 100}) async {
     final uid = _client.auth.currentUser?.id;

@@ -83,12 +83,9 @@ test.describe('bulk-import failure report', () => {
 		];
 		const externalIds = rows.map((r) => `strava:${r.stravaId}`);
 
-		// Fail ONLY the insert. The dedupe pre-fetch is a GET on the same
-		// path and must still answer, or the rows would never reach saveRun.
-		await page.route('**/rest/v1/runs*', async (route) => {
-			if (route.request().method() === 'POST') return route.abort('failed');
-			return route.fallback();
-		});
+		// Fail ONLY the save. The dedupe pre-fetch must still answer, or the
+		// rows would never reach it.
+		await page.route('**/rest/v1/rpc/save_imported_runs*', (route) => route.abort('failed'));
 
 		try {
 			await page.goto('/settings/integrations');
@@ -144,7 +141,7 @@ test.describe('bulk-import failure report', () => {
 			await stravaBulkCard.getByRole('button', { name: 'Dismiss' }).click();
 			await expect(report).toHaveCount(0);
 		} finally {
-			await page.unroute('**/rest/v1/runs*');
+			await page.unroute('**/rest/v1/rpc/save_imported_runs*');
 			await admin.from('runs').delete().in('external_id', externalIds);
 		}
 	});

@@ -327,8 +327,8 @@ test.describe('Strava archive import', () => {
 		// connection that drops, or a tab closed, part-way leaves behind.
 		await page.route('**/storage/v1/object/runs/**', (route) => route.abort('failed'));
 		let inserts = 0;
-		await page.route('**/rest/v1/runs*', async (route) => {
-			if (route.request().method() === 'POST' && ++inserts > 1) return route.abort('failed');
+		await page.route('**/rest/v1/rpc/save_imported_runs*', async (route) => {
+			if (++inserts > 1) return route.abort('failed');
 			return route.fallback();
 		});
 		await page.goto('/settings/integrations');
@@ -340,7 +340,7 @@ test.describe('Strava archive import', () => {
 		await expect(cut.getByTestId('import-failure-report')).toContainText(/1 activity didn.t import/);
 
 		await page.unroute('**/storage/v1/object/runs/**');
-		await page.unroute('**/rest/v1/runs*');
+		await page.unroute('**/rest/v1/rpc/save_imported_runs*');
 		await page.reload();
 		const finished = await importArchive(page, archive);
 		await expect(finished).toContainText('1 run added');

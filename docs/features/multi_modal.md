@@ -758,7 +758,7 @@ redaction-boundary guarantees are pinned by
 `apps/backend/supabase/tests/activities_view_windowed_test.sql`.
 
 > **Status (web shipped):** `/history` is the unified, cross-modal **timeline**
-> — a pure read view over `fetchActivities`. The full run-list management
+> — a pure read view over `fetchGen`. The full run-list management
 > surface (filters / pagination / bulk-delete / Add run / Heatmap) lives at its
 > own **`/runs`** page (un-redirected from the old F14/D3 `/runs`→`/history`
 > rename, §63 amendment) so runs sit parallel to `/gym` + `/nutrition`; the
