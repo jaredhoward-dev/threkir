@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// One course's timing lines in the event editor (#1305, decisions § 2390).
 	// Each line is moved on the map (drag the centre, drag the handle to turn
 	// it) or with the numeric inputs, which reach every value without a
@@ -177,6 +178,7 @@
 	}
 
 	function applyForm() {
+		if (busy) return;
 		if (
 			formLat === null ||
 			formLng === null ||
@@ -287,8 +289,8 @@
 							<button
 								type="button"
 								class="btn-link"
-								disabled={busy}
-								onclick={() => reset(which)}
+								aria-disabled={busy}
+								onclick={handsFocus(() => reset(which), `[data-testid="course-gate-${which}-edit"]`)}
 								data-testid="course-gate-{which}-reset"
 							>
 								{routeId ? m('courseLines.resetToRoute') : m('courseLines.remove')}
@@ -375,7 +377,7 @@
 					<span aria-hidden="true">{m('courseLines.metresUnit')}</span>
 				</div>
 			</div>
-			<button type="button" class="btn btn-primary btn-sm" disabled={busy} onclick={applyForm} data-testid="course-gate-apply">
+			<button type="button" class="btn btn-primary btn-sm" aria-disabled={busy} onclick={applyForm} data-testid="course-gate-apply">
 				{m('courseLines.apply')}
 			</button>
 		</div>

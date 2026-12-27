@@ -246,6 +246,100 @@ test.describe.serial('posting a group run without a club', () => {
 		}
 	});
 
+	test('dropping out keeps the page up when the read after it fails', async ({ browser, mockRoute }) => {
+		const ctx = await contextFor(browser, stranger);
+		const page = await ctx.newPage();
+		try {
+			let fail = false;
+			let refused = 0;
+			await mockRoute(
+				page,
+				(url) => url.pathname.endsWith('/rest/v1/events'),
+				async (route) => {
+					if (!fail) return route.continue();
+					refused++;
+					await route.fulfill({ status: 400, contentType: 'application/json', body: '{"message":"boom"}' });
+				},
+			);
+			await page.goto(`/events/${eventId}`);
+			const going = page.getByTestId('group-run-going');
+			await expect(going).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+
+			fail = true;
+			await going.click();
+			await expect.poll(() => refused).toBe(1);
+			await expect(page.getByTestId('group-run-rsvp-unknown')).toBeVisible();
+			await expect(page.getByTestId('group-run-heading')).toHaveText(`${title} edited`);
+			await expect(page.getByRole('heading', { name: 'Event not found' })).toHaveCount(0);
+
+			// The drop-out itself landed; going again leaves the run as it was.
+			fail = false;
+			await page.reload();
+			await expect(going).toHaveAttribute('aria-pressed', 'false', { timeout: 15_000 });
+			await going.click();
+			await expect(going).toHaveAttribute('aria-pressed', 'true');
+		} finally {
+			await ctx.close();
+		}
+	});
+
+	test('going to a run the host moved after the page loaded is refused, and the page shows the new date', async ({
+		browser,
+	}) => {
+		const admin = getAdminClient();
+		const client = await getUserClient({ email: host.email, password: host.password });
+		const { data: movedId, error: postError } = await client.rpc('post_group_run', {
+			p_title: `E2E Moved Run ${Date.now()}`,
+			p_weekday: 'SU',
+			p_start_time: '09:00',
+			p_cadence: 'once',
+			p_timezone: 'America/New_York',
+			p_meet_label: 'Library steps',
+			p_meet_lat: RICHMOND.latitude + 0.2,
+			p_meet_lng: RICHMOND.longitude + 0.2,
+			p_public_place_ack: true,
+		});
+		if (postError) throw new Error(`run to move failed: ${postError.message}`);
+		const ctx = await contextFor(browser, stranger);
+		const page = await ctx.newPage();
+		try {
+			await page.goto(`/events/${movedId}`);
+			const going = page.getByTestId('group-run-going');
+			await expect(going).toHaveAttribute('aria-pressed', 'false', { timeout: 15_000 });
+			const shown = (await page.getByTestId('group-run-next').textContent()) ?? '';
+			expect(shown).not.toBe('');
+
+			const before = await readRow(
+				'the run before it moves',
+				admin.from('events').select('starts_at').eq('id', movedId).single(),
+			);
+			const movedTo = new Date(new Date(before.starts_at).getTime() + 24 * 3600 * 1000);
+			const { error } = await admin.from('events').update({ starts_at: movedTo.toISOString() }).eq('id', movedId);
+			expect(error).toBeNull();
+
+			const isRsvp = (r: { request(): { method(): string }; url(): string }) =>
+				r.request().method() === 'POST' && r.url().includes('/rest/v1/event_attendees');
+			const refused = page.waitForResponse(isRsvp);
+			await going.click();
+			expect(await (await refused).json()).toMatchObject({ message: 'event_occurrence_not_found' });
+			await expect(page.getByTestId('toast-live-assertive')).toContainText('This date is no longer on the schedule');
+			await expect(page.getByTestId('group-run-next')).not.toHaveText(shown);
+			await expect(going).toHaveAttribute('aria-disabled', 'false');
+			await expect(going).toHaveAttribute('aria-pressed', 'false');
+
+			await going.click();
+			await expect(going).toHaveAttribute('aria-pressed', 'true');
+			const rows = await readRows(
+				'the moved run\'s answers',
+				admin.from('event_attendees').select('status, instance_start').eq('event_id', movedId).eq('user_id', stranger.id),
+			);
+			expect(rows.map((r) => [r.status, new Date(r.instance_start).getTime()])).toEqual([['going', movedTo.getTime()]]);
+		} finally {
+			await ctx.close();
+			await admin.from('events').delete().eq('id', movedId);
+		}
+	});
+
 	test('the run\'s share page asks not to be indexed while it is unverified', async ({ browser }) => {
 		const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 		const page = await ctx.newPage();
@@ -287,6 +381,30 @@ test.describe.serial('posting a group run without a club', () => {
 			await expect(picker.locator(`option[value="${hostClubId}"]`)).toHaveCount(0);
 		} finally {
 			await ctx.close();
+		}
+	});
+
+	test('a block ends the run\'s page for the stranger once they are not going', async ({ browser }) => {
+		const admin = getAdminClient();
+		const { error } = await admin.from('user_blocks').insert({ blocker_id: host.id, blocked_id: stranger.id });
+		expect(error).toBeNull();
+		const ctx = await contextFor(browser, stranger);
+		const page = await ctx.newPage();
+		try {
+			await page.goto(`/events/${eventId}`);
+			const going = page.getByTestId('group-run-going');
+			await expect(going).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+			await expect(page.getByTestId('event-meet-point')).toBeVisible();
+
+			await going.click();
+			await expect(page.getByRole('heading', { name: 'Event not found' })).toBeVisible({ timeout: 15_000 });
+			await expect(going).toHaveCount(0);
+
+			await page.reload();
+			await expect(page.getByTestId('event-not-found')).toBeVisible({ timeout: 15_000 });
+		} finally {
+			await ctx.close();
+			await admin.from('user_blocks').delete().eq('blocker_id', host.id).eq('blocked_id', stranger.id);
 		}
 	});
 

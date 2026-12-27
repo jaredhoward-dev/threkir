@@ -30,6 +30,11 @@ enum RunPushBlockReason {
   /// (decisions § 3211). Sending it would count the run twice and dropping it
   /// would lose that, so the runner says.
   alreadyInAccount,
+
+  /// The account skipped this import because another copy of the same activity
+  /// is in Recently deleted. It goes up only once that copy is deleted for
+  /// good or its time there runs out (decisions § 3389).
+  otherCopyInTrash,
 }
 
 /// The per-run verdict of a batch push.
@@ -50,6 +55,29 @@ class RunPushOutcome {
   /// it does (`LocalRunStore.noteRefused`).
   final Map<String, String> refused;
 
+  /// The members of [retryable] whose GPS trace did not upload, so the row was
+  /// held back with it.
+  final Set<String> trackFailed;
+
+  /// The members of [retryable] a push ended without sending: rows not reached
+  /// after `kMaxRefusalProbes`, or one waiting for another run that has the
+  /// same external id.
+  final Set<String> unsent;
+
+  /// The members of [retryable] that were sent without an error and could not
+  /// be found on the account afterwards.
+  final Set<String> unconfirmed;
+
+  /// What stopped the push: part-way, when the duplicate check before it had
+  /// already found something to report, or because the connection was lost
+  /// before any map uploaded. Every run it held is in [retryable].
+  final Object? interruptedBy;
+
+  /// The members of [retryable] that were never sent: imports the account could
+  /// not be read to compare with (decisions § 3211). Nothing is wrong with the
+  /// runs themselves.
+  final Set<String> uncompared;
+
   /// Runs not sent because the server already holds the same activity under
   /// another id, mapped to that id. Only an imported run is ever reported here.
   final Map<String, String> alreadyStored;
@@ -67,10 +95,43 @@ class RunPushOutcome {
     this.retryable = const <String>{},
     this.blocked = const <String, RunPushBlockReason>{},
     this.refused = const <String, String>{},
+    this.trackFailed = const <String>{},
+    this.unsent = const <String>{},
+    this.unconfirmed = const <String>{},
+    this.interruptedBy,
+    this.uncompared = const <String>{},
     this.alreadyStored = const <String, String>{},
     this.holdsMore = const <String>{},
     this.inTrash = const <String>{},
   });
+
+  /// [explained] drops [interruptedBy]: what it stopped is accounted for.
+  RunPushOutcome copyWith({
+    bool explained = false,
+    Set<String>? retryable,
+    Map<String, RunPushBlockReason>? blocked,
+    Map<String, String>? refused,
+    Set<String>? trackFailed,
+    Set<String>? unsent,
+    Set<String>? unconfirmed,
+    Set<String>? uncompared,
+    Map<String, String>? alreadyStored,
+    Set<String>? holdsMore,
+    Set<String>? inTrash,
+  }) =>
+      RunPushOutcome(
+        retryable: retryable ?? this.retryable,
+        blocked: blocked ?? this.blocked,
+        refused: refused ?? this.refused,
+        trackFailed: trackFailed ?? this.trackFailed,
+        unsent: unsent ?? this.unsent,
+        unconfirmed: unconfirmed ?? this.unconfirmed,
+        interruptedBy: explained ? null : interruptedBy,
+        uncompared: uncompared ?? this.uncompared,
+        alreadyStored: alreadyStored ?? this.alreadyStored,
+        holdsMore: holdsMore ?? this.holdsMore,
+        inTrash: inTrash ?? this.inTrash,
+      );
 
   /// Every run that did NOT land, whichever way it failed. The set a caller
   /// subtracts from the batch before marking the rest synced.

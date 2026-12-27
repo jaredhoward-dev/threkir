@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'backend_timeout.dart';
 import 'deleted_items.dart';
+import 'row_file.dart';
 
 /// Sync state for a single offline-first row. Mirrors the lifecycle of an
 /// offline CRUD entry: a freshly-created row is `pendingCreate` until the
@@ -342,6 +343,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   static const _indexFilename = 'index.json';
 
   File get _indexFile => File('${dir!.path}/$_indexFilename');
+  RowFiles get _files => RowFiles(dir!, taken: const {_indexFilename});
 
   /// Subdirectory under the app-documents dir, e.g. `gear` / `gym` / `food`.
   String get storeSubdir;
@@ -1026,8 +1028,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _promises.remove(id);
     _beforeDelete.remove(id);
     _writtenJson.remove(id);
-    final file = File('${dir!.path}/$id.json');
-    if (file.existsSync()) file.deleteSync();
+    _files.existing(id)?.deleteSync();
     if (_summaries.remove(id) != null) _indexDirty = true;
     await _persistIndex();
     notifyListeners();
@@ -1087,7 +1088,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   Future<void> _writeRow(S stored) async {
     final json = _recordOf(stored);
-    await writeJsonAtomic(File('${dir!.path}/${stored.id}.json'), json);
+    await writeJsonAtomic(_files.of(stored.id), json);
     _writtenJson[stored.id] = jsonEncode(json);
   }
 
@@ -1111,11 +1112,26 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     await _serialised(_rewriteAll);
   }
 
+  /// Whether the last [rewriteAll] put every row it held on disk. False while
+  /// one runs, so one that threw reads as not landed. For a write queued
+  /// straight behind it that claims something about all of them.
+  @protected
+  bool get lastRewriteLanded => _lastRewriteLanded;
+  bool _lastRewriteLanded = true;
+
   Future<void> _rewriteAll() async {
     final d = dir!;
     final keep = <String>{};
+    _lastRewriteLanded = false;
+    var landed = true;
     for (final stored in rowsById.values) {
-      final file = File('${d.path}/${stored.id}.json');
+      final File file;
+      try {
+        file = _files.of(stored.id);
+      } on UnusableRowId {
+        debugPrint('$debugLabel: a row whose id cannot name a file was not written');
+        continue;
+      }
       keep.add(file.path); // keep regardless of whether we rewrite below
       final json = _recordOf(stored);
       final encoded = jsonEncode(json);
@@ -1129,8 +1145,10 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         rewriteAtomicWrites++;
       } catch (e) {
         debugPrint('$debugLabel: rewrite write failed ${file.path}: $e');
+        landed = false;
       }
     }
+    _lastRewriteLanded = landed;
     for (final entity in d.listSync()) {
       if (entity is! File || !entity.path.endsWith('.json')) continue;
       if (entity.path.endsWith(_indexFilename)) continue;
@@ -1183,6 +1201,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         }
         final parsed = entryFromJson(record);
         if (rowsById.containsKey(parsed.id)) continue;
+        _files.of(parsed.id);
         if (!generateNewIds) _createSent.add(parsed.id);
         await _persistRow(asPendingCreate(parsed));
         imported++;
@@ -1371,8 +1390,8 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   }
 
   Future<S?> _readRow(String id) async {
-    final file = File('${dir!.path}/$id.json');
-    if (!file.existsSync()) return null;
+    final file = _files.existing(id);
+    if (file == null) return null;
     try {
       final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       return entryFromJson(migrateRecord(json, file.path));

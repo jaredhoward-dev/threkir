@@ -226,6 +226,7 @@
 	import CourseSketch from './CourseSketch.svelte';
 	import MapControlStack from './MapControlStack.svelte';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
+	import { handsFocusToMap } from '#lib/util/focus_handoff.ts';
 	// Drives the placeholder ↔ map swap, and is decided once, here, so the
 	// container is in the DOM by the time onMount reads it. MapTiler logs
 	// the requester IP per tile fetch, so nothing loads before the banner
@@ -291,6 +292,7 @@
 		};
 	}
 
+	let wrapper = $state<HTMLDivElement>();
 	let mapContainer = $state<HTMLDivElement>();
 	let map: maplibregl.Map;
 	/// Whether the first style load, and the entrance fit inside it, has run.
@@ -1377,6 +1379,7 @@
 	be redundant.
 -->
 <div
+	bind:this={wrapper}
 	class="run-map-wrapper"
 	role="region"
 	aria-label={m('runMap.regionLabel')}
@@ -1439,7 +1442,7 @@
 				<p>
 					{m('runMap.consentPrefix')}<strong>MapTiler</strong>{m('runMap.consentMiddle')}<strong>{m('runMap.loadMap')}</strong>{m('runMap.consentBeforeLink')}<a href="/cookie-notice">{m('runMap.cookieNotice')}</a>{m('runMap.consentSuffix')}
 				</p>
-				<button type="button" class="btn btn-outline btn-sm" onclick={loadMapNow}>
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocusToMap(loadMapNow, () => wrapper)}>
 					<span class="material-symbols" aria-hidden="true">map</span>
 					{m('runMap.loadMap')}
 				</button>
@@ -1458,7 +1461,7 @@
 				<p>
 					{m('runMap.consentPrefix')}<strong>MapTiler</strong>{m('runMap.consentMiddle')}<strong>{m('runMap.loadMap')}</strong>{m('runMap.consentBeforeLink')}<a href="/cookie-notice">{m('runMap.cookieNotice')}</a>{m('runMap.consentSuffix')}
 				</p>
-				<button type="button" class="btn btn-primary" onclick={loadMapNow}>
+				<button type="button" class="btn btn-primary" onclick={handsFocusToMap(loadMapNow, () => wrapper)}>
 					{m('runMap.loadMap')}
 				</button>
 			</div>

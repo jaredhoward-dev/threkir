@@ -6,7 +6,8 @@
 --      foods and entries with a macro missing are not.
 --   3. A request_id reused for another meal is refused and writes nothing,
 --      while a true repeat still answers after the entry was corrected, and a
---      runner's own row carrying the same external_id is never returned.
+--      runner's own row carrying the same external_id holds that request_id
+--      (since 20280613100000).
 --   4. Only the token user's own connector rows of the last 30 days change or
 --      go, a null clears a value, and both calls return the row as it was.
 --   5. mcp_nutrition_targets answers targets and what is left for the
@@ -157,8 +158,10 @@ select is((select count(*)::int from food_log where id in ('3f000000-0000-4000-8
 insert into food_log (user_id, item_name, external_id) values
   ('3f000000-0000-4000-8000-0000000000a1', 'Saved meal copy', 'mcp:req-copy-01:00000000000000000000000000000000:1');
 set local role mcp_connector;
-select is((select array_agg((r.entry ->> 'item_name') || '/' || r.repeated) from mcp_log_food('{"request_id":"req-copy-01","entries":[{"item_name":"Tea"}]}'::jsonb) r),
-  array['Tea/false'], 'a runner''s own row under an mcp: external_id is not taken for the request''s');
+-- Since 20280613100000 the key names the request whoever owns the row, as an
+-- entry the runner corrected keeps it (mcp_food_retry_undo_names_test.sql).
+select throws_like($$ select mcp_log_food('{"request_id":"req-copy-01","entries":[{"item_name":"Tea"}]}'::jsonb) $$,
+  'this request_id already logged a different meal%', 'a runner''s own row under an mcp: external_id holds that request_id');
 
 -- ── 5. Targets ──
 -- The setup writes as no one: the claims above would make the record

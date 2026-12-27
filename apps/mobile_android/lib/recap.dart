@@ -124,6 +124,40 @@ class YearInRunningRecap {
   });
 }
 
+/// A best time at one distance: a `personal_records` row, or one from the
+/// `personal_record_improvements` log.
+typedef RecapRecord = ({String distance, int bestTimeS, DateTime achievedAt});
+
+/// How many distances the runner set a record at in `[from, before)`, whether or
+/// not they have beaten it since: [standing] alone forgets a record the day it
+/// falls. [log] is read back to its start, because an imported history is logged
+/// in the order it arrives, so a logged time counts only when no earlier run is
+/// known to have matched it. A logged time faster than the standing best belongs
+/// to a run corrected or discounted since, and is dropped.
+int recordsSetBetween(
+  List<RecapRecord> standing,
+  List<RecapRecord> log,
+  DateTime from,
+  DateTime before,
+) {
+  final best = {for (final r in standing) r.distance: r.bestTimeS};
+  final known = [
+    ...standing,
+    for (final r in log)
+      if (best[r.distance] case final b? when r.bestTimeS >= b) r,
+  ];
+  final set = <String>{};
+  for (final r in known) {
+    if (r.achievedAt.isBefore(from) || !r.achievedAt.isBefore(before)) continue;
+    final matched = known.any((o) =>
+        o.distance == r.distance &&
+        o.achievedAt.isBefore(r.achievedAt) &&
+        o.bestTimeS <= r.bestTimeS);
+    if (!matched) set.add(r.distance);
+  }
+  return set.length;
+}
+
 /// Inputs the badge tiers read, gathered once during the build.
 class _BadgeInputs {
   final double totalDistanceM;
@@ -604,10 +638,12 @@ YearInRunningRecap buildMonthInRunningRecap(
 /// Serialise a recap into the frozen-snapshot jsonb the `public_recaps`
 /// table stores — the SAME field shape the web `YearInRunningRecap` carries,
 /// so the web share page + og:image render a mobile-published recap
-/// identically. Aggregate-only (no GPS, no per-run rows).
+/// identically. Aggregate-only (no GPS, no per-run rows). `countsPeriod` tells
+/// that page a month's photo and record counts are the month's own: without it
+/// they came from an older app and are left out (decisions § 3372).
 Map<String, dynamic> recapSnapshotJson(YearInRunningRecap r) => {
       'year': r.year,
-      if (r.month != null) 'month': r.month,
+      if (r.month != null) ...{'month': r.month, 'countsPeriod': 'month'},
       'runCount': r.runCount,
       'totalDistanceM': r.totalDistanceM,
       'totalDurationS': r.totalDurationS,

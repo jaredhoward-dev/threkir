@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Dein Standort zeichnet die Karte eines Laufs und misst Distanz und Pace. Ohne ihn zeichnet ein Lauf weiterhin Zeit und Schritte auf, aber keine Karte, Distanz oder Pace.',
+					text: 'Dein Standort zeichnet die Karte eines Laufs und misst Distanz und Tempo. Ohne ihn zeichnet ein Lauf weiterhin Zeit und Schritte auf, aber keine Karte, keine Distanz und kein Tempo.',
 				},
 				{
 					type: 'p',
@@ -18,7 +18,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Ist der Standort ausgeschaltet oder blockiert, wenn du auf **START** tippst, zeigt die App **Ohne GPS starten?** mit drei Möglichkeiten: **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Pace, mit **Einstellungen öffnen** behebst du das vorher, und **Abbrechen** führt zurück. Solange das GPS noch sucht, kannst du sofort starten oder auf dem Laufbildschirm auf **Läufst du drinnen?** tippen, um einen Indoor-Lauf ohne Karte aufzuzeichnen, bei dem der Standort nicht für die Distanz verwendet wird.',
+					text: 'Ist der Standort ausgeschaltet oder blockiert, wenn du auf **START** tippst, zeigt die App **Ohne GPS starten?** mit drei Möglichkeiten: **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Tempo, mit **Einstellungen öffnen** behebst du das vorher, und **Abbrechen** führt zurück. Solange das GPS noch sucht, kannst du sofort starten oder auf dem Laufbildschirm auf **Läufst du drinnen?** tippen, um einen Indoor-Lauf ohne Karte aufzuzeichnen, bei dem der Standort nicht für die Distanz verwendet wird.',
 				},
 			],
 		},
@@ -32,14 +32,14 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Lass in der Abfrage **Genau** ausgewählt und tippe auf **Während der Nutzung der App**.',
+						'Lass in der Abfrage **Genau** ausgewählt und tippe auf **Bei Nutzung der App**.',
 						'Tippe auf dem Laufbildschirm auf die Warnzeile, die zum Beispiel **1 Einschränkung für diesen Lauf** lautet. Tippe unter **Standort immer zulassen** auf **Einstellungen öffnen**.',
 						'Tippe unter **Berechtigungen** auf **Standort**, wähle **Immer zulassen** und kehre dann zur App zurück.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Überspringst du das, zeichnet der Lauf ganz normal auf, solange die App im Vordergrund ist. Bei ausgeschaltetem Bildschirm oder in einer anderen App sendet Android deinen Standort möglicherweise nicht mehr: Die Uhr läuft weiter und nichts bereits Aufgezeichnetes geht verloren, aber die Distanz, die du in der Zeit zurücklegst, wird nicht gezählt. In dem Fall erscheint bei deiner Rückkehr eine Meldung, die mit **Die Aufzeichnung pausierte, während du weg warst** beginnt, mit einer Schaltfläche **Einstellungen**.',
+					text: 'Überspringst du das, zeichnet der Lauf ganz normal auf, solange die App im Vordergrund ist. Bei ausgeschaltetem Bildschirm oder in einer anderen App sendet Android deinen Standort möglicherweise nicht mehr: Die Uhr läuft weiter und nichts bereits Aufgezeichnetes geht verloren, aber die Distanz, die du in der Zeit zurücklegst, wird nicht gezählt. In dem Fall erscheint bei deiner Rückkehr eine Meldung, die mit **Die Distanz im Hintergrund wurde nicht gezählt, die Zeit schon** beginnt, mit einer Schaltfläche **Einstellungen**.',
 				},
 				{
 					type: 'note',
@@ -82,7 +82,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Manche Android-Handys (Samsung, Xiaomi, OnePlus und andere) versetzen Apps in den Ruhezustand, um Akku zu sparen. Das kann die Aufzeichnung eines langen Laufs bei ausgeschaltetem Bildschirm stoppen, selbst mit **Immer zulassen**. Dieselbe Liste auf dem Laufbildschirm zeigt **Aufzeichnung im Hintergrund aktiv halten**: Tippe auf **Einstellungen öffnen** und nimm Threkir von der Akkuoptimierung aus. Hast du auf **Nicht mehr erinnern** getippt, öffne die Seite der App in den Einstellungen deines Handys, tippe auf **Akku** und wähle **Nicht eingeschränkt**. Die Bezeichnungen unterscheiden sich je nach Hersteller etwas.',
+					text: 'Manche Android-Handys (Samsung, Xiaomi, OnePlus und andere) versetzen Apps in den Ruhezustand, um Akku zu sparen. Das kann die Aufzeichnung eines langen Laufs bei ausgeschaltetem Bildschirm stoppen, selbst mit **Immer zulassen**. Dieselbe Liste auf dem Laufbildschirm zeigt **Aufzeichnung im Hintergrund aktiv halten**: Tippe auf **Einstellungen öffnen** und nimm Threkir von der Akkuoptimierung aus. Hast du auf **Nicht mehr erinnern** getippt, öffne die Seite der App in den Einstellungen deines Handys, tippe auf **Akku** und wähle **Uneingeschränkt**. Die Bezeichnungen unterscheiden sich je nach Hersteller etwas.',
 				},
 			],
 		},
@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Ist der Standort beim Start eines Laufs aus oder blockiert, weist der Laufbildschirm darauf hin, und seine Schaltfläche **Einstellungen** bringt dich an die richtige Stelle.',
+					text: 'Ist der Standort aus oder blockiert, weist der Laufbildschirm schon vor dem Start darauf hin, und seine Schaltfläche **Standort einschalten** oder **Einstellungen öffnen** bringt dich an die richtige Stelle.',
 				},
 			],
 		},
@@ -146,7 +146,7 @@ export const translation: GuideTranslation = {
 		's1.b1.i0': '74eca884f8eb053b',
 		's1.b1.i1': '7610ed0394f050aa',
 		's1.b1.i2': 'cd926bc8428f270d',
-		's1.b2': 'f2cf69b07c8c645a',
+		's1.b2': 'd1b145047037e00b',
 		's1.b3': 'f535b840cbcf1b61',
 		's1.b4.i0': '4817bd426d21e0e7',
 		's1.b4.i1': 'd35c46ecb6f1579e',
@@ -167,7 +167,7 @@ export const translation: GuideTranslation = {
 		's4.b3.i0': '29ad09bb32235340',
 		's4.b3.i1': '54f8b50ec24d5250',
 		's4.b3.i2': '4bbab96422f563b9',
-		's4.b4': '20e869463ad7c51c',
+		's4.b4': '75acf02e75eefb79',
 		's5.heading': '11a805eb39c14582',
 		's5.b0.i0': 'e4acbdfc462c84a6',
 		's5.b0.i1': '1a49253f9adf5652',

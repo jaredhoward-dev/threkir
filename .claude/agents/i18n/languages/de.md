@@ -88,11 +88,13 @@ other{{count} …}}`; web: `{n, plural, one {# …} other {# …}}`.
 | finish | Ziel (finish line); Beendet (status); Beenden (action) | "Ziel" also means *goal* — disambiguate by context |
 | DNF | DNF | kept as-is on both surfaces |
 | route (a saved route: one you build, generate, save, attach to an event, back up or find in route discovery) | **Route** / Routen; compounds Routenpräferenz, Routenseite, Routenliste, Routensuche, Routenansicht; "die Linie der Route" for its line | settled 2026-11-13 (#1374 round 3.7), web and mobile; this closes inconsistency 4. **Strecke** stays for a *course* (English "course": a race, event or park course, Parkstrecke, Rennstrecke, Streckenhinweis, Streckenmarker) and for the path a run or course follows ("entlang der Strecke", "Streckenverlauf", "% der Strecke") |
+| loop (a route that comes back to its start: Generate loop and the route builder) | **Runde** / Runden — « Runde erzeugen », « Beste Runde in der Nähe » | settled 2026-12-26, both surfaces; never « Schleife » there. The park-course box directions and guide keep « Schleife », where « Runde » is the lap (« # Runden der Schleife ») |
 | segment | Segment / Segmente | |
 | event (a club event: run, class, social; the entity, its page and its editor) | **das Event** / die Events; genitive *des Events* / *dieses Events* ("Neues Event", "Dieses Event wurde abgesagt", "Ein Event, zu dem du gehst", "nach dem Event", pronoun *es*). Compounds hyphenated as the catalogue already writes them: **Event-Seite**, **Event-Typ**, Event-Foto, Event-Termin, Event-Editor, Club-Event, Kurs-Event; closed only where already closed (Eventorganisator) | settled 2026-11-13 (#1374 round 3.6), web, mobile and help: 61 strings moved off "Veranstaltung" / "Veranstaltungstyp" / "Veranstaltungsseite"; never "Veranstaltung", never "Eventseite". "Veranstalter" (the organiser, "GO durch Veranstalter") is a person and stays |
 | gym | Gym | `nav.gym`, `gymTitle` |
 | nutrition | Ernährung | |
 | log (verb) | Erfassen | `navLog` |
+| saved meal (a meal kept to log again) | **gespeicherte Mahlzeit** — « Gespeicherte Mahlzeiten », « Name der Mahlzeit », « Mahlzeit gespeichert. » | settled 2026-12-26 (decisions § 3374), both surfaces; never « Mahlzeitvorlage » / « Vorlage » (`cross_platform_terms.test.ts`) |
 | streak | Serie | "Beste Serie" |
 | goal | Ziel / Ziele | |
 | coach | Coach; AI Coach = **KI-Coach**. Inflected per Duden: genitive **des Coachs** ("die Antwort des Coachs", "Antwort des KI-Coachs"), plural **die Coachs** ("Meine Coachs") | `nav.coach`; settled 2026-11-13 (#1374 round 3.8), never "des Coaches" / "Coaches" |

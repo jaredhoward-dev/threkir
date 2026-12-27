@@ -18,12 +18,17 @@
 /// readable body (a relay/fetch failure, a non-JSON error page, an already
 /// consumed Response).
 export async function edgeFunctionErrorCode(error: unknown): Promise<string | null> {
+	const code = (await edgeFunctionErrorBody(error))?.error;
+	return typeof code === 'string' ? code : null;
+}
+
+/// The whole envelope, for a refusal that carries more than its code.
+export async function edgeFunctionErrorBody(error: unknown): Promise<Record<string, unknown> | null> {
 	const ctx = (error as { context?: Response })?.context;
 	if (!ctx || typeof ctx.clone !== 'function') return null;
 	try {
-		const body = await ctx.clone().json();
-		const code = (body as { error?: string })?.error;
-		return typeof code === 'string' ? code : null;
+		const body: unknown = await ctx.clone().json();
+		return body !== null && typeof body === 'object' ? (body as Record<string, unknown>) : null;
 	} catch {
 		return null;
 	}

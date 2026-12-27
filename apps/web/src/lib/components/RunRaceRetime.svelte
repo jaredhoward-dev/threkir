@@ -16,6 +16,7 @@
 	} from '#lib/core/data.ts';
 	import { computeRetime, type RetimeCandidate, type RetimeOutcome } from '#lib/races/race_retime.ts';
 	import type { TrackPoint } from '#lib/types.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// "Re-time from my track" (#1307 M11): the owner of a run linked to a race
 	// result re-runs the line timing over the stored track, sees the result
@@ -181,7 +182,12 @@
 		<HelpLink guide="race-results-explained" />
 		{#if loadFailed}
 			<p class="retime-note" role="alert">{m('raceRetime.loadFailed')}</p>
-			<button type="button" class="btn btn-outline btn-sm" onclick={load}>{m('raceRetime.retry')}</button>
+			<button
+				type="button"
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(load, ['[data-testid="race-retime-retry"]', '[data-testid="race-retime"] h2', '#main-content h1'])}
+				data-testid="race-retime-retry"
+			>{m('raceRetime.retry')}</button>
 		{:else if ctx && outcome}
 			<p class="retime-intro">{m('raceRetime.intro', { event: eventName })}</p>
 

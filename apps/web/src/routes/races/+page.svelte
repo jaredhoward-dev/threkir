@@ -2,6 +2,7 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { onMount, tick } from 'svelte';
 	import { goto, snapshot } from '$app/navigation';
@@ -107,6 +108,8 @@
 		return () => clearTimeout(courseQueryTimer);
 	});
 	const courseTerms = $derived(parkSearchTerms(courseQuery));
+
+	const SEARCH_OR_ANY_TIME = ['[data-testid="races-search"]', '#races-any-time-heading'];
 
 	function clearSearch() {
 		clearTimeout(courseQueryTimer);
@@ -423,7 +426,13 @@
 		void tick().then(() => document.getElementById('races-any-time-heading')?.scrollIntoView({ block: 'start' }));
 	}
 
+	const cardsShown = () => [
+		...document.querySelectorAll('[data-testid="races-any-time-park"], [data-testid="races-any-time-course"]'),
+	];
+	let cardsBefore: Element[] = [];
+
 	function loadMoreCourses() {
+		cardsBefore = cardsShown();
 		revealed = { key: pagingKey, count: courseWindow.parks + courseWindow.courses + COURSES_PAGE_SIZE };
 	}
 
@@ -638,13 +647,13 @@
 					: '';
 	}
 
-	function retryNearPlace() {
+	async function retryNearPlace() {
 		clearTimeout(placeTimer);
 		const term = nearPlace.trim();
 		if (!term) return;
 		nearLookupFailed = false;
 		geoError = '';
-		void lookUpNearPlace(term, ++placeSeq);
+		await lookUpNearPlace(term, ++placeSeq);
 	}
 
 	// A fix can take up to the 15 s timeout; until it answers the button is
@@ -712,7 +721,7 @@
 	<p class="near-error" role="status">
 		<span>{geoError}</span>
 		{#if nearLookupFailed}
-			<button type="button" class="btn btn-secondary btn-sm" onclick={retryNearPlace} data-testid="races-near-retry">
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(retryNearPlace, ['[data-testid="races-near-retry"]', '[data-testid="races-near"]', '[data-testid="races-near-clear"]'])} data-testid="races-near-retry">
 				{m('placeSearch.retry')}
 			</button>
 		{/if}
@@ -723,7 +732,7 @@
 	<button
 		type="button"
 		class="chip active removable"
-		onclick={clearNear}
+		onclick={handsFocus(clearNear, '[data-testid="races-use-location"]')}
 		aria-label={m('filterBar.removeFilter', { filter: nearChipLabel })}
 		data-testid="races-near-clear"
 	>
@@ -1001,7 +1010,7 @@
 			{:else if error}
 				<div class="races-error" role="alert" data-testid="races-error">
 					<span>{m('races.searchFailed')}</span>
-					<button type="button" class="btn btn-outline" onclick={run}>{m('races.retry')}</button>
+					<button type="button" class="btn btn-outline" onclick={handsFocus(run, ['[data-testid="races-error"] button', '#races-upcoming-heading'])}>{m('races.retry')}</button>
 				</div>
 			{:else if results.length === 0}
 				<EmptyState
@@ -1011,7 +1020,7 @@
 				>
 					{#snippet actions()}
 						{#if raceFilterCount > 0 || query.trim() !== ''}
-							<button type="button" class="btn btn-outline" onclick={clearFilters}>
+							<button type="button" class="btn btn-outline" onclick={handsFocus(clearFilters, '#races-upcoming-heading')}>
 								{m('races.clearFilters')}
 							</button>
 						{/if}
@@ -1086,7 +1095,7 @@
 			{:else if coursesFailed}
 				<div class="races-error" role="alert" data-testid="races-any-time-error">
 					<span>{m('parks.loadFailed')}</span>
-					<button type="button" class="btn btn-outline" onclick={loadCourses}>{m('parks.retry')}</button>
+					<button type="button" class="btn btn-outline" onclick={handsFocus(loadCourses, ['[data-testid="races-any-time-error"] button', '#races-any-time-heading'])}>{m('parks.retry')}</button>
 				</div>
 			{:else if anyTimeCount === 0 && courseTerms.length > 0 && placesPending}
 				<p class="state-msg" data-testid="races-any-time-no-name-match">
@@ -1095,11 +1104,11 @@
 			{:else if anyTimeCount === 0 && courseFilterOn > 0}
 				<EmptyState icon="filter_alt_off" title={m('races.anyTimeNoFilterMatch')} data-testid="races-any-time-no-filter-match">
 					{#snippet actions()}
-						<button type="button" class="btn btn-outline" onclick={clearCourseFilters} data-testid="races-any-time-clear-filters">
+						<button type="button" class="btn btn-outline" onclick={handsFocus(clearCourseFilters, '#races-any-time-heading')} data-testid="races-any-time-clear-filters">
 							{m('races.clearCourseFilters')}
 						</button>
 						{#if courseTerms.length > 0}
-							<button type="button" class="btn btn-outline" onclick={clearSearch}>
+							<button type="button" class="btn btn-outline" onclick={handsFocus(clearSearch, SEARCH_OR_ANY_TIME)}>
 								{m('filterBar.clearSearch')}
 							</button>
 						{/if}
@@ -1114,7 +1123,7 @@
 					data-testid="races-any-time-no-match"
 				>
 					{#snippet actions()}
-						<button type="button" class="btn btn-outline" onclick={clearSearch} data-testid="races-any-time-clear-search">
+						<button type="button" class="btn btn-outline" onclick={handsFocus(clearSearch, SEARCH_OR_ANY_TIME)} data-testid="races-any-time-clear-search">
 							{m('filterBar.clearSearch')}
 						</button>
 					{/snippet}
@@ -1151,7 +1160,7 @@
 				{#if recordsFailed && orderedCourses.length > 0}
 					<p class="records-failed" role="status" data-testid="races-any-time-records-failed">
 						{m('races.anyTimeFastestFailed')}
-						<button type="button" class="btn btn-outline btn-sm" onclick={loadRecords}>{m('parks.retry')}</button>
+						<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(loadRecords, ['[data-testid="races-any-time-records-failed"] button', '#races-any-time-courses-heading'])}>{m('parks.retry')}</button>
 					</p>
 				{/if}
 				{#if orderedCourses.length > 0}
@@ -1201,7 +1210,7 @@
 						<button
 							type="button"
 							class="btn btn-outline"
-							onclick={loadMoreCourses}
+							onclick={handsFocus(loadMoreCourses, () => cardsShown().find((card) => !cardsBefore.includes(card))?.querySelector('a'))}
 							data-testid="races-any-time-load-more"
 						>{m('races.anyTimeLoadMore', { count: moreCourses })}</button>
 					</div>

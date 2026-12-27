@@ -84,6 +84,8 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   list_gear: 3,
   retire_gear: 3,
   tag_run_gear: 3,
+
+  undo_manual_run: 4,
 };
 
 const APPROVE_AGAIN =

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -275,8 +276,8 @@
 					<button
 						type="button"
 						class="btn btn-primary"
-						disabled={coachConsentSaving}
-						onclick={acceptCoachConsent}
+						aria-disabled={coachConsentSaving}
+						onclick={handsFocus(acceptCoachConsent, '#main-content textarea')}
 					>
 						{coachConsentSaving ? m('coachPage.consentSaving') : m('coachPage.consentAccept')}
 					</button>

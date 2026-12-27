@@ -1,16 +1,18 @@
 <script lang="ts">
 	// What the park course jobs closed and reopened, what they would have
-	// reopened with the switch off, and where the alerts stand (issue #1647,
-	// decisions § 3207). Read-only. The RPC hard-denies a non-admin at the
+	// closed or reopened with a switch off, and where the alerts stand (issue
+	// #1647, decisions § 3207, § 3344). Read-only. The RPC hard-denies a non-admin at the
 	// database; amIAdmin only picks the page chrome.
 	import { onMount, tick } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import ClosureSourceLink from '#lib/components/ClosureSourceLink.svelte';
 	import { amIAdmin, fetchParkAlertActivity } from '#lib/core/data.ts';
 	import { m as t, currentLocale } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { regionSlug } from '#lib/parks/park_courses.ts';
+	import { readClosureNote } from '#lib/parks/closure_note.ts';
 	import {
 		ACTIVITY_PERIODS,
 		isQuiet,
@@ -156,6 +158,9 @@
 			<p class="muted" data-testid="park-activity-switch" data-on={activity.reopenEnabled}>
 				{activity.reopenEnabled ? t('admin.parkAlerts.activity.reopenOn') : t('admin.parkAlerts.activity.reopenOff')}
 			</p>
+			<p class="muted" data-testid="park-activity-close-switch" data-on={activity.closeEnabled}>
+				{activity.closeEnabled ? t('admin.parkAlerts.activity.closeOn') : t('admin.parkAlerts.activity.closeOff')}
+			</p>
 			{#if isQuiet(activity)}
 				<EmptyState icon="park" title={t('admin.parkAlerts.activity.empty')} data-testid="park-activity-empty" />
 			{:else}
@@ -171,6 +176,31 @@
 						{/each}
 					</dl>
 				</section>
+
+				{#if !activity.closeEnabled || activity.wouldClose.length > 0}
+					<section aria-labelledby="park-activity-would-close">
+						<h2 id="park-activity-would-close">{t('admin.parkAlerts.activity.wouldCloseTitle')}</h2>
+						{#if activity.wouldClose.length === 0}
+							<p class="muted">{t('admin.parkAlerts.activity.none')}</p>
+						{:else}
+							<p class="muted">{t('admin.parkAlerts.activity.wouldCloseHint')}</p>
+							<ul class="rows">
+								{#each activity.wouldClose as row (row.id)}
+									<li class="card-elevated" data-testid="park-activity-would-close-row" data-course={row.course_slug}>
+										{@render courseLine(row)}
+										<p>{row.alert_title}</p>
+										<p class="muted">
+											{row.matched_trail
+												? t('admin.parkAlerts.activity.wouldCloseReason', { trail: row.matched_trail })
+												: t('admin.parkAlerts.activity.wouldCloseReasonNoTrail')}
+										</p>
+										{@render source(row)}
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</section>
+				{/if}
 
 				{#if !activity.reopenEnabled || activity.held.length > 0}
 					<section aria-labelledby="park-activity-held">
@@ -199,6 +229,8 @@
 					{:else}
 						<ul class="rows">
 							{#each activity.changes as row (row.id)}
+								{@const note = readClosureNote(row.note)}
+								{@const noteSource = row.url ? null : note.source}
 								<li
 									class="card-elevated"
 									data-testid="park-activity-change-row"
@@ -215,7 +247,12 @@
 										</strong>
 										· {t(sourceLabel[row.source])}
 									</p>
-									{#if row.note}<p class="muted">{row.note}</p>{/if}
+									{#if note.text || noteSource}
+										<p class="muted">
+											{note.text}
+											{#if noteSource}<ClosureSourceLink source={noteSource} />{/if}
+										</p>
+									{/if}
 									{@render source(row)}
 								</li>
 							{/each}

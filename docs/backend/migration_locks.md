@@ -126,6 +126,20 @@ Two extra rules for FKs:
 `NOT VALID CHECK (col IS NOT NULL)`, `VALIDATE` it, then `SET NOT NULL` (PG12+
 skips its own scan by trusting the validated constraint).
 
+## Foreign keys to auth.users
+
+Dropping a foreign key takes `ACCESS EXCLUSIVE` on the table it **points at** as
+well as its own, because both carry its triggers. On `auth.users` that stops
+every sign-in and token refresh until the file commits. So a swap (`drop
+constraint` then `add constraint … references auth.users`) is one `ALTER TABLE`
+in a file of its own, with a short `lock_timeout` and `NOT VALID`, and the
+`VALIDATE` is the next file: `20280629150200` and `20280629150300`. The guard
+refuses anything else beside the swap (`auth_users_lock`). It counts any dropped
+constraint of a table that gets a key to `auth.users` in the same file, whatever
+either is called, unless the file adds the dropped one again as a CHECK or the
+like. It cannot see a drop with no new key beside it, because the file does not
+say what the old one pointed at.
+
 ## One table per migration
 
 Each migration file is applied as ONE transaction (`apply-pending-migrations.sh`
@@ -284,7 +298,8 @@ grandfathers them by name.
 `apps/backend/scripts/check_migration_online_safety.mjs` fails CI on a file
 that takes write-blocking locks on two of its `BUSY_TABLES`
 (`two_tables_locked`, § One table per migration; a table the file creates does
-not count, nor does a lone `VALIDATE`), and on three
+not count, nor does a lone `VALIDATE`), on a foreign key to `auth.users` swapped
+beside anything else (`auth_users_lock`, § Foreign keys to auth.users), and on three
 shapes that scan a high-volume table under a lock that blocks more than the scan
 needs: a CHECK or FK added without `NOT VALID` (`blocking_add`), a `VALIDATE
 CONSTRAINT` in the same file as the DDL whose lock is still held

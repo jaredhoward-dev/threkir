@@ -1,7 +1,7 @@
 /// What the Waiting for you page decides (issue #1684 P3.3, decisions § 3222):
 /// how the rows are read, what differs between before and after, and what each
 /// answer from the database means. The calls are in `change_requests_api.ts`.
-import { sameExerciseName } from '../gym/gym_prs';
+import { normaliseExerciseName, sameExerciseName } from '../gym/gym_prs';
 import { formatList } from '../i18n/list_format';
 import type { MessageKey } from '../i18n/messages';
 
@@ -236,6 +236,18 @@ function setTypeText(type: string, w: Wording): string {
 	}
 }
 
+function modalityText(modality: string, w: Wording): string {
+	switch (modality) {
+		case 'weight_reps':
+		case 'time':
+		case 'distance':
+		case 'bodyweight_reps':
+			return w.m(`gym.routine.modality.${modality}`);
+		default:
+			return modality;
+	}
+}
+
 const SET_KEYS = [
 	'exercise',
 	'reps',
@@ -249,6 +261,7 @@ const SET_KEYS = [
 	'target_percent_1rm',
 	'target_rpe',
 	'rest_s',
+	'tempo',
 	'target_duration_s',
 	'target_distance_m',
 ];
@@ -285,8 +298,8 @@ function readSets(v: unknown, w: Wording): ShownSet[] | null {
 interface ShownRoutine {
 	sets: ShownSet[];
 	notes: Map<string, string>;
-	/// Each exercise's kind, which shows only through its sets.
-	modalities: string[];
+	/// What each exercise is measured by, in the order they are done.
+	modalities: { exercise: string; modality: string | null }[];
 }
 
 /// A routine's exercises as one list of sets, worded as targets.
@@ -301,7 +314,7 @@ function readRoutine(v: unknown, w: Wording): ShownRoutine | null {
 		const exercise = text(e.exercise_name) ?? w.m('waiting.fieldOther');
 		const notes = text(e.notes);
 		if (notes) out.notes.set(exercise, out.notes.has(exercise) ? `${out.notes.get(exercise)}\n${notes}` : notes);
-		out.modalities.push(`${exercise}/${text(e.modality) ?? ''}`);
+		out.modalities.push({ exercise, modality: text(e.modality) });
 		for (const set of e.sets) {
 			const s = bag(set);
 			if (!s) return null;
@@ -323,6 +336,8 @@ function readRoutine(v: unknown, w: Wording): ShownRoutine | null {
 			if (typeof s.target_distance_m === 'number') parts.push(w.distance(s.target_distance_m));
 			if (typeof s.target_rpe === 'number') parts.push(`${w.m('gym.rpe')} ${n(s.target_rpe)}`);
 			if (typeof s.rest_s === 'number') parts.push(`${w.m('gym.routine.restLabel')} ${n(s.rest_s)}`);
+			const tempo = text(s.tempo);
+			if (tempo) parts.push(`${w.m('session.tempo')} ${tempo}`);
 			const type = text(s.set_type);
 			if (type && type !== 'working') parts.push(setTypeText(type, w));
 			out.sets.push({
@@ -341,6 +356,23 @@ function routineLines(before: ShownRoutine, after: ShownRoutine, w: Wording): Ch
 	const sets = setLines(before.sets, after.sets, w);
 	const lines = [...sets.lines];
 	const there = (side: ShownRoutine, exercise: string) => side.sets.some((s) => sameExerciseName(s.exercise, exercise));
+	const measured = (side: ShownRoutine, exercise: string) =>
+		side.modalities.filter((e) => sameExerciseName(e.exercise, exercise)).flatMap((e) => (e.modality ? [modalityText(e.modality, w)] : []));
+	const listed = new Map<string, string>();
+	for (const e of before.modalities) {
+		const key = normaliseExerciseName(e.exercise);
+		if (!listed.has(key)) listed.set(key, e.exercise);
+	}
+	for (const exercise of listed.values()) {
+		const a = measured(before, exercise);
+		const b = measured(after, exercise);
+		if (!after.modalities.some((e) => sameExerciseName(e.exercise, exercise)) || same(a, b)) continue;
+		lines.push({
+			label: formatList([exercise, w.m('gym.routine.modality')], 'plain', w.locale),
+			before: a,
+			after: b,
+		});
+	}
 	for (const exercise of new Set([...before.notes.keys(), ...after.notes.keys()])) {
 		const a = before.notes.get(exercise);
 		const b = after.notes.get(exercise);
@@ -353,11 +385,17 @@ function routineLines(before: ShownRoutine, after: ShownRoutine, w: Wording): Ch
 	}
 	const raw = (side: ShownRoutine) => side.sets.map((s) => s.raw);
 	const setsDiffer = !same(raw(before), raw(after));
+	const names = (side: ShownRoutine) => side.modalities.map((e) => e.exercise);
+	// No set line can show an exercise that has no sets.
+	const setlessGone = (side: ShownRoutine, other: ShownRoutine) =>
+		names(side).some((e) => !there(side, e) && !names(other).some((o) => sameExerciseName(o, e)));
 	return {
 		lines,
 		partial:
 			(setsDiffer && sets.partial) ||
-			(sets.lines.length === 0 && !same(before.modalities, after.modalities)) ||
+			setlessGone(before, after) ||
+			setlessGone(after, before) ||
+			(sets.lines.length === 0 && !same(names(before), names(after))) ||
 			lines.length === 0,
 	};
 }

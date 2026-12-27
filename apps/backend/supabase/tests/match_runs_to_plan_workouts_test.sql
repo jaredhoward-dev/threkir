@@ -2,9 +2,10 @@
 -- planned workout in the database, on the runner's local day, honouring
 -- metadata.plan_workout_id, at 75% of the target or more with no upper bound,
 -- only in active non-template plans, never on a skipped workout, with the
--- closest run winning, and never stealing a link the runner made by hand.
+-- closest run winning, and never stealing a link the runner made by hand; and
+-- 20280620100000: a workout a delete hands to another run stays the matcher's.
 begin;
-select plan(47);
+select plan(54);
 
 set local timezone = 'UTC';
 
@@ -381,6 +382,67 @@ select is((select v from t where k = 'del_before'), (select v from t where k = '
   'the closer run held the workout');
 select is(pg_temp.linked((select v from t where k = 'del')), (select v from t where k = 'del_shorter'),
   'deleting it hands the workout to the next closest run that day');
+
+select ok(exists (select 1 from private.plan_workout_auto_links where workout_id = (select v from t where k = 'del')),
+  'the workout a delete hands over is still an auto match (20280620100000)');
+
+do $$
+declare
+  w uuid;
+  u uuid := '11860000-0000-0000-0000-0000000000a4';
+begin
+  insert into t values ('del_later', pg_temp.mk_run(u, '2031-01-10 20:00:00+00', 9900));
+
+  w := (select week_id from plan_workouts where id = (select v from t where k = 'del'));
+  -- No other run that day, then a tick by hand.
+  insert into t values ('del_open', pg_temp.mk_workout(w, '2031-01-12', 'easy', 10000));
+  insert into t values ('del_open_run', pg_temp.mk_run(u, '2031-01-12 07:00:00+00', 10000));
+  delete from runs where id = (select v from t where k = 'del_open_run');
+  insert into t select 'del_open_marked', a.workout_id from private.plan_workout_auto_links a
+    where a.workout_id = (select v from t where k = 'del_open');
+  update plan_workouts set manually_completed = true, completed_at = now()
+  where id = (select v from t where k = 'del_open');
+  perform pg_temp.mk_run(u, '2031-01-12 18:00:00+00', 10000);
+
+  -- A run linked by hand is deleted with nothing to take its place, and the
+  -- runner links another by hand.
+  insert into t values ('del_hand', pg_temp.mk_workout(w, '2031-01-14', 'easy', 10000));
+  insert into t values ('del_hand_a', pg_temp.mk_run(u, '2031-01-15 07:00:00+00', 4000));
+  insert into t values ('del_hand_b', pg_temp.mk_run(u, '2031-01-15 09:00:00+00', 5000));
+  update plan_workouts set completed_run_id = (select v from t where k = 'del_hand_a'), completed_at = now()
+  where id = (select v from t where k = 'del_hand');
+  delete from runs where id = (select v from t where k = 'del_hand_a');
+  update plan_workouts set completed_run_id = (select v from t where k = 'del_hand_b'), completed_at = now()
+  where id = (select v from t where k = 'del_hand');
+  perform pg_temp.mk_run(u, '2031-01-14 18:00:00+00', 10000);
+
+  -- The runner confirms the run a delete handed over by ticking the workout.
+  insert into t values ('del_tick', pg_temp.mk_workout(w, '2031-01-17', 'easy', 10000));
+  insert into t values ('del_tick_a', pg_temp.mk_run(u, '2031-01-17 07:00:00+00', 10000));
+  insert into t values ('del_tick_b', pg_temp.mk_run(u, '2031-01-17 09:00:00+00', 8000));
+  delete from runs where id = (select v from t where k = 'del_tick_a');
+  update plan_workouts set manually_completed = true where id = (select v from t where k = 'del_tick');
+  perform pg_temp.mk_run(u, '2031-01-17 18:00:00+00', 10000);
+end;
+$$;
+
+select is(pg_temp.linked((select v from t where k = 'del')), (select v from t where k = 'del_later'),
+  'so a closer run saved later still takes it');
+select ok(not exists (select 1 from t where k = 'del_open_marked'),
+  'a deleted run that nothing replaces leaves no mark on the open workout');
+select ok((select manually_completed and completed_run_id is null from plan_workouts
+           where id = (select v from t where k = 'del_open'))
+          and not exists (select 1 from private.plan_workout_auto_links where workout_id = (select v from t where k = 'del_open')),
+  'a tick by hand after that is the runner''s own, and no run takes it');
+select is(pg_temp.linked((select v from t where k = 'del_hand')), (select v from t where k = 'del_hand_b'),
+  'a run linked by hand after a delete is not moved by the matcher');
+select is(pg_temp.linked((select v from t where k = 'del_tick')), (select v from t where k = 'del_tick_b'),
+  'a tick by hand on a handed-over workout makes it the runner''s own');
+select is_empty(
+  $$ select 1 from private.plan_workout_link_refusals f
+     where f.workout_id in (select v from t where k in ('del', 'del_open', 'del_hand')) $$,
+  'no delete is recorded as the runner refusing a run'
+);
 
 -- ─────────── a matcher failure is a warning, never a lost run ───────────
 

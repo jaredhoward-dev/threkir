@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { sessionStore } from '#lib/core/browser_storage.ts';
 	import { browser } from '$app/env';
 	import { goto, replaceState } from '$app/navigation';
@@ -203,6 +204,7 @@
 
 	async function handleEmailSubmit(e: Event) {
 		e.preventDefault();
+		if (loading) return;
 		error = '';
 		info = '';
 		resendFor = null;
@@ -341,7 +343,7 @@
 	}
 
 	async function handleResendConfirmation() {
-		if (!resendFor) return;
+		if (!resendFor || loading) return;
 		error = '';
 		loading = true;
 		try {
@@ -411,7 +413,7 @@
 						type="button"
 						class="link-btn resend-btn"
 						onclick={handleResendConfirmation}
-						disabled={loading}
+						aria-disabled={loading}
 					>
 						{m('login.resendConfirmation')}
 					</button>
@@ -572,7 +574,8 @@
 			<button
 				type="submit"
 				class="btn btn-email"
-				disabled={!hydrated || loading || (isSignUp && (!confirmAdult || !acceptTerms))}
+				disabled={!hydrated || (isSignUp && (!confirmAdult || !acceptTerms))}
+				aria-disabled={loading}
 			>
 				{#if loading}
 					{#if isReset}{m('login.sending')}{:else}{isSignUp ? m('login.signingUp') : m('login.signingIn')}{/if}
@@ -586,7 +589,7 @@
 
 		{#if isReset}
 			<p class="toggle-mode">
-				<button type="button" class="link-btn" onclick={() => { isReset = false; error = ''; info = ''; }}>
+				<button type="button" class="link-btn" onclick={handsFocus(() => { isReset = false; error = ''; info = ''; }, '#login-email')}>
 					{m('login.backToSignIn')}
 				</button>
 			</p>
@@ -599,7 +602,7 @@
 			</p>
 			{#if !isSignUp}
 				<p class="toggle-mode">
-					<button type="button" class="link-btn" onclick={() => { isReset = true; error = ''; password = ''; confirmPassword = ''; }}>
+					<button type="button" class="link-btn" onclick={handsFocus(() => { isReset = true; error = ''; password = ''; confirmPassword = ''; }, '#login-email')}>
 						{m('login.kicker.reset')}
 					</button>
 				</p>
@@ -807,7 +810,7 @@
 
 	.btn-google:hover:not(:disabled),
 	.btn-apple:hover:not(:disabled),
-	.btn-email:hover:not(:disabled) {
+	.btn-email:hover:not(:disabled):not([aria-disabled='true']) {
 		transform: translateY(-1px);
 	}
 
@@ -987,7 +990,7 @@
 		box-shadow: 0 0.6rem 1.4rem -0.6rem color-mix(in srgb, var(--color-primary) 60%, transparent);
 	}
 
-	.btn-email:hover:not(:disabled) {
+	.btn-email:hover:not(:disabled):not([aria-disabled='true']) {
 		filter: brightness(1.05);
 		box-shadow: 0 0.9rem 1.8rem -0.6rem color-mix(in srgb, var(--color-primary) 70%, transparent);
 	}

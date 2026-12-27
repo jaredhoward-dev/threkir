@@ -1,0 +1,82 @@
+{
+  "pages": [
+    {
+      "url": "https://www.prospectpark.org/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "17e9312f916093fe",
+          "quote": "The LeFrak Center, including the rinks, cafe and restrooms, is currently closed for its seasonal transition."
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.prospectpark.org/visit-the-park/general-info/rules-and-safety/park-drive/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "d42f6d4487e63676",
+          "quote": "Park Drives are closed at all times to private and unauthorized vehicles, but actively utilized by park operations vehicles."
+        },
+        {
+          "sha": "aecd35e0969e74c6",
+          "quote": "Always be mindful of vehicles on the Park Drives. Even though drives are closed to traffic, authorized vehicles may be present."
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.prospectpark.org/visit-the-park/general-info/rules-and-safety/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.prospectpark.org/visit-the-park/general-info/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "58c056cc3e33ecae",
+          "quote": "Prospect Park is open daily from 6 am–1 am, with playgrounds closing at 9 pm, and the Parade Ground at 10 pm. Park attractions have varying hours."
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.prospectpark.org/learn-more/what-we-do/sustaining-the-environment/prospect-park-nature-trails/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.prospectpark.org/try-training-run-prospect-park/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "280b8103a29bbc8e",
+          "quote": "Today, Prospect Park’s entire loop drive—east and west—became permanently off limits…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

@@ -24,11 +24,17 @@ enum RestoreWarningKind {
   /// The profile row or the settings prefs failed to upsert.
   profile,
 
-  /// A run row with no usable id was skipped.
+  /// A run row with no id was skipped.
   runNoId,
 
-  /// A route row with no usable id was skipped.
+  /// A route row with no id was skipped.
   routeNoId,
+
+  /// A run row was skipped because its id names a path.
+  runUnusableId,
+
+  /// A route row was skipped because its id names a path.
+  routeUnusableId,
 
   /// The offline path found the run already on the device and kept that copy.
   runPresent,
@@ -50,6 +56,10 @@ enum RestoreWarningKind {
 
   /// The route row failed to save.
   route,
+
+  /// A gym workout or food entry whose id is missing or could not be stored.
+  gymUnusableId,
+  foodUnusableId,
 
   /// The gym workouts failed to hydrate into the local store.
   gym,
@@ -76,6 +86,20 @@ class RestoreWarning {
     this.columns = const [],
     this.error,
   });
+
+  /// A row skipped for its [id]: missing, or one that names a path. The id
+  /// itself is not kept, so the sentence names the row by its position.
+  RestoreWarning.unusableId(Object? id, {required bool isRun, required int index})
+      : this(
+          id is String && id.isNotEmpty
+              ? (isRun
+                  ? RestoreWarningKind.runUnusableId
+                  : RestoreWarningKind.routeUnusableId)
+              : (isRun
+                  ? RestoreWarningKind.runNoId
+                  : RestoreWarningKind.routeNoId),
+          index: index,
+        );
 
   final RestoreWarningKind kind;
 
@@ -141,6 +165,10 @@ String restoreWarningText(AppLocalizations l10n, RestoreWarning w) {
       return l10n.importRestoreWarnRunNoId((w.index ?? 0) + 1);
     case RestoreWarningKind.routeNoId:
       return l10n.importRestoreWarnRouteNoId((w.index ?? 0) + 1);
+    case RestoreWarningKind.runUnusableId:
+      return l10n.importRestoreWarnRunUnusableId((w.index ?? 0) + 1);
+    case RestoreWarningKind.routeUnusableId:
+      return l10n.importRestoreWarnRouteUnusableId((w.index ?? 0) + 1);
     case RestoreWarningKind.runPresent:
       return l10n.importRestoreWarnRunPresent(w.itemLabel);
     case RestoreWarningKind.track:
@@ -155,6 +183,10 @@ String restoreWarningText(AppLocalizations l10n, RestoreWarning w) {
       return l10n.importRestoreWarnRun(w.itemLabel, reason);
     case RestoreWarningKind.route:
       return l10n.importRestoreWarnRoute(w.itemLabel, reason);
+    case RestoreWarningKind.gymUnusableId:
+      return l10n.importRestoreWarnGymUnusableId((w.index ?? 0) + 1);
+    case RestoreWarningKind.foodUnusableId:
+      return l10n.importRestoreWarnFoodUnusableId((w.index ?? 0) + 1);
     case RestoreWarningKind.gym:
       return l10n.importRestoreWarnGym(reason);
     case RestoreWarningKind.food:

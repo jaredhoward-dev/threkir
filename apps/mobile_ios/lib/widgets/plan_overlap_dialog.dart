@@ -64,39 +64,38 @@ Future<PlanOverlapAction?> confirmPlanOverlap(
     builder: (ctx) {
       final theme = Theme.of(ctx);
       return AlertDialog(
+        scrollable: true,
         title: Text(l10n.planOverlapTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.planOverlapBody(med(startIso), med(endIso))),
-              const SizedBox(height: 8),
-              for (final p in overlapping)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    l10n.planOverlapPlanLine(
-                      p.name,
-                      formatDateRange(p.startDate, p.endDate, tag),
-                    ),
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.planOverlapBody(med(startIso), med(endIso))),
+            const SizedBox(height: 8),
+            for (final p in overlapping)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  l10n.planOverlapPlanLine(
+                    p.name,
+                    formatDateRange(p.startDate, p.endDate, tag),
                   ),
-                ),
-              const SizedBox(height: 8),
-              Text(
-                trimmable
-                    ? (single != null
-                        ? l10n.planOverlapTrimHint(single, trimEnd)
-                        : l10n.planOverlapTrimHintMany(trimEnd))
-                    : l10n.planOverlapReplaceHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
-            ],
-          ),
+            const SizedBox(height: 8),
+            Text(
+              trimmable
+                  ? (single != null
+                      ? l10n.planOverlapTrimHint(single, trimEnd)
+                      : l10n.planOverlapTrimHintMany(trimEnd))
+                  : l10n.planOverlapReplaceHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(

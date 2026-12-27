@@ -284,7 +284,7 @@ select is_empty(
         and p.prorettype <> 'trigger'::regtype
         and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_tool_flags', 'mcp_session_workouts',
                               'mcp_spend_tool_call', 'mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan',
-                              'mcp_session_plan_usage', 'mcp_log_food', 'mcp_update_food_entry', 'mcp_delete_food_entry', 'mcp_nutrition_targets', 'mcp_log_manual_run', 'mcp_draft_plan_change', 'mcp_save_plan_change',
+                              'mcp_session_plan_usage', 'mcp_log_food', 'mcp_update_food_entry', 'mcp_delete_food_entry', 'mcp_nutrition_targets', 'mcp_log_manual_run', 'mcp_undo_manual_run', 'mcp_draft_plan_change', 'mcp_save_plan_change',
                               'mcp_draft_training_plan', 'mcp_discard_training_plan_draft',
                               'mcp_undo_plan_change', 'mcp_record_tool_call', 'connector_age_state',
                               'mcp_training_plans', 'mcp_plan_workouts',
@@ -292,7 +292,7 @@ select is_empty(
                               'mcp_water_intake', 'mcp_add_water', 'mcp_correct_added_water',
                               'mcp_nutrition_plan', 'mcp_set_nutrition_plan', 'mcp_log_body_weight',
                               'mcp_gym_workouts', 'mcp_gym_routines', 'mcp_create_gym_routine', 'mcp_delete_gym_routine',
-                              'mcp_log_gym_workout', 'mcp_undo_gym_workout', 'mcp_log_session',
+                              'mcp_log_gym_workout', 'mcp_undo_gym_workout', 'mcp_log_session', 'mcp_undoable_runs', 'mcp_undoable_gym_workouts',
                               'mcp_request_gym_workout_edit', 'mcp_request_gym_workout_delete', 'mcp_waiting_changes',
                               'mcp_request_water_total', 'mcp_request_saved_meal_edit', 'mcp_request_run_edit', 'mcp_request_run_delete',
                               'mcp_request_gym_routine_edit', 'mcp_request_gym_routine_delete',

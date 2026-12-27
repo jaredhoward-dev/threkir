@@ -37,7 +37,7 @@ func pushPrefs(mode string) map[string]interface{} {
 }
 
 func TestShouldEmail_Matrix(t *testing.T) {
-	important := []string{"event_reminder", "event_cancel", "plan_update", "message", "data_export_ready", "data_export_failed", "refund_failed", "event_waitlist_slot", "mention", "follow_request", "club_join_request", "club_join_approved", "event_updated", "course_alert"}
+	important := []string{"event_reminder", "event_cancel", "plan_update", "message", "data_export_ready", "data_export_failed", "refund_failed", "payment_returned", "strava_run_removed", "event_waitlist_slot", "mention", "follow_request", "club_join_request", "club_join_approved", "event_updated", "course_alert"}
 	social := []string{"kudos", "comment", "comment_reply", "follow", "club_post", "run_completed", "event_rsvp", "reaction", "comment_like", "workout_reminder", "data_export_expired"}
 
 	for _, k := range important {
@@ -264,9 +264,11 @@ func TestRenderNotificationEmail_AllKinds(t *testing.T) {
 		{"data_export_ready", NotificationRow{Kind: "data_export_ready", UserID: "usr-1"}, base + "/settings/account/data"},
 		{"data_export_failed", NotificationRow{Kind: "data_export_failed", UserID: "usr-1"}, base + "/settings/account/data"},
 		{"data_export_expired", NotificationRow{Kind: "data_export_expired", UserID: "usr-1"}, base + "/settings/account/data"},
+		{"strava_run_removed", NotificationRow{Kind: "strava_run_removed", UserID: "usr-1"}, base + "/settings/account/deleted"},
 		// Both shapes: an event order carries the FK and lands on the event page,
 		// a donation carries none and lands on the inbox rather than on
 		// eventPath's own /clubs fallback (decisions § 825).
+		{"payment_returned", NotificationRow{Kind: "payment_returned", UserID: "usr-1", EventID: &ev}, base + "/events/evt-1"},
 		{"refund_failed", NotificationRow{Kind: "refund_failed", UserID: "usr-1", EventID: &ev}, base + "/events/evt-1"},
 		{"refund_failed_donation", NotificationRow{Kind: "refund_failed", UserID: "usr-1"}, base + "/u/usr-1?tab=notifications"},
 		{"unknown_future_kind", NotificationRow{Kind: "unknown_future_kind", UserID: "usr-1"}, base + "/u/usr-1?tab=notifications"},
@@ -394,6 +396,7 @@ func TestPathForKind(t *testing.T) {
 		// carry, and eventPath's own /clubs fallback would answer "we still
 		// have your money" with a club directory — so that half goes to the
 		// inbox, where the message is (decisions § 825).
+		{"payment_returned without its event → inbox", "payment_returned", NotificationRow{UserID: "u1"}, inbox},
 		{"refund_failed order", "refund_failed", NotificationRow{UserID: "u1", EventID: &ev}, base + "/events/e1"},
 		{"refund_failed donation → inbox", "refund_failed", NotificationRow{UserID: "u1"}, inbox},
 		// Static targets.

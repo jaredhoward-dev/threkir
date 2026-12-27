@@ -95,7 +95,7 @@ func TestGpxNames(t *testing.T) {
 func TestBuildGpx_NamesTheActivity(t *testing.T) {
 	out := BuildGpx(ExportRun{ID: "r", ActivityType: "cycle", StartedAt: "2026-06-01T06:00:00Z"},
 		[]TrackPoint{{Lat: 1, Lng: 2}, {Lat: 1, Lng: 3}})
-	for _, want := range []string{"<type>cycling</type>\n    <trkseg>", "<name>Ride</name>", `creator="Threkir"`} {
+	for _, want := range []string{"<type>cycling</type>\n    <extensions><threkir:run xmlns:threkir=\"https://threkir.com/xmlschemas/run/1\">r</threkir:run></extensions>\n    <trkseg>", "<name>Ride</name>", `creator="Threkir"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("GPX missing %q:\n%s", want, out)
 		}

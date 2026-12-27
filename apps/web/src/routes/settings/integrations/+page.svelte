@@ -3,7 +3,8 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import RunsInTrashNote from '#lib/components/RunsInTrashNote.svelte';
 	import RestoreBackupCard from '#lib/components/RestoreBackupCard.svelte';
-	import { activeFormatLocale } from '#lib/format/time.ts';
+	import { activeFormatLocale, formatDate } from '#lib/format/time.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -15,7 +16,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { fetchIntegrations, disconnectIntegration } from '#lib/core/data.ts';
+	import type { StravaEnd } from '#lib/integrations/strava_disconnect.ts';
+	import { fetchIntegrations, fetchStravaEnd, dismissStravaEnd, fetchStravaRevokeUnconfirmed, disconnectIntegration } from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import {
 		stravaAuthUrl,
@@ -26,18 +28,24 @@
 		isStravaConfigured,
 		countStravaTracksOwed,
 	} from '#lib/integrations/strava.ts';
+	import { stravaGrantNotice } from '#lib/integrations/strava_grant_notice.svelte.ts';
+	import { isStravaOAuthCallback } from '#lib/integrations/strava_oauth_callback.ts';
 	import {
 		STRAVA_LOOKBACK_DEFAULT_DAYS,
 		STRAVA_LOOKBACK_OPTIONS,
 	} from '#lib/integrations/strava_sync_result.ts';
+	import { stravaWaitText } from '#lib/integrations/strava_wait_message.ts';
 	import { leftOutTotal } from '#lib/integrations/strava-zip.ts';
 	import { stravaImport } from '#lib/integrations/strava_import_session.svelte.ts';
 	import { importGarminBundle, type GarminZipProgress } from '#lib/integrations/garmin-zip.ts';
 	import HealthConsentNotice from '#lib/components/HealthConsentNotice.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import StravaGrantDialog from '#lib/components/StravaGrantDialog.svelte';
 	import StravaImportResult from '#lib/components/StravaImportResult.svelte';
 	import ImportFailureReport from '#lib/components/ImportFailureReport.svelte';
+	import ImportMapNotes from '#lib/components/ImportMapNotes.svelte';
 	import { newImportFailureLog, type ImportFailureLog } from '#lib/integrations/import_failures.ts';
+	import { newMapReport, type MapReport } from '#lib/integrations/import_maps.ts';
 	import { importRefusalMessage } from '#lib/i18n/import_refusal_message.ts';
 	import {
 		CONNECT_INTEGRATIONS,
@@ -108,8 +116,21 @@
 	// catalogue, so an index into it means nothing to `integrations`.
 	let confirmingDisconnect = $state<string | null>(null);
 
+	// `accountsKnown` is false until a read answers: a card drawn before then
+	// would offer Connect on an account that is already connected.
+	let accountsKnown = $state(false);
+	let accountsError = $state<string | null>(null);
+
 	async function refreshIntegrations() {
-		const saved = await fetchIntegrations();
+		let saved: Awaited<ReturnType<typeof fetchIntegrations>>;
+		try {
+			saved = await fetchIntegrations();
+		} catch (e) {
+			accountsError = errorCopy(e, m, 'settings/integrations: accountsError');
+			return;
+		}
+		accountsError = null;
+		accountsKnown = true;
 		for (const ui of integrations) {
 			const match = saved.find((s) => s.provider === ui.provider);
 			ui.connected = Boolean(match);
@@ -118,6 +139,12 @@
 		const userId = auth.user?.id;
 		const stravaConnected = integrations.find((i) => i.provider === 'strava')?.connected;
 		stravaTracksOwed = userId && stravaConnected ? ((await countStravaTracksOwed(userId)) ?? 0) : 0;
+		stravaEnd = stravaConnected ? null : await fetchStravaEnd();
+	}
+
+	function closeStravaEnd() {
+		if (stravaEnd) void dismissStravaEnd(stravaEnd.at);
+		stravaEnd = null;
 	}
 
 	onMount(async () => {
@@ -129,10 +156,11 @@
 		await refreshIntegrations();
 
 		// OAuth callback: Strava redirects back to this page with a
-		// `code` in the URL. Exchange it for tokens, then strip the
-		// params so a refresh doesn't replay a dead single-use code.
+		// `code` in the URL, or an `error` when the runner said no.
+		// Exchange the code for tokens, then strip the params so a
+		// refresh doesn't replay a dead single-use code.
 		const params = page.url.searchParams;
-		if (params.has('code') && params.has('scope')) {
+		if (isStravaOAuthCallback(params)) {
 			const strava = integrations.find((i) => i.provider === 'strava');
 			if (strava) strava.loading = true;
 			try {
@@ -150,12 +178,16 @@
 				// never be said at all.
 				stravaPartial = result.complete ? null : { resumable: result.resumable };
 				stravaTracksOwed = result.tracksOwed;
+				stravaJustConnected = true;
 				const counts = { imported: result.imported, skipped: result.skipped };
 				showToast(
 					result.complete
 						? m('settingsIntegrations.stravaConnected', counts)
 						: result.rateLimited
-							? m('settingsIntegrations.stravaConnectedPartialRateLimited', counts)
+							? m('settingsIntegrations.stravaConnectedPartialRateLimited', {
+								...counts,
+								wait: stravaWaitText(m, result.retryAfterS),
+							})
 							: m('settingsIntegrations.stravaConnectedPartial', counts),
 					result.complete ? 'success' : 'info',
 				);
@@ -176,12 +208,22 @@
 			}
 		}
 
+		// After the callback, because connecting again settles it.
+		void tellUnconfirmedRevoke();
+
 		// Resolved before the skeleton clears, so a card never renders and then
 		// vanishes under the runner as its probe lands.
 		verdicts = await resolveIntegrationVerdicts();
 
 		pageLoading = false;
 	});
+
+	/// A Disconnect whose tab closed before Strava answered is told here, on the
+	/// next visit from any device.
+	async function tellUnconfirmedRevoke() {
+		const ownerId = auth.user?.id ?? null;
+		if (await fetchStravaRevokeUnconfirmed()) stravaGrantNotice.show(ownerId, StravaGrantDialog);
+	}
 
 	async function toggle(item: IntegrationUI) {
 		if (item.connected) {
@@ -211,12 +253,18 @@
 		const item = uiFor(provider);
 		confirmingDisconnect = null;
 		item.loading = true;
+		const ownerId = auth.user?.id ?? null;
 		try {
-			await disconnectIntegration(item.provider);
+			const outcome = await disconnectIntegration(item.provider);
 			item.connected = false;
 			item.lastSync = null;
 			if (item.provider === 'strava') {
-				showToast(m('settingsIntegrations.stravaDisconnected'), 'success');
+				// A dialog, not a toast or a line on the card: there is something
+				// left for the runner to do, and the card itself leaves on a build
+				// with no Strava keys. The root layout draws it, so it is still
+				// said when the runner has left this page.
+				if (outcome === 'grant_may_remain') stravaGrantNotice.show(ownerId, StravaGrantDialog);
+				else showToast(m('settingsIntegrations.stravaDisconnected'), 'success');
 			}
 		} catch (err) {
 			showToast(
@@ -262,6 +310,8 @@
 	let garminError = $state('');
 	let garminHeartRateDropped = $state(0);
 	let garminTrashed = $state(0);
+	let garminNearDeleted = $state(0);
+	let garminMaps = $state<MapReport | null>(null);
 	let garminFailures = $state<ImportFailureLog | null>(null);
 	let garminFileInput: HTMLInputElement | null = $state(null);
 
@@ -275,9 +325,11 @@
 		if (!file) return;
 		garminError = '';
 		garminFailures = null;
+		garminMaps = null;
 		garminHeartRateDropped = 0;
 		garminTrashed = 0;
-		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), currentName: m('settingsIntegrations.readingFile') };
+		garminNearDeleted = 0;
+		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), ...newMapReport(), currentName: m('settingsIntegrations.readingFile') };
 		window.addEventListener('beforeunload', beforeUnloadGuard);
 		try {
 			const result = await importGarminBundle(file, (p) => {
@@ -291,6 +343,10 @@
 			);
 			garminHeartRateDropped = result.heartRateDropped ?? 0;
 			garminTrashed = result.trashed ?? 0;
+			garminNearDeleted = result.nearDeleted ?? 0;
+			if (result.filledMaps + result.missingMaps.items.length + result.tooLargeMaps.items.length > 0) {
+				garminMaps = result;
+			}
 			if (result.hrZonesImported) {
 				showToast(m('settingsIntegrations.garminHrZonesImported'), 'success');
 			}
@@ -320,9 +376,15 @@
 	// Runs a throttled sync imported without their maps. Read from the runs
 	// themselves, so it is still said after a reload, until a sync fetches them.
 	let stravaTracksOwed = $state(0);
+	// When a link the runner did not end stopped, until they connect again or
+	// close the notice (decisions § 3397).
+	let stravaEnd = $state<StravaEnd | null>(null);
+	let stravaJustConnected = $state(false);
 
 	async function handleSyncStrava(item: IntegrationUI) {
+		if (item.loading) return;
 		item.loading = true;
+		stravaJustConnected = false;
 		try {
 			const result = await syncStrava(stravaLookbackDays);
 			await refreshIntegrations();
@@ -332,7 +394,10 @@
 			showToast(
 				!result.complete
 					? result.rateLimited
-						? m('settingsIntegrations.stravaSyncPartialRateLimited', counts)
+						? m('settingsIntegrations.stravaSyncPartialRateLimited', {
+							...counts,
+							wait: stravaWaitText(m, result.retryAfterS),
+						})
 						: m('settingsIntegrations.stravaSyncPartial', counts)
 					: result.failed
 						? m('settingsIntegrations.stravaSyncCompleteWithFailed', { ...counts, failed: result.failed })
@@ -451,12 +516,28 @@
 			{/if}
 		</section>
 
-		{#if offersConnection && connectedProviders.length === 0}
+		{#if accountsError !== null}
+			<EmptyState
+				icon="cloud_off"
+				tone="danger"
+				title={m('settingsIntegrations.loadFailed')}
+				text={accountsError}
+				role="alert"
+				data-testid="integrations-load-error"
+			>
+				{#snippet actions()}
+					<button class="btn btn-primary" type="button" onclick={handsFocus(refreshIntegrations, ['[data-testid="integrations-load-error"] button', '.integration-card button', '#main-content h1'])}>
+						{m('settingsIntegrations.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
+		{/if}
+		{#if accountsKnown && offersConnection && connectedProviders.length === 0}
 			<div class="integrations-empty">
 				<EmptyState icon="link" title={m('settingsIntegrations.emptyTitle')} text={m('settingsIntegrations.emptyText')} />
 			</div>
 		{/if}
-		{#if visibleConnect.length > 0}
+		{#if accountsKnown && visibleConnect.length > 0}
 		<section class="provider-section">
 			<SectionHeader id={settingRowId('settingsIntegrations.availableHeading')} label={m('settingsIntegrations.availableHeading')} class="integrations-section-head" />
 			<div class="integration-list">
@@ -486,6 +567,20 @@
 								{m('settingsIntegrations.strandedNote')}
 							</p>
 						{/if}
+						{#if integration.provider === 'strava' && stravaEnd}
+							<p class="sync-partial" role="status" data-testid="strava-ended">
+								{m(stravaEnd.heldElsewhere ? 'settingsIntegrations.stravaEndedElsewhere' : 'settingsIntegrations.stravaEnded', {
+									date: formatDate(stravaEnd.at),
+								})}
+							</p>
+							<button
+								type="button"
+								class="btn-outline btn-sm"
+								onclick={handsFocus(closeStravaEnd, '[data-testid="integration-strava"] .btn-connect')}
+							>
+								{m('planNudge.dismiss')}
+							</button>
+						{/if}
 						{#if integration.connected && integration.lastSync}
 							<span class="last-sync">
 								{m('settingsIntegrations.lastSynced', { date: new Date(integration.lastSync).toLocaleDateString(activeFormatLocale(), {
@@ -497,6 +592,11 @@
 							</span>
 						{/if}
 						{#if integration.connected && integration.provider === 'strava'}
+							{#if stravaJustConnected}
+								<p class="sync-note" role="status" data-testid="strava-first-import-reach">
+									{m('settingsIntegrations.stravaFirstImportReach')}
+								</p>
+							{/if}
 							<p class="sync-note">
 								{m('settingsIntegrations.syncNotePrefix')}<strong>{m('settingsIntegrations.syncNoteBold')}</strong>{m('settingsIntegrations.syncNoteSuffix')}
 							</p>
@@ -532,7 +632,7 @@
 							</label>
 							<button
 								class="btn btn-sync"
-								disabled={integration.loading}
+								aria-disabled={integration.loading}
 								onclick={() => handleSyncStrava(integration)}
 							>
 								{integration.loading ? m('settingsIntegrations.syncing') : m('settingsIntegrations.syncNow')}
@@ -604,6 +704,19 @@
 				/>
 			{/if}
 			<RunsInTrashNote count={garminTrashed} />
+			{#if garminNearDeleted > 0}
+				<p role="status" data-testid="garmin-near-deleted">
+					{m('settingsIntegrations.garminNearDeleted', { count: garminNearDeleted })}
+				</p>
+			{/if}
+			{#if garminMaps}
+				<div class="garmin-maps" role="status" data-testid="garmin-import-maps">
+					{#if garminMaps.filledMaps > 0}
+						<p>{m('settingsIntegrations.stravaResultFilledMaps', { count: garminMaps.filledMaps })}</p>
+					{/if}
+					<ImportMapNotes report={garminMaps} testid="garmin-import" />
+				</div>
+			{/if}
 			{#if garminError}
 				<p class="zip-error" role="alert">{garminError}</p>
 			{/if}
@@ -860,7 +973,7 @@
 		color: white;
 		border: none;
 	}
-	.btn-sync:hover:not(:disabled) {
+	.btn-sync:hover:not(:disabled):not([aria-disabled='true']) {
 		filter: brightness(1.08);
 	}
 	.card {
@@ -942,6 +1055,16 @@
 		cursor: pointer;
 	}
 	.zip-btn:hover { filter: brightness(1.05); }
+	.garmin-maps {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		margin-top: var(--space-md);
+		font-size: 0.85rem;
+	}
+	.garmin-maps p {
+		margin: 0;
+	}
 	.zip-error {
 		margin: var(--space-sm) 0 0;
 		font-size: 0.85rem;

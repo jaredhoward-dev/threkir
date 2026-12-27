@@ -176,17 +176,19 @@ test('entriesFromTemplate maps items to log inputs in position order', () => {
 	assert.equal(inputs[1].calories, 105);
 });
 
-test('entriesFromTemplate item slot wins over template + override', () => {
+test('entriesFromTemplate override wins over item + template slot', () => {
 	const inputs = entriesFromTemplate(
-		tpl([pitem(0, 'Oats', { mealSlot: 'breakfast' })], 'dinner'),
+		tpl([pitem(0, 'Oats', { mealSlot: 'breakfast' }), pitem(1, 'Tea')], 'dinner'),
 		'lunch',
 	);
-	assert.equal(inputs[0].mealSlot, 'breakfast');
+	assert.deepEqual(inputs.map((i) => i.mealSlot), ['lunch', 'lunch']);
 });
 
-test('entriesFromTemplate template default slot fills a slotless item', () => {
-	const inputs = entriesFromTemplate(tpl([pitem(0, 'Oats')], 'dinner'), 'lunch');
-	assert.equal(inputs[0].mealSlot, 'dinner');
+test('entriesFromTemplate with no override keeps the item slot, else the template default', () => {
+	const inputs = entriesFromTemplate(
+		tpl([pitem(0, 'Oats', { mealSlot: 'breakfast' }), pitem(1, 'Tea')], 'dinner'),
+	);
+	assert.deepEqual(inputs.map((i) => i.mealSlot), ['breakfast', 'dinner']);
 });
 
 test('entriesFromTemplate override fills when item + template slot are null', () => {

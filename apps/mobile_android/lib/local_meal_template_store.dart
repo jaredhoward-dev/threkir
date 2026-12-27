@@ -39,6 +39,17 @@ class StoredMealTemplateItem {
         'external_id': externalId,
       };
 
+  factory StoredMealTemplateItem.fromRow(MealTemplateItemRow row) =>
+      StoredMealTemplateItem(
+        itemName: row.itemName,
+        mealSlot: row.mealSlot,
+        calories: row.calories,
+        proteinG: row.proteinG,
+        carbsG: row.carbsG,
+        fatG: row.fatG,
+        externalId: row.externalId,
+      );
+
   factory StoredMealTemplateItem.fromJson(Map<String, dynamic> json) =>
       StoredMealTemplateItem(
         itemName: json['item_name'] as String? ?? '',
@@ -259,29 +270,58 @@ class LocalMealTemplateStore extends OfflineSyncStore<StoredMealTemplate> {
     notifyListeners();
   }
 
+  /// A create sent before may have landed with its answer lost. The template is
+  /// then left as the account has it, and this copy takes that version
+  /// (decisions § 3391).
   @override
-  Future<void> pushCreate(ApiClient api, StoredMealTemplate stored) =>
+  Future<void> pushCreate(ApiClient api, StoredMealTemplate stored) async {
+    final landed = await _send(api, stored);
+    if (landed.lastModifiedAt.isAtSameMomentAs(stored.lastModifiedAt)) return;
+    final latest = await api.fetchMealTemplateDetail(stored.id);
+    if (latest == null) return;
+    await changeRow(
+      stored.id,
+      (existing) => identical(existing, stored)
+          ? StoredMealTemplate(
+              row: latest.template.toJson(),
+              items: [
+                for (final it in latest.items) StoredMealTemplateItem.fromRow(it),
+              ],
+              syncState: SyncState.synced,
+              lastModifiedAt: latest.template.lastModifiedAt.toUtc(),
+            )
+          : null,
+    );
+  }
+
+  /// Nothing edits a saved template on the phone, so only an entry left on disk
+  /// gets here. It is written over the row it names, never deleted first: a
+  /// create that then failed would leave the account without the template
+  /// (decisions § 3377).
+  @override
+  Future<void> pushUpdate(ApiClient api, StoredMealTemplate stored) =>
+      _send(api, stored, replace: true);
+
+  Future<MealTemplateRow> _send(
+    ApiClient api,
+    StoredMealTemplate stored, {
+    bool replace = false,
+  }) =>
       api.createMealTemplate(
         id: stored.id,
         name: stored.name,
         mealSlot: stored.mealSlot,
         lastModifiedAt: stored.lastModifiedAt,
         items: _itemsToInput(stored.items),
+        replace: replace,
       );
 
-  // There is no edit path (build / save / delete only), so a template never
-  // reaches pendingUpdate — but the base class requires the hook. Recreate to
-  // stay correct if a future edit path ever flips the state.
+  /// [pushCreate] has already stored the account's version of one that landed
+  /// before.
   @override
-  Future<void> pushUpdate(ApiClient api, StoredMealTemplate stored) async {
-    await api.deleteMealTemplate(stored.id);
-    await api.createMealTemplate(
-      id: stored.id,
-      name: stored.name,
-      mealSlot: stored.mealSlot,
-      lastModifiedAt: stored.lastModifiedAt,
-      items: _itemsToInput(stored.items),
-    );
+  Future<void> markSynced(StoredMealTemplate pushed) async {
+    if (rowsById[pushed.id]?.syncState == SyncState.synced) return;
+    await super.markSynced(pushed);
   }
 
   @override

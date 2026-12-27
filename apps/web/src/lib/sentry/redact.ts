@@ -1,8 +1,8 @@
 // Pure helpers for stripping Supabase Storage signed-URL tokens
 // before they land in a Sentry breadcrumb / span / event. Extracted
-// from `apps/web/src/hooks.client.ts` so the logic can be unit-
-// tested under `tsx --test` (the hooks file imports `$app/environment`
-// + `$app/env/public`, which are SvelteKit-only).
+// from `sentry/client_sdk.ts` so the logic can be unit-tested under
+// `tsx --test` (that module imports the SDK + `$app/env/public`, which
+// are SvelteKit-only).
 //
 // Signed URLs embed an HMAC token in the query that grants access to
 // a bucket object; we don't want them in the error-reporting tail.

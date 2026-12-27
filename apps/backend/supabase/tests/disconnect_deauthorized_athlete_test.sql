@@ -3,7 +3,7 @@
 
 begin;
 
-select plan(26);
+select plan(32);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select ('00000000-0000-0000-0000-00000000de0' || n)::uuid, 'authenticated', 'authenticated',
@@ -105,6 +105,34 @@ select is(pg_temp.state(3), 'athlete_deauthorized 0 -', 'tokens and stamp togeth
 -- A link an older receiver left without tokens and without a stamp.
 select delete_user_provider_secrets('00000000-0000-0000-0000-00000000de04', 'strava');
 select is(pg_temp.outcomes(4), 'disconnected', 'a teardown left half done is finished');
+
+-- A Disconnect whose revoke went unconfirmed (decisions § 3380): the event says
+-- the runner has since removed the app, unless the grant is newer than it.
+create function pg_temp.unconfirmed(p_n int, p_stored_after interval) returns void
+language sql as $$
+  select pg_temp.connect(p_n, p_stored_after);
+  update integrations
+     set disconnected_at = now(), disconnected_reason = 'user_initiated', revoke_unconfirmed_at = now()
+   where user_id = ('00000000-0000-0000-0000-00000000de0' || p_n)::uuid and provider = 'strava';
+$$;
+create function pg_temp.notice(p_n int) returns text
+language sql as $$
+  select disconnected_reason || case when revoke_unconfirmed_at is null then ' settled' else ' unconfirmed' end
+    from integrations
+   where user_id = ('00000000-0000-0000-0000-00000000de0' || p_n)::uuid and provider = 'strava'
+$$;
+select pg_temp.unconfirmed(4, interval '-30 seconds');
+select pg_temp.unconfirmed(5, interval '-1 hour');
+select pg_temp.unconfirmed(6, interval '1 second');
+select is(pg_temp.outcomes(4), null, 'a disconnected link is not returned');
+select is(pg_temp.notice(4), 'user_initiated settled', 'its unconfirmed revoke is settled and its reason kept');
+select is(pg_temp.notice(5), 'user_initiated unconfirmed', 'another athlete''s is not');
+select is(pg_temp.outcomes(6), null, 'nor is a link to a newer grant returned');
+select is(pg_temp.notice(6), 'user_initiated unconfirmed', 'whose revoke the event says nothing about');
+select is(
+  (select updated_at from integrations
+    where user_id = '00000000-0000-0000-0000-00000000de04' and provider = 'strava'),
+  to_timestamp(1790000000) - interval '30 seconds', 'settling a revoke leaves when tokens were last stored');
 
 select throws_ok(
   $$ select * from disconnect_deauthorized_athlete('strava', '990002', null) $$,

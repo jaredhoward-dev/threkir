@@ -254,6 +254,7 @@ test.describe('/social?tab=feed — load failure surfaces an error toast', () =>
 		await expect(error).toContainText(/Couldn't load the latest badges/);
 		await error.getByRole('button', { name: 'Retry' }).click();
 		await expect(error).toBeHidden({ timeout: 10_000 });
+		await expect(page.locator('.activity-group [aria-pressed="true"]')).toBeFocused();
 	});
 });
 

@@ -193,36 +193,49 @@ void main() {
           reason: 'the dim is stronger than 1.4.3 allows; the bound in this '
               'theme is ${bound.toStringAsFixed(2)}');
     });
+  }
 
-    // Derived, not assumed: a `ChartPalette` mark is built to 3:1 and no more,
-    // so dimming it must break the floor somewhere. If this ever stops being
-    // true the exclusion below is no longer needed and should be revisited
-    // rather than kept out of habit.
-    test('$name: a kind mark has no headroom left to be dimmed', () {
+  // Derived, not assumed: dimming a `ChartPalette` kind mark must break the
+  // 3:1 floor somewhere, or the exclusion below is kept out of habit. Dark
+  // breaks it outright (2.757 on tertiaryContainer). Light no longer does:
+  // its palest mark is set by light-basemap water, not by a cell fill
+  // (decisions § 3343), which leaves 3.007 on tertiaryContainer, and a 0.2 %
+  // margin is not headroom, so light is held under a 5 % margin instead.
+  test('a kind mark has no headroom left to be dimmed', () {
+    final worstDimmed = <String, double>{};
+    for (final (name, theme) in [
+      ('light', AppTheme.light),
+      ('dark', AppTheme.dark),
+    ]) {
       final marks = ChartPalette.ofTheme(theme).kinds;
       final page = theme.scaffoldBackgroundColor;
       Color dim(Color c) =>
           Color.alphaBlend(c.withValues(alpha: AppTheme.dimmedSubtreeOpacity),
               page);
 
-      final broken = <String>[];
+      var worst = double.infinity;
       _cellFills(theme).forEach((where, fill) {
         final undimmed =
             marks.map((m) => _contrast(m, fill)).reduce(math.min);
         expect(undimmed, greaterThanOrEqualTo(3.0),
-            reason: '§505 promises every kind mark 3:1 on $where; worst is '
-                '${undimmed.toStringAsFixed(3)}');
-        final dimmed =
-            marks.map((m) => _contrast(dim(m), dim(fill))).reduce(math.min);
-        if (dimmed < 3.0) broken.add('$where=${dimmed.toStringAsFixed(3)}');
+            reason: '§505 promises every $name kind mark 3:1 on $where; worst '
+                'is ${undimmed.toStringAsFixed(3)}');
+        worst = math.min(
+            worst,
+            marks.map((m) => _contrast(dim(m), dim(fill))).reduce(math.min));
       });
+      worstDimmed[name] = worst;
+    }
 
-      expect(broken, isNotEmpty,
-          reason: 'dimming a kind mark at ${AppTheme.dimmedSubtreeOpacity} no '
-              'longer breaks 1.4.11 on any cell fill, so the exclusion the '
-              'next test enforces may be re-derived rather than assumed.');
-    });
-  }
+    expect(worstDimmed['dark'], lessThan(3.0),
+        reason: 'dimming a dark kind mark at ${AppTheme.dimmedSubtreeOpacity} '
+            'no longer breaks 1.4.11 on any cell fill, so the exclusion the '
+            'next test enforces may be re-derived rather than assumed.');
+    expect(worstDimmed['light'], lessThan(3.0 * 1.05),
+        reason: 'a dimmed light kind mark now clears 1.4.11 with a real '
+            'margin; with dark, re-derive the exclusion the next test '
+            'enforces.');
+  });
 
   // The structural half of the rule above, and the regression it guards: the
   // workout branch of a calendar cell paints the kind mark, so it must not be

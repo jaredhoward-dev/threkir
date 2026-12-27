@@ -4,6 +4,7 @@ import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { readRows } from '../fixtures/db-read';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
+import { stravaTcx } from '../fixtures/strava-archive';
 import { expect, test } from '../fixtures/test';
 
 /**
@@ -172,5 +173,60 @@ test.describe('Garmin export: treadmill TCX', () => {
 		await expect(note).toContainText('1 run was not added, because you deleted it.');
 		await expect(note.getByRole('link')).toHaveAttribute('href', '/settings/account/deleted');
 		expect(await runs()).toEqual([]);
+	});
+
+	test('a map that did not upload is named, and choosing the same file again adds it', async ({
+		mockRoute
+	}) => {
+		const archive = await garminZip({
+			'DI_CONNECT/DI-Connect-Uploaded-Files/activity_1.tcx': stravaTcx(daysAgo(3), { gps: true })
+		});
+		const importArchive = async (result: string) => {
+			await page.goto('/settings/integrations');
+			const card = page
+				.locator('section.bulk-import')
+				.filter({ hasText: 'Bulk import from a Garmin export' });
+			await expect(card).toBeVisible({ timeout: 10_000 });
+			await card.locator('input[type="file"]').setInputFiles(archive);
+			await expect(page.getByText(result)).toBeVisible({ timeout: 20_000 });
+			return card.getByTestId('garmin-import-maps');
+		};
+		const refuse = (statusCode: string) =>
+			mockRoute(
+				page,
+				'**/storage/v1/object/runs/**',
+				(route) =>
+					route.fulfill({
+						status: 400,
+						contentType: 'application/json',
+						body: JSON.stringify({ statusCode, error: 'refused', message: 'refused' })
+					}),
+				{ times: 1 }
+			);
+		const trackUrl = async () => {
+			const [run] = await readRows(
+				'runs by user_id',
+				getAdminClient().from('runs').select('track_url').eq('user_id', saga.id)
+			);
+			return run.track_url;
+		};
+
+		await refuse('500');
+		let maps = await importArchive('Garmin import: 1 new, 0 already present.');
+		await expect(maps.getByTestId('garmin-import-missing-maps')).toContainText(
+			'1 run is here without its map. Choose the same file again to add it.'
+		);
+		expect(await trackUrl()).toBeNull();
+
+		await refuse('413');
+		maps = await importArchive('Garmin import: 0 new, 1 already present.');
+		await expect(maps.getByTestId('garmin-import-too-large-maps')).toContainText(
+			'1 run is here, but its map is too large'
+		);
+		await expect(maps.getByTestId('garmin-import-missing-maps')).toHaveCount(0);
+
+		maps = await importArchive('Garmin import: 0 new, 1 already present.');
+		await expect(maps).toContainText('Map added to 1 run');
+		expect(await trackUrl()).toContain(`${saga.id}/`);
 	});
 });

@@ -34,5 +34,6 @@ test.describe('/gym — a throwing read still resolves the page', () => {
 		// Recovering through the banner's own retry resolves the page.
 		await banner.getByRole('button').click();
 		await expect(page.getByTestId('gym-load-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	});
 });

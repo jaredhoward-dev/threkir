@@ -18,6 +18,7 @@
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 
 	const routineId = $derived(page.params.id ?? '');
@@ -134,7 +135,7 @@
 	{:else if loadError !== null}
 		<div class="state error" role="alert">
 			<p>{t('gymLibrary.loadError')}</p>
-			<button class="btn btn-outline" type="button" onclick={load}>{t('gymLibrary.retry')}</button>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['.state.error button', '#main-content h1'])}>{t('gymLibrary.retry')}</button>
 		</div>
 	{:else if notFound || !detail}
 		<p class="state" data-testid="gym-library-not-found">{t('gymLibrary.notFound')}</p>

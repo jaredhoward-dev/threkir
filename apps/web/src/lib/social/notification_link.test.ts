@@ -87,7 +87,7 @@ test('event kinds link to the club event, needing both event id and club slug', 
 });
 
 test('an event notice on a posted group run links to the run, never to its host club', () => {
-	for (const kind of ['event_rsvp', 'event_cancel', 'event_reminder', 'event_updated', 'refund_failed']) {
+	for (const kind of ['event_rsvp', 'event_cancel', 'event_reminder', 'event_updated', 'refund_failed', 'payment_returned']) {
 		assert.equal(
 			notificationLinkFor(make({ kind, event_id: 'e1', event_club_slug: 'host-0123456789ab', event_club_kind: 'host' })),
 			'/events/e1',
@@ -204,6 +204,7 @@ test('data_export_ready links to the export page, with or without any FK', () =>
 	assert.equal(notificationLinkFor(make({ kind: 'data_export_ready' })), '/settings/account/data');
 	assert.equal(notificationLinkFor(make({ kind: 'data_export_failed' })), '/settings/account/data');
 	assert.equal(notificationLinkFor(make({ kind: 'data_export_expired' })), '/settings/account/data');
+	assert.equal(notificationLinkFor(make({ kind: 'strava_run_removed' })), '/settings/account/deleted');
 	assert.equal(
 		notificationLinkFor(
 			make({ kind: 'data_export_ready', run_id: 'r1', plan_id: 'p1', challenge_id: 'c1' }),
@@ -216,16 +217,16 @@ test('data_export_ready links to the export page, with or without any FK', () =>
 // and lands on the page whose banner explains the same thing at length; a
 // donation carries neither — `donations` has no client SELECT policy, so there
 // is no donor-facing row to point at — and the message is the whole message.
-test('refund_failed links to the event when it has one, and to nothing when it does not', () => {
+for (const kind of ['refund_failed', 'payment_returned']) test(`${kind} links to the event when it has one, and to nothing when it does not`, () => {
 	assert.equal(
 		notificationLinkFor(
-			make({ kind: 'refund_failed', event_id: 'e1', event_club_slug: 'richmond' }),
+			make({ kind, event_id: 'e1', event_club_slug: 'richmond' }),
 		),
 		'/clubs/richmond/events/e1',
 	);
-	assert.equal(notificationLinkFor(make({ kind: 'refund_failed' })), null);
+	assert.equal(notificationLinkFor(make({ kind })), null);
 	// Half the pair is not a link: an id with no slug cannot address the route.
-	assert.equal(notificationLinkFor(make({ kind: 'refund_failed', event_id: 'e1' })), null);
+	assert.equal(notificationLinkFor(make({ kind, event_id: 'e1' })), null);
 });
 
 test('an unknown future kind falls through to null, never undefined', () => {

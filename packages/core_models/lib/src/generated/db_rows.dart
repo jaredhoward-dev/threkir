@@ -2159,12 +2159,16 @@ class EventOrderRow {
   static const String colRefundedAt = 'refunded_at';
   static const String colReservedUntil = 'reserved_until';
   static const String colRefundInitiatedAt = 'refund_initiated_at';
+  static const String colRefundOwedAt = 'refund_owed_at';
+  static const String colRefundAttempt = 'refund_attempt';
+  static const String colUnseatedReason = 'unseated_reason';
+  static const String colSeatedAt = 'seated_at';
 
   final String id;
   final String eventId;
   final DateTime instanceStart;
   final String buyerUserId;
-  final String hostUserId;
+  final String? hostUserId;
   final String? stripeCheckoutSessionId;
   final String? stripePaymentIntentId;
   final int amountCents;
@@ -2176,13 +2180,17 @@ class EventOrderRow {
   final DateTime? refundedAt;
   final DateTime? reservedUntil;
   final DateTime? refundInitiatedAt;
+  final DateTime? refundOwedAt;
+  final int refundAttempt;
+  final String? unseatedReason;
+  final DateTime? seatedAt;
 
   const EventOrderRow({
     required this.id,
     required this.eventId,
     required this.instanceStart,
     required this.buyerUserId,
-    required this.hostUserId,
+    this.hostUserId,
     this.stripeCheckoutSessionId,
     this.stripePaymentIntentId,
     required this.amountCents,
@@ -2194,6 +2202,10 @@ class EventOrderRow {
     this.refundedAt,
     this.reservedUntil,
     this.refundInitiatedAt,
+    this.refundOwedAt,
+    required this.refundAttempt,
+    this.unseatedReason,
+    this.seatedAt,
   });
 
   factory EventOrderRow.fromJson(Map<String, dynamic> json) => EventOrderRow(
@@ -2201,7 +2213,7 @@ class EventOrderRow {
     eventId: json['event_id'] as String,
     instanceStart: parseIsoStrictRequired(json['instance_start'], 'instance_start'),
     buyerUserId: json['buyer_user_id'] as String,
-    hostUserId: json['host_user_id'] as String,
+    hostUserId: json['host_user_id'] as String?,
     stripeCheckoutSessionId: json['stripe_checkout_session_id'] as String?,
     stripePaymentIntentId: json['stripe_payment_intent_id'] as String?,
     amountCents: (json['amount_cents'] as num).toInt(),
@@ -2213,6 +2225,10 @@ class EventOrderRow {
     refundedAt: parseIsoStrictValue(json['refunded_at']),
     reservedUntil: parseIsoStrictValue(json['reserved_until']),
     refundInitiatedAt: parseIsoStrictValue(json['refund_initiated_at']),
+    refundOwedAt: parseIsoStrictValue(json['refund_owed_at']),
+    refundAttempt: (json['refund_attempt'] as num).toInt(),
+    unseatedReason: json['unseated_reason'] as String?,
+    seatedAt: parseIsoStrictValue(json['seated_at']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -2232,6 +2248,10 @@ class EventOrderRow {
     colRefundedAt: refundedAt?.toIso8601String(),
     colReservedUntil: reservedUntil?.toIso8601String(),
     colRefundInitiatedAt: refundInitiatedAt?.toIso8601String(),
+    colRefundOwedAt: refundOwedAt?.toIso8601String(),
+    colRefundAttempt: refundAttempt,
+    colUnseatedReason: unseatedReason,
+    colSeatedAt: seatedAt?.toIso8601String(),
   };
 
   EventOrderRow copyWith({
@@ -2251,6 +2271,10 @@ class EventOrderRow {
     DateTime? refundedAt,
     DateTime? reservedUntil,
     DateTime? refundInitiatedAt,
+    DateTime? refundOwedAt,
+    int? refundAttempt,
+    String? unseatedReason,
+    DateTime? seatedAt,
   }) => EventOrderRow(
     id: id ?? this.id,
     eventId: eventId ?? this.eventId,
@@ -2268,6 +2292,10 @@ class EventOrderRow {
     refundedAt: refundedAt ?? this.refundedAt,
     reservedUntil: reservedUntil ?? this.reservedUntil,
     refundInitiatedAt: refundInitiatedAt ?? this.refundInitiatedAt,
+    refundOwedAt: refundOwedAt ?? this.refundOwedAt,
+    refundAttempt: refundAttempt ?? this.refundAttempt,
+    unseatedReason: unseatedReason ?? this.unseatedReason,
+    seatedAt: seatedAt ?? this.seatedAt,
   );
 }
 
@@ -4532,6 +4560,9 @@ class IntegrationRow {
   static const String colDisconnectedReason = 'disconnected_reason';
   static const String colExternalFirstName = 'external_first_name';
   static const String colExternalLastName = 'external_last_name';
+  static const String colRefreshRefusedAt = 'refresh_refused_at';
+  static const String colRevokeUnconfirmedAt = 'revoke_unconfirmed_at';
+  static const String colEndDismissedFor = 'end_dismissed_for';
 
   final String id;
   final String userId;
@@ -4549,6 +4580,9 @@ class IntegrationRow {
   final String? disconnectedReason;
   final String? externalFirstName;
   final String? externalLastName;
+  final DateTime? refreshRefusedAt;
+  final DateTime? revokeUnconfirmedAt;
+  final DateTime? endDismissedFor;
 
   const IntegrationRow({
     required this.id,
@@ -4567,6 +4601,9 @@ class IntegrationRow {
     this.disconnectedReason,
     this.externalFirstName,
     this.externalLastName,
+    this.refreshRefusedAt,
+    this.revokeUnconfirmedAt,
+    this.endDismissedFor,
   });
 
   factory IntegrationRow.fromJson(Map<String, dynamic> json) => IntegrationRow(
@@ -4586,6 +4623,9 @@ class IntegrationRow {
     disconnectedReason: json['disconnected_reason'] as String?,
     externalFirstName: json['external_first_name'] as String?,
     externalLastName: json['external_last_name'] as String?,
+    refreshRefusedAt: parseIsoStrictValue(json['refresh_refused_at']),
+    revokeUnconfirmedAt: parseIsoStrictValue(json['revoke_unconfirmed_at']),
+    endDismissedFor: parseIsoStrictValue(json['end_dismissed_for']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -4605,6 +4645,9 @@ class IntegrationRow {
     colDisconnectedReason: disconnectedReason,
     colExternalFirstName: externalFirstName,
     colExternalLastName: externalLastName,
+    colRefreshRefusedAt: refreshRefusedAt?.toIso8601String(),
+    colRevokeUnconfirmedAt: revokeUnconfirmedAt?.toIso8601String(),
+    colEndDismissedFor: endDismissedFor?.toIso8601String(),
   };
 
   IntegrationRow copyWith({
@@ -4624,6 +4667,9 @@ class IntegrationRow {
     String? disconnectedReason,
     String? externalFirstName,
     String? externalLastName,
+    DateTime? refreshRefusedAt,
+    DateTime? revokeUnconfirmedAt,
+    DateTime? endDismissedFor,
   }) => IntegrationRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -4641,6 +4687,9 @@ class IntegrationRow {
     disconnectedReason: disconnectedReason ?? this.disconnectedReason,
     externalFirstName: externalFirstName ?? this.externalFirstName,
     externalLastName: externalLastName ?? this.externalLastName,
+    refreshRefusedAt: refreshRefusedAt ?? this.refreshRefusedAt,
+    revokeUnconfirmedAt: revokeUnconfirmedAt ?? this.revokeUnconfirmedAt,
+    endDismissedFor: endDismissedFor ?? this.endDismissedFor,
   );
 }
 
@@ -7404,37 +7453,44 @@ class RunDeletionRow {
   static const String colUserId = 'user_id';
   static const String colRunId = 'run_id';
   static const String colDeletedAt = 'deleted_at';
+  static const String colGoneOnStrava = 'gone_on_strava';
 
   final String userId;
   final String runId;
   final DateTime deletedAt;
+  final bool goneOnStrava;
 
   const RunDeletionRow({
     required this.userId,
     required this.runId,
     required this.deletedAt,
+    required this.goneOnStrava,
   });
 
   factory RunDeletionRow.fromJson(Map<String, dynamic> json) => RunDeletionRow(
     userId: json['user_id'] as String,
     runId: json['run_id'] as String,
     deletedAt: parseIsoStrictRequired(json['deleted_at'], 'deleted_at'),
+    goneOnStrava: (json['gone_on_strava'] as bool?) ?? false,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     colUserId: userId,
     colRunId: runId,
     colDeletedAt: deletedAt.toIso8601String(),
+    colGoneOnStrava: goneOnStrava,
   };
 
   RunDeletionRow copyWith({
     String? userId,
     String? runId,
     DateTime? deletedAt,
+    bool? goneOnStrava,
   }) => RunDeletionRow(
     userId: userId ?? this.userId,
     runId: runId ?? this.runId,
     deletedAt: deletedAt ?? this.deletedAt,
+    goneOnStrava: goneOnStrava ?? this.goneOnStrava,
   );
 }
 

@@ -210,6 +210,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
     if (_rsvpBusy || !e.hasLiveOccurrence) return;
     setState(() => _rsvpBusy = true);
     var calledOff = false;
+    var dateGone = false;
     try {
       if (e.viewerRsvp == 'going') {
         await widget.social.clearRsvp(e.row.id, e.nextInstanceStart);
@@ -223,24 +224,33 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
             await widget.social
                 .rsvpEvent(e.row.id, 'going', e.nextInstanceStart);
           } catch (err) {
-            if (!isCalledOffRefusal(err)) rethrow;
-            calledOff = true;
+            calledOff = isCalledOffRefusal(err);
+            dateGone = isDateGoneRefusal(err);
+            if (!calledOff && !dateGone) rethrow;
           }
         }
-        if (calledOff && mounted) {
+        if ((calledOff || dateGone) && mounted) {
+          final l10n = AppLocalizations.of(context);
           showTopBanner(
             context,
-            AppLocalizations.of(context).eventOccurrenceCancelled,
+            dateGone ? l10n.eventOccurrenceMoved : l10n.eventOccurrenceCancelled,
             duration: const Duration(seconds: 6),
           );
         }
       }
       final fresh = await widget.social.fetchEventById(e.row.id);
-      if (mounted && fresh != null) setState(() => _event = fresh);
+      if (mounted) {
+        setState(() {
+          // A blocked runner's RSVP is what kept the run readable (decisions
+          // § 3367), so dropping out can end the page.
+          _event = fresh;
+          if (fresh == null) _phase = _Phase.missing;
+        });
+      }
     } catch (err) {
       debugPrint('GroupRunScreen rsvp failed: $err');
-      // A reload that fails after the called-off banner must not replace it.
-      if (mounted && !calledOff) {
+      // A reload that fails after a refusal's banner must not replace it.
+      if (mounted && !calledOff && !dateGone) {
         final l10n = AppLocalizations.of(context);
         showTopBanner(context, l10n.eventRsvpFailed(friendlyError(l10n, err)));
       }

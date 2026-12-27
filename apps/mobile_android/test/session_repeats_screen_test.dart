@@ -120,6 +120,7 @@ void main() {
     await seconds(4);
     expect(textOf('session-step-name'), 'Rest');
     expect(find.text('Then Side plank'), findsOneWidget);
+    expect(textOf('session-repeat-count'), 'Then Repeat 2 of 2');
     expect(textOf('session-remaining'), '5');
 
     await seconds(5);

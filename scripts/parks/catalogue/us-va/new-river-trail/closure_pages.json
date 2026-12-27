@@ -1,0 +1,36 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/new-river-trail",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "19634c8ff1eac67d",
+          "quote": "Monday-Friday, 8 a.m.-4:30 p.m.; closed state holidays"
+        },
+        {
+          "sha": "168a4f920f309323",
+          "quote": "November-March: Closed"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://dwr.virginia.gov/vbwt/sites/dora-trail/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "8d327f1a8507476d",
+          "quote": "Sites, or portions of sites, can be closed periodically for management activities. Please always check the site’s website for additional information prior to v…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

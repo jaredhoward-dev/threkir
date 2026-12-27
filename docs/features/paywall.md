@@ -67,8 +67,11 @@ What the Pro tier changes:
 
 - **Server-side route generation** ([decisions.md §204](../architecture/decisions.md#204-server-side-route-generation-is-the-second-pro-perk-the-free-tier-keeps-the-in-browser-heuristic)).
   The phone's route builder calls the same endpoint since 2026-12-23
-  (decisions § 3256): a 403 falls back to its on-device loop with no upsell,
-  and a banner only when a preference was chosen.
+  (decisions § 3256): a 403 falls back to its on-device loop, and a 403
+  `pro_required` shows web's upsell sentence under the map with the
+  `ProUpsellLink` that opens Pro, gated on `route_gen` in
+  `/app-capabilities.json` as web gates on `routeGenEnabled()`
+  (decisions § 3341).
   The engine-backed "Generate a route by distance" path
   (`/api/routes/generate` → graph_cycle + GraphHopper) requires a user
   JWT and a true `is_pro()` in the shared handler
@@ -233,6 +236,18 @@ The human coach-athlete roster (`/coaching`) is a **separate feature** and
 is NOT gated — it has no Anthropic dependency. `paywall_guards.test.ts`
 pins the storefront gate so Pro can't be silently re-sold while the Coach
 is off.
+
+The phone's four upsells follow the same rule (decisions § 3395): each shows
+only where the deploy has the perk it names, and none asks `proPurchasable`.
+On a build with nowhere to pay, See Pro still opens the Pro screen, which
+says Pro is coming soon and keeps Restore purchases.
+
+| Upsell | Known live because |
+|---|---|
+| Coach daily limit | the Coach answered with the limit |
+| Plate photo | the logger is offered only with `plate_photo` on |
+| AI route description | `coach` in `/app-capabilities.json`, read after the tap |
+| Generate loop | `route_gen` in `/app-capabilities.json`, read after the refusal |
 
 The `monthly_funding` table stays in the schema (orphaned but not
 dropped); reviving transparent funding later is a one-page revert.

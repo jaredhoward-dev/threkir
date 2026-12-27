@@ -1,6 +1,6 @@
 /// The user-initiated Disconnect's teardown and the webhook's athlete-revoked
-/// event. What the event cuts is decided in the database
-/// (tests/disconnect_deauthorized_athlete_test.sql).
+/// event. What each one cuts is decided in the database
+/// (tests/disconnect_integration_test.sql, tests/disconnect_deauthorized_athlete_test.sql).
 ///
 /// Run with:
 ///   cd apps/backend && deno test supabase/functions/_shared/strava_disconnect.test.ts
@@ -11,58 +11,63 @@ import {
 	disconnectDeauthorizedAthlete,
 	disconnectStravaLocally,
 	isAthleteDeauthorization,
+	readStravaLinkSeen,
+	stravaLinkAfterRefresh,
 } from './strava_disconnect.ts';
 
 const EVENT_TIME = 1_790_000_000;
 
 type Filter = [string, string, unknown];
-type FromCall = { kind: 'select' | 'update'; payload?: Record<string, unknown>; filters: Filter[] };
+type FromCall = { filters: Filter[] };
 
 function makeMock(opts: {
 	outcomes?: string[];
 	rpcError?: boolean;
-	updateError?: boolean;
+	/// What `disconnect_integration` answers.
+	ended?: string;
+	link?: { updated_at: string };
+	tokens?: string;
+	readError?: boolean;
 } = {}) {
 	const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
 	const fromCalls: FromCall[] = [];
+	const order: string[] = [];
 
 	const builder = () => {
-		const call: FromCall = { kind: 'select', filters: [] };
+		const call: FromCall = { filters: [] };
 		fromCalls.push(call);
 		const b: Record<string, unknown> = {};
 		b.select = () => b;
-		b.update = (payload: Record<string, unknown>) => {
-			call.kind = 'update';
-			call.payload = payload;
-			return b;
-		};
+		b.maybeSingle = () => b;
 		b.eq = (col: string, v: unknown) => {
 			call.filters.push(['eq', col, v]);
 			return b;
 		};
-		b.is = (col: string, v: unknown) => {
-			call.filters.push(['is', col, v]);
-			return b;
-		};
-		b.then = (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) => {
-			const result = call.kind === 'update'
-				? { error: opts.updateError ? { code: '42501' } : null }
-				: { data: [], error: null };
-			return Promise.resolve(result).then(onF, onR);
-		};
+		b.then = (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) =>
+			Promise.resolve(opts.readError ? { data: null, error: { code: '57014' } } : { data: opts.link ?? null, error: null })
+				.then(onF, onR);
 		return b;
 	};
 
 	const supabase = {
-		from: () => builder(),
+		from: (table: string) => {
+			order.push(table);
+			return builder();
+		},
 		rpc: (name: string, args: Record<string, unknown>) => {
 			rpcCalls.push({ name, args });
+			order.push(name);
+			if (opts.rpcError) return Promise.resolve({ data: null, error: { code: '57014' } });
+			if (name === 'disconnect_integration') return Promise.resolve({ data: opts.ended, error: null });
+			if (name === 'get_integration_tokens') {
+				return Promise.resolve({ data: opts.tokens ? [{ access_token: opts.tokens, refresh_token: 'ref', token_expiry: null }] : [], error: null });
+			}
 			const data = (opts.outcomes ?? []).map((outcome, i) => ({ user_id: `u${i}`, outcome, updated_at: null }));
-			return Promise.resolve(opts.rpcError ? { data: null, error: { code: '57014' } } : { data, error: null });
+			return Promise.resolve({ data, error: null });
 		},
 	} as unknown as DbClient;
 
-	return { supabase, rpcCalls, fromCalls };
+	return { supabase, rpcCalls, fromCalls, order };
 }
 
 Deno.test('isAthleteDeauthorization matches only the athlete authorized=false update', () => {
@@ -83,30 +88,43 @@ Deno.test('isAthleteDeauthorization matches only the athlete authorized=false up
 	);
 });
 
-Deno.test('disconnectStravaLocally drops the vault tokens, then stamps the row with the reason', async () => {
-	const { supabase, rpcCalls, fromCalls } = makeMock();
-	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated'), 'ok');
-	assertEquals(rpcCalls, [
-		{ name: 'delete_user_provider_secrets', args: { p_user_id: 'u1', p_provider: 'strava' } },
-	]);
-	assertEquals(fromCalls.length, 1);
-	const update = fromCalls[0];
-	assertEquals(update.kind, 'update');
-	assertEquals(update.payload?.disconnected_reason, 'user_initiated');
-	assertEquals(update.payload?.sync_cursor, null);
-	assertEquals(typeof update.payload?.disconnected_at, 'string');
-	assertEquals(update.filters, [['eq', 'user_id', 'u1'], ['eq', 'provider', 'strava']]);
+Deno.test('a Disconnect is one call that names the link that was read, and no write beside it', async () => {
+	for (const deauth of ['ok', 'failed', 'skipped'] as const) {
+		const { supabase, rpcCalls, fromCalls } = makeMock({ ended: 'disconnected' });
+		assertEquals(await disconnectStravaLocally(supabase, 'u1', '2026-12-01T10:00:00.123456+00:00', deauth), 'ok');
+		assertEquals(rpcCalls, [{
+			name: 'disconnect_integration',
+			args: { p_user_id: 'u1', p_provider: 'strava', p_seen_updated_at: '2026-12-01T10:00:00.123456+00:00', p_revoke: deauth },
+		}]);
+		assertEquals(fromCalls, []);
+	}
 });
 
-Deno.test('disconnectStravaLocally does not stamp the row when the vault cleanup fails', async () => {
-	const { supabase, fromCalls } = makeMock({ rpcError: true });
-	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated'), 'vault_cleanup_failed');
-	assertEquals(fromCalls.length, 0);
+Deno.test('a Disconnect with no link to end is done', async () => {
+	const { supabase } = makeMock({ ended: 'none' });
+	assertEquals(await disconnectStravaLocally(supabase, 'u1', null, 'skipped'), 'ok');
 });
 
-Deno.test('disconnectStravaLocally reports a failed stamp', async () => {
-	const { supabase } = makeMock({ updateError: true });
-	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated'), 'stamp_failed');
+Deno.test('a Disconnect that kept a newer link, or failed, says the link is still here', async () => {
+	assertEquals(await disconnectStravaLocally(makeMock({ ended: 'newer' }).supabase, 'u1', 't1', 'ok'), 'stamp_failed');
+	assertEquals(await disconnectStravaLocally(makeMock({ rpcError: true }).supabase, 'u1', 't1', 'ok'), 'stamp_failed');
+});
+
+Deno.test('the link is read before its tokens, and a failed read ends nothing', async () => {
+	const { supabase, order } = makeMock({ link: { updated_at: 't1' }, tokens: 'acc' });
+	assertEquals(await readStravaLinkSeen(supabase, 'u1'), { updatedAt: 't1', accessToken: 'acc', refreshToken: 'ref', tokenExpiry: null });
+	assertEquals(order, ['integrations', 'get_integration_tokens']);
+	assertEquals((await readStravaLinkSeen(makeMock().supabase, 'u1'))?.updatedAt, null, 'no link');
+	assertEquals(await readStravaLinkSeen(makeMock({ readError: true }).supabase, 'u1'), null);
+});
+
+Deno.test('our own refresh moves the link along, and a connect meanwhile does not', async () => {
+	const seen = { updatedAt: 't1', accessToken: 'old', refreshToken: 'ref', tokenExpiry: null };
+	const after = (tokens: string, readError = false) =>
+		stravaLinkAfterRefresh(makeMock({ link: { updated_at: 't2' }, tokens, readError }).supabase, 'u1', seen, 'fresh');
+	assertEquals((await after('fresh')).updatedAt, 't2');
+	assertEquals(await after('from-another-tab'), { ...seen, accessToken: 'fresh' });
+	assertEquals(await after('fresh', true), { ...seen, accessToken: 'fresh' });
 });
 
 Deno.test('disconnectDeauthorizedAthlete leaves the judging and both writes to one call', async () => {

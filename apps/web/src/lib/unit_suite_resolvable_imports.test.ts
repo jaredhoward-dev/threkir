@@ -95,6 +95,9 @@ function resolveFrom(dir: string, specifier: string): string | null {
 /// fails on its own import.
 const REPLACES_VIRTUAL_MODULES: Record<string, string> = {
 	'src/lib/core/capped_reads.test.ts': 'runs the shipped reads in data.ts against a capped PostgREST',
+	'src/lib/integrations/garmin_bundle_maps.test.ts': 'runs the shipped importGarminBundle against an account whose Storage refuses maps',
+	'src/lib/sentry/client_sdk.test.ts': 'runs the shipped hooks.client.ts and Sentry init over a fake SDK',
+	'src/lib/integrations/garmin_bundle_xml_members.test.ts': 'runs the shipped importGarminBundle over real zips',
 };
 
 /// Every module the unit suite loads, each with the first test that reaches it.

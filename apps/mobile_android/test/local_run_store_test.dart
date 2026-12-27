@@ -1654,7 +1654,7 @@ void main() {
           'claim back first', () {
         final source = File('lib/local_run_store.dart').readAsStringSync();
         final writes = RegExp(
-          r"write(?:Json|String)Atomic\(\s*(?:file\b|File\('\$\{_dir\.path\}/\$)",
+          r"write(?:Json|String)Atomic\(\s*(?:file\b|_files\.of\(|File\('\$\{_dir\.path\}/\$)",
         ).allMatches(source).toList();
         expect(writes, hasLength(7));
         for (final w in writes) {

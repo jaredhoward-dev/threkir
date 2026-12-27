@@ -59,6 +59,7 @@
 	import { goto } from '$app/navigation';
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { sessionAmount, sessionBlockMeta } from '#lib/social/session_step_label.ts';
 	import { outlineSession } from '#lib/social/session_outline.ts';
 	import { sessionRepeatLine } from '#lib/social/session_plan_items.ts';
@@ -315,7 +316,7 @@
 	/// way under the record's workout id.
 	async function savePartial() {
 		const offer = resumeOffer;
-		if (!offer) return;
+		if (!offer || savingFinish) return;
 		const finishing = offer.resolved.mode === 'finish';
 		resumeOffer = null;
 		checkin = offer.record.checkin;
@@ -510,14 +511,13 @@
 	}
 
 	function retrySessionSave() {
-		if (failedFinish) {
-			void saveSession(
-				failedFinish.results,
-				failedFinish.verdict,
-				failedFinish.durationS,
-				failedFinish.startedAtMs
-			);
-		}
+		if (!failedFinish || savingFinish) return;
+		return saveSession(
+			failedFinish.results,
+			failedFinish.verdict,
+			failedFinish.durationS,
+			failedFinish.startedAtMs
+		);
 	}
 
 	async function toggleVisibility() {
@@ -588,7 +588,7 @@
 				<strong>{t('session.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{t('session.run.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="session-load-error"] button', '#main-content h1'])}>{t('session.run.retry')}</button>
 		</div>
 	{:else if !plan}
 		<p data-testid="session-not-found">{t('session.notFound')}</p>
@@ -598,8 +598,8 @@
 				<span>{t('session.run.saveFailed')}</span>
 				<button
 					class="btn btn-sm"
-					onclick={retrySessionSave}
-					disabled={savingFinish}
+					onclick={handsFocus(retrySessionSave)}
+					aria-disabled={savingFinish}
 					data-testid="session-retry-save"
 				>
 					{savingFinish ? t('shell.loading') : t('session.run.retry')}
@@ -630,8 +630,8 @@
 					<button
 						type="button"
 						class="btn {resumeOffer.resolved.mode === 'resume' ? 'btn-secondary' : 'btn-primary'}"
-						onclick={savePartial}
-						disabled={savingFinish}
+						onclick={handsFocus(savePartial, ['[data-testid="session-retry-save"]', '#main-content h1'])}
+						aria-disabled={savingFinish}
 						data-testid={resumeOffer.resolved.mode === 'finish'
 							? 'session-resume-finish-saving'
 							: 'session-resume-save-partial'}
@@ -767,8 +767,8 @@
 
 		{#if isOwner && !plan.club_id && adminClubs.length > 0}
 			<section class="publish-row">
-				<span class="publish-label">{t('session.publishLabel')}</span>
-				<select bind:value={publishingTo} aria-label={t('session.publishLabel')}>
+				<label class="publish-label" for="session-publish-club">{t('session.publishLabel')}</label>
+				<select id="session-publish-club" bind:value={publishingTo}>
 					<option value="">{t('session.publishPick')}</option>
 					{#each adminClubs as c (c.id)}
 						<option value={c.id}>{c.name}</option>

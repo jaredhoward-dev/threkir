@@ -39,6 +39,7 @@ const WORKOUT: GymWorkoutRow = {
   set_count: 2,
   volume_kg: 600,
   from_routine_id: ROUTINE_ID,
+  logged_by_connected_app: true,
   sets: [
     { exercise: 'Back squat', set_type: 'working', reps: 5, weight_kg: 60, rpe: 7, duration_s: null },
     { exercise: 'Back squat', set_type: 'working', reps: 5, weight_kg: 60, rpe: 8, duration_s: null },
@@ -52,7 +53,7 @@ const ROUTINE: GymRoutineRow = {
   notes: null,
   notes_withheld: false,
   exercise_count: 1,
-  made_by_claude: true,
+  made_by_connected_app: true,
   is_public_template: false,
   updated_at: '2031-03-01T10:00:00Z',
   exercises: [{ name: 'Back squat', modality: 'weight_reps', sets: [{ reps_min: 5, reps_max: 5, weight_kg: 60 }] }],

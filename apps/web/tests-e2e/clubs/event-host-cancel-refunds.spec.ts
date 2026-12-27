@@ -21,7 +21,9 @@ import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
  *   (c) a cancelled occurrence that still owes money says so on a fresh load,
  *       naming what is owed, in flight and sent back, and offers Refund now,
  *       which fails closed to an error toast rather than a false success;
- *   (d) a cancelled occurrence whose orders are all settled shows no panel.
+ *   (d) one whose orders are all refunded says so and offers nothing to press;
+ *   (e) a date still on that owes a refund shows it with no Refund now, which
+ *       would call the date off, and the buyer reads why (decisions § 3422).
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -66,7 +68,8 @@ async function insertOrder(
 	instanceStart: string,
 	buyerId: string,
 	status: 'paid' | 'refund_failed' | 'refunded',
-	refundInitiated: boolean
+	refundInitiated: boolean,
+	unseated: 'full' | null = null
 ): Promise<void> {
 	const now = new Date().toISOString();
 	const { error } = await getAdminClient()
@@ -83,7 +86,9 @@ async function insertOrder(
 			status,
 			paid_at: now,
 			refunded_at: status === 'paid' ? null : now,
-			refund_initiated_at: refundInitiated ? now : null
+			refund_initiated_at: refundInitiated ? now : null,
+			refund_owed_at: unseated ? now : null,
+			unseated_reason: unseated
 		});
 	if (error) throw new Error(`order insert failed: ${error.message}`);
 }
@@ -209,7 +214,7 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel).toContainText("1 registrant hasn't been refunded yet.");
 	});
 
-	test('a cancelled occurrence with every order settled shows no refund panel', async ({ page }) => {
+	test('a cancelled occurrence with every order refunded says the refunds are done and offers nothing to press', async ({ page }) => {
 		const title = `e2e-hostcancel-settled ${Date.now()}`;
 		const startsAt = weeksOut(1);
 		const id = await pricedClass(title, startsAt);
@@ -220,6 +225,35 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 		// Positive control first: the page knows about the cancelled occurrence.
 		await expect(page.getByTestId('cancelled-occurrences')).toBeVisible();
-		await expect(page.getByTestId('occurrence-refunds')).toHaveCount(0);
+		const panel = page.getByTestId('occurrence-refunds');
+		await expect(panel).toContainText('1 refund is done.');
+		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
+	});
+
+	test('a date still on shows the refund it owes, with no button that would call the date off', async ({ page }) => {
+		const title = `e2e-livedate-owed ${Date.now()}`;
+		const startsAt = weeksOut(1);
+		const id = await pricedClass(title, startsAt);
+		await insertOrder(id, startsAt, USER_B.id, 'paid', false, 'full');
+		// Positive control: a seat that is simply paid for is not a refund.
+		await insertOrder(id, startsAt, USER_C_PRO.id, 'paid', false);
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		const panel = page.getByTestId('occurrence-refunds');
+		await expect(panel).toContainText("1 registrant hasn't been refunded yet.");
+		await expect(panel).toContainText('We try again every hour.');
+		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
+	});
+
+	test('a buyer whose payment came back is told why and how much', async ({ page }) => {
+		const title = `e2e-returned ${Date.now()}`;
+		const startsAt = weeksOut(1);
+		const id = await pricedClass(title, startsAt);
+		await insertOrder(id, startsAt, USER_A.id, 'refunded', true, 'full');
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		await expect(page.getByTestId('returned-payment')).toContainText(
+			/was full when you paid, so your (US)?\$22\.00 goes back to you/
+		);
 	});
 });

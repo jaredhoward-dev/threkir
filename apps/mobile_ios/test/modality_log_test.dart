@@ -91,6 +91,7 @@ void main() {
             template: {
               'id': 'meal-1',
               'name': 'Usual breakfast',
+              'meal_slot': 'breakfast',
               'item_count': 2,
               'last_modified_at': '2026-12-01T08:00:00Z',
             },
@@ -264,6 +265,7 @@ void main() {
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
     expect(store.rows.map((r) => r['item_name']).toSet(), {'Oats', 'Coffee'});
+    expect(store.rows.map((r) => r['meal_slot']).toSet(), {'breakfast'});
     await pumpUntil(tester, () => store.rowsAtSync.isNotEmpty,
         describe: 'the foods to sync');
   });

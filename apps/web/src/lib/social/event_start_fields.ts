@@ -14,6 +14,11 @@ export interface StartFields {
 	time: string;
 }
 
+/** The earliest date the start input takes. The server's floor
+ * (`events_starts_at_floor`, decisions § 3367) is a day earlier in UTC, so
+ * midnight on this date is accepted in every zone. */
+export const EARLIEST_START_DATE = '2000-01-01';
+
 /** The zone the editor reads and writes the start in: the event's own when it
  * has a usable one, otherwise null (the editor's local clock). */
 export function editorZone(timezone: string | null | undefined): string | null {

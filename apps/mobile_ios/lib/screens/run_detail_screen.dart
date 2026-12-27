@@ -48,6 +48,7 @@ import '../local_run_store.dart';
 import '../manual_duration_input.dart';
 import '../metrics.dart';
 import '../missing_object.dart';
+import '../restored_items.dart';
 import '../run_deletion.dart';
 import '../deleted_items.dart';
 import '../widgets/metric_label.dart';
@@ -65,6 +66,7 @@ import '../streaks.dart' show computeRunStreaks;
 import '../sync_service.dart' show pushPendingRunEdit;
 import '../typed_decimal.dart';
 import 'guided_runs_screen.dart';
+import 'recently_deleted_screen.dart';
 import 'settings_preferences_screen.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/delete_runs_dialog.dart';
@@ -162,6 +164,9 @@ class RunDetailScreen extends StatefulWidget {
   /// the personal_record notification's link (web's `?share=pr`).
   final bool openPrCard;
 
+  /// Overridden in tests.
+  final DeletedItemsApi? deletedItemsApi;
+
   const RunDetailScreen({
     super.key,
     required this.run,
@@ -171,6 +176,7 @@ class RunDetailScreen extends StatefulWidget {
     required this.apiClient,
     this.settingsSync,
     this.openPrCard = false,
+    this.deletedItemsApi,
   });
 
   @override
@@ -706,6 +712,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         key: const ValueKey('recalculate-distance-dialog'),
+        scrollable: true,
         title: Text(l10n.runDetailRecalculateDistanceDialogTitle),
         content: Text(l10n.runDetailRecalculateDistanceDialogMessage),
         actions: [
@@ -1029,81 +1036,80 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.runDetailEditTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FieldColumn(children: [
-                TextField(
-                  controller: titleCtl,
-                  decoration: InputDecoration(labelText: l10n.runDetailFieldTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FieldColumn(children: [
+              TextField(
+                controller: titleCtl,
+                decoration: InputDecoration(labelText: l10n.runDetailFieldTitle),
+              ),
+              TextField(
+                controller: notesCtl,
+                decoration: InputDecoration(labelText: l10n.runDetailFieldNotes),
+                maxLines: 4,
+              ),
+            ]),
+            if (canEditStats) ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: distanceCtl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: typedDecimalInputFormatters,
+                decoration: InputDecoration(
+                  labelText: l10n.runDetailFieldDistance,
+                  suffixText: UnitFormat.distanceLabel(unit),
                 ),
-                TextField(
-                  controller: notesCtl,
-                  decoration: InputDecoration(labelText: l10n.runDetailFieldNotes),
-                  maxLines: 4,
-                ),
-              ]),
-              if (canEditStats) ...[
-                const SizedBox(height: 16),
-                TextField(
-                  controller: distanceCtl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: typedDecimalInputFormatters,
-                  decoration: InputDecoration(
-                    labelText: l10n.runDetailFieldDistance,
-                    suffixText: UnitFormat.distanceLabel(unit),
+              ),
+              const SizedBox(height: 12),
+              Text(l10n.runDetailFieldDuration),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: _durationSubField(
+                      hoursCtl,
+                      'h',
+                      l10n.durationFieldHours,
+                      hours: true,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(l10n.runDetailFieldDuration),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _durationSubField(
-                        hoursCtl,
-                        'h',
-                        l10n.durationFieldHours,
-                        hours: true,
-                      ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _durationSubField(
+                      minutesCtl,
+                      'm',
+                      l10n.durationFieldMinutes,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _durationSubField(
-                        minutesCtl,
-                        'm',
-                        l10n.durationFieldMinutes,
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _durationSubField(
+                      secondsCtl,
+                      's',
+                      l10n.durationFieldSeconds,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _durationSubField(
-                        secondsCtl,
-                        's',
-                        l10n.durationFieldSeconds,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 8),
-              // Marking a run as DNF (Did Not Finish) excludes it from
-              // personal-record scoring server-side (the PR trigger drops it
-              // on the next refresh). Mirrors the web run-detail edit toggle.
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: dnf,
-                onChanged: (v) => setDialogState(() => dnf = v ?? false),
-                title: Text(l10n.runDetailMarkDnf),
-                subtitle: Text(l10n.runDetailMarkDnfSubtitle),
+                  ),
+                ],
               ),
             ],
-          ),
+            const SizedBox(height: 8),
+            // Marking a run as DNF (Did Not Finish) excludes it from
+            // personal-record scoring server-side (the PR trigger drops it
+            // on the next refresh). Mirrors the web run-detail edit toggle.
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: dnf,
+              onChanged: (v) => setDialogState(() => dnf = v ?? false),
+              title: Text(l10n.runDetailMarkDnf),
+              subtitle: Text(l10n.runDetailMarkDnfSubtitle),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -1222,12 +1228,24 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     if (mounted) setState(() {});
   }
 
+  Future<void> _openRecentlyDeleted() => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          settings: ScreenName.recentlyDeleted.settings,
+          builder: (_) => RecentlyDeletedScreen(
+            api: widget.deletedItemsApi ?? SupabaseDeletedItemsApi(),
+            apiClient: widget.apiClient,
+            restored: RestoredItems(
+                api: widget.apiClient, runStore: widget.runStore),
+          ),
+        ),
+      );
+
   /// [LocalRunStore.update] writes nothing for a run it no longer holds, which
   /// happens when this page stayed open while the run was deleted elsewhere. The
   /// runner is told the edit was not saved rather than shown it as if it was.
   Future<void> _saveEdit(Run updated) async {
-    await widget.runStore.update(updated);
-    if (!widget.runStore.hasRun(updated.id)) {
+    if (!await widget.runStore.update(updated)) {
       throw StateError('the run is no longer on this phone');
     }
   }
@@ -1687,6 +1705,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             onDropTrack: _confirmDropTrack,
             onKeep: _keepDeletedElsewhere,
             onRetry: _retryAlreadyInAccount,
+            onOpenDeleted: _openRecentlyDeleted,
             onDelete: () => _confirmDelete(context),
             onEdit: run.track.isEmpty ? _editDetails : null,
           ),
@@ -3234,6 +3253,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.runDetailSaveAsRouteTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3629,6 +3649,17 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       final api = widget.apiClient;
       if (api?.userId != null) {
         try {
+          if (run.source == RunSource.strava &&
+              (await api!
+                      .goneOnStravaRunIds([run.id])
+                      .timeout(kBackendLoadTimeout))
+                  .isNotEmpty) {
+            if (mounted) {
+              showTopBanner(context, l10n.runDetailDeletedOnStrava,
+                  duration: const Duration(seconds: 6));
+            }
+            return;
+          }
           await api!.restoreTrashedRun(run.id).timeout(kBackendLoadTimeout);
         } catch (e) {
           debugPrint('restore of ${run.id} before keeping it failed: $e');
@@ -3753,6 +3784,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         key: const ValueKey('make-private-confirm-dialog'),
+        scrollable: true,
         title: Text(l10n.runDetailMakePrivateTitle),
         content: Text(l10n.runDetailMakePrivateBody),
         actions: [
@@ -3801,6 +3833,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         key: const ValueKey('share-confirm-dialog'),
+        scrollable: true,
         title: Text(l10n.runDetailMakePublicTitle),
         content: Text(body),
         actions: [
@@ -4321,6 +4354,9 @@ class _BlockedPushCard extends StatelessWidget {
   /// Compare with the account again, for a run it has from another source.
   final Future<void> Function() onRetry;
 
+  /// Open Recently deleted, where the other copy waits.
+  final Future<void> Function() onOpenDeleted;
+
   /// Null when the run's duration is not editable here (it has a GPS track,
   /// which the duration is derived from).
   final Future<void> Function()? onEdit;
@@ -4334,6 +4370,7 @@ class _BlockedPushCard extends StatelessWidget {
     required this.onKeep,
     required this.onDelete,
     required this.onRetry,
+    required this.onOpenDeleted,
     required this.onEdit,
   });
 
@@ -4348,6 +4385,7 @@ class _BlockedPushCard extends StatelessWidget {
         l10n.runDetailBlockedDurationTooLong(kMaxRunDurationS ~/ 3600),
       RunPushBlockReason.deletedElsewhere => l10n.runDetailDeletedElsewhereBody,
       RunPushBlockReason.alreadyInAccount => l10n.runDetailAlreadyInAccountBody,
+      RunPushBlockReason.otherCopyInTrash => l10n.runDetailOtherCopyDeletedBody,
     };
     final title = switch (reason) {
       RunPushBlockReason.trackTooLarge ||
@@ -4357,7 +4395,10 @@ class _BlockedPushCard extends StatelessWidget {
         l10n.runDetailDeletedElsewhereTitle,
       RunPushBlockReason.alreadyInAccount =>
         l10n.runDetailAlreadyInAccountTitle,
+      RunPushBlockReason.otherCopyInTrash =>
+        l10n.runDetailOtherCopyDeletedTitle,
     };
+    final otherCopyInTrash = reason == RunPushBlockReason.otherCopyInTrash;
     final deletedElsewhere = reason == RunPushBlockReason.deletedElsewhere;
     final edit = onEdit;
     return ListCard(
@@ -4402,7 +4443,13 @@ class _BlockedPushCard extends StatelessWidget {
                   child: Text(l10n.runDetailDelete),
                 ),
               ],
-              if (reason == RunPushBlockReason.alreadyInAccount) ...[
+              if (otherCopyInTrash)
+                FilledButton(
+                  onPressed: busy ? null : () => onOpenDeleted(),
+                  child: Text(l10n.runDetailOtherCopyDeletedOpen),
+                ),
+              if (otherCopyInTrash ||
+                  reason == RunPushBlockReason.alreadyInAccount) ...[
                 OutlinedButton(
                   onPressed: busy ? null : () => onDelete(),
                   child: Text(l10n.runDetailDelete),

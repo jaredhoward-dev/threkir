@@ -10,6 +10,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import {
 		CONNECTOR_AGE_COPY,
 		CONSENT_FAILURE_COPY,
@@ -57,8 +58,8 @@
 	// failed age check reuses it.
 	let loaded: ConsentRequest | null = null;
 	// Null while levels are not switched on for this runner. For an app approved
-	// before, the level every connected app is at, null when they differ: Auth
-	// does not say which one is asking.
+	// before, the level every connected app is at, null when they differ: the
+	// page learns the asking app's name, which others may share, not its id.
 	let level = $state<ConnectorLevel | null>(null);
 
 	function leave(url: string) {
@@ -78,7 +79,11 @@
 		}
 		view = { kind: 'loading' };
 		try {
-			loaded ??= await loadConsentRequest(supabase, authorizationId);
+			loaded ??= await loadConsentRequest(supabase, authorizationId, () =>
+				supabase
+					.rpc('connector_request_app_name', { p_authorization_id: authorizationId }, { get: true })
+					.abortSignal(AbortSignal.timeout(5_000)),
+			);
 			const request = loaded;
 			const age = await connectorAge(() =>
 				supabase.rpc('connector_age_state', undefined, { get: true }),
@@ -199,7 +204,7 @@
 				{m(CONSENT_FAILURE_COPY[view.failure])}
 			</p>
 			{#if retryable(view.failure)}
-				<button type="button" class="btn btn-outline" onclick={load}>{m('oauthConsent.retry')}</button>
+				<button type="button" class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="oauth-consent-retry"]', '[data-testid="oauth-consent"] h1'])} data-testid="oauth-consent-retry">{m('oauthConsent.retry')}</button>
 			{/if}
 		{:else if view.kind === 'ageBlocked'}
 			<PageHeader title={m('oauthConsent.errorTitle')} />

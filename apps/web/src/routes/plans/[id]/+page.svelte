@@ -143,6 +143,7 @@
 	import { fmtCompactDistance, fmtKm, fmtPace } from '#lib/format/units.svelte.ts';
 	import { fmtOverrun } from '#lib/format/overrun.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -631,10 +632,10 @@
 			);
 			showToast(m('planDetail.replanApplied', { n: changes.length }));
 			taperPreview = null;
-			await load();
+			await load({ inPlace: true });
 		} catch (e) {
 			showToast(m('planDetail.bulkFailed', { error: errorCopy(e, m, 'planDetail.bulkFailed') }), 'error');
-			await load();
+			await load({ inPlace: true });
 		} finally {
 			bulkBusy = false;
 		}
@@ -782,18 +783,18 @@
 		adjustButton?.focus();
 	}
 
-	function runBulkConfirm(): void {
+	function runBulkConfirm(): Promise<void> | undefined {
 		const c = bulkConfirm;
 		bulkConfirm = null;
 		if (!c) return;
-		if (c.kind === 'shift') void shiftPlan(c.following.length > 0);
-		else if (c.kind === 'recovery') void markWeekRecovery(c.week);
-		else if (c.kind === 'duplicate') void duplicateWeek(c.week);
-		else if (c.kind === 'cycle') void applyCycleAdjustment();
-		else if (c.kind === 'pause') void doPausePlan();
-		else if (c.kind === 'raceDate') void applyRaceDate(c.change);
-		else if (c.kind === 'repeat') void applyRepeatWeek(c.week, c.change);
-		else void doResumePlan();
+		if (c.kind === 'shift') return shiftPlan(c.following.length > 0);
+		if (c.kind === 'recovery') return markWeekRecovery(c.week);
+		if (c.kind === 'duplicate') return duplicateWeek(c.week);
+		if (c.kind === 'cycle') return applyCycleAdjustment();
+		if (c.kind === 'pause') return doPausePlan();
+		if (c.kind === 'raceDate') return applyRaceDate(c.change);
+		if (c.kind === 'repeat') return applyRepeatWeek(c.week, c.change);
+		return doResumePlan();
 	}
 
 	/// Move every workout + the plan's start/end by ±N days (race moved,
@@ -1118,7 +1119,7 @@
 			replanPreview = null;
 			makeUpAnswers = null;
 			adaptiveInfo = null;
-			await load();
+			await load({ inPlace: true });
 		} catch (e) {
 			showToast(
 				answers
@@ -1126,7 +1127,7 @@
 					: m('planDetail.bulkFailed', { error: errorCopy(e, m, 'planDetail.bulkFailed') }),
 				'error'
 			);
-			await load();
+			await load({ inPlace: true });
 		} finally {
 			bulkBusy = false;
 		}
@@ -1190,8 +1191,10 @@
 		if (loadedId !== null && id !== loadedId) void load();
 	});
 
-	async function load() {
-		loading = true;
+	/// `inPlace` keeps the page up while it reads, so a card that asked for the
+	/// reload keeps the focus its answer put there (decisions § 3413).
+	async function load({ inPlace = false } = {}) {
+		loading = !inPlace;
 		loadError = null;
 		loadedId = id;
 		try {
@@ -1801,7 +1804,7 @@
 				<strong>{m('plansPage.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('plansPage.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(() => load(), ['.page > .error-banner button', '#main-content h1'])}>{m('plansPage.retry')}</button>
 		</div>
 	</div>
 {:else if !plan}
@@ -2026,10 +2029,10 @@
 			</div>
 		</header>
 
-		<PlanAppChanges planId={plan.id} onchanged={load} />
+		<PlanAppChanges planId={plan.id} onchanged={() => load({ inPlace: true })} />
 
 		{#if plan.assigned_by_coach_id}
-			<PlanChangeRequests scope={{ planId: plan.id }} onchanged={load} />
+			<PlanChangeRequests scope={{ planId: plan.id }} onchanged={() => load({ inPlace: true })} />
 		{/if}
 
 		{#if walkRunGraduation}
@@ -2087,7 +2090,7 @@
 					<button type="button" class="btn btn-secondary btn-sm" onclick={dismissReplan} disabled={bulkBusy}>
 						{m('planDetail.replanCancel')}
 					</button>
-					<button type="button" class="btn btn-primary btn-sm" onclick={applyReplan} disabled={bulkBusy}>
+					<button type="button" class="btn btn-primary btn-sm" onclick={handsFocus(applyReplan, () => adjustButton)} aria-disabled={bulkBusy}>
 						{m('planDetail.replanApply')}
 					</button>
 				</div>
@@ -2116,7 +2119,7 @@
 					<button type="button" class="btn btn-secondary btn-sm" onclick={dismissRaceTaper} disabled={bulkBusy}>
 						{m('planDetail.replanCancel')}
 					</button>
-					<button type="button" class="btn btn-primary btn-sm" onclick={applyRaceTaper} disabled={bulkBusy}>
+					<button type="button" class="btn btn-primary btn-sm" onclick={handsFocus(applyRaceTaper, () => adjustButton)} aria-disabled={bulkBusy}>
 						{m('planDetail.replanApply')}
 					</button>
 				</div>
@@ -2623,8 +2626,8 @@
 			>
 				{#if adminClubs.length > 0}
 					<div class="publish-row">
-						<span class="publish-label">{m('planDetail.publishLabel')}</span>
-						<select bind:value={publishingTo} aria-label={m('planDetail.clubToPublishAria')}>
+						<label class="publish-label" for="plan-publish-club">{m('planDetail.publishLabel')}</label>
+						<select id="plan-publish-club" bind:value={publishingTo}>
 							<option value="">{m('planDetail.pickAClub')}</option>
 							{#each adminClubs as c (c.id)}
 								<option value={c.id}>{c.name}</option>
@@ -2705,12 +2708,13 @@
 		<p class="adjust-intro">{m('planDetail.adjustPlanIntro')}</p>
 		<ul class="adjust-options">
 			<li class="adjust-option">
+				<label class="adjust-field-label" for="adjust-shift-days">{m('planDetail.shiftDaysAria')}</label>
 				<div class="shift-control">
 					<input
+						id="adjust-shift-days"
 						type="number"
 						bind:value={shiftDays}
 						step="1"
-						aria-label={m('planDetail.shiftDaysAria')}
 						disabled={bulkBusy}
 					/>
 					<span class="shift-unit">{m('planDetail.days')}</span>
@@ -2729,15 +2733,16 @@
 			</li>
 			{#if raceDateOffer}
 				<li class="adjust-option">
+					<label class="adjust-field-label" for="adjust-race-date">{m('planDetail.raceDateAria')}</label>
 					<div class="shift-control">
 						<input
+							id="adjust-race-date"
 							type="date"
 							class="race-date-input"
 							bind:value={raceDateInput}
 							min={shiftIsoDate(today, 1)}
-							aria-label={m('planDetail.raceDateAria')}
 							data-testid="race-date-input"
-							disabled={bulkBusy}
+							readonly={bulkBusy}
 						/>
 						<button
 							type="button"
@@ -2921,7 +2926,7 @@
 					value={restartStart}
 					min={today}
 					onchange={onRestartStartChange}
-					disabled={restartBusy}
+					readonly={restartBusy}
 				/>
 			</label>
 			{#if restartValid && restartEnd}
@@ -2951,7 +2956,8 @@
 					class="btn btn-danger"
 					data-testid="restart-confirm"
 					onclick={doRestartPlan}
-					disabled={restartBusy || !restartValid}
+					disabled={!restartValid}
+					aria-disabled={restartBusy}
 				>
 					{m('planDetail.restartPlan')}
 				</button>
@@ -3522,6 +3528,10 @@
 		line-height: 1.45;
 		color: var(--color-text-secondary);
 	}
+	.adjust-field-label {
+		font-size: 0.85rem;
+		color: var(--color-text-secondary);
+	}
 	.shift-control {
 		display: inline-flex;
 		align-items: center;
@@ -3620,6 +3630,7 @@
 	}
 	.replan-actions {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 0.5rem;
 	}

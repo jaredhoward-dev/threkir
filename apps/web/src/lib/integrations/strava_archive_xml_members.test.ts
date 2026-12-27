@@ -6,12 +6,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 import JSZip from 'jszip';
 
+import { AppError } from '../core/app_error';
 import { parseActivityFile, parseRouteFile } from './import';
-import { importStravaZip, type StravaArchiveStore, type StravaRunInput } from './strava-zip';
+import { importStravaZip, type ExistingRun, type StravaArchiveStore, type StravaRunInput } from './strava-zip';
+import { RUN_ID_NAMESPACE } from './exported_run_id';
 import { installDomParser } from './xml_test_dom';
 
 installDomParser();
@@ -60,14 +63,20 @@ async function zipOf(files: Record<string, string | Uint8Array>): Promise<Blob> 
 class Account implements StravaArchiveStore {
 	saved: StravaRunInput[] = [];
 	signedIn = () => true;
-	existingRuns = async () => [];
+	here: ExistingRun[] = [];
+	attached: string[] = [];
+	existingRuns = async () => this.here;
 	shoes = async () => [];
 	saveRun = async (input: StravaRunInput) => {
 		this.saved.push(input);
 		return { id: `run-${this.saved.length}`, trackUploaded: input.track !== undefined, heartRateDropped: false };
 	};
-	attachTrack = async () => {};
-	addPhoto = async () => {};
+	attachTrack = async (runId: string) => {
+		this.attached.push(runId);
+		return true;
+	};
+	addPhoto = async () => 'added' as const;
+	exportedRunHere: StravaArchiveStore['exportedRunHere'] = async () => null;
 	setPendingPhotos = async () => {};
 	setShoe = async () => {};
 	run = (id: string) => this.saved.find((r) => r.external_id === `strava:${id}`)!;
@@ -334,4 +343,245 @@ test('a GPX or TCX read as an activity file is the same recording a route import
 	const [fromTcx] = await parseRouteFile(new File([tcx()], 'run.tcx'));
 	assert.equal(fromTcx.name, 'Imported Route', "the watch's name is not the run's");
 	assert.deepEqual(fromTcx.distance_stream, DEVICE_M);
+});
+
+/// What Chromium's parser returns for a file cut off part-way: every element
+/// it had read, and a `<parsererror>` ahead of them. jsdom, like Firefox,
+/// returns the error alone.
+async function withChromiumParser(run: () => Promise<void>): Promise<void> {
+	const real = globalThis.DOMParser;
+	globalThis.DOMParser = class extends real {
+		parseFromString(text: string, type: DOMParserSupportedType): Document {
+			const doc = super.parseFromString(text, type);
+			if (!doc.querySelector('parsererror')) return doc;
+			const whole = super.parseFromString(text.includes('<gpx') ? GPX : tcx().trimStart(), type);
+			whole.documentElement.prepend(whole.createElement('parsererror'));
+			return whole;
+		}
+	};
+	try {
+		await run();
+	} finally {
+		globalThis.DOMParser = real;
+	}
+}
+
+test('a GPX or TCX cut off part-way is refused in words, whichever browser reads it', async () => {
+	const cutOff = async () => {
+		for (const [name, body] of [
+			['run.gpx', GPX.slice(0, GPX.lastIndexOf('<trkpt') + 20)],
+			['run.tcx', tcx().slice(0, tcx().lastIndexOf('<Trackpoint') + 20)],
+		] as const) {
+			for (const read of [parseRouteFile, parseActivityFile]) {
+				await assert.rejects(read(new File([body], name)), (err: unknown) => {
+					assert.ok(err instanceof AppError, `${name} ${read.name}: ${err}`);
+					assert.equal(err.key, 'importRoute.fileDamaged');
+					assert.equal(err.message, `Malformed ${name.slice(4).toUpperCase()} file`);
+					return true;
+				});
+			}
+		}
+	};
+	await cutOff();
+	await withChromiumParser(cutOff);
+});
+
+interface FaultyXml {
+	label: string;
+	format: 'gpx' | 'tcx' | 'kml';
+	xml: string;
+	/// The one route's name, or null for a file that must be refused.
+	name: string | null;
+}
+
+/// Shared with the phone's parser: packages/gpx_parser/test/faulty_xml_test.dart.
+const FAULTY: FaultyXml[] = JSON.parse(
+	readFileSync(
+		new URL('../../../../../packages/gpx_parser/test/fixtures/faulty_xml.json', import.meta.url),
+		'utf8',
+	),
+);
+
+for (const c of FAULTY) {
+	test(`faulty XML reads as it does on the phone (${c.label})`, async () => {
+		const files = [new File([c.xml], `run.${c.format}`)];
+		if (c.format === 'kml') files.push(new File([await zipOf({ 'doc.kml': c.xml })], 'run.kmz'));
+		for (const file of files) {
+			if (c.name === null) {
+				await assert.rejects(parseRouteFile(file), (err: unknown) => {
+					assert.ok(err instanceof AppError, `${file.name}: ${err}`);
+					assert.equal(err.key, 'importRoute.fileDamaged');
+					return true;
+				});
+				continue;
+			}
+			const [route, ...rest] = await parseRouteFile(file);
+			assert.equal(rest.length, 0);
+			assert.equal(route.name, c.name);
+			assert.deepEqual(route.waypoints.map((p) => p.lat), [51.5, 51.501, 51.502]);
+			assert.deepEqual(
+				route.waypoints.map((p) => p.bpm),
+				c.format === 'kml' ? [undefined, undefined, undefined] : [140, 141, 142],
+			);
+		}
+	});
+}
+
+test('a KML Chromium read only the start of is refused, not imported as a short route', async () => {
+	const whole = FAULTY.find((c) => c.format === 'kml' && c.name === 'Loop')!.xml.replace(/\0/g, '');
+	const placemark = whole.slice(whole.indexOf('<Placemark>'), whole.indexOf('</Document>'));
+	const two = whole.replace('</Document>', `${placemark}</Document>`);
+	const real = globalThis.DOMParser;
+	globalThis.DOMParser = class extends real {
+		parseFromString(text: string, type: DOMParserSupportedType): Document {
+			const doc = super.parseFromString(text, type);
+			if (!doc.querySelector('parsererror')) return doc;
+			const start = super.parseFromString(whole, type);
+			start.documentElement.prepend(start.createElement('parsererror'));
+			return start;
+		}
+	};
+	try {
+		for (const cut of [
+			two.slice(0, two.lastIndexOf('51.502')),
+			two.replace('</Document></kml>', ''),
+			two.replace(/<name>Loop(?=<\/name>(?![\s\S]*<name>))/, '<name>a < b'),
+		]) {
+			assert.notEqual(cut, two);
+			for (const file of [
+				new File([cut], 'route.kml'),
+				new File([await zipOf({ 'doc.kml': cut })], 'route.kmz'),
+			]) {
+				await assert.rejects(
+					parseRouteFile(file),
+					(err: unknown) => err instanceof AppError && err.key === 'importRoute.fileDamaged',
+					file.name,
+				);
+			}
+		}
+		assert.equal((await parseRouteFile(new File([two], 'route.kml'))).length, 2);
+	} finally {
+		globalThis.DOMParser = real;
+	}
+});
+
+test('a file the parser reads is given to it once, as written', async () => {
+	const real = globalThis.DOMParser;
+	const given: string[] = [];
+	globalThis.DOMParser = class extends real {
+		parseFromString(text: string, type: DOMParserSupportedType): Document {
+			given.push(text);
+			return super.parseFromString(text, type);
+		}
+	};
+	try {
+		await parseRouteFile(new File([GPX], 'run.gpx'));
+		await parseRouteFile(new File([tcx().trimStart()], 'run.tcx'));
+	} finally {
+		globalThis.DOMParser = real;
+	}
+	assert.deepEqual(given, [GPX, tcx().trimStart()]);
+});
+
+test('a whole GPX with a fault nothing repairs is still read where the browser reads all of it', async () => {
+	// A name with two colons is a namespace error Chromium reads past.
+	const whole = GPX.replace('<trkseg>', '<trkseg><a:b:c/>');
+	assert.notEqual(whole, GPX);
+	// Two DOCTYPEs: a text `repairXml` hands back as it was, trailing words and all.
+	const untouched = whole.replace('<gpx', '<!DOCTYPE gpx><!DOCTYPE gpx><gpx');
+	const points = GPX.match(/<trkpt/g)?.length;
+	await withChromiumParser(async () => {
+		const [route] = await parseRouteFile(new File([whole], 'run.gpx'));
+		assert.equal(route.waypoints.length, points);
+		const commented = `${whole.replace('<trkpt', '<!-- <trkpt lat="1" lon="1"/> --><trkpt')}\n<!-- exported -->`;
+		assert.equal((await parseRouteFile(new File([commented], 'run.gpx')))[0].waypoints.length, points);
+		const quoted = whole.replace('<trkpt', '<![CDATA[<trkpt </gpx>]]><trkpt');
+		assert.equal((await parseRouteFile(new File([quoted], 'run.gpx')))[0].waypoints.length, points);
+		for (const end of ['<!-- </gpx> -->', '</gpx> left over', '</gpx><!-- a --> left over <!-- b -->']) {
+			await assert.rejects(
+				parseRouteFile(new File([untouched.replace(/<\/gpx>\s*$/, end)], 'run.gpx')),
+				(err: unknown) => err instanceof AppError && err.key === 'importRoute.fileDamaged',
+				end,
+			);
+		}
+		await assert.rejects(
+			parseRouteFile(new File([whole.replace('<trkpt', '<trkpt lat="1" lon="1"/><trkpt')], 'run.gpx')),
+			(err: unknown) => err instanceof AppError && err.key === 'importRoute.fileDamaged',
+			'a point the parser never reached is damage, closing tag or not',
+		);
+	});
+});
+
+test('a file with a DOCTYPE is read past text left over after its root, and expands nothing', async () => {
+	const doctype = '<!DOCTYPE gpx SYSTEM "http://example.invalid/gpx.dtd" [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;"><!ENTITY x SYSTEM "file:///etc/passwd">]>';
+	const kml = `<?xml version="1.0"?><!DOCTYPE kml><kml><Placemark><name>K</name><LineString><coordinates>1,2 3,4</coordinates></LineString></Placemark></kml>\nleft & over`;
+	const gpx = GPX.replace('<gpx', `${doctype}\n<gpx`).replace(/<trk>\s*<name>[^<]*/, '<trk><name>&b; &x;') + '\nleft over\0';
+	const run = tcx().trimStart().replace('<TrainingCenterDatabase', '<!DOCTYPE t>\n<TrainingCenterDatabase') + 'left over';
+	const [route] = await parseRouteFile(new File([gpx], 'run.gpx'));
+	assert.equal(route.name, '&b; &x;');
+	assert.equal(route.waypoints.length, GPX.match(/<trkpt/g)?.length);
+	assert.equal((await parseRouteFile(new File([run], 'run.tcx')))[0].waypoints.length, tcx().match(/<Position>/g)?.length);
+	assert.equal((await parseRouteFile(new File([kml], 'route.kml')))[0].name, 'K');
+	await assert.rejects(
+		parseRouteFile(new File([gpx.slice(0, gpx.lastIndexOf('<trkpt') + 20)], 'run.gpx')),
+		(err: unknown) => err instanceof AppError && err.key === 'importRoute.fileDamaged',
+		'cut off part-way is still damage',
+	);
+});
+
+test('a run already here whose file the archive cannot give is not told to choose it again', async () => {
+	const account = new Account();
+	const existing = (id: string): ExistingRun => ({
+		id: `run-${id}`,
+		source: 'strava',
+		started_at: '2019-03-10T01:15:00+00:00',
+		distance_m: 5000,
+		duration_s: 1800,
+		stravaId: id,
+		hasTrack: false,
+		pendingPhotos: [],
+	});
+	account.here = ['1', '2', '3'].map(existing);
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', file: 'activities/1.gpx' },
+				{ id: '2', file: 'activities/gone.gpx' },
+				{ id: '3', file: 'activities/3.gpx' },
+			]),
+			'activities/1.gpx': GPX.slice(0, GPX.lastIndexOf('<trkpt')),
+			'activities/3.gpx': GPX,
+		}),
+		account,
+	);
+	assert.deepEqual([out.skipped, out.filledMaps, out.failed], [3, 1, 0]);
+	assert.deepEqual(account.attached, ['run-3']);
+	assert.deepEqual(out.unreadableMaps.items.map((f) => f.name), ['Run 1', 'Run 2']);
+	assert.equal(out.missingMaps.items.length, 0);
+});
+
+test('a file this app wrote, back from Strava, is the run it names: here, deleted, or new', async () => {
+	const id = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
+	const named = GPX.replace('<trkseg>', `<extensions><threkir:run xmlns:threkir="${RUN_ID_NAMESPACE}">${id}</threkir:run></extensions><trkseg>`);
+	for (const [answer, expected] of [
+		['skipped', [0, 1, 0]],
+		['trashed', [0, 0, 1]],
+		[null, [1, 0, 0]],
+	] as const) {
+		const account = new Account();
+		const asked: string[] = [];
+		account.exportedRunHere = async (run) => {
+			asked.push(run);
+			return answer;
+		};
+		const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', file: 'activities/1.gpx' }]), 'activities/1.gpx': named }), account);
+		assert.deepEqual([out.imported, out.skipped, out.trashed], expected);
+		assert.deepEqual([asked, account.saved.length], [[id], expected[0]]);
+	}
+	const account = new Account();
+	account.exportedRunHere = async () => {
+		throw new Error('timeout');
+	};
+	const out = await importStravaZip(await zipOf({ 'activities.csv': csv([{ id: '1', file: 'activities/1.gpx' }]), 'activities/1.gpx': named }), account);
+	assert.deepEqual([out.failed, account.saved.length], [1, 0], 'not known is not added');
 });

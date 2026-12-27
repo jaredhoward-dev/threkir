@@ -163,6 +163,18 @@ export const REGISTERED = [
 	},
 	{
 		kind: 'ops',
+		key: 'apps/web/src/lib/i18n/vite_plugin.ts:i18nAreaCatalogues|apps/web/src/lib/learn/vite_plugin.ts:learnGuides',
+		reason:
+			'Not a shared helper. Both are Vite plugins that drop their virtual module when a file is added or removed, and two `watcher.on` calls are how Vite spells that. One builds the per-area catalogues from the locale files, the other the guide index from the markdown; they share no output, no cache and no file set.',
+	},
+	{
+		kind: 'ops',
+		key: 'apps/web/src/lib/integrations/import.ts:readToItsEnd|apps/web/src/lib/integrations/xml_repair.ts:repairXml',
+		reason:
+			'Not a copy. Both step over tags, and telling a closing tag or a comment from an opening one is `startsWith` on the token. `repairXml` rewrites a document before it is parsed; `readToItsEnd` rewrites nothing, and counts the tags of a document the parser gave up on to say whether all of it was read (decisions § 3392, § 3399).',
+	},
+	{
+		kind: 'ops',
 		key: 'apps/web/src/lib/coach/body.ts:decodeLambdaBody|apps/web/src/lib/core/lambda_secrets.ts:kmsDecrypt',
 		reason:
 			'Not a shared helper. All they have in common is the two-call `Buffer.from(x, \'base64\').toString(\'utf8\')` idiom, which is how Node spells base64 rather than a contract either of them owns. `decodeLambdaBody` decodes a FUNCTION URL EVENT body: it takes the event\'s own `isBase64Encoded` flag, enforces `COACH_BODY_LIMIT_BYTES` and answers with an HTTP status (400 on bad encoding, 413 over the limit). `kmsDecrypt` is a signed KMS API call — SigV4 headers, `TrentService.Decrypt`, error-type extraction — whose last step happens to decode the `Plaintext` field, which KMS defines as base64 and which carries no size limit and no status. Extracting the shared two calls would leave both call sites longer than they are now and give the result a name that lies about one of them (decisions § 1671).',
@@ -198,13 +210,6 @@ export const REGISTERED = [
 		key: 'apps/web/src/lib/training/training.ts:formatISO|apps/web/src/lib/training/training_load.ts:localDateKey',
 		reason:
 			'Deliberate: both modules are web halves of registered TS-Dart pairs whose Dart sides each carry their own copy, so merging them on the web side alone would break the one-file-per-pair correspondence the syncer agent reads.',
-	},
-	{
-		kind: 'ops',
-		key:
-			'apps/web/src/lib/core/data.ts:fetchGymWorkoutWithSets|apps/web/src/lib/share/share_workout_lookup.ts:lookupSharedWorkout',
-		reason:
-			'Not a reimplementation. Two different reads of the same two tables — one as the owner through RLS, one as the anonymous share path through a lookup that must not widen. Sharing `eq(\'workout_id\')` and `order(\'set_index\')` is what querying the same table looks like. `core/data.ts` is another lane\'s tree this round in any case.',
 	},
 	{
 		kind: 'ops',

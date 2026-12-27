@@ -59,6 +59,10 @@ export type RestoreWarningKind =
 	| 'settings'
 	| 'runUnreadable'
 	| 'routeUnreadable'
+	| 'runNoId'
+	| 'routeNoId'
+	| 'runUnusableId'
+	| 'routeUnusableId'
 	| 'track'
 	| 'heartRate'
 	| 'run'
@@ -131,6 +135,20 @@ export function noteIncompleteArchive(
 		: [];
 }
 
+/**
+ * What a restore may add to a copy the account already has, and only where the
+ * copy has none. Nothing here is a value the runner types.
+ */
+export const RUN_FILL_COLUMNS = [
+	'track_url',
+	'hr_series_url',
+	'route_id',
+	'event_id',
+	'race_listing_id'
+] as const;
+export type RunFillColumn = (typeof RUN_FILL_COLUMNS)[number];
+export type RunFill = Partial<Record<RunFillColumn, string>>;
+
 /** The rows an account already has, which decide the id a restored row gets. */
 export interface OwnedRows {
 	runIds: ReadonlySet<string>;
@@ -142,6 +160,8 @@ export interface OwnedRows {
 	runIdentities: readonly RunIdentity[];
 	/** When a backup brought each run back, for the runs one did. */
 	restoredAtByRunId: ReadonlyMap<string, string>;
+	/** Which of {@link RUN_FILL_COLUMNS} each run has a value in. */
+	filledByRunId: ReadonlyMap<string, ReadonlySet<RunFillColumn>>;
 	routeIds: ReadonlySet<string>;
 	gymWorkoutIds: ReadonlySet<string>;
 	foodIds: ReadonlySet<string>;
@@ -158,16 +178,19 @@ export function deadRunLink(error: unknown): 'route_id' | 'race_listing_id' | 'e
 	return m ? (m[1] as 'route_id' | 'race_listing_id' | 'event_id') : null;
 }
 
-async function upsertRunWithoutDeadLinks(backend: RestoreBackend, row: JsonObject): Promise<boolean> {
+async function sendWithoutDeadLinks<Row extends JsonObject | RunFill>(
+	send: (row: Row) => Promise<boolean>,
+	row: Row
+): Promise<boolean> {
 	let next = row;
 	for (;;) {
 		try {
-			return await backend.upsertRun(next);
+			return await send(next);
 		} catch (e) {
 			const link = deadRunLink(e);
 			if (link === null || !(link in next)) throw e;
 			next = { ...next };
-			delete next[link];
+			delete (next as JsonObject)[link];
 		}
 	}
 }
@@ -190,7 +213,6 @@ export interface RestoreBackend {
 	uploadTrack(path: string, bytes: Uint8Array): Promise<void>;
 	/** Called only for an account with health-data consent. */
 	uploadHeartRate(path: string, bytes: Uint8Array): Promise<void>;
-	removeRunFiles(paths: string[]): Promise<void>;
 	/** What the destination account holds now, read whole or rejected. */
 	fetchOwned(): Promise<OwnedRows>;
 	upsertGymWorkout(row: JsonObject): Promise<void>;
@@ -201,6 +223,8 @@ export interface RestoreBackend {
 	 * deleted, found by its id or by its `external_id`.
 	 */
 	upsertRun(row: JsonObject): Promise<boolean>;
+	/** Set only these columns of a run already held. False when it is gone. */
+	fillRun(id: string, fill: RunFill): Promise<boolean>;
 	upsertRoute(row: JsonObject): Promise<void>;
 	/**
 	 * Returns the subset of `ids` that exist in the destination
@@ -262,6 +286,15 @@ function isRowObject(r: unknown): r is JsonObject {
 	return typeof r === 'object' && r !== null && !Array.isArray(r);
 }
 
+/// Why a run or route row cannot be told apart from the rest, or null when its
+/// id will do. An id names the run's files here and in the archive, so one that
+/// names a path is refused before anything is sent. The phone's restore applies
+/// the same rule (`RestoreWarning.unusableId`, decisions § 3267, § 3417).
+function idProblem(id: unknown): 'NoId' | 'UnusableId' | null {
+	if (typeof id !== 'string' || id === '') return 'NoId';
+	return /[/\\]/.test(id) ? 'UnusableId' : null;
+}
+
 /// Who may see a row. A run or route the account still holds keeps the
 /// audience it has now: an old file must not show again what its owner has
 /// hidden since (decisions § 3193). A row the restore adds takes the file's.
@@ -277,6 +310,7 @@ const NOTHING_OWNED: OwnedRows = {
 	runIdByExternalId: new Map(),
 	runIdentities: [],
 	restoredAtByRunId: new Map(),
+	filledByRunId: new Map(),
 	routeIds: new Set(),
 	gymWorkoutIds: new Set(),
 	foodIds: new Set()
@@ -324,6 +358,14 @@ export async function restoreOrchestrate(
 	const owned = hasRows(parsed) ? await backend.fetchOwned() : NOTHING_OWNED;
 	const idFor = async (original: string, held: ReadonlySet<string>): Promise<string> =>
 		foreign && !held.has(original) ? restoredCopyId(userId, original) : original;
+	// The phone's CSV import saves a run of this very account under its copy's id
+	// (decisions § 3378), so a copy that is here or in Recently deleted is the
+	// run, whichever account the file is from.
+	const runIdFor = async (original: string): Promise<string> => {
+		if (owned.runIds.has(original)) return original;
+		const copy = await restoredCopyId(userId, original);
+		return foreign || owned.runIds.has(copy) || owned.trashedRunIds.has(copy) ? copy : original;
+	};
 
 	// Profile + settings first — later rows may reference preferences.
 	if (parsed.profile) {
@@ -371,6 +413,12 @@ export async function restoreOrchestrate(
 				i++;
 				continue;
 			}
+			const problem = idProblem(r.id);
+			if (problem !== null) {
+				warn(result, { kind: `route${problem}`, index: i });
+				i++;
+				continue;
+			}
 			const origId = r.id as string;
 			const newId = await idFor(origId, owned.routeIds);
 			const row: JsonObject = { ...r, id: newId, user_id: userId };
@@ -415,8 +463,14 @@ export async function restoreOrchestrate(
 				i++;
 				continue;
 			}
+			const problem = idProblem(r.id);
+			if (problem !== null) {
+				warn(result, { kind: `run${problem}`, index: i });
+				i++;
+				continue;
+			}
 			const origId = r.id as string;
-			const newId = await idFor(origId, owned.runIds);
+			const newId = await runIdFor(origId);
 			const holder =
 				typeof r.external_id === 'string' ? owned.runIdByExternalId.get(r.external_id) : undefined;
 			const here = owned.runIds.has(newId);
@@ -432,7 +486,6 @@ export async function restoreOrchestrate(
 				continue;
 			}
 
-			const warningsBefore = result.warnings.length;
 			// Before its files: Storage refuses those of a run in the trash.
 			if (!here && owned.trashedRunIds.has(newId)) {
 				result.runsInTrash++;
@@ -440,35 +493,83 @@ export async function restoreOrchestrate(
 				continue;
 			}
 
-			let trackUrl: string | undefined;
-			const trackBytes = await parsed.getTrackBytes(origId);
-			if (trackBytes) {
-				const path = `${userId}/${newId}.json.gz`;
-				try {
-					await backend.uploadTrack(path, trackBytes);
-					trackUrl = path;
-					result.tracksUploaded++;
-				} catch (e) {
-					warn(result, { kind: 'track', itemId: origId, error: e });
-				}
-			}
+			// The copy may have been edited since, so it only gains what it lacks. A
+			// file it has is not sent either: it would replace the one in Storage.
+			const filling = here && newId !== origId;
+			const has: ReadonlySet<RunFillColumn> =
+				(filling ? owned.filledByRunId.get(newId) : undefined) ?? new Set();
 
-			let hrSeriesUrl: string | undefined;
-			const hrBytes = consented ? await parsed.getHrBytes(origId) : null;
-			if (hrBytes) {
-				const path = `${userId}/${newId}.hr.json.gz`;
-				try {
-					await backend.uploadHeartRate(path, hrBytes);
-					hrSeriesUrl = path;
-				} catch (e) {
-					warn(result, { kind: 'heartRate', itemId: origId, error: e });
+			const sendFiles = async (): Promise<RunFill> => {
+				const sent: RunFill = {};
+				const trackBytes = has.has('track_url') ? null : await parsed.getTrackBytes(origId);
+				if (trackBytes) {
+					const path = `${userId}/${newId}.json.gz`;
+					try {
+						await backend.uploadTrack(path, trackBytes);
+						sent.track_url = path;
+						result.tracksUploaded++;
+					} catch (e) {
+						warn(result, { kind: 'track', itemId: origId, error: e });
+					}
 				}
-			}
+				const hrBytes = consented && !has.has('hr_series_url') ? await parsed.getHrBytes(origId) : null;
+				if (hrBytes) {
+					const path = `${userId}/${newId}.hr.json.gz`;
+					try {
+						await backend.uploadHeartRate(path, hrBytes);
+						sent.hr_series_url = path;
+					} catch (e) {
+						warn(result, { kind: 'heartRate', itemId: origId, error: e });
+					}
+				}
+				return sent;
+			};
 
 			const eventId =
 				typeof r.event_id === 'string' && validEventIds.has(r.event_id)
 					? r.event_id
 					: null;
+			// Not the file's own id unless the route is this account's: another
+			// account's exists too, so the database would take the link.
+			const route =
+				typeof r.route_id === 'string'
+					? (routeIds.get(r.route_id) ??
+						[r.route_id, await restoredCopyId(userId, r.route_id)].find((id) =>
+							owned.routeIds.has(id)
+						))
+					: undefined;
+
+			if (filling) {
+				const files = await sendFiles();
+				const offered: Record<RunFillColumn, unknown> = {
+					track_url: files.track_url,
+					hr_series_url: files.hr_series_url,
+					route_id: route,
+					event_id: eventId,
+					race_listing_id: r.race_listing_id
+				};
+				const fill: RunFill = {};
+				for (const key of RUN_FILL_COLUMNS) {
+					const value = offered[key];
+					if (!has.has(key) && typeof value === 'string' && value !== '') fill[key] = value;
+				}
+				let filled = false;
+				try {
+					const still = await sendWithoutDeadLinks(async (next: RunFill) => {
+						filled = Object.keys(next).length > 0;
+						return !filled || (await backend.fillRun(newId, next));
+					}, fill);
+					if (!still) {
+						result.runsInTrash++;
+						if (files.track_url) result.tracksUploaded--;
+					} else if (filled) result.runsImported++;
+					else result.runsAlreadyHere++;
+				} catch (e) {
+					warn(result, { kind: 'run', itemId: origId, error: e });
+				}
+				i++;
+				continue;
+			}
 
 			const { activity_type, metadata: archived } = coalesceRunActivity(r);
 			// The database announces a run it has not seen before. Stamped, one
@@ -486,49 +587,43 @@ export async function restoreOrchestrate(
 				activity_type,
 				metadata
 			};
-			// A storage path is OMITTED, never nulled and never carried over
-			// from the archive, when this restore uploaded no blob for it.
-			// Nulling cost the run its trace whenever a track-short archive
-			// was restored into the account it came from — the row's own
-			// valid path was overwritten and the Storage object orphaned —
-			// while letting the archived value through re-homes a path that
-			// names the previous owner and run id. PostgREST leaves a column
-			// absent from the payload untouched on the update leg, so an
-			// existing row keeps its own path and a fresh insert still lands
-			// null. The heart-rate file of an indoor run follows the same rule
-			// (`runs_hr_series_url_path_shape`, § 116).
-			if (trackUrl !== undefined) row.track_url = trackUrl;
-			else delete row.track_url;
-			if (hrSeriesUrl !== undefined) row.hr_series_url = hrSeriesUrl;
-			else delete row.hr_series_url;
+			// The row goes first and its files after it, so a run the account
+			// skips or refuses, or a restore cut off, leaves no file that no run
+			// names (decisions § 3403). A storage path is therefore OMITTED here,
+			// never nulled: PostgREST leaves an absent column alone, so a run
+			// already held keeps its own path, and the archived one names the
+			// previous owner and run id.
+			delete row.track_url;
+			delete row.hr_series_url;
 			if (owned.runIds.has(newId)) for (const key of AUDIENCE_COLUMNS) delete row[key];
-			const route = typeof r.route_id === 'string' ? routeIds.get(r.route_id) : undefined;
 			if (route !== undefined) row.route_id = route;
+			else if (foreign) delete row.route_id;
 
 			const known = keepKnownColumns(row, RUN_RESTORE_COLUMNS);
 			for (const name of known.dropped) droppedRunColumns.add(name);
 
+			let saved = false;
 			try {
-				if (await upsertRunWithoutDeadLinks(backend, known.row)) {
-					result.runsImported++;
-				} else {
-					result.runsInTrash++;
-					// Storage refuses a trashed run's files, which is no problem to report.
-					result.warnings.length = warningsBefore;
-					if (trackUrl !== undefined) result.tracksUploaded--;
-					// Found by its external id, so these went up under an id that no
-					// run or deleted run has, and nothing else would ever erase them.
-					const orphans = [trackUrl, hrSeriesUrl].filter((p) => p !== undefined);
-					if (!here && orphans.length > 0) {
-						try {
-							await backend.removeRunFiles(orphans);
-						} catch (e) {
-							warn(result, { kind: 'track', itemId: origId, error: e });
-						}
-					}
-				}
+				saved = await sendWithoutDeadLinks((next: JsonObject) => backend.upsertRun(next), known.row);
+				if (saved) result.runsImported++;
+				else result.runsInTrash++;
 			} catch (e) {
 				warn(result, { kind: 'run', itemId: origId, error: e });
+			}
+			if (saved) {
+				const files = await sendFiles();
+				const named = owned.filledByRunId.get(newId);
+				const links: RunFill = { ...files };
+				if (named?.has('track_url')) delete links.track_url;
+				if (named?.has('hr_series_url')) delete links.hr_series_url;
+				try {
+					if (Object.keys(links).length > 0 && !(await backend.fillRun(newId, links))) {
+						throw new Error('the run is gone');
+					}
+				} catch (e) {
+					if (links.track_url) result.tracksUploaded--;
+					warn(result, { kind: links.track_url ? 'track' : 'heartRate', itemId: origId, error: e });
+				}
 			}
 			i++;
 		}

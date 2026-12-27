@@ -1,15 +1,14 @@
 -- The two money ledgers' write locks, measured as ALLOWLISTS rather than as
 -- the column enumerations they used to be (migration 20270702000001).
 --
--- `event_orders` is the only payment table carrying a permissive client UPDATE
--- policy — "buyer initiates refund on own paid order" — and 20270408_001
--- grants `authenticated` UPDATE on every one of its columns, so the trigger is
--- the whole of what stands between a buyer and their own money row. Until
--- 20270702000001 that trigger listed fourteen columns plus `status`, and `id`
--- was not among them: a buyer could rewrite the primary key of their own paid
--- order. That is the key `events-checkout` writes into the Stripe session's
--- `metadata.order_id`, that `handleNotPaid` resolves an expiry delivery by, and
--- that `payment_refunds.event_order_id` joins on since 20270630000001.
+-- No client writes `event_orders` since 20280628100000 dropped the buyer's refund
+-- stamp (decisions § 3406), so RLS is its first rail and the trigger its second,
+-- as on `donations`. The probes below run as the table owner carrying an
+-- `authenticated` claim, so they reach the trigger. Before 20270702000001 that
+-- trigger listed fourteen columns and missed `id`: the key `events-checkout`
+-- writes into the Stripe session's `metadata.order_id`, that `handleNotPaid`
+-- resolves an expiry delivery by, and that `payment_refunds.event_order_id`
+-- joins on since 20270630000001.
 --
 -- Assertion (3) is the one that would have caught it, and assertion (2) is what
 -- stops the same omission recurring: the probe list is checked for COVERAGE of
@@ -73,21 +72,26 @@ insert into donations (id, fundraiser_id, owner_user_id, display_name, message,
 values ('ba000000-0000-0000-0000-0000000000d1', 'ba000000-0000-0000-0000-0000000000f1',
         'ba000000-0000-0000-0000-0000000000b2', 'Jane D.', 'Go go go!', 2500, 'paid', false, now());
 
--- ── the buyer's one legitimate write ────────────────────────────────────────
+-- ── the first rail: no client reaches a row ─────────────────────────────────
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"ba000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 
-select lives_ok(
-  $$ update event_orders set refund_initiated_at = now()
-      where id = 'ba000000-0000-0000-0000-0000000000a1' $$,
-  'the buyer can still stamp refund_initiated_at on their own paid order');
+select is(
+  (select count(*)::int from event_orders where id = 'ba000000-0000-0000-0000-0000000000a1'),
+  1,
+  'the buyer reads their order, so the refusals below are not a hidden row');
 
-select isnt(
+update event_orders set refund_initiated_at = now()
+ where id = 'ba000000-0000-0000-0000-0000000000a1';
+
+select is(
   (select refund_initiated_at from event_orders where id = 'ba000000-0000-0000-0000-0000000000a1'),
   null,
-  'and the stamp landed — the affordance 20270303_001 opened is reachable, so every refusal below is the lock and not a dead write path');
+  'and their update matches no row: no permissive UPDATE policy exists');
 
--- ── every other column, probed one at a time ────────────────────────────────
+reset role;
+
+-- ── every column, probed one at a time ────────────────────────────────
 -- Each probe is a value distinct from the fixture's, and type-correct, so the
 -- only thing that can refuse it is the write lock. `id` is first because it is
 -- the column the pre-20270702000001 enumeration omitted.
@@ -108,6 +112,11 @@ insert into event_order_probe (col, assignment) values
   ('created_at',                 $$ created_at = '2020-01-01 00:00+00' $$),
   ('paid_at',                    $$ paid_at = '2020-01-01 00:00+00' $$),
   ('refunded_at',                $$ refunded_at = now() $$),
+  ('refund_initiated_at',        $$ refund_initiated_at = now() $$),
+  ('refund_owed_at',             $$ refund_owed_at = now() $$),
+  ('refund_attempt',             $$ refund_attempt = 9 $$),
+  ('unseated_reason',            $$ unseated_reason = 'full' $$),
+  ('seated_at',                  $$ seated_at = now() $$),
   ('reserved_until',             $$ reserved_until = now() $$);
 
 -- (2) Coverage. The defect was an enumeration that went stale, so the probe
@@ -118,10 +127,9 @@ select is(
      from pg_attribute a
     where a.attrelid = 'public.event_orders'::regclass
       and a.attnum > 0 and not a.attisdropped
-      and a.attname <> 'refund_initiated_at'
       and a.attname not in (select col from event_order_probe)),
   '',
-  'every event_orders column except the buyer refund stamp is probed below');
+  'every event_orders column is probed below');
 
 create temporary table event_order_probe_result (col name, written boolean);
 
@@ -151,7 +159,7 @@ select is(
   (select coalesce(string_agg(col, ', ' order by col), '')
      from event_order_probe_result where written),
   '',
-  'the buyer cannot change any event_orders column but the refund stamp — including id, which the enumeration this replaced omitted');
+  'a client cannot change any event_orders column even with RLS out of the way — including id, which an earlier enumeration omitted');
 
 -- (4) And the probes really ran: an empty result table would satisfy (3) too.
 select is(

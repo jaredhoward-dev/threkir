@@ -9,6 +9,7 @@
 	import { formatWeight } from '#lib/format/units.svelte.ts';
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -106,13 +107,13 @@
 		</ul>
 		<p class="visually-hidden" role="status">{t('shell.loading')}</p>
 	{:else if loadError}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="gym-exercise-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{t('gym.exercise.loadError')}</strong>
 				<span class="error-detail">{loadError}</span>
 			</div>
-			<button class="btn btn-outline" onclick={load}>{t('gym.routine.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="gym-exercise-load-error"] button', '#main-content h1', '#main-content .empty-state-title'])}>{t('gym.routine.retry')}</button>
 		</div>
 	{:else if !progress}
 		<EmptyState icon="monitoring" title={t('gym.exercise.empty')}>

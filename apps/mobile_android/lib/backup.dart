@@ -22,6 +22,7 @@ import 'local_run_store.dart';
 import 'offline_sync_store.dart' show SyncState, SyncStateWire;
 import 'restore_columns.dart';
 import 'restore_warning.dart';
+import 'row_file.dart';
 
 export 'restore_warning.dart' show RestoreWarning, RestoreWarningKind;
 
@@ -104,10 +105,6 @@ Map<String, dynamic> restorablePrefs(
 /// but some Windows tools write `\\` when a backup is unpacked and zipped
 /// again, which turns `tracks/<id>.json.gz` into one flat name no lookup finds.
 String _slashed(String name) => name.replaceAll('\\', '/');
-
-/// Whether [id], read from an archive, would leave the folder of a file or
-/// stored object named after it. Such a row is skipped as one with no id.
-bool _namesAPath(String id) => id.contains('/') || id.contains('\\');
 
 /// The folder a backup sits in: `''` at the root, `name/` one level down, or
 /// null when [names] hold no manifest. Unpacking a backup and zipping the
@@ -938,6 +935,12 @@ class BackupService {
         food.isNotEmpty;
     final owned =
         hasRows ? await apiNonNull.fetchOwnedRows() : const OwnedRows();
+    // Read before anything is written, and never guessed at: a copy deleted
+    // here has another id than the run in the file, so without this list the
+    // run would come back as a second one. Web stops here too.
+    final trashed = (runs ?? const []).isEmpty
+        ? const <String>{}
+        : await apiNonNull.trashedRunIds();
     String idFor(String original, Set<String> held) =>
         foreign && !held.contains(original)
             ? restoredCopyId(uid, original)
@@ -998,14 +1001,17 @@ class BackupService {
       var i = 0;
       final droppedRunColumns = <String>{};
       final held = KnownEfforts(owned.runEfforts);
-      var trashed = const <String>{};
-      try {
-        trashed = await apiNonNull.trashedRunIds();
-      } catch (e) {
-        // The account still skips each one, after its files were tried.
-        debugPrint('[restore] deleted runs not read: '
-            '${loggableMessage('$e')}');
+      // The CSV import saves a run of this very account under its copy's id
+      // (decisions § 3378), so a copy that is here or in Recently deleted is
+      // the run, whichever account the file is from.
+      String runIdFor(String original) {
+        if (owned.runIds.contains(original)) return original;
+        final copy = restoredCopyId(uid, original);
+        return foreign || owned.runIds.contains(copy) || trashed.contains(copy)
+            ? copy
+            : original;
       }
+
       final restoredAt = DateTime.now().toUtc().toIso8601String();
       for (final entry in runs) {
         onProgress?.call(RestoreProgress.runs(i, runs.length));
@@ -1018,12 +1024,12 @@ class BackupService {
         // toast with no RestoreResult and no way to tell how far it got, and a
         // re-run died at the same row forever.
         final origId = r['id'];
-        if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
-          result.warn(RestoreWarning(RestoreWarningKind.runNoId, index: i));
+        if (origId is! String || !isRowId(origId)) {
+          result.warn(RestoreWarning.unusableId(origId, isRun: true, index: i));
           i++;
           continue;
         }
-        final newId = idFor(origId, owned.runIds);
+        final newId = runIdFor(origId);
         if (trashed.contains(newId)) {
           result.runsInTrash++;
           i++;
@@ -1038,64 +1044,114 @@ class BackupService {
           continue;
         }
 
-        final warningsBefore = result.warnings.length;
-        // Upload track from archive.
-        String? trackUrl;
-        final trackFile = _member(archive, 'tracks/$origId.json.gz');
-        if (trackFile != null) {
-          try {
-            final trackBytes = Uint8List.fromList(trackFile.content as List<int>);
-            await apiNonNull.uploadTrackBytes(
-              userId: uid,
-              runId: newId,
-              gzippedBytes: trackBytes,
-            );
-            trackUrl = '$uid/$newId.json.gz';
-            result.tracksUploaded++;
-          } catch (e) {
-            result.warn(
-                RestoreWarning(RestoreWarningKind.track, itemId: origId, error: e));
-          }
-        }
+        // The copy may have been edited since, so it only gains what it lacks.
+        // A file it has is not sent either: it would replace the one in
+        // Storage.
+        final filling = here && newId != origId;
+        final has = filling
+            ? owned.filledByRunId[newId] ?? const <String>{}
+            : const <String>{};
 
-        // Re-home the HR sidecar (indoor/treadmill runs, decisions §116).
-        // The archived value is the OLD owner/run path, which the
-        // runs_hr_series_url_path_shape CHECK would reject for the new
-        // uid/newId, so it never survives as-is.
+        String? trackUrl;
         String? hrSeriesUrl;
-        final hrFile = _member(archive, 'hr/$origId.hr.json.gz');
-        if (hrFile != null && consented) {
-          try {
-            final hrBytes = Uint8List.fromList(hrFile.content as List<int>);
-            await apiNonNull.uploadHrSeriesBytes(
-              userId: uid,
-              runId: newId,
-              gzippedBytes: hrBytes,
-            );
-            hrSeriesUrl = '$uid/$newId.hr.json.gz';
-          } catch (e) {
-            result.warn(RestoreWarning(RestoreWarningKind.heartRate,
-                itemId: origId, error: e));
+        Future<void> sendFiles() async {
+          final trackFile = _member(archive, 'tracks/$origId.json.gz');
+          if (trackFile != null && !has.contains(cm.RunRow.colTrackUrl)) {
+            try {
+              final trackBytes = Uint8List.fromList(trackFile.content as List<int>);
+              await apiNonNull.uploadTrackBytes(
+                userId: uid,
+                runId: newId,
+                gzippedBytes: trackBytes,
+              );
+              trackUrl = '$uid/$newId.json.gz';
+              result.tracksUploaded++;
+            } catch (e) {
+              result.warn(
+                  RestoreWarning(RestoreWarningKind.track, itemId: origId, error: e));
+            }
+          }
+
+          // Re-home the HR sidecar (indoor/treadmill runs, decisions §116).
+          // The archived value is the OLD owner/run path, which the
+          // runs_hr_series_url_path_shape CHECK would reject for the new
+          // uid/newId, so it never survives as-is.
+          final hrFile = _member(archive, 'hr/$origId.hr.json.gz');
+          if (hrFile != null &&
+              consented &&
+              !has.contains(cm.RunRow.colHrSeriesUrl)) {
+            try {
+              final hrBytes = Uint8List.fromList(hrFile.content as List<int>);
+              await apiNonNull.uploadHrSeriesBytes(
+                userId: uid,
+                runId: newId,
+                gzippedBytes: hrBytes,
+              );
+              hrSeriesUrl = '$uid/$newId.hr.json.gz';
+            } catch (e) {
+              result.warn(RestoreWarning(RestoreWarningKind.heartRate,
+                  itemId: origId, error: e));
+            }
           }
         }
 
         final ev = r['event_id'];
         final eventId = (ev is String && validEventIds.contains(ev)) ? ev : null;
+        // Not the file's own id unless the route is this account's: another
+        // account's exists too, so the database would take the link.
+        final fileRoute = r['route_id'];
+        final ownRoute = routeIds[fileRoute] ??
+            (fileRoute is String
+                ? [fileRoute, restoredCopyId(uid, fileRoute)]
+                    .where(owned.routeIds.contains)
+                    .firstOrNull
+                : null);
+
+        if (filling) {
+          await sendFiles();
+          final offered = <String, Object?>{
+            cm.RunRow.colTrackUrl: trackUrl,
+            cm.RunRow.colHrSeriesUrl: hrSeriesUrl,
+            cm.RunRow.colRouteId: ownRoute,
+            cm.RunRow.colEventId: eventId,
+            cm.RunRow.colRaceListingId: r['race_listing_id'],
+          };
+          try {
+            final filled = await apiNonNull.fillRunRow(newId, {
+              for (final key in kRunFillColumns)
+                if (offered[key] case final String value
+                    when value.isNotEmpty && !has.contains(key))
+                  key: value,
+            });
+            if (filled == null) {
+              result.runsInTrash++;
+              if (trackUrl != null) result.tracksUploaded--;
+            } else if (filled.isEmpty) {
+              result.runsAlreadyHere++;
+            } else {
+              result.runsImported++;
+            }
+          } catch (e) {
+            result.warn(RestoreWarning(RestoreWarningKind.run,
+                itemId: origId, error: e));
+          }
+          i++;
+          continue;
+        }
 
         r['id'] = newId;
         r['user_id'] = uid;
         r['event_id'] = eventId;
-        // A blob the archive does not carry leaves the column OUT of the
-        // payload rather than nulling it. PostgREST's upsert only SETs the
-        // columns it is handed, so an existing row keeps the path it already
-        // has; writing null instead orphaned the Storage object and cost a
-        // run its trace on a restore of a track-short archive into the very
-        // account it was taken from. A fresh insert still lands with the
-        // column null, which is the truthful value there.
-        _setOrDrop(r, 'track_url', trackUrl);
-        _setOrDrop(r, 'hr_series_url', hrSeriesUrl);
-        final copiedRoute = routeIds[r['route_id']];
-        if (copiedRoute != null) r['route_id'] = copiedRoute;
+        // The row goes first and its files after it, so a run the account
+        // skips or refuses, or a restore cut off, leaves no file that no run
+        // names (decisions § 3403). A storage path is therefore left OUT here
+        // rather than nulled: PostgREST's upsert only SETs the columns it is
+        // handed, so a run already held keeps its own path.
+        r.remove(cm.RunRow.colTrackUrl);
+        r.remove(cm.RunRow.colHrSeriesUrl);
+        if (ownRoute != null || foreign) {
+          _setOrDrop(r, 'route_id', ownRoute);
+        }
 
         if (here) {
           kAudienceColumns.forEach(r.remove);
@@ -1121,30 +1177,42 @@ class BackupService {
         final known = keepKnownColumns(r, kRunRestoreColumns);
         droppedRunColumns.addAll(known.dropped);
 
+        var saved = false;
         try {
-          if (await apiNonNull.upsertRunRowRaw(known.row)) {
+          saved = await apiNonNull.upsertRunRowRaw(known.row);
+          if (saved) {
             result.runsImported++;
           } else {
             result.runsInTrash++;
-            // Storage refuses a trashed run's files, which is no problem to
-            // report.
-            result.warnings.length = warningsBefore;
-            if (trackUrl != null) result.tracksUploaded--;
-            // Found by its external id, so these went up under an id that no
-            // run or deleted run has, and nothing else would ever erase them.
-            final orphans = [?trackUrl, ?hrSeriesUrl];
-            if (!here && orphans.isNotEmpty) {
-              try {
-                await apiNonNull.removeRunFiles(orphans);
-              } catch (e) {
-                result.warn(RestoreWarning(RestoreWarningKind.track,
-                    itemId: origId, error: e));
-              }
-            }
           }
         } catch (e) {
           result.warn(
               RestoreWarning(RestoreWarningKind.run, itemId: origId, error: e));
+        }
+        if (saved) {
+          await sendFiles();
+          final named = owned.filledByRunId[newId] ?? const <String>{};
+          final links = {
+            if (trackUrl case final url?
+                when !named.contains(cm.RunRow.colTrackUrl))
+              cm.RunRow.colTrackUrl: url,
+            if (hrSeriesUrl case final url?
+                when !named.contains(cm.RunRow.colHrSeriesUrl))
+              cm.RunRow.colHrSeriesUrl: url,
+          };
+          try {
+            if (links.isNotEmpty &&
+                await apiNonNull.fillRunRow(newId, links) == null) {
+              throw StateError('the run is gone');
+            }
+          } catch (e) {
+            final track = links.containsKey(cm.RunRow.colTrackUrl);
+            if (track) result.tracksUploaded--;
+            result.warn(RestoreWarning(
+                track ? RestoreWarningKind.track : RestoreWarningKind.heartRate,
+                itemId: origId,
+                error: e));
+          }
         }
         i++;
       }
@@ -1318,8 +1386,9 @@ class BackupService {
     for (final (i, record) in gym.indexed) {
       final row = Map<String, dynamic>.from(record['row'] as Map);
       final origId = row['id'];
-      if (origId is! String || origId.isEmpty) {
-        result.warn(RestoreWarning(RestoreWarningKind.gym, index: i));
+      if (origId is! String || !isRowId(origId)) {
+        result.warn(
+            RestoreWarning(RestoreWarningKind.gymUnusableId, index: i));
         continue;
       }
       final id = idFor(origId, owned.gymWorkoutIds);
@@ -1350,11 +1419,13 @@ class BackupService {
     }
 
     final foodRows = <Map<String, dynamic>>[];
-    for (final record in consented ? food : const <Map<String, dynamic>>[]) {
+    for (final (i, record)
+        in (consented ? food : const <Map<String, dynamic>>[]).indexed) {
       final row = Map<String, dynamic>.from(record['row'] as Map);
       final origId = row['id'];
-      if (origId is! String || origId.isEmpty) {
-        result.warn(const RestoreWarning(RestoreWarningKind.food));
+      if (origId is! String || !isRowId(origId)) {
+        result.warn(
+            RestoreWarning(RestoreWarningKind.foodUnusableId, index: i));
         continue;
       }
       final id = idFor(origId, owned.foodIds);
@@ -1378,6 +1449,26 @@ class BackupService {
 
   static const _kLogChunk = 200;
 
+  /// [records] without those whose id is missing or could name a file outside
+  /// its store, each left out with a warning of [kind] for its position.
+  static List<Map<String, dynamic>> _withUsableIds(
+    List<Map<String, dynamic>> records,
+    RestoreWarningKind kind,
+    RestoreResult result,
+  ) {
+    final usable = <Map<String, dynamic>>[];
+    for (final (i, record) in records.indexed) {
+      final row = record['row'];
+      final id = row is Map ? row['id'] : null;
+      if (id is String && isRowId(id)) {
+        usable.add(record);
+      } else {
+        result.warn(RestoreWarning(kind, index: i));
+      }
+    }
+    return usable;
+  }
+
   /// Hydrate the local gym + food stores from `gym_workouts.json` /
   /// `food_log.json`, for a restore made before signing in. They go up with
   /// the next sync.
@@ -1389,7 +1480,8 @@ class BackupService {
     bool generateNewIds,
   ) async {
     if (gymStore != null) {
-      final gym = archivedGymWorkouts(archive);
+      final gym = _withUsableIds(archivedGymWorkouts(archive),
+          RestoreWarningKind.gymUnusableId, result);
       if (gym.isNotEmpty) {
         try {
           result.gymWorkoutsImported += await gymStore.restoreFromBackup(
@@ -1402,7 +1494,8 @@ class BackupService {
       }
     }
     if (foodStore != null) {
-      final food = archivedFoodLog(archive);
+      final food = _withUsableIds(archivedFoodLog(archive),
+          RestoreWarningKind.foodUnusableId, result);
       if (food.isNotEmpty) {
         try {
           result.foodLogImported += await foodStore.restoreFromBackup(
@@ -1453,8 +1546,8 @@ class BackupService {
           if (entry is! Map) { i++; continue; }
           final r = Map<String, dynamic>.from(entry);
           final origId = r['id'];
-          if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
-            result.warn(RestoreWarning(RestoreWarningKind.runNoId, index: i));
+          if (origId is! String || !isRowId(origId)) {
+            result.warn(RestoreWarning.unusableId(origId, isRun: true, index: i));
             i++;
             continue;
           }
@@ -1503,6 +1596,12 @@ class BackupService {
                     : <String, dynamic>{};
                 m['activity_type'] ??= 'run';
                 m[cm.MetadataKeys.restoredAt] = restoredAt;
+                for (final link in const [
+                  cm.MetadataKeys.eventId,
+                  cm.MetadataKeys.raceListingId,
+                ]) {
+                  if (r[link] is String) m[link] = r[link];
+                }
                 return m;
               }(),
               createdAt: cm.parseIsoStrictValue(r['created_at']),
@@ -1544,8 +1643,8 @@ class BackupService {
           if (entry is! Map) { i++; continue; }
           final r = Map<String, dynamic>.from(entry);
           final origId = r['id'];
-          if (origId is! String || origId.isEmpty || _namesAPath(origId)) {
-            result.warn(RestoreWarning(RestoreWarningKind.routeNoId, index: i));
+          if (origId is! String || !isRowId(origId)) {
+            result.warn(RestoreWarning.unusableId(origId, isRun: false, index: i));
             i++;
             continue;
           }

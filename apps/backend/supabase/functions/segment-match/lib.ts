@@ -236,6 +236,7 @@ export type Attempt = {
   courseM: number;
   missedCheckpoint: number | null;
   checkpointCount: number;
+  startedAt: string;
 } | null;
 
 // A type alias, not an interface: only an alias gets the implicit index
@@ -247,12 +248,14 @@ export type AttemptRow = {
   course_m: number;
   missed_checkpoint: number | null;
   checkpoint_count: number;
+  started_at: string;
 };
 
 /// The `record_park_course_attempts` payload (issue #1446): one row per
 /// scored candidate that is a park course and that the run set out on without
 /// a time. A catalogue segment that is no park course has no attempt to keep.
-/// The database keeps a row only for a course the run chose (decisions § 3095).
+/// The database keeps a row only for a course the run chose (decisions § 3095),
+/// reading `started_at` against the group-run window as it reads an effort's.
 export function attemptRows(
   ids: readonly string[],
   attempts: readonly Attempt[],
@@ -274,6 +277,7 @@ export function attemptRows(
       course_m: a.courseM,
       missed_checkpoint: a.missedCheckpoint,
       checkpoint_count: a.checkpointCount,
+      started_at: a.startedAt,
     });
   }
   return rows;
@@ -286,10 +290,12 @@ export function attemptRows(
 export function withMockedAttempts(
   attempts: readonly Attempt[],
   mocked: readonly boolean[],
+  efforts: readonly ({ started_at: string } | null)[],
   geometries: readonly { distance_m: number; checkpoints?: readonly unknown[] | null }[],
 ): Attempt[] {
   return attempts.map((a, i) => {
-    if (!mocked[i]) return a;
+    const effort = efforts[i];
+    if (!mocked[i] || !effort) return a;
     const courseM = Math.max(1, Math.round(geometries[i].distance_m));
     return {
       outcome: 'mocked_location',
@@ -297,6 +303,7 @@ export function withMockedAttempts(
       courseM,
       missedCheckpoint: null,
       checkpointCount: geometries[i].checkpoints?.length ?? 0,
+      startedAt: effort.started_at,
     };
   });
 }
@@ -544,11 +551,12 @@ export async function scoreRun(
   const results = computeGlobalSegmentEfforts(points, geometries);
 
   // The physics check (issue #1455) reads the run's activity: a ride is held
-  // to its own ceiling and not to the on-foot world bests. Read only when
-  // there is an effort to check, and fail closed: without it nothing is
-  // written and the job retries.
+  // to its own ceiling and not to the on-foot world bests. Read only for a
+  // run near a segment, and fail closed: without it nothing is
+  // written and the job retries. Every write below that follows from the type
+  // refuses one the owner has changed since (decisions § 3381).
   let activityType: string | null = null;
-  if (results.some((r) => r !== null)) {
+  if (ids.length > 0) {
     const { data: run, error: runErr } = await client
       .from('runs')
       .select('activity_type')
@@ -588,6 +596,7 @@ export async function scoreRun(
     }
   }
 
+  const readActivityType = activityType ?? undefined;
   const { data: status, error: recErr } = await client.rpc('record_segment_match', {
     p_run_id: runId,
     p_track_version: src.track_version,
@@ -597,6 +606,7 @@ export async function scoreRun(
     p_max_lng: extent.maxLng,
     p_candidates: ids,
     p_efforts: efforts,
+    p_activity_type: readActivityType,
   });
   if (recErr) throw new Error(`effort write failed (${recErr.code ?? 'unknown'})`);
   if (status === 'stale') return none('stale');
@@ -610,7 +620,7 @@ export async function scoreRun(
   try {
     const attempts = attemptRows(
       ids,
-      withMockedAttempts(diagnoseGlobalSegmentAttempts(points, geometries, undefined, refused), mocked, geometries),
+      withMockedAttempts(diagnoseGlobalSegmentAttempts(points, geometries, undefined, refused), mocked, results, geometries),
       checkpointRows,
     );
     const { data: attStatus, error: attErr } = await client.rpc('record_park_course_attempts', {
@@ -618,6 +628,7 @@ export async function scoreRun(
       p_track_version: src.track_version,
       p_matcher_version: GLOBAL_SEGMENT_MATCHER_VERSION,
       p_attempts: attempts,
+      p_activity_type: readActivityType,
     });
     if (attErr) throw new Error(`attempt write failed (${attErr.code ?? 'unknown'})`);
     if (attStatus === 'stale') return none('stale');
@@ -634,17 +645,14 @@ export async function scoreRun(
   // from the row just stored and does nothing while its gate is off.
   if (ids.length > 0) {
     try {
-      const meta = src.metadata && typeof src.metadata === 'object' && !Array.isArray(src.metadata)
-        ? src.metadata as Record<string, unknown>
-        : {};
-      const metaActivity = typeof meta.activity_type === 'string' ? meta.activity_type : null;
-      const quality = assessSignalQuality(points, src.metadata, activityType ?? metaActivity);
+      const quality = assessSignalQuality(points, src.metadata, activityType);
       const { data: sqStatus, error: sqErr } = await client.rpc('record_run_signal_quality', {
         p_run_id: runId,
         p_track_version: src.track_version,
         p_detector_version: quality.version,
         p_findings: quality.findings,
         p_flags: quality.flags,
+        p_activity_type: readActivityType,
       });
       if (sqErr) throw new Error(`signal quality write failed (${sqErr.code ?? 'unknown'})`);
       if (quality.flags.length > 0) {
@@ -658,6 +666,7 @@ export async function scoreRun(
             p_track_version: src.track_version,
             p_detector_version: quality.version,
             p_review_flags: review,
+            p_activity_type: readActivityType,
           });
           if (holdErr) throw new Error(`signal quality review failed (${holdErr.code ?? 'unknown'})`);
           if (held === 'held') console.info(`segment-match: times held for review on ${review.join(',')}`);

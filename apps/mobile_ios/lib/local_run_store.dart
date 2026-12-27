@@ -7,8 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'deleted_items.dart' show DeletePromise;
+import 'imported_run_id.dart';
 import 'legacy_route_id.dart';
+import 'row_file.dart';
 import 'run_delete_log.dart';
+import 'run_notice_log.dart';
 import 'run_upload_signal.dart';
 
 /// Persists runs as JSON files on disk for offline-first sync.
@@ -78,6 +81,52 @@ class LocalRunStore extends ChangeNotifier {
   static const _deletesDirname = 'deletes';
   RunDeleteLog get _deleteLog =>
       RunDeleteLog(Directory('${_dir.path}/$_deletesDirname'), () => clock());
+  RunNoticeLog get _notices =>
+      RunNoticeLog(Directory('${_dir.path}/run_notices'));
+
+  /// Write down something the runner is owed a word about, for when the app is
+  /// open. Auxiliary (L4): a notice that cannot be kept never stops a sync.
+  void addNotice(RunNotice notice, Iterable<String> ids, String owner) {
+    try {
+      _notices.add(notice, ids, owner);
+    } catch (e) {
+      debugPrint('Run notice not kept: $e');
+    }
+  }
+
+  /// Write down which of [pushed] left this phone because the account has them
+  /// in Recently deleted, [inTrash]. For after [yieldToStored]: a copy it kept
+  /// is parked, and its page says so. A Strava archive's runs come
+  /// [fromImportQueue], and are said on the import's card.
+  void noteLeftOut(List<Run> pushed, Set<String> inTrash,
+      {required String owner, bool fromImportQueue = false}) {
+    for (final r in pushed) {
+      if (!inTrash.contains(r.id) || hasRun(r.id)) continue;
+      final strava = fromImportQueue &&
+          (r.externalId?.startsWith('strava:') ?? false);
+      addNotice(strava ? RunNotice.leftOutOfStrava : RunNotice.leftOut, [r.id],
+          owner);
+    }
+  }
+
+  Set<String> noticesOf(RunNotice notice, String? owner) {
+    if (_dirOrNull == null || owner == null) return const {};
+    try {
+      return _notices.read(notice, owner);
+    } catch (e) {
+      debugPrint('Run notices not read: $e');
+      return const {};
+    }
+  }
+
+  void clearNotices(RunNotice notice, Iterable<String> ids, String owner) {
+    try {
+      _notices.remove(notice, ids, owner);
+    } catch (e) {
+      debugPrint('Run notices not cleared: $e');
+    }
+  }
+
   // Local edits to runs that have already reached the server, by run id: the
   // fields changed and the server `updated_at` they were made on. Such a run
   // stays synced — its row exists — and is pushed by
@@ -163,6 +212,10 @@ class LocalRunStore extends ChangeNotifier {
 
   /// The refusal of a series whose run has no row on the server.
   static const String heartRateRunMissing = 'no_run';
+
+  /// How long after it was parked a series is tried once more by itself, for a
+  /// fault put right on the server alone (decisions § 3415).
+  static const Duration heartRateParkedRetry = Duration(days: 7);
   // Sidecar of [_pendingEdits]. Absent on a store written before § 2147,
   // which reads as no pending edit.
   static const _pendingEditsFilename = 'pending_edits.json';
@@ -331,14 +384,28 @@ class LocalRunStore extends ChangeNotifier {
 
   /// Record which runs a push had refused over their own row, by reason. The
   /// same reason again doubles the wait, from an hour up to a day. Any local
-  /// change to a run, or its landing, forgets it: that is a different row.
-  Future<void> noteRefused(Map<String, String> reasons) =>
-      _serialised(() => _noteRefused(reasons));
+  /// change to a run, or its landing, forgets it: that is a different row, so
+  /// one changed while [sent] was on its way is not held either.
+  Future<void> noteRefused(Map<String, String> reasons,
+          {required Iterable<Run> sent}) =>
+      _serialised(() => _noteRefused(reasons, sent));
 
-  Future<void> _noteRefused(Map<String, String> reasons) async {
+  Future<void> _noteRefused(
+      Map<String, String> reasons, Iterable<Run> sent) async {
     if (reasons.isEmpty) return;
+    final now = clock();
+    final pushed = {for (final r in sent) r.id: r};
+    final changed = {
+      for (final r in _runs)
+        if (pushed[r.id] case final p? when !identical(p, r)) r.id,
+    };
     reasons.forEach((id, reason) {
-      _refused[id] = RunRefusal.after(_refused[id], reason, clock());
+      if (changed.contains(id)) return;
+      // An automatic push never sends a run that is still waiting, so this is
+      // the runner asking again. That must not push the automatic try back.
+      final last = _refused[id];
+      if (last != null && last.reason == reason && last.holdsAt(now)) return;
+      _refused[id] = RunRefusal.after(last, reason, now);
       _clearedBlocked.remove(id);
     });
     await _persistBlockedRuns();
@@ -357,7 +424,8 @@ class LocalRunStore extends ChangeNotifier {
   /// run is deliberately NOT resident — see [_blocked].
   Map<String, RunPushBlockReason> get blockedRuns => Map.unmodifiable(_blocked);
 
-  RunPushBlockReason? blockedReason(String runId) => _blocked[runId];
+  RunPushBlockReason? blockedReason(String runId) =>
+      _blocked[currentRunId(runId)];
 
   /// The parked runs this account can see, newest-first. Read from
   /// `_summaries` (every local row) rather than `_runs` (the drainable window),
@@ -414,7 +482,7 @@ class LocalRunStore extends ChangeNotifier {
   /// isn't in the index at all. The on-demand hydration path every detail /
   /// nav surface uses so it works for a run outside the resident window.
   Future<Run?> runById(String id) async {
-    final run = await _runByIdRaw(id);
+    final run = await _runByIdRaw(currentRunId(id));
     if (run == null || !_runVisible(run)) return null;
     return run;
   }
@@ -426,7 +494,7 @@ class LocalRunStore extends ChangeNotifier {
       if (r.id == id) return r;
     }
     if (!_summaries.any((s) => s.id == id)) return null;
-    final loaded = await _readRunFile(File('${_dir.path}/$id.json'));
+    final loaded = await _readRunOf(id);
     return loaded?.run;
   }
 
@@ -493,7 +561,7 @@ class LocalRunStore extends ChangeNotifier {
         .toList();
     if (missing.isEmpty) return 0;
     final loaded = await Future.wait(
-      missing.map((id) => _readRunFile(File('${_dir.path}/$id.json'))),
+      missing.map((id) => _readRunOf(id)),
       eagerError: false,
     );
     var added = 0;
@@ -612,8 +680,29 @@ class LocalRunStore extends ChangeNotifier {
   /// drain.
   Future<Run> save(Run run) => _serialised(() => _save(run));
 
+  /// [save] for a run an import read for the account [readFor], null for
+  /// nobody. Throws [ImportAccountChanged], with nothing saved, once another
+  /// account or none is signed in.
+  Future<Run> saveImport(Run run, {required String? readFor}) =>
+      _serialised(() {
+        requireAccount(readFor);
+        return _save(run);
+      });
+
+  void requireAccount(String? readFor) {
+    final current = currentUserIdProvider;
+    if (readFor == null || readFor.isEmpty || current == null) return;
+    if (current() != readFor) throw const ImportAccountChanged();
+  }
+
   Future<Run> _save(Run run) async {
     _unbury([run.id]);
+    if (run.metadata?[MetadataKeys.exportedRunId] case final String from
+        when from == run.externalId && hasRun(run.id)) {
+      // Written again with a map it did not have. It is no longer a copy as
+      // read, which gives way to the account's, so what it gained is sent.
+      run = _withMetadata(run, const {}, without: MetadataKeys.exportedRunId);
+    }
     Run stamped = _withLastModified(
         _withClimb(_withCanonicalRoute(run)), DateTime.now());
     // Owner-tag the run with the userId that was signed in at save
@@ -625,7 +714,7 @@ class LocalRunStore extends ChangeNotifier {
     if (ownerId != null && ownerId.isNotEmpty) {
       stamped = _withCreatedByUserId(stamped, ownerId);
     }
-    final file = File('${_dir.path}/${stamped.id}.json');
+    final file = _files.of(stamped.id);
     final data = {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': stamped.toJson(),
@@ -663,6 +752,299 @@ class LocalRunStore extends ChangeNotifier {
     notifyListeners();
     return stamped;
   }
+
+  /// Give the runs a file brought in while signed out the ids [userId]'s
+  /// account has for them, before any goes up. The id one was saved under is
+  /// the same for every account, and the database takes it only once
+  /// (decisions § 3378).
+  ///
+  /// The new files are written before the old ones go. A stop in between
+  /// leaves both, and the next call finishes: the id is derived from the
+  /// account and the file, so a run that has it already is the same import.
+  ///
+  /// [notOnAccount] are the members of [sharedImportIds] the account has no row
+  /// for. The others keep their id: such a run went up before and its answer
+  /// was lost, so its edit belongs on that row (decisions § 3398).
+  Future<void> adoptImports(String userId,
+          {Set<String> notOnAccount = const {}}) =>
+      _serialised(() => _adopt(userId, unsyncedRuns, notOnAccount));
+
+  /// [adoptImports] for runs a bulk import left in the queue, which are read a
+  /// few at a time ([loadQueuedImports]).
+  Future<void> adoptQueuedImports(String userId, List<Run> runs,
+          {required Set<String> notOnAccount}) =>
+      _serialised(() => _adopt(
+          userId,
+          [
+            for (final r in runs)
+              if (_importQueue.contains(r.id)) r,
+          ],
+          notOnAccount));
+
+  /// The unsent runs of [userId], or of nobody yet, that an older build saved
+  /// under the id every account would give the same activity, and may have
+  /// sent. A newer one marks them with [MetadataKeys.exportedRunId] and gives
+  /// them the account's id before they first go up.
+  Set<String> sharedImportIds(String userId) => {
+        for (final r in unsyncedRuns)
+          if (_mayBe(r, userId) &&
+              hasSharedImportId(r) &&
+              r.metadata?[MetadataKeys.exportedRunId] == null)
+            r.id,
+      };
+
+  /// The ids [_adopt] took from runs, each to the one it gave, newest last. A
+  /// page may still be open on the old one, and the other isolate's store may
+  /// still hold the run under it (decisions § 3415).
+  Map<String, String> _moved = {};
+  static const int kMovedIdsKept = 2000;
+
+  /// In a folder of its own: every JSON file beside the runs is read as one.
+  File get _movedFile => File('${_dir.path}/moved_ids/ids.json');
+
+  /// The id the run [id] names is kept under now.
+  String currentRunId(String id) {
+    var now = id;
+    for (var i = 0; i < 4; i++) {
+      final next = _moved[now];
+      if (next == null || hasRun(now)) break;
+      now = next;
+    }
+    return now;
+  }
+
+  void _readMoved() {
+    if (_dirOrNull == null) return;
+    try {
+      final file = _movedFile;
+      if (!file.existsSync()) return;
+      final data = jsonDecode(file.readAsStringSync());
+      final raw = data is Map ? data['moved'] : null;
+      if (raw is! Map) return;
+      _moved = {
+        for (final e in raw.entries)
+          if (e.key is String && e.value is String)
+            e.key as String: e.value as String,
+      };
+    } catch (e) {
+      debugPrint('Failed to read moved run ids: $e');
+    }
+  }
+
+  Future<void> _writeMoved(Map<String, String> added) async {
+    _readMoved();
+    final all = {..._moved}
+      ..removeWhere((id, _) => added.containsKey(id))
+      ..addAll(added);
+    _moved = {
+      for (final e in all.entries.skip(
+          all.length > kMovedIdsKept ? all.length - kMovedIdsKept : 0))
+        e.key: e.value,
+    };
+    try {
+      await _movedFile.parent.create(recursive: true);
+      await writeJsonAtomic(_movedFile, {
+        kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+        'moved': _moved,
+      });
+    } catch (e) {
+      debugPrint('Failed to write moved run ids: $e');
+    }
+  }
+
+  /// Take up what the other isolate's [_adopt] did: a run held here under an
+  /// id whose file is gone is read again under its new one, with its state.
+  /// Left as it was, an edit would be written nowhere, and the copy in memory
+  /// would go up again.
+  Future<void> _catchUpMoved() async {
+    if (_dirOrNull == null) return;
+    _readMoved();
+    if (_moved.isEmpty) return;
+    final stale = [
+      for (final s in _summaries)
+        if (_moved.containsKey(s.id) && !_hasRunFile(s.id)) s.id,
+    ];
+    if (stale.isEmpty) return;
+    final synced = await _readSyncedIdsSidecar() ?? const <String>{};
+    final queued = await _readImportQueue();
+    final blocked = await _readBlockedRuns() ?? const {};
+    for (final old in stale) {
+      final id = _moved[old]!;
+      Run? moved;
+      if (!hasRun(id) && _hasRunFile(id)) {
+        moved = (await _readRunOf(id))?.run;
+        if (moved == null) continue;
+      }
+      _runs.removeWhere((r) => r.id == old);
+      _summaries.removeWhere((s) => s.id == old);
+      _indexOwners.remove(old);
+      _syncedIds.remove(old);
+      _clearBlockedInMemory([old]);
+      _clearQueuedInMemory([old]);
+      if (moved == null) continue;
+      if (synced.contains(id)) _syncedIds.add(id);
+      if (queued.contains(id)) _importQueue.add(id);
+      if (blocked[id] case final reason?) _blocked[id] = reason;
+      if (!_importQueue.contains(id) && !_blocked.containsKey(id)) {
+        _runs.add(moved);
+      }
+      _upsertSummary(moved, synced: _syncedIds.contains(id));
+    }
+    _runs.sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    await _persistIndex();
+    notifyListeners();
+  }
+
+  static bool _untaggedRun(Run run) {
+    final owner = run.metadata?[MetadataKeys.createdByUserId];
+    return owner is! String || owner.isEmpty;
+  }
+
+  static bool _mayBe(Run run, String userId) =>
+      _untaggedRun(run) ||
+      run.metadata?[MetadataKeys.createdByUserId] == userId;
+
+  Future<void> _adopt(
+      String userId, List<Run> from, Set<String> notOnAccount) async {
+    // The other isolate may have been asked to delete one since.
+    _readDeletes();
+    final deleting = pendingRemoteDeletesForUser(userId);
+    final known = knownIds;
+    final now = DateTime.now();
+    final taken = <String, Run>{};
+    final gone = <String, String>{};
+    final queued = <String>{};
+    for (final run in from) {
+      if (deleting.contains(run.id) || !_mayBe(run, userId)) continue;
+      final exported = run.metadata?[MetadataKeys.exportedRunId];
+      final shared = hasSharedImportId(run);
+      final String original;
+      if (exported is String && (shared || _untaggedRun(run))) {
+        original = exported;
+      } else if (shared && notOnAccount.contains(run.id)) {
+        original = run.externalId!;
+      } else {
+        continue;
+      }
+      final id = restoredCopyId(userId, original);
+      if (id == run.id || taken.containsKey(id)) continue;
+      final beside = known.contains(id)
+          ? await _oldCopyBeside(run, id)
+          : _OldCopy.replace;
+      if (beside == _OldCopy.keep) continue;
+      if (!await _copyImportedHeartRate(run.id, id)) continue;
+      gone[run.id] = id;
+      if (beside == _OldCopy.drop) continue;
+      if (_importQueue.contains(run.id)) queued.add(id);
+      taken[id] = _withLastModified(
+          _withCreatedByUserId(
+              _withMetadata(
+                  _withId(run, id), {MetadataKeys.exportedRunId: original}),
+              userId),
+          now);
+    }
+    if (gone.isEmpty) return;
+    final adopted = taken.values.toList();
+    try {
+      _unbury(taken.keys);
+      if (queued.isNotEmpty) {
+        // First, as in [_saveImportedRuns].
+        _importQueue.addAll(queued);
+        _clearedQueued.removeAll(queued);
+        await _persistImportQueue(unwritten: queued);
+      }
+      await _writeEncodedRuns(adopted);
+    } catch (e) {
+      debugPrint('Failed to take up ${adopted.length} imports: $e');
+      return;
+    }
+    _runs = [
+      for (final r in adopted)
+        if (!queued.contains(r.id)) r,
+      for (final r in _runs)
+        if (!taken.containsKey(r.id)) r,
+    ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    for (final run in adopted) {
+      _upsertSummary(run, synced: false);
+    }
+    // Before the old files go: whoever finds one gone has to find where to.
+    await _writeMoved(gone);
+    _readDeletes();
+    for (final MapEntry(key: old, value: id) in gone.entries) {
+      // Another account's delete is of its own copy, not of this one.
+      if (_deletes[old] case final d?
+          when d.wanted && (d.owner == null || d.owner == userId)) {
+        _deleteLog.ask([id], d.owner, promise: d.promise);
+      }
+    }
+    // Writes the index once, for the new runs and the old.
+    await _deleteMany(gone.keys);
+  }
+
+  /// Put the heart rate waiting for [from] beside [to] too. [from]'s goes with
+  /// the run. False when it could not be read or written.
+  Future<bool> _copyImportedHeartRate(String from, String to) async {
+    if (_dirOrNull == null) return true;
+    final file = _importedHeartRateFile(from);
+    if (!file.existsSync() || _importedHeartRateFile(to).existsSync()) {
+      return true;
+    }
+    try {
+      return await _writeImportedHeartRate(to, await file.readAsBytes());
+    } catch (e) {
+      debugPrint('Failed to read the heart rate of import $from: $e');
+      return false;
+    }
+  }
+
+  /// Writes in groups of [kRemoteWriteBatch]: a phone lets an app hold only so
+  /// many files open, and an import can bring a thousand runs.
+  Future<void> _writeEncodedRuns(List<Run> runs) async {
+    final encoded = await compute(_encodeRunFiles, runs);
+    await _writeRunFiles(runs, () async {
+      for (var i = 0; i < runs.length; i += kRemoteWriteBatch) {
+        await Future.wait([
+          for (var j = i; j < i + kRemoteWriteBatch && j < runs.length; j++)
+            writeStringAtomic(_files.of(runs[j].id), encoded[j]),
+        ]);
+      }
+    });
+  }
+
+  static bool _isEdited(Run run) =>
+      run.metadata?[MetadataKeys.editedHere] == true;
+
+  /// What becomes of [old] when the same import is here already as [id]. It is
+  /// kept when both were edited apart, or when the other has gone up without
+  /// this one's edit: the upload then compares them and asks the runner.
+  Future<_OldCopy> _oldCopyBeside(Run old, String id) async {
+    final other = await _runByIdRaw(id);
+    if (other == null) return _OldCopy.keep;
+    if (!_isEdited(old) ||
+        changedRunFields(other, old)
+            .difference({RunEditField.metadata(MetadataKeys.createdByUserId)})
+            .isEmpty) {
+      return _OldCopy.drop;
+    }
+    return _isEdited(other) ||
+            _syncedIds.contains(id) ||
+            _blocked.containsKey(id)
+        ? _OldCopy.keep
+        : _OldCopy.replace;
+  }
+
+  static Run _withId(Run run, String id) => Run(
+        id: id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: run.track,
+        routeId: run.routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: run.metadata,
+        createdAt: run.createdAt,
+      );
 
   /// Whether a run with this id exists anywhere in the local history — the
   /// full-index test, unlike [contains], which only sees the resident window.
@@ -728,7 +1110,7 @@ class LocalRunStore extends ChangeNotifier {
     if (result == null) return;
     final merged = result.merged;
     _unbury([merged.id]);
-    final file = File('${_dir.path}/${merged.id}.json');
+    final file = _files.of(merged.id);
     final data = {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': merged.toJson(),
@@ -895,7 +1277,7 @@ class LocalRunStore extends ChangeNotifier {
     await _writeRunFiles(
         toWrite,
         () => Future.wait(toWrite.map((merged) {
-              final file = File('${_dir.path}/${merged.id}.json');
+              final file = _files.of(merged.id);
               final data = {
                 kLocalStoreVersionKey: kLocalStoreSchemaVersion,
                 'run': merged.toJson(),
@@ -926,11 +1308,27 @@ class LocalRunStore extends ChangeNotifier {
   /// `pushPendingRunEdits` sends as a compare-and-swap of those columns
   /// alone (decisions § 2147). A run the server has not confirmed is marked
   /// unsynced, and its next push upserts the whole row as before.
-  Future<void> update(Run updated) => _serialised(() => _update(updated));
+  ///
+  /// An id [adoptImports] has since changed is followed. False when nothing was
+  /// written, because the run is no longer on this phone.
+  Future<bool> update(Run updated) => _serialised(() => _update(updated));
 
-  Future<void> _update(Run updated) async {
-    final file = File('${_dir.path}/${updated.id}.json');
-    if (!file.existsSync()) return;
+  Future<bool> _update(Run updated) async {
+    if (!_hasRunFile(updated.id)) {
+      await _catchUpMoved();
+      final id = currentRunId(updated.id);
+      if (id == updated.id || !_hasRunFile(id)) return false;
+      final now = await _runByIdRaw(id);
+      if (now == null) return false;
+      updated = _withMetadata(_withId(updated, id), {
+        for (final key in const [
+          MetadataKeys.exportedRunId,
+          MetadataKeys.createdByUserId,
+        ])
+          key: ?now.metadata?[key],
+      });
+    }
+    final file = _files.of(updated.id);
 
     final previous = await _runByIdRaw(updated.id);
     // A copy that cannot be read cannot say what changed, so it takes the
@@ -1005,6 +1403,7 @@ class LocalRunStore extends ChangeNotifier {
     if (wasBlocked) await _persistBlockedRuns();
     await _persistIndex();
     notifyListeners();
+    return true;
   }
 
   /// Stamp this device's write clock. It orders only the summary index
@@ -1012,7 +1411,12 @@ class LocalRunStore extends ChangeNotifier {
   /// merge with the server and is never sent ([kRunClientOnlyMetadataKeys]).
   /// Marks an import the runner changed before it reached the account, so its
   /// copy never gives way unasked ([yieldToStored]). Never sent.
-  static Run _withEditedHere(Run run) => Run(
+  static Run _withEditedHere(Run run) =>
+      _withMetadata(run, {MetadataKeys.editedHere: true});
+
+  static Run _withMetadata(Run run, Map<String, dynamic> more,
+          {String? without}) =>
+      Run(
         id: run.id,
         startedAt: run.startedAt,
         duration: run.duration,
@@ -1021,7 +1425,7 @@ class LocalRunStore extends ChangeNotifier {
         routeId: run.routeId,
         source: run.source,
         externalId: run.externalId,
-        metadata: {...?run.metadata, MetadataKeys.editedHere: true},
+        metadata: {...?run.metadata, ...more}..remove(without),
         createdAt: run.createdAt,
       );
 
@@ -1216,7 +1620,7 @@ class LocalRunStore extends ChangeNotifier {
     final merged = _withLastModified(adopted, DateTime.now());
     await _writeRunFiles(
         [merged],
-        () => writeJsonAtomic(File('${_dir.path}/$id.json'), {
+        () => writeJsonAtomic(_files.of(id), {
               kLocalStoreVersionKey: kLocalStoreSchemaVersion,
               'run': merged.toJson(),
               'synced': true,
@@ -1260,7 +1664,7 @@ class LocalRunStore extends ChangeNotifier {
       final merged = <String, PendingRunEdit>{
         for (final e in disk.entries)
           if (!_clearedPendingEdits.contains(e.key) &&
-              File('${_dir.path}/${e.key}.json').existsSync())
+              _hasRunFile(e.key))
             e.key: e.value,
       };
       _pendingEdits.forEach((id, edit) {
@@ -1314,10 +1718,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> delete(String runId) => _serialised(() => _delete(runId));
 
   Future<void> _delete(String runId) async {
-    final file = File('${_dir.path}/$runId.json');
-    if (file.existsSync()) {
-      await file.delete();
-    }
+    await _files.existing(runId)?.delete();
     _deleteImportedHeartRate([runId]);
     _runs.removeWhere((r) => r.id == runId);
     _summaries.removeWhere((s) => s.id == runId);
@@ -1348,8 +1749,8 @@ class LocalRunStore extends ChangeNotifier {
     final ids = runIds.toSet();
     if (ids.isEmpty) return;
     for (final id in [...ids]) {
-      final file = File('${_dir.path}/$id.json');
-      if (!file.existsSync()) continue;
+      final file = _files.existing(id);
+      if (file == null) continue;
       try {
         await removeRunFile(file);
       } catch (e) {
@@ -1421,13 +1822,29 @@ class LocalRunStore extends ChangeNotifier {
           debugPrint('Account erasure: runs not put down as deleted: $e');
         }
         await _deleteMany(ids);
+        _readMoved();
+        if (_moved.values.any(ids.contains)) {
+          _moved.removeWhere((_, id) => ids.contains(id));
+          final left = _moved;
+          _moved = {};
+          if (_movedFile.existsSync()) _movedFile.deleteSync();
+          if (left.isNotEmpty) await _writeMoved(left);
+        }
         for (final d in log.read().values) {
           if (d.owner == userId) log.forget(d.id);
         }
         _readDeletes();
         notifyListeners();
+        var noticesGone = true;
+        try {
+          _notices.removeOwner(userId);
+        } catch (e) {
+          debugPrint('Account erasure: run notices not removed: $e');
+          noticesGone = false;
+        }
         final heartRateGone = await _eraseHeartRateOf(userId);
         return heartRateGone &&
+            noticesGone &&
             !_deletes.values.any(
                 (d) => d.state == RunDeleteState.done && _hasRunFile(d.id));
       });
@@ -1538,7 +1955,7 @@ class LocalRunStore extends ChangeNotifier {
     await _markBlocked({runId: RunPushBlockReason.deletedElsewhere});
     await _writeRunFiles(
         [run],
-        () => writeJsonAtomic(File('${_dir.path}/$runId.json'), {
+        () => writeJsonAtomic(_files.of(runId), {
               kLocalStoreVersionKey: kLocalStoreSchemaVersion,
               'run': run.toJson(),
               'synced': false,
@@ -1789,9 +2206,13 @@ class LocalRunStore extends ChangeNotifier {
   /// id, gzipped for upload. It waits here for `drainImportQueue` too.
   ///
   /// Never writes over a run already here. Returns the ids it saved.
+  /// [readFor] as in [saveImport].
   Future<Set<String>> saveImportedRuns(List<Run> runs,
-          {Map<String, Uint8List> heartRate = const {}}) =>
-      _serialised(() => _saveImportedRuns(runs, heartRate));
+          {Map<String, Uint8List> heartRate = const {}, String? readFor}) =>
+      _serialised(() {
+        requireAccount(readFor);
+        return _saveImportedRuns(runs, heartRate);
+      });
 
   Future<Set<String>> _saveImportedRuns(
       List<Run> runs, Map<String, Uint8List> heartRate) async {
@@ -1822,14 +2243,7 @@ class LocalRunStore extends ChangeNotifier {
         await _writeImportedHeartRate(id, series);
       }
     }
-    final encoded = await compute(_encodeRunFiles, stamped);
-    await _writeRunFiles(
-        stamped,
-        () => Future.wait([
-              for (var i = 0; i < stamped.length; i++)
-                writeStringAtomic(
-                    File('${_dir.path}/${stamped[i].id}.json'), encoded[i]),
-            ]));
+    await _writeEncodedRuns(stamped);
     for (final run in stamped) {
       _upsertSummary(run, synced: false);
     }
@@ -1841,8 +2255,9 @@ class LocalRunStore extends ChangeNotifier {
   Directory get _importedHeartRateDir =>
       Directory('${_dir.path}/$_importedHeartRateDirname');
 
-  File _importedHeartRateFile(String runId) =>
-      File('${_importedHeartRateDir.path}/$runId$_importedHeartRateSuffix');
+  File _importedHeartRateFile(String runId) => isRowId(runId)
+      ? File('${_importedHeartRateDir.path}/$runId$_importedHeartRateSuffix')
+      : throw const UnusableRowId();
 
   Iterable<String> _importedHeartRateIds() {
     if (_dirOrNull == null || !_importedHeartRateDir.existsSync()) {
@@ -1987,13 +2402,54 @@ class LocalRunStore extends ChangeNotifier {
 
   /// Record that the server refused the waiting series of [runId]. It is left
   /// alone for an hour, then two, and after [heartRateRefusalsToPark] for the
-  /// same reason until its run or its file changes. The file is never deleted
-  /// for it and stays in a backup (decisions § 3185).
+  /// same reason until its run or its file changes, [heartRateParkedRetry] has
+  /// passed, once, or the runner asks ([retryParkedHeartRate]). The file is
+  /// never deleted for it and stays in a backup (decisions § 3185).
   Future<void> noteHeartRateRefused(String runId, String reason) =>
       _serialised(() async {
         final refusals = _heartRateRefusals();
         refusals[runId] = RunRefusal.after(refusals[runId], reason, clock());
         _writeHeartRateRefusals(refusals);
+        if (refusals[runId]?.times == heartRateRefusalsToPark) {
+          notifyListeners();
+        }
+      });
+
+  Set<String> _parkedHeartRate(Map<String, RunRefusal> refusals) {
+    final parked = {
+      for (final e in refusals.entries)
+        if (e.value.times >= heartRateRefusalsToPark) e.key,
+    };
+    return parked.isEmpty ? parked : parked.intersection(waitingHeartRateIds);
+  }
+
+  /// How many of this account's waiting series the server has refused too often
+  /// to be sent again unasked.
+  int get parkedHeartRateCount {
+    try {
+      return _parkedHeartRate(_heartRateRefusals()).length;
+    } catch (e) {
+      debugPrint('Failed to count parked heart rate: $e');
+      return 0;
+    }
+  }
+
+  /// Have this account's parked series sent once more, by the next drain. One
+  /// more refusal parks a series again. Returns how many there were.
+  Future<int> retryParkedHeartRate() => _serialised(() async {
+        final refusals = _heartRateRefusals();
+        final parked = _parkedHeartRate(refusals);
+        if (parked.isEmpty) return 0;
+        final now = clock().toUtc();
+        for (final id in parked) {
+          refusals[id] = RunRefusal(
+              reason: refusals[id]!.reason,
+              times: heartRateRefusalsToPark - 1,
+              until: now);
+        }
+        _writeHeartRateRefusals(refusals);
+        notifyListeners();
+        return parked.length;
       });
 
   /// Whether any imported run's heart-rate series is still on this phone only.
@@ -2030,8 +2486,10 @@ class LocalRunStore extends ChangeNotifier {
         final now = clock();
         bool held(String id) {
           final r = refusals[id];
-          return r != null &&
-              (r.times >= heartRateRefusalsToPark || r.holdsAt(now));
+          if (r == null) return false;
+          if (r.times < heartRateRefusalsToPark) return r.holdsAt(now);
+          return r.times > heartRateRefusalsToPark ||
+              now.isBefore(r.until.add(heartRateParkedRetry));
         }
 
         return [
@@ -2050,6 +2508,7 @@ class LocalRunStore extends ChangeNotifier {
       });
 
   Future<Uint8List?> readImportedHeartRate(String runId) async {
+    if (!isRowId(runId)) return null;
     final own = _importedHeartRateFile(runId);
     final file =
         own.existsSync() ? own : _handedOverHeartRate()[runId]?.file;
@@ -2066,55 +2525,127 @@ class LocalRunStore extends ChangeNotifier {
   ///
   /// A copy gives way only when nothing on it would be lost. One in
   /// [holdsMore], one edited here or one that cannot be read is parked as
-  /// [RunPushBlockReason.alreadyInAccount] for the runner to decide.
+  /// [RunPushBlockReason.alreadyInAccount] for the runner to decide, or as
+  /// [RunPushBlockReason.otherCopyInTrash] when the other is one of [inTrash].
   ///
-  /// Returns the ids to try again, because their series could not be moved.
+  /// One the account holds under its own id is this very run: it landed and the
+  /// answer was lost. It stays, as [readStored] gives it back from the account,
+  /// which may have been changed there since. Unread, or changed here
+  /// meanwhile, it waits for the next push (decisions § 3415).
+  ///
+  /// Returns the ids to try again, because their series could not be moved or
+  /// their row could not be read.
   Future<Set<String>> yieldToStored(
     Map<String, String> storedAs, {
     required String owner,
     Set<String> holdsMore = const {},
-  }) =>
-      _serialised(() async {
-        if (storedAs.isEmpty) return const {};
-        final kept = <String>{};
-        final parked = <String>{};
-        for (final MapEntry(key: id, value: storedId) in storedAs.entries) {
-          if (!hasRun(id)) continue;
-          final copy = await _runByIdRaw(id);
-          if (holdsMore.contains(id) ||
-              copy == null ||
-              copy.metadata?[MetadataKeys.editedHere] == true) {
-            parked.add(id);
-            continue;
-          }
-          try {
-            final file = _importedHeartRateFile(id);
-            if (!file.existsSync()) continue;
-            final dir = Directory('${_importedHeartRateDir.path}/$owner');
-            await dir.create();
-            await file
-                .rename('${dir.path}/$storedId$_importedHeartRateSuffix');
-            _forgetHeartRateRefusals([storedId]);
-          } catch (e) {
-            debugPrint('Failed to hand over the heart rate of $id: $e');
+    Set<String> inTrash = const {},
+    Future<List<Run>> Function(Iterable<String> ids)? readStored,
+  }) async {
+    final landed = {
+      for (final e in storedAs.entries)
+        if (e.key == e.value && !inTrash.contains(e.key)) e.key,
+    };
+    final rows = <String, Run>{};
+    if (landed.isNotEmpty && readStored != null) {
+      try {
+        for (final r in await readStored(landed)) {
+          rows[r.id] = r;
+        }
+      } catch (e) {
+        debugPrint('Landed imports not read back: $e');
+      }
+    }
+    return _serialised(() async {
+      if (storedAs.isEmpty) return const {};
+      final kept = <String>{};
+      final settled = <Run>[];
+      final parked = <String, RunPushBlockReason>{};
+      final deleting = pendingRemoteDeletesForUser(owner);
+      for (final MapEntry(key: id, value: storedId) in storedAs.entries) {
+        if (!hasRun(id)) continue;
+        final copy = await _runByIdRaw(id);
+        if (landed.contains(id)) {
+          final asSent = copy != null &&
+              !_isEdited(copy) &&
+              copy.metadata?[MetadataKeys.exportedRunId] != null &&
+              !deleting.contains(id);
+          if (rows[id] case final row? when asSent) {
+            settled.add(row);
+          } else {
             kept.add(id);
           }
+          continue;
         }
-        await _markBlocked({
-          for (final id in parked) id: RunPushBlockReason.alreadyInAccount,
-        });
-        await _deleteMany(storedAs.keys
-            .where((id) => !kept.contains(id) && !parked.contains(id)));
-        return kept;
-      });
+        if (holdsMore.contains(id) ||
+            copy == null ||
+            copy.metadata?[MetadataKeys.editedHere] == true) {
+          parked[id] = inTrash.contains(id)
+              ? RunPushBlockReason.otherCopyInTrash
+              : RunPushBlockReason.alreadyInAccount;
+          continue;
+        }
+        try {
+          final file = _importedHeartRateFile(id);
+          if (!file.existsSync()) continue;
+          final dir = Directory('${_importedHeartRateDir.path}/$owner');
+          await dir.create();
+          await file
+              .rename('${dir.path}/$storedId$_importedHeartRateSuffix');
+          _forgetHeartRateRefusals([storedId]);
+        } catch (e) {
+          debugPrint('Failed to hand over the heart rate of $id: $e');
+          kept.add(id);
+        }
+      }
+      await _markBlocked(parked);
+      await _deleteMany(storedAs.keys.where((id) =>
+          !landed.contains(id) &&
+          !kept.contains(id) &&
+          !parked.containsKey(id)));
+      if (settled.isNotEmpty && !await _settleLanded(settled, owner)) {
+        kept.addAll(settled.map((r) => r.id));
+      }
+      return kept;
+    });
+  }
 
-  /// Have a run parked as [RunPushBlockReason.alreadyInAccount] compared with
-  /// the account again: the runner has deleted the other one. It is parked
-  /// again if the account still has it.
-  Future<void> retryAlreadyInAccount(String runId) => _serialised(() async {
-        if (_blocked[runId] != RunPushBlockReason.alreadyInAccount) return;
+  /// Take [rows], the account's own copies of runs waiting here, in place of
+  /// those. False when they could not be written, with the runs still waiting.
+  Future<bool> _settleLanded(List<Run> rows, String owner) async {
+    final ids = {for (final r in rows) r.id};
+    _tagInIndex(owner, ids);
+    _syncedIds.addAll(ids);
+    try {
+      // Synced first: stopped in between, the older copy here is never sent
+      // over the account's row.
+      await _persistSyncedIds();
+      await _saveManyFromRemote(rows);
+      _markSummariesSynced(ids);
+      await _forgetRefused(ids);
+      return true;
+    } catch (e) {
+      debugPrint('Landed imports not settled: $e');
+      _syncedIds.removeAll(ids);
+      await _persistSyncedIds();
+      return false;
+    }
+  }
+
+  /// Have a run parked as [RunPushBlockReason.alreadyInAccount] or
+  /// [RunPushBlockReason.otherCopyInTrash] compared with the account again: the
+  /// runner has deleted the other one. It is parked again if the account still
+  /// has it, or skips this one because the other is in Recently deleted.
+  Future<void> retryAlreadyInAccount(String id) => _serialised(() async {
+        final runId = currentRunId(id);
+        final reason = _blocked[runId];
+        if (reason != RunPushBlockReason.alreadyInAccount &&
+            reason != RunPushBlockReason.otherCopyInTrash) {
+          return;
+        }
         final run = await _runByIdRaw(runId);
-        if (run != null) await _update(run);
+        if (run == null) return;
+        await _update(_withMetadata(run, {MetadataKeys.uploadAsked: true}));
       });
 
   /// Keep the heart-rate series of a run a backup is bringing back, to go up
@@ -2184,7 +2715,7 @@ class LocalRunStore extends ChangeNotifier {
           !_summaryVisible(s)) {
         continue;
       }
-      final loaded = await _readRunFile(File('${_dir.path}/${s.id}.json'));
+      final loaded = await _readRunOf(s.id);
       if (loaded != null) out.add(loaded.run);
     }
     return out;
@@ -2233,7 +2764,7 @@ class LocalRunStore extends ChangeNotifier {
       ...(await _readImportQueue()).difference(_clearedQueued),
       ..._importQueue,
     }..removeWhere((id) =>
-        !unwritten.contains(id) && !File('${_dir.path}/$id.json').existsSync());
+        !unwritten.contains(id) && !_hasRunFile(id));
     try {
       if (merged.isEmpty) {
         if (_importQueueFile.existsSync()) await _importQueueFile.delete();
@@ -2362,7 +2893,7 @@ class LocalRunStore extends ChangeNotifier {
         // whose run was deleted server-side. The run FILE is the
         // process-independent test — `_summaries` is only this process's view,
         // so pruning against it would delete the other's work.
-        if (File('${_dir.path}/$id.json').existsSync()) merged.add(id);
+        if (_hasRunFile(id)) merged.add(id);
       }
       try {
         await writeJsonAtomic(_syncedIdsFile, {
@@ -2436,7 +2967,8 @@ class LocalRunStore extends ChangeNotifier {
   /// Returns the stored run, or null if the id is unknown locally.
   Future<Run?> dropTrack(String runId) => _serialised(() => _dropTrack(runId));
 
-  Future<Run?> _dropTrack(String runId) async {
+  Future<Run?> _dropTrack(String id) async {
+    final runId = currentRunId(id);
     final existing = await _runByIdRaw(runId);
     if (existing == null) return null;
     if (existing.track.isEmpty) {
@@ -2480,13 +3012,13 @@ class LocalRunStore extends ChangeNotifier {
       final disk = await _readBlockedRuns() ?? const <String, RunPushBlockReason>{};
       final merged = <String, RunPushBlockReason>{
         for (final e in disk.entries)
-          if (!_clearedBlocked.contains(e.key) && File('${_dir.path}/${e.key}.json').existsSync())
+          if (!_clearedBlocked.contains(e.key) && _hasRunFile(e.key))
             e.key: e.value,
       }..addAll(_blocked);
       final refused = <String, RunRefusal>{
         for (final e in (await _readRefusedRuns()).entries)
           if (!_clearedBlocked.contains(e.key) &&
-              File('${_dir.path}/${e.key}.json').existsSync())
+              _hasRunFile(e.key))
             e.key: e.value,
       }..addAll(_refused);
       try {
@@ -2700,7 +3232,7 @@ class LocalRunStore extends ChangeNotifier {
       }
       // The run FILE is the process-independent liveness test — pruning
       // against `_summaries` would delete the other process's rows.
-      merged.removeWhere((id, _) => !File('${_dir.path}/$id.json').existsSync());
+      merged.removeWhere((id, _) => !_hasRunFile(id));
       final out = merged.values.toList()
         ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
       try {
@@ -2872,6 +3404,7 @@ class LocalRunStore extends ChangeNotifier {
   /// it could upload a run the background task has deleted meanwhile.
   Future<void> syncDeletes() => _serialised(() async {
         if (_dirOrNull == null) return;
+        await _catchUpMoved();
         final before = {
           for (final d in _deletes.values) (d.id, d.state),
         };
@@ -2894,7 +3427,21 @@ class LocalRunStore extends ChangeNotifier {
         }
       });
 
-  bool _hasRunFile(String id) => File('${_dir.path}/$id.json').existsSync();
+  /// The folder's own files, which no run's id may name.
+  static const _notRuns = {
+    _inProgressFilename,
+    _inProgressRouteFilename,
+    _syncedIdsFilename,
+    _pendingRemoteDeletesFilename,
+    _blockedRunsFilename,
+    _importQueueFilename,
+    _pendingEditsFilename,
+    _indexFilename,
+  };
+
+  RowFiles get _files => RowFiles(_dir, taken: _notRuns);
+
+  bool _hasRunFile(String id) => _files.existing(id) != null;
 
   Timer? _keptRunsDue;
 
@@ -3007,6 +3554,7 @@ class LocalRunStore extends ChangeNotifier {
 
     final pendingEdits = await _readPendingEdits();
     if (pendingEdits != null) _pendingEdits.addAll(pendingEdits);
+    _readMoved();
     await _adoptOldDeleteQueue();
     _deleteLog.sweep(_hasRunFile);
     _readDeletes();
@@ -3269,6 +3817,11 @@ class LocalRunStore extends ChangeNotifier {
     return null;
   }
 
+  Future<_LoadedRun?> _readRunOf(String id) async {
+    final file = _files.existing(id);
+    return file == null ? null : _readRunFile(file);
+  }
+
   Future<_LoadedRun?> _readRunFile(File file) async {
     try {
       final raw = await file.readAsString();
@@ -3352,6 +3905,8 @@ class _LoadedRun {
 
 /// The run files of [runs], encoded in a `compute()` isolate like
 /// [_encodeJson]. `Run.toJson` runs there too.
+enum _OldCopy { keep, drop, replace }
+
 List<String> _encodeRunFiles(List<Run> runs) => [
       for (final r in runs)
         jsonEncode({

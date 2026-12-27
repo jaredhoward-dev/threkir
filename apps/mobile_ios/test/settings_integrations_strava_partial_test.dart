@@ -20,6 +20,7 @@ class _FakeApi extends ApiClient {
   _FakeApi(this.result);
 
   StravaSyncResult result;
+  Exception? syncFails;
   final List<int> lookbacks = [];
 
   @override
@@ -43,6 +44,8 @@ class _FakeApi extends ApiClient {
   @override
   Future<StravaSyncResult> syncStrava({int lookbackDays = 90}) async {
     lookbacks.add(lookbackDays);
+    final fails = syncFails;
+    if (fails != null) throw fails;
     return result;
   }
 }
@@ -95,12 +98,62 @@ void main() {
     await _tapSync(tester, l10n);
 
     expect(
-      find.text(l10n.integrationsSyncPartialRateLimited(40, 2)),
+      find.text(l10n.integrationsSyncPartialRateLimited(40, 2, 'a while')),
       findsOneWidget,
     );
     expect(find.text(l10n.integrationsSyncResult(40, 2)), findsNothing);
 
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a throttled sync names the wait Strava gave', (tester) async {
+    const r = StravaSyncResult(
+      imported: 40,
+      skipped: 2,
+      failed: 0,
+      rateLimited: true,
+      retryAfterS: 23820,
+      complete: false,
+      resumable: false,
+    );
+    final l10n = await _pump(tester, r);
+    await _tapSync(tester, l10n);
+
+    expect(
+      find.text(
+          l10n.integrationsSyncPartialRateLimited(40, 2, 'about 7 hours')),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets(
+      'a sync during a Strava outage says Strava could not be reached, not '
+      'the generic line', (tester) async {
+    const r = StravaSyncResult(
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+      rateLimited: false,
+      complete: true,
+      resumable: false,
+    );
+    final api = _FakeApi(r)
+      ..syncFails = const StravaConnectFailure(StravaConnectError.unavailable,
+          code: 'strava_unavailable');
+    final l10n = await _pump(tester, r, api: api);
+    await _tapSync(tester, l10n);
+
+    expect(
+      find.text(
+          l10n.integrationsSyncFailed(l10n.integrationsStravaErrUnavailable)),
+      findsOneWidget,
+    );
+    expect(find.textContaining(l10n.authErrorGeneric), findsNothing);
+    expect(find.textContaining('strava_unavailable'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 9));
   });
 
   testWidgets('a sync truncated for any other reason is still partial',

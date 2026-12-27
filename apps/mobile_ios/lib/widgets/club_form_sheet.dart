@@ -288,7 +288,9 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
         showTopBanner(
           context,
           l10n.stravaClubsCreatedNotLinked(
-              stravaClubLinkErrorMessage(l10n, reason)),
+              stravaClubLinkErrorMessage(l10n, reason,
+                  retryAfterS:
+                      e is StravaClubLinkFailure ? e.retryAfterS : null)),
           duration: kTopBannerMaxDuration,
         );
       }

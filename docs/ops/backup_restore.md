@@ -105,16 +105,27 @@ first in the zip, says what each part is for in the account's language;
 ...`, not the columns of "A list of my runs"); and `gpx/` holds
 one GPX file per run whose track can be drawn, named
 `gpx/<date>-<time>-<title>.gpx` as in the GPX export, counted as `gpx` in the
-manifest. Restores read neither. The deprecated `export-data` Edge Function's
+manifest. Each names its run, so an import can tell a run that was deleted
+(`docs/features/integrations.md`, decisions § 3417). Restores read neither. The deprecated `export-data` Edge Function's
 archive does not carry them.
 
 The phone's Import > CSV reads the download's `runs.csv` as well as "A list of
 my runs": each run comes in as a summary (start, distance, time, source,
 activity, title, climb, average heart rate, did-not-finish, route, its external
-id and the whole `metadata` cell) with no map; the best-effort times, audience
-settings, finish time and event or race links in the file are not read, and a
-run the account already holds is skipped by its id, its external id, or its
-start, length and time. Pinned by
+id, its event and race links, and the whole `metadata` cell) with no map; the
+best-effort times, audience settings and finish time in the file are not read,
+and a run the account already holds is skipped by its id, its external id, or
+its start, length and time. A run in Recently deleted is left there and counted.
+Like a restore, it drops the link to an event the account cannot see and to a
+race that is gone, never the run. No run is saved under the file's own id: signed
+in it takes the id a backup of the same account would give it, so importing the
+CSV and later restoring the backup lands on one run and adds the map. Such a copy
+only gains the map, heart rate, route and race links it lacks: an edit made to it
+is kept, and a copy in Recently deleted stays there and is counted. When Recently
+deleted cannot be read, the restore stops before it writes anything. A run keeps
+its route only when the account holds that route or the file brings it. A CSV read
+signed out takes that id when an account first uploads it
+([decisions § 3378](../architecture/decisions.md)). Pinned by
 `apps/mobile_android/test/csv_everything_export_import_test.dart`
 ([decisions § 3240](../architecture/decisions.md)).
 
@@ -238,7 +249,9 @@ backed up and only when that account has health-data consent on record; one
 that cannot be read leaves `hr_series` in `incomplete`. A signed-in restore
 uploads it (with consent) and a signed-out one puts it back to wait for the
 run, as it does every `hr/` entry in the archive. One the server keeps refusing
-is parked, not deleted, and is still in the backup (decisions § 3185).
+is parked, not deleted, and is still in the backup (decisions § 3185). History
+says how many wait that way; "Sync all" tries them again, and each gets one more
+try by itself a week later (decisions § 3415).
 
 ## `gym_workouts.json`, `gym_sets.json`, `food_log.json`
 
@@ -299,9 +312,14 @@ the run restores without that file. Web folds the same way in `openZip`
 (`core/zip_archive.ts`), so a `\`-named backup restores there too. A backup
 zipped inside one folder (`my-backup/manifest.json`) is read from that folder
 on web and phone alike (§ Every download and its way back in, decisions § 3309).
-The phone skips a run or route whose id holds `/` or
-`\`, with the "no id" warning, because the id becomes a file name there
-([decisions § 3267](../architecture/decisions.md)).
+The phone skips a run, route, gym workout or food entry whose id holds `/`, `\`
+or a control character, or is `.` or `..`, with a warning that the app can't use
+its id, because the id becomes a file name there
+([decisions § 3267](../architecture/decisions.md), § 3417). Its stores refuse
+such an id themselves too, whoever hands it to them, along with one that is the
+name of a file the store keeps for itself (`row_file.dart`, § 3335, § 3421): a
+single save throws and writes nothing, and a batch of routes from the server
+skips that row and keeps the rest.
 
 ## `routes.json`, `goals.json`, `profile.json`
 
@@ -500,12 +518,19 @@ string; those stay in the error's log message. The phone's equivalents
   could not fetch is reported while its run still lands.
 - Restore is **resumable on conflict**. An `ON CONFLICT (id) DO UPDATE`
   upsert means an interrupted restore can be re-run and will converge.
-- **A blob the archive lacks leaves its column out of the upsert**, rather than
-  nulling it. PostgREST only `SET`s the columns it is handed, so an existing row
-  keeps the `track_url` / `hr_series_url` it already has; writing null instead
-  orphaned the Storage object and cost a run its GPS trace when a track-short
-  archive was restored into the very account it was taken from. A fresh insert
-  still lands with the column null, which is the truthful value there.
+- **A run's row goes first, then its files, then the row is linked to them**
+  (decisions § 3403). A run the account skips (Recently deleted, found by its
+  external id) or refuses gets no file at all, and a restore cut off part way
+  leaves at worst a run without its map, which restoring again adds. The first
+  write leaves `track_url` / `hr_series_url` out rather than nulling them:
+  PostgREST only `SET`s the columns it is handed, so a run already held keeps
+  the ones it has.
+- **A run or route whose id can't be used is left out before anything is sent**
+  (web and phone; decisions § 3417). An id becomes part of a file name, so one
+  with a `/` or `\` in it gets its own warning, apart from a row that has no id
+  at all. In another account's backup such a row used to be saved
+  under an id made from it. The phone does the same for a gym workout or food
+  entry, with one warning for an id that is missing or can't be used (§ 3421).
 - **A column this build's schema has no home for is dropped, not sent.** (web
   only so far — see the followup for the Dart half.) PostgREST refuses a
   payload naming a column the table does not have for the whole row, so an

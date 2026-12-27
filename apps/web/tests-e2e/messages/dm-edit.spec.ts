@@ -80,6 +80,8 @@ test.describe('/messages — edit a sent message', () => {
 			await expect(fixed).toBeVisible();
 			await expect(fixed.getByTestId('dm-edited')).toBeVisible();
 			await expect(s.page.getByTestId('dm-edit-form')).toHaveCount(0);
+			// The Save button left with the form, so focus is on the message's Edit.
+			await expect(fixed.getByTestId('dm-edit')).toBeFocused();
 
 			const row = await readMessage(freshId);
 			expect(row.body).toBe(`fixed ${stamp}`);
@@ -114,11 +116,13 @@ test.describe('/messages — edit a sent message', () => {
 			await s.page.goto(`/messages/${reader.id}`);
 			const fresh = s.page.getByTestId('dm-bubble').filter({ hasText: `fresh ${stamp}` });
 			await expect(fresh).toBeVisible({ timeout: 10_000 });
-			await fresh.getByTestId('dm-edit').click();
+			await fresh.getByTestId('dm-edit').press('Enter');
+			await expect(s.page.getByTestId('dm-edit-input')).toBeFocused();
 			await s.page.getByTestId('dm-edit-input').fill('never saved');
 			await s.page.getByTestId('dm-edit-input').press('Escape');
 			await expect(s.page.getByTestId('dm-edit-form')).toHaveCount(0);
 			await expect(fresh.getByTestId('dm-edited')).toHaveCount(0);
+			await expect(fresh.getByTestId('dm-edit')).toBeFocused();
 			expect((await readMessage(freshId)).edited_at).toBeNull();
 		} finally {
 			await s.close();

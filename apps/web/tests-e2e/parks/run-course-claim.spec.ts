@@ -109,13 +109,32 @@ test.describe('run detail add to board', () => {
 	test.describe('as the owner', () => {
 		test.use({ storageState: USER_A.storageStatePath });
 
+		test('a time added on another course keeps the pending line of the course the run chose', async ({ page, mockRoute }) => {
+			const { error } = await getAdminClient()
+				.from('runs')
+				.update({ metadata: { title: 'Plain park run', course_timing: 'finished' }, started_at: new Date().toISOString() })
+				.eq('id', runId);
+			if (error) throw error;
+			await mockRoute(page, '**/rest/v1/rpc/run_park_courses_scored*', (route) =>
+				route.fulfill({ status: 200, contentType: 'application/json', body: 'false' }),
+			);
+			await page.goto(`/runs/${runId}`);
+			const line = page.getByTestId('run-course-time-line');
+			await expect(line).toHaveAttribute('data-status', 'pending', { timeout: 20_000 });
+			await page.getByTestId('run-course-claim').getByRole('button', { name: `Add to board: ${shortName}` }).click();
+			await expect(page.getByTestId('run-park-course-chip')).toHaveCount(1, { timeout: 20_000 });
+			await expect(line).toHaveAttribute('data-status', 'pending');
+		});
+
 		test('a run that chose no course offers its time, and Add to board puts it on the board with its place', async ({ page }) => {
 			await page.goto(`/runs/${runId}`);
 			const claim = page.getByTestId('run-course-claim');
 			await expect(claim).toHaveCount(1, { timeout: 20_000 });
 			await expect(claim).toContainText(`You also ran ${shortName} in 6:00`);
 			await expect(claim).not.toContainText(courseName);
-			await expect(claim).toContainText('Only you can see this time.');
+			await expect(claim).toContainText(
+				"Only you can see this time. It doesn't count for your best time, done parks or achievements until you add it to the board.",
+			);
 			await expect(page.getByTestId('run-park-course-chip')).toHaveCount(0);
 
 			const claimed = page.waitForResponse(
@@ -132,6 +151,10 @@ test.describe('run detail add to board', () => {
 			await expect(chip).toContainText('#1 in May, #1 in 2026');
 			await expect(page.getByTestId('run-course-claim')).toHaveCount(0);
 			expect(await effortState()).toBe('ok');
+			// The button went with its line: the result is spoken, and focus is
+			// on the chip that took its place rather than on the page body.
+			await expect(page.getByTestId('toast-live-polite')).toContainText(`Added. Your ${shortName} time is on the board.`);
+			await expect(chip).toBeFocused();
 		});
 
 		test('leaving the line alone changes nothing: the time is still offered on the next visit', async ({ page }) => {

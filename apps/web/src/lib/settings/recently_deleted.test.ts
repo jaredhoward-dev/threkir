@@ -9,6 +9,8 @@ import { resolve } from 'node:path';
 import { insideIfBranch } from '../core/svelte_if_guard';
 import { en } from '../i18n/locales/en';
 import {
+	atRunVersion,
+	NO_VERSION,
 	bulkDeleteOutcome,
 	daysLeft,
 	deletedItemsPage,
@@ -55,6 +57,11 @@ test('two kinds sharing an id are two rows', () => {
 test('a blank name reads as no name', () => {
 	const { items } = deletedItemsPage([row({ name: '  ' }), row({ name: null }), row({ name: ' Oats ' })], 20);
 	assert.deepEqual(items.map((i) => i.name), [null, null, 'Oats']);
+});
+
+test('a run gone on Strava is marked, and a row from an older database is not', () => {
+	const { items } = deletedItemsPage([row({ item_kind: 'run', gone_on_strava: true }), row()], 20);
+	assert.deepEqual(items.map((i) => i.goneOnStrava), [true, false]);
 });
 
 test('a kind this build does not know is left out, and the page after it can still be read', () => {
@@ -205,8 +212,26 @@ test('a bulk delete says which runs can be restored, which are gone and which ar
 		trashed: ['a', 'd'],
 		deleted: ['c'],
 		failed: ['b'],
+		inUse: 0,
 		off: null,
 	});
+});
+
+test('a bulk delete counts the runs that could not go because they are in use', () => {
+	const results = [rejected({ code: '55006' }), rejected(BROKEN), rejected({ code: '55006' })];
+	const out = bulkDeleteOutcome(['a', 'b', 'c'], results, 'for_good');
+	assert.equal(out.inUse, 2);
+	assert.deepEqual(out.failed, ['a', 'b', 'c']);
+});
+
+test('a permanent delete of a run asks for donations before it removes anything', () => {
+	const data = readFileSync(resolve('src/lib/core/data.ts'), 'utf8');
+	const body = /async function eraseRun\(id: string\)[\s\S]*?\n\}/.exec(data)?.[0] ?? '';
+	assert.match(body, /^[^\n]+\n\tawait refuseIfDonatedTo\(id\);/);
+	const guard = /async function refuseIfDonatedTo[\s\S]*?\n\}/.exec(data)?.[0] ?? '';
+	assert.match(guard, /donor_count/);
+	assert.match(guard, /code: RUN_IN_USE/);
+	assert.doesNotMatch(guard, /catch/, 'a failed read must refuse');
 });
 
 test('a bulk delete that promised a restore and lost the trash part way asks again', () => {
@@ -269,4 +294,44 @@ test('a page of the trash that cannot be read is thrown, not a shorter list', as
 		}),
 		/network/,
 	);
+});
+
+test('a delete of a run names the version it read, and reads again when that moved on', async () => {
+	const stamps = ['s1', 's2'];
+	const sent: unknown[] = [];
+	const answer = await atRunVersion(
+		async () => ({ updated_at: stamps.shift() ?? null }),
+		async (at) => {
+			sent.push(at);
+			return at === 's2' ? 'moved' : 'changed';
+		},
+	);
+	assert.equal(answer, 'moved');
+	assert.deepEqual(sent, ['s1', 's2']);
+});
+
+test('a run that was not there is named by a version no run has', async () => {
+	const sent: unknown[] = [];
+	const send = async (at: unknown) => {
+		sent.push(at);
+		return 'not_found';
+	};
+	assert.equal(await atRunVersion(async () => null, send), 'not_found');
+	await atRunVersion(async () => ({ updated_at: null }), send);
+	assert.deepEqual(sent, [NO_VERSION, undefined]);
+});
+
+test('a run that keeps changing, or could not be read, is not deleted', async () => {
+	let sent = 0;
+	await assert.rejects(atRunVersion(async () => ({ updated_at: 's' }), async () => (sent++, 'changed')));
+	assert.equal(sent, 3);
+	await assert.rejects(
+		atRunVersion(
+			async () => {
+				throw new Error('offline');
+			},
+			async () => (sent++, 'moved'),
+		),
+	);
+	assert.equal(sent, 3);
 });

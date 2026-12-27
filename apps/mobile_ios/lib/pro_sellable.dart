@@ -126,6 +126,14 @@ Future<ProPerks> fetchProPerks() async {
   }
 }
 
+/// Whether the route page may say that AI descriptions are a Pro perk: they
+/// run on the Coach's key. Never throws; unknown reads as off.
+Future<bool> fetchCoachAvailable() async => (await fetchProPerks()).coach;
+
+/// Whether the route builder may say that server-drawn loops are a Pro perk.
+/// Never throws; unknown reads as off.
+Future<bool> fetchRouteGenAvailable() async => (await fetchProPerks()).routeGen;
+
 /// Whether the plan wizard's "Describe the plan you want" box and the Coach's
 /// plan-building prompts should show. Never throws; unknown reads as off.
 Future<bool> fetchAiPlanAvailable() async =>

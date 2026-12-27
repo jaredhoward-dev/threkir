@@ -743,11 +743,11 @@ export const PAIRS = [
 		note: 'stamped by the notify triggers from the activity that fired them; no client enumerates the three.',
 	},
 	{
-		// `_targetKeyFor` omits the five kinds that point at no shared entity,
+		// `_targetKeyFor` omits the kinds that point at no shared entity,
 		// so they take a per-row `solo:` key and can never collapse into each
 		// other; that is the grouping contract, not an oversight. `refund_failed`
-		// is deliberately among them: two reversed refunds are two sums of money
-		// owed, and "and 1 other" would hide one of them.
+		// and `payment_returned` are deliberately among them: two are two sums of
+		// money, and "and 1 other" would hide one of them.
 		tableColumn: 'notifications.kind',
 		clients: [
 			{ file: TS_TYPES, decl: 'NotificationKind', shape: 'union' },
@@ -755,7 +755,7 @@ export const PAIRS = [
 				file: 'apps/mobile_android/lib/notification_groups.dart',
 				decl: '_targetKeyFor',
 				shape: 'switch',
-				allowMissing: ['content_hidden', 'data_export_ready', 'data_export_failed', 'data_export_expired', 'refund_failed'],
+				allowMissing: ['content_hidden', 'data_export_ready', 'data_export_failed', 'data_export_expired', 'strava_run_removed', 'refund_failed', 'payment_returned'],
 			},
 			{
 				file: 'apps/mobile_android/lib/screens/profile_screen.dart',
@@ -917,6 +917,30 @@ export const PAIRS = [
 				// A park reads as its agency, which the `_` branch hands to agencyLabel.
 				allowMissing: ['park'],
 			},
+		],
+	},
+	{
+		tableColumn: 'event_orders.unseated_reason',
+		clients: [
+			{ file: 'apps/backend/supabase/functions/events-cancel/refund.ts', decl: 'UnseatedReason', shape: 'union' },
+		],
+	},
+	{
+		tableColumn: 'unmatched_payments.reason',
+		clients: [
+			{
+				file: 'apps/backend/supabase/functions/stripe-events-webhook/unmatched.ts',
+				decl: 'UnmatchedReason',
+				shape: 'union',
+				allowMissing: ['record_deleted'],
+			},
+		],
+		note: '`record_deleted` is written by the delete trigger, never by the webhook.',
+	},
+	{
+		tableColumn: 'unmatched_payments.state',
+		clients: [
+			{ file: 'apps/backend/supabase/functions/stripe-events-webhook/unmatched.ts', decl: 'UnmatchedState', shape: 'union' },
 		],
 	},
 	{

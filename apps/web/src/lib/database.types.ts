@@ -1819,17 +1819,21 @@ export type Database = {
           created_at: string
           currency: string
           event_id: string
-          host_user_id: string
+          host_user_id: string | null
           id: string
           instance_start: string
           paid_at: string | null
           platform_fee_cents: number
+          refund_attempt: number
           refund_initiated_at: string | null
+          refund_owed_at: string | null
           refunded_at: string | null
           reserved_until: string | null
+          seated_at: string | null
           status: string
           stripe_checkout_session_id: string | null
           stripe_payment_intent_id: string | null
+          unseated_reason: string | null
         }
         Insert: {
           amount_cents: number
@@ -1837,17 +1841,21 @@ export type Database = {
           created_at?: string
           currency?: string
           event_id: string
-          host_user_id: string
+          host_user_id?: string | null
           id?: string
           instance_start: string
           paid_at?: string | null
           platform_fee_cents?: number
+          refund_attempt?: number
           refund_initiated_at?: string | null
+          refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
+          seated_at?: string | null
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
+          unseated_reason?: string | null
         }
         Update: {
           amount_cents?: number
@@ -1855,17 +1863,21 @@ export type Database = {
           created_at?: string
           currency?: string
           event_id?: string
-          host_user_id?: string
+          host_user_id?: string | null
           id?: string
           instance_start?: string
           paid_at?: string | null
           platform_fee_cents?: number
+          refund_attempt?: number
           refund_initiated_at?: string | null
+          refund_owed_at?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
+          seated_at?: string | null
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
+          unseated_reason?: string | null
         }
         Relationships: [
           {
@@ -3188,13 +3200,16 @@ export type Database = {
           created_at: string | null
           disconnected_at: string | null
           disconnected_reason: string | null
+          end_dismissed_for: string | null
           external_first_name: string | null
           external_id: string | null
           external_last_name: string | null
           id: string
           last_sync_at: string | null
           provider: string
+          refresh_refused_at: string | null
           refresh_token_secret_id: string | null
+          revoke_unconfirmed_at: string | null
           scope: string | null
           sync_cursor: string | null
           token_expiry: string | null
@@ -3206,13 +3221,16 @@ export type Database = {
           created_at?: string | null
           disconnected_at?: string | null
           disconnected_reason?: string | null
+          end_dismissed_for?: string | null
           external_first_name?: string | null
           external_id?: string | null
           external_last_name?: string | null
           id?: string
           last_sync_at?: string | null
           provider: string
+          refresh_refused_at?: string | null
           refresh_token_secret_id?: string | null
+          revoke_unconfirmed_at?: string | null
           scope?: string | null
           sync_cursor?: string | null
           token_expiry?: string | null
@@ -3224,13 +3242,16 @@ export type Database = {
           created_at?: string | null
           disconnected_at?: string | null
           disconnected_reason?: string | null
+          end_dismissed_for?: string | null
           external_first_name?: string | null
           external_id?: string | null
           external_last_name?: string | null
           id?: string
           last_sync_at?: string | null
           provider?: string
+          refresh_refused_at?: string | null
           refresh_token_secret_id?: string | null
+          revoke_unconfirmed_at?: string | null
           scope?: string | null
           sync_cursor?: string | null
           token_expiry?: string | null
@@ -4060,6 +4081,63 @@ export type Database = {
           },
         ]
       }
+      park_course_claims: {
+        Row: {
+          claimed_at: string | null
+          park_course_id: string
+          run_id: string
+          user_id: string
+        }
+        Insert: {
+          claimed_at?: string | null
+          park_course_id: string
+          run_id: string
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string | null
+          park_course_id?: string
+          run_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "park_course_claims_park_course_id_fkey"
+            columns: ["park_course_id"]
+            isOneToOne: false
+            referencedRelation: "park_courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_claims_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "coached_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_claims_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "public_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_claims_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "park_course_claims_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "shared_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       park_course_line_surveys: {
         Row: {
           iqr_m: number
@@ -4421,12 +4499,34 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_problem_settlements: {
+        Row: {
+          note: string
+          problem_id: string
+          reason: string
+          settled_at: string
+        }
+        Insert: {
+          note: string
+          problem_id: string
+          reason: string
+          settled_at?: string
+        }
+        Update: {
+          note?: string
+          problem_id?: string
+          reason?: string
+          settled_at?: string
+        }
+        Relationships: []
+      }
       payment_refunds: {
         Row: {
           amount_cents: number
           created_at: string
           donation_id: string | null
           event_order_id: string | null
+          failed_at: string | null
           failure_reason: string | null
           id: string
           status: string
@@ -4438,6 +4538,7 @@ export type Database = {
           created_at?: string
           donation_id?: string | null
           event_order_id?: string | null
+          failed_at?: string | null
           failure_reason?: string | null
           id?: string
           status: string
@@ -4449,6 +4550,7 @@ export type Database = {
           created_at?: string
           donation_id?: string | null
           event_order_id?: string | null
+          failed_at?: string | null
           failure_reason?: string | null
           id?: string
           status?: string
@@ -6131,16 +6233,19 @@ export type Database = {
       run_deletions: {
         Row: {
           deleted_at: string
+          gone_on_strava: boolean
           run_id: string
           user_id: string
         }
         Insert: {
           deleted_at?: string
+          gone_on_strava?: boolean
           run_id: string
           user_id: string
         }
         Update: {
           deleted_at?: string
+          gone_on_strava?: boolean
           run_id?: string
           user_id?: string
         }
@@ -6678,6 +6783,7 @@ export type Database = {
           min_lat: number
           min_lng: number
           run_id: string
+          scored_activity_type: string | null
           scored_at: string
           track_version: string
         }
@@ -6688,6 +6794,7 @@ export type Database = {
           min_lat: number
           min_lng: number
           run_id: string
+          scored_activity_type?: string | null
           scored_at?: string
           track_version: string
         }
@@ -6698,6 +6805,7 @@ export type Database = {
           min_lat?: number
           min_lng?: number
           run_id?: string
+          scored_activity_type?: string | null
           scored_at?: string
           track_version?: string
         }
@@ -7478,6 +7586,48 @@ export type Database = {
           },
         ]
       }
+      unmatched_payments: {
+        Row: {
+          amount_cents: number | null
+          created_at: string
+          currency: string | null
+          failed_refund_ids: string[]
+          id: string
+          reason: string
+          record_id: string | null
+          refunded_at: string | null
+          state: string
+          state_changed_at: string
+          stripe_payment_intent_id: string
+        }
+        Insert: {
+          amount_cents?: number | null
+          created_at?: string
+          currency?: string | null
+          failed_refund_ids?: string[]
+          id?: string
+          reason: string
+          record_id?: string | null
+          refunded_at?: string | null
+          state: string
+          state_changed_at?: string
+          stripe_payment_intent_id: string
+        }
+        Update: {
+          amount_cents?: number | null
+          created_at?: string
+          currency?: string | null
+          failed_refund_ids?: string[]
+          id?: string
+          reason?: string
+          record_id?: string | null
+          refunded_at?: string | null
+          state?: string
+          state_changed_at?: string
+          stripe_payment_intent_id?: string
+        }
+        Relationships: []
+      }
       us_zcta_points: {
         Row: {
           lat: number
@@ -7769,16 +7919,19 @@ export type Database = {
       webhook_events: {
         Row: {
           event_id: string
+          processing_until: string | null
           provider: string
           received_at: string
         }
         Insert: {
           event_id: string
+          processing_until?: string | null
           provider: string
           received_at?: string
         }
         Update: {
           event_id?: string
+          processing_until?: string | null
           provider?: string
           received_at?: string
         }
@@ -8468,6 +8621,10 @@ export type Database = {
           value_num: number
         }[]
       }
+      add_sets_to_trashed_gym_workout: {
+        Args: { p_id: string; p_sets: Json }
+        Returns: string
+      }
       adjust_water_intake: {
         Args: { p_day: string; p_delta_ml: number; p_request_id: string }
         Returns: number
@@ -9133,6 +9290,10 @@ export type Database = {
         Returns: boolean
       }
       connector_age_state: { Args: never; Returns: string }
+      connector_request_app_name: {
+        Args: { p_authorization_id: string }
+        Returns: string
+      }
       course_line_survey_source: {
         Args: { p_course_id: string }
         Returns: Json
@@ -9211,6 +9372,10 @@ export type Database = {
         Returns: boolean
       }
       delete_notifications: { Args: { p_ids: string[] }; Returns: number }
+      delete_run_for_good: {
+        Args: { p_expected_updated_at?: string; p_id: string }
+        Returns: string
+      }
       delete_user_integration_secrets: {
         Args: { p_user_id: string }
         Returns: number
@@ -9240,6 +9405,15 @@ export type Database = {
           updated_at: string
           user_id: string
         }[]
+      }
+      disconnect_integration: {
+        Args: {
+          p_provider: string
+          p_revoke: string
+          p_seen_updated_at: string
+          p_user_id: string
+        }
+        Returns: string
       }
       discoverable_routes_in_bbox: {
         Args: {
@@ -9306,6 +9480,10 @@ export type Database = {
           title: string
           unread: number
         }[]
+      }
+      drop_parked_integration_tokens: {
+        Args: { p_provider: string; p_user_id: string }
+        Returns: boolean
       }
       duplicate_plan_week: {
         Args: { p_plan_id: string; p_week_index: number }
@@ -9395,6 +9573,10 @@ export type Database = {
         Returns: boolean
       }
       escalate_run_off_route: { Args: { p_run_id: string }; Returns: boolean }
+      event_checkout_refused_by_block: {
+        Args: { p_buyer_id: string; p_event_id: string; p_instance: string }
+        Returns: boolean
+      }
       event_course_times: {
         Args: { p_event_id: string; p_instance: string; p_limit?: number }
         Returns: {
@@ -9485,6 +9667,13 @@ export type Database = {
           kind: string
           run: Json
           run_id: string
+        }[]
+      }
+      export_job_counts: {
+        Args: { p_user_id: string }
+        Returns: {
+          count: number
+          kind: string
         }[]
       }
       export_retention_overrun: { Args: { p_grace?: string }; Returns: Json }
@@ -9621,6 +9810,10 @@ export type Database = {
       flag_segment_effort: {
         Args: { p_effort_id: string; p_notes: string }
         Returns: string
+      }
+      follows_strava_activity: {
+        Args: { p_activity_id: number; p_user_id: string }
+        Returns: boolean
       }
       fundraiser_anchor_visible: {
         Args: { p_event_id: string; p_run_id: string }
@@ -10216,6 +10409,7 @@ export type Database = {
         Returns: {
           deleted_at: string
           expires_at: string
+          gone_on_strava: boolean
           item_date: string
           item_id: string
           item_kind: string
@@ -10341,6 +10535,7 @@ export type Database = {
           id: string
           is_public_template: boolean
           made_by_claude: boolean
+          made_by_connected_app: boolean
           notes: string
           notes_withheld: boolean
           title: string
@@ -10354,6 +10549,7 @@ export type Database = {
           duration_s: number
           from_routine_id: string
           id: string
+          logged_by_connected_app: boolean
           notes: string
           notes_withheld: boolean
           set_count: number
@@ -10378,6 +10574,10 @@ export type Database = {
         }[]
       }
       mcp_link_run_to_route: { Args: { payload: Json }; Returns: Json }
+      mcp_list_food_log: {
+        Args: { p_from: string; p_limit: number; p_to: string }
+        Returns: Json[]
+      }
       mcp_list_gear: { Args: never; Returns: Json }
       mcp_list_saved_meals: { Args: never; Returns: Json }
       mcp_list_saved_routes: { Args: never; Returns: Json }
@@ -10633,7 +10833,28 @@ export type Database = {
           started_at: string
         }[]
       }
+      mcp_undo_manual_run: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          repeated: boolean
+          restorable_until: string
+          started_at: string
+        }[]
+      }
       mcp_undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
+      mcp_undoable_gym_workouts: {
+        Args: { p_workout_ids: string[] }
+        Returns: {
+          workout_id: string
+        }[]
+      }
+      mcp_undoable_runs: {
+        Args: { p_run_ids: string[] }
+        Returns: {
+          run_id: string
+        }[]
+      }
       mcp_update_food_entry: {
         Args: { changes: Json; p_id: string }
         Returns: Json
@@ -10661,7 +10882,10 @@ export type Database = {
         Args: { p_date: string; p_workout_id: string }
         Returns: string
       }
-      move_to_trash: { Args: { p_id: string; p_kind: string }; Returns: string }
+      move_to_trash: {
+        Args: { p_expected_updated_at?: string; p_id: string; p_kind: string }
+        Returns: string
+      }
       my_active_challenges: {
         Args: never
         Returns: {
@@ -10733,6 +10957,14 @@ export type Database = {
           status: string
           window_closes_at: string
           window_opens_at: string
+        }[]
+      }
+      my_returned_payment: {
+        Args: { p_event_id: string; p_instance_start: string }
+        Returns: {
+          amount_cents: number
+          currency: string
+          reason: string
         }[]
       }
       my_share_ref: { Args: never; Returns: string }
@@ -10835,6 +11067,21 @@ export type Database = {
           unit_key: string
         }[]
       }
+      park_course_group_runs: {
+        Args: { p_course_ids: string[] }
+        Returns: {
+          clubs: Json
+          id: string
+          park_course_id: string
+          recurrence_byday: string[]
+          recurrence_count: number
+          recurrence_freq: string
+          recurrence_until: string
+          starts_at: string
+          timezone: string
+          title: string
+        }[]
+      }
       park_course_line_spread: {
         Args: { p_course_id: string }
         Returns: {
@@ -10905,6 +11152,19 @@ export type Database = {
           park_id: string
         }[]
       }
+      payment_problems: {
+        Args: never
+        Returns: {
+          amount_cents: number
+          currency: string
+          problem_id: string
+          reason: string
+          since: string
+          stripe_checkout_session_id: string
+          stripe_payment_intent_id: string
+        }[]
+      }
+      payment_problems_summary: { Args: never; Returns: Json }
       personal_records: {
         Args: never
         Returns: {
@@ -11078,6 +11338,7 @@ export type Database = {
         Returns: string
       }
       publish_plan_to_library: { Args: { p_plan_id: string }; Returns: string }
+      purge_finished_unmatched_payments: { Args: never; Returns: number }
       purge_stale_mcp_tool_calls: { Args: never; Returns: number }
       purge_stale_plan_change_drafts: { Args: never; Returns: number }
       purge_stale_training_plan_drafts: { Args: never; Returns: number }
@@ -11186,6 +11447,15 @@ export type Database = {
         }
         Returns: number
       }
+      record_integration_refresh_refusal: {
+        Args: {
+          p_ends_link: boolean
+          p_provider: string
+          p_refused_refresh_token: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       record_map_match_result: {
         Args: {
           p_algorithm: string
@@ -11202,6 +11472,7 @@ export type Database = {
       }
       record_park_course_attempts: {
         Args: {
+          p_activity_type?: string
           p_attempts: Json
           p_matcher_version: number
           p_run_id: string
@@ -11271,6 +11542,7 @@ export type Database = {
       }
       record_run_signal_quality: {
         Args: {
+          p_activity_type?: string
           p_detector_version: number
           p_findings: Json
           p_flags: string[]
@@ -11281,6 +11553,7 @@ export type Database = {
       }
       record_segment_match: {
         Args: {
+          p_activity_type?: string
           p_candidates: string[]
           p_efforts: Json
           p_max_lat: number
@@ -11338,6 +11611,15 @@ export type Database = {
         Args: { p_conversation_id: string; p_user_id: string }
         Returns: undefined
       }
+      remove_run_deleted_on_strava: {
+        Args: {
+          p_activity_id: number
+          p_confirmed: boolean
+          p_deleted_at: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       rename_group: {
         Args: { p_conversation_id: string; p_title: string }
         Returns: undefined
@@ -11350,6 +11632,14 @@ export type Database = {
           p_week_id: string
         }
         Returns: string
+      }
+      report_strava_deletion: {
+        Args: {
+          p_activity_id: number
+          p_athlete_id: number
+          p_event_time: number
+        }
+        Returns: undefined
       }
       request_distance_recompute: {
         Args: { p_run_id: string }
@@ -11401,6 +11691,7 @@ export type Database = {
         Args: { p_id: string; p_kind: string }
         Returns: string
       }
+      restore_gym_workout_row: { Args: { p_row: Json }; Returns: boolean }
       resume_training_plan: {
         Args: {
           p_from_week_index?: number
@@ -11420,6 +11711,7 @@ export type Database = {
       }
       review_run_signal_quality: {
         Args: {
+          p_activity_type?: string
           p_detector_version: number
           p_review_flags: string[]
           p_run_id: string
@@ -11626,6 +11918,7 @@ export type Database = {
       run_park_course_times: {
         Args: { p_run_id: string }
         Returns: {
+          added_by_runner: boolean
           appeal_status: string
           counts_on_boards: boolean
           course_name: string
@@ -11699,6 +11992,16 @@ export type Database = {
           last_modified_at: string
           status: string
         }[]
+      }
+      save_gym_workout_edit: {
+        Args: {
+          p_expected_last_modified_at: string
+          p_expected_sets: Json
+          p_id: string
+          p_patch: Json
+          p_sets: Json
+        }
+        Returns: Json
       }
       save_session_plan: {
         Args: { p_expected_updated_at: string; p_id: string; payload: Json }
@@ -12045,6 +12348,10 @@ export type Database = {
           would_reopen: number
         }[]
       }
+      settle_payment_problem: {
+        Args: { p_note: string; p_problem_id: string; p_reason: string }
+        Returns: undefined
+      }
       settle_strava_track: {
         Args: { p_bests?: Json; p_run_id: string; p_track_url: string }
         Returns: boolean
@@ -12164,6 +12471,24 @@ export type Database = {
         Returns: string
       }
       sweep_challenge_completions: { Args: never; Returns: undefined }
+      take_strava_edit: {
+        Args: {
+          p_activity_id: number
+          p_activity_type: string
+          p_avg_bpm?: number
+          p_bests?: Json
+          p_distance_m: number
+          p_duration_s: number
+          p_elevation_m?: number
+          p_name: string
+          p_sport: string
+          p_started_at: string
+          p_track_stored?: boolean
+          p_track_url?: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       transfer_group_ownership: {
         Args: { p_conversation_id: string; p_user_id: string }
         Returns: undefined
@@ -12188,6 +12513,13 @@ export type Database = {
       undo_change_request: { Args: { p_id: string }; Returns: string }
       undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       unlink_club_strava: { Args: { p_club_id: string }; Returns: boolean }
+      unmatched_refunds_due: {
+        Args: { p_limit: number }
+        Returns: {
+          record_id: string
+          stripe_payment_intent_id: string
+        }[]
+      }
       unsend_direct_message: {
         Args: { p_message_id: string }
         Returns: {

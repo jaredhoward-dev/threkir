@@ -87,6 +87,10 @@ export const translation: GuideTranslation = {
 					text: 'Cuando se quedan fuera algunas actividades, la importación enumera cada una y el motivo, como una conexión perdida o un archivo que no se pudo leer. Vuelve a lanzar la importación para reintentarlas: lo que ya entró se omite, así que nada se duplica.',
 				},
 				{
+					type: 'p',
+					text: 'Una actividad muy larga puede tener un mapa demasiado grande para guardarlo en tu cuenta. La importación te lo indica, y elegir de nuevo el archivo no lo cambiará. En la web, la carrera se guarda sin su mapa. En la app del móvil, una carrera nueva así se queda en el móvil, con su mapa, hasta que la abras y elijas **Subir sin la traza**.',
+				},
+				{
 					type: 'note',
 					tone: 'caution',
 					text: 'Las carreras de un archivo de Strava llegan como privadas, y puedes cambiarlo en cada carrera. Las demás importaciones siguen tu privacidad predeterminada de las carreras, así que revísala antes de una importación grande si no quieres que años de carreras aparezcan en público de golpe. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]].',
@@ -118,7 +122,8 @@ export const translation: GuideTranslation = {
 		's3.b1': '5dbef244bd55926e',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
-		's4.b1': '83eb6ad953e627c7',
+		's4.b1': '62def7927f0a45bf',
+		's4.b2': '83eb6ad953e627c7',
 		's0.b2': '38746dc95049a57f',
 	},
 };

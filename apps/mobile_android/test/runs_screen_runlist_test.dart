@@ -76,8 +76,56 @@ class _TrashedImportApi extends _FakeApi {
           for (final r in runs)
             if (r.id == 'stuck') r.id,
         },
+        trackFailed: {
+          for (final r in runs)
+            if (r.id == 'stuck') r.id,
+        },
         alreadyStored: const {'imported': 'imported'},
         inTrash: const {'imported'},
+      );
+}
+
+/// Answers "sync all" as an account that could not be read, so every import
+/// waits for the duplicate check, and failing the run `stuck`.
+class _UncomparedImportsApi extends _FakeApi {
+  @override
+  Future<RunPushOutcome> saveRunsBatch(
+    List<Run> runs, {
+    int uploadConcurrency = 8,
+    int rowChunkSize = 100,
+    void Function(int saved)? onProgress,
+  }) async {
+    final uncompared = {
+      for (final r in runs)
+        if (r.source == RunSource.strava) r.id,
+    };
+    return RunPushOutcome(
+      retryable: {
+        ...uncompared,
+        for (final r in runs)
+          if (r.id == 'stuck') r.id,
+      },
+      trackFailed: {
+        for (final r in runs)
+          if (r.id == 'stuck') r.id,
+      },
+      uncompared: uncompared,
+    );
+  }
+}
+
+/// Answers "sync all" as a server that refuses the row of the run `refused`.
+class _RefusingApi extends _FakeApi {
+  @override
+  Future<RunPushOutcome> saveRunsBatch(
+    List<Run> runs, {
+    int uploadConcurrency = 8,
+    int rowChunkSize = 100,
+    void Function(int saved)? onProgress,
+  }) async =>
+      const RunPushOutcome(
+        retryable: {'refused'},
+        refused: {'refused': '23514 runs_distance_check'},
       );
 }
 
@@ -327,7 +375,11 @@ void main() {
       await tester.pumpAndSettle();
       final l10n = lookupAppLocalizations(const Locale('en'));
       final said = stuck
-          ? l10n.historySyncPartial(1, 2, l10n.historySyncTrackFailed(1))
+          ? l10n.historySyncPartial(
+              1,
+              2,
+              '${l10n.historySyncTrackFailed(1)}\n'
+              '${l10n.historySyncTriesAgain}')
           : '${l10n.historySyncAllDone(1)}\n'
               '${l10n.recentlyDeletedRunsNotAdded(1)}';
 
@@ -339,4 +391,107 @@ void main() {
       await tester.pump();
     });
   }
+
+  for (final stuck in [false, true]) {
+    testWidgets(
+        'sync all says imports wait for the duplicate check'
+        '${stuck ? ', apart from a run whose track failed' : ', not that a track failed'}',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final runStore = LocalRunStore();
+      await runStore.init(overrideDirectory: tmp('runs_uncompared_'));
+      await tester.runAsync(() async {
+        for (final (i, id)
+            in ['new', 'import-a', 'import-b', if (stuck) 'stuck'].indexed) {
+          await runStore.save(Run(
+            id: id,
+            startedAt: DateTime.now().toUtc().subtract(Duration(days: i + 1)),
+            duration: const Duration(minutes: 25),
+            distanceMetres: 5000,
+            source: id.startsWith('import') ? RunSource.strava : RunSource.app,
+          ));
+        }
+      });
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RunsScreen(
+          apiClient: _UncomparedImportsApi(),
+          runStore: runStore,
+          routeStore: LocalRouteStore(),
+          preferences: prefs,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final said = stuck
+          ? l10n.historySyncPartial(
+              1,
+              4,
+              '${l10n.historySyncTrackFailed(1)}\n'
+              '${l10n.historySyncImportsWaiting(2)}\n'
+              '${l10n.historySyncTriesAgain}')
+          : l10n.historySyncPartial(
+              1,
+              3,
+              '${l10n.historySyncImportsWaiting(2)}\n'
+              '${l10n.historySyncTriesAgain}');
+
+      await tester.runAsync(
+          () => tester.tap(find.byIcon(Icons.cloud_upload).hitTestable()));
+      await pumpUntil(tester, () => tester.any(find.text(said)),
+          describe: 'the sync summary "$said"');
+      expect(runStore.unsyncedRuns.map((r) => r.id).toSet(),
+          {'import-a', 'import-b', if (stuck) 'stuck'});
+      hideTopBanner();
+      await tester.pump();
+    });
+  }
+
+  testWidgets(
+      'sync all holds a run the server refused back from the automatic push',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = Preferences();
+    await prefs.init();
+    final runStore = LocalRunStore();
+    await runStore.init(overrideDirectory: tmp('runs_refused_'));
+    await tester.runAsync(() async {
+      for (final (i, id) in ['new', 'refused'].indexed) {
+        await runStore.save(Run(
+          id: id,
+          startedAt: DateTime.now().toUtc().subtract(Duration(days: i + 1)),
+          duration: const Duration(minutes: 25),
+          distanceMetres: 5000,
+          source: RunSource.app,
+        ));
+      }
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: RunsScreen(
+        apiClient: _RefusingApi(),
+        runStore: runStore,
+        routeStore: LocalRouteStore(),
+        preferences: prefs,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(runStore.pushableRuns.map((r) => r.id), contains('refused'));
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final said = l10n.historySyncPartial(
+        1, 2, '${l10n.historySyncRefused(1)}\n${l10n.historySyncTriesAgain}');
+
+    await tester.runAsync(
+        () => tester.tap(find.byIcon(Icons.cloud_upload).hitTestable()));
+    await pumpUntil(tester, () => tester.any(find.text(said)),
+        describe: 'the sync summary "$said"');
+    expect(runStore.unsyncedRuns.map((r) => r.id), ['refused']);
+    expect(runStore.pushableRuns, isEmpty);
+    hideTopBanner();
+    await tester.pump();
+  });
 }

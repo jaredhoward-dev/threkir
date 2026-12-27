@@ -156,6 +156,7 @@ class _CourseDriveScreenState extends State<CourseDriveScreen> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         key: const Key('course-drive-notice'),
+        scrollable: true,
         title: Text(l.courseDriveNoticeTitle),
         content: Text(l.courseDriveNoticeBody),
         actions: [

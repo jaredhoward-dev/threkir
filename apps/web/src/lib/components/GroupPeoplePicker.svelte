@@ -4,7 +4,9 @@
 	// 1:1 without a request (D1); a shared club or event also admits an invite,
 	// and the server decides every one with a single refusal (dm_recipients.ts
 	// explains why a block is never drawn here).
+	import { tick } from 'svelte';
 	import { m as tr } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import { hashHue } from '#lib/format/avatar.ts';
@@ -49,8 +51,15 @@
 		}
 	}
 
+	let picker = $state<HTMLElement>();
+
+	// Opened by a press that removed its own button, the picker is handed focus
+	// before it has a field; the field takes it once the list has been read.
 	$effect(() => {
-		void load();
+		void load().then(async () => {
+			await tick();
+			if (picker && document.activeElement === picker) picker.querySelector<HTMLElement>('input, button')?.focus();
+		});
 	});
 
 	function toggle(id: string, on: boolean) {
@@ -62,13 +71,13 @@
 	}
 </script>
 
-<div class="picker" data-testid="group-people-picker">
+<div class="picker" bind:this={picker} data-testid="group-people-picker">
 	{#if loading}
 		<p class="muted">{tr('shell.loading')}</p>
 	{:else if loadFailed}
 		<p class="muted" role="alert">
 			{tr('groups.peopleLoadFailed')}
-			<button type="button" class="btn btn-secondary btn-sm" onclick={() => void load()}>
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(load, ['[data-testid="group-people-picker"] [role="alert"] button', '[data-testid="group-people-search"]', '[data-testid="group-people-picker"]'])}>
 				{tr('messages.retry')}
 			</button>
 		</p>

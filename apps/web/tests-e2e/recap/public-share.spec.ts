@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { originOf } from '../fixtures/base-url';
 import { browserYear } from '../fixtures/dates';
+import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
 
@@ -30,6 +31,48 @@ test.describe('/recap/share/[id] — anon visitor', () => {
 		expect(res.headers()['content-type']).toBe('image/png');
 		const body = await res.body();
 		expect(body.length).toBeGreaterThan(0);
+	});
+});
+
+test.describe('/recap/share/[id] — a month published by an older client', () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+
+	test("its year-wide photo and record counts are left out, a month's own are shown", async ({ page, context }) => {
+		await acceptCookieConsent(context);
+		const admin = getAdminClient();
+		const key = { user_id: USER_A.id, period_kind: 'month', period_key: '2019-03' };
+		const snapshot = {
+			year: 2019,
+			month: 3,
+			runCount: 4,
+			totalDistanceM: 20000,
+			photoCount: 41,
+			personalRecordCount: 6,
+			badges: [{ id: 'pr-5', icon: 'trophy', value: 6 }],
+		};
+		const publish = async (body: object) => {
+			const { data, error } = await admin
+				.from('public_recaps')
+				.upsert({ ...key, snapshot: body }, { onConflict: 'user_id,period_kind,period_key' })
+				.select('id')
+				.single();
+			if (error) throw error;
+			await page.goto(`/recap/share/${data.id}`);
+			await expect(page.getByText('Longest run').first()).toBeVisible({ timeout: 10_000 });
+		};
+		try {
+			await publish(snapshot);
+			await expect(page.locator('#recap-records-card')).toHaveCount(0);
+			await expect(page.locator('#recap-photos-card')).toHaveCount(0);
+			await expect(page.getByText('Record breaker')).toHaveCount(0);
+
+			await publish({ ...snapshot, countsPeriod: 'month', photoCount: 2, personalRecordCount: 1, badges: [{ id: 'pr-1', icon: 'trophy', value: 1 }] });
+			await expect(page.locator('#recap-photos-card')).toContainText('2');
+			await expect(page.locator('#recap-records-card')).toContainText('set that month, even if beaten since');
+			await expect(page.getByText('1 earned in March 2019')).toBeVisible();
+		} finally {
+			await admin.from('public_recaps').delete().match(key);
+		}
 	});
 });
 

@@ -24,6 +24,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DangerZone from '#lib/components/DangerZone.svelte';
 	import MealPlanEditor from '#lib/components/MealPlanEditor.svelte';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let plan = $state<NutritionPlan | null>(null);
 	let assignments = $state<NutritionPlanAssignment[]>([]);
@@ -136,7 +137,7 @@
 		<div class="load-error" role="alert" data-testid="plan-load-error">
 			<p>{m('nutrition.plan.loadFailed')}</p>
 			{#if loadError}<p class="load-error-detail">{loadError}</p>{/if}
-			<button class="btn btn-outline" type="button" onclick={() => void load()}>{m('nutrition.retry')}</button>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['[data-testid="plan-load-error"] button', '#main-content h1', '[data-testid="plan-not-found"]'])}>{m('nutrition.retry')}</button>
 		</div>
 	{:else if !plan}
 		<p class="not-found" data-testid="plan-not-found">{m('nutrition.plan.notFound')}</p>
@@ -155,11 +156,11 @@
 			{/if}
 			{#snippet actions()}
 				{#if followingThis}
-					<button class="btn btn-outline" type="button" disabled={busy} onclick={() => void stop()} data-testid="plan-stop">
+					<button class="btn btn-outline" type="button" aria-disabled={busy} onclick={handsFocus(stop, '[data-testid="plan-detail-follow"]')} data-testid="plan-stop">
 						{m('nutrition.plan.stopFollowing')}
 					</button>
 				{:else}
-					<button class="btn btn-primary" type="button" disabled={busy} onclick={() => void follow()} data-testid="plan-detail-follow">
+					<button class="btn btn-primary" type="button" aria-disabled={busy} onclick={handsFocus(follow, '[data-testid="plan-stop"]')} data-testid="plan-detail-follow">
 						{m('nutrition.plan.follow')}
 					</button>
 				{/if}

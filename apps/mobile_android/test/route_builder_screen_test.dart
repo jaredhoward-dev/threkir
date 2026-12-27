@@ -401,8 +401,8 @@ void main() {
     await tester.tap(find.text('Generate loop'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    const body = "Target distance — we'll build a radial loop "
-        'around the current map centre.';
+    const body = 'Target distance. The loop starts and ends at the centre of '
+        'the map.';
     final sem = find.byWidgetPredicate(
       (w) => w is Semantics && w.properties.label == body,
     );

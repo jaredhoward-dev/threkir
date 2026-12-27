@@ -114,6 +114,9 @@ test.describe('park course time appeals', () => {
 			await expect(dialog).toContainText('(optional)');
 			await dialog.getByRole('button', { name: 'Send' }).click();
 			await expect(note.getByTestId('run-park-course-appeal-requested')).toBeVisible();
+			// Sending removed the button that opened the dialog, so focus goes
+			// to the heading over the note.
+			await expect(page.locator('#park-course-standing-heading')).toBeFocused();
 
 			// After a reload the server, not the page, says it is requested.
 			await page.reload();

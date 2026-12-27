@@ -215,6 +215,15 @@ export const DART_TEST_WRAPPERS = [
 			'and pumps until the store settles; run_screen_recording_flow_test declares every ' +
 			'case through it.',
 	},
+	{
+		call: 'storeWidgetTest',
+		definedIn: 'apps/mobile_android/test/pump_until.dart',
+		wraps: 'testWidgets',
+		reason:
+			'An offline store answers from memory while its files are still being written, so a ' +
+			'case that ends on the answer races the delete of its directory on a busy machine ' +
+			'(decisions § 1093). The wrapper pumps until the writes land.',
+	},
 ];
 
 /**

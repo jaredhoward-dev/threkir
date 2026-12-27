@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_preferences_screen.dart';
+import '../lib/widgets/option_dialog.dart';
 import '../lib/settings_sync.dart';
 
 class _FakeSettingsService extends SettingsService {
@@ -102,9 +103,9 @@ void main() {
     final sync = await _pumpPreferences(tester, <String, dynamic>{});
     await tester.tap(find.byKey(const Key('prefsCoachInMessages')));
     await tester.pumpAndSettle();
-    expect(find.byType(SimpleDialog), findsOneWidget);
+    expect(find.byType(OptionDialog), findsOneWidget);
     await tester.tap(find.descendant(
-      of: find.byType(SimpleDialog),
+      of: find.byType(OptionDialog),
       matching: find.text('Hidden'),
     ));
     await tester.pumpAndSettle();
@@ -119,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    expect(find.byType(SimpleDialog), findsNothing);
+    expect(find.byType(OptionDialog), findsNothing);
     expect(sync.coachRowWrites, isEmpty);
   });
 }

@@ -67,6 +67,7 @@ Future<void> reconcileServerRoutes(
   bool settled(Route r) =>
       routes.isSynced(r.id) &&
       !routes.hasPendingEdit(r.id) &&
+      routes.pendingMarkersFor(r.id).isEmpty &&
       !routes.pendingRemoteDeleteIds.contains(r.id);
   bool mine(Route r) {
     final tag = routes.ownerTag(r.id);

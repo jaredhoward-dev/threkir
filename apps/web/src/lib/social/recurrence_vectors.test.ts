@@ -85,18 +85,60 @@ function canonical(e: SeriesInput): boolean {
 }
 
 // The SQL's documented rule for a legacy (timezone-null) series: no single
-// instant is canonical, so it holds the series to its bounds and to a
-// whole-day offset from starts_at (±1 h for a DST shift). byday, biweekly
-// parity and recurrence_count are NOT checked. Restated here so the pgTAP
-// file pins exactly that, and so the test below can prove every instant any
-// viewer zone offers still passes it.
+// instant is canonical, so it accepts what the series offers for any local
+// date the start can have somewhere on earth, within the hour a clock change
+// moves it. A weekly one is held to its weekdays, week parity and count that
+// way (decisions § 3409), a monthly one to its day of month and count (§ 3386).
+// Restated here so the pgTAP file pins exactly that, and so the tests below can
+// prove every instant any viewer zone offers still passes it.
 function legacySqlRule(e: SeriesInput, at: Date): boolean {
 	const startSec = Math.floor(new Date(e.starts_at).getTime() / 1000) * 1000;
 	if (at.getTime() < startSec) return false;
 	if (e.recurrence_until && at.getTime() > new Date(e.recurrence_until).getTime()) return false;
-	if (e.recurrence_freq === 'monthly') return true;
-	const rem = ((at.getTime() - startSec) / 1000) % 86_400;
-	return rem <= 3600 || rem >= 82_800;
+	if (e.recurrence_freq === 'monthly') return legacyMonthlySqlRule(startSec, e.recurrence_count, at);
+	return legacyWeeklySqlRule(startSec, e, at);
+}
+
+const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+function legacyWeeklySqlRule(startSec: number, e: SeriesInput, at: Date): boolean {
+	const tod = ((startSec % DAY) + DAY) % DAY;
+	const days = Math.round((at.getTime() - startSec) / DAY);
+	if (Math.abs(at.getTime() - startSec - days * DAY) > 3_600_000) return false;
+	const dow = (day: number) => (((day + 3) % 7) + 7) % 7;
+	for (const k of [-1, 0, 1]) {
+		if ((k === -1 && tod >= 12 * 3_600_000) || (k === 1 && tod < 10 * 3_600_000)) continue;
+		const first = (startSec - tod) / DAY + k;
+		const monday = first - dow(first);
+		const byday: string[] = e.recurrence_byday?.length ? e.recurrence_byday : [WEEKDAYS[dow(first)]];
+		const step = e.recurrence_freq === 'biweekly' ? 2 : 1;
+		const eligible = (day: number) =>
+			byday.includes(WEEKDAYS[dow(day)]) && Math.floor((day - monday) / 7) % step === 0;
+		if (!eligible(first + days)) continue;
+		let n = 0;
+		for (let day = first; day <= first + days; day++) if (eligible(day)) n++;
+		if (e.recurrence_count == null || n <= e.recurrence_count) return true;
+	}
+	return false;
+}
+
+function legacyMonthlySqlRule(startSec: number, count: number | null, at: Date): boolean {
+	const start = new Date(startSec);
+	const tod = ((startSec % DAY) + DAY) % DAY;
+	const months =
+		(at.getUTCFullYear() - start.getUTCFullYear()) * 12 + at.getUTCMonth() - start.getUTCMonth();
+	for (const k of [-1, 0, 1]) {
+		if ((k === -1 && tod >= 12 * 3_600_000) || (k === 1 && tod < 10 * 3_600_000)) continue;
+		const local = new Date(startSec - tod + k * DAY);
+		for (let n = Math.max(months - 1, 0); n <= months + 1; n++) {
+			if (count != null && n >= count) continue;
+			const [y, m] = [local.getUTCFullYear(), local.getUTCMonth() + n];
+			const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+			const day = Date.UTC(y, m, Math.min(local.getUTCDate(), lastDay));
+			if (Math.abs(at.getTime() - (day - k * DAY + tod)) <= 3_600_000) return true;
+		}
+	}
+	return false;
 }
 
 function compute(fx: Fixture, s: Series): Required<Series> {
@@ -196,9 +238,11 @@ function renderPgtap(fx: Fixture): string {
 		'-- exactly. The window is the recurrence_utc_clock_legacy flag: the closed',
 		'-- pass deletes its row, so an absent flag is pinned strict. For a legacy',
 		'-- series with no timezone the clients expand in each viewer\'s local zone,',
-		'-- so the SQL deliberately checks only the bounds and a whole-day offset',
-		'-- (±1 h): those probes pin that documented rule, and the generator refuses',
-		'-- a fixture in which any viewer zone offers an instant the rule rejects.',
+		'-- so the SQL accepts what the series offers for any local date the start can',
+		'-- have, within an hour: weekdays, week parity and count for a weekly one',
+		'-- (20280628130000), day of month and count for a monthly one',
+		'-- (20280626100000). Those probes pin that documented rule, and the generator',
+		'-- refuses a fixture in which any viewer zone offers an instant it rejects.',
 		'',
 		'begin;',
 		`select plan(${asserts});`,
@@ -263,7 +307,9 @@ function renderPgtap(fx: Fixture): string {
 	fx.series.forEach((s, i) => {
 		const legacy = s.event.recurrence_freq != null && s.event.timezone == null;
 		const what = legacy
-			? 'matches the documented legacy rule (bounds + whole-day offset)'
+			? s.event.recurrence_freq === 'monthly'
+				? 'matches the documented legacy monthly rule (count + day of month in some zone)'
+				: 'matches the documented legacy weekly rule (weekdays, week parity and count in some zone)'
 			: 'agrees with expandInstances on every probe';
 		probeCheck(i, 'expect', `${s.name}: is_event_occurrence ${what}`);
 	});
@@ -361,6 +407,53 @@ test('recurrence vectors — the SQL is held to the client verdict, and a legacy
 				if (offered) assert.equal(p.sql, true, `${s.name}: SQL would refuse ${p.at}, which a viewer is offered`);
 			} else {
 				assert.equal(p.sql, p.occurrence[fixture.viewer_zones[0]], `${s.name} at ${p.at}`);
+			}
+		}
+	}
+});
+
+test('recurrence vectors — no zone on earth is offered a legacy monthly date the SQL refuses', () => {
+	const zones = ['Etc/GMT+12', 'Pacific/Pago_Pago', 'America/St_Johns', 'America/Santiago', 'Europe/London',
+		'Asia/Kathmandu', 'Australia/Lord_Howe', 'Australia/Sydney', 'Pacific/Auckland', 'Pacific/Chatham', 'Pacific/Kiritimati'];
+	for (const day of ['28', '29', '30', '31']) {
+		for (const clock of ['00:30', '06:00', '09:59', '10:00', '11:59', '12:00', '18:45', '23:30']) {
+			const event: SeriesInput = {
+				starts_at: `2027-01-${day}T${clock}:00.000Z`, recurrence_freq: 'monthly', recurrence_byday: null,
+				recurrence_until: null, recurrence_count: null, timezone: null
+			};
+			for (const zone of zones) {
+				const offered = inZone(zone, () =>
+					expandInstances(ev(event), new Date(event.starts_at), new Date('2029-04-01T00:00:00Z'), 1000));
+				assert.ok(offered.length >= 26, `${zone}: ${offered.length}`);
+				for (const at of offered) {
+					assert.ok(legacySqlRule(event, at), `${event.starts_at} in ${zone}: ${at.toISOString()}`);
+				}
+			}
+		}
+	}
+});
+
+test('recurrence vectors — no zone on earth is offered a legacy weekly date the SQL refuses', () => {
+	const zones = ['Etc/GMT+12', 'Pacific/Pago_Pago', 'America/St_Johns', 'America/Santiago', 'Europe/London',
+		'Asia/Kathmandu', 'Australia/Lord_Howe', 'Australia/Sydney', 'Pacific/Auckland', 'Pacific/Chatham', 'Pacific/Kiritimati'];
+	const bydays: SeriesInput['recurrence_byday'][] = [null, ['SA'], ['SU', 'MO'], ['TU', 'TH', 'SA']];
+	for (const freq of ['weekly', 'biweekly'] as const) {
+		for (const byday of bydays) {
+			for (const count of [null, 9]) {
+				for (const clock of ['00:30', '09:59', '10:00', '11:59', '12:00', '23:30']) {
+					const event: SeriesInput = {
+						starts_at: `2027-03-07T${clock}:00.000Z`, recurrence_freq: freq, recurrence_byday: byday,
+						recurrence_until: null, recurrence_count: count, timezone: null
+					};
+					for (const zone of zones) {
+						const offered = inZone(zone, () =>
+							expandInstances(ev(event), new Date(event.starts_at), new Date('2027-12-01T00:00:00Z'), 1000));
+						assert.ok(count == null ? offered.length >= 19 : offered.length === count, `${zone}: ${offered.length}`);
+						for (const at of offered) {
+							assert.ok(legacySqlRule(event, at), `${JSON.stringify(event)} in ${zone}: ${at.toISOString()}`);
+						}
+					}
+				}
 			}
 		}
 	}

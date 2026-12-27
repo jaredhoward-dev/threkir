@@ -17,7 +17,7 @@ top week, unique routes, photo + PR counts, an earned trophy grid, and a
 
 `apps/web/src/lib/runs/recap.ts` ↔ `apps/mobile_android/lib/recap.dart` (kept
 byte-behaviour-identical; registered in the root `CLAUDE.md` parity list,
-40 web mirror tests / 36 Dart).
+53 tests each).
 
 - `buildYearInRunningRecap(runs, year, extras?)` → `YearInRunningRecap`.
   Pass **all** the user's runs (not just the year's) so the streak can extend
@@ -35,7 +35,11 @@ byte-behaviour-identical; registered in the root `CLAUDE.md` parity list,
   `monthly` 12-bucket strip is carried through (the month card hides it in the
   UI).
 - `computeRecapBadges(...)` → the earned-only trophy grid: one badge per
-  category, highest tier reached wins.
+  category, highest tier reached wins. The line beside the heading counts them
+  and names the period, the month on a month recap and the year on a year one
+  ("7 earned in March 2026"), on the page, its share page and the video:
+  `recapEarnedLine` in `lib/share/recap_card_text.ts` (decisions § 3383). The
+  phone draws no trophy grid.
 - `RecapExtras { photoCount, personalRecordCount, parkCourseCount, parkCount }`.
   The park pair comes from the period's park course efforts through
   `recapParkSummary` (`park_courses` pair, decisions § 2405); the recap shows a
@@ -49,6 +53,19 @@ byte-behaviour-identical; registered in the root `CLAUDE.md` parity list,
   `ApiClient.fetchRecapCounts` is the same read and publishes nothing when it or
   the park read fails, because a snapshot replaces the one web published. Negative
   inputs clamp to 0.
+- **A month counts its own photos and records** (decisions § 3372), between the
+  runner's local midnights: web `fetchMonthRecapExtras`, phone
+  `ApiClient.fetchMonthRecapCounts`. A month's records are the distances at which
+  a record was set in it, beaten since or not (`recordsSetBetween`, from
+  `personal_records` and the `personal_record_improvements` log), and the card
+  reads "set that month, even if beaten since". A month from before the log began
+  (2026-11) can only count records that still stand. The year is unchanged: UTC
+  bounds, standing records.
+- **`countsPeriod: 'month'`** marks a month snapshot whose counts are the month's.
+  One without it came from an older client and holds the year's counts, or an
+  unread 0, so the share page leaves out both cards and the record and photo
+  trophies (`recapCountsShown`, `recapBadgesFromSnapshot`). An older client that
+  re-publishes a month replaces the whole snapshot and so drops the mark too.
 - `computeRecapBadges` returns each badge as an id, an icon and the number or
   start time its detail names (`value`), never words. The trophy grid reads the
   label and detail from the reader's catalogue through `recapBadgeText`

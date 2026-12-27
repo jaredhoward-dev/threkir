@@ -29,6 +29,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import type { PlanWorkout } from '#lib/types.ts';
@@ -130,9 +131,9 @@
 	// the other button on the same panel puts it back (conventions.md §
 	// Destructive actions). Mobile twin: WorkoutDetailScreen._setCompleted.
 	function unlink() {
-		if (!workout || !isWorkoutCompleted(workout)) return;
+		if (!workout || updating || !isWorkoutCompleted(workout)) return;
 		if (workout.completed_run_id) showUnlinkConfirm = true;
-		else void setCompleted(false);
+		else return setCompleted(false);
 	}
 
 	let updating = $state(false);
@@ -309,9 +310,10 @@
 			title={t('workoutDetail.loadFailedTitle')}
 			text={t('workoutDetail.loadFailedText')}
 			role="alert"
+			data-testid="workout-load-error"
 		>
 			{#snippet actions()}
-				<button type="button" class="btn btn-primary" onclick={load}>{t('workoutDetail.retry')}</button>
+				<button type="button" class="btn btn-primary" onclick={handsFocus(load, ['[data-testid="workout-load-error"] button', '#main-content h1', '#main-content .empty-state-title'])}>{t('workoutDetail.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	</div>
@@ -433,7 +435,7 @@
 								{t('workoutDetail.relink')}
 							</button>
 						{/if}
-						<button class="btn-ghost" onclick={unlink} disabled={updating}>
+						<button class="btn-ghost" onclick={handsFocus(unlink, '.skip-only button')} aria-disabled={updating}>
 							{workout.completed_run_id ? t('workoutDetail.unlink') : t('workoutDetail.markNotDone')}
 						</button>
 					</div>
@@ -443,17 +445,17 @@
 					<span class="material-symbols" aria-hidden="true">skip_next</span>
 					<span class="skipped-label">{t('workoutDetail.skipped')}</span>
 					<div class="completed-actions">
-						<button class="btn-ghost" onclick={toggleSkip} disabled={skipping}>
+						<button class="btn-ghost" onclick={handsFocus(toggleSkip, ['.skipped-card button', '.skip-only button:last-child'])} aria-disabled={skipping}>
 							{t('workoutDetail.unskip')}
 						</button>
 					</div>
 				</div>
 			{:else if workout.kind !== 'rest'}
 				<div class="completed-actions skip-only">
-					<button class="btn-ghost" onclick={() => setCompleted(true)} disabled={updating}>
+					<button class="btn-ghost" onclick={handsFocus(() => setCompleted(true), '.completed-card button')} aria-disabled={updating}>
 						{t('workoutDetail.markDone')}
 					</button>
-					<button class="btn-ghost" onclick={toggleSkip} disabled={skipping}>
+					<button class="btn-ghost" onclick={handsFocus(toggleSkip, ['.skipped-card button', '.skip-only button:last-child'])} aria-disabled={skipping}>
 						{t('workoutDetail.skip')}
 					</button>
 				</div>
@@ -587,7 +589,7 @@
 	{:else if relinkError}
 		<div class="relink-status relink-error" role="alert">
 			<p>{t('workoutDetail.relinkError')}</p>
-			<button class="btn btn-secondary btn-sm" onclick={openRelink}>
+			<button class="btn btn-secondary btn-sm" onclick={handsFocus(openRelink, ['[data-testid="relink-modal"] .relink-error button', '[data-testid="relink-modal"] .relink-run', '[data-testid="relink-modal"] .relink-status'])}>
 				{t('workoutDetail.relinkRetry')}
 			</button>
 		</div>

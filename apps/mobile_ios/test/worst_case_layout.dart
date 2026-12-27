@@ -285,6 +285,9 @@ Future<void> expectDialogReadable(WidgetTester tester, String body) async {
   }
   final text = find.descendant(of: dialog, matching: find.text(body));
   final view = find.ancestor(of: text, matching: find.byType(Scrollable)).first;
+  // A strip too short to show a whole line scrolls, and still can't be read.
+  expect(tester.getSize(view).height, greaterThan(40),
+      reason: 'the title and the buttons leave the body no room');
   final position = tester.state<ScrollableState>(view).position;
   position.jumpTo(position.maxScrollExtent);
   await tester.pump();

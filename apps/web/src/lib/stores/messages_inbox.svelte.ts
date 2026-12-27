@@ -80,6 +80,9 @@ type HideOptions = {
 class MessagesInboxStore {
 	threads = $state<DmThread[]>([]);
 	threadsError = $state(false);
+	/// True until loadThreads answers, so an empty list is not yet "no
+	/// conversations". A poll or a refresh leaves it alone.
+	threadsLoading = $state(true);
 	/// Null while unknown and whenever the Coach is off for this deploy.
 	coach = $state<CoachInboxState | null>(null);
 	/// The inbox is showing its Archived list.
@@ -123,6 +126,7 @@ class MessagesInboxStore {
 		this.#userId = userId;
 		this.threads = [];
 		this.threadsError = false;
+		this.threadsLoading = true;
 		this.coach = null;
 		this.showingArchived = false;
 		this.showingRequests = false;
@@ -161,27 +165,30 @@ class MessagesInboxStore {
 
 	async loadThreads() {
 		this.threadsError = false;
+		this.threadsLoading = true;
 		const userId = this.#userId;
 		const startedAt = performance.now();
 		try {
 			this.#apply(await fetchDmThreads(), startedAt, userId);
 		} catch {
-			this.threadsError = true;
+			if (userId === this.#userId) this.threadsError = true;
+		} finally {
+			if (userId === this.#userId) this.threadsLoading = false;
 		}
 	}
 
 	/// A failed poll keeps the list it has and logs: the next tick is the
-	/// retry, and a banner every 30 s would be noise. A list that never loaded
-	/// retries through loadThreads so its error state can clear.
+	/// retry, and a banner every 30 s would be noise. A list that failed to
+	/// load keeps its error, and the Retry in it, until a poll brings the list.
 	async poll() {
 		if (this.#groupsUnknown) void this.loadGroups();
 		if (this.#polling) return;
-		if (this.threadsError) return this.loadThreads();
 		this.#polling = true;
 		const userId = this.#userId;
 		const startedAt = performance.now();
 		try {
 			this.#apply(await fetchDmThreads(), startedAt, userId);
+			if (userId === this.#userId) this.threadsError = false;
 		} catch (e) {
 			console.warn('messages inbox poll failed', e);
 		} finally {

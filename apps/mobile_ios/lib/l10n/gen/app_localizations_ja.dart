@@ -309,6 +309,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get importFileUnreadable => 'このファイルは想定された形式ではありません。';
 
   @override
+  String get importAccountChanged =>
+      'インポート中にログインしているアカウントが変わったため、インポートを中止しました。ここまでに保存したランは最初のアカウントに残ります。残りを追加するには、そのアカウントでログインしてもう一度インポートしてください。';
+
+  @override
   String get importRefusedNotStravaExport =>
       'これはStravaのエクスポートではありません。activities.csvが含まれていません。';
 
@@ -512,11 +516,72 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importResultFilledMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '地図がなかった$count件のランに地図を追加',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランに地図がありません。追加するには、同じファイルをもう一度選んでください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultFilledPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '足りなかった写真を$count枚追加',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランに写真が足りません。追加するには、同じファイルをもう一度選んでください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultPhotosHeld(int count, String action) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count件のランは、地図が大きすぎてアカウントに保存できないため、写真をまだ追加できません。各ランを開いて「$action」をタップし、そのあと同じファイルをもう一度選ぶと、写真が追加されます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$count件のランに地図がありません。アーカイブ内のファイルを読み取れませんでした。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultTooLargeMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランは取り込まれていますが、地図が大きすぎてアカウントに保存できません。ファイルをもう一度選んでも変わりません。',
     );
     return '$_temp0';
   }
@@ -639,6 +704,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'バックアップ内のラン #$index のIDはこのアプリで使えないため、スキップしました。';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'バックアップ内のルート #$index のIDはこのアプリで使えないため、スキップしました。';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'ラン $id はすでにこのデバイスにあるため、スキップしました。';
   }
@@ -669,6 +744,16 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String importRestoreWarnRoute(String id, String error) {
     return 'ルート $id は復元されませんでした：$error';
+  }
+
+  @override
+  String importRestoreWarnGymUnusableId(int index) {
+    return 'バックアップ内のジムのワークアウト #$index には、このアプリで使えるIDがないため、スキップしました。';
+  }
+
+  @override
+  String importRestoreWarnFoodUnusableId(int index) {
+    return 'バックアップ内の食事記録 #$index には、このアプリで使えるIDがないため、スキップしました。';
   }
 
   @override
@@ -2939,7 +3024,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'アプリを離れている間、位置情報の記録が一時停止しました — タイムは計測を続け、記録済みのデータは失われていませんが、画面外で進んだ距離は加算されていません。バックグラウンドでも記録するには、位置情報を「常に許可」に設定してください。';
+      '画面外で進んだ距離は加算されていませんが、タイムは計測しています。位置情報を「常に許可」に設定してください。';
 
   @override
   String get runPreciseLocationOff =>
@@ -3308,7 +3393,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return '$synced/$total を同期しました。エラー：$error';
+    return '$synced/$total を同期しました。$error';
   }
 
   @override
@@ -3316,10 +3401,76 @@ class AppLocalizationsJa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count件のランで GPS トラックをアップロードできませんでした — 残りは同期されました。次のサイクルで再試行します。',
+      other: '$count件のランの地図をアップロードできませんでした。',
     );
     return '$_temp0';
   }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '取り込んだ$count件のランは、すでにアカウントにあるかどうかを確認できなかったため、待機中です。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランがサーバーに受け付けられませんでした。何度も続く場合は、ランを開いて内容を確認してください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnconfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランを送信しましたが、届いたかどうかを確認できませんでした。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランはまだアップロードされていません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncSeveralReasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランが、さまざまな理由でまだアップロード待ちです。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncTriesAgain => 'すべてこのスマートフォンに残っています。アプリが自動でもう一度試します。';
+
+  @override
+  String historySyncHeartRate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'インポートした$count件のランの心拍数をアップロードできませんでした。心拍数はこのスマートフォンに残っています。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncHeartRateRetrying => 'アプリが今もう一度試しています。';
 
   @override
   String historySyncAllDone(int count) {
@@ -4417,7 +4568,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderModeStraight => '直線';
 
   @override
-  String get routeBuilderLoopDialogBody => '目標距離 — 現在の地図の中心を基点に放射状のループを作成します。';
+  String get routeBuilderLoopDialogBody => '目標距離。ループは地図の中心から出発し、同じ地点に戻ります。';
 
   @override
   String get routeBuilderCancel => 'キャンセル';
@@ -5880,6 +6031,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'データのエクスポートの保存期間が終了しました。必要な場合はもう一度リクエストしてください';
 
   @override
+  String get profileNotifStravaRunRemoved =>
+      'Stravaでランを削除したため、ここからも削除されました。復元しても、2日以内に完全に消去されます';
+
+  @override
+  String get profileNotifPaymentReturned => 'イベントのお支払いを返金しています。';
+
+  @override
   String get profileNotifRefundFailed =>
       '開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。';
 
@@ -5992,7 +6150,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get discoverNearLabel => '近く';
 
   @override
-  String get discoverNearPlaceholder => '場所の近く…';
+  String get discoverNearPlaceholder => '場所の近く';
 
   @override
   String get discoverNearMe => '現在地の近く';
@@ -6540,6 +6698,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventOccurrenceCancelled => 'この回はキャンセルされました。';
+
+  @override
+  String get eventOccurrenceMoved =>
+      'この日程はスケジュールからなくなったため、回答は保存されませんでした。現在の日程を確認して、もう一度回答してください。';
 
   @override
   String get eventRsvpWaitlisted => 'キャンセル待ち';
@@ -8925,6 +9087,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Stravaで削除されたため、復元しても2日以内に完全に消去されます。';
+
+  @override
   String get recentlyDeletedRestore => '元に戻す';
 
   @override
@@ -9009,10 +9175,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingTitle => 'あなたの確認待ち';
 
   @override
-  String get waitingIntro => '連携アプリがあなたの記録を変更しようとしたとき、ここで決められます。';
+  String get waitingIntro => '接続済みのアプリがあなたの記録を変更しようとしたとき、ここで決められます。';
 
   @override
-  String get waitingSubtitle => '連携アプリによる変更を承認、または取り消し';
+  String get waitingSubtitle => '接続済みのアプリによる変更を承認、または取り消し';
 
   @override
   String waitingCount(num count) {
@@ -9031,7 +9197,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get waitingEmptyTitle => '確認待ちはありません';
 
   @override
-  String get waitingEmptyBody => '連携アプリがあなたの記録を変更または削除しようとすると、まずここに表示されます。';
+  String get waitingEmptyBody => '接続済みのアプリがあなたの記録を変更または削除しようとすると、まずここに表示されます。';
 
   @override
   String get waitingAskedHeading => '回答が必要';
@@ -9071,7 +9237,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get waitingAsksEditRemoved => '連携を解除したアプリがこれを変更しようとしています。';
+  String get waitingAsksEditRemoved => '接続を解除したアプリがこれを変更しようとしています。';
 
   @override
   String waitingAsksDelete(String app) {
@@ -9079,7 +9245,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get waitingAsksDeleteRemoved => '連携を解除したアプリがこれを削除しようとしています。';
+  String get waitingAsksDeleteRemoved => '接続を解除したアプリがこれを削除しようとしています。';
 
   @override
   String waitingChangedBy(String app) {
@@ -9087,7 +9253,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get waitingChangedByRemoved => '連携を解除したアプリが変更';
+  String get waitingChangedByRemoved => '接続を解除したアプリが変更';
 
   @override
   String waitingDeletedBy(String app) {
@@ -9095,7 +9261,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get waitingDeletedByRemoved => '連携を解除したアプリが削除';
+  String get waitingDeletedByRemoved => '接続を解除したアプリが削除';
 
   @override
   String get waitingNow => '現在';
@@ -9189,6 +9355,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get waitingFieldOrder => '種目の順番';
+
+  @override
+  String get waitingFieldTempo => 'テンポ';
 
   @override
   String get waitingFieldFoodOrder => '食品の順番';
@@ -9367,6 +9536,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedRunsNotDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランが元に戻りました。「最近削除した項目」に移動できなかったため、削除されていません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get dataDownloadTitle => 'データをダウンロード';
 
   @override
@@ -9384,7 +9563,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      '表計算ファイル。あなたの単位と現地時刻で書かれます。「ランをインポート」で読み戻せますが、地図のない簡単な記録になります。復元できるコピーが必要なときは「すべて」を選んでください。';
+      '表計算ファイル。あなたの単位と現地時刻で書かれます。インポートすると、各ランの日付、距離、時間、タイトル、種類、獲得標高は戻りますが、地図は戻りません。';
 
   @override
   String get dataDownloadDownload => 'ダウンロード';
@@ -9639,11 +9818,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get integrationsStravaCsrfMismatch =>
-      'Stravaのサインインが拒否されました：CSRFステートが一致しません。もう一度お試しください。';
+      'Strava のサインインを確認できませんでした。もう一度連携してください。';
 
   @override
   String integrationsStravaConnectFailed(String error) {
-    return 'Stravaの接続に失敗しました：$error';
+    return 'Stravaの連携に失敗しました：$error';
   }
 
   @override
@@ -9664,10 +9843,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get integrationsStravaErrReconnect =>
-      'Strava がこの連携を受け付けなくなりました。接続を解除してから、もう一度連携してください。';
+      'Strava がこの連携を受け付けなくなりました。連携を解除してから、もう一度連携してください。';
 
   @override
-  String get integrationsStravaConnected => 'Stravaを接続しました。';
+  String get integrationsStravaErrUnavailable =>
+      '現在 Strava に接続できません。Strava との連携に問題はないため、再連携は不要です。しばらくしてからもう一度お試しください。';
+
+  @override
+  String get integrationsStravaConnected => 'Stravaを連携しました。';
 
   @override
   String integrationsSyncResult(int imported, int skipped) {
@@ -9680,9 +9863,28 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String integrationsSyncPartialRateLimited(int imported, int skipped) {
-    return 'Strava がリクエストを制限しているため、同期が途中で停止しました。新規$imported件、既存$skipped件。約15分後にもう一度お試しください。';
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  ) {
+    return 'Strava がリクエストを制限しているため、同期が途中で停止しました。新規$imported件、既存$skipped件。$wait後にもう一度お試しください。';
   }
+
+  @override
+  String integrationsStravaWaitMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n分');
+    return '約$_temp0';
+  }
+
+  @override
+  String integrationsStravaWaitHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n時間');
+    return '約$_temp0';
+  }
+
+  @override
+  String get integrationsStravaWaitUnknown => 'しばらく';
 
   @override
   String integrationsSyncResultWithFailed(
@@ -9702,8 +9904,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
+    String wait,
   ) {
-    return 'Strava を連携しましたが、Strava がリクエストを制限しているため最初のインポートが途中で停止しました。$imported件をインポート、$skipped件は既に存在します。約15分後にもう一度同期してください。';
+    return 'Strava を連携しましたが、Strava がリクエストを制限しているため最初のインポートが途中で停止しました。$imported件をインポート、$skipped件は既に存在します。$wait後にもう一度同期してください。';
   }
 
   @override
@@ -9712,7 +9915,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get integrationsStravaDisconnectTitle => 'Stravaの接続を解除しますか？';
+  String get integrationsStravaDisconnectTitle => 'Stravaの連携を解除しますか？';
 
   @override
   String get integrationsStravaDisconnectBody =>
@@ -9722,15 +9925,29 @@ class AppLocalizationsJa extends AppLocalizations {
   String get integrationsCancel => 'キャンセル';
 
   @override
-  String get integrationsDisconnect => '接続を解除';
+  String get integrationsDisconnect => '連携を解除';
 
   @override
-  String get integrationsStravaDisconnected => 'Stravaの接続を解除しました。';
+  String get integrationsStravaDisconnected => 'Stravaの連携を解除しました。';
 
   @override
   String integrationsDisconnectFailed(Object error) {
-    return '接続解除に失敗しました：$error';
+    return '連携を解除できませんでした：$error';
   }
+
+  @override
+  String get integrationsStravaErrDisconnectUnfinished =>
+      'Strava はまだここに連携されています。もう一度解除してください。';
+
+  @override
+  String get integrationsStravaGrantTitle => 'Strava アカウントを確認してください';
+
+  @override
+  String get integrationsStravaGrantBody =>
+      'ここでの Strava の連携は解除され、同期は停止しましたが、アクセス権が削除されたことを Strava から確認できませんでした。Strava アカウントに Threkir がまだ表示されている可能性があります。削除するには、strava.com/settings/apps を開き、Threkir のアクセスを取り消してください。';
+
+  @override
+  String get integrationsStravaGrantOpen => 'Strava を開く';
 
   @override
   String get integrationsParkrunFieldLabel => 'アスリート番号';
@@ -9800,14 +10017,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get integrationsStravaName => 'Strava';
 
   @override
-  String get integrationsStravaConnectSubtitle => '接続してアクティビティを自動同期';
+  String integrationsStravaEnded(String date) {
+    return 'Strava との連携は$dateに終了したため、新しいランが届かなくなっています。もう一度連携すると、また届くようになります。';
+  }
 
   @override
-  String get integrationsStravaWaitingFirstSync => '接続済み · 初回同期を待機中';
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'お使いの Strava アカウントが別の Threkir アカウントと連携しているため、$dateから新しいランが届いていません。こちらで受け取るには、先にそちらの連携を解除してください。';
+  }
+
+  @override
+  String get integrationsStravaFirstImportReach =>
+      '連携で取り込まれるのは直近90日分だけです。それより前のランは、最長1年前まで同期するか、Strava のエクスポートを読み込んでください。';
+
+  @override
+  String get integrationsStravaConnect => '連携する';
+
+  @override
+  String get integrationsStravaConnectSubtitle => '連携してアクティビティを自動同期';
+
+  @override
+  String get integrationsStravaWaitingFirstSync => '連携済み · 初回同期を待機中';
 
   @override
   String integrationsStravaLastSync(String time) {
-    return '接続済み · 最終同期 $time';
+    return '連携済み · 最終同期 $time';
   }
 
   @override
@@ -9842,7 +10076,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get integrationsSyncNow => '今すぐ同期';
 
   @override
-  String get integrationsSignInTitle => 'サインインしてサービスを接続';
+  String get integrationsSignInTitle => 'サインインしてサービスを連携';
 
   @override
   String get integrationsSignInSubtitle =>
@@ -11640,10 +11874,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runPhotosAdd => '写真を追加';
 
   @override
-  String get runPhotosCaptionPendingHint => 'キャプション（任意、280文字）';
-
-  @override
-  String get runPhotosCaptionHint => 'キャプション…';
+  String get photoCaptionLabel => 'キャプション（任意）';
 
   @override
   String get runPhotosCancel => 'キャンセル';
@@ -11706,12 +11937,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routePhotosAdd => '写真を追加';
 
   @override
-  String get routePhotosCaptionPendingHint => 'キャプション（任意、280文字）';
-
-  @override
-  String get routePhotosCaptionHint => 'キャプション…';
-
-  @override
   String get routePhotosCancel => 'キャンセル';
 
   @override
@@ -11769,12 +11994,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get clubPhotosEmpty => 'このクラブにはまだ写真がありません。';
-
-  @override
-  String get clubPhotosCaptionPendingHint => 'キャプション（任意、280文字）';
-
-  @override
-  String get clubPhotosCaptionHint => 'キャプション…';
 
   @override
   String get clubPhotosCancel => 'キャンセル';
@@ -13638,7 +13857,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymEditorTitlePlaceholder => '例：プッシュの日';
 
   @override
-  String get gymEditorExercisePlaceholder => '種目名';
+  String get gymEditorExerciseLabel => '種目名';
+
+  @override
+  String get gymEditorExercisePlaceholder => '例：スクワット';
 
   @override
   String get gymEditorRemoveExercise => '種目を削除';
@@ -14752,10 +14974,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionCancel => 'キャンセル';
 
   @override
-  String get nutritionSaveAsMealTitle => '食事テンプレートとして保存';
+  String get nutritionSaveAsMealTitle => '食事として保存';
 
   @override
-  String get nutritionTemplateName => 'テンプレート名';
+  String get nutritionTemplateName => '食事名';
 
   @override
   String get nutritionTemplateNamePlaceholder => '例：ランニング前の朝食';
@@ -14764,16 +14986,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionSaveTemplate => '食事を保存';
 
   @override
-  String get nutritionTemplateSaved => '食事テンプレートを保存しました。';
+  String get nutritionTemplateSaved => '食事を保存しました。';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'テンプレートを保存できませんでした：$error';
+    return '食事を保存できませんでした：$error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'テンプレートを削除できませんでした：$error';
+    return '保存した食事を削除できませんでした：$error';
   }
 
   @override
@@ -14785,7 +15007,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionDeleteTemplate => '削除';
 
   @override
-  String get nutritionDeleteTemplateTitle => 'この食事テンプレートを削除しますか？';
+  String get nutritionDeleteTemplateTitle => '保存したこの食事を削除しますか？';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {
@@ -14937,6 +15159,24 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get gymSessionLeaveBody =>
       '記録済みのセットは下書きとして保存されます。ジムタブからセッションを再開するか、破棄できます。';
+
+  @override
+  String get gymSessionFinishedElsewhere =>
+      'このワークアウトは別の端末で終了しています。ここで記録したセットはそのワークアウトに追加されます。';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'ここで記録したセットは、別の端末で終了したワークアウトに追加されます。';
+
+  @override
+  String get gymSessionLeaveFinished => '離れる';
+
+  @override
+  String get gymKeptBoth =>
+      'このワークアウトは別の端末でも変更されました。両方のセットを残したので、重複がないか確認してください。';
+
+  @override
+  String get gymBroughtBack => 'このワークアウトは別の端末で削除されましたが、ここで変更されていたため残しました。';
 
   @override
   String get gymSessionLeaveDraft => '中断して下書きを保存';
@@ -15163,7 +15403,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String sessionRunRepeat(int repeat, int total) {
-    return 'セット $repeat / $total';
+    return '$totalセット中$repeatセット目';
   }
 
   @override
@@ -16357,7 +16597,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesDistanceGroup => '距離';
 
   @override
-  String get racesNearPlace => '場所の近くで…';
+  String get racesNearPlace => '場所の近く';
 
   @override
   String racesDistanceAway(String distance) {
@@ -16790,7 +17030,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesDivisionAwardPlace => '表彰部門の順位';
 
   @override
-  String get racesAgeGroup => '年代';
+  String get racesAgeGroup => '年代別';
 
   @override
   String get racesBib => 'ゼッケン';
@@ -19338,6 +19578,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventSeriesWasCancelled => 'このシリーズはキャンセルされました。';
 
   @override
+  String eventPaymentReturnedFull(String price) {
+    return 'お支払いの時点でイベントが満員だったため、$priceを返金します。届くまでに数日かかることがあります。';
+  }
+
+  @override
+  String eventPaymentReturnedCalledOff(String price) {
+    return 'このイベントは中止になったため、$priceを返金します。届くまでに数日かかることがあります。';
+  }
+
+  @override
+  String eventPaymentReturnedAlreadyPaid(String price) {
+    return 'このイベントはすでにお支払い済みのため、2回目のお支払い$priceを返金します。届くまでに数日かかることがあります。';
+  }
+
+  @override
   String eventWaitlistOfferHeld(String time) {
     return '$timeまであなたの枠を確保しています。お支払いで確定します。期限を過ぎると次の方に回ります。';
   }
@@ -20069,10 +20324,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get stravaClubsReconnectText =>
-      'Strava との接続の有効期限が切れたため、Strava クラブを表示できません。';
+      'Strava との連携の有効期限が切れたため、Strava クラブを表示できません。';
 
   @override
-  String get stravaClubsReconnect => 'Strava を再接続';
+  String get stravaClubsReconnect => 'Strava を再連携';
 
   @override
   String get stravaClubsSetUp => 'Threkir で立ち上げる';
@@ -20128,7 +20383,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stravaClubsErrNotClubAdmin => 'リンクできるのは、Threkir クラブのオーナーか管理者だけです。';
 
   @override
-  String get stravaClubsErrReconnect => '設定で Strava を再接続してから、もう一度お試しください。';
+  String get stravaClubsErrReconnect => '設定で Strava を再連携してから、もう一度お試しください。';
+
+  @override
+  String stravaClubsErrRateLimited(String wait) {
+    return '現在 Strava がリクエストを制限しています。$wait後にもう一度お試しください。';
+  }
+
+  @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return '短時間に試した回数が多すぎます。$wait後にもう一度お試しください。';
+  }
 
   @override
   String get stravaClubsErrGeneric => 'クラブをリンクできませんでした。もう一度お試しください。';
@@ -22602,6 +22867,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get parksClosedBanner =>
       'このコースは閉鎖中です。タイムとランキングは残りますが、再開するまで走らないでください。';
+
+  @override
+  String parksClosureSource(String name) {
+    return '出典：$name';
+  }
 
   @override
   String parksSeasonReopens(String date) {
@@ -25624,6 +25894,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String parksGroupRunsShowMore(int count) {
+    return 'さらに$count件表示';
+  }
+
+  @override
+  String get parksGroupRunsCapped => 'この一覧に表示しきれないグループランがある可能性があります。';
+
+  @override
   String get eventCourseTimesTitle => 'このランで出たコースタイム';
 
   @override
@@ -25738,7 +26016,23 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get courseClaimNotOnBoard => 'ランキング対象外';
+  String courseClaimAddedOffBoard(String course) {
+    return '追加しましたが、$courseのタイムはランキングの対象外です。';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'ランキング未掲載';
+
+  @override
+  String get courseClaimPrivateNote =>
+      'このタイムはあなたにしか表示されません。ランキングに追加するまで、ベストタイム、完走した公園、実績には反映されません。';
+
+  @override
+  String get courseClaimChecking => 'タイムをランキング用に確認しています。数分かかることがあります。';
+
+  @override
+  String get courseClaimCheckedAfterUpload =>
+      'このランのアップロードが済むと、タイムがランキング用に確認されます。';
 
   @override
   String get courseClaimFailed => 'タイムをランキングに追加できませんでした。もう一度お試しください。';
@@ -25796,7 +26090,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get planAppChangeTitle => '連携アプリによる変更';
+  String get planAppChangeTitle => '接続済みのアプリによる変更';
 
   @override
   String planAppChangeMadeWith(String app) {
@@ -25804,7 +26098,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get planAppChangeUnknownApp => '連携アプリ';
+  String get planAppChangeUnknownApp => '接続済みのアプリ';
 
   @override
   String planAppChangeDraftTitle(String app) {
@@ -25893,7 +26187,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planAppChangeADay => '該当日';
 
   @override
-  String get planAppChangeLoadFailed => '連携アプリがこのプランに行った変更を読み込めませんでした。';
+  String get planAppChangeLoadFailed => '接続済みのアプリがこのプランに行った変更を読み込めませんでした。';
 
   @override
   String planAppChangeLineGoal(String from, String to) {
@@ -26207,7 +26501,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Threkirが有効にした場合のみ：トレーニング。あなたが伝えたランの記録（GPSや心拍数なし）と、予定したワークアウトの変更（移動、編集、追加、スキップ）。新しいプラン全体の下書きも作成できますが、そのプランはあなたがアプリで開始するまで始まりません。変更は、そのワークアウトを実施するか再度変更するまで元に戻せます。コーチが作成したプランの場合は、あなたが別の方法を選ばない限り、まずコーチに送られます。このアプリが記録したランには新しいランのデフォルトの公開範囲が適用されます。公開の場合は誰でも見ることができ、フォロワーに通知されます。';
+      'Threkirが有効にした場合のみ：トレーニング。あなたが伝えたランの記録（GPSや心拍数なし）と、予定したワークアウトの変更（移動、編集、追加、スキップ）。新しいプラン全体の下書きも作成できますが、そのプランはあなたがアプリで開始するまで始まりません。変更は、そのワークアウトを実施するか再度変更するまで元に戻せます。コーチが作成したプランの場合は、あなたが別の方法を選ばない限り、まずコーチに送られます。このアプリが記録したランは、その後あなたが変更していなければ削除できます。このアプリが記録したランには新しいランのデフォルトの公開範囲が適用されます。公開の場合は誰でも見ることができ、フォロワーに通知されます。';
 
   @override
   String get connectedAppsChangeGoals =>
@@ -26566,6 +26860,16 @@ class AppLocalizationsJa extends AppLocalizations {
       'このランは別の取り込み元からすでにアカウントに入っています。このスマートフォンのコピーには、もう一方にない可能性のある地図、ルート、メモ、変更があるため、アップロードせずにここに残しました。このコピーを削除するか、もう一方のランを削除してから「再試行」をタップしてこちらをアップロードしてください。';
 
   @override
+  String get runDetailOtherCopyDeletedTitle => '別のコピーが削除されています';
+
+  @override
+  String get runDetailOtherCopyDeletedBody =>
+      'このランの別のコピーを削除しましたが、まだ「最近削除した項目」に残っています。残っている間はこのコピーをアカウントに保存できないため、このスマートフォンに残しました。このコピーをアップロードするには、もう一方を完全に削除してから、ここで「再試行」をタップしてください。もう一方を使う場合は、それを元に戻してからこのコピーを削除してください。';
+
+  @override
+  String get runDetailOtherCopyDeletedOpen => '「最近削除した項目」を開く';
+
+  @override
   String get runDetailDeletedElsewhereTitle => '別のデバイスで削除されました';
 
   @override
@@ -26590,6 +26894,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runDetailDeletedElsewhereTooLate => 'このランはすでに削除されているため、残せません。';
+
+  @override
+  String get runDetailDeletedOnStrava => 'このランは Strava で削除されたため、ここには残せません。';
 
   @override
   String get runDetailDeletedElsewhereBody =>
@@ -26628,12 +26935,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderLoopPreferenceQuietStrict => '静かな通りのみ';
 
   @override
+  String get routeBuilderAllowStreetLabel => '交通量のやや多い通りを許可';
+
+  @override
+  String get routeBuilderAllowStreetHint => 'ループが通ってもよい交通量のやや多い通りを3つまで指定できます。';
+
+  @override
+  String get routeBuilderAllowStreetField => '通りの名前';
+
+  @override
+  String get routeBuilderAllowStreetAdd => '許可';
+
+  @override
+  String routeBuilderAllowStreetRemove(String street) {
+    return '$streetの許可を取り消す';
+  }
+
+  @override
   String get routeBuilderLoopPreferenceNotApplied =>
       '道の希望を反映できませんでした。このループは希望なしでスマートフォン上で作成しました。';
 
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
       'この場所には道の希望に沿うループがないため、このループも沿っていません。';
+
+  @override
+  String get routeBuilderLoopProUpsell =>
+      '実際の道路網をたどるループ生成はPro特典です。今回は内蔵ジェネレーターを使用しました。';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>
@@ -26688,12 +27016,71 @@ class AppLocalizationsJa extends AppLocalizations {
       '地図上に信号機、一時停止の標識、横断歩道のいずれもなし';
 
   @override
-  String routeBuilderLoopShorterOffer(String distance) {
-    return 'ここからは、静かな通りだけを通る$distanceのループがあります。';
+  String routeBuilderLoopLengthMissed(String target, String distance) {
+    return 'この付近の道路では$targetのループを作れないため、このループは$distanceです。';
   }
 
   @override
-  String get routeBuilderLoopUseShorter => '静かなループを使う';
+  String routeBuilderLoopTryLonger(String distance) {
+    return 'もっと長いループを試す（$distance）';
+  }
+
+  @override
+  String get routeBuilderLoopKeep => 'このループのままにする';
+
+  @override
+  String get routeBuilderLoopMoveMap =>
+      'スタートしたい場所が中央に来るまで地図を動かしてから、新しいループを作成してください。';
+
+  @override
+  String routeBuilderLoopDeadEnds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'このループは行き止まりの通り$count本を奥まで走って戻ります。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routeBuilderLoopRunTwice(String distance) {
+    return '同じ通りを2回走る区間が$distanceあります。';
+  }
+
+  @override
+  String routeBuilderLoopAllowedUsed(String streets) {
+    return '許可した通りを通ります：$streets';
+  }
+
+  @override
+  String routeBuilderLoopAllowedNotFound(String streets) {
+    return 'このスタート地点の近くに見つかりませんでした：$streets';
+  }
+
+  @override
+  String get routeBuilderLoopAllowedUnreported => '許可した通りを考慮できませんでした。';
+
+  @override
+  String get routeBuilderLoopAllowedNotNeeded =>
+      'このループでは、許可した通りを使う必要がありませんでした。';
+
+  @override
+  String routeBuilderLoopQuietReach(String distance) {
+    return 'このスタート地点からは約$distanceの静かな通りに行けます。';
+  }
+
+  @override
+  String routeBuilderLoopQuietReachAtLeast(String distance) {
+    return 'このスタート地点からは少なくとも$distanceの静かな通りに行けます。';
+  }
+
+  @override
+  String get routeBuilderLoopTryOtherStart => '別のスタート地点を試す';
+
+  @override
+  String routeBuilderLoopUseShorter(String distance) {
+    return '静かなループを使う（$distance）';
+  }
 
   @override
   String get routeBuilderLoopPadded => 'このループは距離を補うため、行き止まりの通りを往復します。';

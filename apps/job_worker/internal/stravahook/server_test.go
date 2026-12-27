@@ -270,7 +270,7 @@ func TestServer_PostSkipsNonActivity(t *testing.T) {
 	}
 }
 
-func TestServer_PostSkipsDelete(t *testing.T) {
+func TestServer_PostEnqueuesDeleteOnce(t *testing.T) {
 	enqueuer := &fakeEnqueuer{}
 	events := newFakeWebhookEvents()
 	srv := &Server{
@@ -282,19 +282,21 @@ func TestServer_PostSkipsDelete(t *testing.T) {
 
 	body := `{"object_type":"activity","object_id":12345,"aspect_type":"delete","owner_id":67890,"event_time":` +
 		jsonInt(time.Now().Unix()) + `}`
-	resp, err := http.Post(base+"/v1/strava/webhook?secret=url-secret-32-chars-long-deadbeef", "application/json", strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
+	for range 2 {
+		resp, err := http.Post(base+"/v1/strava/webhook?secret=url-secret-32-chars-long-deadbeef", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			t.Fatalf("status=%d, want 200", resp.StatusCode)
+		}
 	}
-	resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Fatalf("status=%d, want 200", resp.StatusCode)
+	if len(enqueuer.calls)-len(enqueuer.takenBack) != 1 {
+		t.Errorf("queued %d, taken back %d, want one job left for the worker", len(enqueuer.calls), len(enqueuer.takenBack))
 	}
-	if len(enqueuer.calls) != 0 {
-		t.Errorf("a delete must not enqueue; got %d", len(enqueuer.calls))
-	}
-	if len(events.seen) != 0 {
-		t.Errorf("a delete must not burn a dedupe row")
+	if len(events.seen) != 1 {
+		t.Errorf("dedupe rows = %d, want 1", len(events.seen))
 	}
 }
 

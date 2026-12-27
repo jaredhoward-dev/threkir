@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount, tick } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -118,6 +119,16 @@
 			runs = result.runs;
 			hasMore = result.hasMore;
 		}
+	}
+
+	let runsBeforeMore = 0;
+	const runRows = () => document.querySelectorAll<HTMLElement>('[data-testid="signal-quality-run"]');
+	const firstAddedRun = () => runRows()[runsBeforeMore] ?? runsHeading;
+
+	async function loadMoreRuns() {
+		if (runsLoading) return;
+		runsBeforeMore = runs.length;
+		await loadRuns(true);
 	}
 
 	async function load() {
@@ -322,8 +333,9 @@
 						<button
 							class="btn btn-secondary"
 							type="button"
-							disabled={runsLoading}
-							onclick={() => void loadRuns(true)}
+							aria-disabled={runsLoading}
+							aria-busy={runsLoading}
+							onclick={handsFocus(loadMoreRuns, () => runsRetryButton ?? firstAddedRun())}
 							data-testid="signal-quality-more"
 						>
 							{t('admin.signalQuality.loadMore')}

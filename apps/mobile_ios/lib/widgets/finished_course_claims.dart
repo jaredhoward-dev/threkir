@@ -12,12 +12,15 @@ import 'top_banner.dart';
 
 /// A park course the phone followed in silence on a run that chose none
 /// (`LiveCourseDetector.times`): the name its line shows, the board's time,
-/// the `global_segments.id` the server's answer names it by, and its route.
+/// the `global_segments.id` the server's answer names it by, its route, and
+/// whether it was run as part of a group run on the course the runner is going
+/// to, which the server counts with no tap (null when the phone cannot tell).
 typedef CoveredCourse = ({
   String name,
   double timeSeconds,
   String? segmentId,
   String? routeId,
+  bool? groupRun,
 });
 
 /// The finished-run summary's "You also ran <course> in <time>" lines with
@@ -29,9 +32,12 @@ typedef CoveredCourse = ({
 /// course times, which replace [covered]: an `unclaimed` one keeps Add to
 /// board, and one the server already counts (it holds more of what makes a
 /// course chosen than the phone does, a group run for one) says where it
-/// stands instead. A tap before then waits for the effort and claims it
-/// when it lands. A tap on a failed upload uploads again ([retrySync])
-/// before it waits. Nothing here reaches the summary's own state.
+/// stands instead. Until that answer, only a time the phone knows was no
+/// group run's says "Not on the board"; any other says it is being checked,
+/// and a group run's has no button. A tap before then waits for the effort
+/// and claims it when it lands. A tap on a failed upload uploads again
+/// ([retrySync]) before it waits. Nothing here reaches the summary's own
+/// state.
 class FinishedCourseClaims extends StatefulWidget {
   const FinishedCourseClaims({
     super.key,
@@ -223,16 +229,18 @@ class _FinishedCourseClaimsState extends State<FinishedCourseClaims> {
       l10n,
       t.effortId,
     );
-    // The time may have been added elsewhere: read where it stands now.
-    final fresh = state == null && reread ? await _readTimes(scored: true) : null;
+    // Where the time stands now: a claimed one may still not count, and a
+    // refused one may have been added elsewhere.
+    final fresh = reread ? await _readTimes(scored: true) : null;
     if (!mounted) return;
+    final times = fresh ?? _server ?? const <RunParkCourseTime>[];
     setState(() {
       _claiming = null;
       if (error != null) _errors[id] = error;
       if (fresh != null) _server = fresh;
       if (state != null) {
         _server = [
-          for (final s in _server ?? const <RunParkCourseTime>[])
+          for (final s in times)
             if (s.effortId != t.effortId) s,
         ];
       }
@@ -240,12 +248,7 @@ class _FinishedCourseClaimsState extends State<FinishedCourseClaims> {
     if (state == null) return;
     showTopBanner(
       context,
-      courseClaimBanner(
-        l10n,
-        state,
-        _nameOf(t),
-        formatEffortTime(t.timeSeconds.toDouble()),
-      ),
+      claimedCourseBanner(l10n, state, t, times, _nameOf(t)),
     );
   }
 
@@ -260,6 +263,8 @@ class _FinishedCourseClaimsState extends State<FinishedCourseClaims> {
             id: _coveredId(c),
             name: c.name,
             seconds: c.timeSeconds,
+            standing: _waitingStanding(l10n, c),
+            showAdd: c.groupRun != true,
             busy: _wanted.contains(_coveredId(c)),
             onAdd: _wanted.contains(_coveredId(c))
                 ? null
@@ -285,6 +290,7 @@ class _FinishedCourseClaimsState extends State<FinishedCourseClaims> {
                   t.state,
                   _nameOf(t),
                   formatEffortTime(t.timeSeconds.toDouble()),
+                  counts: t.countsOnBoards,
                 ),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
@@ -308,12 +314,24 @@ class _FinishedCourseClaimsState extends State<FinishedCourseClaims> {
     );
   }
 
+  /// What a line says of its time before the server has answered; null for
+  /// "Not on the board", which is certain only of a time that is no group
+  /// run's or of a run with no account to upload to.
+  String? _waitingStanding(AppLocalizations l10n, CoveredCourse c) {
+    if (!_canClaim || c.groupRun == false) return null;
+    return widget.synced
+        ? l10n.courseClaimChecking
+        : l10n.courseClaimCheckedAfterUpload;
+  }
+
   Widget _line({
     required String id,
     required String name,
     required double seconds,
     required VoidCallback? onAdd,
     bool busy = false,
+    bool showAdd = true,
+    String? standing,
   }) {
     return Padding(
       key: Key('finished-course-claim-$id'),
@@ -322,7 +340,8 @@ class _FinishedCourseClaimsState extends State<FinishedCourseClaims> {
         courseName: name,
         time: formatEffortTime(seconds),
         busy: busy,
-        showAdd: _canClaim,
+        showAdd: _canClaim && showAdd,
+        standing: standing,
         stacked: true,
         onAdd: onAdd,
         error: _errors[id],

@@ -142,7 +142,10 @@ class HealthConnectImporter {
   /// summary, each carrying its GPS route when Health Connect released one.
   /// Activities without GPS data still count — they're recorded with an
   /// empty track.
+  ///
+  /// [userId] is the account the runs are for, null when signed out.
   static Future<HealthConnectImport> fetchWorkouts({
+    String? userId,
     DateTime? from,
     DateTime? to,
   }) async {
@@ -200,6 +203,8 @@ class HealthConnectImporter {
           MetadataKeys.activityType: activityType,
         };
         if (avgBpm != null) metadata[MetadataKeys.avgBpm] = avgBpm;
+        final externalId = '$_externalIdPrefix${point.uuid}';
+        metadata[MetadataKeys.exportedRunId] = externalId;
         final provenance = importProvenanceFor(
           recordingMethod: point.recordingMethod,
           workoutType: value.workoutActivityType,
@@ -221,12 +226,11 @@ class HealthConnectImporter {
         // ExerciseSessionRecord id, so that is the join key.
         final track = routeTracks[point.uuid] ?? const <Waypoint>[];
 
-        final externalId = '$_externalIdPrefix${point.uuid}';
         runs.add(Run(
           // Stable id derived from external_id so a re-import maps to the same
           // local run (no duplicate) and the server upsert never rewrites the
           // primary key — see imported_run_id.dart (#361).
-          id: stableRunIdFromExternalId(externalId),
+          id: importedRunId(userId, externalId),
           startedAt: point.dateFrom,
           duration: point.dateTo.difference(point.dateFrom),
           distanceMetres: distance,

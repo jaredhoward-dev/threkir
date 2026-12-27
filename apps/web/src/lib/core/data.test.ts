@@ -1027,7 +1027,7 @@ test('fetchGymWorkouts windows by date server-side, the way its run sibling does
 	const page = read('src/routes/nutrition/+page.svelte');
 	assert.match(
 		page,
-		/fetchGymWorkouts\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
+		/fetchGymWorkoutsWithError\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
 		'/nutrition must window the gym fetch by the viewed day, not pull the newest N.'
 	);
 	assert.doesNotMatch(
@@ -1050,12 +1050,12 @@ test('the exercise-calorie surfaces decide day membership by instant, never by s
 	const targets = read('src/routes/nutrition/targets/+page.svelte');
 	assert.match(
 		targets,
-		/fetchRuns\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
+		/fetchRunsWithError\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
 		'/nutrition/targets must window its run fetch by the day, not filter the newest N.'
 	);
 	assert.match(
 		targets,
-		/fetchGymWorkouts\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
+		/fetchGymWorkoutsWithError\(\{\s*startedAtFrom: dayWindow\.startIso,\s*startedAtBefore: dayWindow\.endIso,?\s*\}\)/,
 		'/nutrition/targets must window its gym fetch by the day too.'
 	);
 	assert.match(
@@ -2500,6 +2500,20 @@ test('fetchRunParkCoursesScored reads the owner-only RPC and throws on a failed 
 	assert.doesNotMatch(body, /\.from\(/, 'the answer is read through the RPC, never the table');
 });
 
+test('fetchRunEffortStamps reads the matcher stamp and throws on a failed read', () => {
+	// Reason: run detail ends "being checked again" when these stamps move
+	// (decisions § 3369). A swallowed error would answer {}, which reads as
+	// every effort gone, so as a finished re-score.
+	const source = stripComments(read('src/lib/core/data.ts'));
+	const start = source.indexOf('export async function fetchRunEffortStamps');
+	assert.ok(start >= 0, 'Could not locate fetchRunEffortStamps — rename?');
+	const next = source.indexOf('\nexport ', start + 1);
+	const body = source.slice(start, next > start ? next : undefined);
+	assert.match(body, /\.select\('id, server_matched_at'\)/);
+	assert.match(body, /\.eq\('run_id', runId\)/);
+	assert.match(body, /if \(error\) throw dbError\(error\);/);
+});
+
 test('fetchParkCourseAttempts reads the owner-only RPC, throws on a failed read and drops rows it cannot read', () => {
 	// Reason: the run-detail "no time" cards (issue #1446) read only through
 	// get_run_park_course_attempts, whose owner predicate and the table's
@@ -2542,4 +2556,20 @@ test('an insert that keeps no row is told apart from a failure', () => {
 	const start = source.indexOf('export async function saveRun(input');
 	const body = source.slice(start, source.indexOf('// Track upload', start));
 	assert.match(body, /\.maybeSingle\(\);\s*if \(error\) throw dbError\(error\);\s*(?:\/\/[^\n]*\s*)?if \(!data\) return null;/);
+});
+
+test('a photo file is taken back only once its row is known not to be there (decisions § 3403)', () => {
+	const source = stripComments(read('src/lib/core/data.ts'));
+	const helper = source.match(/async function takeBackPhoto\([\s\S]*?\n\}/)?.[0];
+	assert.ok(helper, 'Could not locate takeBackPhoto in data.ts');
+	assert.match(helper, /\.eq\('id', id\)\s*\.maybeSingle\(\)/);
+	assert.match(helper, /if \(!error && !data\) await supabase\.storage[\s\S]*?\.remove\(\[path\]\)/);
+	for (const table of ['run', 'route', 'club'] as const) {
+		const name = `add${table[0].toUpperCase()}${table.slice(1)}Photo`;
+		const start = source.indexOf(`export async function ${name}(`);
+		const body = start < 0 ? '' : source.slice(start, source.indexOf('\nexport ', start + 1));
+		assert.ok(body, `Could not locate ${name} in data.ts`);
+		assert.match(body, new RegExp(`await takeBackPhoto\\('${table}_photos', photoId, storagePath\\)`));
+		assert.doesNotMatch(body, /\.remove\(/, `${name} must not remove the file itself`);
+	}
 });

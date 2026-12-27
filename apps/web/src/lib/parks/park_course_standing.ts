@@ -90,6 +90,23 @@ export function appealNoteValid(note: string): boolean {
 }
 
 /**
+ * Whether the run note says the times are being checked again: an `ok` time
+ * read as not counting, with nothing against the run but an activity type
+ * that is already on foot.
+ */
+export function parkCourseTimesRechecking(
+	times: readonly Pick<RunParkCourseTime, 'state' | 'counts_on_boards'>[],
+	metadata: unknown,
+	activityType: string | null,
+): boolean {
+	return (
+		times.some((time) => time.state === 'ok' && !time.counts_on_boards) &&
+		runBoardBlock(metadata) === 'activity' &&
+		isOnFootActivity(activityType)
+	);
+}
+
+/**
  * The notes run detail shows its owner: one per course time that is
  * excluded or under review, with the reason the decider wrote and an appeal,
  * then one for the whole run when an `ok` time does not count. A counted
@@ -140,7 +157,7 @@ export function parkCourseStandingNotes(
 		const block = runBoardBlock(metadata);
 		if (block !== 'activity') {
 			out.push({ id: 'run', text: t(BLOCK_KEY[block]) });
-		} else if (isOnFootActivity(opts.activityType)) {
+		} else if (parkCourseTimesRechecking(times, metadata, opts.activityType)) {
 			out.push({ id: 'run', text: t('runDetail.parkCourseRechecking') });
 		} else {
 			out.push({

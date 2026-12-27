@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editorZone, startFieldsFor, startIsoFor, startIsoIfMoved } from './event_start_fields';
+import { readFileSync } from 'node:fs';
+import { EARLIEST_START_DATE, editorZone, startFieldsFor, startIsoFor, startIsoIfMoved } from './event_start_fields';
 
 // 21:30 EDT on Wednesday 21 Oct 2026.
 const NY_WED = '2026-10-22T01:30:00.000Z';
@@ -65,4 +66,21 @@ test('a moved date or time is written as the instant the inputs name', () => {
 		startIsoIfMoved(NY_WED, { date: '2026-10-28', time: '21:30' }, zone),
 		'2026-10-29T01:30:00.000Z'
 	);
+});
+
+test('the earliest date the form takes is within the server floor in every zone', () => {
+	const sql = readFileSync(
+		new URL(
+			'../../../../backend/supabase/migrations/20280618100000_event_start_floor_and_posted_run_blocks.sql',
+			import.meta.url
+		),
+		'utf8'
+	);
+	const floor = /check \(starts_at >= timestamptz '(\d{4}-\d{2}-\d{2}) 00:00:00\+00' and starts_at < 'infinity'\)/.exec(sql)?.[1];
+	assert.ok(floor, 'the floor is still written as the test reads it');
+	const zones = [...Intl.supportedValuesOf('timeZone'), 'UTC'];
+	for (const zone of zones) {
+		const start = startIsoFor({ date: EARLIEST_START_DATE, time: '00:00' }, zone);
+		assert.ok(start >= `${floor}T00:00:00.000Z`, `${zone}: ${start}`);
+	}
 });

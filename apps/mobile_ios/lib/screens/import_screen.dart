@@ -19,7 +19,9 @@ import '../l10n/gen/app_localizations.dart';
 import '../local_food_store.dart';
 import '../local_gym_store.dart';
 import '../local_route_store.dart';
+import '../imported_run_id.dart' show ImportAccountChanged;
 import '../local_run_store.dart';
+import '../run_notice_log.dart';
 import '../missing_run_pull.dart';
 import '../preferences.dart';
 import '../restore_warning.dart';
@@ -172,7 +174,7 @@ class _ImportScreenState extends State<ImportScreen> {
 
   Future<HealthConnectImport> _fetchHealthWorkouts() =>
       widget.fetchHealthWorkoutsFn?.call() ??
-          HealthConnectImporter.fetchWorkouts();
+          HealthConnectImporter.fetchWorkouts(userId: widget.apiClient?.userId);
 
   Future<bool> _requestHealthRoutePermission() =>
       widget.requestHealthRoutePermissionFn?.call() ??
@@ -221,13 +223,20 @@ class _ImportScreenState extends State<ImportScreen> {
       }
 
       await _maybeSeedBodyWeight();
+      await _runsAlreadyHere();
 
       if (!mounted) return;
       setState(() => _status = l10n.importHealthReadingWorkouts);
+      final account = widget.apiClient?.userId;
       final imported = await _fetchHealthWorkouts();
       final runs = imported.runs;
       final mapped = [for (final r in runs) if (r.track.isNotEmpty) r];
-      var refilled = (filled: 0, pushDeferredCount: 0);
+      var refilled = (
+        filled: 0,
+        pushDeferredCount: 0,
+        inTrash: const <String>{},
+        parkedCount: 0,
+      );
       if (mapped.isNotEmpty) {
         // A run stored without its map is skipped below as already here, so
         // this is the only place a route read now reaches it. Its own catch:
@@ -254,6 +263,7 @@ class _ImportScreenState extends State<ImportScreen> {
       // says the true thing instead.
       await _saveImportedRuns(
         runs,
+        readFor: account,
         label: _healthLabel(l10n),
         provider: 'health',
         failures: imported.failures,
@@ -269,7 +279,19 @@ class _ImportScreenState extends State<ImportScreen> {
           _status =
               '$_status\n${l10n.importHealthRoutesAdded(refilled.filled)}';
         }
+        if (refilled.inTrash.isNotEmpty) {
+          _status = '$_status\n'
+              '${l10n.recentlyDeletedRunsNotAdded(refilled.inTrash.length)}';
+        }
+        if (refilled.parkedCount > 0) {
+          _status =
+              '$_status\n${l10n.historySyncBlocked(refilled.parkedCount)}';
+        }
       });
+      if (account != null) {
+        widget.runStore
+            .clearNotices(RunNotice.leftOut, refilled.inTrash, account);
+      }
     } catch (e) {
       debugPrint('[ImportScreen] health import failed: $e');
       if (!mounted) return;
@@ -280,7 +302,10 @@ class _ImportScreenState extends State<ImportScreen> {
         // unreadable file.
         _outcome = _ImportOutcome.failed;
         _status = l10n.importHealthFailed(
-            _healthLabel(l10n), friendlyError(l10n, e));
+            _healthLabel(l10n),
+            e is ImportAccountChanged
+                ? importErrorText(l10n, e)
+                : friendlyError(l10n, e));
       });
     }
   }
@@ -316,8 +341,18 @@ class _ImportScreenState extends State<ImportScreen> {
         _busy = false;
         _withheldRouteIds = const {};
         _cloudPushDeferredCount = backfill.pushDeferredCount;
-        _status = l10n.importHealthRoutesAdded(backfill.filled);
+        _status = [
+          l10n.importHealthRoutesAdded(backfill.filled),
+          if (backfill.inTrash.isNotEmpty)
+            l10n.recentlyDeletedRunsNotAdded(backfill.inTrash.length),
+          if (backfill.parkedCount > 0)
+            l10n.historySyncBlocked(backfill.parkedCount),
+        ].join('\n');
       });
+      if (widget.apiClient?.userId case final owner?) {
+        widget.runStore
+            .clearNotices(RunNotice.leftOut, backfill.inTrash, owner);
+      }
     } catch (e) {
       debugPrint('[ImportScreen] health import failed: $e');
       if (!mounted) return;
@@ -334,15 +369,30 @@ class _ImportScreenState extends State<ImportScreen> {
   /// Re-read the routes now that Health Connect will release them and write
   /// them onto the runs already imported without one. Reports how many runs
   /// gained a map, and how many of those maps did not reach the server — the
-  /// same two-part answer `_saveImportedRuns` gives.
+  /// same two-part answer `_saveImportedRuns` gives. `inTrash` left this phone
+  /// because the account has them in Recently deleted; they are written down
+  /// too, so a runner who has left the screen hears of it. `parkedCount` wait
+  /// for the runner.
   ///
   /// A released route whose session is not stored belongs to a copy that was
   /// left out as a second app's row for a stored run. Only the workout read
   /// says which run that is, so it is read again when there is such a route.
-  Future<({int filled, int pushDeferredCount})>
-      _backfillHealthConnectTracks() async {
+  Future<
+      ({
+        int filled,
+        int pushDeferredCount,
+        Set<String> inTrash,
+        int parkedCount
+      })> _backfillHealthConnectTracks() async {
     final routes = await _fetchHealthRoutes();
-    if (routes.tracks.isEmpty) return (filled: 0, pushDeferredCount: 0);
+    if (routes.tracks.isEmpty) {
+      return (
+        filled: 0,
+        pushDeferredCount: 0,
+        inTrash: const <String>{},
+        parkedCount: 0,
+      );
+    }
 
     final storedSessions = {
       for (final summary in widget.runStore.summaryRuns)
@@ -371,7 +421,13 @@ class _ImportScreenState extends State<ImportScreen> {
   /// Write [tracks], keyed by Health Connect session, onto the stored runs
   /// that have no map: each run's own session first, then a session in
   /// [otherCopies] that is the same run written by another app.
-  Future<({int filled, int pushDeferredCount})> _fillHealthConnectTracks(
+  Future<
+      ({
+        int filled,
+        int pushDeferredCount,
+        Set<String> inTrash,
+        int parkedCount
+      })> _fillHealthConnectTracks(
     Map<String, List<Waypoint>> tracks, {
     required List<Run> otherCopies,
   }) async {
@@ -399,6 +455,8 @@ class _ImportScreenState extends State<ImportScreen> {
     final api = widget.apiClient;
     final userId = api?.userId;
     var pushDeferredCount = 0;
+    var inTrash = const <String>{};
+    var parkedCount = 0;
     if (filled.isNotEmpty && api != null && userId != null) {
       var landed = const <Run>[];
       try {
@@ -408,14 +466,20 @@ class _ImportScreenState extends State<ImportScreen> {
         }
         final stored = outcome.alreadyStored;
         await widget.runStore.yieldToStored(stored,
-            owner: userId, holdsMore: outcome.holdsMore);
+            owner: userId,
+            holdsMore: outcome.holdsMore,
+            inTrash: outcome.inTrash);
+        widget.runStore.noteLeftOut(filled, outcome.inTrash, owner: userId);
+        bool parked(String id) => widget.runStore.blockedReason(id) != null;
+        parkedCount = filled.where((r) => parked(r.id)).length;
+        inTrash = outcome.inTrash.where((id) => !parked(id)).toSet();
         storedFilled.removeWhere((r) => stored.containsKey(r.id));
         final failed = outcome.failedIds;
         // A non-empty `failed` set is not an error and never throws: the
         // batch landed minus those runs, whose maps are on disk and not on
         // the server. Same claim as a thrown push, for fewer runs.
         pushDeferredCount =
-            storedFilled.where((r) => failed.contains(r.id)).length;
+            storedFilled.where((r) => failed.contains(r.id) && !parked(r.id)).length;
         landed =
             storedFilled.where((r) => !failed.contains(r.id)).toList();
       } catch (e) {
@@ -427,7 +491,12 @@ class _ImportScreenState extends State<ImportScreen> {
       }
       await _markLandedSynced(landed);
     }
-    return (filled: storedFilled.length, pushDeferredCount: pushDeferredCount);
+    return (
+      filled: storedFilled.length,
+      pushDeferredCount: pushDeferredCount,
+      inTrash: inTrash,
+      parkedCount: parkedCount,
+    );
   }
 
   /// Seed `body_weight_kg` from Health Connect when the user hasn't set
@@ -474,6 +543,7 @@ class _ImportScreenState extends State<ImportScreen> {
   /// report is one list rather than a parse list plus a save list.
   Future<void> _saveImportedRuns(
     List<Run> runs, {
+    required String? readFor,
     required String label,
     required String provider,
     ImportFailureLog? failures,
@@ -512,12 +582,17 @@ class _ImportScreenState extends State<ImportScreen> {
     // isCrossSourceDuplicate only reads source / startedAt / distanceMetres,
     // all carried by the summary.
     final existing = widget.runStore.summaryRuns;
+    // The same activity again, which its start and distance miss once the
+    // runner has corrected them.
+    final externalIds = {for (final r in existing) ?r.externalId};
     var skippedCrossSource = batch.dropped;
 
     for (var i = 0; i < runs.length; i++) {
       final run = runs[i];
-      if (isCrossSourceDuplicate(run, existing,
-          alsoDistanceMetres: positionsMetres(run.track))) {
+      if (externalIds.contains(run.externalId) ||
+          widget.runStore.hasRun(run.id) ||
+          isCrossSourceDuplicate(run, existing,
+              alsoDistanceMetres: positionsMetres(run.track))) {
         skippedCrossSource++;
         if (mounted) {
           setState(() {
@@ -530,7 +605,10 @@ class _ImportScreenState extends State<ImportScreen> {
       }
       try {
         // The resident instance, not our own copy — see markManySynced.
-        savedRuns.add(await widget.runStore.save(run));
+        savedRuns
+            .add(await widget.runStore.saveImport(run, readFor: readFor));
+      } on ImportAccountChanged {
+        rethrow;
       } catch (e) {
         debugPrint('Import: local save failed for ${run.id}: $e');
         recordImportFailure(
@@ -548,6 +626,7 @@ class _ImportScreenState extends State<ImportScreen> {
       }
     }
 
+    widget.runStore.requireAccount(readFor);
     final api = widget.apiClient;
     final userId = api?.userId;
     var pushDeferredCount = 0;
@@ -582,7 +661,9 @@ class _ImportScreenState extends State<ImportScreen> {
         final stored = outcome.alreadyStored.keys.toSet();
         if (stored.isNotEmpty) {
           await widget.runStore.yieldToStored(outcome.alreadyStored,
-              owner: userId, holdsMore: outcome.holdsMore);
+              owner: userId,
+              holdsMore: outcome.holdsMore,
+              inTrash: outcome.inTrash);
           parkedCount = stored
               .where((id) => widget.runStore.blockedReason(id) != null)
               .length;
@@ -660,11 +741,14 @@ class _ImportScreenState extends State<ImportScreen> {
 
     try {
       final content = await File(path).readAsString();
-      final parsed = CsvRunImporter.parse(content);
-      final fresh = parsed.runsNotIn(await _runsAlreadyHere());
-      final skipped = parsed.runs.length - fresh.length;
+      final account = widget.apiClient?.userId;
+      final parsed = CsvRunImporter.parse(content, userId: account);
+      final missing = parsed.runsNotIn(await _runsAlreadyHere());
+      final skipped = parsed.runs.length - missing.length;
+      final (runs: fresh, :inTrash) = await _csvRunsToAdd(parsed, missing);
       await _saveImportedRuns(
         fresh,
+        readFor: account,
         label: 'CSV',
         provider: 'csv',
         failures: parsed.failures,
@@ -672,6 +756,10 @@ class _ImportScreenState extends State<ImportScreen> {
       if (skipped > 0 && mounted) {
         setState(() => _status =
             '$_status\n${l10n.importStatusAlreadyHere(skipped)}');
+      }
+      if (inTrash > 0 && mounted) {
+        setState(() => _status =
+            '$_status\n${l10n.recentlyDeletedRunsNotAdded(inTrash)}');
       }
     } catch (e) {
       debugPrint('[ImportScreen] CSV import failed: $e');
@@ -682,6 +770,36 @@ class _ImportScreenState extends State<ImportScreen> {
         _status = l10n.importCsvFailed(importErrorText(l10n, e));
       });
     }
+  }
+
+  /// [missing] less the runs in Recently deleted, and without the links to
+  /// events this account cannot see. Each check stands alone: when the account
+  /// cannot be read the runs still come in, and the upload drops a link the
+  /// database refuses.
+  Future<({List<Run> runs, int inTrash})> _csvRunsToAdd(
+      CsvImportResult parsed, List<Run> missing) async {
+    final api = widget.apiClient;
+    if (api == null || api.userId == null || missing.isEmpty) {
+      return (runs: missing, inTrash: 0);
+    }
+    var runs = missing;
+    try {
+      final trashed = parsed.idsInTrash(missing, await api.trashedRunIds());
+      runs = [for (final r in missing) if (!trashed.contains(r.id)) r];
+    } catch (e) {
+      debugPrint('[ImportScreen] deleted runs not read: $e');
+    }
+    final inTrash = missing.length - runs.length;
+    final events = linkedEventIds(runs);
+    if (events.isNotEmpty) {
+      try {
+        runs = withoutUnseenEvents(
+            runs, await api.fetchExistingEventIds(events.toList()));
+      } catch (e) {
+        debugPrint('[ImportScreen] events not read: $e');
+      }
+    }
+    return (runs: runs, inTrash: inTrash);
   }
 
   /// Every run the account already has. The phone can be behind the account, so

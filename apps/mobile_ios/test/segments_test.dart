@@ -802,6 +802,25 @@ void main() {
     });
 
     test(
+        'attempt: startedAt is the fix the run left the start box from, as '
+        'the timed effort reads its start', () {
+      final effort = computeGlobalSegmentEffort(
+          walk([
+            [-20, 0],
+            [1020, 0]
+          ]),
+          straight)!;
+      final a = diagnoseGlobalSegmentAttempt(
+          walk([
+            [-20, 0],
+            [600, 0]
+          ]),
+          straight)!;
+      final behindMs = effort.startedAt.difference(a.startedAt).inMilliseconds;
+      expect(behindMs, inInclusiveRange(0, 1000));
+    });
+
+    test(
         'attempt: going 60 m round checkpoint 2 and finishing is '
         'skipped_checkpoint 2 at 400 m', () {
       final a = diagnoseGlobalSegmentAttempt(

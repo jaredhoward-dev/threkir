@@ -11,6 +11,7 @@ import {
   donationIdFromSession,
   donationStatusTransition,
   isDonationSession,
+  isReplacedSession,
   orderStatusTransition,
   isPaymentSettled,
   parseStripeEventEnvelope,
@@ -213,8 +214,21 @@ Deno.test('orderStatusTransition — a refunded order is immovable on a replayed
   assertStrictEquals(orderStatusTransition('refunded', 'charge.refunded'), null);
 });
 
-Deno.test('orderStatusTransition — pending does not refund (no charge to reverse)', () => {
-  assertStrictEquals(orderStatusTransition('pending', 'charge.refunded'), null);
+Deno.test('orderStatusTransition — a refund that overtakes the completion is recorded, and the completion then does nothing', () => {
+  for (const s of ['pending', 'failed', 'canceled']) {
+    assertStrictEquals(orderStatusTransition(s, 'charge.refunded'), 'refunded');
+    assertStrictEquals(orderStatusTransition(s, 'charge.refunded', 'partial'), 'partially_refunded');
+  }
+  assertStrictEquals(orderStatusTransition('refunded', 'checkout.session.completed'), null);
+});
+
+Deno.test('orderStatusTransition — a payment that follows the cancellation is still a payment', () => {
+  for (const s of ['failed', 'canceled']) {
+    assertStrictEquals(orderStatusTransition(s, 'checkout.session.completed'), 'paid');
+    assertStrictEquals(orderStatusTransition(s, 'checkout.session.async_payment_succeeded'), 'paid');
+  }
+  assertStrictEquals(orderStatusTransition('refunded', 'checkout.session.completed'), null);
+  assertStrictEquals(orderStatusTransition('refund_failed', 'checkout.session.completed'), null);
 });
 
 Deno.test('orderStatusTransition — terminal source states never transition', () => {
@@ -223,10 +237,9 @@ Deno.test('orderStatusTransition — terminal source states never transition', (
   // seat and the REST of the money can come back later — so a completing refund
   // has to be able to move it on and release that seat. See the arm below.
   for (const s of ['refunded', 'failed', 'canceled']) {
-    assertStrictEquals(orderStatusTransition(s, 'checkout.session.completed'), null);
     assertStrictEquals(orderStatusTransition(s, 'checkout.session.expired'), null);
-    assertStrictEquals(orderStatusTransition(s, 'charge.refunded'), null);
   }
+  assertStrictEquals(orderStatusTransition('refunded', 'charge.refunded'), null);
   // paid is terminal for the SESSION events, but the refund arm moves it.
   assertStrictEquals(orderStatusTransition('paid', 'checkout.session.completed'), null);
   assertStrictEquals(orderStatusTransition('paid', 'checkout.session.expired'), null);
@@ -353,8 +366,7 @@ Deno.test('donationStatusTransition — the completing refund moves a partially 
 Deno.test('donationStatusTransition — a refunded donation is terminal', () => {
   assertStrictEquals(donationStatusTransition('refunded', 'charge.refunded', 'full'), null);
   assertStrictEquals(donationStatusTransition('refunded', 'charge.refunded', 'partial'), null);
-  assertStrictEquals(donationStatusTransition('canceled', 'charge.refunded'), null);
-  assertStrictEquals(donationStatusTransition('failed', 'charge.refunded'), null);
+  assertStrictEquals(donationStatusTransition('refunded', 'checkout.session.completed'), null);
 });
 
 Deno.test('refundedCentsOfCharge — a full refund is the DONATION\'s amount, not the charge\'s', () => {
@@ -412,14 +424,24 @@ Deno.test('donationStatusTransition — the scope default is full, matching the 
   assertStrictEquals(donationStatusTransition('paid', 'charge.refunded', 'full'), 'refunded');
 });
 
-Deno.test('donationStatusTransition — paid refunds, pending does not', () => {
-  assertStrictEquals(donationStatusTransition('paid', 'charge.refunded'), 'refunded');
-  assertStrictEquals(donationStatusTransition('pending', 'charge.refunded'), null);
+Deno.test('donationStatusTransition — a refund moves a paid donation, and one whose completion is late', () => {
+  for (const s of ['paid', 'pending', 'canceled', 'failed']) {
+    assertStrictEquals(donationStatusTransition(s, 'charge.refunded'), 'refunded');
+    assertStrictEquals(donationStatusTransition(s, 'charge.refunded', 'partial'), 'partially_refunded');
+  }
 });
 
 Deno.test('donationStatusTransition — a terminal donation is immovable', () => {
   assertStrictEquals(donationStatusTransition('refunded', 'charge.refunded'), null);
-  assertStrictEquals(donationStatusTransition('canceled', 'checkout.session.completed'), null);
+  assertStrictEquals(donationStatusTransition('refunded', 'checkout.session.expired'), null);
+});
+
+Deno.test('donationStatusTransition — money that arrives after the donation was given up is recorded', () => {
+  for (const s of ['canceled', 'failed']) {
+    assertStrictEquals(donationStatusTransition(s, 'checkout.session.completed'), 'paid');
+    assertStrictEquals(donationStatusTransition(s, 'checkout.session.async_payment_succeeded'), 'paid');
+    assertStrictEquals(donationStatusTransition(s, 'checkout.session.expired'), null);
+  }
 });
 
 Deno.test('shouldReleaseDedupe — a 5xx gives the dedupe row back so Stripe can retry', () => {
@@ -719,7 +741,7 @@ Deno.test('orderStatusTransition — the async outcome, not the completion, pays
   // A failed order releases its reservation the same way a canceled one does:
   // capacity and the sweep index both key on status='pending'.
   assertStrictEquals(
-    orderStatusTransition('failed', STRIPE_EVENT.checkoutAsyncPaid),
+    orderStatusTransition('failed', STRIPE_EVENT.checkoutAsyncFailed),
     null,
   );
   // No arm out of `paid`. With the settlement gate in front of the confirm, a
@@ -1128,4 +1150,12 @@ Deno.test('paymentRefundRecord — an over-long reason is clipped, never dropped
     }))?.failure_reason,
     'charge_for_pending_refund_disputed',
   );
+});
+
+Deno.test('isReplacedSession — only a readable id that is not the order\'s current one', () => {
+  const session = readCheckoutSession({ id: 'cs_old' });
+  assertStrictEquals(isReplacedSession(session, 'cs_new'), true);
+  assertStrictEquals(isReplacedSession(session, 'cs_old'), false);
+  assertStrictEquals(isReplacedSession(session, null), false);
+  assertStrictEquals(isReplacedSession(readCheckoutSession({}), 'cs_new'), false);
 });

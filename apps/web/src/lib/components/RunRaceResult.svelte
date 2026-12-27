@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
 	import { onMount } from 'svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
@@ -90,7 +91,7 @@
 	}
 
 	async function confirmMatch(provider: RaceImportProvider) {
-		if (!candidate) return;
+		if (!candidate || busy) return;
 		// A paste-only candidate (manual listing, no provider auto-pull) has no
 		// server pull to attempt — open the paste form so the owner can enter
 		// their time, rather than POSTing an empty result the EF rejects (400).
@@ -206,7 +207,7 @@
 					class="editor-form paste-form"
 					onsubmit={(e) => {
 						e.preventDefault();
-						confirmMatch('paste');
+						void handsFocus(() => confirmMatch('paste'), '[data-testid="race-result"] h2')(e);
 					}}
 				>
 					<label>
@@ -226,11 +227,12 @@
 						<input type="number" inputmode="numeric" min="0" bind:value={pastePlace} data-testid="match-place" />
 					</label>
 					<div class="match-actions">
-						<button type="button" class="btn btn-outline btn-sm" onclick={dismiss}>{m('races.cancel')}</button>
+						<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(dismiss)}>{m('races.cancel')}</button>
 						<button
 							type="submit"
 							class="btn btn-primary btn-sm"
-							disabled={busy || (!pasteChip.trim() && !pasteGun.trim())}
+							disabled={!pasteChip.trim() && !pasteGun.trim()}
+							aria-disabled={busy}
 							data-testid="match-save"
 						>
 							{m('races.matchConfirm')}
@@ -251,15 +253,15 @@
 					<p class="match-hint">{m(matchSpec.hintKey)}</p>
 				{/if}
 				<div class="match-actions">
-					<button type="button" class="btn btn-outline btn-sm" onclick={dismiss} data-testid="match-dismiss">
+					<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(dismiss)} data-testid="match-dismiss">
 						{m('races.matchDismiss')}
 					</button>
 					<button
 						type="button"
 						class="btn btn-primary btn-sm"
-						disabled={busy ||
-							(matchSpec?.scopeRequired && !matchBib.trim())}
-						onclick={() => confirmMatch(matchLeg ?? 'paste')}
+						disabled={matchSpec?.scopeRequired && !matchBib.trim()}
+						aria-disabled={busy}
+						onclick={handsFocus(() => confirmMatch(matchLeg ?? 'paste'), ['[data-testid="match-bib"]', '[data-testid="race-result"] h2'])}
 						data-testid="match-confirm"
 					>
 						{m('races.matchConfirm')}

@@ -57,7 +57,11 @@ const NAMES_AN_EXERCISE = /exercise/i;
 /// the whole file instead, which spared a scan that never had a file-level rule
 /// to waive: a raw `patch.exercise_name !== other.exercise_name` inside
 /// `data.ts` was judged by nothing at all (§ 1509).
-const BROAD_MODULES = ['lib/core/data.ts'];
+///
+/// `heart_rate_text.ts` screens any text a connected app may read; its only
+/// "exercise" is the English word in "exercise pulses", and its fold is over
+/// the whole note, never an exercise key.
+const BROAD_MODULES = ['lib/core/data.ts', 'lib/coach/heart_rate_text.ts'];
 
 /// Files that still fold an exercise name, with why the fix is not in this
 /// change. Each entry is a real instance of the same defect, in a tree the
@@ -68,6 +72,23 @@ const BROAD_MODULES = ['lib/core/data.ts'];
 /// count, the coach prompt's per-workout tally and the catalogue picker's
 /// search), which is the state the Dart half has been in since § 1250.
 const PENDING: { path: string; why: string }[] = [];
+
+/// The two comparisons that are about the spelling itself: they decide whether a
+/// corrected name is worth saving and whose spelling a merged set takes, after
+/// `sameGymSet` or the alignment has matched the sets on the key. Each excuses
+/// that one line, once; the test below fails when it is gone.
+const SPELLING_IS_THE_POINT: { path: string; text: string; why: string }[] = [
+	{
+		path: 'lib/gym/gym_workout_merge.ts',
+		text: 'a.exercise_name.trim() === b.exercise_name.trim() &&',
+		why: 'sameSpelling: a name whose capitals alone changed is an edit to save (decisions § 3420)',
+	},
+	{
+		path: 'lib/gym/gym_workout_merge.ts',
+		text: 'const name = was.exercise_name.trim() === here.exercise_name.trim() ? there : here;',
+		why: 'spelled: a merged set takes the name of the side that corrected it (decisions § 3420)',
+	},
+];
 
 /// A runtime case fold, however it is spelled. Only the LOWER half is
 /// bannable file-wide: upper-casing is a presentation transform, never a key
@@ -671,7 +692,13 @@ test('the scan sees the shapes it bans, and spares the ones it must not', () => 
 });
 
 test('no web surface compares two exercise spellings raw', () => {
-	const offenders = scanTree(rawNameComparisonHits);
+	const excused = [...SPELLING_IS_THE_POINT];
+	const offenders = scanTree(rawNameComparisonHits).filter((h) => {
+		const i = excused.findIndex((e) => e.path === h.path && e.text === h.text);
+		if (i >= 0) excused.splice(i, 1);
+		return i < 0;
+	});
+	assert.deepEqual(excused, [], 'no longer compares spellings: delete its SPELLING_IS_THE_POINT entry');
 	assert.deepEqual(
 		offenders,
 		[],

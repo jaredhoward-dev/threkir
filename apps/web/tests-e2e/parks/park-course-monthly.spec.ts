@@ -211,6 +211,7 @@ test.describe('monthly park course boards', () => {
 		await expect(page.getByTestId('park-board-empty')).toHaveCount(0);
 		await page.getByTestId('park-board-clear-filters').click();
 		await expect(rows.first()).toBeVisible();
+		await expect(page.locator('#park-board-title')).toBeFocused();
 		await expect(page.getByTestId('park-board-empty-filtered')).toHaveCount(0);
 	});
 

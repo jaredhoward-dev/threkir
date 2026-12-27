@@ -106,6 +106,17 @@ void main() {
         {'action': 'sync', 'lookbackDays': 90});
   });
 
+  test('a sync during a Strava outage throws the unavailable reason', () async {
+    fake.answer =
+        (503, jsonEncode({'error': 'strava_unavailable'}), 'application/json');
+    await expectLater(
+      api.syncStrava(),
+      throwsA(isA<StravaConnectFailure>()
+          .having((f) => f.reason, 'reason', StravaConnectError.unavailable)
+          .having((f) => f.code, 'code', 'strava_unavailable')),
+    );
+  });
+
   test('an unworded sync refusal passes through as the transport raised it',
       () async {
     fake.answer =

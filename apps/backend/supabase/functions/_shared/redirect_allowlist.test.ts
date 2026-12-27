@@ -159,7 +159,7 @@ Deno.test('strava-import routes its allowlist through the shared module', () => 
 
 Deno.test('strava-import gates the redirect BEFORE the Strava token exchange', () => {
   const gate = STRAVA_SRC.indexOf('isExactRedirectAllowed(redirectUri, allowed)');
-  const exchange = STRAVA_SRC.indexOf("fetch('https://www.strava.com/oauth/token'");
+  const exchange = STRAVA_SRC.indexOf('await exchangeStravaCode(');
   assert(gate !== -1, 'the redirect gate is gone');
   assert(exchange !== -1, 'the token exchange moved or was renamed');
   assert(
@@ -237,12 +237,12 @@ async function laneCallbackUrl(): Promise<string> {
       'the dev callback URL has lost its source of truth',
   );
   const stravaSrc = await Deno.readTextFile(
-    new URL('../../../../web/src/lib/integrations/strava.ts', import.meta.url),
+    new URL('../../../../web/src/lib/integrations/strava_oauth_callback.ts', import.meta.url),
   );
-  const path = stravaSrc.match(/redirect_uri:\s*`\$\{origin\}([^`]*)`/)?.[1];
+  const path = stravaSrc.match(/function stravaRedirectUri\(origin: string\): string \{\s*return `\$\{origin\}([^`]*)`/)?.[1];
   assert(
     path,
-    'apps/web/src/lib/integrations/strava.ts no longer builds redirect_uri as ' +
+    'apps/web/src/lib/integrations/strava_oauth_callback.ts no longer builds redirect_uri as ' +
       '`${origin}<path>` — the callback path has lost its source of truth',
   );
   return `http://localhost:${port}${path}`;

@@ -23,6 +23,7 @@
 	import { CREATE_CLUB_GUIDE_ID, clubSetupHref } from '#lib/social/club_setup.ts';
 	import { fold } from '#lib/segments/catalogue_browse.ts';
 	import type { ClubWithMeta } from '#lib/types.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// The Create club button sits on the /social title row (the page's one
 	// primary action for this tab), so the page opens the modal through this.
@@ -78,6 +79,15 @@
 		myClubs = result.clubs;
 		mineError = result.error;
 		loading = false;
+	}
+
+	const AFTER_RETRY = [
+		'[data-testid="clubs-membership-unknown"] button',
+		'[data-testid="clubs-load-error"] button',
+		'.clubs-panel [role="tab"][aria-selected="true"]',
+	];
+	function retry(): Promise<void> {
+		return subtab === 'browse' ? loadBrowse() : loadMine();
 	}
 
 	function setSubtab(next: 'browse' | 'mine') {
@@ -250,7 +260,7 @@
 			<button
 				class="btn btn-secondary btn-sm"
 				type="button"
-				onclick={() => (subtab === 'browse' ? loadBrowse() : loadMine())}
+				onclick={handsFocus(retry, AFTER_RETRY)}
 			>
 				{m('socialClubs.retry')}
 			</button>
@@ -263,12 +273,13 @@
 			title={m('socialClubs.loadErrorTitle')}
 			text={m('socialClubs.loadErrorText')}
 			role="alert"
+			data-testid="clubs-load-error"
 		>
 			{#snippet actions()}
 				<button
 					class="btn btn-primary"
 					type="button"
-					onclick={() => (subtab === 'browse' ? loadBrowse() : loadMine())}
+					onclick={handsFocus(retry, AFTER_RETRY)}
 				>
 					<span class="material-symbols" aria-hidden="true">refresh</span>
 					{m('socialClubs.retry')}
@@ -279,7 +290,7 @@
 		{#if subtab === 'mine' && myClubs.length > 0}
 			<EmptyState icon="search_off" title={m('socialClubs.mineNoMatch')} data-testid="clubs-mine-no-match">
 				{#snippet actions()}
-					<button type="button" class="btn btn-secondary" onclick={() => (mineSearch = '')}>
+					<button type="button" class="btn btn-secondary" onclick={handsFocus(() => (mineSearch = ''), '[data-testid="clubs-mine-search"]')}>
 						{m('socialClubs.clearSearch')}
 					</button>
 				{/snippet}
@@ -313,7 +324,10 @@
 					<button
 						type="button"
 						class="btn btn-secondary"
-						onclick={() => { search = ''; loadBrowse(); }}
+						onclick={handsFocus(() => {
+							search = '';
+							void loadBrowse();
+						}, '[data-testid="clubs-search"]')}
 					>
 						{m('socialClubs.clearSearch')}
 					</button>

@@ -96,13 +96,16 @@ select plan(12);
 -- definer functions (change_requests_test.sql pins that side).
 -- water_app_additions (20280502100000) records what connected apps added; it
 -- is in public only for the data export (mcp_water_writes_test.sql pins that).
+-- unmatched_payments and payment_problem_settlements (20280629150000) are the
+-- operator's list of payments that need a person
+-- (payments_accounted_for_test.sql pins that side).
 select is(
   (select count(*)::int
      from pg_class c
      join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
      where c.relkind = 'r'
        and c.relname not in ('app_quota', 'deletion_audit_log', 'data_export_jobs',
-                             'payment_refunds', 'apple_sign_in_tokens', 'platform_fees',
+                             'payment_refunds', 'unmatched_payments', 'payment_problem_settlements', 'apple_sign_in_tokens', 'platform_fees',
                              'us_zcta_points', 'plan_calendar_feeds', 'run_track_extents',
                              'club_verification_email_challenges', 'organiser_dispute_actions',
                              'park_course_status_actions', 'park_course_nps_alerts', 'park_course_alert_closures',

@@ -178,7 +178,7 @@ test.describe('event editor park course picker (web)', () => {
 		await edit.getByTestId('event-park-course-clear').click();
 		await expect(edit.getByTestId('event-park-course-chosen')).toHaveCount(0);
 		await expect(edit.getByTestId('event-park-course-permit')).toHaveCount(0);
-		await expect(edit.getByTestId('event-park-course-search')).toBeVisible();
+		await expect(edit.getByTestId('event-park-course-search')).toBeFocused();
 		await edit.getByRole('button', { name: 'Save changes' }).click();
 		await expect(edit).toHaveCount(0, { timeout: 10_000 });
 

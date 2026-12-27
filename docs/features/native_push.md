@@ -160,7 +160,7 @@ works from anywhere.
 3. **A notification delivers — and the kind you pick decides whether it can.**
    `push_notifications` defaults to `important`, and `importantKinds`
    (`mailer.go`) is exactly `event_reminder`, `event_cancel`, `plan_update`,
-   `message`, `data_export_ready`, `data_export_failed`, `refund_failed`, `event_waitlist_slot`,
+   `message`, `data_export_ready`, `data_export_failed`, `refund_failed`, `payment_returned`, `strava_run_removed`, `event_waitlist_slot`,
    `mention`, `follow_request`, `workout_reminder`. A kudos is **not** in that
    set, so testing with one on a default account produces no push and looks
    identical to a bad credential. Either flip the pref to `all` on
@@ -410,9 +410,20 @@ The device-led leg — token registration + foreground/background display:
     (`FirebaseMessaging.instance.getToken()`), call
     `ApiClient.registerDeviceToken(...)` with `platform = Platform.isIOS ? 'ios'
     : 'android'`. Listen to `onTokenRefresh` → re-register.
-  - On sign-out: `removeDeviceToken` for the current token (so the next user on
-    the device doesn't inherit pushes — matches the device-changed-hands DDL
-    comment) and unsubscribe.
+  - On sign-out: delete the platform token first, which is what ends delivery to
+    this phone, then try `removeDeviceToken`. The session is usually over by
+    then and the server refuses the removal; the worker prunes the row when a
+    push to it is refused. Notifications already shown are cleared
+    (`delivered_notifications.dart`), except one belonging to a running service
+    (decisions § 3421).
+  - Deleting the token needs a connection. `push_token_debt.dart` notes on disk
+    that it is owed before trying, and clears the note only once the token is
+    gone. The bridge tries again when it attaches, on every reconnect, when a
+    message arrives in the foreground, and before any registration; the
+    background task tries too. While it is owed no token is registered and a
+    tapped notification opens nothing, because both would be the last
+    account's. A sign-out the app was closed in is noted at the next start
+    (`finishSignOut`).
   - Foreground display + tap-to-deep-link (`onMessage` / `onMessageOpenedApp` →
     route to the notification's target, reusing the existing in-app
     notification-target routing; `/feed` deep links already exist per

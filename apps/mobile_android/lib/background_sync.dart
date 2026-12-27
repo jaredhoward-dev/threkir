@@ -8,11 +8,13 @@ import 'package:workmanager/workmanager.dart';
 
 import 'account_erasure_markers.dart';
 import 'backend_timeout.dart';
+import 'firebase_push_messaging.dart' show FirebasePushMessaging, initFirebaseForPush;
 import 'foreign_row_cleanup.dart';
 import 'import_queue_drain.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'preferences.dart';
+import 'push_token_debt.dart';
 import 'server_route_reconcile.dart';
 import 'sync_service.dart'
     show
@@ -33,6 +35,11 @@ void callbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
     try {
       WidgetsFlutterBinding.ensureInitialized();
+      // Before the session is looked at: it is owed by one that has ended.
+      if (await PushTokenDebt.owed()) {
+        await initFirebaseForPush();
+        await PushTokenDebt.settle(FirebasePushMessaging().deleteToken);
+      }
       await dotenv.load(fileName: '.env.development');
 
       final supabaseUrl = dotenv.env['SUPABASE_URL'];
@@ -147,6 +154,7 @@ Future<void> runBackgroundSyncCycle(
     debugPrint('Background sync route marker push failed: $e');
   }
   await store.syncDeletes();
+  await takeUpImports(api, store);
   final allUnsynced = store.pushableRuns;
   final unsyncedForOwner = filterRunsForCurrentUser(allUnsynced, api.userId);
   final skippedForeignOwner = allUnsynced.length - unsyncedForOwner.length;
@@ -172,10 +180,14 @@ Future<void> runBackgroundSyncCycle(
       // which is the right default, but a blocked one re-sends bytes the bucket
       // has already refused (decisions § 1070).
       if (outcome.blocked.isNotEmpty) await store.markBlocked(outcome.blocked);
-      await store.noteRefused(outcome.refused);
+      await store.noteRefused(outcome.refused, sent: unsynced);
       final stored = outcome.alreadyStored;
       await store.yieldToStored(stored,
-          owner: userId, holdsMore: outcome.holdsMore);
+          owner: userId,
+          holdsMore: outcome.holdsMore,
+          inTrash: outcome.inTrash,
+          readStored: api.getRunsByIds);
+      store.noteLeftOut(unsynced, outcome.inTrash, owner: userId);
       final failed = outcome.failedIds;
       final landed = [
         for (final r in unsynced)
@@ -217,6 +229,7 @@ Future<void> runBackgroundSyncCycle(
     final until = DateTime.now().add(const Duration(minutes: 7));
     try {
       await drainImportQueue(api, store,
+          takeUp: false,
           stop: () => stop() || DateTime.now().isAfter(until));
     } catch (e) {
       debugPrint('Background sync import queue drain failed: $e');

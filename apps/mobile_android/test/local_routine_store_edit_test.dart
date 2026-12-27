@@ -47,6 +47,7 @@ class _Server extends ApiClient {
   bool offline = false;
   bool loseAnswer = false;
   Completer<void>? hold;
+  Completer<void>? holdRead;
   final calls = <String>[];
   final routines = <String, _Detail>{};
   List<Map<String, dynamic>>? sent;
@@ -138,6 +139,7 @@ class _Server extends ApiClient {
 
   @override
   Future<_Detail?> fetchGymRoutineDetail(String id) async {
+    await holdRead?.future;
     if (offline) throw const SocketException('offline');
     return routines[id];
   }
@@ -152,23 +154,26 @@ class _Server extends ApiClient {
   }) async {
     calls.add('create');
     if (offline) throw const SocketException('offline');
-    put(id!,
-        title: title,
-        version: lastModifiedAt!.toIso8601String(),
-        exercises: [
-          for (final e in exercises)
-            StoredRoutineExercise(
-              exerciseName: e.exerciseName,
-              exerciseKey: e.exerciseKey,
-              sets: [
-                for (final s in e.sets)
-                  StoredRoutineSet(
-                    targetRepsMin: s.targetRepsMin,
-                    targetWeightKg: s.targetWeightKg,
-                  ),
-              ],
-            ),
-        ]);
+    // One already there is left as it is.
+    if (!routines.containsKey(id)) {
+      put(id!,
+          title: title,
+          version: lastModifiedAt!.toIso8601String(),
+          exercises: [
+            for (final e in exercises)
+              StoredRoutineExercise(
+                exerciseName: e.exerciseName,
+                exerciseKey: e.exerciseKey,
+                sets: [
+                  for (final s in e.sets)
+                    StoredRoutineSet(
+                      targetRepsMin: s.targetRepsMin,
+                      targetWeightKg: s.targetWeightKg,
+                    ),
+                ],
+              ),
+          ]);
+    }
     if (loseAnswer) throw const SocketException('answer lost');
     return routines[id]!.routine;
   }
@@ -461,5 +466,100 @@ void main() {
       throwsStateError,
     );
     expect(store.routines, isEmpty);
+  });
+
+  group('a create retried after its answer was lost', () {
+    late StoredRoutine made;
+
+    setUp(() async {
+      made = await store.createLocal(title: 'New', exercises: [_ex('Row')]);
+      server.loseAnswer = true;
+      await store.syncWithServer(server);
+      server.loseAnswer = false;
+      expect(store.byId(made.id)!.syncState, SyncState.pendingCreate);
+    });
+
+    void editElsewhere() => server.put(made.id,
+        title: 'From an app',
+        version: '2026-07-01T00:00:00.000Z',
+        exercises: [_ex('Row', id: 'e1'), _ex('Curl', id: 'e2')]);
+
+    test('keeps an edit made elsewhere, and this phone takes it', () async {
+      editElsewhere();
+      await store.syncWithServer(server);
+      expect(server.routines[made.id]!.routine.title, 'From an app');
+      expect(server.routines[made.id]!.exercises, hasLength(2));
+      for (final s in [store, await open()]) {
+        final held = s.byId(made.id)!;
+        expect(held.syncState, SyncState.synced);
+        expect(held.title, 'From an app');
+        expect(held.exercises.map((e) => e.id), ['e1', 'e2']);
+      }
+      expect(told, isEmpty);
+
+      await edit(store.byId(made.id)!, title: 'Next');
+      await store.syncWithServer(server);
+      expect(server.routines[made.id]!.routine.title, 'Next',
+          reason: 'the version taken is the one a later edit is made on');
+    });
+
+    test('sends an edit made here since', () async {
+      await edit(store.byId(made.id)!, exercises: [_ex('Curl')]);
+      await store.syncWithServer(server);
+      expect(server.routines[made.id]!.routine.title, 'Edited');
+      expect(store.byId(made.id)!.syncState, SyncState.synced);
+      expect(told, isEmpty);
+    });
+
+    test('with an edit on both sides, keeps both and asks', () async {
+      editElsewhere();
+      await edit(store.byId(made.id)!);
+      await store.syncWithServer(server);
+      expect(server.routines[made.id]!.routine.title, 'From an app');
+      expect(store.byId(made.id)!.title, 'Edited');
+      expect(told.map((r) => r.title), ['Edited']);
+    });
+
+    test('an edit made here while the retry is out is kept and asked about',
+        () async {
+      editElsewhere();
+      final reads = Completer<void>();
+      server.holdRead = reads;
+      final drain = store.syncWithServer(server);
+      await pumpEventQueue();
+      await edit(store.byId(made.id)!);
+      reads.complete();
+      await drain;
+      server.holdRead = null;
+      expect(store.byId(made.id)!.title, 'Edited');
+      await store.syncWithServer(server);
+      expect(server.routines[made.id]!.routine.title, 'From an app');
+      expect(store.byId(made.id)!.conflict!.isGone, isFalse);
+    });
+  });
+
+  test('a restored backup sends its unsent edit over the routine the account '
+      'still has', () async {
+    await edit(await shared());
+    final backup = store.byId('r1')!.toJson();
+    await store.clear();
+    await store.restoreFromBackup([backup]);
+    await store.syncWithServer(server);
+    expect(server.routines['r1']!.routine.title, 'Edited');
+    expect(store.byId('r1')!.syncState, SyncState.synced);
+  });
+
+  test('a restored backup does not write its older copy over a newer routine',
+      () async {
+    final backup = (await shared()).toJson();
+    server.put('r1',
+        title: 'Newer',
+        version: '2026-07-01T00:00:00.000Z',
+        exercises: [_ex('Row', id: 'e1')]);
+    await store.clear();
+    await store.restoreFromBackup([backup]);
+    await store.syncWithServer(server);
+    expect(server.routines['r1']!.routine.title, 'Newer');
+    expect(store.byId('r1')!.title, 'Newer');
   });
 }

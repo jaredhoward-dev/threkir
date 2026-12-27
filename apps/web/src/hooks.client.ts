@@ -1,53 +1,31 @@
-import * as Sentry from "@sentry/sveltekit";
 import { dev } from "$app/env";
-import { PUBLIC_APP_RELEASE, PUBLIC_SENTRY_DSN } from "$app/env/public";
+import { PUBLIC_SENTRY_DSN } from "$app/env/public";
 import type { ClientInit, HandleClientError } from "@sveltejs/kit/hooks";
-import {
-	redactBreadcrumb,
-	redactEventSignedUrls,
-	redactStreamedSpan,
-	type SentryEventWithSpans,
-} from "#lib/sentry/redact.ts";
-import { SENTRY_DATA_COLLECTION } from "#lib/sentry/data_collection.ts";
-import { hasAcceptedConsent } from "#lib/settings/consent.svelte.ts";
+import { startErrorReporter } from "#lib/sentry/error_reporter.ts";
+import { hasAcceptedConsent, onConsentWithdrawn } from "#lib/settings/consent.svelte.ts";
 import { logClientError } from "#lib/core/client_error_log.ts";
 import { releaseServerHead } from "#lib/share/server_head.ts";
 import { releaseShareFallback } from "#lib/share/share_body_fallback.ts";
 
-const dsn = PUBLIC_SENTRY_DSN ?? "";
-const release = PUBLIC_APP_RELEASE || "dev";
+// The SDK is most of what this entry chunk used to weigh, so only a reader who
+// has accepted error reporting downloads it. Errors thrown before it arrives
+// are held and sent once it does (decisions § 3410).
+const reporter =
+	!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()
+		? startErrorReporter<Parameters<HandleClientError>[0]>({
+				load: () => import("#lib/sentry/client_sdk.ts"),
+				hasConsent: hasAcceptedConsent,
+				target: window,
+			})
+		: null;
+if (reporter) onConsentWithdrawn(reporter.discard);
 
-if (!dev && dsn && hasAcceptedConsent()) {
-	Sentry.init({
-		dsn,
-		release,
-		environment: release !== "dev" ? "production" : "development",
-		dataCollection: SENTRY_DATA_COLLECTION,
-		tracesSampleRate: 0.1,
-		replaysSessionSampleRate: 0,
-		replaysOnErrorSampleRate: 0,
-		beforeBreadcrumb: (breadcrumb) => redactBreadcrumb(breadcrumb),
-		beforeSend: (event) => redactEventSignedUrls(event as SentryEventWithSpans) as typeof event,
-		beforeSendSpan: (span) => redactStreamedSpan(span),
-	});
-}
-
-// Wrap rather than directly exporting `Sentry.handleErrorWithSentry()`
-// so the consent gate is enforced at handler-call time. The Sentry
-// SDK currently no-ops when `init` was never called, but that's a
-// version-fragile contract — making the gate explicit here means a
-// future Sentry SDK upgrade can't silently re-route errors through
-// a minimal-init path. /audit/owasp May 2026 Medium #3.
-// Cast the Sentry wrapper through `unknown` to a SvelteKit
-// HandleClientError — @sentry/sveltekit v10's exported type lists
-// the server-side RequestEvent shape, which is wider than the client
-// NavigationEvent SvelteKit passes here. The runtime is identical;
-// only the static types differ.
-const handleErrorViaSentry = Sentry.handleErrorWithSentry() as unknown as HandleClientError;
+// The gate is read on every error, not only when the reporter starts, so a
+// reader who withdraws stops being reported without a reload.
 export const handleError: HandleClientError = (input) => {
 	logClientError(input);
 	if (!hasAcceptedConsent()) return;
-	return handleErrorViaSentry(input);
+	reporter?.report(input);
 };
 
 // A share Lambda's head and body text are for readers that never run the app;

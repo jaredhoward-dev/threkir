@@ -444,6 +444,8 @@ export interface RunParkCourseTime {
 	counts_on_boards: boolean;
 	/** The runner's appeal on a non-ok time (decisions § 2669): waiting, decided with no decision since, or none. */
 	appeal_status: ParkCourseAppealStatus | null;
+	/** The run did not choose the course and its runner added the time to the board (decisions § 3404). */
+	added_by_runner: boolean;
 }
 
 export type ParkCourseAppealStatus = 'pending' | 'reviewed';

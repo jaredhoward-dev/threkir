@@ -59,6 +59,7 @@ test.describe('/sessions — load failure', () => {
 		await expect(page.getByTestId('sessions-load-error')).toHaveCount(0, {
 			timeout: 15_000
 		});
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	});
 
 	test('a failed detail load does not claim the plan was not found', async ({ page }) => {

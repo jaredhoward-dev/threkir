@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { untrack } from 'svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import HealthConsentNotice from '#lib/components/HealthConsentNotice.svelte';
@@ -183,7 +184,7 @@
 				onchange={onPick}
 				data-testid="plate-photo-file"
 			/>
-			<button class="btn btn-outline file-btn" type="button" onclick={() => fileInput?.click()}>
+			<button class="btn btn-outline file-btn" type="button" onclick={() => fileInput?.click()} data-testid="plate-photo-choose">
 				<span class="material-symbols" aria-hidden="true">photo_camera</span>
 				<span class="file-name">{file ? file.name : m('nutrition.platePhotoChoose')}</span>
 			</button>
@@ -199,8 +200,9 @@
 			<button
 				class="btn btn-primary"
 				type="button"
-				disabled={!file || estimating}
-				onclick={estimate}
+				disabled={!file}
+				aria-disabled={estimating}
+				onclick={handsFocus(estimate, ['[data-testid="plate-photo-review"] h3', '[data-testid="plate-photo-discard-empty"]'])}
 				data-testid="plate-photo-estimate"
 			>
 				{estimating ? m('nutrition.platePhotoEstimating') : m('nutrition.platePhotoEstimate')}
@@ -208,7 +210,7 @@
 		</div>
 	{:else if drafts.length === 0}
 		<p class="empty" role="status">{m('nutrition.platePhotoEmpty')}</p>
-		<button class="btn btn-outline btn-sm" type="button" onclick={discard}>{m('nutrition.platePhotoDiscard')}</button>
+		<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(discard, '[data-testid="plate-photo-choose"]')} data-testid="plate-photo-discard-empty">{m('nutrition.platePhotoDiscard')}</button>
 	{:else}
 		<div class="review" data-testid="plate-photo-review">
 			<h3>{m('nutrition.platePhotoReviewHeading')}</h3>
@@ -232,8 +234,9 @@
 							<button
 								class="icon-btn"
 								type="button"
+								data-testid="plate-photo-remove"
 								aria-label={m('nutrition.platePhotoRemoveItem', { name: d.item_name })}
-								onclick={() => removeDraft(d.key)}
+								onclick={handsFocusToNext(() => removeDraft(d.key), '[data-testid="plate-photo-remove"]', '[data-testid="plate-photo-slot"]')}
 							>
 								<span class="material-symbols" aria-hidden="true">close</span>
 							</button>
@@ -249,7 +252,7 @@
 				{/each}
 			</ul>
 			<div class="actions">
-				<button class="btn btn-outline" type="button" onclick={discard} disabled={saving}>
+				<button class="btn btn-outline" type="button" onclick={handsFocus(discard, '[data-testid="plate-photo-choose"]')} disabled={saving}>
 					{m('nutrition.platePhotoDiscard')}
 				</button>
 				<button

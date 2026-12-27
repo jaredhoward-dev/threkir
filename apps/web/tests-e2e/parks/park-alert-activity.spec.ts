@@ -25,6 +25,10 @@ const ALERT_TITLE = `Prescribed burn ${TAG}`;
 const ALERT_URL = 'https://www.nps.gov/zzzy/planyourvisit/conditions.htm';
 const JOB_NOTE = 'Closed automatically: most recent runs on this course missed checkpoint 3.';
 const REOPENS_ON = '2099-05-15';
+const SWEEP_NOTES = {
+	tied: 'Closed: the National Park Service lists the Tied Trail as closed.',
+	untied: 'Closed: the National Park Service lists the Untied Trail as closed.',
+} as const;
 
 let parkId = '';
 const segmentIds: string[] = [];
@@ -230,5 +234,48 @@ test.describe.serial('park course job activity', () => {
 			admin.from('park_courses').select('status').eq('id', courseIds[0]).single(),
 		);
 		expect(course).toEqual({ status: 'closed' });
+	});
+
+	test('a closure the sweep made names its source as one link, never as an address', async ({ browser, mockRoute }) => {
+		const planted = await getAdminClient()
+			.from('park_course_status_actions')
+			.insert(
+				Object.values(SWEEP_NOTES).map((text) => ({
+					park_course_id: courseIds[1],
+					course_slug: COURSES[1].slug,
+					action: 'close',
+					status_before: 'open',
+					note: `${text} Source: National Park Service, ${ALERT_URL}`,
+				})),
+			);
+		if (planted.error) throw planted.error;
+
+		const ctx = await signedInContext(browser, users[1]);
+		try {
+			const page = await ctx.newPage();
+			// Only the sweep, which is off, can tie a closure to its alert, so
+			// the alert's title and address are added to one row's answer here.
+			await mockRoute(page, '**/rest/v1/rpc/admin_park_alert_activity*', async (route) => {
+				const response = await route.fetch();
+				const body = (await response.json()) as { changes: { note: string | null }[] };
+				const changes = body.changes.map((c) =>
+					c.note?.startsWith(SWEEP_NOTES.tied) ? { ...c, source: 'alert', alert_title: ALERT_TITLE, url: ALERT_URL } : c,
+				);
+				await route.fulfill({ response, json: { ...body, changes } });
+			});
+			await page.goto('/admin/park-alerts/activity');
+			const rows = page.getByTestId('park-activity-change-row').filter({ hasText: COURSES[1].name });
+
+			const tied = rows.filter({ hasText: SWEEP_NOTES.tied });
+			await expect(tied).toBeVisible({ timeout: 15_000 });
+			await expect(tied).not.toContainText('https://');
+			await expect(tied.locator(`a[href="${ALERT_URL}"]`)).toHaveText('Read on nps.gov');
+
+			const untied = rows.filter({ hasText: SWEEP_NOTES.untied });
+			await expect(untied).not.toContainText('https://');
+			await expect(untied.locator(`a[href="${ALERT_URL}"]`)).toHaveText('Source: National Park Service');
+		} finally {
+			await ctx.close();
+		}
 	});
 });

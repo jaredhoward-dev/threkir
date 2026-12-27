@@ -20,6 +20,7 @@
 	} from '#lib/core/data.ts';
 	import { fundraisingEnabled } from '#lib/social/fundraising_flag.ts';
 	import { toMinorUnits } from '#lib/format/minor_units.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import type { Fundraiser, FundraiserFeedEntry, FundraiserTotals } from '#lib/types.ts';
 
 	let { data }: { data: { id: string; donated: string | null } } = $props();
@@ -27,13 +28,14 @@
 	let loading = $state(true);
 	let loadFailed = $state(false);
 	let fundraiser = $state<Fundraiser | null>(null);
-	let totals = $state<FundraiserTotals | null>(null);
-	let feed = $state<FundraiserFeedEntry[]>([]);
+	// Undefined while unread; `totals` is null when the read found no row.
+	let totals = $state<FundraiserTotals | null | undefined>(undefined);
+	let feed = $state<FundraiserFeedEntry[] | undefined>(undefined);
 	// The campaign row and its two panels are three separate reads. A panel
 	// that could not be read reports itself and offers a retry; it must not
 	// blank the page (the story and the donate button are still good), and it
 	// must not render its own empty state, which would tell a donor this
-	// campaign has raised nothing.
+	// campaign has raised nothing. While a panel is unread it says so.
 	let totalsFailed = $state(false);
 	let feedFailed = $state(false);
 
@@ -53,26 +55,51 @@
 	const justDonated = $derived(data.donated === '1');
 
 	async function refreshTotals() {
-		totalsFailed = false;
 		try {
 			totals = await fetchFundraiserTotals(data.id);
+			totalsFailed = false;
 		} catch (e) {
 			console.error('fundraiser totals load failed', e);
-			totals = null;
+			totals = undefined;
 			totalsFailed = true;
 		}
 	}
 
 	async function refreshFeed() {
-		feedFailed = false;
 		try {
 			feed = await fetchFundraiserFeed(data.id, 50);
+			feedFailed = false;
 		} catch (e) {
 			console.error('fundraiser feed load failed', e);
-			feed = [];
+			feed = undefined;
 			feedFailed = true;
 		}
 	}
+
+	const TOTALS_FOCUS = ['[data-testid="fundraiser-totals-error"] button', '.thermometer-card [role="progressbar"]'];
+	const FEED_FOCUS = ['[data-testid="fundraiser-feed-error"] button', '#fundraiser-feed-heading'];
+
+	async function retryTotals() {
+		totalsFailed = false;
+		await refreshTotals();
+	}
+
+	async function retryFeed() {
+		feedFailed = false;
+		await refreshFeed();
+	}
+
+	// The poll after a donation can fill a panel and take its error away under a
+	// focused Retry, with no press for handsFocus to answer. A press empties the
+	// panel first, so a panel that has just filled was not filled by one.
+	let totalsErrorEl = $state<HTMLElement | null>(null);
+	let feedErrorEl = $state<HTMLElement | null>(null);
+	$effect.pre(() => {
+		if (!totalsFailed && totals !== undefined) void handsFocusOnLeave([totalsErrorEl], TOTALS_FOCUS);
+	});
+	$effect.pre(() => {
+		if (!feedFailed && feed !== undefined) void handsFocusOnLeave([feedErrorEl], FEED_FOCUS);
+	});
 
 	async function refreshTotalsFeed() {
 		await Promise.all([refreshTotals(), refreshFeed()]);
@@ -204,12 +231,12 @@
 	{:else if loadFailed}
 		<p class="state load-error" role="alert" data-testid="fundraiser-load-error">
 			{m('fundraiser.loadFailed')}
-			<button type="button" class="btn btn-secondary" onclick={() => void load()}>
+			<button type="button" class="btn btn-secondary" onclick={handsFocus(load, ['[data-testid="fundraiser-load-error"] button', '.fundraiser-page h1', '[data-testid="fundraiser-not-found"]'])}>
 				{m('fundraiser.retry')}
 			</button>
 		</p>
 	{:else if !fundraiser}
-		<p class="state">{m('fundraiser.notFound')}</p>
+		<p class="state" data-testid="fundraiser-not-found">{m('fundraiser.notFound')}</p>
 	{:else}
 		{#if justDonated}
 			<div class="thanks card" role="status" data-testid="donation-thanks">
@@ -253,12 +280,14 @@
 
 		<section class="card thermometer-card">
 			{#if totalsFailed}
-				<p class="panel-error" role="alert" data-testid="fundraiser-totals-error">
+				<p bind:this={totalsErrorEl} class="panel-error" role="alert" data-testid="fundraiser-totals-error">
 					{m('fundraiser.totalsFailed')}
-					<button type="button" class="btn btn-secondary" onclick={() => void refreshTotals()}>
+					<button type="button" class="btn btn-secondary" onclick={handsFocus(retryTotals, TOTALS_FOCUS)}>
 						{m('fundraiser.retry')}
 					</button>
 				</p>
+			{:else if totals === undefined}
+				<p class="panel-loading" data-testid="fundraiser-totals-loading">{m('shell.loading')}</p>
 			{:else}
 				<GoalThermometer
 					raisedCents={totals?.raised_cents ?? 0}
@@ -288,14 +317,16 @@
 		{/if}
 
 		<section class="card feed-card">
-			<h2>{m('fundraiser.feedTitle')}</h2>
+			<h2 id="fundraiser-feed-heading">{m('fundraiser.feedTitle')}</h2>
 			{#if feedFailed}
-				<p class="panel-error" role="alert" data-testid="fundraiser-feed-error">
+				<p bind:this={feedErrorEl} class="panel-error" role="alert" data-testid="fundraiser-feed-error">
 					{m('fundraiser.feedFailed')}
-					<button type="button" class="btn btn-secondary" onclick={() => void refreshFeed()}>
+					<button type="button" class="btn btn-secondary" onclick={handsFocus(retryFeed, FEED_FOCUS)}>
 						{m('fundraiser.retry')}
 					</button>
 				</p>
+			{:else if feed === undefined}
+				<p class="panel-loading" data-testid="fundraiser-feed-loading">{m('shell.loading')}</p>
 			{:else}
 				<DonationFeed entries={feed} />
 			{/if}
@@ -390,7 +421,8 @@
 		align-items: center;
 		gap: var(--space-sm);
 	}
-	.panel-error {
+	.panel-error,
+	.panel-loading {
 		margin: 0;
 		color: var(--color-text-secondary);
 	}

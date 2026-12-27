@@ -91,7 +91,7 @@ test.describe('DM conversation journey', () => {
 			const composer = page.getByPlaceholder('Message…');
 			await expect(composer).toBeVisible({ timeout: 10_000 });
 			await composer.fill(openingBody);
-			await page.getByRole('button', { name: 'Send' }).click();
+			await page.getByRole('button', { name: 'Send', exact: true }).click();
 
 			// Renders as an OWN bubble (.bubble.mine) — A is the sender.
 			const ownBubble = page.locator('.bubble.mine', { hasText: openingBody });
@@ -148,7 +148,7 @@ test.describe('DM conversation journey', () => {
 				// C replies; it renders as C's own bubble + clears the composer.
 				const composer = guestPage.getByPlaceholder('Message…');
 				await composer.fill(replyBody);
-				await guestPage.getByRole('button', { name: 'Send' }).click();
+				await guestPage.getByRole('button', { name: 'Send', exact: true }).click();
 				await expect(
 					guestPage.locator('.bubble.mine', { hasText: replyBody })
 				).toBeVisible({ timeout: 10_000 });
@@ -268,7 +268,7 @@ test.describe('DM conversation journey', () => {
 				const composer = guestPage.getByPlaceholder('Message…');
 				await expect(composer).toBeVisible({ timeout: 10_000 });
 				await composer.fill(`e2e-dm-journey-blocked ${stamp}`);
-				await guestPage.getByRole('button', { name: 'Send' }).click();
+				await guestPage.getByRole('button', { name: 'Send', exact: true }).click();
 
 				// The send-failure surfaces in the role="alert" banner — never a
 				// silent swallow, never the bubble appearing as if it sent.

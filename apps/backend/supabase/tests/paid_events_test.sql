@@ -41,11 +41,11 @@ values ('cccc1111-0000-0000-0000-000000000001',
         'aaaa1111-0000-0000-0000-000000000001', 'class');
 
 -- A free social event (no pricing) for the negative side of the priced gate.
-insert into events (id, club_id, title, starts_at, author_id, host_user_id, category)
+insert into events (id, club_id, title, starts_at, author_id, host_user_id, category, recurrence_freq)
 values ('cccc1111-0000-0000-0000-000000000002',
         'bbbb1111-0000-0000-0000-000000000001', 'Coffee Meetup',
         '2026-07-02 09:00+00', 'aaaa1111-0000-0000-0000-000000000001',
-        'aaaa1111-0000-0000-0000-000000000001', 'social');
+        'aaaa1111-0000-0000-0000-000000000001', 'social', 'weekly');
 
 -- ── pricing requires charges_enabled ──────────────────────────────────────
 -- No payout account yet → pricing the event must be rejected by the trigger.
@@ -267,18 +267,12 @@ select throws_ok(
   'a user-JWT cannot insert an event_orders row'
 );
 
--- And the buyer cannot flip the status of the order they can read. Slice P2
--- (20270303_001) added a buyer UPDATE policy scoped to refund_initiated_at on
--- their own paid order, so the row is now VISIBLE to the UPDATE's RLS filter —
--- but the lock_event_order_status trigger rejects the status change with 42501.
--- The invariant under test is unchanged (a user-JWT cannot move order status);
--- the outcome is now an explicit throw rather than a silent zero-row no-op.
-select throws_ok(
+-- And the buyer cannot flip the status of the order they can read: no policy
+-- admits an UPDATE (20280628100000), so the statement matches no row.
+select is_empty(
   $$ update event_orders set status = 'refunded'
-     where id = 'dddd1111-0000-0000-0000-000000000001' $$,
-  '42501',
-  null,
-  'a user-JWT UPDATE cannot flip event_orders.status (trigger rejects)'
+     where id = 'dddd1111-0000-0000-0000-000000000001' returning id $$,
+  'a user-JWT UPDATE cannot reach event_orders.status'
 );
 
 -- Re-read as service role to confirm the status is untouched. Reset the JWT

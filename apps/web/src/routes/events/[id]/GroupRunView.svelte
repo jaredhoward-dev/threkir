@@ -29,6 +29,7 @@
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import type { EventWithMeta } from '#lib/types.ts';
 
 	// A runner's posted group run (issue #1623, decisions § 2982,
@@ -105,6 +106,7 @@
 
 	async function toggleGoing() {
 		if (!event?.next_instance_start || rsvpBusy) return;
+		const answered = event;
 		rsvpBusy = true;
 		rsvpError = null;
 		try {
@@ -119,10 +121,19 @@
 				});
 				if (sent === 'called_off') {
 					showToast(m(event.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'), 'error');
+				} else if (sent === 'date_gone') {
+					showToast(m('clubEvent.occurrenceMoved'), 'error');
 				}
 			}
-			const fresh = await fetchEventById(event.id);
-			if (fresh) event = fresh;
+			try {
+				// A blocked runner's RSVP is what kept the run readable (decisions
+				// § 3367), so the page goes when the re-read finds no run.
+				event = await fetchEventById(eventId);
+			} catch (e) {
+				// The answer was saved; only what it is now could not be read.
+				console.warn('events/[id]: re-read after rsvp failed', e);
+				event = { ...answered, viewer_rsvp_known: false };
+			}
 		} catch (e) {
 			rsvpError = errorCopy(e, m, 'events/[id]: group run rsvp', 'clubEvent.rsvpFailed');
 		} finally {
@@ -166,7 +177,7 @@
 				<strong>{m('clubEvent.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('clubEvent.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="group-run-load-error"] button', '[data-testid="group-run-heading"]', '[data-testid="group-run-page"] .empty-state-title'])}>{m('clubEvent.retry')}</button>
 		</div>
 	{:else if !event}
 		<EmptyState icon="event_busy" title={m('clubEvent.notFoundTitle')} text={m('clubEvent.notFoundBody')}>
@@ -236,15 +247,23 @@
 			<h2 id="group-run-rsvp-heading" class="visually-hidden">{m('groupRun.rsvpHeading')}</h2>
 			<p class="count" data-testid="group-run-going-count">{m('groupRun.goingCount', { n: event.attendee_count })}</p>
 			{#if event.next_instance_start}
-				{#if myId}
+				{#if myId && !event.viewer_rsvp_known}
+					<p class="error" role="alert" data-testid="group-run-rsvp-unknown">{m('clubEvent.instanceLoadError')}</p>
+					<button
+						type="button"
+						class="btn btn-outline"
+						onclick={handsFocus(load, ['[data-testid="group-run-load-error"] button', '[data-testid="group-run-rsvp-unknown"] + button', '[data-testid="group-run-going"]'])}
+						>{m('clubEvent.retry')}</button
+					>
+				{:else if myId}
 					<button
 						type="button"
 						class="btn"
 						class:btn-primary={!going}
 						class:btn-secondary={going}
 						aria-pressed={going}
-						disabled={rsvpBusy}
-						onclick={toggleGoing}
+						aria-disabled={rsvpBusy}
+						onclick={handsFocus(toggleGoing, '[data-testid="group-run-page"] .empty-state-title')}
 						data-testid="group-run-going"
 					>
 						<span class="material-symbols" aria-hidden="true">{going ? 'check_circle' : 'directions_run'}</span>

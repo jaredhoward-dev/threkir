@@ -262,6 +262,41 @@ test('an unbuilt park that now has a catalogue folder is reported', (t) => {
 	assert.deepEqual(readCatalogueWaits(root, unbuiltFile).problems, ["unbuilt_parks.json: wait pond-half is for zz/pond, which now has a catalogue folder: move it to that folder's waits.json"]);
 });
 
+test('an unbuilt park with a catalogue folder is reported only when the read is not narrowed away from it', (t) => {
+	const { root, unbuiltFile, dir } = catalogueOnDisk({ waits: [held()], unbuiltParks: [unbuiltPark({ park: { region: 'zz', slug: 'pond', name: 'Pond Park', osm_boundary: null } })] });
+	t.after(() => fs.rmSync(dir, { recursive: true }));
+	fs.mkdirSync(path.join(root, 'zz', 'mill-park'));
+	assert.equal(readCatalogueWaits(root, unbuiltFile, { region: 'zz' }).problems.length, 1);
+	assert.equal(readCatalogueWaits(root, unbuiltFile, { park: 'pond' }).problems.length, 1);
+	assert.deepEqual(readCatalogueWaits(root, unbuiltFile, { region: 'us-va' }).problems, []);
+	assert.deepEqual(readCatalogueWaits(root, unbuiltFile, { park: 'mill-park' }).problems, []);
+	assert.deepEqual(readCatalogueWaits(root, unbuiltFile, { region: 'zz', park: 'mill-park' }).problems, []);
+});
+
+test('an unbuilt parks file that cannot be read or parsed is a problem, and the park waits are still listed', (t) => {
+	const { root, unbuiltFile, dir } = catalogueOnDisk({ waits: [held()] });
+	t.after(() => fs.rmSync(dir, { recursive: true }));
+	const listed = [{ region: 'zz', park: 'pond' }];
+	/** @param {RegExp} problem @param {{ region?: string, park?: string }} [only] */
+	const check = (problem, only) => {
+		const out = readCatalogueWaits(root, unbuiltFile, only);
+		assert.equal(out.problems.length, 1);
+		assert.match(out.problems[0], problem);
+		assert.deepEqual(out.parks, listed);
+		assert.deepEqual(out.waits.map((w) => w.id), ['pond-5k']);
+	};
+	fs.writeFileSync(unbuiltFile, '{ "waits": [');
+	check(/^unbuilt_parks\.json cannot be read: /);
+	check(/^unbuilt_parks\.json cannot be read: /, { region: 'zz', park: 'pond' });
+	fs.writeFileSync(unbuiltFile, JSON.stringify({ waits: [] }));
+	check(/^unbuilt_parks\.json lists no waits: delete the file instead$/);
+	fs.writeFileSync(unbuiltFile, JSON.stringify({ waits: [unbuiltPark({ id: 'Not A Slug' })] }));
+	check(/^unbuilt_parks\.json wait 1 id is not a slug$/);
+	fs.rmSync(unbuiltFile);
+	fs.mkdirSync(unbuiltFile);
+	check(/^unbuilt_parks\.json cannot be read: EISDIR/);
+});
+
 // The committed catalogue's own record. A held course with no entry, an open
 // entry for a course that now loads, and a check the gate cannot emit each
 // fail here, in CI's globbed parks suites.

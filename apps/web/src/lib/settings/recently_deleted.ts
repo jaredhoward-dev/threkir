@@ -27,6 +27,8 @@ export interface DeletedItemRow {
 	item_date: string | null;
 	deleted_at: string;
 	expires_at: string;
+	/// Missing from a database older than this build.
+	gone_on_strava?: boolean;
 }
 
 export interface DeletedItem {
@@ -38,6 +40,9 @@ export interface DeletedItem {
 	itemDate: string | null;
 	deletedAt: string;
 	expiresAt: string;
+	/// The activity was deleted on Strava, so the run is erased at `expiresAt`
+	/// even when it is restored (decisions § 3412).
+	goneOnStrava: boolean;
 }
 
 /// Null for a kind added to the database since this build, which has no name
@@ -53,6 +58,7 @@ export function asDeletedItem(row: DeletedItemRow): DeletedItem | null {
 		itemDate: row.item_date,
 		deletedAt: row.deleted_at,
 		expiresAt: row.expires_at,
+		goneOnStrava: row.gone_on_strava === true,
 	};
 }
 
@@ -74,25 +80,30 @@ export function deletedItemsPage(rows: readonly DeletedItemRow[], pageSize: numb
 	};
 }
 
-/// The ids of the runs on every page of the list; none while the trash is off.
-/// Throws when a page could not be read.
-export async function runIdsInTrash(
-	fetchPage: (before: string | null) => Promise<DeletedItemsPage>,
-): Promise<Set<string>> {
-	const ids = new Set<string>();
+type FetchPage = (before: string | null) => Promise<DeletedItemsPage>;
+
+/// The ids of the runs in the trash, as `runsInTrash` reads them.
+export async function runIdsInTrash(fetchPage: FetchPage): Promise<Set<string>> {
+	return new Set((await runsInTrash(fetchPage)).keys());
+}
+
+/// When each run on every page of the list started, by id; none while the trash
+/// is off. Throws when a page could not be read.
+export async function runsInTrash(fetchPage: FetchPage): Promise<Map<string, string | null>> {
+	const runs = new Map<string, string | null>();
 	let before: string | null = null;
 	do {
 		let page: DeletedItemsPage;
 		try {
 			page = await fetchPage(before);
 		} catch (e) {
-			if (isRecentlyDeletedOff(e)) return ids;
+			if (isRecentlyDeletedOff(e)) return runs;
 			throw e;
 		}
-		for (const item of page.items) if (item.kind === 'run') ids.add(item.id);
+		for (const item of page.items) if (item.kind === 'run') runs.set(item.id, item.itemDate);
 		before = page.before;
 	} while (before !== null);
-	return ids;
+	return runs;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -167,10 +178,32 @@ export async function runDelete(choice: DeleteChoice, steps: DeleteSteps): Promi
 	throw new Error('move_to_trash: unexpected answer');
 }
 
-/// SQLSTATE 55006: the database will not put this run in the trash, because it
-/// is still being recorded or a payment must always find it.
+/// No version of a run has this stamp, so a run that was not there when it was
+/// asked for is not deleted when it has come back since.
+export const NO_VERSION = '1970-01-01T00:00:00Z';
+
+/// Sends a delete of a run as the version just read, so one that arrives after
+/// the run was kept and uploaded again does nothing (decisions § 3408). The
+/// server answers `changed` then. A job can move the stamp in between, so it is
+/// read again, three times at most.
+export async function atRunVersion(
+	read: () => Promise<{ updated_at: string | null } | null>,
+	send: (updatedAt: string | undefined) => Promise<unknown>,
+): Promise<unknown> {
+	for (let tries = 0; tries < 3; tries++) {
+		const row = await read();
+		const answer = await send(row ? (row.updated_at ?? undefined) : NO_VERSION);
+		if (answer !== 'changed') return answer;
+	}
+	throw new Error('run delete: the run kept changing');
+}
+
+/// SQLSTATE 55006: this run cannot be deleted now, because it is still being
+/// recorded or a payment must always find it.
+export const RUN_IN_USE = '55006';
+
 export function isRunInUse(error: unknown): boolean {
-	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '55006';
+	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === RUN_IN_USE;
 }
 
 export interface BulkDeleteOutcome {
@@ -178,6 +211,8 @@ export interface BulkDeleteOutcome {
 	/// Gone, and not to the trash.
 	deleted: string[];
 	failed: string[];
+	/// How many of `failed` were refused because they are in use.
+	inUse: number;
 	/// Set when the trash was switched off part way through a delete that
 	/// promised a restore. The ids it stopped are in `failed`.
 	off: unknown;
@@ -189,11 +224,12 @@ export function bulkDeleteOutcome(
 	results: readonly PromiseSettledResult<DeleteOutcome>[],
 	choice: DeleteChoice,
 ): BulkDeleteOutcome {
-	const out: BulkDeleteOutcome = { trashed: [], deleted: [], failed: [], off: null };
+	const out: BulkDeleteOutcome = { trashed: [], deleted: [], failed: [], inUse: 0, off: null };
 	for (const [i, r] of results.entries()) {
 		if (r.status === 'fulfilled') out[r.value].push(ids[i]);
 		else {
 			out.failed.push(ids[i]);
+			if (isRunInUse(r.reason)) out.inUse++;
 			if (choice === 'restorable' && isRecentlyDeletedOff(r.reason)) out.off = r.reason;
 		}
 	}

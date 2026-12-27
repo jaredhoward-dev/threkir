@@ -4,6 +4,8 @@ import {
 	buildYearInRunningRecap,
 	buildMonthInRunningRecap,
 	computeRecapBadges,
+	recapCountsShown,
+	recordsSetBetween,
 	__TEST_ONLY__,
 } from './recap';
 import type { Run } from '../types';
@@ -699,4 +701,48 @@ test('buildYearInRunningRecap: a duration past the ten-day bound adds no time', 
 	assert.equal(r.totalDurationS, 1500);
 	assert.equal(r.monthly[10].durationS, 1500);
 	assert.equal(buildYearInRunningRecap([runs[1]], 2026).fastestPaceSecPerKm, null);
+});
+
+const rec = (distance: string, best_time_s: number, at: Date) => ({ distance, best_time_s, achieved_at: at.toISOString() });
+const march = (standing: ReturnType<typeof rec>[], log: ReturnType<typeof rec>[]) =>
+	recordsSetBetween(standing, log, new Date(2026, 2, 1), new Date(2026, 3, 1));
+
+test('recordsSetBetween: a record beaten in a later month still counts in its own', () => {
+	const now = rec('5k', 1300, new Date(2026, 5, 6, 8));
+	assert.equal(march([now], [now, rec('5k', 1400, new Date(2026, 2, 7, 8))]), 1);
+	assert.equal(march([now], [now]), 0);
+});
+
+test('recordsSetBetween: a distance counts once, and a record from before the log counts', () => {
+	const best = rec('5k', 1380, new Date(2026, 2, 21, 8));
+	assert.equal(march([best], [best, rec('5k', 1400, new Date(2026, 2, 7, 8))]), 1);
+	assert.equal(march([best, rec('10k', 3000, new Date(2026, 2, 9, 8))], []), 2);
+});
+
+test('recordsSetBetween: the month runs between local midnights', () => {
+	assert.equal(march([rec('5k', 1400, new Date(2026, 2, 1))], []), 1);
+	assert.equal(march([rec('5k', 1400, new Date(2026, 2, 31, 23, 59, 59))], []), 1);
+	assert.equal(march([rec('5k', 1400, new Date(2026, 3, 1))], []), 0);
+	assert.equal(march([rec('5k', 1400, new Date(2026, 1, 28, 23, 59, 59))], []), 0);
+});
+
+test('recordsSetBetween: an import logged newest first claims no record an older run already held', () => {
+	const older = rec('5k', 1350, new Date(2025, 4, 3, 8));
+	assert.equal(march([older], [rec('5k', 1400, new Date(2026, 2, 7, 8)), older]), 0);
+	assert.equal(march([older], [rec('5k', 1350, new Date(2026, 2, 7, 8)), older]), 0);
+});
+
+test('recordsSetBetween: a logged time faster than the standing best was corrected, and counts for nothing', () => {
+	const now = rec('5k', 1400, new Date(2026, 2, 21, 8));
+	assert.equal(march([now], [rec('5k', 400, new Date(2026, 1, 7, 8))]), 1);
+	assert.equal(march([], [rec('5k', 400, new Date(2026, 2, 7, 8))]), 0);
+});
+
+test('recapCountsShown: a month needs its mark, a year does not', () => {
+	const month = buildMonthInRunningRecap([], 2026, 3, { photoCount: 4 });
+	assert.equal(recapCountsShown(month), true);
+	assert.equal(recapCountsShown({ ...month, countsPeriod: undefined }), false);
+	const year = buildYearInRunningRecap([], 2026);
+	assert.equal('countsPeriod' in year, false);
+	assert.equal(recapCountsShown(year), true);
 });

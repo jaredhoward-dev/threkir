@@ -120,6 +120,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   delete_session_plan: { does: 'delete', repeatable: true, restorable: true },
   discard_training_plan_draft: { does: 'delete', repeatable: true },
   undo_gym_workout: { does: 'delete', repeatable: true, restorable: true },
+  undo_manual_run: { does: 'delete', repeatable: true, restorable: true },
 };
 
 /// The four hints an effect calls for. destructiveHint is true for a change as

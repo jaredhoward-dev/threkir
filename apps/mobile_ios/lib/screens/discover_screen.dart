@@ -17,6 +17,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../group_run.dart' show eventPath;
 import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart' show activeLocaleTag;
+import '../minor_units.dart';
 import '../preferences.dart' show compactDistanceForPref;
 import '../recurrence.dart' show wallTimeInZoneOrLocal;
 import '../social_service.dart';
@@ -217,12 +218,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   String _priceLabel(AppLocalizations l10n, PublicEventResult e) {
     if (e.priceCents == null) return l10n.discoverFree;
-    final amount = e.priceCents! / 100.0;
     final code = (e.currency ?? 'usd').toUpperCase();
+    final amount = fromMinorUnits(e.priceCents!, code);
     try {
       return NumberFormat.simpleCurrency(name: code).format(amount);
     } catch (_) {
-      return '${amount.toStringAsFixed(2)} $code';
+      return '${amount.toStringAsFixed(currencyFractionDigits(code))} $code';
     }
   }
 
@@ -523,7 +524,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     controller: _nearCtl,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: l10n.discoverNearPlaceholder,
+                      labelText: l10n.discoverNearPlaceholder,
                       prefixIcon: const Icon(Icons.place),
                       isDense: true,
                     ),

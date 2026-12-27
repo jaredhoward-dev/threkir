@@ -10,6 +10,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { FLAG_NOTE_MAX } from '#lib/parks/flag_time.ts';
 	import { appealNoteValid } from '#lib/parks/park_course_standing.ts';
+	import type { FocusTarget } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		open: boolean;
@@ -18,9 +19,11 @@
 		label: string;
 		onclose: () => void;
 		onsent: (effortId: string) => void;
+		/// Where focus goes when the button that opened this is gone on close.
+		returnFocus?: FocusTarget;
 	}
 
-	let { open, effortId, label, onclose, onsent }: Props = $props();
+	let { open, effortId, label, onclose, onsent, returnFocus }: Props = $props();
 
 	let note = $state('');
 	let busy = $state(false);
@@ -58,7 +61,7 @@
 	}
 </script>
 
-<Modal {open} title={m('runDetail.parkCourseAppealTitle')} narrow onclose={handleClose} bodyClass="park-course-fix-body" data-testid="park-course-appeal-dialog">
+<Modal {open} title={m('runDetail.parkCourseAppealTitle')} narrow onclose={handleClose} {returnFocus} bodyClass="park-course-fix-body" data-testid="park-course-appeal-dialog">
 	<p class="intro"><strong>{label}</strong></p>
 	<p class="intro">{m('runDetail.parkCourseAppealBody')}</p>
 

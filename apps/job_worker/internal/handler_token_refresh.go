@@ -39,11 +39,18 @@ const refreshConcurrency = 12
 //   - Strava 5xx / network blip on ONE row → that row is skipped and
 //     logged; the job as a whole keeps going. We don't want one stuck
 //     user to block 499 others. The next hourly tick retries.
-//   - Strava 4xx (expired refresh token, revoked grant) on ONE row →
-//     stamp `disconnected_at` so subsequent sweeps don't pick the
-//     row up. The UI will show "Reconnect Strava" via the existing
-//     integrations list (a non-NULL `disconnected_at` is the flag).
-//     /audit/strava High #2.
+//   - Strava refuses the refresh token itself on ONE row (revoked or
+//     expired grant) → stamp `disconnected_at` so subsequent sweeps
+//     don't pick the row up. The UI will show "Reconnect Strava" via
+//     the existing integrations list (a non-NULL `disconnected_at` is
+//     the flag). /audit/strava High #2.
+//   - Strava 4xx about our own client id or secret, or one that names
+//     nothing → the row keeps its link and is left alone for a day, and
+//     the sweep ends with one error line saying so (decisions § 3357,
+//     § 3366).
+//   - Either refusal, of a refresh token the link no longer holds →
+//     another refresh or a reconnect replaced it while Strava was
+//     answering, so nothing is written (decisions § 3366).
 //   - Supabase-level errors (RPC unavailable, service-role rejected)
 //     → fail the job (transient if 5xx, permanent otherwise). The
 //     queue's retry policy applies.
@@ -77,6 +84,7 @@ func (w *Worker) handleTokenRefresh(ctx context.Context, _ *Job) error {
 	var (
 		mu                               sync.Mutex
 		refreshed, skipped, disconnected int
+		otherRefusals                    int
 		wg                               sync.WaitGroup
 	)
 	sem := make(chan struct{}, refreshConcurrency)
@@ -90,43 +98,43 @@ func (w *Worker) handleTokenRefresh(ctx context.Context, _ *Job) error {
 			defer wg.Done()
 			defer func() { <-sem }()
 			if err := w.refreshOne(ctx, userID); err != nil {
-				// audit/strava High #2: branch on 4xx (permanent) vs
-				// 5xx + network (transient). 4xx → mark disconnected
-				// so the next sweep doesn't pick this row up forever.
-				// Scoped to a *stravaGrantError* specifically: only
-				// Strava's own /oauth/token leg can tell us the grant
-				// is broken. A 4xx from any Supabase hop in refreshOne
-				// means our backend is unhappy, not the user's link.
-				//
-				// ...and even from that leg, a throttle or a timeout is not a
-				// revoked grant. Strava's rate limit is per-APPLICATION and
-				// this sweep fans out 12-wide, so a 429 says nothing about the
-				// user's authorisation — yet disconnecting takes the row out of
-				// every future sweep, forcing them to re-authorise a connection
-				// that was never revoked.
-				var grantErr *stravaGrantError
-				if errors.As(err, &grantErr) && grantErr.inner.StatusCode >= 400 &&
-					grantErr.inner.StatusCode < 500 &&
-					!isRetryableUpstreamStatus(grantErr.inner.StatusCode) {
-					httpErr := grantErr.inner
-					reason := classifyStravaRefreshFailure(httpErr)
-					if dErr := w.Backend.MarkIntegrationDisconnected(ctx, userID, "strava", reason); dErr != nil {
-						w.Log.Warn("token_refresh: mark-disconnected failed",
-							"user_id", userID, "err", dErr)
-					}
+				var refused *stravaRefusedError
+				if !errors.As(err, &refused) {
 					mu.Lock()
-					disconnected++
+					skipped++
 					mu.Unlock()
-					w.Log.Info("token_refresh: marked disconnected",
-						"user_id", userID, "reason", reason, "status", httpErr.StatusCode)
+					w.Log.Warn("token_refresh: skip user (transient)", "user_id", userID, "err", err)
 					return
 				}
-				// 5xx / network / wrapped non-HTTP error: transient.
-				// Log + leave the row alone; next sweep retries.
+				recorded, rErr := w.Backend.RecordRefreshRefusal(ctx, userID, "strava",
+					refused.refreshToken, refused.refusal.GrantRefused)
+				if rErr != nil {
+					w.Log.Warn("token_refresh: refusal not recorded", "user_id", userID, "err", rErr)
+				}
+				replaced := rErr == nil && !recorded
+				ended := recorded && refused.refusal.GrantRefused
+				ours := !refused.refusal.GrantRefused && !replaced
 				mu.Lock()
-				skipped++
+				if ended {
+					disconnected++
+				} else {
+					skipped++
+				}
+				if ours {
+					otherRefusals++
+				}
 				mu.Unlock()
-				w.Log.Warn("token_refresh: skip user (transient)", "user_id", userID, "err", err)
+				switch {
+				case replaced:
+					w.Log.Info("token_refresh: refused a refresh token the link no longer holds; link kept",
+						"user_id", userID, "status", refused.status)
+				case ended:
+					w.Log.Info("token_refresh: marked disconnected",
+						"user_id", userID, "reason", "invalid_grant", "status", refused.status)
+				case ours:
+					w.Log.Warn("token_refresh: refused, but not for the refresh token; link kept",
+						"user_id", userID, "status", refused.status, "names", refused.refusal.Names)
+				}
 				return
 			}
 			mu.Lock()
@@ -141,6 +149,10 @@ func (w *Worker) handleTokenRefresh(ctx context.Context, _ *Job) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	if otherRefusals > 0 {
+		w.Log.Error("token_refresh: Strava refused refreshes without naming the refresh token; no link was ended. Check STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET",
+			"refused", otherRefusals)
+	}
 	w.Log.Info("token_refresh: done",
 		"candidates", len(rows),
 		"refreshed", refreshed,
@@ -149,50 +161,25 @@ func (w *Worker) handleTokenRefresh(ctx context.Context, _ *Job) error {
 	return nil
 }
 
-// stravaGrantError marks a failure that came from Strava's own /oauth/token
-// leg — the only failure that says anything about the user's grant. Every
-// other hop in refreshOne talks to Supabase, and SupabaseClient.do produces an
-// *HTTPError for any non-2xx too, so matching a bare 4xx anywhere in the chain
-// let a PostgREST 401 (rotated service key, a migration briefly revoking
-// execute on get_integration_tokens) disconnect every integration in the
-// batch — permanently, since FetchExpiringStravaIntegrations filters on
-// disconnected_at is null. Unwraps to the *HTTPError so isTransient and the
-// classifier keep working unchanged.
-type stravaGrantError struct{ inner *HTTPError }
-
-func (e *stravaGrantError) Error() string { return e.inner.Error() }
-func (e *stravaGrantError) Unwrap() error { return e.inner }
-
-// classifyStravaRefreshFailure inspects a 4xx response from Strava's
-// /oauth/token endpoint and emits the short tag for
-// integrations.disconnected_reason. `invalid_grant` is the canonical
-// "user revoked at Strava's end" response; 401 typically means the
-// refresh token aged out (90+ days idle). Anything else 4xx is
-// `unauthorized` — caller has the bytes if they want detail.
-func classifyStravaRefreshFailure(err *HTTPError) string {
-	if err.StatusCode == 401 {
-		return "unauthorized"
-	}
-	// Strava returns 400 with `{"error":"invalid_grant"}` for revoked
-	// or expired refresh tokens. Quick substring match — the body
-	// is short and the alternative (full JSON parse) is overkill.
-	if err.StatusCode == 400 && (containsToken(err.Body, "invalid_grant") || containsToken(err.Body, "expired")) {
-		return "invalid_grant"
-	}
-	return "unauthorized"
+// stravaRefusedError is a refusal by Strava's own /oauth/token leg, the only
+// failure that says anything about the user's grant. Every other hop in
+// refreshOne talks to Supabase, and SupabaseClient.do produces an *HTTPError
+// for any non-2xx too, so matching a bare 4xx anywhere in the chain let a
+// PostgREST 401 (rotated service key, a migration briefly revoking execute on
+// get_integration_tokens) disconnect every integration in the batch.
+//
+// A throttle or a timeout from that leg is not a refusal: Strava's rate limit
+// is per application, so a 429 says nothing about this user.
+//
+// refreshToken is the token that was refused. Error() leaves it out.
+type stravaRefusedError struct {
+	status       int
+	refusal      stravaRefreshRefusal
+	refreshToken string
 }
 
-func containsToken(haystack, needle string) bool {
-	return len(haystack) >= len(needle) && (indexOf(haystack, needle) >= 0)
-}
-
-func indexOf(haystack, needle string) int {
-	for i := 0; i+len(needle) <= len(haystack); i++ {
-		if haystack[i:i+len(needle)] == needle {
-			return i
-		}
-	}
-	return -1
+func (e *stravaRefusedError) Error() string {
+	return fmt.Sprintf("refused with %d, naming %s", e.status, e.refusal.Names)
 }
 
 // refreshOne carries out the per-user refresh: pull the current refresh
@@ -223,8 +210,13 @@ func (w *Worker) refreshOne(ctx context.Context, userID string) error {
 	fresh, err := w.Strava.Refresh(ctx, tokens.RefreshToken)
 	if err != nil {
 		var hErr *HTTPError
-		if errors.As(err, &hErr) {
-			return fmt.Errorf("strava refresh: %w", &stravaGrantError{inner: hErr})
+		if errors.As(err, &hErr) && hErr.StatusCode >= 400 && hErr.StatusCode < 500 &&
+			!isRetryableUpstreamStatus(hErr.StatusCode) {
+			return &stravaRefusedError{
+				status:       hErr.StatusCode,
+				refusal:      readStravaRefreshRefusal(hErr),
+				refreshToken: tokens.RefreshToken,
+			}
 		}
 		return fmt.Errorf("strava refresh: %w", err)
 	}

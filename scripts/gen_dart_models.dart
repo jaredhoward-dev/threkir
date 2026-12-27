@@ -464,15 +464,13 @@ void _parseAlterTable(String stmt, Map<String, Map<String, _Column>> schema) {
         }
         continue;
       }
-      final parts = clause.trim().split(RegExp(r'\s+'));
-      if (parts.length < 4) continue;
-      final colName = parts[0];
-      final op = parts[1];
-      if (op == 'set' && parts[2] == 'not' && parts[3] == 'null') {
-        schema[table]?[colName]?.nullable = false;
-      } else if (op == 'drop' && parts[2] == 'not' && parts[3] == 'null') {
-        schema[table]?[colName]?.nullable = true;
-      }
+      // Another action may follow in the same statement, after a comma:
+      //   alter table t alter column col drop not null, drop constraint c
+      final nullability =
+          RegExp(r'^(\w+)\s+(set|drop)\s+not\s+null\b').firstMatch(clause.trim());
+      if (nullability == null) continue;
+      schema[table]?[nullability.group(1)!]?.nullable =
+          nullability.group(2) == 'drop';
     }
   }
   // `alter table ... enable row level security` and other forms ignored.

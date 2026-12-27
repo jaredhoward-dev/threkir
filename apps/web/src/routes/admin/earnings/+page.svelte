@@ -231,7 +231,11 @@
 									{#each hosts as h (h.host_user_id + (h.club_id ?? '') + h.currency)}
 										<tr data-testid="earnings-host-row">
 											<th scope="row">
-												<a href={`/u/${h.host_user_id}`}>{h.host_display_name ?? t('admin.earnings.unnamedHost')}</a>
+												{#if h.host_user_id}
+													<a href={`/u/${h.host_user_id}`}>{h.host_display_name ?? t('admin.earnings.unnamedHost')}</a>
+												{:else}
+													{t('admin.earnings.unnamedHost')}
+												{/if}
 											</th>
 											<td>
 												{#if h.club_slug}

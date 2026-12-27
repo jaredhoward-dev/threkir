@@ -113,4 +113,34 @@ test.describe('/challenges — Browse search', () => {
 		await expect(page.getByText('recovered')).toBeVisible({ timeout: 15_000 });
 		await expect(banner).toHaveCount(0);
 	});
+
+	test('Load more keeps focus while it works, then lands on the first challenge it added', async ({ page }) => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		const numbered = (from: number, count: number) =>
+			Array.from({ length: count }, (_, i) => ({
+				...row(`page-${from + i}`),
+				id: `00000000-0000-4000-8000-${String(from + i).padStart(12, '0')}`
+			}));
+		await page.route(RPC, async (route) => {
+			const params = route.request().postDataJSON() ?? Object.fromEntries(new URL(route.request().url()).searchParams);
+			const offset = Number(params.p_offset ?? 0);
+			const limit = Number(params.p_limit);
+			if (offset > 0) await held;
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify(offset > 0 ? numbered(offset, 1) : numbered(0, limit))
+			});
+		});
+
+		await page.goto('/challenges');
+		const more = page.getByRole('button', { name: 'Load more' });
+		await more.press('Enter', { timeout: 15_000 });
+		await expect(more).toHaveAttribute('aria-disabled', 'true');
+		await expect(more).toBeFocused();
+		release();
+		await expect(more).toHaveCount(0);
+		await expect(page.locator('.list a').last()).toBeFocused();
+	});
 });

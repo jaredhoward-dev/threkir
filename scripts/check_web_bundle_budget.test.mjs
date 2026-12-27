@@ -17,6 +17,7 @@ import {
 	catalogueSentinel,
 	checkBudgets,
 	collectEmitted,
+	consentLeaks,
 	gzipKb,
 	isCodeFile,
 	localeTags,
@@ -378,7 +379,7 @@ test('the summary states the catalogue total without gating on it', () => {
 });
 
 test('the shipped ceilings are the ones this suite reasons about', () => {
-	assert.equal(MAX_CODE_KB, 3043);
+	assert.equal(MAX_CODE_KB, 3024);
 	assert.equal(MAX_CORE_CATALOGUE_KB, 19);
 	assert.equal(MAX_AREA_CATALOGUE_KB, 14);
 	assert.equal(MAX_LARGEST_CHUNK_KB, 350);
@@ -517,4 +518,45 @@ test('a build with files but no JS or CSS is a walk pointed somewhere else', () 
 test('the empty-walk floor does not fire on a real build', () => {
 	const { errors } = checkBudgets(fixture());
 	assert.ok(!errors.some((e) => /no emitted files at all|not one of them is JS or CSS/.test(e.message)));
+});
+
+const SDK = { source: 'src/sdk.ts', marker: 'sdk-marker' };
+
+/** @param {Record<string, unknown>} [over] @param {Record<string, string>} [text] */
+function consentCase(over = {}, text = {}) {
+	const manifest = {
+		'app.js': { file: 'app.js', isEntry: true, imports: ['_shared.js'] },
+		'nodes/1.js': { file: '1.js', isDynamicEntry: true, imports: ['_shared.js'] },
+		'_shared.js': { file: 'shared.js' },
+		'src/sdk.ts': { file: 'sdk.js', isDynamicEntry: true, imports: ['_shared.js'] },
+		...over,
+	};
+	/** @type {Record<string, string>} */
+	const texts = { 'sdk.js': 'x="sdk-marker"', ...text };
+	return consentLeaks(manifest, (file) => texts[file] ?? '', SDK);
+}
+
+test('an SDK behind its own dynamic import passes, shared chunks included', () => {
+	assert.deepEqual(consentCase(), []);
+});
+
+test('an SDK inside the entry, a route or a chunk they share is a leak naming the file', () => {
+	for (const file of ['app.js', '1.js', 'shared.js']) {
+		const leaks = consentCase({}, { [file]: 'sdk-marker' });
+		assert.equal(leaks.length, 1, file);
+		assert.ok(leaks[0].startsWith(`${file} carries`), leaks[0]);
+	}
+});
+
+test('a chunk that statically imports the SDK chunk is a leak', () => {
+	const leaks = consentCase({
+		'nodes/1.js': { file: '1.js', isDynamicEntry: true, imports: ['src/sdk.ts'] },
+	});
+	assert.equal(leaks.length, 1);
+	assert.match(leaks[0], /^sdk\.js carries/);
+});
+
+test('an SDK module gone from the manifest, or a marker it lost, fails instead of passing', () => {
+	assert.match(consentCase({ 'src/sdk.ts': undefined })[0], /not a dynamically imported chunk/);
+	assert.match(consentCase({}, { 'sdk.js': '' })[0], /can no longer see the SDK/);
 });

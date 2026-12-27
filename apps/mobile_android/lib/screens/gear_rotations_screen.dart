@@ -237,6 +237,7 @@ class _GearRotationsScreenState extends State<GearRotationsScreen> {
     return showDialog<String>(
       context: context,
       builder: (_) => AlertDialog(
+        scrollable: true,
         title: Text(title),
         content: TextField(
           controller: controller,

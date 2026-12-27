@@ -11,6 +11,7 @@
 	} from '#lib/core/data.ts';
 	import { fundraisingEnabled } from '#lib/social/fundraising_flag.ts';
 	import type { Fundraiser, FundraiserTotals } from '#lib/types.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// Fail-closed: hide every donation affordance until Stripe Connect +
 	// the compliance sign-off land (PUBLIC_FUNDRAISING_ENABLED). Off → the
@@ -28,6 +29,16 @@
 		eventId?: string | null;
 		isOwner?: boolean;
 	} = $props();
+
+	// A visitor's section is gone when the run turns out to have no fundraiser.
+	// The page heading stands in while it is in sight; otherwise, and in the
+	// shared run's dialog, focus goes to the nearest heading.
+	const AFTER_LOAD = [
+		'[data-testid="fundraiser-section-load-error"] button',
+		'.fundraiser-section h3',
+		'[data-testid="fundraiser-create-cta"]',
+		'#main-content h1'
+	];
 
 	let loading = $state(true);
 	let fundraiser = $state<Fundraiser | null>(null);
@@ -95,7 +106,7 @@
 			{#if loadFailed}
 				<p class="load-error" role="alert" data-testid="fundraiser-section-load-error">
 					{m('fundraiser.loadFailed')}
-					<button type="button" class="btn btn-secondary" onclick={() => void load()}>
+					<button type="button" class="btn btn-secondary" onclick={handsFocus(load, AFTER_LOAD)}>
 						{m('fundraiser.retry')}
 					</button>
 				</p>

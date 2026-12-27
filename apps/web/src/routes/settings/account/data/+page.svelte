@@ -41,6 +41,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let choice = $state<'everything' | 'list'>('everything');
 	let starting = $state(false);
@@ -277,8 +278,14 @@
 	const keptUntil = $derived(job?.status === 'ready' ? exportKeptUntil(job.finished_at) : null);
 
 	function askAgain() {
-		void requestExport(downloadAgainFormat(job, refused?.format ?? null), true);
+		return requestExport(downloadAgainFormat(job, refused?.format ?? null), true);
 	}
+
+	const AFTER_ASKING = [
+		'[data-testid="export-job-retry"]',
+		'[data-testid="export-job-state"]',
+		'[data-testid="download-my-data-button"]',
+	];
 </script>
 
 <div class="page">
@@ -340,7 +347,7 @@
 							{m('dataDownload.share')}
 						</button>
 					{/if}
-					<button class="btn btn-outline" data-testid="export-job-fresh" onclick={askAgain}>
+					<button class="btn btn-outline" data-testid="export-job-fresh" onclick={handsFocus(askAgain, AFTER_ASKING)}>
 						<span class="material-symbols">refresh</span>
 						{m('dataDownload.makeNew')}
 					</button>
@@ -365,7 +372,7 @@
 				{/if}
 			{:else if screen.kind === 'expired'}
 				<p class="desc" data-testid="export-job-expired">{m('dataDownload.expired')}</p>
-				<button class="btn btn-outline" onclick={askAgain} data-testid="export-job-fresh">{m('dataDownload.makeNew')}</button>
+				<button class="btn btn-outline" onclick={handsFocus(askAgain, AFTER_ASKING)} data-testid="export-job-fresh">{m('dataDownload.makeNew')}</button>
 			{:else}
 				<p class="desc" data-testid="export-job-failed">
 					{screen.why === 'not_started' && refused
@@ -376,7 +383,7 @@
 								? m('settingsAccount.exportStalledNotice')
 								: m('dataDownload.failed')}
 				</p>
-				<button class="btn btn-primary" onclick={askAgain} data-testid="export-job-retry">
+				<button class="btn btn-primary" onclick={handsFocus(askAgain, AFTER_ASKING)} data-testid="export-job-retry">
 					{m('dataDownload.tryAgain')}
 				</button>
 			{/if}

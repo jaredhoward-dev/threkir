@@ -88,8 +88,7 @@ function emptyStream(): ReadableStream<Uint8Array> {
 }
 
 /// Walk every page, handing each row to `onRow`, without producing an
-/// archive entry. For sections the export reduces rather than copies
-/// (the jobs count-by-kind summary).
+/// archive entry. For sections the export reduces rather than copies.
 export async function walkPages<T>(
 	fetchPage: (offset: number, limit: number) => Promise<SectionPage<T> | null>,
 	onRow: (row: T) => void | Promise<void>,

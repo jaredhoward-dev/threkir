@@ -221,6 +221,8 @@ void main() {
     expect(outcome.retryable, ids.toSet(), reason: 'no run is dropped');
     expect(outcome.refused.length, greaterThan(20));
     expect(outcome.refused.length, lessThan(100));
+    expect(outcome.unsent, ids.toSet().difference(outcome.refused.keys.toSet()));
+    expect(outcome.trackFailed, isEmpty);
   });
 
   test('a few refused rows are all found, and everything else lands',

@@ -21,6 +21,8 @@ import {
   FOOD_LOG_MAX_ROWS,
   foodLogEntry,
   foodLogResult,
+  FOOD_NAME_WITHHELD_NOTE,
+  FOOD_UNDO_ONE_DAY_NOTE,
   foodLogWindow,
   NUTRITION_CONSENT_ERROR,
 } from './nutrition.ts';
@@ -60,7 +62,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
     {
       title: 'Food log',
       description:
-        `Your food log by day, newest first: each day's totals and its entries (entry_id, local date and time, meal, food name, calories, macros, any other nutrients known, whether the amounts are an estimate, and whether a connected app logged it). An entry with no meal counts as a snack. Many entries lack calories or a macro: each total carries "total" (null when an entry lacks the value), "at_least" and "entries_missing", so when "total" is null say "at least" and how many entries are missing it, never an exact figure. Days are in your own time zone; days with nothing logged are left out, and a meal already dated tomorrow comes back under "dated_ahead" when no "to" is given. If the range holds more entries than one reply carries, the oldest days are left out, "complete" is false and "complete_from" names the first day included whole. For what is left to eat today, use get_nutrition_targets. Needs health data consent turned on in Threkir.`,
+        `Your food log by day, newest first: each day's totals and its entries (entry_id, local date and time, meal, food name, calories, macros, any other nutrients known, whether the amounts are an estimate, and whether a connected app logged it). An entry with no meal counts as a snack. A food name that mentions heart rate is null. Many entries lack calories or a macro: each total carries "total" (null when an entry lacks the value), "at_least" and "entries_missing", so when "total" is null say "at least" and how many entries are missing it, never an exact figure. Days are in your own time zone; days with nothing logged are left out, and a meal already dated tomorrow comes back under "dated_ahead" when no "to" is given. If the range holds more entries than one reply carries, the oldest days are left out, "complete" is false and "complete_from" names the first day included whole. For what is left to eat today, use get_nutrition_targets. Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<{ from?: string; to?: string }>({
         type: 'object',
         properties: {
@@ -98,6 +100,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
         complete,
         complete_from,
         ...(incomplete ? { note: INCOMPLETE_NOTE } : {}),
+        ...(rows.some((r) => r.item_name === null) ? { names_note: FOOD_NAME_WITHHELD_NOTE } : {}),
         days,
         dated_ahead,
       };
@@ -184,7 +187,7 @@ export function registerFoodWriteTools(
     {
       title: 'Log food',
       description:
-        `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries eaten at one time, default now, at most a day ahead and 30 days back. Before calling, tell the runner the foods, portions and amounts you are about to save and get their yes; when the amounts are your own estimate, say that you are estimating, offer to use a label or a portion size instead, and send is_estimate true. Leave out any amount nobody knows. Never log a "correction" or "adjustment" entry: fix a wrong entry with update_food_entry or delete_food_entry. Calories that cannot fit the macros sent are refused. Entries are private to you. Returns what was logged and where the day now stands. Each call adds new entries, so do not repeat a call that succeeded. request_id is required: make a new one for every meal and send the same one only to retry a call whose reply was lost, which then returns the first result instead of logging the meal twice; the same request_id with another meal is refused. Connected apps can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
+        `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries eaten at one time, default now, at most a day ahead and 30 days back. Before calling, tell the runner the foods, portions and amounts you are about to save and get their yes; when the amounts are your own estimate, say that you are estimating, offer to use a label or a portion size instead, and send is_estimate true. Leave out any amount nobody knows. Never log a "correction" or "adjustment" entry: fix a wrong entry with update_food_entry or delete_food_entry. Calories that cannot fit the macros sent are refused. Entries are private to you. Returns what was logged and where the day now stands. Each call adds new entries, so do not repeat a call that succeeded. request_id is required: make a new one for every meal and send the same one only to retry a call whose reply was lost, which then returns the first result instead of logging the meal twice; the same request_id with another meal, or after the meal was deleted, is refused. Connected apps can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<FoodWritePayload>(FOOD_WRITE_SCHEMA),
       annotations: { ...WRITE, idempotentHint: true },
     },
@@ -200,6 +203,7 @@ export function registerFoodWriteTools(
         logged: logged.map((r) => foodLogEntry(r, tz)),
         repeated,
         day: logged.length > 0 ? await dayAfter(auth.token, auth.extra.userId, logged[0].started_at, zone) : null,
+        ...(logged.some((r) => r.item_name === null) ? { names_note: FOOD_NAME_WITHHELD_NOTE } : {}),
       };
       return { content: [{ type: 'text' as const, text: logFoodText(result) }], structuredContent: result };
     },
@@ -210,7 +214,7 @@ export function registerFoodWriteTools(
     {
       title: 'Correct a food log entry',
       description:
-        'Changes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days: send entry_id and only the fields that change; null clears an amount. Use this for a wrong amount, name, meal or time instead of logging a "correction" entry. Tell the runner what will change and get their yes first. When the runner gives real figures for an estimate, send them with is_estimate false. Entries the runner logged in Threkir can only be changed there. Returns the entry, "undo" (the arguments that put it back) and where the day now stands.',
+        'Changes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days: send entry_id and only the fields that change; null clears an amount. Use this for a wrong amount, name, meal or time instead of logging a "correction" entry. Tell the runner what will change and get their yes first. When the runner gives real figures for an estimate, send them with is_estimate false. Entries the runner logged in Threkir can only be changed there. A name that mentions heart rate is null and cannot be replaced here, and no entry can be given one. Returns the entry, "undo" (the arguments that put it back) and where the day now stands.',
       inputSchema: fromJsonSchema<FoodChanges & { entry_id: string }>(FOOD_UPDATE_SCHEMA),
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
@@ -228,6 +232,7 @@ export function registerFoodWriteTools(
         entry: foodLogEntry(entry, tz),
         undo: { entry_id: previous.id, started_at: previous.started_at, ...writeEntryOf(previous) },
         day: await dayAfter(auth.token, auth.extra.userId, entry.started_at, zone),
+        ...(entry.item_name === null ? { names_note: FOOD_NAME_WITHHELD_NOTE } : {}),
       };
       return { content: [{ type: 'text' as const, text: updateFoodText(result) }], structuredContent: result };
     },
@@ -238,7 +243,7 @@ export function registerFoodWriteTools(
     {
       title: 'Delete a food log entry',
       description:
-        'Deletes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again, with a request_id of their own: send them unchanged, and a retry cannot log the entry twice) and where the day now stands. If the reply to a delete was lost, call it again: within a day it returns the same entry and the same undo, with "repeated" true. "restorable_until" is the time until which the runner can restore the entry under Recently deleted in Threkir, or null when it is not kept there.',
+        'Deletes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again, with a request_id of their own: send them unchanged, and a retry cannot log the entry twice; the entry logged again keeps the product the food came from) and where the day now stands. If the reply to a delete was lost, call it again: within a day it returns the same entry and the same undo, with "repeated" true. "restorable_until" is the time until which the runner can restore the entry under Recently deleted in Threkir, or null when it is not kept there.',
       inputSchema: fromJsonSchema<{ entry_id: string }>(FOOD_DELETE_SCHEMA),
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
@@ -256,6 +261,9 @@ export function registerFoodWriteTools(
         undo: { started_at: deleted.started_at, request_id: undoRequestId(deleted.id), entries: [writeEntryOf(deleted)] },
         restorable_until,
         day: await dayAfter(auth.token, auth.extra.userId, deleted.started_at, zone),
+        ...(deleted.item_name === null
+          ? { names_note: restorable_until === null ? `${FOOD_NAME_WITHHELD_NOTE} ${FOOD_UNDO_ONE_DAY_NOTE}` : FOOD_NAME_WITHHELD_NOTE }
+          : {}),
       };
       return { content: [{ type: 'text' as const, text: deleteFoodText(result) }], structuredContent: result };
     },

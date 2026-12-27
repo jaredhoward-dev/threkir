@@ -289,6 +289,7 @@ test.describe('/nutrition — manual log, render, water', () => {
 		await page.getByRole('button', { name: 'Retry search' }).click();
 		await expect(page.getByTestId('no-results')).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('search-failed')).toHaveCount(0);
+		await expect(page.getByTestId('food-search')).toBeFocused();
 	});
 
 	test('a failed food-log load shows an error + retry, not a misleading empty day', async ({

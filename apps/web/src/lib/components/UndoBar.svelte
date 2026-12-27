@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { undoStore } from '#lib/stores/undo.svelte.ts';
@@ -69,7 +70,7 @@
 				>
 			</p>
 			<div class="undo-actions">
-				<button type="button" class="undo-action" data-testid="undo-action" onclick={undo}>
+				<button type="button" class="undo-action" data-testid="undo-action" onclick={handsFocus(undo)}>
 					{m('undo.action')}
 				</button>
 				<button
@@ -77,7 +78,7 @@
 					class="undo-dismiss"
 					data-testid="undo-dismiss"
 					aria-label={m('undo.dismiss')}
-					onclick={() => void undoStore.flush()}
+					onclick={handsFocus(() => undoStore.flush())}
 				>
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>

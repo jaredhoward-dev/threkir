@@ -86,6 +86,20 @@ const orderArms = (): Readonly<Record<string, OrderStatus>> => ({
   [key('pending', STRIPE_EVENT.checkoutExpired, 'partial')]: 'canceled',
   [key('pending', STRIPE_EVENT.checkoutAsyncFailed, 'full')]: 'failed',
   [key('pending', STRIPE_EVENT.checkoutAsyncFailed, 'partial')]: 'failed',
+  [key('canceled', STRIPE_EVENT.checkoutCompleted, 'full')]: 'paid',
+  [key('canceled', STRIPE_EVENT.checkoutCompleted, 'partial')]: 'paid',
+  [key('canceled', STRIPE_EVENT.checkoutAsyncPaid, 'full')]: 'paid',
+  [key('canceled', STRIPE_EVENT.checkoutAsyncPaid, 'partial')]: 'paid',
+  [key('failed', STRIPE_EVENT.checkoutCompleted, 'full')]: 'paid',
+  [key('failed', STRIPE_EVENT.checkoutCompleted, 'partial')]: 'paid',
+  [key('failed', STRIPE_EVENT.checkoutAsyncPaid, 'full')]: 'paid',
+  [key('failed', STRIPE_EVENT.checkoutAsyncPaid, 'partial')]: 'paid',
+  [key('pending', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
+  [key('pending', STRIPE_EVENT.chargeRefunded, 'partial')]: 'partially_refunded',
+  [key('canceled', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
+  [key('canceled', STRIPE_EVENT.chargeRefunded, 'partial')]: 'partially_refunded',
+  [key('failed', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
+  [key('failed', STRIPE_EVENT.chargeRefunded, 'partial')]: 'partially_refunded',
   [key('paid', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
   [key('paid', STRIPE_EVENT.chargeRefunded, 'partial')]: 'partially_refunded',
   [key('partially_refunded', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
@@ -107,6 +121,20 @@ const donationArms = (): Readonly<Record<string, DonationStatus>> => ({
   [key('pending', STRIPE_EVENT.checkoutExpired, 'partial')]: 'canceled',
   [key('pending', STRIPE_EVENT.checkoutAsyncFailed, 'full')]: 'failed',
   [key('pending', STRIPE_EVENT.checkoutAsyncFailed, 'partial')]: 'failed',
+  [key('canceled', STRIPE_EVENT.checkoutCompleted, 'full')]: 'paid',
+  [key('canceled', STRIPE_EVENT.checkoutCompleted, 'partial')]: 'paid',
+  [key('canceled', STRIPE_EVENT.checkoutAsyncPaid, 'full')]: 'paid',
+  [key('canceled', STRIPE_EVENT.checkoutAsyncPaid, 'partial')]: 'paid',
+  [key('failed', STRIPE_EVENT.checkoutCompleted, 'full')]: 'paid',
+  [key('failed', STRIPE_EVENT.checkoutCompleted, 'partial')]: 'paid',
+  [key('failed', STRIPE_EVENT.checkoutAsyncPaid, 'full')]: 'paid',
+  [key('failed', STRIPE_EVENT.checkoutAsyncPaid, 'partial')]: 'paid',
+  [key('pending', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
+  [key('pending', STRIPE_EVENT.chargeRefunded, 'partial')]: 'partially_refunded',
+  [key('canceled', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
+  [key('canceled', STRIPE_EVENT.chargeRefunded, 'partial')]: 'partially_refunded',
+  [key('failed', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
+  [key('failed', STRIPE_EVENT.chargeRefunded, 'partial')]: 'partially_refunded',
   [key('paid', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
   [key('paid', STRIPE_EVENT.chargeRefunded, 'partial')]: 'partially_refunded',
   [key('partially_refunded', STRIPE_EVENT.chargeRefunded, 'full')]: 'refunded',
@@ -149,7 +177,7 @@ Deno.test('orderStatusTransition — the WHOLE table, so a stray arm cannot hide
   // Count the arms as well as their contents: a table that answered null for
   // everything would satisfy the three empty lists above.
   assertEquals(r.arms, Object.keys(arms).length);
-  assertEquals(r.arms, 14);
+  assertEquals(r.arms, 28);
 });
 
 Deno.test('donationStatusTransition — the WHOLE table, including its two deliberate divergences', () => {
@@ -159,10 +187,10 @@ Deno.test('donationStatusTransition — the WHOLE table, including its two delib
   assertEquals(r.missing, []);
   assertEquals(r.wrong, []);
   assertEquals(r.arms, Object.keys(arms).length);
-  assertEquals(r.arms, 15);
+  assertEquals(r.arms, 29);
 });
 
-Deno.test('the two ledgers differ in exactly one cell, and it is the second instalment', () => {
+Deno.test('the two ledgers differ only in the second instalment', () => {
   const differing: string[] = [];
   for (const status of ALL_STATUSES) {
     for (const event of allEvents()) {
@@ -286,6 +314,7 @@ const charge = (over: Partial<Charge> = {}): Charge => ({
   refunded: null,
   amountCents: null,
   amountRefundedCents: null,
+  metadata: {},
   ...over,
 });
 

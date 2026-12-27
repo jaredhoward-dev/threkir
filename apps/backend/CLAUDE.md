@@ -41,6 +41,7 @@ apps/backend/
         ├── apple-token-exchange/{index,lib}.ts   # keeps the SIWA refresh token for revocation on deletion
         ├── clip-public-track/index.ts
         ├── delete-account/index.ts
+        ├── deletion-status/{index,handler}.ts    # is this deleted account gone? answered to a signed ticket (§ 3421)
         ├── export-data/index.ts
         ├── park-course-report/{index,handler,lib}.ts   # signed-in or signed-out park course reports (§ 2449)
         ├── run-attest/{index,handler,lib,app_attest}.ts # Play Integrity + App Attest verdicts for the verified tier, gated (§ 2670, § 2671)
@@ -656,6 +657,7 @@ Variables currently used:
 - `STRIPE_CONNECT_CLIENT_ID` — Stripe Connect application id (ca_…). Configured on the platform account for Express + Account Links; held as an env var for any future Standard-OAuth path (open question #4). Not passed per-call in P1.
 - `STRIPE_EVENTS_WEBHOOK_SECRET` — Stripe webhook signing secret (whsec_…) the `stripe-events-webhook` verifies the Stripe-Signature HMAC against. SEPARATE from `REVENUECAT_WEBHOOK_SECRET` and a separate endpoint. Required: function fails closed (503 `webhook_not_configured`) without it.
 - `STRIPE_EVENTS_ALLOWED_REDIRECTS` — comma-separated allow-list of origins accepted for Account Link return/refresh + Checkout success/cancel URLs (the strava-import open-redirect defence). Required: `events-connect-onboard` + `events-checkout` 503 when empty.
+- `STRIPE_FORMER_HOSTS` — unset unless production moved to another Supabase project: the hosts it had before, comma-separated, so `stripe-events-webhook`, `events-cancel` and `events-refund-sweep` still take the payments marked with them as their own (`_shared/stripe_environment.ts`, decisions § 3422). When and how: `deployment.md` § Real-incident playbook. Never on a copy of production.
 - `REVENUECAT_SECRET_API_KEY` — RevenueCat REST secret key `delete-account` uses to DELETE the subscriber on erasure. Optional — unset → `revenuecat_delete: 'skipped'`.
 - `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY` — the Sign in with Apple key (the `.p8` contents as-is) `apple-token-exchange` and `delete-account` sign their Apple client secret with (`_shared/apple_auth.ts`); `APPLE_NATIVE_CLIENT_ID` (`com.threkir.app`) and `APPLE_WEB_CLIENT_ID` (`com.threkir.web`) name the client each flow's token belongs to. All optional and fail-closed: unset → `apple-token-exchange` answers 503 and stores nothing, and `delete-account` records `apple_revoke: 'failed'` for a token it holds but cannot revoke (`skipped` when none is held).
 - `FCM_SERVER_KEY` — Firebase Cloud Messaging server key `delete-account` uses to batch-invalidate Android push tokens. Optional — unset → `fcm_remove: 'skipped'`.

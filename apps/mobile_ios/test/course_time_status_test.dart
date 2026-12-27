@@ -4,7 +4,7 @@ import '../lib/course_time_status.dart';
 import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/park_courses.dart' show RunParkCourseTime;
 
-RunParkCourseTime _time(String state) => RunParkCourseTime.fromRow({
+RunParkCourseTime _time(String state, {bool addedByRunner = false}) => RunParkCourseTime.fromRow({
   'effort_id': 'effort-$state',
   'course_name': 'Beaver Lake Trail',
   'course_slug': 'beaver-lake-trail',
@@ -20,6 +20,7 @@ RunParkCourseTime _time(String state) => RunParkCourseTime.fromRow({
   'state_reason': null,
   'counts_on_boards': state == 'ok',
   'appeal_status': null,
+  'added_by_runner': addedByRunner,
 });
 
 CourseTimeStatus _status({
@@ -95,6 +96,15 @@ void main() {
     expect(_status(times: [unclaimed, ok]), CourseTimeStatus.none);
   });
 
+  test('a time the runner added to the board leaves the line for the chosen course', () {
+    final added = _time('ok', addedByRunner: true);
+    expect(_status(times: [added]), CourseTimeStatus.pending);
+    expect(_status(times: [_time('under_review', addedByRunner: true)]), CourseTimeStatus.pending);
+    expect(_status(timing: 'not_started', times: [added]), CourseTimeStatus.notStarted);
+    expect(_status(times: [added], scored: true), CourseTimeStatus.none);
+    expect(_status(times: [added, ok]), CourseTimeStatus.none);
+  });
+
   test('an attempt card wins over every line', () {
     expect(_status(attempts: 1), CourseTimeStatus.none);
     expect(_status(timing: 'started', attempts: 1), CourseTimeStatus.none);
@@ -111,5 +121,19 @@ void main() {
     expect(pending, isNotEmpty);
     expect(notStarted, isNotEmpty);
     expect(pending, isNot(notStarted));
+  });
+
+  test('a re-score shows as a rewritten stamp, an effort gone or an effort added', () {
+    expect(courseStampsChanged({'a': '1', 'b': null}, {'a': '2', 'b': null}), isTrue);
+    expect(courseStampsChanged({'a': '1', 'b': null}, {'a': '1', 'b': '2'}), isTrue);
+    expect(courseStampsChanged({'a': '1', 'b': '1'}, {'a': '1'}), isTrue);
+    expect(courseStampsChanged({'a': '1'}, {}), isTrue);
+    expect(courseStampsChanged({'a': '1'}, {'a': '1', 'b': '1'}), isTrue);
+    expect(courseStampsChanged({'a': null}, {'b': null}), isTrue);
+  });
+
+  test('the same stamps are a re-score still waiting', () {
+    expect(courseStampsChanged({'a': '1', 'b': null}, {'b': null, 'a': '1'}), isFalse);
+    expect(courseStampsChanged({}, {}), isFalse);
   });
 }

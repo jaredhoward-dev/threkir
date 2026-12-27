@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { basemapIsDark } from './map-style-url';
+import { PARK_COURSE_LINE_COLOURS } from '../parks/park_course_colours';
 import {
 	DARK_BASEMAP_SAMPLE,
 	LIGHT_BASEMAP_SAMPLE,
@@ -460,4 +461,22 @@ test('a waypoint pin number reads AA on every fill it takes (#1374 A11Y-7)', () 
 			assert.ok(ratio >= 4.5, `pin ink ${mapPinInk(dark)} on ${fill}: ${ratio.toFixed(3)}:1`);
 		}
 	}
+});
+
+test('every park course line clears the floor on every ground it is drawn on (decisions § 3343)', () => {
+	const grounds: Array<[readonly string[], string]> = [
+		[PARK_COURSE_LINE_COLOURS.dark, DARK_BASEMAP_SAMPLE],
+		[PARK_COURSE_LINE_COLOURS.light, LIGHT_BASEMAP_SAMPLE],
+		[PARK_COURSE_LINE_COLOURS.light, LIGHT_BASEMAP_WATER_SAMPLE],
+		[PARK_COURSE_LINE_COLOURS.light, OSM_FALLBACK_BACKDROP],
+	];
+	let graded = 0;
+	for (const [lines, ground] of grounds) {
+		for (const line of lines) {
+			graded++;
+			const ratio = contrast(line, ground);
+			assert.ok(ratio >= MAP_OVERLAY_FLOOR, `course line ${line} on ${ground}: ${ratio.toFixed(3)}:1`);
+		}
+	}
+	assert.equal(graded, 24, 'six lines on three light grounds and one dark');
 });

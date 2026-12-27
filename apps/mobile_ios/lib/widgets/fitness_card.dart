@@ -236,6 +236,7 @@ class FitnessStat extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(label),
         content: Text(explanation),
         actions: [

@@ -10,6 +10,7 @@ import { reportFailure, type ReportFailure } from './failures.ts';
 import { kmOf, type RunRow, summarizeRun } from './lib.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
 import { dayContext, type TrainingPrefs, zoneFields } from './training.ts';
+import type { ReadCanUndo } from './undoable.ts';
 
 export interface RunDetailDeps {
   readTrainingPrefs: (token: string, userId: string) => Promise<TrainingPrefs | null>;
@@ -125,13 +126,14 @@ export function registerRunTools(
   deps: RunDetailDeps,
   now: () => number,
   authOf: (ctx: ToolContext) => { token: string; extra: { userId: string } },
+  canUndoRuns: ReadCanUndo,
 ): void {
   server.registerTool(
     'get_run',
     {
       title: 'Run detail',
       description:
-        'One of your runs or other activities: the same summary list_recent_runs gives, plus its moving time and splits and each lap you marked. duration_s and pace_s_per_km are elapsed and include every stop; moving_time_s and moving_pace_s_per_km leave the stops out, the figures the run page leads with, so a run with stops has a moving pace faster than its elapsed one. splits_km and splits_mi are the run page\'s splits, one per kilometre or mile (a last part-split when it is over 50 m): distance, pace per kilometre over the split\'s clock time (stops inside a split count), and its net climb in metres. Moving time and splits are null when the run has no timed GPS track (typed in, or a result with no track) or they have not been worked out yet, which happens shortly after a run is saved, or could not be read just now. laps are only the ones the runner marked during the run (distance, time, pace), or an empty list. "entry" is "by_hand" when the run was typed in, so its time and distance are what the runner remembers, not a measurement. Takes a run_id from list_recent_runs.',
+        'One of your runs or other activities: the same summary list_recent_runs gives, plus its moving time and splits and each lap you marked. duration_s and pace_s_per_km are elapsed and include every stop; moving_time_s and moving_pace_s_per_km leave the stops out, the figures the run page leads with, so a run with stops has a moving pace faster than its elapsed one. splits_km and splits_mi are the run page\'s splits, one per kilometre or mile (a last part-split when it is over 50 m): distance, pace per kilometre over the split\'s clock time (stops inside a split count), and its net climb in metres. Moving time and splits are null when the run has no timed GPS track (typed in, or a result with no track) or they have not been worked out yet, which happens shortly after a run is saved, or could not be read just now. laps are only the ones the runner marked during the run (distance, time, pace), or an empty list. "entry" is "by_hand" when the run was typed in, so its time and distance are what the runner remembers, not a measurement. "can_undo" is as in list_recent_runs: true only for a run you logged yourself that undo_manual_run would take back now. Takes a run_id from list_recent_runs.',
       inputSchema: fromJsonSchema<{ run_id: string }>({
         type: 'object',
         properties: { run_id: { type: 'string', pattern: UUID_PATTERN, description: "The run's run_id." } },
@@ -150,11 +152,12 @@ export function registerRunTools(
           `No run of yours that a connected app can read has run_id ${args.run_id}. Apple Health, Health Connect, Strava and Garmin activities are left out.`,
         );
       }
-      const [prefs, laps, byHand, motions] = await Promise.all([
+      const [prefs, laps, byHand, motions, canUndo] = await Promise.all([
         deps.readTrainingPrefs(token, userId),
         deps.getRunLaps(token, row.id),
         deps.handEnteredRuns(token, [row.id]),
         readMotion(deps, token, [row.id]),
+        canUndoRuns(token, [row.id]),
       ]);
       const motion = motions.get(row.id);
       const day = dayContext(prefs, now());
@@ -167,6 +170,7 @@ export function registerRunTools(
           splits_km: motion ? parseSplits(motion.splits_km) : null,
           splits_mi: motion ? parseSplits(motion.splits_mi) : null,
           laps: parseLaps(laps),
+          can_undo: canUndo(row.id),
         },
       };
       return { content: [{ type: 'text' as const, text: JSON.stringify(body) }], structuredContent: body };

@@ -90,33 +90,26 @@ export function capacityDecision(
 
 /// Stripe request-idempotency key for the Checkout Session create call.
 ///
-/// Keyed on the pending order — the hold the session belongs to — and
-/// NOT on (buyer, event, instance). Stripe's idempotency contract is
-/// joint: a key replayed with a different request body is rejected with
-/// `idempotency_error`, never replayed, and the key is retained ~24 h. A
-/// (buyer, event, instance) key spans every hold that pair will ever
-/// open, and each hold necessarily carries its own `order_id` and its own
-/// expiry, so the key was guaranteed to be reused against a changed body:
-/// every retry 502'd for a day. The order id is the widest scope over
-/// which the WHOLE body is constant — a double-click inside a live hold
-/// resolves to the same order and replays the session already open, and a
-/// lapsed hold mints a fresh order id, so a fresh key that cannot collide.
-export function checkoutIdempotencyKey(orderId: string): string {
-  return `events-checkout:${orderId}`;
+/// Stripe joins a key to its request body: replayed with another body it is an
+/// error, for the ~24 h the key is kept. So the key names what makes the body
+/// this one: the order, the date (a moved event takes its pending order along,
+/// decisions § 3386) and the expiry, which is new on every create. A second
+/// click does not come through here to find the first one's session; session.ts
+/// reads that from the order (§ 3406).
+export function checkoutIdempotencyKey(
+  orderId: string,
+  instanceStart: string,
+  expiresAtUnix: number,
+): string {
+  return `events-checkout:${orderId}:${Date.parse(instanceStart)}:${expiresAtUnix}`;
 }
 
-/// The Checkout Session's `expires_at`, anchored on the order's creation
-/// instead of on the wall clock. A `Date.now()`-derived value moved the
-/// request body every second, which is what turned the reused key into an
-/// `idempotency_error` rather than a replay. Stripe requires at least
-/// 30 min ahead at create time; the local soft reservation is the tighter
-/// 15 min (`reservationExpiry`) and the webhook's
-/// `checkout.session.expired` releases the slot definitively.
-export function checkoutExpiresAtUnix(
-  orderCreatedAtMs: number,
-  ttlMinutes = 30,
-): number {
-  return Math.floor(orderCreatedAtMs / 1000) + ttlMinutes * 60;
+/// The Checkout Session's `expires_at`, measured from the create call. Stripe
+/// takes 30 min to 24 h ahead, judged when the request reaches it, so 30 exactly
+/// is refused the moment anything is slow (decisions § 3406). The seat is held
+/// for the tighter 15 min of `reservationExpiry`.
+export function checkoutExpiresAtUnix(nowMs: number, ttlMinutes = 31): number {
+  return Math.floor(nowMs / 1000) + ttlMinutes * 60;
 }
 
 export interface WaitlistOfferRow {
@@ -161,14 +154,14 @@ export interface PendingOrderRow {
   created_at: string;
   reserved_until: string | null;
   stripe_checkout_session_id: string | null;
+  amount_cents: number;
+  currency: string;
+  platform_fee_cents: number;
 }
 
 export interface HoldPlan {
   /// The order to reuse, or null to mint a new one.
   orderId: string | null;
-  /// That order's creation instant — the anchor both the idempotency key
-  /// and `expires_at` are reproduced from. Null when there is no order.
-  anchorMs: number | null;
   /// A superseded hold's Checkout Session that must be expired at Stripe
   /// before a replacement is opened.
   supersedeSessionId: string | null;
@@ -177,37 +170,23 @@ export interface HoldPlan {
 /// What to do with the buyer's newest pending order for this (event,
 /// instance) before opening a Checkout Session.
 ///
-/// A still-live reservation is REUSED: same order id, same anchor, so the
-/// key and the whole body reproduce byte for byte and Stripe hands back
-/// the session already open — which is what "a double-click reuses the
-/// same session" has to mean.
+/// A still-live reservation is REUSED: the same order, and its session while
+/// that still sells this date at this price (session.ts).
 ///
-/// A lapsed reservation is SUPERSEDED, not reused. Its Stripe session
-/// outlives the 15 min hold by another 15, so leaving it open alongside a
-/// replacement lets one buyer be charged twice for one registration.
-/// Expiring it at Stripe makes the webhook — still the sole status
-/// writer — CAS that order pending->canceled off the resulting
+/// A lapsed reservation is SUPERSEDED. Its session outlives the 15 min hold, so
+/// it has to be closed before a replacement opens, or one buyer can be charged
+/// twice for one registration. Closing it makes the webhook, still the sole
+/// status writer, CAS that order pending->canceled off the resulting
 /// `checkout.session.expired`.
 export function resolveHold(
   order: PendingOrderRow | null,
   nowMs: number,
 ): HoldPlan {
-  if (!order) return { orderId: null, anchorMs: null, supersedeSessionId: null };
-  const reservedUntilMs = order.reserved_until === null
-    ? Number.NaN
-    : Date.parse(order.reserved_until);
-  const createdAtMs = Date.parse(order.created_at);
-  if (
-    Number.isFinite(reservedUntilMs) && reservedUntilMs > nowMs &&
-    Number.isFinite(createdAtMs)
-  ) {
-    return { orderId: order.id, anchorMs: createdAtMs, supersedeSessionId: null };
-  }
-  return {
-    orderId: null,
-    anchorMs: null,
-    supersedeSessionId: order.stripe_checkout_session_id,
-  };
+  if (!order) return { orderId: null, supersedeSessionId: null };
+  const live = order.reserved_until !== null && Date.parse(order.reserved_until) > nowMs;
+  return live
+    ? { orderId: order.id, supersedeSessionId: null }
+    : { orderId: null, supersedeSessionId: order.stripe_checkout_session_id };
 }
 
 /// A type ALIAS, not an interface. Stripe's `MetadataParam` is an index
@@ -222,6 +201,8 @@ export type CheckoutSessionMetadata = {
   instance_start: string;
   buyer_user_id: string;
   order_id: string;
+  /// Which deployment took the payment (_shared/stripe_environment.ts).
+  env: string;
 };
 
 export interface BuildCheckoutSessionArgs {
@@ -270,6 +251,10 @@ export function buildCheckoutSessionParams(args: BuildCheckoutSessionArgs) {
     payment_intent_data: {
       application_fee_amount: args.applicationFeeCents,
       transfer_data: { destination: args.hostAccountId },
+      // Stripe copies these onto the charge. A refund made in its dashboard can
+      // be delivered before the completion that ties the payment to the order,
+      // and this is then the only way to find it (decisions § 3406).
+      metadata: args.metadata,
     },
     success_url: args.successUrl,
     cancel_url: args.cancelUrl,

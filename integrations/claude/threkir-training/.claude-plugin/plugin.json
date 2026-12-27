@@ -1,7 +1,7 @@
 {
   "name": "threkir-training",
   "displayName": "Threkir Training",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Plain-language help with your Threkir training: a weekly review, a race-week taper check, logging a workout you describe, fixing a mistake and a weekly tidy-up, using your own Threkir account.",
   "author": {
     "name": "Threkir",

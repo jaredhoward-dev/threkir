@@ -949,6 +949,14 @@ test('linesChain: a loop finishing on its start line, facing within 90 degrees o
 		assert.equal(a.checkpointCount, 3);
 	});
 
+	test('attempt: startedAt is the fix the run left the start box from, as the timed effort reads its start', () => {
+		const effort = computeGlobalSegmentEffort(walk([[-20, 0], [1020, 0]]), straight);
+		const a = diagnoseGlobalSegmentAttempt(walk([[-20, 0], [600, 0]]), straight);
+		assert.ok(effort && a);
+		const behindMs = Date.parse(effort.started_at) - Date.parse(a.startedAt);
+		assert.ok(behindMs >= 0 && behindMs <= 1000, `${a.startedAt} against ${effort.started_at}`);
+	});
+
 	test('attempt: going 60 m round checkpoint 2 and finishing is skipped_checkpoint 2 at 400 m', () => {
 		const a = diagnoseGlobalSegmentAttempt(
 			walk([[-20, 0], [400, 0], [400, 60], [600, 60], [600, 0], [1020, 0]]),

@@ -4,6 +4,7 @@ import 'package:api_client/api_client.dart'
     hide SessionPlanBlockInput, SessionPlanItemInput;
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -25,6 +26,7 @@ import '../event_waitlist_offer.dart';
 import '../finisher_certificate.dart';
 import '../gym_routine.dart' show PlannedExercise, PlannedRoutine, PlannedSet;
 import '../local_gym_store.dart';
+import '../minor_units.dart';
 import '../web_base_url.dart';
 import 'checkpoint_checkin_screen.dart';
 import 'session_detail_screen.dart';
@@ -46,6 +48,7 @@ import '../widgets/event_meet_point.dart';
 import 'group_run_screen.dart';
 import 'park_courses_screen.dart'
     show ParkCourseScreen, loadEventParkCourseIntoRecorder;
+import '../widgets/option_dialog.dart';
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/event_park_course_block.dart';
 import '../widgets/event_photos.dart';
@@ -177,6 +180,7 @@ class EventDetailScreen extends StatefulWidget {
 
 class _EventDetailScreenState extends State<EventDetailScreen> {
   EventView? _event;
+  ReturnedPayment? _returnedPayment;
   ClubView? _club;
   List<AttendeeView> _attendees = const [];
   String? _markingAttendance;
@@ -751,6 +755,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       final club = headResults[0] as ClubView?;
       final event = headResults[1] as EventView?;
       if (event == null) {
+        // The page still up needs a date: a refused RSVP may have dropped it.
+        _activeInstance ??= _event?.nextInstanceStart;
         if (mounted) setState(() => _loading = false);
         return;
       }
@@ -816,6 +822,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       unawaited(_loadFrozenCourses());
       unawaited(_loadCourseTimes());
       unawaited(_loadGoingStarted(event));
+      unawaited(_loadReturnedPayment());
       if (isAthleticEventCategory(event.row.category)) {
         unawaited(_loadCourses(event.row.id));
       }
@@ -938,9 +945,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final current = _myCourseId;
     return showDialog<String>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.eventCoursePickTitle),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: l10n.eventCoursePickTitle,
+        options: [
           for (final c in _courses)
             SimpleDialogOption(
               key: Key('course-option-${c.id}'),
@@ -1030,7 +1037,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   Future<void> _pickInstance(DateTime dt) async {
-    setState(() => _activeInstance = dt);
+    setState(() {
+      _activeInstance = dt;
+      _returnedPayment = null;
+    });
     final e = _event;
     if (e == null) return;
     final attendees = await widget.social.fetchAttendees(e.row.id, dt);
@@ -1047,6 +1057,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       });
       unawaited(_loadFrozenCourses());
       unawaited(_loadCourseTimes());
+      unawaited(_loadReturnedPayment());
     }
   }
 
@@ -1091,6 +1102,22 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// Whether the runner is going to the occurrence that has already started
   /// (issue #1627), for Run this course. An auxiliary read: a failure leaves
   /// the button off.
+  Future<void> _loadReturnedPayment() async {
+    final e = _event;
+    final at = _activeInstance;
+    if (e == null || at == null) return;
+    ReturnedPayment? returned;
+    try {
+      returned = await widget.social
+          .fetchMyReturnedPayment(e.row.id, at)
+          .timeout(kBackendLoadTimeout);
+    } catch (err) {
+      debugPrint('EventDetailScreen returned payment read failed: $err');
+    }
+    if (!mounted || _activeInstance != at) return;
+    setState(() => _returnedPayment = returned);
+  }
+
   Future<void> _loadGoingStarted(EventView e) async {
     if (e.parkCourse == null) return;
     final started =
@@ -1347,6 +1374,18 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         await widget.social
             .rsvpEvent(e.row.id, status, inst, courseId: courseId);
       } catch (err) {
+        if (isDateGoneRefusal(err)) {
+          // Dropped, so the caller's reload lands on the event's next date.
+          _activeInstance = null;
+          if (mounted) {
+            showTopBanner(
+              context,
+              AppLocalizations.of(context).eventOccurrenceMoved,
+              duration: const Duration(seconds: 6),
+            );
+          }
+          return;
+        }
         if (!isCalledOffRefusal(err)) rethrow;
         calledOff = true;
       }
@@ -1412,7 +1451,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       }
       return;
     }
-    // The RSVP landed or was called off; a failed reload after it is not a
+    // The RSVP landed, or was refused and said so; a failed reload after it is not a
     // failed RSVP.
     try {
       await _load();
@@ -1667,6 +1706,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   key: const Key('series-cancelled')),
               const SizedBox(height: 12),
             ],
+            if (_returnedPayment case final returned?) ...[
+              _returnedPaymentNote(theme, l10n, returned),
+              const SizedBox(height: 12),
+            ],
             if (_activeInstance != null &&
                 _cancelled.contains(_activeInstance!.toUtc()))
               // A cancelled occurrence reached by a direct link (the picker
@@ -1898,6 +1941,43 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     ];
   }
 
+  Widget _returnedPaymentNote(
+    ThemeData theme,
+    AppLocalizations l10n,
+    ReturnedPayment returned,
+  ) {
+    final price = NumberFormat.simpleCurrency(
+      locale: Localizations.localeOf(context).toString(),
+      name: returned.currency.toUpperCase(),
+    ).format(fromMinorUnits(returned.amountCents, returned.currency));
+    return Container(
+      key: const Key('returned-payment'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.payments_outlined,
+              size: 18, color: theme.colorScheme.onSecondaryContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              switch (returned.reason) {
+                'full' => l10n.eventPaymentReturnedFull(price),
+                'already_paid' => l10n.eventPaymentReturnedAlreadyPaid(price),
+                _ => l10n.eventPaymentReturnedCalledOff(price),
+              },
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.onSecondaryContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _cancelledBanner(ThemeData theme, String text, {Key? key}) {
     return Container(
       key: key,
@@ -2085,6 +2165,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          scrollable: true,
           title: Text(title),
           content: SingleChildScrollView(
             child: Column(
@@ -2604,9 +2685,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final l10n = AppLocalizations.of(context);
     final minutes = await showDialog<int>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.eventRaceDelay),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: l10n.eventRaceDelay,
+        options: [
           for (final m in const [5, 10, 15, 30, 60])
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, m),
@@ -2642,9 +2723,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final l10n = AppLocalizations.of(context);
     final hours = await showDialog<int>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(l10n.eventRaceExtend),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: l10n.eventRaceExtend,
+        options: [
           for (final h in const [1, 6, 24])
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, h),
@@ -3326,6 +3407,7 @@ class _ResultEditDialogState extends State<ResultEditDialog> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.eventResultEditTitle(widget.name)),
       content: SingleChildScrollView(
         child: Column(

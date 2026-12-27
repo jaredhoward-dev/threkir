@@ -1,0 +1,17 @@
+{
+  "pages": [
+    {
+      "url": "https://www.laparks.org/griffithpark",
+      "reader": "closure_lines/1",
+      "read_at": null,
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": {
+        "reason": "refused",
+        "detail": "HTTP 403",
+        "since": "2026-12-24"
+      }
+    }
+  ]
+}

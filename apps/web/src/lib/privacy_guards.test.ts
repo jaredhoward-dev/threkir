@@ -41,21 +41,17 @@ test('every RunTrackPreview on /u/[id] threads runId + ownerUserId', () => {
 	// Reason: the EF non-owner clip path needs the run id (server
 	// resolves track_url + clips inline). Without the prop,
 	// RunTrackPreview can't reach the EF and renders a placeholder
-	// instead of the clipped polyline. The activity feed lives as
-	// the Feed tab AND the Runs tab on /u/[id]; both surfaces render
-	// other users' runs and both must clip. The earlier "any one
-	// mount has the prop" form of this test let the Runs tab silently
-	// regress (audit/privacy-zones, May 2026). Iterate every mount.
+	// instead of the clipped polyline. The Runs tab renders other users'
+	// runs. An earlier "any one mount has the prop" form of this test let
+	// it silently regress (audit/privacy-zones, May 2026). Iterate every
+	// mount.
 	const source = read('src/routes/u/[id]/+page.svelte');
 	const mounts = [
 		...source.matchAll(/<RunTrackPreview\b[^/>]*\/?>/gs),
 	];
 	assert.ok(
-		mounts.length >= 2,
-		'expected at least two RunTrackPreview mounts on /u/[id] ' +
-			'(Feed tab + Runs tab); got ' +
-			mounts.length +
-			' — refactor probably collapsed them.',
+		mounts.length >= 1,
+		'expected a RunTrackPreview mount on the /u/[id] Runs tab — has it stopped rendering track thumbnails?',
 	);
 	for (const m of mounts) {
 		const tag = m[0];
@@ -311,20 +307,12 @@ test('run-photo delete sites sweep BOTH storage_path and thumb_512_path', () => 
 	// Reason: the worker-generated 512-wide thumbnail (column
 	// `thumb_512_path` added in migration 20260826_001) is a separate
 	// Storage object from the original upload. Until the audit:storage
-	// 2026-05-25 pass, both `deleteRun` (cascade-delete) and
-	// `deleteRunPhoto` (single-photo) only swept `storage_path` — the
-	// thumbnail blob persisted in the bucket indefinitely. The row
-	// cascade-delete kills the run_photos row, so the Storage SELECT
-	// policy hides the bytes (join through run_photos → empty), but the
-	// blob continues to pay for storage cost + is a latent privacy
-	// footprint. Pinning both call sites so a future "simplify the
-	// select" refactor can't quietly reintroduce the orphan.
+	// 2026-05-25 pass, `deleteRunPhoto` only swept `storage_path` — the
+	// thumbnail blob persisted in the bucket indefinitely, a latent privacy
+	// footprint. Pinned so a future "simplify the select" refactor can't
+	// quietly reintroduce the orphan. A run's own photos are the server's to
+	// erase (the test below).
 	const sources: Array<{ path: string; functionRe: RegExp; label: string }> = [
-		{
-			path: 'src/lib/core/data.ts',
-			functionRe: /async function eraseRun\(id: string\)[\s\S]*?\n\}/,
-			label: 'eraseRun (web)',
-		},
 		{
 			path: 'src/lib/core/data.ts',
 			functionRe: /export async function deleteRunPhoto\(photoId: string\)[\s\S]*?\n\}/,
@@ -356,11 +344,6 @@ test('run-photo delete sites sweep BOTH storage_path and thumb_512_path', () => 
 	const apiClient = read('../../packages/api_client/lib/src/api_client.dart');
 	assert.match(
 		apiClient,
-		/Future<void> deleteRunById\([\s\S]*?colStoragePath[\s\S]*?colThumb512Path[\s\S]*?\}/,
-		'api_client.dart#deleteRunById must select both RunPhotoRow.colStoragePath AND RunPhotoRow.colThumb512Path — same orphan-cleanup contract as the web twin.',
-	);
-	assert.match(
-		apiClient,
 		// StorageBuckets.runPhotos === 'run-photos' — the dart twin routes
 		// bucket access through the registry, same as the web BUCKETS const.
 		/Future<void> deleteRunPhoto\(RunPhotoRow photo\)[\s\S]*?thumb512Path[\s\S]*?(?:run-photos|StorageBuckets\.runPhotos)[\s\S]*?\.remove\(/,
@@ -377,59 +360,34 @@ test('a run sent to Recently deleted keeps its files', () => {
 	assert.match(body, /return deleteItem\('run', id, choice, \(\) => eraseRun\(id\)\);/);
 	assert.doesNotMatch(body, /storage/);
 	assert.equal((data.match(/eraseRun\(/g) ?? []).length, 2, 'only deleteRun may erase a run');
-	assert.equal((data.match(/from\(TABLES\.runs\)\s*\.delete\(/g) ?? []).length, 1);
+	assert.equal((data.match(/from\(TABLES\.runs\)\s*\.delete\(/g) ?? []).length, 0);
 });
 
-test('run delete sites sweep the smoothed-position sidecar with the track', () => {
-	// Reason: the job_worker writes `{user_id}/{run_id}.smoothed.json.gz`
-	// beside a track it replayed (docs/features/gps_distance.md § Waypoint
-	// fields). No column names it, so nothing in the row cascade reaches it:
-	// a run delete that removed only `track_url` would leave the smoother's
-	// copy of the whole route in the bucket after the owner deleted the run.
-	const web = read('src/lib/core/data.ts').match(/async function eraseRun\(id: string\)[\s\S]*?\n\}/);
+test('no client removes the files of a run it is deleting (decisions § 3408)', () => {
+	// A request that arrives late finds a run the runner has kept. Its row is
+	// safe behind the version it names; a file removal has no such check, so
+	// the files are listed for the worker by the transaction that deletes the
+	// row.
+	const web = read('src/lib/core/data.ts').match(/async function eraseRun\(id: string\)[\s\S]*?\n\}/)?.[0];
 	assert.ok(web, 'Could not locate eraseRun in data.ts');
-	assert.match(
-		web![0],
-		/smoothedSidecarPath\(run\.user_id, id\)[\s\S]*?from\(BUCKETS\.runs\)\.remove\(orphanPaths\)/,
-		'eraseRun (web) must add smoothedSidecarPath(user_id, id) to the runs-bucket removal.',
-	);
-	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
-		/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/,
-	);
-	assert.ok(apiClient, 'Could not locate deleteRunById in api_client.dart');
-	assert.match(
-		apiClient![0],
-		/smoothedSidecarPath\(userId, runId\)[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
-		'api_client.dart#deleteRunById must remove smoothedSidecarPath(userId, runId) from the runs bucket too.',
-	);
-});
+	assert.match(web, /await eraseRunRow\(id\);/);
+	assert.doesNotMatch(web, /storage/);
+	const erase = read('src/lib/settings/recently_deleted_api.ts').match(/export async function eraseRunRow\([\s\S]*?\n\}/)?.[0];
+	assert.ok(erase, 'Could not locate eraseRunRow');
+	assert.match(erase, /rpc\('delete_run_for_good', \{ p_id: id, p_expected_updated_at: updatedAt \}\)/);
 
-test('run delete sites sweep the map-matched track with the track', () => {
-	// Reason: the job_worker uploads `{user_id}/{run_id}.matched.json.gz`
-	// and records it on `run_matched_tracks`, whose row cascades away with
-	// the run while the bytes stay in the bucket. Before this, deleting a run
-	// left its road-snapped route behind in Storage.
-	const web = read('src/lib/core/data.ts').match(/async function eraseRun\(id: string\)[\s\S]*?\n\}/);
-	assert.ok(web, 'Could not locate eraseRun in data.ts');
-	assert.match(
-		web![0],
-		/\.matched\.json\.gz`[\s\S]*?from\(BUCKETS\.runs\)\.remove\(orphanPaths\)/,
-		'eraseRun (web) must add `{user_id}/{run_id}.matched.json.gz` to the runs-bucket removal.',
-	);
-	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
-		/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/,
-	);
-	assert.ok(apiClient, 'Could not locate deleteRunById in api_client.dart');
-	assert.match(
-		apiClient![0],
-		/\.matched\.json\.gz'[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
-		'api_client.dart#deleteRunById must remove the map-matched track from the runs bucket too.',
-	);
-	assert.match(
-		apiClient![0],
-		/_trackPath\(userId, runId\)[\s\S]*?\.hr\.json\.gz'[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
-		'api_client.dart#deleteRunById must remove the track and the heart rate file from the id alone: a queued delete holds no row to read them from.',
-	);
+	const source = read('../../packages/api_client/lib/src/api_client.dart');
+	const phone = source.match(/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/)?.[0];
+	assert.ok(phone, 'Could not locate deleteRunById in api_client.dart');
+	assert.match(phone, /rpc\('delete_run_for_good'/);
+	assert.doesNotMatch(phone, /\.storage|\.delete\(\)/);
+	// Only a run the account does not hold: a queued delete whose map went up
+	// and whose row never did.
+	assert.match(phone, /case 'not_found':[\s\S]*?removeFilesWithoutRun\(\[runId\]\)/);
+	const paths = source.match(/static List<String> _runFilePaths\([\s\S]*?\];/)?.[0] ?? '';
+	for (const file of [/_trackPath\(userId, runId\)/, /\.hr\.json\.gz'/, /smoothedSidecarPath\(userId, runId\)/, /\.matched\.json\.gz'/]) {
+		assert.match(paths, file);
+	}
 });
 
 test('export-data validates track_url against the canonical Storage path', () => {

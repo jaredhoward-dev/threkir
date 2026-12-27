@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
@@ -7,6 +8,7 @@
 	import type { ImportFailureLog } from '#lib/integrations/import_failures.ts';
 	import HealthConsentNotice from './HealthConsentNotice.svelte';
 	import ImportFailureReport from './ImportFailureReport.svelte';
+	import ImportMapNotes from './ImportMapNotes.svelte';
 	import RunsInTrashNote from './RunsInTrashNote.svelte';
 
 	interface Props {
@@ -17,9 +19,7 @@
 	const { result, ondismiss }: Props = $props();
 
 	const leftOut = $derived(STRAVA_LEFT_OUT_KINDS.filter((k) => (result.leftOut[k] ?? 0) > 0));
-	const missingMaps = $derived(logged(result.missingMaps));
 	const missingPhotos = $derived(logged(result.missingPhotos));
-	const unreadableMaps = $derived(logged(result.unreadableMaps));
 
 	function logged(log: ImportFailureLog): number {
 		return log.items.length + log.truncated;
@@ -61,6 +61,9 @@
 				<span class="note">{m('settingsIntegrations.stravaResultLeftOutNote')}</span>
 			</li>
 		{/if}
+		{#if result.lostPhotos > 0}
+			<li>{m('settingsIntegrations.stravaResultLostPhotos', { count: result.lostPhotos })}</li>
+		{/if}
 		{#if result.droppedPhotos > 0}
 			<li>{m('settingsIntegrations.stravaZipImportDroppedPhotos', { photos: result.droppedPhotos })}</li>
 		{/if}
@@ -74,16 +77,7 @@
 		</p>
 	{/if}
 	<RunsInTrashNote count={result.trashed} />
-	{#if missingMaps > 0}
-		<p class="owed" data-testid="strava-import-missing-maps">
-			{m('settingsIntegrations.stravaResultMissingMaps', { count: missingMaps })}
-		</p>
-	{/if}
-	{#if unreadableMaps > 0}
-		<p class="owed" data-testid="strava-import-unreadable-maps">
-			{m('settingsIntegrations.stravaResultUnreadableMaps', { count: unreadableMaps })}
-		</p>
-	{/if}
+	<ImportMapNotes report={result} unreadable={result.unreadableMaps} testid="strava-import" />
 	{#if missingPhotos > 0}
 		<p class="owed">{m('settingsIntegrations.stravaResultMissingPhotos', { count: missingPhotos })}</p>
 	{/if}
@@ -101,7 +95,7 @@
 	{/if}
 	<div class="actions">
 		<a class="btn btn-primary btn-sm" href="/runs">{m('settingsIntegrations.stravaResultViewRuns')}</a>
-		<button type="button" class="btn btn-outline btn-sm" onclick={ondismiss}>
+		<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(ondismiss)}>
 			{m('importFailures.dismiss')}
 		</button>
 	</div>

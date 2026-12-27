@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { reschedulePlanAfterBreak } from '#lib/core/data.ts';
@@ -161,9 +162,9 @@
 			<button
 				type="button"
 				class="btn btn-outline btn-sm"
-				disabled={busy}
+				aria-disabled={busy}
 				data-testid="plan-break-dismiss"
-				onclick={dismiss}
+				onclick={handsFocus(dismiss)}
 			>
 				{m('planBreak.dismiss')}
 			</button>

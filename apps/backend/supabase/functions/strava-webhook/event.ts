@@ -33,7 +33,7 @@ import { disconnectDeauthorizedAthlete, resolveStravaAthleteOwner } from '../_sh
 export type StravaEventJob = {
 	object_type: 'activity' | 'athlete';
 	object_id: number;
-	aspect_type: 'create' | 'update';
+	aspect_type: 'create' | 'update' | 'delete';
 	owner_id: number;
 	event_time: number;
 	updates?: { authorized: 'false' };
@@ -134,6 +134,19 @@ export async function handleStravaActivityEvent(
 	event: StravaActivityEvent,
 	capture: CaptureFailure,
 ): Promise<Response> {
+	if (event.aspect_type === 'delete') {
+		// Kept apart from the job until a worker takes the deletion up: one older
+		// than this function ends the job having done nothing (decisions § 3412).
+		const { error } = await supabase.rpc('report_strava_deletion', {
+			p_athlete_id: event.owner_id,
+			p_activity_id: event.object_id,
+			p_event_time: event.event_time,
+		});
+		if (error) {
+			console.error('strava-webhook: deletion not recorded (code):', error.code ?? 'unknown');
+			return Response.json({ error: 'record_failed' }, { status: 500 });
+		}
+	}
 	const jobId = await queueStravaEvent(supabase, event, JOB_HOLD_MS);
 	if (jobId === null) {
 		// No delivery of this event has been acknowledged, so Strava still has it.
@@ -152,6 +165,9 @@ export async function handleStravaActivityEvent(
 		console.error('strava-webhook: dedupe insert failed (code):', dedupeErr.code ?? 'unknown');
 		return await handToWorker(supabase, jobId);
 	}
+	// Only the worker removes a run: it is one decision, asked of Strava first
+	// (decisions § 3412).
+	if (event.aspect_type === 'delete') return await handToWorker(supabase, jobId);
 
 	let finished = false;
 	const imported: { runId?: string } = {};
@@ -214,7 +230,17 @@ async function processEvent(
 	};
 
 	if (event.aspect_type === 'update') {
-		return (await narrowRunOnStravaUpdate(supabase, userId, activityId, fetchActivity)) !== 'retry';
+		const outcome = await narrowRunOnStravaUpdate(supabase, userId, activityId, fetchActivity);
+		if (outcome === 'retry') return false;
+		if (outcome === 'no_grant' || outcome === 'unreadable') return true;
+		// Who can see the run is settled here at once. A new name, type or crop
+		// is the worker's to take, for a run the link imported.
+		const { data: followed, error } = await supabase.rpc('follows_strava_activity', {
+			p_user_id: userId,
+			p_activity_id: activityId,
+		});
+		if (error) throw error;
+		return followed !== true;
 	}
 
 	// A backfill running concurrently may have already written this activity.

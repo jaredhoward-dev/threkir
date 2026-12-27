@@ -344,6 +344,7 @@ class _AthleteNumberDialogState extends State<_AthleteNumberDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.parkrunBarcodeTitle),
       content: TextField(
         key: const ValueKey('parkrun-barcode-field'),

@@ -4,18 +4,23 @@ import { checkRateLimit, checkRateLimitTiered } from '../_shared/rate_limit.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
-import { type StravaTokens, refreshStravaToken } from '../_shared/strava.ts';
+import { refreshStravaToken } from '../_shared/strava.ts';
+import { stravaClient } from '../_shared/strava_client.ts';
 import {
 	deauthorizeStravaToken,
 	disconnectStravaLocally,
+	readStravaLinkSeen,
+	stravaLinkAfterRefresh,
 	liveStravaAthleteHolders,
 	ownStravaGrantRevocable,
+	tokenlessDeauthOutcome,
 	type StravaDeauthOutcome,
 } from '../_shared/strava_disconnect.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { isExactRedirectAllowed, parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
 import { backfill } from './backfill.ts';
 import { connectRefusal } from './connect_errors.ts';
+import { exchangeStravaCode } from './connect_exchange.ts';
 import { readLiveStravaTokens, storeStravaLink } from './connect_store.ts';
 import { accessTokenForSync } from './sync_token.ts';
 import {
@@ -183,23 +188,19 @@ async function handleDisconnect(
 	_userScopedSupabase: DbClient,
 	userId: string,
 ): Promise<Response> {
-	// `delete_user_provider_secrets` is GRANTed to service_role only
-	// (migration 20261005_001) — the user-scoped client would 42501
-	// on the RPC. The user-scoped client gated the caller's identity
-	// at the EF entrypoint; from here on we run as service-role on
-	// `userId`. The other writes here (vault read via DEFINER RPC,
-	// integrations UPDATE on the user's own row) are reachable from
-	// either, so consolidating on one client keeps the path uniform.
+	// `disconnect_integration` is GRANTed to service_role only: a runner
+	// calling it directly would drop our tokens with the grant still live at
+	// Strava. The user-scoped client gated the caller's identity at the EF
+	// entrypoint; from here on we run as service-role on `userId`.
 	const supabase = createClient<Database>(
 		Deno.env.get('SUPABASE_URL')!,
 		secretKey(),
 	);
 
-	const { data: tokenRows } = await supabase.rpc('get_integration_tokens', {
-		p_user_id: userId,
-		p_provider: 'strava',
-	});
-	const tokenRow = tokenRows?.[0];
+	// Read before anything is asked of Strava: only this link is ended, never
+	// one another tab connects meanwhile (decisions § 3397).
+	let link = await readStravaLinkSeen(supabase, userId);
+	if (!link) return Response.json({ error: 'stamp_failed' }, { status: 500 });
 
 	// Decided before the refresh below, so a shared grant is not refreshed
 	// for a revoke that will not happen (see the deauthorize step).
@@ -210,17 +211,12 @@ async function handleDisconnect(
 	// record `'failed'` while the upstream connection persists.
 	// Refresh first; swallow failures so the deauth attempt still
 	// runs with whatever token we have.
-	let accessToken = (tokenRow?.access_token ?? '') as string;
-	if (grant === 'revoke' && tokenRow?.refresh_token && tokenRow.token_expiry) {
-		const expiryMs = new Date(tokenRow.token_expiry as string).getTime();
+	if (grant === 'revoke' && link.refreshToken && link.tokenExpiry) {
+		const expiryMs = new Date(link.tokenExpiry).getTime();
 		if (Date.now() + 60_000 > expiryMs) {
 			try {
-				const fresh = await refreshStravaToken(
-					supabase,
-					userId,
-					tokenRow.refresh_token as string,
-				);
-				if (fresh) accessToken = fresh;
+				const fresh = await refreshStravaToken(supabase, userId, link.refreshToken);
+				if (fresh) link = await stravaLinkAfterRefresh(supabase, userId, link, fresh);
 			} catch (_) {
 				/* fall through with stale token — best-effort */
 			}
@@ -240,12 +236,14 @@ async function handleDisconnect(
 	// that is not also theirs); 'failed' when the holder lookup failed,
 	// because the grant may then still be live and nobody revoked it.
 	const stravaDeauthOutcome: StravaDeauthOutcome = grant === 'revoke'
-		? await deauthorizeStravaToken(accessToken)
+		? link.accessToken
+			? await deauthorizeStravaToken(link.accessToken)
+			: await tokenlessDeauthOutcome(supabase, userId)
 		: grant === 'shared'
 		? 'skipped'
 		: 'failed';
 
-	const result = await disconnectStravaLocally(supabase, userId, 'user_initiated');
+	const result = await disconnectStravaLocally(supabase, userId, link.updatedAt, stravaDeauthOutcome);
 	if (result !== 'ok') {
 		return Response.json({ error: result }, { status: 500 });
 	}
@@ -306,27 +304,21 @@ async function handleConnect(
 		return connectRefusal('invalid_redirect_uri', 400);
 	}
 
-	const tokenResponse = await fetch('https://www.strava.com/oauth/token', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			client_id: Deno.env.get('STRAVA_CLIENT_ID'),
-			client_secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
-			code,
-			grant_type: 'authorization_code',
-		}),
-	});
+	// The code is not spent on an exchange Strava can only refuse.
+	const client = stravaClient();
+	if (!client) return connectRefusal('strava_not_configured', 503);
 
-	if (!tokenResponse.ok) {
-		// Don't log Strava's response body — it can echo our client_id
-		// and partial code state, both of which are credential-adjacent
-		// and shouldn't sit in function logs. The status alone is
-		// enough to debug a real exchange failure.
-		console.error('strava-import: token exchange failed', { status: tokenResponse.status });
+	const exchange = await exchangeStravaCode(code, client);
+	if (!exchange.ok) {
+		// The reason and the status are enough to debug a real exchange
+		// failure; Strava's body is never read into a log.
+		console.error('strava-import: token exchange failed', {
+			reason: exchange.reason,
+			status: exchange.reason === 'refused' ? exchange.status : undefined,
+		});
 		return connectRefusal('strava_token_exchange_failed', 502);
 	}
-
-	const tokens = (await tokenResponse.json()) as StravaTokens;
+	const tokens = exchange.tokens;
 
 	// Authoritative scope check, against Strava's response — not the
 	// client-claimed `scope` field (which a MITM on the redirect can
@@ -384,10 +376,7 @@ async function handleConnect(
 
 	if (mayDeauthorizePreviousGrant(userId, previous, athleteId, previousHolders)) {
 		try {
-			const outcome = await deauthorizePreviousGrant(previous!, {
-				id: Deno.env.get('STRAVA_CLIENT_ID'),
-				secret: Deno.env.get('STRAVA_CLIENT_SECRET'),
-			});
+			const outcome = await deauthorizePreviousGrant(previous!, client);
 			if (outcome !== 'ok') console.warn('strava-import: previous grant not revoked', { outcome });
 		} catch (err) {
 			console.warn('strava-import: previous grant revoke threw', {
@@ -454,6 +443,7 @@ async function handleSync(
 		tokenRow,
 		(refreshToken, onPermanentFailure) =>
 			refreshStravaToken(supabase, userId, refreshToken, onPermanentFailure),
+		stravaClient(),
 	);
 	if (token.kind === 'reconnect') {
 		return Response.json(
@@ -463,6 +453,9 @@ async function handleSync(
 	}
 	if (token.kind === 'unavailable') {
 		return Response.json({ error: 'strava_unavailable' }, { status: 503 });
+	}
+	if (token.kind === 'not_configured') {
+		return Response.json({ error: 'strava_not_configured' }, { status: 503 });
 	}
 	const accessToken = token.accessToken;
 

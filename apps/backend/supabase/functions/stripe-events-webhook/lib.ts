@@ -65,12 +65,14 @@ type StripesPaymentStatusIsKnown = AssertAssignable<StripesPaymentStatus, KnownP
 /// Exactly the Checkout Session fields this webhook reads, spelled with
 /// Stripe's own names and types. This is not an approximation of the SDK
 /// (decisions § 765 refused one of those for the whole 450-file surface):
-/// it is three fields, and the assertion under it is what makes the compiler
+/// it is five fields, and the assertion under it is what makes the compiler
 /// re-derive it from the SDK on every check.
 interface CheckoutSessionSource {
   metadata: Record<string, string> | null;
   payment_intent: string | { id: string } | null;
   payment_status: string;
+  amount_total: number | null;
+  currency: string | null;
 }
 type CheckoutSessionSourceIsStripes = AssertAssignable<
   Stripe.Checkout.Session,
@@ -78,6 +80,7 @@ type CheckoutSessionSourceIsStripes = AssertAssignable<
 >;
 
 interface ChargeSource {
+  metadata: Record<string, string>;
   payment_intent: string | { id: string } | null;
   refunded: boolean;
   amount: number;
@@ -196,8 +199,11 @@ export function refundEventsApiEra(
 export type StripeMetadata = Readonly<Record<string, string | undefined>>;
 
 export interface CheckoutSession {
+  id: string | null;
   paymentIntentId: string | null;
   paymentStatus: KnownPaymentStatus | null;
+  amountCents: number | null;
+  currency: string | null;
   metadata: StripeMetadata;
 }
 
@@ -206,6 +212,8 @@ export interface Charge {
   refunded: boolean | null;
   amountCents: number | null;
   amountRefundedCents: number | null;
+  /// Copied from the payment, which the checkout functions tag with our ids.
+  metadata: StripeMetadata;
 }
 
 export interface Refund {
@@ -262,8 +270,11 @@ const PAYMENT_STATUSES: readonly KnownPaymentStatus[] = [
 export function readCheckoutSession(object: Record<string, unknown>): CheckoutSession {
   const status = object.payment_status;
   return {
+    id: typeof object.id === 'string' ? object.id : null,
     paymentIntentId: referenceId(object.payment_intent),
     paymentStatus: PAYMENT_STATUSES.find((known) => known === status) ?? null,
+    amountCents: typeof object.amount_total === 'number' ? object.amount_total : null,
+    currency: typeof object.currency === 'string' ? object.currency : null,
     metadata: metadataOf(object.metadata),
   };
 }
@@ -276,6 +287,7 @@ export function readCharge(object: Record<string, unknown>): Charge {
     amountRefundedCents: typeof object.amount_refunded === 'number'
       ? object.amount_refunded
       : null,
+    metadata: metadataOf(object.metadata),
   };
 }
 
@@ -433,6 +445,9 @@ export interface StripeEventEnvelope {
   /// and rejecting a delivery that omitted it would drop a real money event
   /// over a field no handler reads.
   apiVersion: string | null;
+  /// When it happened at Stripe, which is not when it is delivered. Null when
+  /// the envelope does not say.
+  createdAt: Date | null;
   data: { object: Record<string, unknown> };
 }
 
@@ -460,9 +475,13 @@ export function parseStripeEventEnvelope(rawBody: string): StripeEventEnvelope |
     id,
     type,
     apiVersion: typeof apiVersion === 'string' ? apiVersion : null,
+    createdAt: typeof obj.created === 'number' ? new Date(obj.created * 1000) : null,
     data: { object: dataObj as Record<string, unknown> },
   };
 }
+
+/// The statuses that say no money has arrived.
+const isUnpaid = (status: string) => ['pending', 'canceled', 'failed'].includes(status);
 
 export type OrderStatus =
   | 'pending'
@@ -486,6 +505,8 @@ export type OrderStatus =
 ///   paid               + charge.refunded                          -> refunded
 ///   refunded           + refund.failed                    -> refund_failed
 ///   refund_failed      + charge.refunded (full)                   -> refunded
+///   canceled | failed  + a settled payment                        -> paid
+///   any unpaid status  + charge.refunded         -> (partially_)refunded
 ///   everything else                                               -> null
 ///
 /// The two async arms are the delayed-notification half of Checkout: the
@@ -496,8 +517,9 @@ export type OrderStatus =
 /// waiting on an async outcome, and a paid->failed arm would owe a seat
 /// release this table cannot perform.
 ///
-/// Only `pending` (the unpaid states) and `paid` (the refund) transition;
-/// every terminal state (refunded / canceled / failed) is immovable. The
+/// `pending` (the unpaid states) and `paid` (the refund) transition, and
+/// `canceled` / `failed` move only when a settled payment proves them wrong
+/// (decisions § 3406), or a refund that overtook it. The
 /// paid->refunded arm is the P2 automated-refund coupling: the
 /// events-cancel EF initiates the Stripe refund, and this webhook — still
 /// the sole, idempotent status writer — flips the order on charge.refunded
@@ -533,7 +555,22 @@ export function orderStatusTransition(
     }
     if (eventType === STRIPE_EVENT.checkoutExpired) return 'canceled';
     if (eventType === STRIPE_EVENT.checkoutAsyncFailed) return 'failed';
-    return null;
+  }
+  // The money arrived after the order was given up: the buyer paid a session we
+  // failed to expire, or its expiry was delivered first (Stripe does not order
+  // its events). It is paid whatever we thought, so it goes on to a seat or a
+  // refund. The caller has already checked that the payment settled.
+  if (
+    (currentStatus === 'canceled' || currentStatus === 'failed') &&
+    (eventType === STRIPE_EVENT.checkoutCompleted || eventType === STRIPE_EVENT.checkoutAsyncPaid)
+  ) {
+    return 'paid';
+  }
+  // A refund says the money came, even when the completion that would have said
+  // so has not been delivered yet. That completion then finds a refunded order
+  // and seats nobody.
+  if (isUnpaid(currentStatus) && eventType === STRIPE_EVENT.chargeRefunded) {
+    return refund === 'partial' ? 'partially_refunded' : 'refunded';
   }
   if (currentStatus === 'paid' && eventType === STRIPE_EVENT.chargeRefunded) {
     return refund === 'partial' ? 'partially_refunded' : 'refunded';
@@ -593,6 +630,14 @@ export function refundScopeOfCharge(charge: Charge): RefundScope {
   return refunded < amount ? 'partial' : 'full';
 }
 
+/// Whether [session] is one its order has already replaced. An event moved
+/// while the buyer was paying gets a new session for the new date and the old
+/// one is expired (events-checkout/moved_session.ts); that expiry says nothing
+/// about the order, whose current session is still open.
+export function isReplacedSession(session: CheckoutSession, orderSessionId: string | null): boolean {
+  return session.id !== null && orderSessionId !== null && session.id !== orderSessionId;
+}
+
 /// Is this Checkout Session a donation (vs a paid-event seat)? The
 /// donations-checkout EF stamps metadata.kind='donation'; events-checkout does
 /// not set `kind`. One webhook, one secret — the branch is keyed on this.
@@ -632,6 +677,8 @@ export type DonationStatus =
 ///   partially_refunded  + charge.refunded (full)     -> refunded
 ///   refunded            + refund.failed              -> refund_failed
 ///   refund_failed       + charge.refunded (full)     -> refunded
+///   canceled | failed   + a settled payment          -> paid
+///   any unpaid status   + charge.refunded            -> (partially_)refunded
 ///   everything else                                  -> null
 ///
 /// The last-but-one arm is a SELF-transition, and it is the one place this
@@ -675,13 +722,20 @@ export function donationStatusTransition(
     }
     if (eventType === STRIPE_EVENT.checkoutExpired) return 'canceled';
     if (eventType === STRIPE_EVENT.checkoutAsyncFailed) return 'failed';
-    return null;
+  }
+  // Paid after we had given it up, as on an order. The caller has checked that
+  // the payment settled.
+  if (
+    (currentStatus === 'canceled' || currentStatus === 'failed') &&
+    (eventType === STRIPE_EVENT.checkoutCompleted || eventType === STRIPE_EVENT.checkoutAsyncPaid)
+  ) {
+    return 'paid';
   }
   if (currentStatus === 'refunded' && eventType === STRIPE_EVENT.refundFailed) {
     return 'refund_failed';
   }
   if (eventType !== STRIPE_EVENT.chargeRefunded) return null;
-  if (currentStatus === 'paid' || currentStatus === 'partially_refunded') {
+  if (currentStatus === 'paid' || currentStatus === 'partially_refunded' || isUnpaid(currentStatus)) {
     return refund === 'full' ? 'refunded' : 'partially_refunded';
   }
   if (currentStatus === 'refund_failed') {

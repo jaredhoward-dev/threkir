@@ -3,15 +3,17 @@
 --   * guard_paid_event_delete refuses an organiser's delete of an event with a
 --     paid, a pending or an already refunded order, and of one whose
 --     fundraiser holds a paid donation;
---   * an event whose orders never charged (failed / canceled), or that has
---     none, still deletes, and its never-charged orders cascade as before;
+--   * an event whose orders gave up (failed / canceled, or pending with no
+--     Stripe session) over 30 days ago, or that has none, still deletes, and
+--     those orders cascade as before; a newer one holds the event, because a
+--     late payment can still make it paid (decisions § 3422);
 --   * a club delete that cascades into a paid event is refused too;
 --   * the service role and privileged direct SQL (account erasure) pass, so
 --     deleting an account still cascades its clubs' events;
 --   * no client role can execute the trigger function.
 
 begin;
-select plan(13);
+select plan(14);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -50,8 +52,12 @@ select ('cccc7731-0000-0000-0000-00000000000' || o.n)::uuid, '2026-09-01 18:00+0
        case o.n when 9 then 'aaaa7731-0000-0000-0000-000000000003'::uuid
                 else 'aaaa7731-0000-0000-0000-000000000001'::uuid end,
        2200, 55, o.status, case when o.status in ('paid', 'refunded') then now() end
-from (values (1, 'paid'), (2, 'refunded'), (3, 'pending'), (4, 'failed'), (4, 'canceled'),
+from (values (1, 'paid'), (2, 'refunded'), (3, 'pending'), (4, 'failed'), (4, 'canceled'), (4, 'pending'),
              (7, 'paid'), (8, 'paid'), (9, 'paid')) as o(n, status);
+
+-- E4's orders gave up long ago.
+update event_orders set created_at = now() - interval '31 days'
+ where event_id = 'cccc7731-0000-0000-0000-000000000004';
 
 insert into fundraisers (id, owner_user_id, event_id, charity_name, title, goal_cents)
 values ('eeee7731-0000-0000-0000-000000000001', 'aaaa7731-0000-0000-0000-000000000001',
@@ -78,6 +84,23 @@ select throws_ok(
   $$ delete from events where id = 'cccc7731-0000-0000-0000-000000000003' $$,
   'P0001', 'paid_event_has_orders',
   'an organiser cannot delete an event with a checkout in flight');
+
+reset role;
+set local "request.jwt.claims" = '';
+update event_orders set created_at = now() - interval '29 days'
+ where event_id = 'cccc7731-0000-0000-0000-000000000004' and status = 'failed';
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"aaaa7731-0000-0000-0000-000000000001","role":"authenticated"}';
+select throws_ok(
+  $$ delete from events where id = 'cccc7731-0000-0000-0000-000000000004' $$,
+  'P0001', 'paid_event_has_orders',
+  'nor one whose order gave up less than 30 days ago: its payment can still arrive');
+reset role;
+set local "request.jwt.claims" = '';
+update event_orders set created_at = now() - interval '31 days'
+ where event_id = 'cccc7731-0000-0000-0000-000000000004';
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"aaaa7731-0000-0000-0000-000000000001","role":"authenticated"}';
 
 select lives_ok(
   $$ delete from events where id = 'cccc7731-0000-0000-0000-000000000004' $$,

@@ -1,6 +1,7 @@
 // What the phone's inbox says about a data export (issue #1638, decisions
 // § 3212): the finished line gives the 7 days, the expired one says how to get
-// another, and both open Download my data.
+// another, and both open Download my data. A run removed because it was deleted
+// on Strava says so and opens Recently deleted (decisions § 3412).
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -80,17 +81,25 @@ void main() {
     await initializeTestSupabase();
   });
 
-  for (final (kind, line) in [
+  for (final (kind, line, opens) in [
     (
       'data_export_ready',
       'Your data export is ready to download. It is kept for 7 days',
+      SettingsDestination.downloadMyData,
     ),
     (
       'data_export_expired',
       'Your data export has expired. Ask for another if you still need it',
+      SettingsDestination.downloadMyData,
+    ),
+    (
+      'strava_run_removed',
+      'You deleted a run on Strava, so it was removed here too. It is erased '
+          'for good within 2 days, even if you restore it',
+      SettingsDestination.recentlyDeleted,
     ),
   ]) {
-    testWidgets('$kind says so and opens Download my data', (tester) async {
+    testWidgets('$kind says so and opens ${opens.name}', (tester) async {
       pendingSettingsDestination.value = null;
       addTearDown(() => pendingSettingsDestination.value = null);
       await tester.pumpWidget(
@@ -110,10 +119,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(
-        pendingSettingsDestination.value,
-        SettingsDestination.downloadMyData,
-      );
+      expect(pendingSettingsDestination.value, opens);
     });
   }
 }

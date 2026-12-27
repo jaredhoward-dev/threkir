@@ -100,6 +100,8 @@ insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time
 update global_segment_efforts set state = 'ok', state_reason = null where id = pg_temp.u('13');
 insert into park_course_attempts (run_id, user_id, park_course_id, outcome, checkpoint_count, course_m, progress_m, matcher_version) values
   (pg_temp.u('1'), pg_temp.u('a1'), pg_temp.u('e6'), 'stopped_short', 4, 450, 200, 1);
+insert into park_course_claims (run_id, park_course_id, user_id, claimed_at) values
+  (pg_temp.u('1'), pg_temp.u('e6'), pg_temp.u('a1'), now() - interval '30 minutes');
 insert into run_kudos (run_id, user_id) values (pg_temp.u('1'), pg_temp.u('b2')), (pg_temp.u('1'), pg_temp.u('c3'));
 insert into run_reactions (run_id, user_id, reaction) values (pg_temp.u('1'), pg_temp.u('b2'), 'fire');
 insert into run_comments (id, run_id, author_id, parent_comment_id, body) values
@@ -201,7 +203,7 @@ select is(
         'runs_award_achievements_insert', 'runs_clear_deletions', 'runs_drop_change_requests', 'runs_enqueue_climb_insert',
         'runs_enqueue_match_job_trigger',
         'runs_enqueue_motion_insert', 'runs_enqueue_safety_finish', 'runs_enqueue_segment_match', 'runs_enqueue_watch_distance_recompute',
-        'runs_health_hr_gate', 'runs_import_recompute_challenges_insert', 'runs_keep_import_provenance', 'runs_lock_caller',
+        'runs_follow_strava_activity', 'runs_health_hr_gate', 'runs_import_recompute_challenges_insert', 'runs_keep_import_provenance', 'runs_keep_paid_fundraiser', 'runs_lock_caller',
         'runs_lock_owner', 'runs_maintain_route_run_count', 'runs_match_plan_workouts_delete', 'runs_match_plan_workouts_insert',
         'runs_normalize_audience', 'runs_normalize_safety_audience', 'runs_personal_records_delete', 'runs_personal_records_insert',
         'runs_record_deletions', 'runs_require_consent', 'runs_road_distance_matches_track', 'runs_stamp_updated_at', 'trg_notify_run_completed'],

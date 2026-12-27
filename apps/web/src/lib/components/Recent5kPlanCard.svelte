@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtHms } from '#lib/training/training.ts';
@@ -30,7 +31,7 @@
 	</div>
 	<div class="recent-5k-actions">
 		<a class="btn btn-primary btn-sm" {href} data-testid="dash-recent-5k-build">{m('dash.recent5kCta')}</a>
-		<button type="button" class="btn btn-outline btn-sm" onclick={ondismiss} data-testid="dash-recent-5k-dismiss">
+		<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(ondismiss)} data-testid="dash-recent-5k-dismiss">
 			{m('dash.recent5kDismiss')}
 		</button>
 	</div>

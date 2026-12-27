@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../entry_field_fit.dart';
 import '../gym_adherence.dart';
+import '../gym_logged_history.dart';
 import '../gym_progression.dart';
 import '../gym_routine.dart' show rpeInputString;
 import '../gym_session_draft.dart';
@@ -21,6 +22,7 @@ import '../preferences.dart';
 import '../progression_prefill.dart';
 import '../typed_decimal.dart';
 import '../widgets/gym_execution_band.dart';
+import '../widgets/gym_notice_card.dart';
 import '../widgets/top_banner.dart';
 
 /// Guided gym session — drives a [GymWorkoutRunner] over a routine's expanded
@@ -113,6 +115,10 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   // The draft's stable id — minted once so the periodic durable save updates a
   // single row rather than appending. Null until the first save creates it.
   String? _draftId;
+  // The draft as this screen last wrote or read it: another device can have
+  // added to the stored one since, and only what changed here is laid over it.
+  GymEditStart? _lastWritten;
+  bool _finishedElsewhere = false;
   bool _finished = false;
   bool _abandoned = false;
   // The periodic save, the discard and the finish all write one draft row.
@@ -126,6 +132,13 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     return turn;
   }
 
+  /// A lift with a progression has no session in the history in hand.
+  bool _unseenLift = false;
+
+  /// The reps, weight and RPE as [_seedInputs] left them, to tell a prefill from
+  /// something the athlete typed.
+  (String, String, String) _seeded = ('', '', '');
+
   bool _saving = false;
   bool _confirmingLeave = false;
 
@@ -138,6 +151,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     _events = _runner.events.listen(_onEvent);
     if (!resumed) {
       _runner.start();
+      if (_unseenLift) unawaited(_suggestFromOlderSets());
     } else {
       if (_runner.isComplete) _finished = true;
       _seedInputs();
@@ -149,10 +163,35 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       debugPrint('gym session wakelock enable failed: $e');
     }
     _saveTimer = Timer.periodic(_saveInterval, (_) => _durableSave());
+    widget.gymStore.addListener(_onStoreChange);
+  }
+
+  /// The same session was finished on another device: the server and this phone
+  /// keep the finished workout, and sets logged here go into it.
+  void _onStoreChange() {
+    final id = _draftId;
+    if (!mounted || id == null || _saving || _finishedElsewhere) return;
+    final held = widget.gymStore.byId(id);
+    if (held == null || isOpenGymSession(held.row['metadata'])) return;
+    setState(() => _finishedElsewhere = true);
+  }
+
+  void _noteWritten(StoredGymWorkout? created, List<GymSetInput> sets,
+      Map<String, dynamic> metadata, int durationS) {
+    _lastWritten = widget.gymStore.editStart(GymWorkoutCopy(
+      row: {
+        ...?_lastWritten?.copy.row,
+        ...?created?.row,
+        'metadata': metadata,
+        'duration_s': durationS,
+      },
+      sets: LocalGymStore.gymSetMaps(sets),
+    ));
   }
 
   @override
   void dispose() {
+    widget.gymStore.removeListener(_onStoreChange);
     _events?.cancel();
     _restTimer?.cancel();
     _saveTimer?.cancel();
@@ -203,6 +242,33 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     ];
   }
 
+  /// The lift may only be further back than the store reaches, so read that
+  /// behind the session, which has already started on the routine's own targets,
+  /// and fill in what it answers. A lift already begun keeps the targets it was
+  /// begun with, and a set the athlete has typed into is left alone.
+  Future<void> _suggestFromOlderSets() async {
+    final store = widget.gymStore;
+    if (!store.olderSetsMissing) return;
+    await store.ensureOlderSets(widget.api);
+    if (!mounted || _finished || _abandoned || store.olderSetsMissing) return;
+    final at = _runner.currentStepIndex;
+    final begun = {
+      for (var i = 0; i < _steps.length; i++)
+        if (i < at || _enteredByStep.containsKey(i)) _steps[i].exerciseKey,
+      if ((_reps.text, _weight.text, _rpe.text) != _seeded ||
+          _duration.text.isNotEmpty ||
+          _distance.text.isNotEmpty)
+        _runner.currentStep?.exerciseKey,
+    };
+    final fresh = _buildSteps();
+    // The runner reads this same list.
+    for (var i = at; i < _steps.length; i++) {
+      if (!begun.contains(_steps[i].exerciseKey)) _steps[i] = fresh[i];
+    }
+    if (!begun.contains(_runner.currentStep?.exerciseKey)) _seedInputs();
+    setState(_publishBand);
+  }
+
   static ProgressionScheme _schemeFromString(String s) {
     switch (s) {
       case 'linear':
@@ -220,34 +286,24 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
   }
 
   // P4: for each routine exercise carrying a progression scheme, suggest the
-  // next targets from its logged history (read from the local gym store) and
-  // prefill them onto the expanded steps — still editable in the band. The
-  // prescriber only suggests; the runner never auto-logs. Best-effort: a read
-  // failure leaves the routine's own targets in place.
+  // next targets from its logged history (the local gym store, and what has
+  // been read from behind it) and prefill them onto the expanded steps — still
+  // editable in the band. The prescriber only suggests; the runner never
+  // auto-logs. Best-effort: a read failure leaves the routine's own targets in
+  // place.
   Map<String, ProgressionSuggestion> _prefillSuggestions(StoredRoutine r) {
     final out = <String, ProgressionSuggestion>{};
     try {
       final schemed =
           r.exercises.where((e) => e.progression != 'none').toList();
       if (schemed.isEmpty) return out;
-      final history = <DatedLoggedSet>[
-        for (final w in widget.gymStore.workouts)
-          for (final s in w.sets)
-            DatedLoggedSet(
-              workoutId: w.id,
-              startedAt: w.row['started_at'] as String? ?? '',
-              exerciseName: (s['exercise_name'] as String?) ?? '',
-              reps: s['reps'] as num?,
-              weightKg: s['weight_kg'] as num?,
-              rpe: s['rpe'] as num?,
-              // Without the column every ramp-up reads as a working set that
-              // missed the target, and the load never moves.
-              setType: s['set_type'] as String?,
-            ),
-      ];
+      final history = gymLoggedHistory(widget.gymStore);
       for (final ex in schemed) {
         final last = lastSessionSets(history, ex.exerciseName);
-        if (last == null) continue;
+        if (last == null) {
+          _unseenLift = true;
+          continue;
+        }
         final firstSet = ex.sets.isNotEmpty ? ex.sets.first : null;
         final scheme = _schemeFromString(ex.progression);
         final sug = nextPrescription(ProgressionInput(
@@ -331,6 +387,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     _weight.text =
         weightKg == null ? '' : WeightFormat.value(weightKg, activeWeightUnit);
     _rpe.text = rpeInputString(prior?.rpe ?? step?.targetRpe);
+    _seeded = (_reps.text, _weight.text, _rpe.text);
     // Deliberately NOT seeded from the target: what gets logged has to be
     // what the athlete actually did, and a pre-filled target would be
     // indistinguishable from a recorded one.
@@ -440,22 +497,28 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
 
   Future<_LeaveChoice> _confirmLeave() async {
     final l10n = AppLocalizations.of(context);
+    final elsewhere = _finishedElsewhere;
     return await showDialog<_LeaveChoice>(
           context: context,
           builder: (ctx) => AlertDialog(
             scrollable: true,
             title: Text(l10n.gymSessionLeaveTitle),
-            content: Text(l10n.gymSessionLeaveBody),
+            content: Text(elsewhere
+                ? l10n.gymSessionFinishedElsewhereLeaveBody
+                : l10n.gymSessionLeaveBody),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, _LeaveChoice.discard),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(ctx).colorScheme.error),
-                child: Text(l10n.gymSessionDiscardConfirm),
-              ),
+              if (!elsewhere)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, _LeaveChoice.discard),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(ctx).colorScheme.error),
+                  child: Text(l10n.gymSessionDiscardConfirm),
+                ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, _LeaveChoice.leave),
-                child: Text(l10n.gymSessionLeaveDraft),
+                child: Text(elsewhere
+                    ? l10n.gymSessionLeaveFinished
+                    : l10n.gymSessionLeaveDraft),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, _LeaveChoice.keep),
@@ -584,6 +647,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final draft = widget.resumeDraft;
     if (draft == null) return false;
     _draftId = draft.id;
+    _lastWritten = widget.gymStore.editStart(draft.copy);
     try {
       final meta = draft.row['metadata'];
       final snap = meta is Map ? meta[MetadataKeys.gymSessionDraft] : null;
@@ -614,6 +678,12 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
           }
         }
       }
+      // Sets the stored draft has beyond the ones replayed here were logged on
+      // another device, and stay.
+      _lastWritten = widget.gymStore.editStart(GymWorkoutCopy(
+        row: draft.row,
+        sets: LocalGymStore.gymSetMaps(_buildSets()),
+      ));
       final savedS = (draft.row['duration_s'] as num?)?.toInt();
       if (savedS != null && savedS > 0) {
         _startedAt =
@@ -674,28 +744,38 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final sets = _buildSets();
     if (sets.isEmpty && _draftId == null) return true;
     try {
-      if (_draftId == null) {
-        final stored = await widget.gymStore.createLocal(
-          title: widget.routine.title,
-          startedAt: _startedAt,
-          durationS: _durationS(),
-          sets: sets,
-          metadata: _draftMetadata(),
-        );
-        _draftId = stored.id;
-      } else {
-        await widget.gymStore.updateLocal(
-          _draftId!,
-          durationS: _durationS(),
-          sets: sets,
-          metadata: _draftMetadata(),
-        );
-      }
+      await _store(sets, _draftMetadata());
       return true;
     } catch (e) {
       debugPrint('gym session durable save failed: $e');
       return false;
     }
+  }
+
+  Future<void> _store(
+      List<GymSetInput> sets, Map<String, dynamic> metadata) async {
+    final durationS = _durationS();
+    final id = _draftId;
+    if (id == null) {
+      final created = await widget.gymStore.createLocal(
+        title: widget.routine.title,
+        startedAt: _startedAt,
+        durationS: durationS,
+        sets: sets,
+        metadata: metadata,
+      );
+      _draftId = created.id;
+      _noteWritten(created, sets, metadata, durationS);
+      return;
+    }
+    await widget.gymStore.updateLocal(
+      id,
+      from: _lastWritten,
+      durationS: durationS,
+      sets: sets,
+      metadata: metadata,
+    );
+    _noteWritten(null, sets, metadata, durationS);
   }
 
   Future<void> _discardDraft() {
@@ -704,6 +784,8 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       final id = _draftId;
       _draftId = null;
       if (id == null) return;
+      final held = widget.gymStore.byId(id);
+      if (held != null && !isOpenGymSession(held.row['metadata'])) return;
       try {
         await widget.gymStore.deleteLocal(id);
       } catch (e) {
@@ -719,25 +801,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     try {
       final metadata = _metadataTrio();
       final sets = _buildSets();
-      await _inTurn(() async {
-        if (_draftId == null) {
-          final stored = await widget.gymStore.createLocal(
-            title: widget.routine.title,
-            startedAt: _startedAt,
-            durationS: _durationS(),
-            sets: sets,
-            metadata: metadata,
-          );
-          _draftId = stored.id;
-        } else {
-          await widget.gymStore.updateLocal(
-            _draftId!,
-            durationS: _durationS(),
-            sets: sets,
-            metadata: metadata,
-          );
-        }
-      });
+      await _inTurn(() => _store(sets, metadata));
       // The workout is saved on the phone; wait only briefly for it to sync,
       // and say which happened (issue #1374 FS-15).
       final api = widget.api;
@@ -796,9 +860,14 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     // before a session with logged sets is left.
     return EditorPage(
       title: title.isEmpty ? l10n.gymRoutineTitle : title,
-      fields: _finished
-          ? [_finishView(l10n)]
-          : (_abandoned ? const [] : [_entryGrid(l10n)]),
+      fields: [
+        if (_finishedElsewhere)
+          GymNoticeCard(text: l10n.gymSessionFinishedElsewhere),
+        if (_finished)
+          _finishView(l10n)
+        else if (!_abandoned)
+          _entryGrid(l10n),
+      ],
       // The band ends with Log set, which commits the entry fields, so it
       // sits below them as the page's bar: above, the commit read as the
       // heading of a section it actually closes.

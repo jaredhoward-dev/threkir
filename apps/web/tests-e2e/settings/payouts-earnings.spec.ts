@@ -187,6 +187,7 @@ test.describe.serial('/settings/payouts — earnings summary', () => {
 			await expect(
 				earnings.locator('li.month', { hasText: 'October 2026 · USD' }).getByTestId('earnings-net')
 			).toHaveText('$52.00', { timeout: 10_000 });
+			await expect(earnings.getByRole('heading', { level: 2 })).toBeFocused();
 		} finally {
 			await ctx.close();
 		}

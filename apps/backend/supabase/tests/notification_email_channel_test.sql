@@ -36,11 +36,15 @@ values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01',
 --   I1 (now+2h)  going  + maybe   → reminder only for the going one
 --   I2 (now+3d)  going            → out of the 24h window, no reminder
 --   I3 (now+5h)  going, cancelled → no reminder (event_exceptions)
+-- Rows from before the occurrence guard (20280626100000), so with it off:
+-- I2 and I3 are not a week apart from I1.
+alter table event_attendees disable trigger event_attendees_occurrence_guard;
 insert into event_attendees (event_id, user_id, status, instance_start) values
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaee02', 'going', now() + interval '2 hours'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaee03', 'maybe', now() + interval '2 hours'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaee04', 'going', now() + interval '3 days'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaee05', 'going', now() + interval '5 hours');
+alter table event_attendees enable trigger event_attendees_occurrence_guard;
 
 -- Cancel the I3 occurrence so its going attendee is not reminded.
 insert into event_exceptions (event_id, instance_start, cancelled_by, reason)

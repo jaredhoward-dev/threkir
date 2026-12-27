@@ -51,5 +51,6 @@ test.describe('/settings/safety — a failed read is not an empty list', () => {
 		await page.getByTestId('safety-load-retry').click();
 		await expect(banner).toHaveCount(0, { timeout: 10_000 });
 		await expect(page.getByTestId('safety-contact-list')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('safety-contact-list')).toBeFocused();
 	});
 });

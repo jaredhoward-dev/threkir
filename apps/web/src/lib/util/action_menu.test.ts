@@ -49,9 +49,9 @@ test('a disabled item keeps its place and its shape', () => {
 const menuSource = readFileSync(new URL('../components/ActionMenu.svelte', import.meta.url), 'utf8');
 
 test('a disabled row is announced and focusable, never natively disabled', () => {
-	const rows = menuSource.match(/aria-disabled=\{item\.disabled \? 'true' : undefined\}/g) ?? [];
+	const rows = menuSource.match(/aria-disabled=\{item\.disabled\}/g) ?? [];
 	assert.equal(rows.length, 4, 'the link and button forms of a row and of a labelled button each say aria-disabled');
 	assert.doesNotMatch(menuSource, /\sdisabled=\{/, 'a natively disabled row drops out of the arrow-key order and is skipped by screen readers');
-	assert.match(menuSource, /if \(item\.disabled\) \{\s*e\.preventDefault\(\);/, 'a click on a disabled row neither follows its link nor closes the menu');
+	assert.equal(menuSource.match(/Item\) \{\s*if \(item\.disabled\) return;/g)?.length, 2, 'a click on a disabled row does nothing and leaves the menu open; its link has no href to follow');
 	assert.match(menuSource, /href=\{item\.disabled \? undefined : item\.href\}/);
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { goto } from '$app/navigation';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { updateUniversal } from '#lib/settings/settings.ts';
@@ -154,7 +155,7 @@
 				type="button"
 				class="btn btn-secondary btn-sm"
 				aria-label={m('planNudge.dismissAria')}
-				onclick={() => dismiss(n)}
+				onclick={handsFocus(() => dismiss(n))}
 			>
 				{m('planNudge.dismiss')}
 			</button>

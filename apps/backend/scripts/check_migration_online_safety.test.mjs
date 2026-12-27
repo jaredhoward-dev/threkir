@@ -407,7 +407,7 @@ test('the grandfathered set covers every violation kind', () => {
   // into one transaction. If the list ever loses that half, the assertion that
   // the tree is clean would be passing over a rule nothing exercises.
   const kinds = new Set(GRANDFATHERED_VIOLATIONS.map((e) => e.kind));
-  assert.deepEqual([...kinds].sort(), ['blocking_add', 'index_under_exclusive', 'same_txn_validate', 'two_tables_locked']);
+  assert.deepEqual([...kinds].sort(), ['auth_users_lock', 'blocking_add', 'index_under_exclusive', 'same_txn_validate', 'two_tables_locked']);
 });
 
 test('an index built after the same file took ACCESS EXCLUSIVE on its table is flagged', () => {
@@ -555,4 +555,32 @@ test('the Recently deleted, water and plan-advice files each lock one busy table
   for (const { filename, sql } of files) {
     assert.ok(busyTablesLocked(sql).length <= 1, `${filename}: ${busyTablesLocked(sql).map((l) => l.table).join(', ')}`);
   }
+});
+
+test('a foreign key to auth.users is swapped alone and NOT VALID, or flagged', () => {
+  const kinds = (/** @type {string} */ sql) =>
+    auditMigrations([{ filename: '29990101000000_x.sql', sql }], []).violations.map((v) => [v.kind, v.table, v.constraint]);
+  const swap = (/** @type {string} */ end) => `alter table public.orders alter column host drop not null,
+    drop constraint orders_host_fkey,
+    add constraint orders_host_fkey foreign key (host) references auth.users (id) on delete set null${end};`;
+  const flagged = [['auth_users_lock', 'orders', 'orders_host_fkey']];
+  assert.deepEqual(kinds(`set local lock_timeout = '3s'; ${swap(' not valid')} comment on column orders.host is 'x';`), []);
+  assert.deepEqual(kinds(swap('')), flagged, 'it scans while nobody can sign in');
+  assert.deepEqual(kinds(`${swap(' not valid')} alter table orders validate constraint orders_host_fkey;`), flagged);
+  assert.deepEqual(kinds(`${swap(' not valid')} create table t (id uuid);`), flagged);
+  assert.deepEqual(kinds(`alter table orders drop constraint orders_host_fkey; ${swap(' not valid')}`), flagged);
+  const add = 'alter table orders add constraint orders_host_v2_fkey foreign key (host) references auth.users (id) not valid;';
+  const drop = 'alter table orders drop constraint if exists orders_host_fkey;';
+  const renamed = [['auth_users_lock', 'orders', 'orders_host_v2_fkey']];
+  assert.deepEqual(kinds(drop + add), renamed, 'under another name');
+  assert.deepEqual(kinds(add + drop), renamed, 'the new one first');
+  assert.deepEqual(kinds(`${drop} alter table orders add foreign key (host) references auth.users (id) not valid;`), flagged, 'with no name');
+  assert.deepEqual(kinds(`${drop} alter table orders add column host uuid references auth.users;`), flagged, 'on a column');
+  assert.deepEqual(
+    kinds(`alter table orders drop constraint orders_kind_check; alter table orders add constraint orders_kind_check check (kind > 0) not valid; ${add}`),
+    [],
+    'a CHECK widened beside a new key locks nothing on auth.users',
+  );
+  assert.deepEqual(kinds(`alter table events drop constraint events_x; ${add}`), [], 'another table');
+  assert.deepEqual(kinds('alter table orders add constraint o_fkey foreign key (host) references auth.users (id) not valid; select 1;'), []);
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
@@ -198,13 +199,13 @@
 					: '';
 	}
 
-	function retryNearPlace() {
+	async function retryNearPlace() {
 		clearTimeout(placeTimer);
 		const term = nearPlace.trim();
 		if (!term) return;
 		nearLookupFailed = false;
 		geoError = '';
-		void lookUpNearPlace(term);
+		await lookUpNearPlace(term);
 	}
 
 	function useMyLocation() {
@@ -290,7 +291,7 @@
 	<p class="near-error" role="status" data-testid={testid}>
 		<span>{geoError}</span>
 		{#if nearLookupFailed}
-			<button type="button" class="btn btn-secondary btn-sm" onclick={retryNearPlace} data-testid="discover-near-retry">
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(retryNearPlace, ['[data-testid="discover-near-retry"]', '[data-testid="discover-near"]', '[data-testid="discover-near-clear"]'])} data-testid="discover-near-retry">
 				{m('placeSearch.retry')}
 			</button>
 		{/if}
@@ -408,7 +409,7 @@
 		<div class="discover-error" role="alert" data-testid="discover-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<span>{m('discover.searchFailed')}</span>
-			<button type="button" class="btn btn-outline" onclick={run} data-testid="discover-retry">
+			<button type="button" class="btn btn-outline" onclick={handsFocus(run, ['[data-testid="discover-retry"]', '[data-testid="discover-results"]', '#main-content h1'])} data-testid="discover-retry">
 				{m('discover.retry')}
 			</button>
 		</div>

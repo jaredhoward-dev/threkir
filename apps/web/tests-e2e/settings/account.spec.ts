@@ -424,7 +424,8 @@ test.describe('/settings/account', () => {
 			});
 
 			await page.goto('/settings/account');
-			await page.getByTestId('change-email').click();
+			await page.getByTestId('change-email').press('Enter');
+			await expect(page.getByTestId('new-email-input')).toBeFocused();
 			const next = `e2e-change-${Date.now()}@test.local`;
 			await page.getByTestId('new-email-input').fill(next);
 			await page.getByTestId('submit-email-change').click();
@@ -435,6 +436,7 @@ test.describe('/settings/account', () => {
 			await expect(pending).toContainText(next);
 			await expect(pending).toContainText(USER_A.email);
 			await expect(page.getByTestId('new-email-input')).toHaveCount(0);
+			await expect(page.getByTestId('change-email')).toBeFocused();
 			// The stub is the only thing standing between this case and a
 			// real address change on the shared fixture user, and a route
 			// pattern that stops matching says nothing at all. Assert it

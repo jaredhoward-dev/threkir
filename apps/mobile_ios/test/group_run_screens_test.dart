@@ -74,6 +74,15 @@ class _Social extends SocialService {
   bool? calledOffAtPress = false;
   final going = <DateTime>[];
 
+  /// The run stops being readable once the RSVP is gone, as it does for a
+  /// runner the host has blocked (decisions § 3367).
+  bool goneOnceCleared = false;
+
+  @override
+  Future<void> clearRsvp(String eventId, DateTime instance) async {
+    if (goneOnceCleared) event = null;
+  }
+
   /// What the server answers an RSVP with; null accepts it.
   Object? rsvpRefusal;
 
@@ -633,6 +642,28 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
     });
 
+    testWidgets('a date the host moved the run off says so (decisions § 3386)',
+        (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run()
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_occurrence_not_found', code: 'P0001');
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      social.eventReadFails = true;
+      await tester.tap(find.text(l10n.groupRunImGoing));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.text(l10n.eventOccurrenceMoved), findsOneWidget);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsNothing);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
     testWidgets('a reload that fails does not replace the called-off banner', (
       tester,
     ) async {
@@ -734,6 +765,27 @@ void main() {
           live: false,
           goingStarted: true);
       expect(runButton, findsNothing);
+    });
+
+    testWidgets('dropping out of a run that is then no longer readable says so',
+        (tester) async {
+      final social = _Social(
+        viewer: 'stranger-1',
+        ref: (slug: 'host-0123456789ab', kind: 'host', name: 'Sam'),
+        event: _run(viewerRsvp: 'going'),
+        point: (lat: 37.55, lng: -77.45),
+      )..goneOnceCleared = true;
+      await tester
+          .pumpWidget(_app(GroupRunScreen(social: social, eventId: 'e1')));
+      await tester.pumpAndSettle();
+      final going = find.byKey(const ValueKey('group-run-going'));
+      await tester.ensureVisible(going);
+      await tester.tap(going);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('group-run-missing')), findsOneWidget);
+      expect(going, findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a run the reader cannot see says so', (tester) async {

@@ -6,10 +6,12 @@ import {
 	registrationOpen,
 	resolveRefundEligibility,
 	occurrenceRefundState,
-	cancelledOccurrenceRefunds,
+	occurrenceRefunds,
+	buyersOrder,
 	parseOccurrenceRefundSummary,
 	type OccurrenceRefundState
 } from './paid_registration';
+import type { OrderStatus } from '../types';
 
 test('parseOccurrenceRefundSummary: reads the function body and refuses anything else', () => {
 	const ok = {
@@ -138,79 +140,79 @@ test('resolveRefundEligibility: full_until_24h cutoff', () => {
 	assert.equal(resolveRefundEligibility('full_until_24h', afterStart, START).eligible, false);
 });
 
+const AT = '2026-07-01T10:00:00Z';
+const order = (status: OrderStatus, owed = false, sent = false) => ({
+	status,
+	refund_owed_at: owed ? AT : null,
+	refund_initiated_at: sent ? AT : null
+});
+
 test('occurrenceRefundState: every status lands in one bucket or none', () => {
-	const at = '2026-07-01T10:00:00Z';
-	const cases: Array<[string, string | null, keyof OccurrenceRefundState | null]> = [
-		['pending', null, 'owed'],
-		['paid', null, 'owed'],
-		['partially_refunded', null, 'owed'],
-		['paid', at, 'inFlight'],
-		['partially_refunded', at, 'inFlight'],
-		['refund_failed', null, 'returned'],
-		['refund_failed', at, 'returned'],
-		['refunded', at, null],
-		['refunded', null, null],
-		['canceled', null, null],
-		['failed', null, null]
+	type Bucket = keyof OccurrenceRefundState | null;
+	const cases: Array<[ReturnType<typeof order>, Bucket, Bucket]> = [
+		// order, on a cancelled date, on one that is on
+		[order('pending'), 'owed', null],
+		[order('paid'), 'owed', null],
+		[order('partially_refunded'), 'owed', null],
+		[order('paid', true), 'owed', 'owed'],
+		[order('paid', true, true), 'inFlight', 'inFlight'],
+		[order('partially_refunded', true, true), 'inFlight', 'inFlight'],
+		[order('refund_failed', true, true), 'returned', 'returned'],
+		[order('refunded', true, true), 'done', 'done'],
+		[order('refunded'), 'done', 'done'],
+		[order('canceled'), null, null],
+		[order('failed'), null, null]
 	];
-	for (const [status, stamp, bucket] of cases) {
-		const expected: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0 };
-		if (bucket) expected[bucket] = 1;
-		assert.deepEqual(
-			occurrenceRefundState([{ status, refund_initiated_at: stamp }]),
-			expected,
-			`${status} / ${stamp}`
-		);
+	for (const [o, cancelled, on] of cases) {
+		for (const [isCancelled, bucket] of [[true, cancelled], [false, on]] as const) {
+			const expected: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, done: 0 };
+			if (bucket) expected[bucket] = 1;
+			assert.deepEqual(occurrenceRefundState([o], isCancelled), expected, JSON.stringify([o, isCancelled]));
+		}
 	}
+	assert.deepEqual(occurrenceRefundState([order('paid'), order('paid', true), order('refunded')], true), {
+		owed: 2,
+		inFlight: 0,
+		returned: 0,
+		done: 1
+	});
 });
 
-test('occurrenceRefundState: counts a mixed class, and nothing is owed once all are settled', () => {
-	const at = '2026-07-01T10:00:00Z';
+test('occurrenceRefunds: one entry per date with a refund, in date order, matched on the instant', () => {
+	const on = (instance_start: string, o: ReturnType<typeof order>) => ({ instance_start, ...o });
 	assert.deepEqual(
-		occurrenceRefundState([
-			{ status: 'paid', refund_initiated_at: null },
-			{ status: 'paid', refund_initiated_at: at },
-			{ status: 'paid', refund_initiated_at: at },
-			{ status: 'pending', refund_initiated_at: null },
-			{ status: 'refund_failed', refund_initiated_at: at },
-			{ status: 'refunded', refund_initiated_at: at }
-		]),
-		{ owed: 2, inFlight: 2, returned: 1 }
-	);
-	assert.deepEqual(
-		occurrenceRefundState([
-			{ status: 'refunded', refund_initiated_at: at },
-			{ status: 'canceled', refund_initiated_at: null }
-		]),
-		{ owed: 0, inFlight: 0, returned: 0 }
-	);
-	assert.deepEqual(occurrenceRefundState([]), { owed: 0, inFlight: 0, returned: 0 });
-});
-
-test('cancelledOccurrenceRefunds: groups on the instant, keeps only cancelled occurrences that owe something', () => {
-	const at = '2026-07-01T10:00:00Z';
-	const orders = [
-		// Cancelled 07-08, rendered with an offset the way PostgREST does.
-		{ instance_start: '2026-07-08T18:00:00+00:00', status: 'paid', refund_initiated_at: null },
-		{ instance_start: '2026-07-08T18:00:00+00:00', status: 'paid', refund_initiated_at: at },
-		// Cancelled 07-01, already settled except one the bank sent back.
-		{ instance_start: '2026-07-01T18:00:00+00:00', status: 'refund_failed', refund_initiated_at: at },
-		// 07-15 was NOT cancelled: its paid orders are seats, not debts.
-		{ instance_start: '2026-07-15T18:00:00+00:00', status: 'paid', refund_initiated_at: null },
-		// Cancelled 07-22 with nothing unsettled: no entry at all.
-		{ instance_start: '2026-07-22T18:00:00+00:00', status: 'refunded', refund_initiated_at: at }
-	];
-	assert.deepEqual(
-		cancelledOccurrenceRefunds(orders, [
-			'2026-07-22T18:00:00.000Z',
-			'2026-07-08T18:00:00.000Z',
-			'2026-07-01T18:00:00.000Z'
-		]),
+		occurrenceRefunds(
+			[
+				on('2026-07-15T18:00:00+00:00', order('paid', true)),
+				on('2026-07-15T18:00:00+00:00', order('paid')),
+				on('2026-07-08T18:00:00+00:00', order('paid')),
+				on('2026-07-22T18:00:00+00:00', order('paid')),
+				on('not a date', order('refunded'))
+			],
+			['2026-07-08T18:00:00.000Z', '2026-07-29T18:00:00.000Z']
+		),
 		[
-			{ instanceStart: '2026-07-01T18:00:00.000Z', state: { owed: 0, inFlight: 0, returned: 1 } },
-			{ instanceStart: '2026-07-08T18:00:00.000Z', state: { owed: 1, inFlight: 1, returned: 0 } }
+			{
+				instanceStart: '2026-07-08T18:00:00.000Z',
+				cancelled: true,
+				state: { owed: 1, inFlight: 0, returned: 0, done: 0 }
+			},
+			{
+				instanceStart: '2026-07-15T18:00:00.000Z',
+				cancelled: false,
+				state: { owed: 1, inFlight: 0, returned: 0, done: 0 }
+			}
 		]
 	);
-	assert.deepEqual(cancelledOccurrenceRefunds(orders, []), []);
-	assert.deepEqual(cancelledOccurrenceRefunds([], ['2026-07-08T18:00:00.000Z']), []);
+	assert.deepEqual(occurrenceRefunds([], []), []);
+});
+
+test('buyersOrder: the order that holds the place wins over a newer one sent back', () => {
+	const back = order('refunded', true, true);
+	const live = order('paid');
+	assert.equal(buyersOrder([back, live]), live);
+	assert.equal(buyersOrder([order('paid', true), live]), live, 'nor does one still being sent back hold it');
+	const newest = order('pending');
+	assert.equal(buyersOrder([newest, back]), newest);
+	assert.equal(buyersOrder([]), null);
 });

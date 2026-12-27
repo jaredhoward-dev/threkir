@@ -25,7 +25,7 @@
 	import { page } from '$app/state';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
-	import { toastRunsMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
+	import { toastRunsDeleted } from '#lib/settings/moved_to_trash_toast.ts';
 	import type { BulkDeleteOutcome, DeleteChoice, DeleteOutcome } from '#lib/settings/recently_deleted.ts';
 	import RunTrackPreview from '#lib/components/RunTrackPreview.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -55,6 +55,7 @@
 	import FilterBar from '#lib/components/FilterBar.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import { isListStale, listToken } from '#lib/core/list_freshness.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// The full run list — filters, pagination, bulk-delete, manual entry.
 	// Split out of /history (which is now the unified cross-modal timeline)
@@ -319,15 +320,7 @@
 	}
 
 	function announceBulkDelete() {
-		if (!bulkOutcome) return;
-		const { trashed, deleted, failed } = bulkOutcome;
-		if (trashed.length > 0) {
-			toastRunsMovedToTrash(trashed.length, failed.length);
-		} else if (failed.length > 0) {
-			showToast(m('runs.deletedPartialToast', { deleted: deleted.length, failed: failed.length }), 'error');
-		} else {
-			showToast(m('runs.deletedToast', { count: deleted.length }), 'success');
-		}
+		if (bulkOutcome) toastRunsDeleted(bulkOutcome);
 	}
 
 	let filteredRuns = $derived.by(() => {
@@ -519,6 +512,23 @@
 		loading = false;
 	}
 
+	let rowsBeforeMore = 0;
+
+	function runRows(): HTMLElement[] {
+		return [
+			...document.querySelectorAll<HTMLElement>(
+				'[data-testid="runs-grid-view"] .run-card, [data-testid="runs-list-view"] .timeline-row',
+			),
+		];
+	}
+
+	/// The last page takes the Load-more or Show-more button with it, so
+	/// focus goes on to the first run that page brought.
+	function firstAddedRow(): HTMLElement | undefined {
+		const rows = runRows();
+		return rows[rowsBeforeMore] ?? rows.at(-1);
+	}
+
 	/// Same error-carrying read as loadInitial. The plain `fetchRuns`
 	/// returns `[]` on a failed read, which set `hasMore = false` and
 	/// unmounted the Load-more button — a transient blip presented as
@@ -527,6 +537,7 @@
 	/// survives as the retry.
 	async function loadMore() {
 		if (loadingMore || !hasMore || !runsNext) return;
+		rowsBeforeMore = runRows().length;
 		loadingMore = true;
 		moreError = null;
 		const res = await fetchRunsWithError({ limit: PAGE_SIZE, after: runsNext });
@@ -539,6 +550,11 @@
 		runsNext = res.next;
 		hasMore = res.next !== null;
 		loadingMore = false;
+	}
+
+	function showMore() {
+		rowsBeforeMore = runRows().length;
+		renderLimit += PAGE_SIZE;
 	}
 
 	let settingsLoadedFor = $state<string | null>(null);
@@ -801,6 +817,7 @@
 					bind:value={dateRange}
 					class="toolbar-select"
 					aria-label={m('runs.dateRangeLabel')}
+					data-testid="runs-date-range"
 					onchange={() => {
 						if (dateRange === 'custom') {
 							// Clear any persisted bounds before opening the
@@ -865,7 +882,7 @@
 					</button>
 				</div>
 				{#if selecting}
-					<button class="link-btn" onclick={selectAllVisible} type="button">{m('runs.selectAll')}</button>
+					<button class="link-btn" onclick={selectAllVisible} type="button" data-testid="runs-select-all">{m('runs.selectAll')}</button>
 					<button class="link-btn" onclick={exitSelectMode} type="button">{m('runs.done')}</button>
 				{:else}
 					<a class="link-btn" href={WHERE_YOU_RAN}>{m('runs.heatmap')}</a>
@@ -906,7 +923,7 @@
 				<button
 					type="button"
 					class="link-btn"
-					onclick={() => {
+					onclick={handsFocus(() => {
 						customFrom = '';
 						customTo = '';
 						// Clearing the bounds while still in Custom mode
@@ -916,7 +933,7 @@
 						// inconsistent. Flip dateRange back so the
 						// dropdown matches the visible state.
 						dateRange = prevNonCustomRange;
-					}}>{m('runs.clear')}</button>
+					}, '[data-testid="runs-date-range"]')}>{m('runs.clear')}</button>
 			</div>
 		{/if}
 	</div>
@@ -942,7 +959,7 @@
 					type="button"
 					class="btn btn-primary"
 					data-testid="runs-load-error-retry"
-					onclick={() => void loadInitial()}
+					onclick={handsFocus(loadInitial, ['[data-testid="runs-load-error-retry"]', '#main-content h1'])}
 				>
 					{m('runs.retry')}
 				</button>
@@ -1069,7 +1086,7 @@
 			<div class="bulk-bar" role="toolbar" aria-label={m('runs.selectionActions')}>
 				<span class="bulk-count">{m('runs.selectedCount', { count: selected.size })}</span>
 				<div class="bulk-actions">
-					<button type="button" class="bulk-cancel" onclick={clearSelection}>
+					<button type="button" class="bulk-cancel" onclick={handsFocus(clearSelection, '[data-testid="runs-select-all"]')}>
 						{m('runs.clear')}
 					</button>
 					<button
@@ -1110,8 +1127,10 @@
 				<button
 					type="button"
 					class="btn btn-outline"
-					disabled={loadingMore}
-					onclick={loadMore}
+					aria-disabled={loadingMore}
+					aria-busy={loadingMore}
+					onclick={handsFocus(loadMore, firstAddedRow)}
+					data-testid="runs-load-more"
 				>
 					{loadingMore
 						? m('shell.loading')
@@ -1126,7 +1145,7 @@
 					type="button"
 					class="btn btn-outline"
 					data-testid="runs-show-more"
-					onclick={() => (renderLimit += PAGE_SIZE)}
+					onclick={handsFocus(showMore, firstAddedRow)}
 				>
 					{m('runs.showMore', {
 						count: Math.min(PAGE_SIZE, filteredRuns.length - renderLimit)
@@ -1171,12 +1190,12 @@
 							type="button"
 							class="btn btn-outline"
 							data-testid="runs-empty-show-all"
-							onclick={() => {
+							onclick={handsFocus(() => {
 								dateRange = 'all';
 								sourceFilter = 'all';
 								activityFilter = 'all';
 								query = '';
-							}}
+							}, '[data-testid="runs-date-range"]')}
 						>
 							{m('runs.showAllRuns')}
 						</button>

@@ -217,6 +217,18 @@ test('a recorded failure the map has fixed clears on the run that takes its park
 	assert.equal(liveFailuresText(mergeLiveFailures([record[0]], [fixed], TODAY).failures), null);
 });
 
+test('a recorded failure of a park with no folder any more is dropped, and the file goes with the last one', () => {
+	const gone = { region: 'us-va', park: 'gone', course: 'gone-5k', checks: ['backtrack'], details: ['d'], first_seen: '2026-12-01' };
+	const kept = { region: 'us-va', park: 'shore', course: 'shore-5k', checks: ['parking'], details: ['d'], first_seen: '2026-12-08' };
+	const { missing } = selectRecordedParks([gone, kept], [{ region: 'us-va', park: 'shore' }], { maxParks: 0, week: 0 });
+	assert.deepEqual(mergeLiveFailures([gone, kept], [], TODAY, missing), { failures: [kept], cleared: [] });
+	assert.equal(liveFailuresText(mergeLiveFailures([gone], [], TODAY, missing).failures), null);
+	assert.deepEqual(mergeLiveFailures([gone, kept], [], TODAY).failures, [gone, kept]);
+	const run = report([], { recorded: { rechecked: [], deferred: [], missing }, liveFailuresChanged: true });
+	assert.equal(run.changed, true);
+	assert.match(reportMarkdown(run), /- 1 named in `recheck_live_failures\.json` with no catalogue folder to rebuild; this run removes their entries: `us-va\/gone`/);
+});
+
 test('weekIndex is the same for a Monday run and its rerun, and one more the Monday after', () => {
 	const monday = weekIndex(new Date('2026-12-21T07:17:00Z'));
 	assert.equal(weekIndex(new Date('2026-12-23T23:59:59Z')), monday);
@@ -553,7 +565,7 @@ test('the summary says what the run visited, how long each park took, and what i
 	assert.match(run, /Visited 3 parks in 148 s, in this order\./);
 	assert.match(run, /\| `us-ky\/cave` \| live failure on record \| 41 \| fetch failed, skipped \|\n\| `us-va\/pond` \| held course \| 95 \| 1 now pass, 0 still held, 0 live would now fail; written \|\n\| `us-va\/ridge` \| no held course \| 12 \| 0 now pass, 0 still held, 0 live would now fail \|/);
 	assert.match(run, /- 1 with a live failure on record, past this run's cap; a later run takes them: `us-va\/shore`/);
-	assert.match(run, /- 1 named in `recheck_live_failures\.json` with no catalogue folder to rebuild; remove their entries by hand: `us-va\/gone`/);
+	assert.match(run, /- 1 named in `recheck_live_failures\.json` with no catalogue folder to rebuild; this run removes their entries: `us-va\/gone`/);
 	assert.match(run, /- 1 with a held course, past this run's cap; a later run takes them: `us-ky\/falls`/);
 	assert.doesNotMatch(run, /held course, past this run's cap[^\n]*cave/);
 	assert.match(run, /- 1 with no held course, past this run's cap; a later run takes them: `us-wv\/gorge`/);

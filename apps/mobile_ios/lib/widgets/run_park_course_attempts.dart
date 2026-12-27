@@ -104,13 +104,34 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   bool _attemptsRead = false;
   Timer? _recheckTimer;
   int _rechecks = 0;
+  bool _recheckReading = false;
   final _opening = SingleFlight();
   final Set<String> _appealed = {};
   bool _changingActivity = false;
+  late final AppLifecycleListener _lifecycle;
+  Map<String, String?>? _stampsBefore;
+  Timer? _rescoreTimer;
+  bool _rescoreWatched = false;
+  bool _rescoreReading = false;
+  int _rescoreChecks = 0;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        _recheckTimer?.cancel();
+        _recheckTimer = null;
+        _rescoreTimer?.cancel();
+        _rescoreTimer = null;
+      },
+      onShow: () {
+        if (_recheckOwed && _recheckTimer == null) unawaited(_recheck());
+        if (!_rescorePending || _rescoreTimer != null) return;
+        _startRescoreTimer();
+        unawaited(_checkRescore());
+      },
+    );
     _readBoth();
   }
 
@@ -118,11 +139,14 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   void didUpdateWidget(RunParkCourseAttempts oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.timesRefresh != widget.timesRefresh) _loadTimes();
+    _syncRescoreWatch();
   }
 
   @override
   void dispose() {
     _recheckTimer?.cancel();
+    _rescoreTimer?.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 
@@ -168,15 +192,26 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
         attempts: _attempts.length,
       );
 
+  bool get _inBackground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused;
+  }
+
+  bool get _recheckOwed =>
+      !_recheckReading &&
+      _rechecks < kCourseTimeRecheckCap &&
+      _courseTimeStatus == CourseTimeStatus.pending;
+
   /// One read later while the line says pending: never more than
-  /// [kCourseTimeRecheckCap], none once it stops being pending, none after
-  /// dispose. L4: a failure here only ends the rechecks.
+  /// [kCourseTimeRecheckCap], none once it stops being pending, none in the
+  /// background (the return reads at once), none after dispose. L4: a failure
+  /// here only ends the rechecks.
   void _scheduleRecheck() {
     try {
       _recheckTimer?.cancel();
       _recheckTimer = null;
-      if (_rechecks >= kCourseTimeRecheckCap) return;
-      if (_courseTimeStatus != CourseTimeStatus.pending) return;
+      if (_inBackground || !_recheckOwed) return;
       _recheckTimer = Timer(widget.recheckInterval, _recheck);
     } catch (e) {
       debugPrint('run course time recheck not scheduled: $e');
@@ -192,6 +227,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     _recheckTimer = null;
     if (!mounted) return;
     _rechecks++;
+    _recheckReading = true;
     final before = _timesShown;
     try {
       await _readAll();
@@ -201,23 +237,105 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
       }
     } catch (e) {
       debugPrint('run course time recheck failed: $e');
+    } finally {
+      _recheckReading = false;
     }
     if (mounted) _scheduleRecheck();
   }
 
-  Future<void> _loadTimes() async {
-    if (widget.api.userId == null) return;
+  bool get _rechecking => parkCourseTimesRechecking(
+        _times,
+        widget.metadata,
+        widget.activityType,
+      );
+
+  bool get _rescorePending =>
+      _rescoreWatched && _rechecking && _rescoreChecks < kCourseTimeRecheckCap;
+
+  /// The run note says the times are being checked again: look for the
+  /// re-score on the pending line's cadence, once per time the note shows.
+  void _syncRescoreWatch() {
+    if (!_rechecking) {
+      _rescoreTimer?.cancel();
+      _rescoreTimer = null;
+      _rescoreWatched = false;
+      return;
+    }
+    if (_rescoreWatched) return;
+    _rescoreWatched = true;
+    _rescoreChecks = 0;
+    if (_inBackground) return;
+    _startRescoreTimer();
+  }
+
+  void _startRescoreTimer() {
+    _rescoreTimer = Timer.periodic(
+      widget.recheckInterval,
+      (_) => unawaited(_checkRescore()),
+    );
+  }
+
+  Future<Map<String, String?>?> _readStamps() async {
+    try {
+      return await widget.api
+          .fetchRunEffortStamps(widget.runId)
+          .timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('run effort stamps read failed: $e');
+      return null;
+    }
+  }
+
+  /// Reads the times again once the re-score has written them, or at
+  /// [kCourseTimeRecheckCap], when they show what reopening the run would. A
+  /// times read that fails before the cap leaves the next check to try again.
+  Future<void> _checkRescore() async {
+    if (_rescoreReading || !_rescorePending) return;
+    _rescoreReading = true;
+    var done = ++_rescoreChecks >= kCourseTimeRecheckCap;
+    try {
+      final now = await _readStamps();
+      final before = _stampsBefore;
+      if (before == null) {
+        _stampsBefore = now;
+      } else if (now != null && courseStampsChanged(before, now)) {
+        done = await widget.api
+                .fetchRunParkCoursesScored(widget.runId)
+                .timeout(kCourseScoredReadTimeout) ||
+            done;
+      }
+      if (!done || !mounted || !_rescoreWatched) return;
+      final (_, landed) = await (_load(), _loadTimes()).wait;
+      if (!mounted) return;
+      if (!landed && _rescoreChecks < kCourseTimeRecheckCap) return;
+      _rescoreTimer?.cancel();
+      _rescoreTimer = null;
+      _rescoreChecks = kCourseTimeRecheckCap;
+      widget.onCourseTimeLanded?.call();
+    } catch (e) {
+      debugPrint('run course re-score check failed: $e');
+    } finally {
+      _rescoreReading = false;
+    }
+  }
+
+  /// True when the read landed.
+  Future<bool> _loadTimes() async {
+    if (widget.api.userId == null) return false;
     try {
       final rows = await widget.api
           .fetchRunParkCourseTimes(widget.runId)
           .timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _times = [for (final r in rows) RunParkCourseTime.fromRow(r)];
         _timesRead = true;
       });
+      _syncRescoreWatch();
+      return true;
     } catch (e) {
       debugPrint('run park course attempts: times read failed: $e');
+      return false;
     }
   }
 
@@ -290,6 +408,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   Future<void> _changeActivity() async {
     final change = widget.onChangeActivityType;
     if (change == null || _changingActivity) return;
+    unawaited(_readStamps().then((stamps) => _stampsBefore = stamps));
     final to = await showParkCourseActivityDialog(context);
     if (to == null || !mounted) return;
     setState(() => _changingActivity = true);
@@ -794,6 +913,19 @@ AppealView appealView(StandingNote note, Set<String> sentHere) {
   return AppealView.ask;
 }
 
+/// Whether the run note says the times are being checked again: an `ok` time
+/// read as not counting, with nothing against the run but an activity type
+/// that is already on foot. Mirrors `parkCourseTimesRechecking` in
+/// `apps/web/src/lib/parks/park_course_standing.ts`.
+bool parkCourseTimesRechecking(
+  List<RunParkCourseTime> times,
+  Map<String, dynamic>? metadata,
+  String? activityType,
+) =>
+    times.any((t) => t.state == 'ok' && !t.countsOnBoards) &&
+    runBoardBlock(metadata) == RunBoardBlock.activity &&
+    isOnFootActivity(activityType);
+
 /// One note per excluded or under-review time, with the reason the decider
 /// wrote and an appeal, then one for the whole run when an `ok` time does not
 /// count. A state this build does not know is left out. The run note offers
@@ -840,7 +972,7 @@ List<StandingNote> parkCourseStandingNotes(
   }
   if (runBlocked) {
     final block = runBoardBlock(metadata);
-    if (block == RunBoardBlock.activity && isOnFootActivity(activityType)) {
+    if (parkCourseTimesRechecking(times, metadata, activityType)) {
       out.add(StandingNote('run', l10n.runDetailParkCourseRechecking));
     } else {
       out.add(

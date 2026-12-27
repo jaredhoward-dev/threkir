@@ -12,8 +12,8 @@
 	import {
 		fetchFoodLogWithError,
 		fetchLatestWeightKg,
-		fetchRuns,
-		fetchGymWorkouts,
+		fetchRunsWithError,
+		fetchGymWorkoutsWithError,
 		createFoodEntry,
 		deleteFoodEntry,
 		fetchFoodHistory,
@@ -45,7 +45,6 @@
 	import {
 		activeAssignmentForDate,
 		planDraftFromTargets,
-		prescribedTargets,
 		type PlanDraft,
 	} from '#lib/nutrition/meal_plan.ts';
 	import { nutritionAdherence } from '#lib/nutrition/nutrition_adherence.ts';
@@ -62,7 +61,7 @@
 		type NutritionTargets,
 	} from '#lib/nutrition/nutrition_targets.ts';
 	import { healthUseDob } from '#lib/core/health_consent.ts';
-	import { exerciseCaloriesForDay } from '#lib/nutrition/exercise_calories.ts';
+	import { dayExercise, planDayTargets } from '#lib/nutrition/day_exercise.ts';
 	import {
 		sumMacros,
 		groupByMealSlot,
@@ -95,6 +94,7 @@
 	import type { FoodMacros } from '#lib/nutrition/food_search.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatDecimal, formatInteger } from '#lib/format/number.ts';
 	import { noteModalityData } from '#lib/stores/modality_visibility.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -113,7 +113,6 @@
 	import NutritionPlanLibrary from '#lib/components/NutritionPlanLibrary.svelte';
 	import NutritionAdherencePanel from '#lib/components/NutritionAdherencePanel.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
-	import { isPlausibleRunDuration } from '#lib/runs/run_duration.ts';
 
 	// The diary day the page is showing — today unless `?date=` names an
 	// earlier one. Held as state rather than derived so `load()` and every
@@ -154,6 +153,10 @@
 	const waterFailed = $derived(waterByDay[viewDate]?.failed ?? false);
 	let weightKg = $state<number | null>(null);
 	let exerciseMinutes = $state(0);
+	// The viewed day's runs or lifts could not be read: the goals on screen
+	// leave exercise out and say so, never as a day with none.
+	let exerciseUnknown = $state(false);
+	let exerciseRetrying = $state(false);
 
 	let plans = $state<NutritionPlan[]>([]);
 	let assignments = $state<NutritionPlanAssignment[]>([]);
@@ -383,31 +386,25 @@
 				loadSettings(auth.user.id),
 				fetchLatestWeightKg(),
 				supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
-				fetchRuns({
+				fetchRunsWithError({
 					startedAtFrom: dayWindow.startIso,
 					startedAtBefore: dayWindow.endIso,
 				}),
-				fetchGymWorkouts({
+				fetchGymWorkoutsWithError({
 					startedAtFrom: dayWindow.startIso,
 					startedAtBefore: dayWindow.endIso,
 				}),
 			]);
 			if (!current()) return;
 			weightKg = weight;
-			exerciseKcal = exerciseCaloriesForDay({
-				runs: dayRuns.map((r) => ({ distanceM: r.distance_m })),
-				gymSessions: dayGym.map((w) => ({ durationS: w.duration_s, metadata: w.metadata })),
-				weightKg: weight,
-			});
-			// Active minutes that day = run + gym duration, for the hydration
-			// goal's sweat-replacement add (runs without a duration add nothing).
-			const activeSeconds =
-				dayRuns.reduce(
-					(s, r) => s + (isPlausibleRunDuration(r.duration_s ?? 0) ? (r.duration_s ?? 0) : 0),
-					0,
-				) +
-				dayGym.reduce((s, w) => s + (w.duration_s ?? 0), 0);
-			exerciseMinutes = Math.round(activeSeconds / 60);
+			// The diary stays usable when the day's exercise cannot be read, so
+			// this is its own state with its own retry, not the page's error.
+			const exercise = dayExercise({ runs: dayRuns, gym: dayGym, weightKg: weight });
+			if (!exercise.known) console.warn('nutrition: day exercise read failed', exercise.error);
+			exerciseUnknown = !exercise.known;
+			isTrainingDay = exercise.known && exercise.trainingDay;
+			exerciseKcal = exercise.known ? exercise.kcal : 0;
+			exerciseMinutes = exercise.known ? exercise.minutes : 0;
 			const prof = profileRes.data as
 				| { height_cm: number | null; gender: string | null }
 				| null;
@@ -448,7 +445,6 @@
 				if (!current()) return;
 			}
 			governingPlan = plan;
-			isTrainingDay = dayRuns.length + dayGym.length > 0;
 
 			// Trend: the seven days ending on the viewed day. Surface a fetch
 			// failure the same way the day's-food path does — otherwise the
@@ -489,6 +485,16 @@
 			if (current()) loadError = errorCopy(e, m, 'nutrition: loadError');
 		}
 		if (current()) loading = false;
+	}
+
+	async function retryExercise() {
+		if (exerciseRetrying) return;
+		exerciseRetrying = true;
+		try {
+			await load({ quiet: true });
+		} finally {
+			exerciseRetrying = false;
+		}
 	}
 
 	/// The one-tap usual foods are a shortcut, so a failed read leaves them out.
@@ -714,17 +720,21 @@
 		}
 	}
 
+	/// Where a confirmed delete leaves focus: the dialog hands it on, since the
+	/// button that opened it goes with its row.
+	let focusAfterDelete = '';
+	const afterDelete = () => document.getElementById(focusAfterDelete);
+
 	async function removeTemplate() {
 		const t = confirmDeleteTemplate;
 		if (!t || deletingTemplate) return;
 		deletingTemplate = true;
 		try {
 			await deleteMealTemplate(t.id);
-			const next = focusAfterRemoving(templates, t.id, 'delete-template');
+			focusAfterDelete = focusAfterRemoving(templates, t.id, 'delete-template');
 			templates = templates.filter((x) => x.id !== t.id);
 			confirmDeleteTemplate = null;
 			showToast(m('nutrition.entryRemoved', { item: t.name }), 'success');
-			void keepFocus(next);
 		} catch (e) {
 			showToast(m('nutrition.deleteTemplateFailed', { error: errorCopy(e, m, 'nutrition.deleteTemplateFailed') }), 'error');
 		} finally {
@@ -792,11 +802,10 @@
 		deletingRecipe = true;
 		try {
 			await deleteRecipe(r.id);
-			const next = focusAfterRemoving(recipes, r.id, 'delete-recipe');
+			focusAfterDelete = focusAfterRemoving(recipes, r.id, 'delete-recipe');
 			recipes = recipes.filter((x) => x.id !== r.id);
 			confirmDeleteRecipe = null;
 			showToast(m('nutrition.entryRemoved', { item: r.name }), 'success');
-			void keepFocus(next);
 		} catch (e) {
 			showToast(m('nutrition.deleteRecipeFailed', { error: errorCopy(e, m, 'nutrition.deleteRecipeFailed') }), 'error');
 		} finally {
@@ -835,8 +844,7 @@
 			onchange: (day, view) => {
 				if (waterUserId === userId) waterByDay[day] = view;
 			},
-			onlost: (e) =>
-				showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error'),
+			onlost: () => showToast(m('nutrition.waterSaveFailed'), 'error'),
 		});
 		water = opened;
 		return opened;
@@ -914,15 +922,21 @@
 	};
 	// A plan governing the viewed day replaces the computed target outright;
 	// a macro it leaves unprescribed has no target that day.
-	const prescribed = $derived(
-		governingPlan ? prescribedTargets(planTargetsOf(governingPlan), isTrainingDay) : null,
+	// When the day's workouts could not be read, a target the plan sets
+	// differently for a training day is neither figure: it is withheld, and
+	// the day is not scored.
+	const planDay = $derived(
+		governingPlan
+			? planDayTargets(planTargetsOf(governingPlan), exerciseUnknown ? null : isTrainingDay)
+			: null,
 	);
+	const prescribed = $derived(planDay?.judged ?? null);
 	const dayTargets = $derived<{
-		calories: number;
+		calories: number | null;
 		proteinG: number | null;
 		carbsG: number | null;
 		fatG: number | null;
-	} | null>(prescribed ?? targets);
+	} | null>(planDay?.targets ?? targets);
 	const adherence = $derived(nutritionAdherence(prescribed, consumed));
 	const trainingOverrideApplies = $derived(
 		prescribed?.isTrainingDay === true &&
@@ -1078,11 +1092,11 @@
 				<strong>{m('nutrition.loadFailed')}</strong>
 				{#if loadError}<span class="load-error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" type="button" onclick={() => void load()}>{m('nutrition.retry')}</button>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(() => load(), ['[data-testid="nutrition-load-error"] button', '#main-content h1'])}>{m('nutrition.retry')}</button>
 		</div>
 	{:else}
 		<section class="card-elevated rings-card" data-testid="macro-rings">
-			{#if dayTargets && calorieBudget}
+			{#if dayTargets && dayTargets.calories !== null && calorieBudget}
 				<SectionHeader label={dayLabel} class="nutrition-card-head">
 					{#snippet trailing()}
 						<div class="budget-head">
@@ -1147,7 +1161,19 @@
 					</div>
 				{/each}
 			</div>
-			{#if !prescribed && targets && targets.exerciseKcal > 0}
+			{#if exerciseUnknown}
+				<div class="exercise-unknown" role="alert" data-testid="exercise-load-failed">
+					<span class="material-symbols" aria-hidden="true">error</span>
+					<span>{m('nutrition.workoutsLoadFailed')}</span>
+					<button
+						class="btn btn-outline btn-sm"
+						type="button"
+						aria-disabled={exerciseRetrying}
+						onclick={handsFocus(retryExercise, ['[data-testid="exercise-retry"]', '#main-content h1'])}
+						data-testid="exercise-retry"
+					>{m('nutrition.retry')}</button>
+				</div>
+			{:else if !prescribed && targets && targets.exerciseKcal > 0}
 				<p class="goal-breakdown" data-testid="goal-breakdown">
 					<span class="material-symbols breakdown-icon" aria-hidden="true">local_fire_department</span>
 					{m(isViewingToday ? 'nutrition.goalBreakdown' : 'nutrition.day.goalBreakdown', {
@@ -1317,7 +1343,7 @@
 				<p class="section-hint">
 					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
 					{m('nutrition.templatesLoadFailed')}
-					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadTemplates()}>{m('nutrition.templatesRetry')}</button>
+					<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(loadTemplates, '[data-testid="meal-templates"] h2')}>{m('nutrition.templatesRetry')}</button>
 				</p>
 			</section>
 		{:else if templates.length > 0}
@@ -1358,7 +1384,7 @@
 				<p class="section-hint">
 					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
 					{m('nutrition.recipesLoadFailed')}
-					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadRecipes()}>{m('nutrition.templatesRetry')}</button>
+					<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(loadRecipes, '[data-testid="recipes"] h2')}>{m('nutrition.templatesRetry')}</button>
 				</p>
 			</section>
 		{:else if recipes.length > 0}
@@ -1414,7 +1440,7 @@
 				<p class="section-hint" role="alert" data-testid="water-load-failed">
 					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
 					{m('nutrition.waterLoadFailed')}
-					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadWater(viewDate)}>{m('nutrition.retry')}</button>
+					<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(() => loadWater(viewDate), '[data-testid="add-water"]')}>{m('nutrition.retry')}</button>
 				</p>
 			{:else}
 				<div class="water-controls">
@@ -1631,7 +1657,7 @@
 		</label>
 		<div class="save-meal-actions">
 			<button class="btn btn-outline" type="button" onclick={() => (showSaveMeal = false)}>{m('nutrition.cancel')}</button>
-			<button class="btn btn-primary" type="submit" disabled={savingMeal || mealEntries.length === 0} data-testid="confirm-save-meal">
+			<button class="btn btn-primary" type="submit" disabled={mealEntries.length === 0} aria-disabled={savingMeal} data-testid="confirm-save-meal">
 				{m('nutrition.saveTemplate')}
 			</button>
 		</div>
@@ -1645,6 +1671,7 @@
 	confirmLabel={m('nutrition.deleteTemplate')}
 	onconfirm={removeTemplate}
 	oncancel={() => (confirmDeleteTemplate = null)}
+	returnFocus={afterDelete}
 	danger
 />
 
@@ -1679,7 +1706,7 @@
 		<p class="section-hint">{m('nutrition.recipeServingsHint')}</p>
 		<div class="save-meal-actions">
 			<button class="btn btn-outline" type="button" onclick={() => (showSaveRecipe = false)}>{m('nutrition.cancel')}</button>
-			<button class="btn btn-primary" type="submit" disabled={savingRecipe || mealEntries.length === 0} data-testid="confirm-save-recipe">
+			<button class="btn btn-primary" type="submit" disabled={mealEntries.length === 0} aria-disabled={savingRecipe} data-testid="confirm-save-recipe">
 				{m('nutrition.saveRecipe')}
 			</button>
 		</div>
@@ -1693,6 +1720,7 @@
 	confirmLabel={m('nutrition.deleteRecipe')}
 	onconfirm={removeRecipe}
 	oncancel={() => (confirmDeleteRecipe = null)}
+	returnFocus={afterDelete}
 	danger
 />
 
@@ -1936,6 +1964,18 @@
 		padding-top: var(--space-md);
 		border-top: 1px solid var(--color-border);
 	}
+	.exercise-unknown {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+		font-size: 0.85rem;
+		margin: var(--space-md) 0 0;
+		padding-top: var(--space-md);
+		border-top: 1px solid var(--color-border);
+	}
+	.exercise-unknown > span:not(.material-symbols) { flex: 1; min-width: 12rem; }
+	.exercise-unknown .material-symbols { color: var(--color-danger-text); flex-shrink: 0; }
 	.breakdown-icon { font-size: 1.05rem; color: var(--color-warning-text); flex-shrink: 0; }
 
 	/* Water tracker — segmented pips give a glanceable fill level the bare

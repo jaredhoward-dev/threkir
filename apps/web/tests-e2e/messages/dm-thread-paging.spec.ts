@@ -79,6 +79,8 @@ test.describe('/messages — long thread paging', () => {
 		await expect(bubble(COUNT - PAGE + 1)).toBeInViewport();
 		// Sixty is short of two pages, so the thread is exhausted.
 		await expect(loadEarlier).toHaveCount(0);
+		// The button left, so focus is on the message that was the oldest shown.
+		await expect(thread.locator('.bubble').nth(COUNT - PAGE)).toBeFocused();
 
 		// Rendered oldest first across the page boundary.
 		const texts = await thread.locator('.bubble .text').allTextContents();

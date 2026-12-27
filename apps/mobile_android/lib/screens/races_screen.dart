@@ -604,7 +604,7 @@ class _RacesScreenState extends State<RacesScreen> {
             controller: _placeCtl,
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.place),
-              hintText: l.racesNearPlace,
+              labelText: l.racesNearPlace,
               isDense: true,
               errorText: switch (problem) {
                 PlaceLookupStatus.noMatch => l.discoverNearNoMatch,
@@ -964,6 +964,7 @@ class _RaceListingFormState extends State<_RaceListingForm> {
 
   Widget _dialog(AppLocalizations l) {
     return AlertDialog(
+      scrollable: true,
       title: Text(l.racesEditorTitle),
       content: SingleChildScrollView(
         child: Column(
@@ -1197,6 +1198,7 @@ class _RaceImportFormState extends State<_RaceImportForm> {
 
   Widget _dialog(AppLocalizations l) {
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.race.name),
       content: SingleChildScrollView(
         child: Column(

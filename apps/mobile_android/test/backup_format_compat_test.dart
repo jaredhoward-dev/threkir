@@ -210,6 +210,35 @@ void main() {
   });
 
   group('Go-side optional pointer fields survive Dart restore', () {
+    test('a race run restored signed out keeps its links for the upload',
+        () async {
+      await restoreFromBytes(goShapeBackup(
+        manifest: {
+          'format': 'run-app-backup',
+          'version': 1,
+          'exported_at': '2026-05-11T10:00:00Z',
+        },
+        runs: [
+          {
+            'id': 'run-1',
+            'started_at': '2026-05-10T08:00:00Z',
+            'duration_s': 1500,
+            'distance_m': 5000.0,
+            'source': 'app',
+            'metadata': {'activity_type': 'run'},
+            'event_id': 'event-1',
+            'race_listing_id': 'listing-1',
+          },
+        ],
+        routes: const [],
+        profile: null,
+        settingsPrefs: const {},
+      ));
+      final meta = (await runStore.runById('run-1'))!.metadata!;
+      expect(meta['event_id'], 'event-1');
+      expect(meta['race_listing_id'], 'listing-1');
+    });
+
     test('runs row with all fields populated round-trips intact', () async {
       // Go's ExportRun is a struct with pointer optionals (e.g.
       // ExternalID *string). When set, they serialise as JSON

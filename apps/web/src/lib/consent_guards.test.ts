@@ -334,7 +334,7 @@ test('MapTiler tile fetches on anon public pages are gated on consent', () => {
 	);
 	assert.match(
 		liveSrc,
-		/onclick={loadMapNow}/,
+		/onclick={handsFocusToMap\(loadMapNow, /,
 		'/live/[id] must offer a "Load map" button that flips mapConsented.',
 	);
 
@@ -677,7 +677,7 @@ test('every AI consent prompt sends the runner to the one place that can record 
 
 	const settings = stripComments(read('src/routes/settings/account/+page.svelte'));
 	assert.ok(settings.includes(`id="${anchor}"`), `the ${path} consent section must carry id="${anchor}"`);
-	const accepts = settings.match(/onclick=\{acceptAiDisclosure\}/g) ?? [];
+	const accepts = settings.match(/onclick=\{handsFocus\(acceptAiDisclosure,/g) ?? [];
 	assert.equal(accepts.length, 2, `${path} must offer acceptance both for a stale record and for none`);
 
 	const files = [

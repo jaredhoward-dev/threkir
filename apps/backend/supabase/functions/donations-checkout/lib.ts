@@ -144,6 +144,8 @@ export type DonationCheckoutMetadata = {
   kind: 'donation';
   donation_id: string;
   fundraiser_id: string;
+  /// Which deployment took the payment (_shared/stripe_environment.ts).
+  env: string;
 };
 
 export interface BuildDonationSessionArgs {
@@ -180,6 +182,9 @@ export function buildDonationSessionParams(args: BuildDonationSessionArgs) {
     payment_intent_data: {
       application_fee_amount: args.applicationFeeCents,
       transfer_data: { destination: args.ownerAccountId },
+      // On the charge too, for a refund delivered before the completion, as on
+      // an event order (decisions § 3406).
+      metadata: args.metadata,
     },
     success_url: args.successUrl,
     cancel_url: args.cancelUrl,

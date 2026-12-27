@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	courseClaimAnnouncementKey,
 	courseClaimCanRetry,
 	courseClaimRefusalKey,
 	courseTimeLabel,
@@ -13,6 +14,7 @@ const time = (effort_id: string, state: string, counts_on_boards = state === 'ok
 	effort_id,
 	state,
 	counts_on_boards,
+	added_by_runner: false,
 });
 
 test('groupCourseTimes: an unclaimed time is offered, every other state is listed', () => {
@@ -65,6 +67,14 @@ test('withClaimOutcome: an ok claim counts on the board until the reload answers
 	assert.equal(withClaimOutcome([time('a', 'unclaimed', false)], 'a', 'ok')[0].counts_on_boards, true);
 });
 
+test('withClaimOutcome: the claimed time is marked as added by the runner, and no other', () => {
+	const next = withClaimOutcome([time('a', 'unclaimed', false), time('b', 'ok')], 'a', 'ok');
+	assert.deepEqual(
+		next.map((t) => t.added_by_runner),
+		[true, false],
+	);
+});
+
 test('withClaimOutcome: a held claim does not count on a board', () => {
 	for (const outcome of ['under_review', 'excluded'] as const) {
 		const [next] = withClaimOutcome([time('a', 'unclaimed', true)], 'a', outcome);
@@ -90,4 +100,15 @@ test('courseClaimCanRetry: only a refusal on the time itself ends the offer', ()
 test('courseTimeLabel: the short name when the course has one, else the full name', () => {
 	assert.equal(courseTimeLabel({ course_name: 'Deep Run Park, 10 km (2 laps)', course_short_name: 'Deep Run 10K' }), 'Deep Run 10K');
 	assert.equal(courseTimeLabel({ course_name: 'Deep Run Park, 10 km (2 laps)', course_short_name: null }), 'Deep Run Park, 10 km (2 laps)');
+});
+
+test('courseClaimAnnouncementKey: on the board only when the time is ok and counts', () => {
+	assert.equal(courseClaimAnnouncementKey({ state: 'ok', counts_on_boards: true }), 'courseClaim.addedOnBoard');
+	assert.equal(courseClaimAnnouncementKey({ state: 'ok', counts_on_boards: false }), 'courseClaim.addedOffBoard');
+});
+
+test('courseClaimAnnouncementKey: a held time is under review, an excluded or missing one is off the board', () => {
+	assert.equal(courseClaimAnnouncementKey({ state: 'under_review', counts_on_boards: false }), 'courseClaim.addedUnderReview');
+	assert.equal(courseClaimAnnouncementKey({ state: 'excluded', counts_on_boards: false }), 'courseClaim.addedOffBoard');
+	assert.equal(courseClaimAnnouncementKey(undefined), 'courseClaim.addedOffBoard');
 });

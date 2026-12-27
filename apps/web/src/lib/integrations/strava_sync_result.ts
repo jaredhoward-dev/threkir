@@ -7,7 +7,8 @@
 /// or the 20-page safety cap trips. Five of those seven exits leave
 /// activities in the window unfetched. `complete` is the field that
 /// separates them from a finished walk; `rateLimited` names the one cause
-/// the runner can act on (wait ~15 minutes) rather than merely retry.
+/// the runner can act on (wait, for `retryAfterS` when Strava's headers said
+/// how long) rather than merely retry.
 ///
 /// This matters more than a missing count. The window is measured from
 /// `Date.now()`, so the activities a truncated sync skipped stay
@@ -45,6 +46,9 @@ export interface StravaSyncResult {
 	failed: number;
 	/// Strava throttled us mid-walk. Implies `complete === false`.
 	rateLimited: boolean;
+	/// Seconds until Strava takes requests again, or null when the function
+	/// could not tell or predates the field.
+	retryAfterS: number | null;
 	/// The lookback window was walked to its end. Only an explicit `true`
 	/// from the function earns this.
 	complete: boolean;
@@ -74,6 +78,7 @@ export function parseStravaSyncResult(data: unknown): StravaSyncResult {
 			skipped: 0,
 			failed: 0,
 			rateLimited: false,
+			retryAfterS: null,
 			complete: false,
 			resumable: false,
 			tracksOwed: 0,
@@ -89,12 +94,31 @@ export function parseStravaSyncResult(data: unknown): StravaSyncResult {
 		skipped: importResponseCount(raw.skipped),
 		failed: importResponseCount(raw.failed),
 		rateLimited: raw.rate_limited === true,
+		retryAfterS: raw.rate_limited === true ? stravaRetryAfterS(raw.retry_after_s) : null,
 		complete,
 		resumable: !complete && raw.resumable === true,
 		tracksOwed: importResponseCount(raw.tracks_owed),
 		athleteId: importResponseText(raw.athlete_id),
 		error,
 	};
+}
+
+/// The `retry_after_s` a throttled Strava answer carries. Strava's longest
+/// limit resets at midnight UTC, so more than a day is not a wait it can mean.
+export function stravaRetryAfterS(value: unknown): number | null {
+	const s = importResponseCount(value);
+	return s > 0 && s <= 86_400 ? s : null;
+}
+
+/// The wait as a sentence says it: whole minutes up to an hour, then whole
+/// hours, rounded up so nobody is sent back early. `unknown` names no figure.
+export type StravaRetryWait = { unit: 'minutes' | 'hours'; n: number } | { unit: 'unknown' };
+
+export function stravaRetryWait(retryAfterS: number | null): StravaRetryWait {
+	if (retryAfterS === null) return { unit: 'unknown' };
+	return retryAfterS <= 3600
+		? { unit: 'minutes', n: Math.ceil(retryAfterS / 60) }
+		: { unit: 'hours', n: Math.ceil(retryAfterS / 3600) };
 }
 
 /// How far back a sync may ask the function to walk, in days. The function
@@ -122,7 +146,8 @@ export function isStravaLookbackReachable(days: number): boolean {
 /// Why a `strava-import` call failed, in the terms the Settings card words
 /// differently. The function answers a stable code (`connect` from
 /// `strava-import/connect_errors.ts`; `sync` adds `refresh_failed`, Strava
-/// refusing the stored grant, which only connecting again repairs) and a
+/// refusing the stored grant, which only connecting again repairs, and
+/// `strava_unavailable`, Strava not answering for now, which waiting does) and a
 /// client never renders it: an unknown or absent code is `generic`, which
 /// each surface reads through its own error classifier so a dropped
 /// connection still says "you're offline".
@@ -133,6 +158,7 @@ export type StravaConnectError =
 	| 'code_rejected'
 	| 'signed_out'
 	| 'reconnect'
+	| 'unavailable'
 	| 'generic';
 
 export function stravaConnectError(code: string | null | undefined): StravaConnectError {
@@ -151,6 +177,8 @@ export function stravaConnectError(code: string | null | undefined): StravaConne
 			return 'signed_out';
 		case 'refresh_failed':
 			return 'reconnect';
+		case 'strava_unavailable':
+			return 'unavailable';
 		default:
 			return 'generic';
 	}

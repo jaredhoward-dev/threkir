@@ -97,7 +97,7 @@ export const translation: GuideTranslation = {
 						"Só pode escolher um percurso aberto. Se fechar mais tarde, o evento mantém a ligação e indica que o percurso está fechado, ou quando termina um encerramento sazonal.",
 						"A página do evento indica o percurso e abre a página dele. **Tempos no percurso nesta corrida** lista os tempos que as pessoas que vão à corrida fizeram no percurso, desde 30 minutos antes da partida até 2 horas depois. São tempos, não classificações de prova, e só vê os tempos das corridas que tem permissão para ver.",
 						"Numa corrida semanal, a lista mantém os tempos da última corrida durante um dia e depois passa para a semana seguinte.",
-						"A página de um percurso lista as próximas cinco corridas de grupo nele em **Corridas de grupo neste percurso**, e a página de um parque lista as do parque em **Corridas de grupo neste parque**.",
+						"A página de um percurso lista as próximas cinco corridas de grupo nele em **Corridas de grupo neste percurso**, e a página de um parque lista as do parque em **Corridas de grupo neste parque**. Quando há mais de cinco, um botão por baixo da lista mostra as seguintes.",
 						"Para mudar o percurso mais tarde, edite o evento, ou selecione **Remover percurso** para o retirar. No telemóvel, quem organiza encontra **Editar evento** no ecrã do evento.",
 					],
 				},
@@ -146,7 +146,7 @@ export const translation: GuideTranslation = {
 		"s7.b1.i1": "d8d448d6b0029205",
 		"s7.b1.i2": "ffe0c2cbcc6240ad",
 		"s7.b1.i3": "d9ebdfe0790f24f8",
-		"s7.b1.i4": "e5ce28ac0207cf51",
+		"s7.b1.i4": "960dc887efdc98d4",
 		"s7.b1.i5": "abb69fa4b69d6701",
 	},
 };

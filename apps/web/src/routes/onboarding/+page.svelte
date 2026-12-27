@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { dbError } from '#lib/core/supabase_error.ts';
 	import { TEXT_LIMITS } from '#lib/core/text_limits.ts';
 	import { onMount, tick } from 'svelte';
@@ -716,8 +717,8 @@
 					<button
 						type="button"
 						class="btn btn-primary push-cta"
-						onclick={handleEnablePush}
-						disabled={pushBusy}
+						onclick={handsFocus(handleEnablePush)}
+						aria-disabled={pushBusy}
 					>
 						<span class="material-symbols" aria-hidden="true">notifications_active</span>
 						{pushBusy ? m('onboarding.pushEnabling') : m('onboarding.pushEnable')}

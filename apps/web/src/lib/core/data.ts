@@ -27,6 +27,7 @@ import { isEntityId } from './entity_id';
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
+import { attachTrackWhereNone, sendTrack } from './run_track_attach';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
 	keysetAfter,
@@ -71,7 +72,7 @@ import {
 	type PlanTargets,
 } from '../nutrition/meal_plan';
 import { challengesToRecomputeForRun } from '../social/challenge_progress';
-import { CALLED_OFF_REFUSAL } from '../social/rsvp_send';
+import { CALLED_OFF_REFUSAL, DATE_GONE_REFUSAL } from '../social/rsvp_send';
 import { isParkChallengeMetric } from '../social/challenge_collection';
 import {
 	EARLIEST_RUN_YEAR,
@@ -131,9 +132,10 @@ import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
 import { parseParkAlertActivity, type ParkAlertActivity } from '../parks/alert_activity';
 import { parseCoursePreview, type CoursePreview } from '../parks/park_map';
 import {
-	cancelledOccurrenceRefunds,
+	buyersOrder,
+	occurrenceRefunds,
 	parseOccurrenceRefundSummary,
-	type OccurrenceRefundState,
+	type OccurrenceRefunds,
 	type OccurrenceRefundSummary
 } from '../social/paid_registration';
 import { planHeadCopyFields, planWeekCopyRows, planWorkoutCopyRows } from './plan_copy';
@@ -227,7 +229,13 @@ import {
 	type RunSource,
 } from '../types';
 import type { RaceImportLeg } from '../integrations/race_import_providers';
-import { stravaRefusal } from '../integrations/strava_connect_error';
+import {
+	stravaDisconnectOutcome,
+	stravaDisconnectRefusal,
+	stravaEndToTell,
+	type StravaEnd,
+	type DisconnectOutcome,
+} from '../integrations/strava_disconnect';
 import {
 	filterRelinkCandidates,
 	DEFAULT_RELINK_WINDOW_DAYS,
@@ -247,6 +255,7 @@ import {
 	smoothedSidecarPath,
 } from '../runs/smoothed_sidecar';
 import { compareLeaderboard } from '../runs/race_leaderboard';
+import { crossingKey } from '../runs/checkpoint_board';
 import { readRankRows } from '../segments/effort_rank';
 import { parseSegmentEffortState, type ReadSegmentEffortState } from '../segments/effort_state';
 import {
@@ -262,11 +271,12 @@ import {
 import { parseCourseClaimOutcome, type CourseClaimOutcome } from '../parks/course_claim';
 import type { GpxAttribution } from '../routes/route_gpx';
 import type { ParkCourseAttempt, RecapPeriodKind } from '../types';
-import { GYM_SESSION_DRAFT_KEY, hasSessionDraft } from '../gym/gym_session_draft';
+import { GYM_SESSION_DRAFT_KEY, hasSessionDraft, stripSessionDraft } from '../gym/gym_session_draft';
+import type { GymEditServer, StoredGymWorkout } from '../gym/gym_workout_save';
 import { dedupeShadowedExercises } from '../gym/exercise_catalogue';
 import { namesAnExercise } from '../gym/gym_prs';
 import type { RoutineHistoryAggregate, RoutineSessionRow } from '../gym/routine_history';
-import type { YearInRunningRecap } from '../runs/recap';
+import { recordsSetBetween, type YearInRunningRecap } from '../runs/recap';
 import type { PlatformFeeMonthRow } from '../billing/platform_fee_summary';
 import { mergeRecapRuns, recapYearWindow } from '../runs/recap_window';
 import type {
@@ -324,9 +334,10 @@ import {
 	FEED_FOLLOWEE_CHUNK
 } from '../social/feed_merge';
 import { deleteRunsBounded } from './bulk_delete';
-import { deleteItem } from '../settings/recently_deleted_api';
+import { deleteItem, eraseRunRow } from '../settings/recently_deleted_api';
 import {
 	bulkDeleteOutcome,
+	RUN_IN_USE,
 	type BulkDeleteOutcome,
 	type DeleteChoice,
 	type DeleteOutcome,
@@ -810,6 +821,48 @@ export async function fetchRecapExtras(year: number): Promise<RecapCounts> {
 	};
 }
 
+/// `fetchRecapExtras` for one calendar month (1-based), between the runner's own
+/// midnights: the photos on the month's runs, and the records set in it, beaten
+/// since or not (`recordsSetBetween`). A year counts only the records that
+/// still stand. Mirrored by the phone's `fetchMonthRecapCounts`.
+export async function fetchMonthRecapExtras(year: number, month: number): Promise<RecapCounts> {
+	const userId = auth.user?.id;
+	if (!userId) return { photoCount: 0, personalRecordCount: 0 };
+	const from = new Date(year, month - 1, 1);
+	const before = new Date(year, month, 1);
+
+	const [photos, standing, log] = await Promise.all([
+		supabase
+			.from(TABLES.run_photos)
+			.select('id, runs!inner(started_at)', { count: 'exact', head: true })
+			.eq('owner_id', userId)
+			.gte('runs.started_at', from.toISOString())
+			.lt('runs.started_at', before.toISOString()),
+		supabase
+			.from(TABLES.personal_records)
+			.select('distance, best_time_s, achieved_at')
+			.eq('user_id', userId),
+		walkKeyset(RECORD_LOG_ORDER, (after, limit) => {
+			let q = supabase
+				.from(TABLES.personal_record_improvements)
+				.select('id, distance, best_time_s, achieved_at')
+				.eq('user_id', userId)
+				.lt('achieved_at', before.toISOString());
+			if (after) q = q.or(after);
+			for (const k of RECORD_LOG_ORDER) q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+			return q.limit(limit);
+		}),
+	]);
+
+	return {
+		photoCount: photos.error ? null : photos.count,
+		personalRecordCount:
+			standing.error || !log.complete ? null : recordsSetBetween(standing.data, log.rows, from, before),
+	};
+}
+
+const RECORD_LOG_ORDER: readonly KeysetKey[] = [{ column: 'id', ascending: true, nullsFirst: false }];
+
 /// The signed-in runner's park course efforts started in `[startIso, endIso)`,
 /// each joined to its course and park, for the recap's park card and list
 /// (`recapParkSummary`). A course whose park was pulled is left out (RLS
@@ -887,6 +940,7 @@ export async function fetchRunParkCourseTimes(runId: string): Promise<RunParkCou
 		state_reason: r.state_reason ?? null,
 		counts_on_boards: r.counts_on_boards ?? true,
 		appeal_status: parseParkCourseAppealStatus(r.appeal_status),
+		added_by_runner: r.added_by_runner ?? false,
 	}));
 }
 
@@ -925,6 +979,19 @@ export async function fetchRunParkCoursesScored(runId: string): Promise<boolean>
 	const { data, error } = await supabase.rpc('run_park_courses_scored', { p_run_id: runId }, { get: true });
 	if (error) throw dbError(error);
 	return data === true;
+}
+
+/// When the server's matcher last wrote each effort of one of the caller's own
+/// runs, by effort id: what run detail compares to learn that a queued
+/// re-score has run (decisions § 3369). Throws on a failed read. Mirrors the
+/// phone's `fetchRunEffortStamps`.
+export async function fetchRunEffortStamps(runId: string): Promise<Record<string, string | null>> {
+	const { data, error } = await supabase
+		.from(TABLES.global_segment_efforts)
+		.select('id, server_matched_at')
+		.eq('run_id', runId);
+	if (error) throw dbError(error);
+	return Object.fromEntries((data ?? []).map((r) => [r.id, r.server_matched_at]));
 }
 
 /// Publish (or re-publish) a recap as a public, OG-unfurlable snapshot and
@@ -1453,90 +1520,34 @@ export async function fetchPublicRunAttribution(
 	};
 }
 
-/// Deletes a run, to the trash when it takes runs (decisions § 3237). The
-/// trash keeps the run's files, so they are removed only with the permanent
-/// delete.
+/// Deletes a run, to the trash when it takes runs (decisions § 3237). Its files
+/// are the server's to erase, once the row has gone for good (decisions § 3408).
 export async function deleteRun(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
 	markListsStale('runs', 'history', 'routes');
 	return deleteItem('run', id, choice, () => eraseRun(id));
 }
 
+/// Refuses, as `move_to_trash` does, a run whose fundraiser has donations: the
+/// permanent delete would take their records with it (decisions § 3402). A
+/// failed read refuses too.
+async function refuseIfDonatedTo(runId: string): Promise<void> {
+	const fundraiser = await fetchFundraiserForRun(runId);
+	if (!fundraiser || !(await fetchFundraiserTotals(fundraiser.id))?.donor_count) return;
+	throw Object.assign(new Error('eraseRun: the fundraiser has donations'), { code: RUN_IN_USE });
+}
+
 async function eraseRun(id: string): Promise<void> {
-	// Best-effort sweep of attached Storage objects before the row delete:
-	//   - the gzipped track file in the `runs` bucket
-	//   - every photo blob in the `run-photos` bucket
-	// The DB cascade deletes the `run_photos` rows when the run is gone,
-	// but the bytes orphan in Storage and continue paying for storage
-	// indefinitely. (Visibility is closed by the Storage SELECT policy
-	// since the row-cascade kills the join target — but unreachable
-	// orphan bytes still occupy the bucket.) Audit/storage Medium fix.
-	const { data: run } = await supabase
-		.from(TABLES.runs)
-		.select('user_id, track_url, hr_series_url')
-		.eq('id', id)
-		.single();
-	// The GPS track, the indoor HR series, and the job_worker's map-matched
-	// track and smoothed-position sidecar (whose rows cascade away without
-	// their bytes; removing a path that is not there is a no-op) are removed
-	// alongside the row so the bucket doesn't accumulate orphans.
-	const orphanPaths = [
-		run?.track_url,
-		run?.hr_series_url,
-		run?.user_id ? smoothedSidecarPath(run.user_id, id) : null,
-		run?.user_id ? `${run.user_id}/${id}.matched.json.gz` : null,
-	].filter((p): p is string => !!p);
-	if (orphanPaths.length > 0) {
-		try {
-			await supabase.storage.from(BUCKETS.runs).remove(orphanPaths);
-		} catch (e) {
-			// Don't log the storage path — it embeds the user's auth
-			// UUID and would land in Sentry breadcrumbs. The Sentry
-			// hook redacts known signed-URL patterns but the row's
-			// storage path doesn't match those. The run id is
-			// sufficient to triangulate from server logs.
-			console.warn('eraseRun: storage removal failed (orphaned file)', { run_id: id, error: e });
-		}
-	}
-	const { data: photos } = await supabase
-		.from(TABLES.run_photos)
-		.select('storage_path, thumb_512_path')
-		.eq('run_id', id);
-	if (photos && photos.length > 0) {
-		// Sweep both the original upload AND the worker-generated 512-wide
-		// thumbnail. Until the audit/storage pass landed, `deleteRun` only
-		// removed `storage_path`; the row cascade-deleted (so the Storage
-		// SELECT policy hides the bytes via the run_photos join) but the
-		// thumbnail blob persisted in the bucket indefinitely, paying for
-		// storage cost and leaving a latent privacy footprint. Both paths
-		// are best-effort — the row delete is more important than the
-		// file cleanup.
-		const paths = photos
-			.flatMap((p: { storage_path: string | null; thumb_512_path: string | null }) => [
-				p.storage_path,
-				p.thumb_512_path,
-			])
-			.filter((p: string | null): p is string => !!p);
-		if (paths.length > 0) {
-			try {
-				await supabase.storage.from(BUCKETS.run_photos).remove(paths);
-			} catch (e) {
-				console.warn('eraseRun: photo storage removal failed (orphaned files)', { run_id: id, count: paths.length, error: e });
-			}
-		}
-	}
-	const { error } = await supabase.from(TABLES.runs).delete().eq('id', id);
-	if (error) throw dbError(error);
+	await refuseIfDonatedTo(id);
+	await eraseRunRow(id);
 }
 
 /// Delete a batch of runs, each as `deleteRun` does. One call per run, because
-/// `move_to_trash` takes one and a permanent delete needs each run's
-/// `track_url` to clean up Storage. A permanent delete is
-/// up to five sequential REST + Storage round-trips, so the ids are
-/// processed in bounded `DELETE_RUNS_CONCURRENCY`-sized waves rather than
-/// all at once — a full-page selection otherwise fires hundreds of
-/// simultaneous requests. The wave orchestration lives in the pure
-/// `deleteRunsBounded` so it is unit-testable without this Supabase-backed
-/// module. Individual failures don't stop the rest.
+/// `move_to_trash` and `delete_run_for_good` take one. Each is several REST
+/// round-trips, so the ids are processed in bounded
+/// `DELETE_RUNS_CONCURRENCY`-sized waves rather than all at once: a full-page
+/// selection otherwise fires hundreds of simultaneous requests. The wave
+/// orchestration lives in the pure `deleteRunsBounded` so it is unit-testable
+/// without this Supabase-backed module. Individual failures don't stop the rest.
 export async function deleteRuns(ids: string[], choice: DeleteChoice): Promise<BulkDeleteOutcome> {
 	return bulkDeleteOutcome(ids, await deleteRunsBounded(ids, (id) => deleteRun(id, choice)), choice);
 }
@@ -1988,7 +1999,8 @@ export function isFoodConsentRequiredError(err: unknown): boolean {
 export interface SavedRun {
 	id: string;
 	trackUploaded: boolean;
-	trackError?: string;
+	/// What was thrown or refused; a `TrackTooLargeError` can never land.
+	trackError?: unknown;
 	heartRateDropped: boolean;
 }
 
@@ -2084,7 +2096,7 @@ export async function saveRun(input: {
 	// Y scalar-only" and interactive callers can show a toast +
 	// retry button instead of silently shipping a GPS-less run.
 	let trackUploaded = false;
-	let trackError: string | undefined;
+	let trackError: unknown;
 	if (input.track && input.track.length >= 2) {
 		const err = await uploadRunTrack(userId, runId, input.track);
 		if (err === null) trackUploaded = true;
@@ -2140,50 +2152,97 @@ export async function saveRun(input: {
 	return { id: runId, trackUploaded, trackError, heartRateDropped };
 }
 
-/// Upload a run's track and link it on the row, with any columns computed from
-/// that track in the same write. Answers the failure's message, or null.
+/// Upload a run's track and link it on the row. Answers the failure, or null.
 async function uploadRunTrack(
 	userId: string,
 	runId: string,
 	track: Array<{ lat: number; lng: number }>,
-	columns: Pick<Updatable<'runs'>, EmbeddedBestColumn> = {},
-): Promise<string | null> {
+): Promise<unknown> {
 	try {
 		const path = `${userId}/${runId}.json.gz`;
 		const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
-		const { error: upErr } = await supabase.storage
-			.from(BUCKETS.runs)
-			.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
-				contentType: 'application/gzip',
-				upsert: true,
-			});
-		if (upErr) return upErr.message;
+		const upErr = await sendTrack(gzipped, () =>
+			supabase.storage
+				.from(BUCKETS.runs)
+				.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+					contentType: 'application/gzip',
+					upsert: true,
+				}),
+		);
+		if (upErr) return upErr;
 		const { error: linkErr } = await supabase
 			.from(TABLES.runs)
-			.update({ ...columns, track_url: path })
+			.update({ track_url: path })
 			.eq('id', runId);
-		return linkErr ? linkErr.message : null;
+		return linkErr;
 	} catch (e) {
-		return thrownMessage(e);
+		return e;
 	}
 }
 
 /// Give a run that was saved without its map the track an import found for it
-/// later. Heart rate is kept only with consent, as in `saveRun`. Throws when
-/// the track did not land, so the importer reports it and tries again next time.
+/// later. Heart rate is kept only with consent, as in `saveRun`. False when the
+/// run has a map by now or is gone. Throws when the track did not land, so the
+/// importer reports it and tries again next time.
 export async function attachRunTrack(
 	runId: string,
 	input: {
 		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
 	},
-): Promise<void> {
+): Promise<boolean> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
 	markListsStale('runs', 'history', 'routes');
-	const err = await uploadRunTrack(userId, runId, track, input.embedded_bests);
-	if (err !== null) throw new Error(err);
+	const name = `${runId}.json.gz`;
+	const path = `${userId}/${name}`;
+	const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
+	const bucket = supabase.storage.from(BUCKETS.runs);
+	return attachTrackWhereNone({
+		row: async () => {
+			const { data, error } = await supabase
+				.from(TABLES.runs)
+				.select('track_url')
+				.eq('id', runId)
+				.eq('user_id', userId)
+				.maybeSingle();
+			if (error) throw dbError(error);
+			if (!data) return 'gone';
+			return data.track_url === null ? 'no_map' : 'mapped';
+		},
+		upload: async (replace) => {
+			const error = await sendTrack(gzipped, () =>
+				bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+					contentType: 'application/gzip',
+					upsert: replace,
+				}),
+			);
+			if (!error) return 'stored';
+			if (!replace && (error as { statusCode?: unknown }).statusCode === '409') return 'taken';
+			throw new Error(error.message);
+		},
+		storedAt: async () => {
+			const { data, error } = await bucket.list(userId, { search: name, limit: 1 });
+			if (error) throw new Error(error.message);
+			const file = data.find((f) => f.name === name);
+			return file ? new Date(file.updated_at ?? NaN) : null;
+		},
+		link: async () => {
+			const { data, error } = await supabase
+				.from(TABLES.runs)
+				.update({ ...input.embedded_bests, track_url: path })
+				.eq('id', runId)
+				.eq('user_id', userId)
+				.is('track_url', null)
+				.select('id');
+			if (error) throw dbError(error);
+			return data.length > 0;
+		},
+		remove: async () => {
+			await bucket.remove([path]);
+		},
+	});
 }
 
 /// Record which of an imported run's photos are still to be uploaded, or clear
@@ -3043,11 +3102,12 @@ export async function fetchIntegrations(): Promise<Integration[]> {
 	// trail + so the UI can show "Reconnect Strava", but the
 	// connected-integration list shown on /settings/integrations
 	// should treat them as gone. /audit/strava High #1 + H2.
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from(TABLES.integrations)
 		.select('*')
 		.eq('user_id', userId)
 		.is('disconnected_at', null);
+	if (error) throw dbError(error);
 
 	// `provider` is a CHECK-constrained union (`integrations_provider_check`)
 	// that the generated row types as a bare `string`; a row whose provider the
@@ -3060,7 +3120,70 @@ export async function fetchIntegrations(): Promise<Integration[]> {
 	});
 }
 
-export async function disconnectIntegration(provider: string): Promise<void> {
+/// Whether a Disconnect of this runner's Strava went unconfirmed at Strava and
+/// they have not been told yet (decisions § 3380). A failed read is false: the
+/// row keeps it for the next visit.
+export async function fetchStravaRevokeUnconfirmed(): Promise<boolean> {
+	const userId = auth.user?.id;
+	if (!userId) return false;
+	const { data, error } = await supabase
+		.from(TABLES.integrations)
+		.select('id')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.not('disconnected_at', 'is', null)
+		.not('revoke_unconfirmed_at', 'is', null)
+		.maybeSingle();
+	if (error) console.warn('integrations: unconfirmed Strava revoke not read', error.code);
+	return !error && data !== null;
+}
+
+/// The runner has seen the notice. One that failed to clear is shown again on
+/// the next visit.
+export async function clearStravaRevokeUnconfirmed(): Promise<void> {
+	const userId = auth.user?.id;
+	if (!userId) return;
+	const { error } = await supabase
+		.from(TABLES.integrations)
+		.update({ revoke_unconfirmed_at: null })
+		.eq('user_id', userId)
+		.eq('provider', 'strava');
+	if (error) console.warn('integrations: unconfirmed Strava revoke not cleared', error.code);
+}
+
+/// When this runner's Strava link ended without them ending it, if they have
+/// not closed the notice (decisions § 3397). A failed read is null: the row
+/// keeps it for the next visit.
+export async function fetchStravaEnd(): Promise<StravaEnd | null> {
+	const userId = auth.user?.id;
+	if (!userId) return null;
+	const { data, error } = await supabase
+		.from(TABLES.integrations)
+		.select('disconnected_at, disconnected_reason, end_dismissed_for')
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.maybeSingle();
+	if (error) console.warn('integrations: ended Strava link not read', error.code);
+	return stravaEndToTell(data);
+}
+
+/// The runner has closed the notice of the end [at]. A later end is not
+/// touched, and one that failed to save is shown again on the next visit.
+export async function dismissStravaEnd(at: string): Promise<void> {
+	const userId = auth.user?.id;
+	if (!userId) return;
+	const { error } = await supabase
+		.from(TABLES.integrations)
+		.update({ end_dismissed_for: at })
+		.eq('user_id', userId)
+		.eq('provider', 'strava')
+		.eq('disconnected_at', at);
+	if (error) console.warn('integrations: ended Strava notice not closed', error.code);
+}
+
+/// Resolves `grant_may_remain` when the link is gone here but Strava did not
+/// confirm it ended ours; the caller has to say so.
+export async function disconnectIntegration(provider: string): Promise<DisconnectOutcome> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
 
@@ -3070,14 +3193,14 @@ export async function disconnectIntegration(provider: string): Promise<void> {
 	// a bare DELETE on the integrations row which left vault material
 	// orphaned + the Strava-side connection live indefinitely.
 	if (provider === 'strava') {
-		const { error: fnError } = await supabase.functions.invoke('strava-import', {
+		const { data, error: fnError } = await supabase.functions.invoke('strava-import', {
 			body: { action: 'disconnect' },
 		});
 		// The caller renders this into "Couldn't disconnect: {error}", a slot
 		// written for a reason: a refusal the card words becomes its sentence,
 		// and no code reaches it (decisions § 904, § 2316).
-		if (fnError) throw await stravaRefusal(fnError);
-		return;
+		if (fnError) throw await stravaDisconnectRefusal(fnError);
+		return stravaDisconnectOutcome(data);
 	}
 
 	const { error } = await supabase
@@ -3086,6 +3209,7 @@ export async function disconnectIntegration(provider: string): Promise<void> {
 		.eq('user_id', userId)
 		.eq('provider', provider);
 	if (error) throw dbError(error);
+	return 'done';
 }
 
 // --- Clubs ---
@@ -4663,7 +4787,8 @@ export async function fetchClubMembers(
 	for (const k of CLUB_MEMBER_ORDER) {
 		q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
 	}
-	const { data: members } = await q.limit(limit);
+	const { data: members, error } = await q.limit(limit);
+	if (error) throw dbError(error);
 	if (!members) return { rows: [], next: null };
 	const userIds = (members as ClubMember[]).map((m) => m.user_id);
 	const byId = await fetchProfilesByIds(userIds);
@@ -4785,10 +4910,9 @@ export async function fetchUpcomingEvents(clubId: string): Promise<EventWithMeta
 	// two recurring clauses are spelled separately rather than as one nested
 	// `or(...)` because a single `and(...)` inside an `or=` is the only nesting
 	// depth this file already exercises, and a filter PostgREST cannot parse
-	// 400s into the discarded `error` and empties the tab exactly as the bug
-	// being fixed did.
+	// 400s and takes the whole tab down.
 	const nowIso = new Date().toISOString();
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('events')
 		.select(EVENT_READ_COLS)
 		.eq('club_id', clubId)
@@ -4799,6 +4923,7 @@ export async function fetchUpcomingEvents(clubId: string): Promise<EventWithMeta
 		)
 		.order('starts_at', { ascending: true })
 		.limit(200);
+	if (error) throw dbError(error);
 	const events = (data as Event[]) ?? [];
 	const now = new Date();
 	const enriched = await enrichEvents(events);
@@ -4812,13 +4937,14 @@ export async function fetchUpcomingEvents(clubId: string): Promise<EventWithMeta
 
 export async function fetchPastEvents(clubId: string, limit = 12): Promise<EventWithMeta[]> {
 	const nowIso = new Date().toISOString();
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('events')
 		.select(EVENT_READ_COLS)
 		.eq('club_id', clubId)
 		.lt('starts_at', nowIso)
 		.order('starts_at', { ascending: false })
 		.limit(limit);
+	if (error) throw dbError(error);
 	return enrichEvents((data as Event[]) ?? []);
 }
 
@@ -4862,7 +4988,8 @@ export async function fetchHostRunEventId(clubId: string): Promise<string | null
 }
 
 export async function fetchEventById(id: string): Promise<EventWithMeta | null> {
-	const { data } = await supabase.from('events').select(EVENT_READ_COLS).eq('id', id).maybeSingle();
+	const { data, error } = await supabase.from('events').select(EVENT_READ_COLS).eq('id', id).maybeSingle();
+	if (error) throw dbError(error);
 	if (!data) return null;
 	const [enriched] = await enrichEvents([data as Event]);
 	return enriched ?? null;
@@ -4929,7 +5056,7 @@ async function enrichEvents(events: (Event & { park_course?: unknown })[]): Prom
 					.in('event_id', part)
 					.eq('user_id', userId)
 			)
-		: Promise.resolve({ data: [] as { event_id: string; status: string; instance_start: string }[] });
+		: Promise.resolve({ data: [] as { event_id: string; status: string; instance_start: string }[], error: null });
 
 	const [countRes, rsvpRes] = await Promise.all([countsPromise, rsvpPromise]);
 
@@ -4956,6 +5083,7 @@ async function enrichEvents(events: (Event & { park_course?: unknown })[]): Prom
 		park_course: parseEventParkCourse(e.park_course),
 		attendee_count: counts.get(e.id) ?? 0,
 		viewer_rsvp: rsvps.get(e.id) ?? null,
+		viewer_rsvp_known: rsvpRes.error == null,
 		next_instance_start: liveMap.get(e.id) ?? null,
 		cancellations_known: exceptionsError == null
 	}));
@@ -5324,7 +5452,8 @@ export async function fetchPayoutAccount(): Promise<PayoutAccountStatus | null> 
 		.select('charges_enabled, payouts_enabled, details_submitted, country, default_currency')
 		.eq('user_id', userId)
 		.maybeSingle();
-	if (error || !data) return null;
+	if (error) throw dbError(error);
+	if (!data) return null;
 	return {
 		charges_enabled: Boolean(data.charges_enabled),
 		payouts_enabled: Boolean(data.payouts_enabled),
@@ -5383,7 +5512,8 @@ export async function fetchEventPricing(
 		.from('event_pricing')
 		.select('*')
 		.eq('event_id', eventId);
-	if (error || !data || data.length === 0) return null;
+	if (error) throw dbError(error);
+	if (!data || data.length === 0) return null;
 	return selectEffectivePricing(data as EventPricing[], instanceStart);
 }
 
@@ -5452,7 +5582,7 @@ export async function startEventCheckout(
 	return { url };
 }
 
-/// The signed-in buyer's most recent order for an event instance, used
+/// The signed-in buyer's order for an event instance (`buyersOrder`), used
 /// by the post-checkout success poll (?paid=1). Buyer-reads-own RLS scopes
 /// this to the caller's own orders.
 export async function fetchMyOrder(
@@ -5468,9 +5598,24 @@ export async function fetchMyOrder(
 		.eq('instance_start', instanceStart)
 		.eq('buyer_user_id', userId)
 		.order('created_at', { ascending: false })
-		.limit(1);
-	if (error || !data || data.length === 0) return null;
-	return data[0] as EventOrder;
+		.limit(20);
+	if (error) throw dbError(error);
+	if (!data) return null;
+	return buyersOrder(data as EventOrder[]);
+}
+
+/// Why the viewer's payment for this occurrence came back, and how much. Null
+/// when none did; a failed read throws.
+export async function fetchMyReturnedPayment(
+	eventId: string,
+	instanceStart: string
+): Promise<{ reason: string; amount_cents: number; currency: string } | null> {
+	const { data, error } = await supabase.rpc('my_returned_payment', {
+		p_event_id: eventId,
+		p_instance_start: instanceStart
+	}, { get: true });
+	if (error) throw dbError(error);
+	return data?.[0] ?? null;
 }
 
 /// The viewer's own attendee row for one occurrence, as far as the paid
@@ -5622,24 +5767,27 @@ export async function cancelEventSeries(
 	return { cancelledOccurrences: typeof n === 'number' && n >= 0 ? n : 0, refunds };
 }
 
-/// What is still owed on each cancelled occurrence of an event, for its
-/// organisers: one entry per occurrence with anything unsettled, in date
-/// order, past occurrences included (a class called off last week can still
-/// owe someone their money). Reads only the orders that are not settled; the
-/// organiser RLS policy on event_orders is what lets a non-host organiser see
-/// them.
-export async function fetchCancelledOccurrenceRefunds(
+const ORDER_ID: KeysetKey = { column: 'id', ascending: true, nullsFirst: false };
+
+/// The refunds of each occurrence of an event, for its organisers, past
+/// occurrences included. The organiser RLS policy on event_orders is what lets a
+/// non-host organiser see them.
+export async function fetchOccurrenceRefunds(
 	eventId: string,
 	cancelledInstanceStarts: readonly string[]
-): Promise<Array<{ instanceStart: string; state: OccurrenceRefundState }>> {
-	if (cancelledInstanceStarts.length === 0) return [];
-	const { data, error } = await supabase
-		.from('event_orders')
-		.select('instance_start, status, refund_initiated_at')
-		.eq('event_id', eventId)
-		.in('status', ['pending', 'paid', 'partially_refunded', 'refund_failed']);
-	if (error) throw dbError(error);
-	return cancelledOccurrenceRefunds(data ?? [], cancelledInstanceStarts);
+): Promise<OccurrenceRefunds[]> {
+	// An owed refund past the server's row cap would never be shown.
+	const walk = await walkKeyset([ORDER_ID], (after, limit) => {
+		let q = supabase
+			.from('event_orders')
+			.select('id, instance_start, status, refund_owed_at, refund_initiated_at')
+			.eq('event_id', eventId)
+			.in('status', ['pending', 'paid', 'partially_refunded', 'refund_failed', 'refunded']);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	if (!walk.complete) throw dbError(walk.error ?? new Error('occurrence refunds walk ended short'));
+	return occurrenceRefunds(walk.rows as EventOrder[], cancelledInstanceStarts);
 }
 
 export async function reinstateEventInstance(
@@ -5687,6 +5835,7 @@ export async function rsvpEvent(
 		.single();
 	// Plain, before dbError puts the code on the message: sendRsvp compares it.
 	if (error?.message === CALLED_OFF_REFUSAL) throw new Error(CALLED_OFF_REFUSAL);
+	if (error?.message === DATE_GONE_REFUSAL) throw new Error(DATE_GONE_REFUSAL);
 	if (error) throw dbError(error);
 	return (data?.status as RsvpStatus | undefined) ?? status;
 }
@@ -5757,7 +5906,8 @@ export async function fetchEventAttendees(
 	for (const k of EVENT_ATTENDEE_ORDER) {
 		q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
 	}
-	const { data: attendees } = await q.limit(limit);
+	const { data: attendees, error } = await q.limit(limit);
+	if (error) throw dbError(error);
 	if (!attendees) return { rows: [], next: null };
 	const userIds = (attendees as EventAttendee[]).map((a) => a.user_id);
 	const byId = await fetchProfilesByIds(userIds);
@@ -5897,7 +6047,7 @@ export async function fetchEventResults(
 	// `event_results_redacted` nulls `run_id` for non-owner rows so
 	// the public leaderboard can't bridge to a participant's private
 	// run via the linked run_id. (Migration 20260805_001.)
-	const { data: results } = await supabase
+	const { data: results, error } = await supabase
 		.from('event_results_redacted')
 		.select(
 			'id, user_id, bib, finisher_name, run_id, duration_s, distance_m, rank, finisher_status, age_grade_pct, note, created_at, organiser_approved, course_id, gun_time_s, chip_time_s, finish_method'
@@ -5906,6 +6056,7 @@ export async function fetchEventResults(
 		.eq('instance_start', instanceStart)
 		.order('rank', { ascending: true, nullsFirst: false })
 		.order('created_at', { ascending: true });
+	if (error) throw dbError(error);
 	if (!results) return [];
 	const rows = results as EventResultRow[];
 	if (rows.length === 0) return [];
@@ -6232,12 +6383,13 @@ export async function fetchMyEventResultClaims(
 ): Promise<Map<string, EventResultClaim['status']>> {
 	const userId = auth.user?.id;
 	if (!userId) return new Map();
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('event_result_claims')
 		.select('result_id, status, event_results!inner(event_id, instance_start)')
 		.eq('claimant_id', userId)
 		.eq('event_results.event_id', eventId)
 		.eq('event_results.instance_start', instanceStart);
+	if (error) throw dbError(error);
 	const map = new Map<string, EventResultClaim['status']>();
 	for (const r of (data ?? []) as Array<{ result_id: string; status: EventResultClaim['status'] }>)
 		map.set(r.result_id, r.status);
@@ -6250,7 +6402,7 @@ export async function fetchPendingEventResultClaims(
 	eventId: string,
 	instanceStart: string
 ): Promise<EventResultClaimWithUser[]> {
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('event_result_claims')
 		.select(
 			'id, result_id, claimant_id, status, created_at, event_results!inner(event_id, instance_start, bib, finisher_name)'
@@ -6259,6 +6411,7 @@ export async function fetchPendingEventResultClaims(
 		.eq('event_results.event_id', eventId)
 		.eq('event_results.instance_start', instanceStart)
 		.order('created_at', { ascending: true });
+	if (error) throw dbError(error);
 	const rows = data ?? [];
 	if (rows.length === 0) return [];
 	const claimantIds = [...new Set(rows.map((r) => r.claimant_id))];
@@ -6881,24 +7034,26 @@ export async function fetchClubPosts(
 	limit = 20
 ): Promise<ClubPostWithAuthor[]> {
 	// Top-level posts only; replies are loaded lazily per-post.
-	const { data: posts } = await supabase
+	const { data: posts, error } = await supabase
 		.from(TABLES.club_posts)
 		.select('*')
 		.eq('club_id', clubId)
 		.is('parent_post_id', null)
 		.order('created_at', { ascending: false })
 		.limit(limit);
+	if (error) throw dbError(error);
 	if (!posts) return [];
 	return enrichPosts(posts as ClubPost[]);
 }
 
 export async function fetchPostReplies(parentId: string, limit = 200): Promise<ClubPostWithAuthor[]> {
-	const { data: posts } = await supabase
+	const { data: posts, error } = await supabase
 		.from(TABLES.club_posts)
 		.select('*')
 		.eq('parent_post_id', parentId)
 		.order('created_at', { ascending: true })
 		.limit(limit);
+	if (error) throw dbError(error);
 	if (!posts) return [];
 	return enrichPosts(posts as ClubPost[]);
 }
@@ -8680,7 +8835,8 @@ export async function searchPeople(q: string, limit = 20): Promise<PeopleSuggest
 		p_query: term,
 		p_limit: candidateLimit,
 	}, { get: true });
-	if (error || !profiles) return [];
+	if (error) throw dbError(error);
+	if (!profiles) return [];
 	const ids = (profiles as Array<{ id: string }>)
 		.map((p) => p.id)
 		.filter((id) => id !== viewerId);
@@ -9188,8 +9344,8 @@ export async function fetchFollowingFeed(
 		// Surface the error: a swallowed `{ data: null }` (5xx, RLS, gateway
 		// in-clause overflow) is indistinguishable from a genuinely empty
 		// feed, so the caller's try/catch could never show the load-failed
-		// toast — a silent blank feed. Throw so SocialFeed / the profile feed
-		// render the error state instead.
+		// toast — a silent blank feed. Throw so SocialFeed renders the
+		// error state instead.
 		const { data, error } = await q;
 		if (error) throw dbError(error);
 		return (data ?? []) as Run[];
@@ -10041,6 +10197,18 @@ export async function fetchRunsForEventPhoto(
 		}));
 }
 
+/// Remove a photo's file after its row was not saved. A save whose answer was
+/// lost did land, so the row is looked for first, and without an answer the
+/// file stays (decisions § 3403).
+async function takeBackPhoto(
+	table: 'run_photos' | 'route_photos' | 'club_photos',
+	id: string,
+	path: string,
+): Promise<void> {
+	const { data, error } = await supabase.from(TABLES[table]).select('id').eq('id', id).maybeSingle();
+	if (!error && !data) await supabase.storage.from(BUCKETS[table]).remove([path]);
+}
+
 export async function addRunPhoto(input: {
 	/// Null only for an event steward's photo of an occurrence (no run), which
 	/// then requires `event_id` + `event_instance_start` (migration
@@ -10111,11 +10279,7 @@ export async function addRunPhoto(input: {
 		.select('*')
 		.single();
 	if (error || !data) {
-		// Best-effort cleanup of the uploaded blob if metadata insert fails,
-		// except when the row is already there and the blob is its picture.
-		if (!isDuplicateKeyError(error)) {
-			await supabase.storage.from(BUCKETS.run_photos).remove([storagePath]);
-		}
+		await takeBackPhoto('run_photos', photoId, storagePath);
 		throw error ? dbError(error) : new Error('Insert failed');
 	}
 	const { data: signed } = await supabase.storage
@@ -10373,7 +10537,7 @@ export async function addRoutePhoto(input: {
 		.select('*')
 		.single();
 	if (error || !data) {
-		await supabase.storage.from(BUCKETS.route_photos).remove([storagePath]);
+		await takeBackPhoto('route_photos', photoId, storagePath);
 		throw error ? dbError(error) : new Error('Insert failed');
 	}
 	const { data: signed } = await supabase.storage
@@ -10538,7 +10702,7 @@ export async function addClubPhoto(input: {
 		.select('*')
 		.single();
 	if (error || !data) {
-		await supabase.storage.from(BUCKETS.club_photos).remove([storagePath]);
+		await takeBackPhoto('club_photos', photoId, storagePath);
 		throw error ? dbError(error) : new Error('Insert failed');
 	}
 	const { data: signed } = await supabase.storage
@@ -14278,7 +14442,8 @@ export async function fetchAthleteRuns(
 		.eq('user_id', athleteId)
 		.order('started_at', { ascending: false })
 		.limit(limit);
-	if (error || !data) return [];
+	if (error) throw dbError(error);
+	if (!data) return [];
 	return (data as Array<Record<string, unknown>>).map((r) => ({
 		id: r.id as string,
 		started_at: r.started_at as string,
@@ -15026,6 +15191,8 @@ export async function createGymWorkout(input: {
 	is_public?: boolean;
 	sets?: GymSetInput[];
 	metadata?: JsonObject | null;
+	/** its version, for a caller that may have to tell which of its saves landed. */
+	last_modified_at?: string;
 }): Promise<GymWorkout> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not signed in');
@@ -15045,7 +15212,7 @@ export async function createGymWorkout(input: {
 			// Sending an explicit null bypasses the default and trips a 23502,
 			// so coalesce to an empty bag when the caller omits it.
 			metadata: input.metadata ?? {},
-			last_modified_at: nowIso,
+			last_modified_at: input.last_modified_at ?? nowIso,
 		})
 		.select('*')
 		.single();
@@ -15059,8 +15226,20 @@ export async function createGymWorkout(input: {
 			.eq('user_id', userId)
 			.maybeSingle();
 		if (readErr) throw dbError(readErr);
-		if (existing) return existing as GymWorkout;
-		throw dbError(error);
+		if (!existing) throw dbError(error);
+		// None there while there are some to save: the first save was cut short
+		// before them.
+		if (input.sets?.length) {
+			const { count, error: countErr } = await supabase
+				.from(TABLES.gym_sets)
+				.select('id', { count: 'exact', head: true })
+				.eq('workout_id', input.id);
+			if (countErr) throw dbError(countErr);
+			if (!count && !hasSessionDraft((existing as GymWorkout).metadata)) {
+				await replaceGymSets(input.id, input.sets);
+			}
+		}
+		return existing as GymWorkout;
 	}
 	if (error || !data) throw error ? dbError(error) : new Error('createGymWorkout failed');
 	const workout = data as GymWorkout;
@@ -15093,20 +15272,65 @@ export async function fetchLastSessionCheckin(planId: string): Promise<SessionCh
 	return lastSessionCheckin(data ?? [], planId);
 }
 
-export async function updateGymWorkout(
-	id: string,
-	patch: Partial<
-		Pick<GymWorkout, 'title' | 'started_at' | 'duration_s' | 'notes' | 'is_public' | 'metadata'>
-	>,
-	sets?: GymSetInput[],
-): Promise<void> {
-	markListsStale('history');
-	const { error } = await supabase
-		.from(TABLES.gym_workouts)
-		.update({ ...patch, last_modified_at: new Date().toISOString() })
-		.eq('id', id);
-	if (error) throw dbError(error);
-	if (sets !== undefined) await replaceGymSets(id, sets);
+/// How `saveGymEdit` reaches the account (decisions § 3420).
+export const gymEditServer: GymEditServer = {
+	async save(id, seen, patch, sets) {
+		markListsStale('history');
+		const { data, error } = await supabase.rpc('save_gym_workout_edit', {
+			p_id: id,
+			p_expected_last_modified_at: seen?.row.last_modified_at ?? null,
+			p_expected_sets: seen && sets ? (seen.sets as unknown as Json) : null,
+			p_patch: patch,
+			p_sets: sets as unknown as Json,
+		});
+		if (error) throw dbError(error);
+		const answer = data as unknown as {
+			status: 'saved' | 'changed' | 'gone';
+			workout: StoredGymWorkout['row'];
+			sets: GymSet[];
+		};
+		if (answer.status === 'gone') return { status: 'gone' };
+		return { status: answer.status, copy: { row: answer.workout, sets: answer.sets } };
+	},
+	async bringBack(id, was) {
+		markListsStale('history');
+		const { data, error } = await supabase.rpc('restore_deleted_item', {
+			p_kind: 'gym_workout',
+			p_id: id,
+		});
+		if (error && error.code !== '0A000') throw dbError(error);
+		if (data === 'restored' || data === 'already_restored') return;
+		const { error: madeError } = await supabase.rpc('restore_gym_workout_row', {
+			p_row: { ...was, id } as unknown as Json,
+		});
+		if (madeError) throw dbError(madeError);
+	},
+};
+
+/// Discards a session from its card, unless another device has finished it.
+export async function discardGymDraft(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	const held = await gymEditServer.save(id, null, {}, null);
+	if (held.status !== 'gone' && !hasSessionDraft(held.copy.row.metadata)) {
+		throw new GymDraftFinishedError();
+	}
+	return deleteGymWorkout(id, choice);
+}
+
+export class GymDraftFinishedError extends Error {}
+
+/// Ends a session from its card: the draft marker goes and its sets stay,
+/// those another device added included.
+export async function closeGymDraft(draft: GymWorkout): Promise<void> {
+	const { saveGymEdit } = await import('#lib/gym/gym_workout_save.ts');
+	const closed = await saveGymEdit(gymEditServer, draft.id, {
+		from: { row: draft, sets: [] },
+		local: { row: { ...draft, metadata: stripSessionDraft(draft.metadata) }, sets: [] },
+		seen: null,
+		trail: { out: null, created: [] },
+		startedAt: draft.started_at,
+		bringBack: () => false,
+	});
+	if (!closed) throw new Error('closeGymDraft');
 }
 
 /// Flip a gym workout's visibility. Mirrors `setRoutePublic` — bidirectional
@@ -15129,10 +15353,14 @@ export async function deleteGymWorkout(
 	choice: DeleteChoice = 'unasked',
 ): Promise<DeleteOutcome> {
 	markListsStale('history');
-	return deleteItem('gym_workout', id, choice, async () => {
-		const { error } = await supabase.from(TABLES.gym_workouts).delete().eq('id', id);
-		if (error) throw dbError(error);
-	});
+	return deleteItem('gym_workout', id, choice, () => removeLiveGymWorkout(id));
+}
+
+/// Takes the row out of the history and leaves any copy in Recently deleted.
+export async function removeLiveGymWorkout(id: string): Promise<void> {
+	markListsStale('history');
+	const { error } = await supabase.from(TABLES.gym_workouts).delete().eq('id', id);
+	if (error) throw dbError(error);
 }
 
 // --- Gym routines (gym_programming.md slice P1) ---
@@ -15919,8 +16147,8 @@ function fetchEstimatedFoodKeys(userId: string): Promise<Set<string>> {
 
 /// Log every item of a template as a food_log entry at `startedAt` (default
 /// now), one round-trip. Returns the count logged. This is the one-tap
-/// "Log meal template" path; the slot/item shaping (item → template-default →
-/// `slotOverride`, position order) is the pure `entriesFromTemplate` parity
+/// "Log meal template" path; the slot/item shaping (`slotOverride` → item →
+/// template-default, position order) is the pure `entriesFromTemplate` parity
 /// helper so the resolution can't drift from the mobile twin.
 export async function logMealTemplate(
 	detail: MealTemplateDetail,
@@ -17438,7 +17666,8 @@ export async function fetchOrganiserDisputeHistory(
 // app_admins, a host included (decisions § 1817).
 
 export interface PlatformFeeHostRow {
-	host_user_id: string;
+	/// Null once the host's account is erased (decisions § 3422).
+	host_user_id: string | null;
 	host_display_name: string | null;
 	club_id: string | null;
 	club_name: string | null;
@@ -18134,6 +18363,25 @@ export async function markCheckpointDnf(params: {
 				{ onConflict: 'event_id,instance_start,bib' }
 			);
 	if (error) throw dbError(error);
+}
+
+/** Who an organiser marked DNF on this occurrence, as `crossingKey` keys. A bib
+ *  row its runner has claimed carries both identities, so both are returned:
+ *  their crossings may still be on the bib. */
+export async function fetchMarkedDnfs(eventId: string, instanceStart: string): Promise<Set<string>> {
+	const { data, error } = await supabase
+		.from('event_results_redacted')
+		.select('user_id, bib')
+		.eq('event_id', eventId)
+		.eq('instance_start', instanceStart)
+		.eq('finisher_status', 'dnf');
+	if (error) throw dbError(error);
+	const keys = new Set<string>();
+	for (const r of data ?? []) {
+		if (r.user_id) keys.add(crossingKey({ userId: r.user_id, bib: r.bib }));
+		if (r.bib) keys.add(crossingKey({ userId: null, bib: r.bib }));
+	}
+	return keys;
 }
 
 // --- Achievements / badges ---

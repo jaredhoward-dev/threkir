@@ -5,9 +5,9 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/local_gym_store.dart';
+import 'gym_account_fake.dart';
 
 /// Fake [ApiClient] that records gym CRUD calls and lets a test inject
 /// per-method failure modes. Tracks the order of operations so we can
@@ -56,33 +56,20 @@ class _GatedGymApi extends _FakeGymApi {
   }
 
   @override
-  Future<void> updateGymWorkout(
+  Future<GymEditAnswer> saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
     await _hold();
-    return super.updateGymWorkout(
-      id,
-      title: title,
-      durationS: durationS,
-      notes: notes,
-      isPublic: isPublic,
-      lastModifiedAt: lastModifiedAt,
-      metadata: metadata,
-      sets: sets,
-    );
+    return super.saveGymWorkoutEdit(id, seen: seen, patch: patch, sets: sets);
   }
 }
 
 class _FakeGymApi extends ApiClient {
   final List<String> calls = [];
-  final Map<String, List<GymSetInput>> sentSets = {};
+  final Map<String, List<Map<String, dynamic>>> sentSets = {};
   Set<String> failedCreates = const {};
   Set<String> failedUpdates = const {};
   Set<String> failedDeletes = const {};
@@ -101,7 +88,7 @@ class _FakeGymApi extends ApiClient {
     List<GymSetInput> sets = const [],
   }) async {
     calls.add('create:$id');
-    sentSets['create:$id'] = sets;
+    sentSets['create:$id'] = LocalGymStore.gymSetMaps(sets);
     if (failedCreates.contains(id)) throw StateError('create failed');
     return GymWorkoutRow(
       id: id ?? 'server-generated',
@@ -124,19 +111,22 @@ class _FakeGymApi extends ApiClient {
   }
 
   @override
-  Future<void> updateGymWorkout(
+  Future<GymEditAnswer> saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
     calls.add('update:$id');
     if (sets != null) sentSets['update:$id'] = sets;
     if (failedUpdates.contains(id)) throw StateError('update failed');
+    return answerGymEdit(
+      {'last_modified_at': seen!.version, ...seen.row},
+      seen.sets,
+      seen: seen,
+      patch: patch,
+      newSets: sets,
+    );
   }
 
   @override
@@ -150,20 +140,11 @@ class _FakeGymApi extends ApiClient {
 }
 
 /// A server on which every workout in [finished] was finished on another
-/// device: a draft sent for it is refused the way `gym_workouts_keep_finished`
-/// refuses it.
+/// device: a create leaves it alone.
 class _FinishedElsewhereApi extends _FakeGymApi {
   _FinishedElsewhereApi(this.finished);
 
   final Map<String, Map<String, dynamic>> finished;
-
-  void _refuseDraft(String? id, Map<String, dynamic>? metadata) {
-    if (finished.containsKey(id) &&
-        (metadata?.containsKey('gym_session_draft') ?? false)) {
-      throw const PostgrestException(
-          message: 'gym workout is already logged', code: 'GYFD1');
-    }
-  }
 
   @override
   Future<GymWorkoutRow> createGymWorkout({
@@ -177,36 +158,31 @@ class _FinishedElsewhereApi extends _FakeGymApi {
     DateTime? lastModifiedAt,
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
-  }) {
-    _refuseDraft(id, metadata);
-    return super.createGymWorkout(
-      id: id,
-      title: title,
-      startedAt: startedAt,
-      durationS: durationS,
-      notes: notes,
-      isPublic: isPublic,
-      externalId: externalId,
-      lastModifiedAt: lastModifiedAt,
-      metadata: metadata,
-      sets: sets,
-    );
+  }) async {
+    calls.add('create:$id');
+    return (await fetchGymWorkoutWithSets(id!))!.workout;
   }
 
   @override
-  Future<void> updateGymWorkout(
+  Future<GymEditAnswer> saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
-    calls.add('update:$id');
-    _refuseDraft(id, metadata);
-    if (sets != null) sentSets['update:$id'] = sets;
+    final held = (await fetchGymWorkoutWithSets(id))!;
+    final answer = answerGymEdit(
+      held.workout.toJson(),
+      const [],
+      seen: seen,
+      patch: patch,
+      newSets: sets,
+    );
+    if (answer.status == GymWorkoutSaveStatus.saved) {
+      calls.add('update:$id');
+      if (sets != null) sentSets['update:$id'] = sets;
+    }
+    return answer;
   }
 
   @override
@@ -235,6 +211,34 @@ class _FinishedElsewhereApi extends _FakeGymApi {
     );
   }
 }
+
+/// Records the bound the older sets were asked up to.
+class _OlderSetsApi extends ApiClient {
+  DateTime? upTo;
+
+  @override
+  String? get userId => 'test-user';
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchGymSetsUpTo(DateTime at) async {
+    upTo = at;
+    return const [];
+  }
+}
+
+/// [count] workouts a day apart, `w0` the newest, on [newest].
+List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})> _page(
+  int count, {
+  DateTime? newest,
+}) =>
+    [
+      for (var i = 0; i < count; i++)
+        _serverWorkout(
+          'w$i',
+          startedAt: (newest ?? DateTime.utc(2026, 6, 1))
+              .subtract(Duration(days: i)),
+        ),
+    ];
 
 GymSetInput _set(String name,
         {int? reps, double? kg, double? rpe, int? durationS}) =>
@@ -332,6 +336,65 @@ void main() {
     expect(after.syncState, w.syncState);
     expect(after.lastModifiedAt, w.lastModifiedAt);
     expect(store.workouts, hasLength(2));
+  });
+
+  test('stripping check-ins reaches the copies kept of an unanswered save',
+      () async {
+    const row = {
+      'id': 'w-1',
+      'started_at': '2026-06-01T00:00:00.000Z',
+      'metadata': {
+        'session_plan_id': 'p1',
+        'session_checkin': {'label': 'Back?', 'score': 6},
+      },
+    };
+    const copy = GymWorkoutCopy(row: row, sets: [], version: 'v');
+    await store.persist(StoredGymWorkout(
+      row: row,
+      sets: const [],
+      syncState: GymSyncState.pendingUpdate,
+      base: copy,
+      sent: const [copy, copy],
+      creates: const [copy],
+    ));
+    await store.stripSessionCheckins();
+    final reopened = LocalGymStore();
+    await reopened.init(overrideDirectory: dir);
+    final after = reopened.byId('w-1')!;
+    expect(after.sent, hasLength(2));
+    expect(after.creates, hasLength(1));
+    expect(jsonEncode(after.toJson()), isNot(contains('session_checkin')));
+  });
+
+  test('stripping check-ins stops at a wipe instead of writing the next row back',
+      () async {
+    final checkedIn = [
+      for (final id in ['a', 'b'])
+        (
+          workout: {
+            ..._serverWorkout(id).workout,
+            'metadata': {
+              'session_checkin': {'label': 'Back?', 'score': 6},
+            },
+          },
+          sets: const <Map<String, dynamic>>[],
+        ),
+    ];
+    await store.replaceFromServer(checkedIn);
+
+    final strip = store.stripSessionCheckins();
+    final wipe = store.clear();
+    await Future.wait([strip, wipe]);
+    await store.debugWritesSettled();
+
+    expect(store.rowsById, isEmpty);
+    expect(
+      [
+        for (final f in dir.listSync().whereType<File>())
+          if (!f.path.endsWith('index.json')) f.path,
+      ],
+      isEmpty,
+    );
   });
 
   group('workouts cache (revision-keyed)', () {
@@ -754,11 +817,11 @@ void main() {
       expect(api.calls.single, 'create:${stored.id}',
           reason:
               'pendingCreate must use the local-minted id so server + cache stay in lockstep.');
-      expect(api.sentSets['create:${stored.id}']!.single.exerciseName, 'Bench');
+      expect(api.sentSets['create:${stored.id}']!.single['exercise_name'], 'Bench');
       expect(store.hasPending, isFalse);
     });
 
-    test('drains pendingUpdate via updateGymWorkout', () async {
+    test('drains pendingUpdate via saveGymWorkoutEdit', () async {
       await store.replaceFromServer([_serverWorkout('srv-1', title: 'Old')]);
       await store.updateLocal('srv-1',
           title: 'New', sets: [_set('Row', reps: 12, kg: 40)]);
@@ -768,11 +831,11 @@ void main() {
 
       expect(drained, 1);
       expect(api.calls.single, 'update:srv-1');
-      expect(api.sentSets['update:srv-1']!.single.exerciseName, 'Row');
+      expect(api.sentSets['update:srv-1']!.single['exercise_name'], 'Row');
       expect(store.hasPending, isFalse);
     });
 
-    test('a draft the server refuses over a finished workout is replaced by it',
+    test('a draft of a workout finished elsewhere gives it the sets logged here',
         () async {
       await store.replaceFromServer([_serverWorkout('srv-1', title: 'Leg day')]);
       await store.updateLocal('srv-1',
@@ -788,9 +851,8 @@ void main() {
 
       await store.syncWithServer(api);
 
-      expect(api.calls, ['update:srv-1', 'fetch:srv-1']);
-      expect(api.sentSets, isEmpty,
-          reason: 'the refused draft must not go on to replace the sets');
+      expect(api.calls, ['fetch:srv-1', 'fetch:srv-1', 'update:srv-1']);
+      expect(api.sentSets['update:srv-1']!.single['exercise_name'], 'Squat');
       final kept = store.byId('srv-1')!;
       expect(kept.syncState, GymSyncState.synced);
       expect(kept.row['title'], 'Finished on the web');
@@ -800,10 +862,10 @@ void main() {
       expect(store.hasPending, isFalse);
 
       await store.syncWithServer(api);
-      expect(api.calls, hasLength(2), reason: 'and it is not sent again');
+      expect(api.calls, hasLength(3), reason: 'and it is not sent again');
     });
 
-    test('the same refusal on a create that was never acknowledged', () async {
+    test('a draft whose create was never acknowledged is replaced by it too', () async {
       final stored = await store.createLocal(
         startedAt: DateTime.utc(2026, 6, 1),
         sets: [_set('Squat', reps: 5, kg: 80)],
@@ -1181,6 +1243,271 @@ void main() {
       expect(summaries.single['sync_state'], 'synced',
           reason: 'markSynced persists via asSynced → persist → index flush');
     });
+  });
+
+  group('older-history mark', () {
+    File mark() => File('${dir.path}/older_history.mark');
+
+    Future<LocalGymStore> restarted() async {
+      final reloaded = LocalGymStore();
+      await reloaded.init(overrideDirectory: dir);
+      return reloaded;
+    }
+
+    test('a fresh store, or one of workouts never sent, has nothing behind it',
+        () async {
+      expect(store.olderSetsMissing, isFalse);
+      await store.createLocal(
+          title: 'Offline', startedAt: DateTime.utc(2026, 6, 1));
+      expect(mark().existsSync(), isFalse);
+      expect((await restarted()).olderSetsMissing, isFalse);
+    });
+
+    test('a full page is remembered across a restart with fewer than a page '
+        'left', () async {
+      await store.replaceFromServer(_page(kGymFetchLimit),
+          fetchLimit: kGymFetchLimit);
+      await store.deleteLocal('w0');
+      await store.syncWithServer(_FakeGymApi());
+      expect(store.rowsById, hasLength(kGymFetchLimit - 1));
+
+      final reloaded = await restarted();
+      expect(reloaded.rowsById, hasLength(kGymFetchLimit - 1));
+      expect(reloaded.olderSetsMissing, isTrue);
+
+      final api = _OlderSetsApi();
+      await reloaded.ensureOlderSets(api);
+      expect(api.upTo,
+          DateTime.utc(2026, 6, 1).subtract(const Duration(days: 99)));
+      expect(reloaded.olderSetsMissing, isFalse);
+    });
+
+    test('a later full page moves the bound to its own oldest workout',
+        () async {
+      await store.replaceFromServer(_page(kGymFetchLimit),
+          fetchLimit: kGymFetchLimit);
+      await store.replaceFromServer(
+          _page(kGymFetchLimit, newest: DateTime.utc(2027, 6, 1)),
+          fetchLimit: kGymFetchLimit);
+
+      final api = _OlderSetsApi();
+      await (await restarted()).ensureOlderSets(api);
+      expect(api.upTo,
+          DateTime.utc(2027, 6, 1).subtract(const Duration(days: 99)));
+    });
+
+    test('a short page after a full one says the phone holds everything',
+        () async {
+      await store.replaceFromServer(_page(kGymFetchLimit),
+          fetchLimit: kGymFetchLimit);
+      expect(store.olderSetsMissing, isTrue);
+
+      await store.replaceFromServer(_page(3), fetchLimit: kGymFetchLimit);
+      expect(store.olderSetsMissing, isFalse);
+      expect((await restarted()).olderSetsMissing, isFalse);
+    });
+
+    test('a windowed fetch proves nothing either way', () async {
+      await store.replaceFromServer(_page(kGymFetchLimit),
+          fetchLimit: kGymFetchLimit);
+      await store.deleteLocal('w0');
+      await store.syncWithServer(_FakeGymApi());
+      await store.replaceFromServer(
+        _page(3).skip(1).toList(),
+        windowStart: DateTime.utc(2026, 5, 30),
+        windowEnd: DateTime.utc(2026, 6, 2),
+      );
+      expect(store.rowsById, hasLength(kGymFetchLimit - 1));
+      expect(store.olderSetsMissing, isTrue);
+      expect((await restarted()).olderSetsMissing, isTrue);
+    });
+
+    for (final (name, count) in [('full', kGymFetchLimit), ('short', 3)]) {
+      test('a $name page that arrives behind a queued wipe leaves nothing of '
+          'the departed account', () async {
+        final held = Completer<void>();
+        final holding = serialiseStoreWrite(dir.path, () => held.future);
+        final wipe = store.clear();
+        final refresh = store.replaceFromServer(_page(count),
+            fetchLimit: kGymFetchLimit);
+        held.complete();
+        await Future.wait([holding, wipe, refresh]);
+        await store.debugWritesSettled();
+
+        expect(
+          [
+            for (final f in dir.listSync().whereType<File>())
+              if (!f.path.endsWith('index.json')) f.path,
+          ],
+          isEmpty,
+        );
+        expect(store.rowsById, isEmpty);
+        expect(store.olderSetsMissing, isFalse);
+        final reloaded = await restarted();
+        expect(reloaded.rowsById, isEmpty);
+        expect(reloaded.olderSetsMissing, isFalse);
+      });
+    }
+
+    for (final (name, count) in [('full', kGymFetchLimit), ('short', 3)]) {
+      test('a wipe queued behind a $name page takes the page and its mark '
+          'with it', () async {
+        final held = Completer<void>();
+        final holding = serialiseStoreWrite(dir.path, () => held.future);
+        final refresh = store.replaceFromServer(_page(count),
+            fetchLimit: kGymFetchLimit);
+        final wipe = store.clear();
+        held.complete();
+        await Future.wait([holding, refresh, wipe]);
+        await store.debugWritesSettled();
+
+        expect(dir.listSync().whereType<File>(), isEmpty);
+        expect(store.rowsById, isEmpty);
+        expect(store.olderSetsMissing, isFalse);
+        final reloaded = await restarted();
+        expect(reloaded.rowsById, isEmpty);
+        expect(reloaded.olderSetsMissing, isFalse);
+      });
+    }
+
+    test('known gap: a store that has only pushed its own workouts reads '
+        'complete until a restart (followups, decisions § 3334)', () async {
+      await store.createLocal(
+          title: 'Offline', startedAt: DateTime.utc(2026, 6, 1));
+      final loaded = await restarted();
+      await loaded.syncWithServer(_FakeGymApi());
+      expect(loaded.pendingCount, 0);
+      expect(mark().existsSync(), isFalse);
+
+      expect(loaded.olderSetsMissing, isFalse);
+      expect((await restarted()).olderSetsMissing, isTrue);
+    });
+
+    test('a wipe removes the mark, from another store over the same files too',
+        () async {
+      await store.replaceFromServer(_page(kGymFetchLimit),
+          fetchLimit: kGymFetchLimit);
+      expect(mark().existsSync(), isTrue);
+
+      await (await restarted()).clear();
+      expect(mark().existsSync(), isFalse);
+      expect(store.olderSetsMissing, isFalse);
+
+      await store.replaceFromServer(_page(3), fetchLimit: kGymFetchLimit);
+      expect(store.olderSetsMissing, isFalse);
+      expect((await restarted()).olderSetsMissing, isFalse);
+    });
+
+    // A page of three is full here, so the store stays far below the hundred
+    // rows that would answer for the mark.
+    Future<void> fullPage(LocalGymStore s) =>
+        s.replaceFromServer(_page(3), fetchLimit: 3);
+    Future<void> shortPage(LocalGymStore s) =>
+        s.replaceFromServer(_page(2), fetchLimit: 3);
+
+    for (final onDisk in ['no mark', 'the same bound']) {
+      test('a short page overtaken by a full one leaves the full one\'s '
+          'answer, over $onDisk on disk', () async {
+        if (onDisk == 'the same bound') await fullPage(store);
+        await Future.wait([shortPage(store), fullPage(store)]);
+
+        expect(store.rowsById, hasLength(3));
+        expect(store.olderSetsMissing, isTrue);
+        expect((await restarted()).olderSetsMissing, isTrue);
+      });
+    }
+
+    test('a full page overtaken by a short one leaves the short one\'s answer',
+        () async {
+      await Future.wait([fullPage(store), shortPage(store)]);
+
+      expect(store.rowsById, hasLength(2));
+      expect(store.olderSetsMissing, isFalse);
+      expect((await restarted()).olderSetsMissing, isFalse);
+    });
+
+    test('a bound that cannot be written takes the old "everything" with it',
+        () async {
+      await shortPage(store);
+      expect(mark().readAsStringSync(), contains('null'));
+      // Every temp name the next atomic write would try is taken, so the
+      // mark's write fails; the rows behind it use other names.
+      final claimed = await debugClaimAtomicTemp(mark());
+      final next = int.parse(claimed.path.split('.').reversed.elementAt(1)) + 1;
+      for (var n = next; n < next + 64; n++) {
+        File('${mark().path}.$n.tmp').createSync();
+      }
+
+      await fullPage(store);
+
+      expect(mark().existsSync(), isFalse);
+      expect(store.olderSetsMissing, isTrue);
+      final reloaded = await restarted();
+      expect(reloaded.rowsById, hasLength(3));
+      expect(reloaded.olderSetsMissing, isTrue);
+    });
+
+    test('a short page with a workout that was not written is not marked '
+        'complete', () async {
+      await shortPage(store);
+      Directory('${dir.path}/bad.json').createSync();
+
+      await store.replaceFromServer(
+        [_serverWorkout('w0'), _serverWorkout('bad')],
+        fetchLimit: 3,
+      );
+
+      expect(mark().existsSync(), isFalse);
+      final reloaded = await restarted();
+      expect(reloaded.byId('bad'), isNull);
+      expect(reloaded.olderSetsMissing, isTrue);
+    });
+
+    test('a store opened behind a queued full page reads that page\'s mark',
+        () async {
+      await shortPage(store);
+      final held = Completer<void>();
+      final holding = serialiseStoreWrite(dir.path, () => held.future);
+      final refresh = fullPage(store);
+      final other = LocalGymStore();
+      final opened = other.init(overrideDirectory: dir);
+      held.complete();
+      await Future.wait([holding, refresh, opened]);
+
+      expect(other.rowsById, hasLength(3));
+      expect(other.olderSetsMissing, isTrue);
+    });
+
+    for (final (name, damage) in <(String, void Function(File))>[
+      ('missing', (f) => f.deleteSync()),
+      ('corrupt', (f) => f.writeAsStringSync('{"_v":1,"older_bo')),
+      ('without its bound', (f) => f.writeAsStringSync('{"_v":1}')),
+      (
+        'with a bound that is no time',
+        (f) => f.writeAsStringSync('{"_v":1,"older_bound":"soon"}')
+      ),
+    ]) {
+      test('a mark $name over workouts the server sent may hide older ones',
+          () async {
+        await store.replaceFromServer(_page(3), fetchLimit: kGymFetchLimit);
+        expect((await restarted()).olderSetsMissing, isFalse);
+        damage(mark());
+
+        final reloaded = await restarted();
+        expect(reloaded.olderSetsMissing, isTrue);
+
+        // With no bound to go by, the oldest workout held.
+        final api = _OlderSetsApi();
+        await (await restarted()).ensureOlderSets(api);
+        expect(api.upTo,
+            DateTime.utc(2026, 6, 1).subtract(const Duration(days: 2)));
+
+        await reloaded.replaceFromServer(_page(3),
+            fetchLimit: kGymFetchLimit);
+        expect(reloaded.olderSetsMissing, isFalse);
+        expect((await restarted()).olderSetsMissing, isFalse);
+      });
+    }
   });
 
   group('clear (sign-out wipe)', () {

@@ -16,6 +16,7 @@
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import OverlayIconButton from './OverlayIconButton.svelte';
 	import { safeImageSrc } from '#lib/util/safe_image_src.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		runId: string;
@@ -93,7 +94,7 @@
 	}
 
 	async function uploadPending() {
-		if (!pendingFile) return;
+		if (!pendingFile || uploading) return;
 		uploading = true;
 		try {
 			const photo = await addRunPhoto({
@@ -153,7 +154,7 @@
 <section class={wrapperClass}>
 <div class="photos">
 	<header class="hd">
-		<h3>
+		<h3 data-testid="run-photos-heading">
 			<span class="material-symbols">photo_library</span>
 			{m('runPhotos.heading')}
 			{#if photos.length > 0}<span class="muted">({photos.length})</span>{/if}
@@ -180,19 +181,21 @@
 				<img src={safeImageSrc(URL.createObjectURL(pendingFile), { allowBlob: true })} alt="" />
 			</div>
 			<div class="pending-fields">
-				<input
-					type="text"
-					placeholder={m('runPhotos.captionPlaceholder')}
-					aria-label={m('runPhotos.captionAriaLabel')}
-					maxlength="280"
-					bind:value={pendingCaption}
-					disabled={uploading}
-				/>
+				<label>
+					{m('runPhotos.captionAriaLabel')}
+					<input
+						type="text"
+						placeholder={m('runPhotos.captionPlaceholder')}
+						maxlength="280"
+						bind:value={pendingCaption}
+						readonly={uploading}
+					/>
+				</label>
 				<div class="pending-actions">
-					<button class="btn btn-secondary btn-sm" type="button" onclick={cancelPending} disabled={uploading}>
+					<button class="btn btn-secondary btn-sm" type="button" onclick={handsFocus(cancelPending, '[data-testid="run-photos-heading"]')} disabled={uploading}>
 						{m('runPhotos.cancel')}
 					</button>
-					<button class="btn btn-primary btn-sm" type="button" onclick={uploadPending} disabled={uploading}>
+					<button class="btn btn-primary btn-sm" type="button" onclick={handsFocus(uploadPending, '[data-testid="run-photos-heading"]')} aria-disabled={uploading}>
 						{uploading ? m('runPhotos.uploading') : m('runPhotos.upload')}
 					</button>
 				</div>
@@ -209,7 +212,11 @@
 				<strong>{m('runs.loadFailed')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline btn-sm" onclick={load}>{m('runs.retry')}</button>
+			<button
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(load, ['[data-testid="run-photos-retry"]', '[data-testid="run-photos-heading"]', '#main-content h1'])}
+				data-testid="run-photos-retry"
+			>{m('runs.retry')}</button>
 		</div>
 	{:else if photos.length === 0 && !canManage}
 		<p class="muted">{m('runPhotos.noPhotos')}</p>
@@ -244,7 +251,10 @@
 							<input
 								type="checkbox"
 								checked={p.race_gallery}
-								disabled={raceBusyId === p.id || (!runIsPublic && !p.race_gallery)}
+								aria-disabled={raceBusyId !== null || (!runIsPublic && !p.race_gallery)}
+								onclick={(e) => {
+									if (raceBusyId !== null || (!runIsPublic && !p.race_gallery)) e.preventDefault();
+								}}
 								onchange={(e) => toggleRaceGallery(p, e.currentTarget)}
 							/>
 							{m('runPhotos.raceGalleryToggle')}
@@ -253,7 +263,7 @@
 					{#if canManage}
 						<div class="tile-actions">
 							{#if editingId !== p.id}
-								<OverlayIconButton icon="edit" label={m('runPhotos.editCaption')} onclick={() => startEdit(p)} />
+								<OverlayIconButton icon="edit" label={m('runPhotos.editCaption')} onclick={handsFocus(() => startEdit(p), '.caption-edit input')} />
 							{/if}
 							<OverlayIconButton icon="delete" label={m('runPhotos.deletePhoto')} onclick={() => (confirmDelete = p)} />
 						</div>
@@ -419,7 +429,7 @@
 		cursor: pointer;
 	}
 
-	.race-toggle:has(input:disabled) {
+	.race-toggle:has(input[aria-disabled='true']) {
 		cursor: not-allowed;
 		opacity: 0.6;
 	}
@@ -477,6 +487,12 @@
 		gap: var(--space-sm);
 	}
 
+	.pending-fields label {
+		display: grid;
+		gap: var(--space-xs);
+		font-size: 0.85rem;
+	}
+
 	.pending-fields input {
 		padding: 0.4rem 0.65rem;
 		border: 1px solid var(--color-border);
@@ -487,6 +503,7 @@
 
 	.pending-actions {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: var(--space-sm);
 	}

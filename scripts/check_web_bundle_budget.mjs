@@ -625,7 +625,28 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // chunk still reads 301 KB. A Linux build of the branch reads 3037 KB across
 // 724 files against CI's 3034 before it; the 3 KB is the lazily loaded
 // drawings and how-to text. 3037 + the same 6 KB of cover.
-export const MAX_CODE_KB = 3043;
+// Raised for the focus hand-off on about 100 self-removing buttons, the Strava
+// disconnect and wait wording, the mileage gaps and the closure source link
+// (PR #1725). No dependency change; the largest chunk reads 299 KB on both
+// sides. Local builds of each on a Mac: 3032 KB on main (3374c48b66) and 3043
+// on the branch, three small helper chunks more. No chunk grew by more than
+// 0.6 KB. CI has not built the branch yet: with the 7 KB between a Mac and CI
+// noted above, 3050 + the same 6 KB of cover.
+// Lowered to 3013 when the Learn guides' source text left the client (PR
+// #1725, decisions § 3395). `learn/guides.ts` imported all 63 guide files a
+// second time as raw text to count words for "2 min read"; the count now runs
+// in the build and the client gets one number per guide. Local builds of each
+// on a Mac: 3052 KB across 727 files -> 2976 across the same 727, all of it one
+// chunk, the one every /learn page loads (157 -> 81 KB). CI has not built it
+// yet: 2976 + the 7 KB between a Mac and CI noted above + 30 KB of cover.
+// The cover is wider than the usual 6 because this PR still has rounds of
+// small fixes to land; the other 43 KB is not kept as room for the next dep.
+// Raised for PR #1727, merged into PR #1725: photo links, failed-read notices,
+// form labels and the import fixes. No dependency change; the largest chunk
+// still reads 299 KB. Local builds on a Mac: 3007 KB before the merge, 3011
+// after. 3011 + the 7 KB between a Mac and CI + the usual 6 KB of cover, which
+// is still 19 KB under main's 3043.
+export const MAX_CODE_KB = 3024;
 // MAX_CORE_CATALOGUE_KB is 19 since five PRs were folded into #1720: CI read
 // the ja core at 18 KB (17,451 bytes gzipped; main reads 17,219, which rounds
 // to the old ceiling of 17 with no cover left). Fourteen keys joined core, each
@@ -700,6 +721,63 @@ export function catalogueChunks(manifest) {
 		out.set(`${m[1]}/${m[2]}`, entry.file);
 	}
 	return out;
+}
+
+/// Code only a reader who opted in may download. `source` is the module's
+/// manifest key; `marker` is a string its code keeps through the minifier.
+export const CONSENT_ONLY_MODULE = {
+	source: 'src/lib/sentry/client_sdk.ts',
+	marker: 'sentry.javascript',
+};
+
+/// The Sentry SDK must sit behind its own `import()`: a static import, or the
+/// bundler folding it into a shared chunk, sends ~56 KB to every reader before
+/// they consent, with every size ceiling still green because the sum does not
+/// move (decisions § 3410). Follows the static imports of every other entry
+/// and reports each chunk on the way that carries the marker.
+/**
+ * @param {Record<string, ManifestEntry & { imports?: string[], isEntry?: boolean, isDynamicEntry?: boolean }>} manifest
+ * @param {(file: string) => string} read
+ * @param {{ source: string, marker: string }} [module]
+ * @returns {string[]}
+ */
+export function consentLeaks(manifest, read, module = CONSENT_ONLY_MODULE) {
+	/** @param {string[]} roots */
+	const carriers = (roots) => {
+		/** @type {Set<string>} */
+		const seen = new Set();
+		const queue = [...roots];
+		for (let key = queue.pop(); key !== undefined; key = queue.pop()) {
+			if (seen.has(key) || !manifest[key]) continue;
+			seen.add(key);
+			queue.push(...(manifest[key].imports ?? []));
+		}
+		return [...new Set([...seen].map((key) => manifest[key].file))]
+			.filter((file) => file?.endsWith('.js') && read(file).includes(module.marker))
+			.sort();
+	};
+	if (!manifest[module.source]?.isDynamicEntry) {
+		return [
+			`${module.source} is not a dynamically imported chunk in the client manifest, so the ` +
+				`error-reporting SDK is either downloaded before consent or never. Import it with ` +
+				`import() from apps/web/src/hooks.client.ts only (decisions § 3410).`,
+		];
+	}
+	if (carriers([module.source]).length === 0) {
+		return [
+			`no chunk of ${module.source} carries ${JSON.stringify(module.marker)}, so this check can no ` +
+				`longer see the SDK. Set CONSENT_ONLY_MODULE.marker in scripts/check_web_bundle_budget.mjs ` +
+				`to a string the SDK still ships.`,
+		];
+	}
+	const others = Object.keys(manifest).filter(
+		(key) => key !== module.source && (manifest[key].isEntry || manifest[key].isDynamicEntry),
+	);
+	return carriers(others).map(
+		(file) =>
+			`${file} carries the error-reporting SDK and is downloaded without consent. Only ` +
+			`${module.source} may import it, and only through import() (decisions § 3410).`,
+	);
 }
 
 /** @param {string} dir */
@@ -1071,7 +1149,8 @@ function main() {
 	}
 
 	const files = collectEmitted(BUILD_DIR);
-	const catalogues = catalogueChunks(JSON.parse(readFileSync(CLIENT_MANIFEST, 'utf8')));
+	const manifest = JSON.parse(readFileSync(CLIENT_MANIFEST, 'utf8'));
+	const catalogues = catalogueChunks(manifest);
 	const locales = localeTags(LOCALES_DIR);
 	/** @type {Map<string, string>} */
 	const sentinels = new Map();
@@ -1090,6 +1169,9 @@ function main() {
 		return text.includes(needle);
 	};
 	const { errors, summary } = checkBudgets({ files, catalogues, locales, sentinels, codeContains });
+	for (const message of consentLeaks(manifest, (file) => readFileSync(join(BUILD_DIR, file), 'utf8'))) {
+		errors.push({ budget: 'consent', message });
+	}
 
 	console.log(
 		`Code (every reader, any language): ${summary.codeKb} KB across ` +

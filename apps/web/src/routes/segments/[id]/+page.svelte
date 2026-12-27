@@ -2,6 +2,7 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { onMount } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
@@ -153,7 +154,7 @@
 		<div class="not-found" role="alert" data-testid="segment-load-error">
 			<h1>{m('segmentDetail.loadFailedTitle')}</h1>
 			<p>{m('segmentDetail.loadFailedBody')}</p>
-			<button type="button" class="btn btn-outline" onclick={() => void loadSegment()}>
+			<button type="button" class="btn btn-outline" onclick={handsFocus(loadSegment, ['[data-testid="segment-load-error"] button', '#main-content h1'])}>
 				{m('segmentDetail.retry')}
 			</button>
 		</div>
@@ -288,7 +289,7 @@
 					<button
 						type="button"
 						class="btn btn-outline btn-sm"
-						onclick={() => segment && void refreshBoard(segment.id)}
+						onclick={handsFocus(() => segment && refreshBoard(segment.id), ['[data-testid="segment-board-error"] button', '.tier-filters select'])}
 					>
 						{m('segmentDetail.retry')}
 					</button>

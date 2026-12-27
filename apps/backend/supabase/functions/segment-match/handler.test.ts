@@ -293,6 +293,52 @@ Deno.test('the same 22 m/s on a ride is under the ride ceiling and recorded', as
     run: { data: { activity_type: 'cycle' }, error: null },
   });
   assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 1 });
+  const rec = fake.calls.find((c) => c.name === 'record_segment_match')!.args;
+  assertEquals(rec.p_activity_type, 'cycle', 'the write is told the type the physics check read');
+});
+
+Deno.test('every write of a pass that follows from the activity type names the one it read (decisions § 3381)', async () => {
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: NEAR_SEGMENTS,
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+      record_run_signal_quality: { data: 'recorded', error: null },
+      review_run_signal_quality: { data: 'none', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(track()) },
+    run: { data: { activity_type: 'hike' }, error: null },
+  });
+  const realInfo = console.info;
+  console.info = () => {};
+  try {
+    await scoreRun(fake.client, RUN, { 1: ['fabricated_shape'] });
+  } finally {
+    console.info = realInfo;
+  }
+  const writes = fake.calls.filter((c) => /^(record_|review_)/.test(c.name));
+  assertEquals(writes.map((c) => [c.name, c.args.p_activity_type]), [
+    ['record_segment_match', 'hike'],
+    ['record_park_course_attempts', 'hike'],
+    ['record_run_signal_quality', 'hike'],
+    ['review_run_signal_quality', 'hike'],
+  ]);
+});
+
+Deno.test('a pass near no segment reads no activity type and names none (decisions § 3381)', async () => {
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: { data: [], error: null },
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 0 });
+  const rec = fake.calls.find((c) => c.name === 'record_segment_match')!.args;
+  assertEquals(rec.p_activity_type, undefined);
 });
 
 Deno.test('one mocked fix inside the effort refuses it, and the write removes any effort stored for it (#1455)', async () => {
@@ -376,7 +422,7 @@ Deno.test('every pass replaces the run\'s park course attempts after its efforts
   const att = ok.calls.find((c) => c.name === 'record_park_course_attempts')!.args;
   // Circle-matched candidates have no start box, so the run set out on none:
   // the write still goes, empty, so an attempt the run no longer has is gone.
-  assertEquals(att, { p_run_id: RUN, p_track_version: 'v1', p_matcher_version: 4, p_attempts: [] });
+  assertEquals(att, { p_run_id: RUN, p_track_version: 'v1', p_matcher_version: 4, p_attempts: [], p_activity_type: 'run' });
 
   const failing = fakeClient({
     rpcs: {
@@ -632,7 +678,7 @@ Deno.test('a flag the version sends to review asks the database to hold the run,
   assert(names.indexOf('review_run_signal_quality') > names.indexOf('record_run_signal_quality'));
   const args = fake.calls.find((c) => c.name === 'review_run_signal_quality')!.args;
   // Only the flags this run carries, narrowed to the version's set.
-  assertEquals(args, { p_run_id: RUN, p_track_version: 'v1', p_detector_version: 1, p_review_flags: ['fabricated_shape'] });
+  assertEquals(args, { p_run_id: RUN, p_track_version: 'v1', p_detector_version: 1, p_review_flags: ['fabricated_shape'], p_activity_type: 'run' });
 });
 
 Deno.test('a stale signal-quality write asks for no review', async () => {

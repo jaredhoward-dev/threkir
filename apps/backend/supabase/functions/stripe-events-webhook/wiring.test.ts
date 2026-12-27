@@ -9,32 +9,30 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 
-const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
+const DONATIONS = await Deno.readTextFile(new URL('./donations.ts', import.meta.url));
+const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url)) + DONATIONS;
 const LIB = await Deno.readTextFile(new URL('./lib.ts', import.meta.url));
 const COMPLETED = await Deno.readTextFile(new URL('./completed.ts', import.meta.url));
+const REFUNDED = await Deno.readTextFile(new URL('./refunded.ts', import.meta.url));
 
 function donationRefundHandler(): string {
-  const start = SRC.indexOf('async function handleDonationRefunded');
+  const start = DONATIONS.indexOf('async function handleDonationRefunded');
   assert(start !== -1, 'handleDonationRefunded is gone — has the donation refund arm moved?');
-  const end = SRC.indexOf('async function handleOrderRefunded', start);
-  assert(end > start, 'could not find the end of handleDonationRefunded');
-  return SRC.slice(start, end);
+  return DONATIONS.slice(start);
 }
 
 function refundHandler(): string {
-  const start = SRC.indexOf('async function handleOrderRefunded');
+  assert(/\?\? await handleOrderRefunded\(service, charge, event\.createdAt\)/.test(SRC), 'index.ts no longer dispatches the order refund');
+  const start = REFUNDED.indexOf('export async function handleOrderRefunded');
   assert(start !== -1, 'handleOrderRefunded is gone — has the refund arm moved?');
-  const end = SRC.indexOf('async function handleDonationRefundReversed', start);
-  assert(end > start, 'could not find the end of handleOrderRefunded');
-  return SRC.slice(start, end);
+  return REFUNDED.slice(start);
 }
 
 function reversalHandlers(): string {
-  const start = SRC.indexOf('async function handleDonationRefundReversed');
-  assert(start !== -1, 'handleDonationRefundReversed is gone — has the reversal arm moved?');
-  const end = SRC.indexOf('async function handleNotPaid', start);
-  assert(end > start, 'could not find the end of the refund-reversal handlers');
-  return SRC.slice(start, end);
+  const donation = DONATIONS.indexOf('export async function handleDonationRefundReversed');
+  const order = REFUNDED.indexOf('export async function handleOrderRefundReversed');
+  assert(donation !== -1 && order !== -1, 'could not find the refund-reversal handlers');
+  return DONATIONS.slice(donation) + REFUNDED.slice(order);
 }
 
 Deno.test('the refund arm reads how much of the charge came back', () => {
@@ -158,11 +156,11 @@ Deno.test('both donation reads fail loudly instead of reading as "no such donati
     })()],
   ] as const) {
     assert(
-      !/const \{ data: donation \} = await/.test(src),
+      !/const \{ data: donation \} =/.test(src),
       `${name} drops the read error — an error is not "no such donation"`,
     );
     assert(
-      /const \{ data: donation, error: readErr \} = await/.test(src),
+      /const \{ data: donation, error: readErr \} =/.test(src),
       `${name} must destructure the read error`,
     );
     assert(
@@ -247,7 +245,7 @@ Deno.test('every ledger read fails loudly instead of reading as "no such row"', 
   // is the authoritative guard — so a failed read degrades to the slow path,
   // not to a wrong answer.
   const EXEMPT = ['event'];
-  const dropped = [...(SRC + COMPLETED).matchAll(/const \{ data: (\w+) \} = await/g)].map((m) => m[1]);
+  const dropped = [...(SRC + COMPLETED + REFUNDED).matchAll(/const \{ data: (\w+) \} = await/g)].map((m) => m[1]);
   assertEquals(
     dropped.filter((name) => !EXEMPT.includes(name)),
     [],
@@ -322,6 +320,7 @@ Deno.test('a reversed refund never touches a seat', () => {
   // someone who has been told they are in. The buyer cancelled and wants their
   // money; the answer is a payout by another route, which is a human action.
   const src = reversalHandlers();
+  assertEquals([...src.matchAll(/\.update\(\{ status: nextStatus \}\)/g)].length, 2, 'each ledger writes its status and nothing else');
   assert(
     !src.includes(".from('event_attendees')"),
     'the refund-reversal arm must not write event_attendees — re-seating is a ' +
@@ -404,7 +403,7 @@ Deno.test('the refund is recorded before the reversal gate, and whatever its sta
   // and the ledger would then hold a reversal with no sibling instalment to
   // read it against.
   const src = refundLifecycleArm();
-  const record = src.indexOf('recordPaymentRefund(service, refund)');
+  const record = src.indexOf('recordPaymentRefund(service, refund, event.createdAt)');
   const gate = src.indexOf('refundReversed(refund)');
   assert(record !== -1, 'the lifecycle arm never records the refund');
   assert(gate !== -1, 'the reversal gate is gone');
@@ -500,12 +499,14 @@ const REFUND = await Deno.readTextFile(new URL('../events-cancel/refund.ts', imp
 
 Deno.test('the confirm arm is handed the real key and the tier\'s one refund transport', () => {
   assert(
-    /handleCompleted\(service, session, event\.type, \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: stripeRestRefundCreator,\s*\}\)/
-      .test(SRC),
-    'index.ts no longer passes STRIPE_SECRET_KEY and stripeRestRefundCreator to handleCompleted',
+    /const refunds: RefundDeps = \{\s*stripeSecretKey: Deno\.env\.get\('STRIPE_SECRET_KEY'\) \|\| null,\s*transport: \(stripeSecretKey\) => stripeRestRefunds\(stripeSecretKey, environments\),\s*environments,\s*\};/
+      .test(SRC) &&
+      SRC.includes('handleCompleted(service, session, event.type, refunds)') &&
+      SRC.includes('handleDonationCompleted(service, session, event.type, refunds)'),
+    'index.ts no longer passes STRIPE_SECRET_KEY and stripeRestRefunds to handleCompleted',
   );
   assert(
-    COMPLETED.includes('refundOrder(refunds.transport(stripeSecretKey), service, order)'),
+    COMPLETED.includes('refundOrder(refunds.transport(stripeSecretKey), service, order, reason.reason)'),
     'the cancelled-occurrence refund must go through refundOrder, not a call of its own',
   );
   assert(!COMPLETED.includes('Deno.env'), 'completed.ts reads no environment; index.ts injects it');
@@ -529,4 +530,13 @@ Deno.test('the shared refund module stays SDK-free, because the webhook bundles 
     !/^import(?! type)[^\n]*_shared\/stripe\.ts';$/m.test(COMPLETED) && !/esm\.sh\/stripe@/.test(COMPLETED),
     'completed.ts value-imports the Stripe SDK, which lands in the webhook eszip',
   );
+});
+
+Deno.test('the expiry of a session its order replaced does not cancel the order', () => {
+  const start = SRC.indexOf('async function handleNotPaid(');
+  const body = SRC.slice(start, SRC.indexOf('async function handleAccountUpdated('));
+  assert(start !== -1 && body.length > 0, 'handleNotPaid is gone');
+  const gate = body.indexOf('if (isReplacedSession(session, order.stripe_checkout_session_id))');
+  assert(gate !== -1, 'the replaced-session gate is gone');
+  assert(gate < body.indexOf('.update({ status: next })'), 'the gate must run before the order is cancelled');
 });

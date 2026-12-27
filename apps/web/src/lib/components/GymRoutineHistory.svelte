@@ -8,6 +8,7 @@
 	} from '#lib/gym/routine_history.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		routineId: string;
@@ -65,7 +66,7 @@
 {#if loadError}
 	<section class="card-elevated history" data-testid="routine-history-error">
 		<p role="alert">{t('gym.routine.history.loadError')}</p>
-		<button class="btn btn-outline" onclick={load}>{t('gym.routine.retry')}</button>
+		<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="routine-history-error"] button', '#routine-history-head', '#main-content h1'])}>{t('gym.routine.retry')}</button>
 	</section>
 {:else if history && history.sessionCount > 0}
 	{@const sessionCount = history.sessionCount}

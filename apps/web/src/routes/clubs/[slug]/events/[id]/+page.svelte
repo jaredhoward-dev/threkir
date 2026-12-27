@@ -7,6 +7,7 @@
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
+	import { readGroup } from '#lib/core/read_group.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import EventMeetPoint from '#lib/components/EventMeetPoint.svelte';
 	import { initial, hashHue } from '#lib/format/avatar.ts';
@@ -62,7 +63,8 @@
 		cancelEventSeries,
 		cancelPaidEventInstance,
 		PAID_EVENT_DELETE_REFUSAL,
-		fetchCancelledOccurrenceRefunds,
+		fetchOccurrenceRefunds,
+		fetchMyReturnedPayment,
 		reinstateEventInstance,
 		fetchEventPhotos,
 		addRunPhoto,
@@ -131,7 +133,8 @@
 	import {
 		registrationOpen,
 		resolveRefundEligibility,
-		type OccurrenceRefundState,
+		holdsPlace,
+		type OccurrenceRefunds,
 		type OccurrenceRefundSummary,
 		type RegistrationState
 	} from '#lib/social/paid_registration.ts';
@@ -158,6 +161,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive, undoStore } from '#lib/stores/undo.svelte.ts';
 	import { hasEventPhotoWindowOpened } from '#lib/social/event_photo_window.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
 	import { groupSessionStepsByRound } from '#lib/social/session_step_rounds.ts';
@@ -224,6 +228,11 @@
 	// instance's rows. Registration in particular must not fall back to
 	// "not registered" — that is a paid slot being offered for sale twice.
 	let instanceError = $state<string | null>(null);
+	// A failed roster, updates, results or claims read is told beside the page,
+	// and does not hold back registration the way `instanceError` does.
+	let detailsError = $state<string | null>(null);
+	let resultsFailed = $state(false);
+	let detailsFor: string | null = null;
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let draftPost = $state('');
@@ -302,18 +311,16 @@
 	let cancelReason = $state('');
 	let showCancelSeries = $state(false);
 	let seriesCancelReason = $state('');
-	// What cancelled occurrences still owe their registrants (M8), for the
-	// event's organisers: one entry per cancelled occurrence with anything
-	// unsettled. Empty when nothing is owed, for a non-organiser, or unreadable.
-	let occurrenceRefunds = $state<Array<{ instanceStart: string; state: OccurrenceRefundState }>>(
-		[]
-	);
+	// For the event's organisers; empty for anyone else, or unreadable.
+	let occurrenceRefunds = $state<OccurrenceRefunds[]>([]);
 	let retryingRefundsFor = $state<string | null>(null);
 
 	// Paid registration (club_events.md slice P1). `pricing` is the
 	// effective price for the active instance (per-instance override wins
 	// over the series default; null = free event, original RSVP flow).
 	let pricing = $state<EventPricing | null>(null);
+	// Until the price has been read, a paid event must not offer the free RSVP.
+	let pricingFor = $state<string | null>(null);
 	let registering = $state(false);
 	// Post-checkout reconciliation: the webhook may lag the redirect, so
 	// when ?paid=1 returns we poll for the buyer's paid order rather than
@@ -326,6 +333,11 @@
 	// reflect a refund that's already been initiated (refund_initiated_at set
 	// but the charge.refunded webhook not yet landed).
 	let myOrder = $state<EventOrder | null>(null);
+	const RETURNED_COPY: Record<string, 'clubEvent.returnedFull' | 'clubEvent.returnedAlreadyPaid'> = {
+		full: 'clubEvent.returnedFull',
+		already_paid: 'clubEvent.returnedAlreadyPaid'
+	};
+	let returnedPayment = $state<Awaited<ReturnType<typeof fetchMyReturnedPayment>>>(null);
 	let cancellingRegistration = $state(false);
 	let showCancelRegistration = $state(false);
 	// The viewer's own place on a paid occurrence's waitlist, and whether a
@@ -341,6 +353,7 @@
 	 * stays equal to `event.starts_at`; for recurring events, the user can
 	 * pick any of the next N instances. */
 	let activeInstance = $state<string | null>(null);
+	let pricingKnown = $derived(pricingFor !== null && pricingFor === activeInstance);
 
 	let cameFromClub = $state(false);
 	afterNavigate(({ from }) => {
@@ -634,10 +647,13 @@
 		rsvpSummary.going + rsvpSummary.maybe + rsvpSummary.declined + rsvpSummary.waitlisted
 	);
 
+	// The date `rsvpSummary` was read for. Until it is the date on screen, the
+	// viewer's answer is unknown, which is not "no answer".
+	let summaryFor = $state<string | null>(null);
+	let summaryKnown = $derived(summaryFor !== null && summaryFor === activeInstance);
 	let viewerRsvpForActive = $derived.by(() => {
 		if (!event || !activeInstance) return null;
-		if (sameInstant(activeInstance, event.next_instance_start)) return event.viewer_rsvp;
-		return rsvpSummary.viewerStatus;
+		return summaryKnown ? rsvpSummary.viewerStatus : null;
 	});
 
 	// A paid registration is the order-backed `going` row (not maybe/declined).
@@ -647,8 +663,7 @@
 	let viewerHasPaidSlot = $derived(
 		pricing != null &&
 			(viewerRsvpForActive === 'going' ||
-				(viewerRsvpForActive === 'waitlisted' &&
-					(myOrder?.status === 'paid' || myOrder?.status === 'partially_refunded')))
+				(viewerRsvpForActive === 'waitlisted' && myOrder != null && holdsPlace(myOrder)))
 	);
 
 	let offerState = $derived(waitlistOfferState(myPlace, nowTick));
@@ -677,6 +692,7 @@
 		// could not find out, not because the viewer has no slot — offering
 		// the sale again here would take a second payment for the same place.
 		if (instanceError !== null) return 'unknown';
+		if (!summaryKnown) return 'unknown';
 		// Same for the viewer's own waitlist row: without it the page cannot
 		// tell a held seat from an open sale.
 		if (placeUnknown) return 'unknown';
@@ -707,6 +723,7 @@
 	let registerFills = $derived(
 		!isPast &&
 			!!pricing &&
+			pricingKnown &&
 			activeException === null &&
 			registerButtonDrawn({ signedIn: auth.user != null, state: regState, offer: offerState.kind })
 	);
@@ -726,7 +743,7 @@
 	// order state is rendered — never draws. This one has to stand outside it,
 	// and outside the `!isPast` gate too: money we still owe does not stop
 	// being owed once the event has happened.
-	let refundFailed = $derived(myOrder != null && myOrder.status === 'refund_failed');
+	let refundFailed = $derived(pricingKnown && myOrder != null && myOrder.status === 'refund_failed');
 
 	// Whether a self-cancel of the current paid slot would refund the buyer,
 	// per the event's refund_policy and the time remaining. Pure mirror of the
@@ -742,17 +759,20 @@
 	// page, so the skeleton holds rather than a club layout flashing up.
 	let leavingForRun = false;
 
-	async function load() {
-		loading = true;
+	/// `inPlace` keeps the page up while it reads, so an answer keeps the
+	/// focus that is on its button (decisions § 3424).
+	async function load({ inPlace = false } = {}) {
+		loading = !inPlace;
 		loadError = null;
-		const prevInstance = activeInstance;
 		try {
 			const [clubRead, ev, exc] = await Promise.all([
 				fetchClubBySlug(slug),
 				fetchEventById(eventId),
 				fetchEventExceptions(eventId)
 			]);
-			if (!clubRead.error && clubRead.club?.kind === 'host') {
+			if (lifetime.aborted) return;
+			if (clubRead.error) return await loadFailed(clubRead.error, inPlace);
+			if (clubRead.club?.kind === 'host') {
 				// A posted group run (decisions § 2982) has its own page, with
 				// none of a club event's controls.
 				leavingForRun = true;
@@ -764,10 +784,6 @@
 			// A failed re-read keeps the cancellations already on screen.
 			exceptions = exc ?? exceptions.filter((x) => x.event_id === eventId);
 			cancellationsKnown = exc !== null;
-			if (clubRead.error) {
-				loadError = errorCopy(clubRead.error, m, 'clubs/[slug]/events/[id]: loadError');
-				return;
-			}
 			if (!event) return;
 			// Preserve the user's instance selection across loads — otherwise
 			// rsvp() (which calls load()) silently warps the user back to the
@@ -776,7 +792,7 @@
 			// been called off; `starts_at` then keeps the page anchored to a real
 			// instant so the organiser can still reach the cancelled-occurrence
 			// list below rather than landing on nothing.
-			activeInstance = prevInstance ?? event.next_instance_start ?? event.starts_at;
+			activeInstance ??= event.next_instance_start ?? event.starts_at;
 			// Members-only meetup coordinates (null for non-members / no point set).
 			meetPoint = await fetchEventMeetPoint(event.id);
 			// Courses are a layer over the event, not the event: a failed read
@@ -793,9 +809,20 @@
 		} catch (e) {
 			// A rejection anywhere in here used to escape and leave `loading`
 			// true, so the race-day page skeletoned forever with no way out.
-			loadError = errorCopy(e, m, 'clubs/[slug]/events/[id]: loadError');
+			await loadFailed(e, inPlace);
 		} finally {
 			if (!leavingForRun) loading = false;
+		}
+	}
+
+	async function loadFailed(e: unknown, inPlace: boolean) {
+		const copy = errorCopy(e, m, 'clubs/[slug]/events/[id]: loadError');
+		// An answer already saved must not cost the page it was given on.
+		if (inPlace && event && activeInstance) {
+			await reloadInstance();
+			detailsError ??= copy;
+		} else {
+			loadError = copy;
 		}
 	}
 
@@ -804,98 +831,160 @@
 	// and a refresh failure reported under one of those would be wrong.
 	async function reloadInstance() {
 		if (!event || !club || !activeInstance) return;
+		const instance = activeInstance;
 		try {
-			await readInstance();
-			instanceError = null;
+			await readInstance(event, club.id, instance);
 		} catch (e) {
-			instanceError = errorCopy(e, m, 'clubs/[slug]/events/[id]: instanceError');
+			if (activeInstance === instance) {
+				instanceError = errorCopy(e, m, 'clubs/[slug]/events/[id]: instanceError');
+			}
 		}
 	}
 
-	async function readInstance() {
-		if (!event || !club || !activeInstance) return;
+	async function readInstance(ev: EventWithMeta, clubId: string, instance: string) {
+		// The reader can pick another date, or leave, during any read below, and
+		// this date's answer must not be drawn under that one.
+		const moved = () => lifetime.aborted || activeInstance !== instance;
 		// A scheduled or self-timed session is created lazily; the page's first
 		// read creates it when it is due (ensure_race_session).
-		if (event.race_start_mode && event.race_start_mode !== 'host_go') {
-			await ensureRaceSession(event.id, activeInstance);
+		if (ev.race_start_mode && ev.race_start_mode !== 'host_go') {
+			await ensureRaceSession(ev.id, instance);
+			if (moved()) return;
 		}
-		const res = await Promise.all([
-			fetchEventAttendees(event.id, activeInstance, { limit: ROSTER_PAGE_SIZE }),
-			event.route_id ? fetchRouteById(event.route_id) : Promise.resolve(null),
-			fetchClubPosts(club.id, 50),
-			fetchEventResults(event.id, activeInstance),
-			fetchRaceSession(event.id, activeInstance),
-			fetchEventPhotos(event.id, activeInstance),
-			fetchEventRsvpSummary(event.id, activeInstance),
-			canStewardEventPhotos(event.id)
+		// `money` decides whether a place may be offered for sale; a failure in
+		// `details` is only told beside the page.
+		const money = readGroup();
+		const details = readGroup();
+		const tellDetails = () => {
+			detailsError =
+				details.failure === null
+					? null
+					: errorCopy(details.failure, m, 'clubs/[slug]/events/[id]: detailsError');
+		};
+		const [roster, routeRead, feed, resultRows, session, photos, summary, steward, price, course] = await Promise.all([
+			details.read(fetchEventAttendees(ev.id, instance, { limit: ROSTER_PAGE_SIZE })),
+			details.read(ev.route_id ? fetchRouteById(ev.route_id) : Promise.resolve(null)),
+			details.read(fetchClubPosts(clubId, 50)),
+			details.read(fetchEventResults(ev.id, instance)),
+			fetchRaceSession(ev.id, instance),
+			fetchEventPhotos(ev.id, instance),
+			money.read(fetchEventRsvpSummary(ev.id, instance)),
+			canStewardEventPhotos(ev.id),
+			money.read(fetchEventPricing(ev.id, instance)),
+			fetchMyEventCourse(ev.id, instance).then(
+				(id) => ({ value: id ?? '' }),
+				(ce: unknown) => {
+					console.warn('fetchMyEventCourse failed', ce);
+					return null;
+				}
+			)
 		]);
-		attendees = res[0].rows;
-		attendeesNext = res[0].next;
-		attendeesHasMore = res[0].next !== null;
-		route = res[1];
-		eventPosts = (res[2] as ClubPostWithAuthor[]).filter(
-			(p) =>
-				p.event_id === event!.id &&
-				(!p.event_instance_start || sameInstant(p.event_instance_start, activeInstance))
-		);
-		results = res[3];
-		raceSession = res[4];
-		try {
-			courseChoice = (await fetchMyEventCourse(event.id, activeInstance)) ?? '';
-		} catch (ce) {
-			console.warn('fetchMyEventCourse failed', ce);
+		if (moved()) return;
+		// Rows already on screen stay through a failed re-read of the same date,
+		// never under another one.
+		if (detailsFor !== instance) {
+			attendees = [];
+			attendeesNext = null;
+			attendeesHasMore = false;
+			eventPosts = [];
+			results = [];
+			myClaims = new Map();
+			pendingClaims = [];
+			detailsFor = instance;
 		}
-		eventPhotos = res[5].photos;
-		eventPhotosError = res[5].error ? errorCopy(res[5].error, m, 'clubEvent.photosLoadFailed') : null;
-		rsvpSummary = res[6];
-		photoSteward = res[7];
-		pricing = await fetchEventPricing(event.id, activeInstance);
+		if (roster) {
+			attendees = roster.value.rows;
+			attendeesNext = roster.value.next;
+			attendeesHasMore = roster.value.next !== null;
+		}
+		if (routeRead) route = routeRead.value;
+		if (feed) {
+			eventPosts = (feed.value as ClubPostWithAuthor[]).filter(
+				(p) =>
+					p.event_id === ev.id &&
+					(!p.event_instance_start || sameInstant(p.event_instance_start, instance))
+			);
+		}
+		resultsFailed = resultRows === null;
+		if (resultRows) results = resultRows.value;
+		tellDetails();
+		raceSession = session;
+		eventPhotos = photos.photos;
+		eventPhotosError = photos.error ? errorCopy(photos.error, m, 'clubEvent.photosLoadFailed') : null;
+		photoSteward = steward;
+		if (course) courseChoice = course.value;
 		// The buyer's own order for this instance, so the registered-state
 		// surface can offer Cancel + reflect an in-flight refund (P2). Only
 		// meaningful on a priced event with a signed-in viewer.
-		myOrder = pricing && myUserId ? await fetchMyOrder(event.id, activeInstance) : null;
-		placeUnknown = false;
-		try {
-			myPlace = pricing && myUserId ? await fetchMyWaitlistPlace(event.id, activeInstance) : null;
-		} catch (e) {
-			console.error('waitlist place read failed:', e);
-			myPlace = null;
-			placeUnknown = true;
+		const buyer = !!price?.value && myUserId !== null;
+		const [order, place, returned] = await Promise.all([
+			buyer ? money.read(fetchMyOrder(ev.id, instance)) : null,
+			buyer
+				? fetchMyWaitlistPlace(ev.id, instance).catch((e: unknown) => {
+						console.error('waitlist place read failed:', e);
+						return 'failed' as const;
+					})
+				: null,
+			buyer ? details.read(fetchMyReturnedPayment(ev.id, instance)) : { value: null }
+		]);
+		if (moved()) return;
+		// Set together, so no sale is drawn from one answer without the others.
+		if (summary) {
+			rsvpSummary = summary.value;
+			summaryFor = instance;
 		}
-		// A cancelled occurrence can still owe registrants money (a refund that
-		// failed, or a buyer who paid in the moment before the cancel), so its
-		// organisers see what is left and can re-run the refunds. Read
-		// regardless of `pricing`: a price removed after people paid is still
-		// money owed. A failed read hides the panel rather than the page.
-		try {
-			occurrenceRefunds = isEventOrganiser
-				? await fetchCancelledOccurrenceRefunds(
-						event.id,
-						exceptions.map((e) => e.instance_start)
-					)
-				: [];
-		} catch (e) {
-			console.error('cancelled occurrence refunds read failed:', e);
-			occurrenceRefunds = [];
+		if (price) {
+			if (returned) returnedPayment = returned.value;
+			else if (pricingFor !== instance) returnedPayment = null;
+			pricing = price.value;
+			pricingFor = instance;
+			myOrder = order?.value ?? null;
+			placeUnknown = place === 'failed';
+			myPlace = place === 'failed' ? null : place;
 		}
+		instanceError =
+			money.failure === null
+				? null
+				: errorCopy(money.failure, m, 'clubs/[slug]/events/[id]: instanceError');
 		// Bib-result claims (persona #43): the viewer's own claim state for
 		// the pending-row affordance, and the organiser's adjudication queue.
-		myClaims = myUserId
-			? await fetchMyEventResultClaims(event.id, activeInstance)
-			: new Map();
-		pendingClaims = isEventOrganiser
-			? await fetchPendingEventResultClaims(event.id, activeInstance)
-			: [];
+		// The refunds are read regardless of `pricing`: a price removed after
+		// people paid is still money owed.
+		const [mine, pending, refunds] = await Promise.all([
+			myUserId ? details.read(fetchMyEventResultClaims(ev.id, instance)) : { value: new Map() },
+			isEventOrganiser
+				? details.read(fetchPendingEventResultClaims(ev.id, instance))
+				: { value: [] },
+			isEventOrganiser
+				? details.read(
+						fetchOccurrenceRefunds(
+							ev.id,
+							exceptions.map((e) => e.instance_start)
+						)
+					)
+				: { value: [] }
+		]);
+		if (moved()) return;
+		if (mine) myClaims = mine.value;
+		if (pending) pendingClaims = pending.value;
+		if (refunds) occurrenceRefunds = refunds.value;
+		tellDetails();
 	}
+
+	let attendeesShown = 0;
+	const firstAddedAttendee = () => document.querySelectorAll<HTMLElement>('.attendees .attendee')[attendeesShown];
 
 	async function loadMoreAttendees() {
 		if (!event || !activeInstance || attendeesLoadingMore || !attendeesHasMore || !attendeesNext) return;
 		attendeesLoadingMore = true;
+		attendeesShown = attendees.length;
 		try {
-			const more = await fetchEventAttendees(event.id, activeInstance, {
+			const instance = activeInstance;
+			const more = await fetchEventAttendees(event.id, instance, {
 				limit: ROSTER_PAGE_SIZE,
 				after: attendeesNext
 			});
+			if (activeInstance !== instance) return;
 			attendees = appendPage(attendees, more.rows, (a) => a.user_id);
 			attendeesNext = more.next;
 			attendeesHasMore = more.next !== null;
@@ -1260,6 +1349,14 @@
 			raceBusy = false;
 		}
 	}
+
+	/// A decided result swaps its button for the opposite one, or for none.
+	const resultRow = (id: string) => [
+		`[data-result="${id}"] .approve`,
+		`[data-result="${id}"] .reject`,
+		`[data-result="${id}"]`,
+		'#event-results-title'
+	];
 
 	async function handleApprove(userId: string, approve: boolean) {
 		if (!event || !activeInstance || resultActionBusy) return;
@@ -1690,8 +1787,9 @@
 				}
 				return;
 			}
-			const fresh = await fetchRaceSession(event.id, activeInstance);
-			raceSession = fresh;
+			const instance = activeInstance;
+			const fresh = await fetchRaceSession(event.id, instance);
+			if (activeInstance === instance) raceSession = fresh;
 		}, 2000);
 	}
 
@@ -1819,7 +1917,9 @@
 	}
 
 	/// Every answer this page writes goes through here. False when the
-	/// occurrence was called off: nothing was sent, and the reader is told.
+	/// occurrence was called off, or the organiser moved the event off it:
+	/// nothing was saved, and the reader is told. A date that is gone is
+	/// dropped from the page, so the caller's reload lands on the next one.
 	async function sendAnswer(
 		eventId: string,
 		instance: string,
@@ -1833,12 +1933,20 @@
 			send: () => rsvpEvent(eventId, status, instance, courseId)
 		});
 		if (sent === 'sent') return true;
+		if (sent === 'date_gone') {
+			showToast(m('clubEvent.occurrenceMoved'), 'error');
+			activeInstance = null;
+			return false;
+		}
 		showToast(
 			m(event?.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'),
 			'error'
 		);
 		return false;
 	}
+
+	/// The page after a full read: its Retry when that failed, else its title.
+	const LOADED = ['[data-testid="club-event-load-retry"]', '#main-content h1'];
 
 	async function rsvp(status: RsvpStatus) {
 		if (!event || !activeInstance || busy) return;
@@ -1860,7 +1968,7 @@
 				courseError = null;
 				await sendAnswer(event.id, activeInstance, status, rsvpCourseId());
 			}
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed');
 		} finally {
@@ -1887,7 +1995,7 @@
 			if (await sendAnswer(event.id, activeInstance, viewerRsvpForActive, id)) {
 				showToast(m('clubEvent.courseChanged'), 'success');
 			} else {
-				await load();
+				await load({ inPlace: true });
 			}
 		} catch (e: unknown) {
 			error = errorCopy(e, m, 'clubEvent.rsvpFailed', 'clubEvent.rsvpFailed');
@@ -1940,12 +2048,16 @@
 						? 'clubEvent.registerSalesClosed'
 						: code === 'instance_not_found'
 							? 'clubEvent.registerSessionNotFound'
-							: code === 'host_cannot_take_payment' ||
-								  code === 'event_has_no_host' ||
-								  code === 'event_not_priced' ||
-								  code === 'stripe_not_configured'
-								? 'clubEvent.registerHostUnavailable'
-								: null;
+							: code === 'already_registered'
+								? 'clubEvent.registered'
+								: code === 'payment_processing'
+									? 'clubEvent.paymentProcessingSlow'
+									: code === 'host_cannot_take_payment' ||
+										  code === 'event_has_no_host' ||
+										  code === 'event_not_priced' ||
+										  code === 'stripe_not_configured'
+										? 'clubEvent.registerHostUnavailable'
+										: null;
 			showToast(
 				key ? m(key) : errorCopy(e, m, 'clubEvent.registerFailed', 'clubEvent.registerFailed'),
 				'error'
@@ -1998,10 +2110,19 @@
 	/// a false-failure toast — the money may already be taken.
 	async function pollForPaidOrder() {
 		if (!event || !activeInstance) return;
+		const { id } = event;
+		const instance = activeInstance;
 		paymentState = 'processing';
 		for (let i = 0; i < 10; i++) {
-			const order = await fetchMyOrder(event.id, activeInstance);
-			if (order?.status === 'paid') {
+			const order = await fetchMyOrder(id, instance).catch(() => null);
+			if (lifetime.aborted) return;
+			// The money arrived and bought no place: the reload says why.
+			if (order?.refund_owed_at) {
+				paymentState = 'idle';
+				await load();
+				return;
+			}
+			if (order?.status === 'paid' && order.seated_at) {
 				paymentState = 'confirmed';
 				showToast(m('clubEvent.paymentConfirmed'), 'success');
 				await load();
@@ -2100,7 +2221,7 @@
 		retryingRefundsFor = instanceStart;
 		try {
 			reportOccurrenceRefunds(await cancelPaidEventInstance(event.id, instanceStart, null));
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			showToast(occurrenceCancelError(e), 'error');
 		} finally {
@@ -2280,7 +2401,7 @@
 				<strong>{m('clubEvent.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load} data-testid="club-event-load-retry"
+			<button class="btn btn-outline" onclick={handsFocus(() => load(), LOADED)} data-testid="club-event-load-retry"
 				>{m('clubEvent.retry')}</button
 			>
 		</div>
@@ -2425,16 +2546,16 @@
 				{/if}
 			</div>
 			<div class="hero-side">
-				{#if instanceError !== null}
+				{#if instanceError !== null || detailsError !== null}
 					<div class="error-banner instance-error" role="alert" data-testid="club-event-instance-error">
 						<span class="material-symbols" aria-hidden="true">error</span>
 						<div>
 							<strong>{m('clubEvent.instanceLoadError')}</strong>
-							{#if instanceError}<span class="error-detail">{instanceError}</span>{/if}
+							{#if instanceError || detailsError}<span class="error-detail">{instanceError || detailsError}</span>{/if}
 						</div>
 						<button
 							class="btn btn-outline"
-							onclick={reloadInstance}
+							onclick={handsFocus(reloadInstance)}
 							data-testid="club-event-instance-retry">{m('clubEvent.retry')}</button
 						>
 					</div>
@@ -2450,6 +2571,16 @@
 								{m('clubEvent.refundFailedContact')}
 							</a>
 						</div>
+					</div>
+				{/if}
+				{#if returnedPayment && pricingKnown && !refundFailed}
+					<div class="cancelled-banner" role="status" data-testid="returned-payment">
+						<span class="material-symbols" aria-hidden="true">payments</span>
+						<div>{m(RETURNED_COPY[returnedPayment.reason] ?? 'clubEvent.returnedCalledOff', {
+							price: formatPrice(fromMinorUnits(returnedPayment.amount_cents, returnedPayment.currency), {
+								currency: returnedPayment.currency.toUpperCase()
+							})
+						})}</div>
 					</div>
 				{/if}
 				{#if seriesCancelled && !activeException}
@@ -2487,7 +2618,7 @@
 								: m('clubEvent.reinstateEvent')}
 						</button>
 					{/if}
-				{:else if !isPast && pricing}
+				{:else if !isPast && pricing && pricingKnown}
 					<div class="register-box" data-testid="register-box">
 						<div class="register-price">
 							<span class="register-price-label">{m('clubEvent.priceLabel')}</span>
@@ -2523,7 +2654,7 @@
 							<button
 								type="button"
 								class="btn btn-outline register-cta"
-								onclick={reloadInstance}
+								onclick={handsFocus(reloadInstance, ['[data-testid="register-cta"]', '#main-content h1'])}
 								data-testid="register-unknown-retry"
 							>
 								{m('clubEvent.retry')}
@@ -2614,14 +2745,17 @@
 							</button>
 						{/if}
 					</div>
-				{:else if !isPast && auth.user}
+				{:else if !isPast && auth.user && pricingKnown}
 					{#if courses.length > 1}
 						<label class="course-pick">
 							<span>{m('clubEvent.yourCourse')}</span>
 							<select
 								value={courseChoice}
-								onchange={(e) => chooseCourse(e.currentTarget.value)}
-								disabled={busy}
+								onchange={(e) => {
+									if (busy) e.currentTarget.value = courseChoice;
+									else void chooseCourse(e.currentTarget.value);
+								}}
+								aria-busy={busy}
 								data-testid="rsvp-course-select"
 								aria-describedby={courseError ? 'rsvp-course-error' : undefined}
 							>
@@ -2650,8 +2784,8 @@
 								: viewerRsvpForActive === 'waitlisted'
 									? rsvpStatusLabel('waitlisted')
 									: m('clubEvent.imIn')}
-							onclick={() => rsvp('going')}
-							disabled={busy}
+							onclick={handsFocus(() => rsvp('going'), LOADED)}
+							aria-disabled={busy}
 						>
 							<span class="material-symbols" aria-hidden="true">
 								{viewerRsvpForActive === 'going'
@@ -2675,8 +2809,8 @@
 							class:active={viewerRsvpForActive === 'maybe'}
 							aria-pressed={viewerRsvpForActive === 'maybe'}
 							aria-label={rsvpStatusLabel('maybe')}
-							onclick={() => rsvp('maybe')}
-							disabled={busy}
+							onclick={handsFocus(() => rsvp('maybe'), LOADED)}
+							aria-disabled={busy}
 						>
 							<span class="material-symbols" aria-hidden="true">help_outline</span>
 							<span class="rsvp-label">{rsvpStatusLabel('maybe')}</span>
@@ -2688,8 +2822,8 @@
 							class:active={viewerRsvpForActive === 'declined'}
 							aria-pressed={viewerRsvpForActive === 'declined'}
 							aria-label={m('clubEvent.cantMakeIt')}
-							onclick={() => rsvp('declined')}
-							disabled={busy}
+							onclick={handsFocus(() => rsvp('declined'), LOADED)}
+							aria-disabled={busy}
 						>
 							<span class="material-symbols" aria-hidden="true">close</span>
 							<span class="rsvp-label">{m('clubEvent.cantMakeIt')}</span>
@@ -2852,12 +2986,17 @@
 							{#if row.state.returned > 0}
 								<p>{m('clubEvent.occurrenceRefundsReturned', { n: row.state.returned })}</p>
 							{/if}
-							{#if row.state.owed > 0}
+							{#if row.state.done > 0}
+								<p>{m('clubEvent.occurrenceRefundsDone', { n: row.state.done })}</p>
+							{/if}
+							{#if row.state.owed > 0 && !row.cancelled}
+								<p>{m('clubEvent.occurrenceRefundsAuto')}</p>
+							{:else if row.state.owed > 0}
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
 									onclick={() => retryOccurrenceRefunds(row.instanceStart)}
-									disabled={retryingRefundsFor !== null}
+									aria-disabled={retryingRefundsFor !== null}
 									data-testid="occurrence-refunds-retry"
 								>
 									{retryingRefundsFor === row.instanceStart
@@ -3043,10 +3182,10 @@
 
 		<section class="card">
 			<div class="results-head">
-				<h3>{m('clubEvent.resultsTitle', { n: results.length })}</h3>
+				<h3 id="event-results-title">{m('clubEvent.resultsTitle', { n: results.length })}</h3>
 				<div class="results-actions">
 					{#if isEventOrganiser}
-						<button type="button" class="btn-link" onclick={openImport}>{m('clubEvent.importResultsCsv')}</button>
+						<button type="button" class="btn-link" onclick={openImport} id="event-import-results">{m('clubEvent.importResultsCsv')}</button>
 						{#if results.length > 0}
 							<button type="button" class="btn-link" onclick={exportResultsCsv}>{m('clubEvent.downloadResultsCsv')}</button>
 						{/if}
@@ -3063,7 +3202,7 @@
 				</div>
 			</div>
 			{#if results.length === 0}
-				<p class="muted">{m('clubEvent.noResultsYet')}</p>
+				<p class="muted">{resultsFailed ? m('clubEvent.resultsLoadFailed') : m('clubEvent.noResultsYet')}</p>
 			{:else}
 				{#each resultBoards as board (board.course?.id ?? 'none')}
 				{#if resultBoards.length > 1}
@@ -3076,7 +3215,7 @@
 				{:else}
 				<ol class="results" data-testid="course-board">
 					{#each board.results as r (rowKey(r))}
-						<li class="result" class:me={r.user_id !== null && r.user_id === myUserId} class:pending={!r.organiser_approved}>
+						<li class="result" data-result={r.id} class:me={r.user_id !== null && r.user_id === myUserId} class:pending={!r.organiser_approved}>
 							<span class="rank">{r.organiser_approved ? (r.rank ?? '—') : '…'}</span>
 							<Avatar url={r.avatar_url} name={r.display_name} size="2rem" font="0.85rem" bg="seed" seedHue={hashHue(rowKey(r))} />
 							<div class="res-info">
@@ -3111,13 +3250,13 @@
 								</button>
 							{/if}
 							{#if isRaceDirector && r.user_id !== null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" disabled={resultActionBusy !== null} onclick={() => handleApprove(r.user_id!, true)}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApprove(r.user_id!, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
 							{:else if isRaceDirector && r.user_id !== null && r.organiser_approved && r.user_id !== myUserId}
-								<button type="button" class="btn-link reject" disabled={resultActionBusy !== null} onclick={() => handleApprove(r.user_id!, false)}>{m('clubEvent.unverify')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApprove(r.user_id!, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
 							{:else if isRaceDirector && r.user_id === null && !r.organiser_approved}
-								<button type="button" class="btn-link approve" disabled={resultActionBusy !== null} onclick={() => handleApproveById(r.id, true)}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApproveById(r.id, true), resultRow(r.id))}>{m('clubEvent.approve')}</button>
 							{:else if isRaceDirector && r.user_id === null && r.organiser_approved}
-								<button type="button" class="btn-link reject" disabled={resultActionBusy !== null} onclick={() => handleApproveById(r.id, false)}>{m('clubEvent.unverify')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => handleApproveById(r.id, false), resultRow(r.id))}>{m('clubEvent.unverify')}</button>
 							{/if}
 							{#if isRaceDirector || (isEventOrganiser && r.user_id === null)}
 								<button
@@ -3132,7 +3271,7 @@
 								{#if myClaims.get(r.id) === 'pending'}
 									<span class="claim-pending">{m('clubEvent.claimPending')}</span>
 								{:else}
-									<button type="button" class="btn-link claim" disabled={resultActionBusy !== null} onclick={() => claimResult(r.id)}>{m('clubEvent.thisIsMe')}</button>
+									<button type="button" class="btn-link claim" aria-disabled={resultActionBusy !== null} onclick={handsFocus(() => claimResult(r.id), resultRow(r.id))}>{m('clubEvent.thisIsMe')}</button>
 								{/if}
 							{/if}
 						</li>
@@ -3171,7 +3310,7 @@
 						<button type="button" class="btn btn-secondary btn-sm" onclick={saveEditResult} disabled={editBusy} data-testid="edit-result-save">
 							{editBusy ? m('clubEvent.submitting') : m('clubEvent.editResultSave')}
 						</button>
-						<button type="button" class="btn-link" onclick={() => (editingResult = null)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(() => (editingResult = null), `[data-result="${editingResult.id}"] .edit-result`)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -3187,8 +3326,8 @@
 									<strong>{c.claimant_name ?? m('clubEvent.runnerFallback')}</strong> {m('clubEvent.claimsBib', { bib: c.bib ?? '—' })}
 									{#if c.finisher_name}<span class="muted">({c.finisher_name})</span>{/if}
 								</span>
-								<button type="button" class="btn-link approve" disabled={resultActionBusy !== null} onclick={() => decideClaim(c.id, true)}>{m('clubEvent.approve')}</button>
-								<button type="button" class="btn-link reject" disabled={resultActionBusy !== null} onclick={() => decideClaim(c.id, false)}>{m('clubEvent.reject')}</button>
+								<button type="button" class="btn-link approve" aria-disabled={resultActionBusy !== null} onclick={handsFocusToNext(() => decideClaim(c.id, true), '.claims-queue .approve', '#event-results-title')}>{m('clubEvent.approve')}</button>
+								<button type="button" class="btn-link reject" aria-disabled={resultActionBusy !== null} onclick={handsFocusToNext(() => decideClaim(c.id, false), '.claims-queue .reject', '#event-results-title')}>{m('clubEvent.reject')}</button>
 							</li>
 						{/each}
 					</ul>
@@ -3274,7 +3413,7 @@
 								? m('clubEvent.importing')
 								: m('clubEvent.importButton', { n: importPreview.length })}
 						</button>
-						<button type="button" class="btn-link" onclick={closeImport} disabled={importBusy}>{m('clubEvent.cancel')}</button>
+						<button type="button" class="btn-link" onclick={handsFocus(closeImport, '#event-import-results')} disabled={importBusy}>{m('clubEvent.cancel')}</button>
 					</div>
 				</div>
 			{/if}
@@ -3366,7 +3505,7 @@
 
 		<section class="card" data-testid="event-photos">
 			<div class="results-head">
-				<h3>{m('clubEvent.photosTitle', { n: eventPhotos.filter((p) => !p.hidden_at).length })}</h3>
+				<h3 id="event-photos-title">{m('clubEvent.photosTitle', { n: eventPhotos.filter((p) => !p.hidden_at).length })}</h3>
 				<div class="photo-actions">
 					{#if stewardCanPost}
 						<button
@@ -3442,7 +3581,7 @@
 			{#if eventPhotosError}
 				<p class="error" role="alert" data-testid="event-photos-error">
 					{m('clubEvent.photosLoadFailed', { error: eventPhotosError })}
-					<button type="button" class="btn-link" onclick={reloadEventPhotos}>{m('clubEvent.retry')}</button>
+					<button type="button" class="btn-link" onclick={handsFocus(reloadEventPhotos, '#event-photos-title')}>{m('clubEvent.retry')}</button>
 				</p>
 			{:else if eventPhotos.length === 0}
 				<p class="muted">
@@ -3503,7 +3642,7 @@
 
 		<section class="card">
 			<h3>{m('clubEvent.attendeesTitle', { n: attendeeTotal })}</h3>
-			{#if attendeeTotal === 0}
+			{#if attendeeTotal === 0 && instanceError === null}
 				<div class="attendees-empty">
 					<span class="material-symbols" aria-hidden="true">group_add</span>
 					<div>
@@ -3565,7 +3704,7 @@
 				</div>
 				{#if attendeesHasMore}
 					<div class="load-more">
-						<button class="btn btn-outline" onclick={loadMoreAttendees} disabled={attendeesLoadingMore}>
+						<button class="btn btn-outline" onclick={handsFocus(loadMoreAttendees, firstAddedAttendee)} aria-disabled={attendeesLoadingMore}>
 							{attendeesLoadingMore ? m('profile.loadingShort') : m('profile.loadMore')}
 						</button>
 					</div>
@@ -4405,10 +4544,11 @@
 		cursor: pointer;
 		transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 	}
-	.rsvp-opt:hover:not(:disabled) {
+	.rsvp-opt:hover:not([aria-disabled='true']) {
 		background: var(--color-bg-secondary);
 	}
-	.rsvp-opt:disabled {
+	.course-pick select[aria-busy='true'],
+	.rsvp-opt[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: not-allowed;
 	}
@@ -4975,6 +5115,7 @@
 	.run-option:hover { border-color: var(--color-primary); }
 	.picker-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.4rem;
 		margin-top: var(--space-md);
 	}

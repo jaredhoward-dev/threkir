@@ -351,6 +351,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get importFileUnreadable => 'Ce fichier n\'est pas au format attendu.';
 
   @override
+  String get importAccountChanged =>
+      'Le compte connecté a changé pendant l\'importation, qui s\'est donc arrêtée. Les courses déjà enregistrées restent sur le premier compte. Pour ajouter les autres, connectez-vous à ce compte et relancez l\'importation.';
+
+  @override
   String get importRefusedNotStravaExport =>
       'Ce n\'est pas un export Strava : il ne contient pas de fichier activities.csv.';
 
@@ -588,6 +592,67 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importResultFilledMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cartes ajoutées à $count courses qui n\'en avaient pas',
+      one: 'Carte ajoutée à $count course qui n\'en avait pas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses sont là sans leur carte. Choisissez à nouveau le même fichier pour les ajouter.',
+      one:
+          '$count course est là sans sa carte. Choisissez à nouveau le même fichier pour l\'ajouter.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultFilledPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos manquantes ajoutées',
+      one: '$count photo manquante ajoutée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultMissingPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Il manque des photos à $count courses. Choisissez à nouveau le même fichier pour les ajouter.',
+      one:
+          'Il manque des photos à $count course. Choisissez à nouveau le même fichier pour les ajouter.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultPhotosHeld(int count, String action) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses ont des photos en attente, car leurs cartes sont trop volumineuses pour être enregistrées dans votre compte. Ouvrez chaque course et touchez « $action ». Choisissez ensuite à nouveau le même fichier pour ajouter leurs photos.',
+      one:
+          '$count course a des photos en attente, car sa carte est trop volumineuse pour être enregistrée dans votre compte. Ouvrez la course et touchez « $action ». Choisissez ensuite à nouveau le même fichier pour ajouter ses photos.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importResultUnreadableMaps(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -596,6 +661,19 @@ class AppLocalizationsFr extends AppLocalizations {
           '$count courses sont là sans leur carte, car leurs fichiers dans l\'archive n\'ont pas pu être lus.',
       one:
           '$count course est là sans sa carte, car son fichier dans l\'archive n\'a pas pu être lu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultTooLargeMaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses sont là, mais leurs cartes sont trop volumineuses pour être enregistrées dans votre compte. Choisir à nouveau le fichier n\'y changera rien.',
+      one:
+          '$count course est là, mais sa carte est trop volumineuse pour être enregistrée dans votre compte. Choisir à nouveau le fichier n\'y changera rien.',
     );
     return '$_temp0';
   }
@@ -723,6 +801,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importRestoreWarnRunUnusableId(int index) {
+    return 'La course n° $index de la sauvegarde a un identifiant que cette application ne peut pas utiliser et a été ignorée.';
+  }
+
+  @override
+  String importRestoreWarnRouteUnusableId(int index) {
+    return 'L\'itinéraire n° $index de la sauvegarde a un identifiant que cette application ne peut pas utiliser et a été ignoré.';
+  }
+
+  @override
   String importRestoreWarnRunPresent(String id) {
     return 'La course $id est déjà sur cet appareil et a été ignorée.';
   }
@@ -753,6 +841,16 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String importRestoreWarnRoute(String id, String error) {
     return 'L\'itinéraire $id n\'a pas été restauré : $error';
+  }
+
+  @override
+  String importRestoreWarnGymUnusableId(int index) {
+    return 'La séance de musculation n° $index de la sauvegarde n\'a pas d\'identifiant utilisable par cette application et a été ignorée.';
+  }
+
+  @override
+  String importRestoreWarnFoodUnusableId(int index) {
+    return 'L\'entrée alimentaire n° $index de la sauvegarde n\'a pas d\'identifiant utilisable par cette application et a été ignorée.';
   }
 
   @override
@@ -3153,7 +3251,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runBackgroundLocationPaused =>
-      'Le suivi a été mis en pause pendant votre absence — le chrono a continué et rien n\'a été perdu, mais la distance parcourue hors écran n\'a pas été comptée. Réglez la localisation sur « Toujours autoriser » pour suivre en arrière-plan.';
+      'La distance hors écran n\'a pas été comptée, mais le temps, si. Réglez la localisation sur « Toujours autoriser ».';
 
   @override
   String get runPreciseLocationOff =>
@@ -3550,7 +3648,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String historySyncPartial(int synced, int total, String error) {
-    return '$synced/$total synchronisées. Erreur : $error';
+    return '$synced/$total synchronisées. $error';
   }
 
   @override
@@ -3558,13 +3656,94 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count courses n\'ont pas pu téléverser leur trace GPS — le reste a été synchronisé. Les courses en échec feront l\'objet d\'une nouvelle tentative au prochain cycle.',
-      one:
-          '$count course n\'a pas pu téléverser sa trace GPS — le reste a été synchronisé. Une nouvelle tentative aura lieu au prochain cycle.',
+      other: 'Les cartes de $count courses n\'ont pas pu être téléversées.',
+      one: 'La carte de $count course n\'a pas pu être téléversée.',
     );
     return '$_temp0';
   }
+
+  @override
+  String historySyncImportsWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses importées sont en attente, car l\'app n\'a pas pu vérifier si elles sont déjà dans votre compte.',
+      one:
+          '$count course importée est en attente, car l\'app n\'a pas pu vérifier si elle est déjà dans votre compte.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Le serveur n\'a pas accepté $count courses. Si cela se reproduit, ouvrez chaque course et vérifiez ses informations.',
+      one:
+          'Le serveur n\'a pas accepté $count course. Si cela se reproduit, ouvrez la course et vérifiez ses informations.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnconfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses ont été envoyées, mais l\'app n\'a pas pu vérifier qu\'elles sont bien arrivées.',
+      one:
+          '$count course a été envoyée, mais l\'app n\'a pas pu vérifier qu\'elle est bien arrivée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses n\'ont pas encore été téléversées.',
+      one: '$count course n\'a pas encore été téléversée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historySyncSeveralReasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses attendent encore d\'être téléversées, pour des raisons différentes.',
+      one: '$count course attend encore d\'être téléversée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncTriesAgain =>
+      'Tout est encore sur ce téléphone, et l\'app réessaiera d\'elle-même.';
+
+  @override
+  String historySyncHeartRate(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'La fréquence cardiaque de $count courses importées n\'a pas pu être téléversée. Elle est encore sur ce téléphone.',
+      one:
+          'La fréquence cardiaque de $count course importée n\'a pas pu être téléversée. Elle est encore sur ce téléphone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historySyncHeartRateRetrying =>
+      'L\'app réessaie une fois de plus.';
 
   @override
   String historySyncAllDone(int count) {
@@ -4752,7 +4931,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeBuilderLoopDialogBody =>
-      'Distance cible — nous créerons une boucle radiale autour du centre actuel de la carte.';
+      'Distance cible. La boucle part du centre de la carte et y revient.';
 
   @override
   String get routeBuilderCancel => 'Annuler';
@@ -6414,6 +6593,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre export de données a expiré. Demandez-en un autre si vous en avez encore besoin';
 
   @override
+  String get profileNotifStravaRunRemoved =>
+      'Vous avez supprimé une course sur Strava, elle a donc été retirée ici aussi. Elle sera effacée définitivement sous 2 jours, même si vous la restaurez';
+
+  @override
+  String get profileNotifPaymentReturned =>
+      'Un paiement que vous avez fait pour un événement vous est rendu.';
+
+  @override
   String get profileNotifRefundFailed =>
       'Un remboursement que nous avions lancé n\'a pas pu aboutir. L\'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.';
 
@@ -6526,7 +6713,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get discoverNearLabel => 'À proximité';
 
   @override
-  String get discoverNearPlaceholder => 'Près d\'un lieu…';
+  String get discoverNearPlaceholder => 'Près d\'un lieu';
 
   @override
   String get discoverNearMe => 'Près de moi';
@@ -7125,6 +7312,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventOccurrenceCancelled => 'Cette occurrence a été annulée.';
+
+  @override
+  String get eventOccurrenceMoved =>
+      'Cette date n\'est plus au programme, votre réponse n\'a donc pas été enregistrée. Vérifiez la date actuelle et répondez à nouveau.';
 
   @override
   String get eventRsvpWaitlisted => 'En liste d\'attente';
@@ -9707,6 +9898,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get recentlyDeletedGoneOnStrava =>
+      'Cette course a été supprimée sur Strava. Elle sera donc effacée définitivement sous 2 jours, même si vous la restaurez.';
+
+  @override
   String get recentlyDeletedRestore => 'Restaurer';
 
   @override
@@ -9986,6 +10181,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get waitingFieldOrder => 'Ordre des exercices';
 
   @override
+  String get waitingFieldTempo => 'Tempo';
+
+  @override
   String get waitingFieldFoodOrder => 'Ordre des aliments';
 
   @override
@@ -10184,6 +10382,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String recentlyDeletedRunsNotDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses sont de retour. Impossible de les déplacer vers Supprimés récemment : elles n\'ont donc pas été supprimées.',
+      one:
+          '$count course est de retour. Impossible de la déplacer vers Supprimés récemment : elle n\'a donc pas été supprimée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get dataDownloadTitle => 'Télécharger mes données';
 
   @override
@@ -10202,7 +10413,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dataDownloadListHint =>
-      'Un fichier de tableur, dans vos unités et à votre heure locale. Importer des courses ne le relit que sous forme d\'entrées simples sans carte ; pour une copie à restaurer, choisissez Tout.';
+      'Un fichier de tableur, dans vos unités et à votre heure locale. En l\'important, vous retrouvez la date, la distance, le temps, le titre, le type et le dénivelé de chaque course, mais pas les cartes.';
 
   @override
   String get dataDownloadDownload => 'Télécharger';
@@ -10491,7 +10702,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get integrationsStravaCsrfMismatch =>
-      'Connexion Strava refusée : incohérence de l\'état CSRF. Réessayez.';
+      'La connexion Strava n\'a pas pu être vérifiée. Réessayez de vous connecter.';
 
   @override
   String integrationsStravaConnectFailed(String error) {
@@ -10519,6 +10730,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Strava n\'accepte plus cette connexion. Déconnectez Strava, puis connectez-le à nouveau.';
 
   @override
+  String get integrationsStravaErrUnavailable =>
+      'Strava est injoignable pour le moment. Votre connexion Strava fonctionne, il n\'y a rien à reconnecter. Réessayez un peu plus tard.';
+
+  @override
   String get integrationsStravaConnected => 'Strava connecté.';
 
   @override
@@ -10532,9 +10747,38 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String integrationsSyncPartialRateLimited(int imported, int skipped) {
-    return 'Strava limite les requêtes, la synchro s\'est donc arrêtée avant la fin. $imported nouvelles, $skipped déjà présentes. Réessayez dans environ 15 minutes.';
+  String integrationsSyncPartialRateLimited(
+    int imported,
+    int skipped,
+    String wait,
+  ) {
+    return 'Strava limite les requêtes, la synchro s\'est donc arrêtée avant la fin. $imported nouvelles, $skipped déjà présentes. Réessayez dans $wait.';
   }
+
+  @override
+  String integrationsStravaWaitMinutes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n minutes',
+      one: '$n minute',
+    );
+    return 'environ $_temp0';
+  }
+
+  @override
+  String integrationsStravaWaitHours(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n heures',
+      one: '$n heure',
+    );
+    return 'environ $_temp0';
+  }
+
+  @override
+  String get integrationsStravaWaitUnknown => 'un moment';
 
   @override
   String integrationsSyncResultWithFailed(
@@ -10554,8 +10798,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String integrationsStravaConnectedPartialRateLimited(
     int imported,
     int skipped,
+    String wait,
   ) {
-    return 'Strava connecté, mais Strava limite les requêtes : le premier import s\'est arrêté avant la fin. $imported importées, $skipped déjà présentes. Relancez la synchro dans environ 15 minutes.';
+    return 'Strava connecté, mais Strava limite les requêtes : le premier import s\'est arrêté avant la fin. $imported importées, $skipped déjà présentes. Relancez la synchro dans $wait.';
   }
 
   @override
@@ -10583,6 +10828,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String integrationsDisconnectFailed(Object error) {
     return 'Échec de la déconnexion : $error';
   }
+
+  @override
+  String get integrationsStravaErrDisconnectUnfinished =>
+      'Strava est toujours connecté ici. Réessayez de le déconnecter.';
+
+  @override
+  String get integrationsStravaGrantTitle => 'Vérifiez votre compte Strava';
+
+  @override
+  String get integrationsStravaGrantBody =>
+      'Strava est déconnecté ici et la synchronisation est arrêtée, mais Strava n\'a pas confirmé la suppression de notre accès. Threkir figure peut-être encore dans votre compte Strava. Pour l\'en retirer, ouvrez strava.com/settings/apps et révoquez l\'accès de Threkir.';
+
+  @override
+  String get integrationsStravaGrantOpen => 'Ouvrir Strava';
 
   @override
   String get integrationsParkrunFieldLabel => 'Numéro d\'athlète';
@@ -10655,6 +10914,23 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get integrationsStravaName => 'Strava';
+
+  @override
+  String integrationsStravaEnded(String date) {
+    return 'Votre connexion à Strava a pris fin le $date : les nouvelles courses n\'arrivent plus ici. Connectez Strava à nouveau pour les recevoir.';
+  }
+
+  @override
+  String integrationsStravaEndedElsewhere(String date) {
+    return 'Les nouvelles courses n\'arrivent plus ici depuis le $date, car votre compte Strava est connecté à un autre compte Threkir : déconnectez-le d\'abord là-bas si vous voulez les recevoir ici.';
+  }
+
+  @override
+  String get integrationsStravaFirstImportReach =>
+      'La connexion ne récupère que les 90 derniers jours : pour les courses plus anciennes, synchronisez jusqu\'à un an en arrière ou importez votre export Strava.';
+
+  @override
+  String get integrationsStravaConnect => 'Connecter';
 
   @override
   String get integrationsStravaConnectSubtitle =>
@@ -12602,11 +12878,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runPhotosAdd => 'Ajouter une photo';
 
   @override
-  String get runPhotosCaptionPendingHint =>
-      'Légende (facultatif, 280 caractères)';
-
-  @override
-  String get runPhotosCaptionHint => 'Légende…';
+  String get photoCaptionLabel => 'Légende (facultatif)';
 
   @override
   String get runPhotosCancel => 'Annuler';
@@ -12672,13 +12944,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get routePhotosAdd => 'Ajouter une photo';
 
   @override
-  String get routePhotosCaptionPendingHint =>
-      'Légende (facultatif, 280 caractères)';
-
-  @override
-  String get routePhotosCaptionHint => 'Légende…';
-
-  @override
   String get routePhotosCancel => 'Annuler';
 
   @override
@@ -12737,13 +13002,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get clubPhotosEmpty => 'Aucune photo dans ce club pour l\'instant.';
-
-  @override
-  String get clubPhotosCaptionPendingHint =>
-      'Légende (facultatif, 280 caractères)';
-
-  @override
-  String get clubPhotosCaptionHint => 'Légende…';
 
   @override
   String get clubPhotosCancel => 'Annuler';
@@ -14684,7 +14942,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gymWorkoutOpenFailed =>
-      'Impossible d’ouvrir cette séance. Vérifiez votre connexion et réessayez.';
+      'Impossible d\'ouvrir cette séance. Vérifiez votre connexion et réessayez.';
 
   @override
   String get gymWorkoutGone => 'Cette séance a été supprimée.';
@@ -14810,7 +15068,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gymEditorTitlePlaceholder => 'ex. Jour push';
 
   @override
-  String get gymEditorExercisePlaceholder => 'Nom de l\'exercice';
+  String get gymEditorExerciseLabel => 'Nom de l\'exercice';
+
+  @override
+  String get gymEditorExercisePlaceholder => 'ex. Squat';
 
   @override
   String get gymEditorRemoveExercise => 'Supprimer l\'exercice';
@@ -15999,10 +16260,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionCancel => 'Annuler';
 
   @override
-  String get nutritionSaveAsMealTitle => 'Enregistrer comme modèle de repas';
+  String get nutritionSaveAsMealTitle => 'Enregistrer comme repas';
 
   @override
-  String get nutritionTemplateName => 'Nom du modèle';
+  String get nutritionTemplateName => 'Nom du repas';
 
   @override
   String get nutritionTemplateNamePlaceholder =>
@@ -16012,16 +16273,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionSaveTemplate => 'Enregistrer le repas';
 
   @override
-  String get nutritionTemplateSaved => 'Modèle de repas enregistré.';
+  String get nutritionTemplateSaved => 'Repas enregistré.';
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'Impossible d\'enregistrer le modèle : $error';
+    return 'Impossible d\'enregistrer le repas : $error';
   }
 
   @override
   String nutritionTemplateDeleteFailed(String error) {
-    return 'Impossible de supprimer le modèle : $error';
+    return 'Impossible de supprimer le repas enregistré : $error';
   }
 
   @override
@@ -16039,7 +16300,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionDeleteTemplate => 'Supprimer';
 
   @override
-  String get nutritionDeleteTemplateTitle => 'Supprimer ce modèle de repas ?';
+  String get nutritionDeleteTemplateTitle => 'Supprimer ce repas enregistré ?';
 
   @override
   String nutritionDeleteTemplateMessage(String name) {
@@ -16205,6 +16466,25 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get gymSessionLeaveBody =>
       'Vos séries enregistrées sont conservées en brouillon — vous pourrez reprendre la séance depuis l\'onglet Muscu, ou la supprimer.';
+
+  @override
+  String get gymSessionFinishedElsewhere =>
+      'Vous avez terminé cette séance sur un autre appareil. Les séries que vous enregistrez ici y sont ajoutées.';
+
+  @override
+  String get gymSessionFinishedElsewhereLeaveBody =>
+      'Les séries enregistrées ici sont ajoutées à la séance que vous avez terminée sur un autre appareil.';
+
+  @override
+  String get gymSessionLeaveFinished => 'Quitter';
+
+  @override
+  String get gymKeptBoth =>
+      'Cette séance a aussi été modifiée sur un autre appareil. Nous avons gardé les séries des deux : vérifiez s\'il y a des doublons.';
+
+  @override
+  String get gymBroughtBack =>
+      'Cette séance a été supprimée sur un autre appareil. Nous l\'avons gardée parce que vous l\'avez modifiée ici.';
 
   @override
   String get gymSessionLeaveDraft => 'Quitter — garder le brouillon';
@@ -17697,7 +17977,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get racesDistanceGroup => 'Distance';
 
   @override
-  String get racesNearPlace => 'Près d\'un lieu…';
+  String get racesNearPlace => 'Près d\'un lieu';
 
   @override
   String racesDistanceAway(String distance) {
@@ -18153,7 +18433,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get racesOverallPlace => 'Classement général';
 
   @override
-  String get racesAgeGroupPlace => 'Classement par catégorie';
+  String get racesAgeGroupPlace => 'Classement par catégorie d\'âge';
 
   @override
   String get racesDivisionAwardPlace => 'Classement dans la catégorie primée';
@@ -20907,6 +21187,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get eventSeriesWasCancelled => 'Cette série a été annulée.';
 
   @override
+  String eventPaymentReturnedFull(String price) {
+    return 'L\'événement était complet au moment de votre paiement : nous vous rendons vos $price. L\'argent peut mettre quelques jours à arriver.';
+  }
+
+  @override
+  String eventPaymentReturnedCalledOff(String price) {
+    return 'Cet événement a été annulé : nous vous rendons vos $price. L\'argent peut mettre quelques jours à arriver.';
+  }
+
+  @override
+  String eventPaymentReturnedAlreadyPaid(String price) {
+    return 'Vous aviez déjà payé cet événement : nous vous rendons votre second paiement de $price. L\'argent peut mettre quelques jours à arriver.';
+  }
+
+  @override
   String eventWaitlistOfferHeld(String time) {
     return 'Une place vous est réservée jusqu\'à $time. Payez pour l\'obtenir, sinon elle revient à la personne suivante sur la liste d\'attente.';
   }
@@ -21748,6 +22043,16 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get stravaClubsErrReconnect =>
       'Reconnectez Strava dans les Réglages, puis réessayez.';
+
+  @override
+  String stravaClubsErrRateLimited(String wait) {
+    return 'Strava limite les requêtes pour le moment. Réessayez dans $wait.';
+  }
+
+  @override
+  String stravaClubsErrTooManyRequests(String wait) {
+    return 'Trop de tentatives en peu de temps. Réessayez dans $wait.';
+  }
 
   @override
   String get stravaClubsErrGeneric => 'Impossible de lier le club. Réessayez.';
@@ -24387,6 +24692,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get parksClosedBanner =>
       'Ce parcours est fermé. Ses temps et classements restent, mais ne le courez pas avant sa réouverture.';
+
+  @override
+  String parksClosureSource(String name) {
+    return 'Source : $name';
+  }
 
   @override
   String parksSeasonReopens(String date) {
@@ -27663,6 +27973,15 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String parksGroupRunsShowMore(int count) {
+    return 'Afficher $count de plus';
+  }
+
+  @override
+  String get parksGroupRunsCapped =>
+      'Il peut y avoir plus de sorties de groupe que cette liste ne peut en afficher.';
+
+  @override
   String get eventCourseTimesTitle =>
       'Temps sur le parcours lors de cette sortie';
 
@@ -27781,7 +28100,24 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get courseClaimNotOnBoard => 'Hors classement';
+  String courseClaimAddedOffBoard(String course) {
+    return 'Ajouté, mais votre temps sur $course ne compte pas pour le classement.';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'Pas au classement';
+
+  @override
+  String get courseClaimPrivateNote =>
+      'Vous seul voyez ce temps. Il ne compte pas pour votre meilleur temps, vos parcs terminés ni vos distinctions tant que vous ne l\'ajoutez pas au classement.';
+
+  @override
+  String get courseClaimChecking =>
+      'Votre temps est en cours de vérification pour le classement. Cela peut prendre quelques minutes.';
+
+  @override
+  String get courseClaimCheckedAfterUpload =>
+      'Votre temps sera vérifié pour le classement une fois cette course envoyée.';
 
   @override
   String get courseClaimFailed =>
@@ -28280,7 +28616,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Uniquement quand Threkir l\'active : votre entraînement, où elle peut enregistrer une course que vous lui dites avoir faite (sans GPS ni fréquence cardiaque) et modifier vos séances prévues : les déplacer, les changer, en ajouter ou les ignorer. Elle peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l\'app. Une modification peut être annulée tant que la séance n\'a pas été faite ou modifiée à nouveau et, si le plan vient de votre coach, elle lui est d\'abord envoyée, sauf si vous en décidez autrement. Une course qu\'elle enregistre prend votre visibilité par défaut des nouvelles courses : si elle est publique, tout le monde peut la voir et vos abonnés sont prévenus.';
+      'Uniquement quand Threkir l\'active : votre entraînement, où elle peut enregistrer une course que vous lui dites avoir faite (sans GPS ni fréquence cardiaque) et modifier vos séances prévues : les déplacer, les changer, en ajouter ou les ignorer. Elle peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l\'app. Une modification peut être annulée tant que la séance n\'a pas été faite ou modifiée à nouveau et, si le plan vient de votre coach, elle lui est d\'abord envoyée, sauf si vous en décidez autrement. Elle peut retirer une course qu\'elle a enregistrée si vous ne l\'avez pas modifiée depuis. Une course qu\'elle enregistre prend votre visibilité par défaut des nouvelles courses : si elle est publique, tout le monde peut la voir et vos abonnés sont prévenus.';
 
   @override
   String get connectedAppsChangeGoals =>
@@ -28671,6 +29007,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre compte a déjà cette course depuis une autre source. La copie sur ce téléphone contient une carte, un itinéraire, des notes ou des modifications que l\'autre n\'a peut-être pas : elle a donc été gardée ici sans être téléversée. Supprimez cette copie, ou supprimez l\'autre course et touchez Réessayer pour téléverser celle-ci.';
 
   @override
+  String get runDetailOtherCopyDeletedTitle =>
+      'Une autre copie a été supprimée';
+
+  @override
+  String get runDetailOtherCopyDeletedBody =>
+      'Vous avez supprimé une autre copie de cette course, et elle est encore dans « Supprimés récemment ». Tant qu\'elle y est, votre compte ne peut pas accepter cette copie : elle a donc été gardée sur ce téléphone. Pour téléverser cette copie, supprimez l\'autre définitivement, puis touchez Réessayer ici. Pour utiliser plutôt l\'autre, restaurez-la et supprimez cette copie.';
+
+  @override
+  String get runDetailOtherCopyDeletedOpen => 'Ouvrir « Supprimés récemment »';
+
+  @override
   String get runDetailDeletedElsewhereTitle =>
       'Supprimée sur un autre appareil';
 
@@ -28697,6 +29044,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get runDetailDeletedElsewhereTooLate =>
       'Cette course a déjà été supprimée et ne peut plus être gardée.';
+
+  @override
+  String get runDetailDeletedOnStrava =>
+      'Cette course a été supprimée sur Strava, elle ne peut donc pas être gardée ici.';
 
   @override
   String get runDetailDeletedElsewhereBody =>
@@ -28737,12 +29088,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get routeBuilderLoopPreferenceQuietStrict => 'Rues calmes uniquement';
 
   @override
+  String get routeBuilderAllowStreetLabel =>
+      'Autoriser une rue plus fréquentée';
+
+  @override
+  String get routeBuilderAllowStreetHint =>
+      'Indiquez jusqu\'à trois rues plus fréquentées que la boucle peut emprunter.';
+
+  @override
+  String get routeBuilderAllowStreetField => 'Nom de la rue';
+
+  @override
+  String get routeBuilderAllowStreetAdd => 'Autoriser';
+
+  @override
+  String routeBuilderAllowStreetRemove(String street) {
+    return 'Ne plus autoriser $street';
+  }
+
+  @override
   String get routeBuilderLoopPreferenceNotApplied =>
       'Votre préférence de rues n\'a pas pu être prise en compte. Cette boucle a été créée sur votre téléphone sans elle.';
 
   @override
   String get routeBuilderLoopPreferenceNotFollowed =>
       'Aucune boucle ici ne suit votre préférence de rues, celle-ci non plus.';
+
+  @override
+  String get routeBuilderLoopProUpsell =>
+      'Les boucles tracées sur le vrai réseau routier sont un avantage Pro — celle-ci vient du générateur intégré.';
 
   @override
   String get routeBuilderLoopStrictStartNotQuiet =>
@@ -28798,12 +29172,73 @@ class AppLocalizationsFr extends AppLocalizations {
       'ni feu, ni panneau stop, ni passage marqué sur la carte';
 
   @override
-  String routeBuilderLoopShorterOffer(String distance) {
-    return 'Une boucle de $distance qui reste sur des rues calmes est disponible à partir d\'ici.';
+  String routeBuilderLoopLengthMissed(String target, String distance) {
+    return 'Les rues d\'ici ne permettent pas une boucle de $target, celle-ci fait donc $distance.';
   }
 
   @override
-  String get routeBuilderLoopUseShorter => 'Utiliser la boucle calme';
+  String routeBuilderLoopTryLonger(String distance) {
+    return 'Essayer une boucle plus longue ($distance)';
+  }
+
+  @override
+  String get routeBuilderLoopKeep => 'Garder cette boucle';
+
+  @override
+  String get routeBuilderLoopMoveMap =>
+      'Déplacez la carte jusqu\'à ce que son centre soit là où vous voulez partir, puis créez une nouvelle boucle.';
+
+  @override
+  String routeBuilderLoopDeadEnds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cette boucle va jusqu\'au bout de $count impasses et revient.',
+      one: 'Cette boucle va jusqu\'au bout d\'une impasse et revient.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routeBuilderLoopRunTwice(String distance) {
+    return 'Vous parcourez $distance de rues deux fois.';
+  }
+
+  @override
+  String routeBuilderLoopAllowedUsed(String streets) {
+    return 'Emprunte des rues que vous avez autorisées : $streets';
+  }
+
+  @override
+  String routeBuilderLoopAllowedNotFound(String streets) {
+    return 'Sans résultat près de ce départ : $streets';
+  }
+
+  @override
+  String get routeBuilderLoopAllowedUnreported =>
+      'Les rues que vous avez autorisées n\'ont pas pu être prises en compte.';
+
+  @override
+  String get routeBuilderLoopAllowedNotNeeded =>
+      'Cette boucle n\'a pas eu besoin des rues que vous avez autorisées.';
+
+  @override
+  String routeBuilderLoopQuietReach(String distance) {
+    return 'Environ $distance de rues calmes sont accessibles depuis ce départ.';
+  }
+
+  @override
+  String routeBuilderLoopQuietReachAtLeast(String distance) {
+    return 'Au moins $distance de rues calmes sont accessibles depuis ce départ.';
+  }
+
+  @override
+  String get routeBuilderLoopTryOtherStart => 'Essayer un autre départ';
+
+  @override
+  String routeBuilderLoopUseShorter(String distance) {
+    return 'Utiliser la boucle calme ($distance)';
+  }
 
   @override
   String get routeBuilderLoopPadded =>

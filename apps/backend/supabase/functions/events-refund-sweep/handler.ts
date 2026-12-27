@@ -2,7 +2,7 @@
 /// index.ts behind injected deps (env lookup, the service client, the refund
 /// transport) so a deno test can drive every gate and the refund loop against
 /// a fake client, the way auth-email/handler.ts is driven. index.ts passes the
-/// real environment, `createClient` and `stripeRestRefundCreator`.
+/// real environment, `createClient` and `stripeRestRefunds`.
 ///
 /// Gates, each fail-closed, in this order: the cron bearer (503 when
 /// CRON_SECRET is unset or short, 403 otherwise, a rate limit spent only on a
@@ -15,13 +15,14 @@ import type { DbClient } from '../_shared/database.ts';
 import { discardBody } from '../_shared/body_limit.ts';
 import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
 import { summarizeOccurrenceRefunds } from '../events-cancel/lib.ts';
-import { type CreateRefund, refundOrder } from '../events-cancel/refund.ts';
+import { type StripeRefunds, refundOrder, refundUnrecordedPayment } from '../events-cancel/refund.ts';
+import { markUnmatchedRefunded, unmatchedRefundDue } from '../stripe-events-webhook/unmatched.ts';
 import { cronGate, refundOwedOrders, SWEEP_BATCH_LIMIT } from './lib.ts';
 
 export interface RefundSweepDeps {
   getEnv: (name: string) => string | undefined;
   serviceClient: () => DbClient;
-  transport: (stripeSecretKey: string) => CreateRefund;
+  transport: (stripeSecretKey: string) => StripeRefunds;
 }
 
 export function makeRefundSweepHandler(
@@ -68,11 +69,36 @@ export function makeRefundSweepHandler(
       return Response.json({ error: 'sweep_read_failed' }, { status: 500 });
     }
 
-    const createRefund = deps.transport(stripeSecretKey);
+    const { data: unmatched, error: unmatchedErr } = await service.rpc('unmatched_refunds_due', {
+      p_limit: SWEEP_BATCH_LIMIT,
+    });
+    if (unmatchedErr) {
+      console.error('refund sweep: unmatched read failed (code):', unmatchedErr?.code ?? 'unknown');
+      return Response.json({ error: 'sweep_read_failed' }, { status: 500 });
+    }
+
+    const refunds = deps.transport(stripeSecretKey);
     const results = await refundOwedOrders(
       owed ?? [],
-      (order) => refundOrder(createRefund, service, order),
+      (order) => refundOrder(refunds, service, order),
     );
+    // Payments with no order row (decisions § 3422), under the key the webhook
+    // used for them.
+    results.push(...await refundOwedOrders(
+      (unmatched ?? []).map((u) => ({
+        id: u.record_id,
+        status: 'paid',
+        stripe_payment_intent_id: u.stripe_payment_intent_id,
+      })),
+      async ({ id, stripe_payment_intent_id: paymentIntent }) => {
+        const due = await unmatchedRefundDue(service, paymentIntent!);
+        if (due === 'not_due') return { orderId: id, outcome: 'already_refunded' as const };
+        if (due === 'failed') return { orderId: id, outcome: 'failed' as const, code: 'unmatched_read_failed' };
+        const result = await refundUnrecordedPayment(refunds, id, paymentIntent!);
+        if (result.outcome !== 'failed') await markUnmatchedRefunded(service, paymentIntent!);
+        return result;
+      },
+    ));
     const summary = summarizeOccurrenceRefunds(results);
     if (summary.failed > 0) {
       console.error(

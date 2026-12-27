@@ -7,6 +7,7 @@
 	import { formatDate } from '#lib/format/time.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import {
@@ -133,7 +134,7 @@
 		{#if loadFailed}
 			<div class="load-error" role="alert" data-testid="course-alerts-error">
 				<span>{m('courseAlerts.loadFailed')}</span>
-				<button type="button" class="btn btn-outline btn-sm" onclick={() => void load(targetId)}>
+				<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(() => load(targetId), ['[data-testid="course-alerts-error"] button', '.course-alerts h2'])}>
 					{m('races.retry')}
 				</button>
 			</div>
@@ -154,7 +155,7 @@
 							<button
 								type="button"
 								class="btn btn-outline btn-sm"
-								onclick={() => remove(a)}
+								onclick={handsFocusToNext(() => remove(a), '[data-testid="course-alert-remove"]', '.course-alerts h2')}
 								data-testid="course-alert-remove"
 								aria-label={m('courseAlerts.removeLabel', { kind: kindLabel(a.kind) })}
 							>

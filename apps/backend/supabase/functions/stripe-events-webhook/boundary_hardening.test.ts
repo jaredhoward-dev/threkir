@@ -328,19 +328,22 @@ Deno.test('isDonationSession — only the exact stamp the donation checkout writ
 Deno.test('readCharge — every field is checked, and an unreadable one is absent', () => {
   assertEquals(
     readCharge({ payment_intent: 'pi_1', refunded: true, amount: 5000, amount_refunded: 5000 }),
-    { paymentIntentId: 'pi_1', refunded: true, amountCents: 5000, amountRefundedCents: 5000 },
+    { paymentIntentId: 'pi_1', refunded: true, amountCents: 5000, amountRefundedCents: 5000, metadata: {} },
   );
   assertEquals(readCharge({ refunded: 'true', amount: '5000', amount_refunded: null }), {
     paymentIntentId: null,
     refunded: null,
     amountCents: null,
     amountRefundedCents: null,
+    metadata: {},
   });
+  assertEquals(readCharge({ metadata: { order_id: 'o1', n: 3 } }).metadata, { order_id: 'o1' });
   assertEquals(readCharge({}), {
     paymentIntentId: null,
     refunded: null,
     amountCents: null,
     amountRefundedCents: null,
+    metadata: {},
   });
 });
 

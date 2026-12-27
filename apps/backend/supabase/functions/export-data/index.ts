@@ -452,12 +452,12 @@ import {
 	connectedAppsSpec,
 	heldStravaActivitiesSpec,
 	isSafeStoragePath,
+	jobsSummarySpec,
 	orderForTable,
 	orphanStorageEntries,
 	PROFILE_SELECT,
 	shapeExportRoute,
 	stripProfileId,
-	summariseJobsByKind,
 } from './backup_spec.ts';
 
 async function writeBackupZip(
@@ -564,50 +564,13 @@ async function writeBackupZip(
 	if (appsSection.opened) await zip.add(appsSpec.entry, appsSection.body);
 	note('connected_apps', appsSection.summary);
 
-	// jobs summary — count by kind. A queued bulk job names a run, not a
-	// user, and carries the runner in `jobs.owner`, so both are matched
-	// (decisions § 3149). Audit's preferred shape over the
-	// raw payload (which would leak internal retry state). Aggregation
-	// helper lives in backup_spec.ts so it can be unit-tested.
-	const jobKinds: Array<{ kind: string }> = [];
-	const jobsSummary = await walkPages<{ kind: string }>(
-		async (offset, limit) => {
-			try {
-				const { data, error, count } = await supabase
-					.from('jobs')
-					.select('kind', offset === 0 ? { count: 'exact' } : {})
-					.or(`payload->>user_id.eq.${userId},owner.eq.${userId}`)
-					.order('id', { ascending: true })
-					.range(offset, offset + limit - 1);
-				if (error) {
-					console.error('export-data backup: jobs summary failed:', error.message);
-					return null;
-				}
-				return {
-					rows: (data ?? []) as unknown as Array<{ kind: string }>,
-					total: count ?? null,
-				};
-			} catch (e) {
-				console.error(
-					'export-data backup: jobs summary failed:',
-					e instanceof Error ? e.message : String(e),
-				);
-				return null;
-			}
-		},
-		(row) => {
-			jobKinds.push(row);
-		},
+	const jobsSpec = jobsSummarySpec(userId);
+	const jobsSection = await openJsonSection<Record<string, unknown>>(
+		backupTablePage(jobsSpec),
 		{ budget, label: 'jobs_summary' },
 	);
-	if (jobKinds.length > 0) {
-		const summary = summariseJobsByKind(jobKinds);
-		await zip.add('jobs_summary.json', new TextReader(JSON.stringify(summary, null, 2)));
-		// One row per kind, not one per job — but the aggregate is only
-		// trustworthy if every job row was scanned.
-		counts['jobs_summary'] = summary.length;
-	}
-	if (!jobsSummary.complete) incomplete.push('jobs_summary');
+	if (jobsSection.opened) await zip.add(jobsSpec.entry, jobsSection.body);
+	note('jobs_summary', jobsSection.summary);
 
 	// routes.json — the user's own created routes (geometry included),
 	// shaped like the Go worker's ExportRoute projection.

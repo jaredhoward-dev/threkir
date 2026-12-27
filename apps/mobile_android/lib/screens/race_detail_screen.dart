@@ -113,7 +113,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
   RaceListingView? _race;
   bool _loading = true;
   bool _loadFailed = false;
-  List<RaceListingRun> _runs = const [];
+  List<RaceListingRun>? _runs;
   bool _runsFailed = false;
   List<RacePlanOwnPlan> _ownPlans = const [];
   RacePlanEffort? _recentEffort;
@@ -253,6 +253,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
+          scrollable: true,
           title: Text(l.raceCourseClaimTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -328,6 +329,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
+          scrollable: true,
           title: Text(dialogTitle),
           content: routes.isEmpty
               ? Text(l.raceCourseLinkNoRoutes,
@@ -690,7 +692,10 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     } catch (e) {
       debugPrint('RaceDetailScreen: runs load failed: $e');
       if (!mounted) return;
-      setState(() => _runsFailed = true);
+      setState(() {
+        _runs = null;
+        _runsFailed = true;
+      });
     }
   }
 
@@ -1045,10 +1050,12 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
               TextButton(onPressed: _loadRuns, child: Text(l.errorStateRetry)),
             ],
           )
-        else if (_runs.isEmpty)
+        else if (_runs == null)
+          Text(l.runHeatmapLoading, style: theme.textTheme.bodySmall)
+        else if (_runs!.isEmpty)
           Text(l.racesDetailNoRuns, style: theme.textTheme.bodySmall)
         else
-          for (final r in _runs)
+          for (final r in _runs!)
             ListCard.row(
               margin: const EdgeInsets.only(bottom: AppInsets.itemGap),
               dense: true,
@@ -1092,42 +1099,41 @@ class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
     final l = AppLocalizations.of(context);
     final routes = widget.routes;
     return AlertDialog(
+      scrollable: true,
       title: Text(l.raceCourseSuggestTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l.raceCourseSuggestBody),
-            const SizedBox(height: 12),
-            if (routes.isEmpty)
-              Text(l.raceCourseSuggestNoRoutes,
-                  key: const Key('race-course-suggest-empty'))
-            else ...[
-              DropdownButtonFormField<String>(
-                key: const Key('race-course-suggest-route'),
-                initialValue: _routeId,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: l.raceCourseSuggestRoute),
-                items: [
-                  for (final r in routes)
-                    DropdownMenuItem(
-                        value: r.id,
-                        child: Text(r.name, overflow: TextOverflow.ellipsis)),
-                ],
-                onChanged: (v) => setState(() => _routeId = v),
-              ),
-              TextField(
-                key: const Key('race-course-suggest-note'),
-                controller: _note,
-                maxLength: 500,
-                maxLines: 3,
-                minLines: 1,
-                decoration: InputDecoration(labelText: l.raceCourseSuggestNote),
-              ),
-            ],
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l.raceCourseSuggestBody),
+          const SizedBox(height: 12),
+          if (routes.isEmpty)
+            Text(l.raceCourseSuggestNoRoutes,
+                key: const Key('race-course-suggest-empty'))
+          else ...[
+            DropdownButtonFormField<String>(
+              key: const Key('race-course-suggest-route'),
+              initialValue: _routeId,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l.raceCourseSuggestRoute),
+              items: [
+                for (final r in routes)
+                  DropdownMenuItem(
+                      value: r.id,
+                      child: Text(r.name, overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (v) => setState(() => _routeId = v),
+            ),
+            TextField(
+              key: const Key('race-course-suggest-note'),
+              controller: _note,
+              maxLength: 500,
+              maxLines: 3,
+              minLines: 1,
+              decoration: InputDecoration(labelText: l.raceCourseSuggestNote),
+            ),
           ],
-        ),
+        ],
       ),
       actions: [
         TextButton(

@@ -1072,6 +1072,16 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   that the calorie and water goals leave them out, with Retry. The phone's
   own run and gym stores are not used instead: they do not hold a workout
   logged elsewhere and not pulled yet, so their sum could be short too.
+  On web the two day reads go through `fetchRunsWithError` and
+  `fetchGymWorkoutsWithError`, and `dayExercise` (`day_exercise.ts`) answers
+  `known: false` when either failed. `/nutrition` keeps the diary and puts the
+  same message with Retry under the rings, with no `Goal <base> + <exercise>`
+  line; `/nutrition/targets` shows it above the derivation, with the
+  workouts row and the eat-to total reading Unknown beside the base
+  (decisions § 3322). Under a followed plan, an unread day has no target for
+  a quantity the plan sets differently on a training day (calories, carbs):
+  no ring target, no remaining chip and no adherence panel; protein and fat
+  keep theirs.
 
 ```
   Nutrition                              Wed 4 Jun
@@ -1188,15 +1198,19 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > pair (owner-scoped RLS; items mirror the `food_log` row shape) is the
 > nutrition twin of gym `gym_routines`. `/nutrition` gains a **"Save as meal"**
 > action in each meal's menu (on web it promotes that one meal's logged
-> entries into a named template via `templateFromEntries`) + a **self-hiding Meal-templates section** (mirrors the
+> entries into a named template via `templateFromEntries`) + a **self-hiding Saved meals section** (the
+> app says "saved meal" for a template everywhere, decisions § 3374) (mirrors the
 > gym Routines section) that logs the whole meal with one tap
-> (`entriesFromTemplate` → `food_log` rows, slot resolving item → template-
-> default → log-time override) or deletes it behind `ConfirmDialog`. The
+> (`entriesFromTemplate` → `food_log` rows, slot resolving log-time choice →
+> item → template default) or deletes it behind `ConfirmDialog`. The
 > `meal_template.ts`↔`.dart` parity pair holds the pure plan↔log shaping; logging
 > **copies** into `food_log` (no FK, so deleting a template leaves logged meals
 > intact). Mobile mirrors via `LocalMealTemplateStore` (offline-first),
 > byte-identical iOS twin; there a meal's own menu saves that meal, and saved
-> meals are listed in the add form instead of on the page (decisions § 3169). In the Art 20 DSAR export (items
+> meals are listed in the add form instead of on the page (decisions § 3169).
+> A create sent again after its answer was lost never writes over the row it
+> already made; the phone takes the account's version, for recipes too
+> (decisions § 3391). In the Art 20 DSAR export (items
 > nested). **Shared/public templates + an edit path stay deferred.**
 
 > **Status (recipe builder — shipped web + mobile, 2026-06-20, migration
@@ -1214,6 +1228,17 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > byte-identical iOS twin, saved from a meal's menu and logged from the add form
 > as saved meals are. In the Art 20 DSAR export (ingredients nested).
 > **Per-ingredient quantity editing + shared/public recipes + an edit path stay deferred.**
+
+> **Which meal a saved meal or recipe is logged to ([decisions § 3353](../architecture/decisions.md)):**
+> the meal the runner chose wins; with none chosen, the one it was saved in (each
+> food's own, else the saved meal's); a food saved with none keeps none, which the
+> diary shows under Snacks. On the phone a meal is chosen by opening the form from
+> that meal or picking one in its meal field. A field still on the clock's guess is
+> not a choice, so there each saved row names the meal it will go to. Web logs
+> saved meals from their own section, where no meal is chosen, so the saved one
+> stands. A connected app follows the same rule (`private.saved_meal_entries`).
+> `entriesFromTemplate` and `logInputFromRecipe` hold it on both clients, and
+> `fixtures/saved_meal_log_cases.json` holds all three to it.
 
 > **The estimate mark on a logged saved meal ([decisions § 3251](../architecture/decisions.md)):**
 > `meal_template_items` and `recipe_ingredients` have no estimate column, so the
@@ -1252,7 +1277,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 >   details, or saves that meal, and only that meal, as a meal or a recipe.
 > - **Add form** (`widgets/nutrition_log_sheet.dart`): while the search is
 >   empty it lists foods eaten recently, this meal's first, and saved meals and
->   recipes. One tap adds, with Undo, and the form stays open until Done.
+>   recipes. One tap adds, with Undo, and the form stays open until Done. Opened
+>   without a meal, a saved row names the meal it goes to (§ 3353).
 > - **Edit form** (`widgets/nutrition_edit_sheet.dart`): tapping a logged food
 >   changes its name, meal, amount, calories or macros, or deletes it. The
 >   amount is a multiple of what was logged and scales every nutrient.
@@ -1278,7 +1304,7 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > replaces the computed target on every day it governs (never a second
 > target beside it), so the day view keeps one set of rings and gains one
 > panel, the adherence verdict, only on a governed day. The Plans section
-> sits with Meal templates and Recipes and self-hides at zero plans; before
+> sits with Saved meals and Recipes and self-hides at zero plans; before
 > one exists the only entries are Save as plan on the rings card and, for a
 > user without body metrics, a blank plan beside the Settings link. Full
 > design + phasing: [nutrition_programming.md](nutrition_programming.md).
@@ -1637,7 +1663,7 @@ tier where mobile leads). Byte-identical iOS twin per [decisions.md § 39](../ar
 | Cross-modality | `coach/context.ts` (**web shipped** — bounded `recent_lifts` + 7-day `nutrition_7d` summary, pure `summarizeRecentLifts`/`summarizeNutrition` + tests); web Home gym cards (`/dashboard`); web History timeline (`/history` + `fetchActivities`). **Mobile Home card composition shipped (G5)** — `today_screen.dart` + `widgets/gym_summary_card.dart` + `widgets/nutrition_rings_card.dart` + the recent-lifts trend card (`widgets/recent_lifts_card.dart`); the **unified mobile History timeline is now shipped** (`runs_screen.dart` + `widgets/activity_timeline_list.dart`, assembled from the LOCAL stores via `lib/local_activities.dart` — offline-first, all modalities, not `fetchActivities`) |
 | Runner protection | The centre button opens the recorder and nothing else (decisions § 3163); long-press opens the runner's menu (`widgets/runner_menu.dart`), except mid-run, when it returns to the recorder. It wears the run state it is in (Start run / Recording), see § Bottom nav |
 | Local stores | `local_gym_store.dart`, `local_food_store.dart` (shipped — mirror `LocalGearStore`, §73 / §122; gym stores sets inline). **Now wired into nav/Home (G5):** the gym/nutrition screens + the dashboard hydrate + drain them; still outside the global `main.dart`/`sync_service` sweep |
-| Data access | `packages/api_client` typed gym + food + `fetchLatestBodyWeightKg` + the unified-timeline `fetchActivities` (→ `activities` view) + `fetchRunById` (timeline run-row open) methods (shipped); web gym queries in `core/data.ts` (**shipped** — `fetchGymWorkouts` / `fetchGymWorkoutWithSets` / `fetchGymSetHistory` / `createGymWorkout` / `updateGymWorkout` / `deleteGymWorkout`); **web food + body-metrics queries shipped** (`fetchFoodLog` / `createFoodEntry` / `updateFoodEntry` / `deleteFoodEntry` / `fetchLatestWeightKg` / `recordWeightKg` / `clearWeightHistory`) |
+| Data access | `packages/api_client` typed gym + food + `fetchLatestBodyWeightKg` + the unified-timeline `fetchActivities` (→ `activities` view) + `fetchRunById` (timeline run-row open) methods (shipped); web gym queries in `core/data.ts` (**shipped** — `fetchGymWorkouts` / `fetchGymWorkoutWithSets` / `fetchGymSetHistory` / `createGymWorkout` / `gymEditServer` (through `saveGymEdit`) / `deleteGymWorkout`); **web food + body-metrics queries shipped** (`fetchFoodLog` / `createFoodEntry` / `updateFoodEntry` / `deleteFoodEntry` / `fetchLatestWeightKg` / `recordWeightKg` / `clearWeightHistory`) |
 
 **Web gym surfaces (shipped).** Mirrors the mobile gym plan above on the canonical web surface: `routes/gym/+page.svelte` (list + PR badges + create modal — the list reads **no raw set rows**: the per-workout PR flag + exercise count come from the **`gym_workout_summaries` RPC** (`fetchGymWorkoutSummariesWithError`, migration `20270510_001`, decisions §568), the volume + set-count stats off the trigger-maintained `gym_workouts.volume_kg` / `set_count` columns, the composer autocomplete from `gym_exercise_names()`, and the Records-link gate from `gym_has_weighted_sets()`. The badge is an all-time question, so the unwindowed client read it used to do was silently truncated at PostgREST's 1000-row cap past ~40 sessions; the RPC also judges across the caller's whole history rather than only the 100 workouts on the page, so the list now agrees with `/gym/[id]`), `routes/gym/[id]/+page.svelte` (detail + per-exercise PR chips + edit/delete + a per-exercise **"vs last time"** hint — the previous weighted session's top set with a +/- delta on the heaviest set, via `gym/exercise_history.ts#previousExerciseSession`, linking to that exercise's progression; the progressive-overload cue the all-time PR chips can't give), `routes/gym/records/+page.svelte` (per-exercise current bests — est. 1RM / heaviest / top volume + last-performed + session count — via the **`gym_exercise_records` RPC** (`fetchExerciseRecords`, migration `20261224_001`): all-time bests can't be served by a windowed client read, so the aggregation moved server-side, mirroring how run PRs live in SQL; the SQL metrics are pinned to the `gym_prs.ts` semantics by pgtap. Linked from the `/gym` header once a weighted set exists. Mobile keeps its own client-side records screen — `gym_records_screen.dart` over `exercise_records.dart` — so the two now compute the same bests via different paths, no longer a byte-identical pair), `routes/gym/exercise/+page.svelte` (per-exercise progression over time — read by `?name=` — headline est.-1RM delta vs the first session + a most-recent-first session list with top set / e1RM / volume / a strength-relative bar / per-kind PR badges (Heaviest + Best est. 1RM — the same single-set metrics `/gym/records` tracks, so a heavy single can flag a Heaviest PR without an e1RM PR) on sessions that beat the running best, each row linking back to its workout; via `gym/exercise_history.ts`, also a pure **web-only** roll-up over the `gym_prs` primitives; reached from each `/gym/records` card), `components/GymEditor.svelte` (the composer — free-text exercise name with history autocomplete, inline sets, share-to-feed toggle), `gym/gym_prs.ts` (pure PR engine, parity pair), and the always-present **Gym** sidebar item in `+layout.svelte` (ungated, §63 amendment). E2e: `tests-e2e/gym/gym.spec.ts` + `tests-e2e/gym/records.spec.ts` + `tests-e2e/gym/exercise_history.spec.ts` + `tests-e2e/gym/vs_last_time.spec.ts`. The `weight_unit` (`'kg' \| 'lbs'`) user-pref is **wired on both platforms** (settings.md, F19): storage stays canonical kg (`gym_sets.weight_kg`); display + entry convert via the pure `format/weight.ts` (`formatWeightKg`/`parseWeightToKg`) ↔ mobile `WeightFormat`, driven by the `weightUnit` signal / `activeWeightUnit` and the Settings → Preferences kg/lbs toggle on each side.
 | DSAR | `gym_workouts` / `gym_sets` (nested) / `food_log` + `body_metrics` (migration `20261216_001`) all in the export path (**shipped** — see the Body-metrics § above); deletion FK-cascades from `auth.users` |

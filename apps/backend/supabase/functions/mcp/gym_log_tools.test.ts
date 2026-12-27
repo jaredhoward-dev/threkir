@@ -41,6 +41,7 @@ function setup(o: { flags?: Partial<ToolFlags>; repeated?: boolean; fail?: Error
       calls.push({ dep: 'undo', token, args: id });
       return o.fail ? Promise.reject(o.fail) : Promise.resolve({ workout_id: id, started_at: '2026-12-18T23:00:00+00:00', restorable_until: null });
     },
+    undoableWorkouts: () => Promise.resolve(new Set<string>()),
   };
   const flags = { ...NO_TOOL_FLAGS, ...(o.flags ?? { gym_log_write: true }) };
   return { handler: makeMcpHandler(testDeps({ gymLog, readToolFlags: () => Promise.resolve(flags) })), calls };
@@ -139,11 +140,11 @@ Deno.test('a refusal reaches the runner in words; an infrastructure failure does
   );
   assertEquals(refusedText(overlap), 'The workout was not logged: a workout is already logged at that time');
   const edited = await call(
-    setup({ fail: new GymWriteError('MCPP1', 'This workout was edited since a connected app logged it.') }).handler,
+    setup({ fail: new GymWriteError('MCPP1', 'This workout was edited since this app logged it.') }).handler,
     'undo_gym_workout',
     { workout_id: WORKOUT_ID },
   );
-  assertEquals(refusedText(edited), 'This workout was edited since a connected app logged it.');
+  assertEquals(refusedText(edited), 'This workout was edited since this app logged it.');
   assertEquals(gymLogErrorText(new Error('42501')), null);
 });
 

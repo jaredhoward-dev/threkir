@@ -85,7 +85,13 @@ for (const banner of ['accepted', 'not accepted'] as const) {
 				await expect(region.locator('.run-map')).toHaveCount(0);
 				expect(tiles, 'no tile host may be reached before the tap').toHaveLength(0);
 
-				await load.click();
+				await load.focus();
+				const scrolled = await page.evaluate(() => window.scrollY);
+				await load.press('Enter');
+				// The button goes with the card, so the map takes its focus where
+				// the page stands (decisions § 3413).
+				await expect(region).toBeFocused();
+				expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
 				await expect(region.locator('.maplibregl-canvas')).toBeVisible({ timeout: 15_000 });
 				await expect(load).toHaveCount(0);
 				await expect.poll(() => tiles.length, { timeout: 15_000 }).toBeGreaterThan(0);

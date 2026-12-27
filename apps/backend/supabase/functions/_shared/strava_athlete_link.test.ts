@@ -12,6 +12,7 @@ import {
 	ownGrantRevokeDecision,
 	ownStravaGrantRevocable,
 	resolveStravaAthleteOwner,
+	tokenlessDeauthOutcome,
 } from './strava_disconnect.ts';
 
 type Call = { filters: Array<[string, string, unknown]>; order?: [string, unknown] };
@@ -183,4 +184,17 @@ Deno.test('own grant: no row or no athlete id has nothing to share', async () =>
 Deno.test('own grant: either lookup failing is lookup_failed', async () => {
 	assertEquals(await ownStravaGrantRevocable(ownGrantClient('error', []).supabase, 'u1'), 'lookup_failed');
 	assertEquals(await ownStravaGrantRevocable(ownGrantClient({ external_id: '42' }, 'error').supabase, 'u1'), 'lookup_failed');
+});
+
+Deno.test('no stored token: a link still live may leave the grant at Strava, anything else has nothing to revoke', async () => {
+	const live = ownGrantClient({ external_id: '42' }, []);
+	assertEquals(await tokenlessDeauthOutcome(live.supabase, 'u1'), 'failed');
+	assertEquals(live.calls[0].filters, [
+		['eq', 'user_id', 'u1'],
+		['eq', 'provider', 'strava'],
+		['is', 'disconnected_at', null],
+	]);
+	assertEquals(await tokenlessDeauthOutcome(ownGrantClient(null, []).supabase, 'u1'), 'skipped');
+	assertEquals(await tokenlessDeauthOutcome(ownGrantClient({ external_id: null }, []).supabase, 'u1'), 'skipped');
+	assertEquals(await tokenlessDeauthOutcome(ownGrantClient('error', []).supabase, 'u1'), 'failed');
 });

@@ -19,7 +19,8 @@
 import { openZip, type ZipArchive } from '../core/zip_archive';
 import { parseActivityFile } from './import';
 import {
-	parseFitBuffer,
+	loadFitParser,
+	parseFitActivity,
 	computeEmbeddedBests,
 	importedDistanceMetres,
 	withDeviceDistances,
@@ -27,6 +28,7 @@ import {
 } from './garmin-fit';
 import type { JsonObject, TrackPoint } from '../types';
 import { METADATA_KEYS } from '../core/schema';
+import { recordMapNotStored } from './import_maps';
 import { isDuplicateKeyError, thrownMessage } from '../core/supabase_error';
 import { parseStravaMediaPaths, STRAVA_PHOTO_MIME } from './strava_media';
 import { isImportDuplicate, type RunIdentity } from './garmin_dedupe';
@@ -68,6 +70,9 @@ export interface StravaZipProgress {
 	leftOut: Partial<Record<StravaLeftOutKind, number>>;
 	/// Photos past the per-activity limit.
 	droppedPhotos: number;
+	/// Photos running this archive again will not bring: one it does not hold,
+	/// or a file that can never be stored.
+	lostPhotos: number;
 	/// Runs imported without their heart rate: the runner has no health-data
 	/// consent (decisions § 2514). The rest of each run was imported.
 	droppedHeartRate: number;
@@ -82,6 +87,9 @@ export interface StravaZipProgress {
 	/// Runs that are here without a map because the archive's own file for
 	/// them cannot be read. Running the archive again changes nothing.
 	unreadableMaps: ImportFailureLog;
+	/// Runs that are here without a map because it is larger than the account
+	/// can hold. Running the archive again changes nothing.
+	tooLargeMaps: ImportFailureLog;
 	/// Runs that were already here without a map, and have one now.
 	filledMaps: number;
 	filledPhotos: number;
@@ -128,16 +136,21 @@ export interface StravaArchiveStore {
 	/// partial list would import what it could not see a second time.
 	existingRuns(): Promise<ExistingRun[]>;
 	shoes(): Promise<ShoeLike[]>;
+	/// What the account has of the run this app wrote a file from. Throws when it
+	/// cannot tell.
+	exportedRunHere(exportedRunId: string): Promise<'skipped' | 'trashed' | null>;
 	/// Null when the runner deleted the activity and can still restore it.
 	saveRun(
 		run: StravaRunInput,
-	): Promise<{ id: string; trackUploaded: boolean; trackError?: string; heartRateDropped: boolean } | null>;
+	): Promise<{ id: string; trackUploaded: boolean; trackError?: unknown; heartRateDropped: boolean } | null>;
+	/// False when the run has a map by now, or is gone.
 	attachTrack(
 		runId: string,
 		input: { track: TrackPoint[]; embedded_bests: Partial<Record<EmbeddedBestColumn, number>> },
-	): Promise<void>;
+	): Promise<boolean>;
 	/// Uploading the same archive path to the same run twice adds it once.
-	addPhoto(runId: string, archivePath: string, file: File): Promise<void>;
+	/// 'unusable' is a file that can never be stored; a failed upload throws.
+	addPhoto(runId: string, archivePath: string, file: File): Promise<'added' | 'already_there' | 'unusable'>;
 	setPendingPhotos(runId: string, archivePaths: readonly string[]): Promise<void>;
 	setShoe(runId: string, shoeId: string): Promise<void>;
 }
@@ -152,12 +165,14 @@ export function newStravaZipProgress(currentName: string | null = null): StravaZ
 		trashed: 0,
 		leftOut: {},
 		droppedPhotos: 0,
+		lostPhotos: 0,
 		droppedHeartRate: 0,
 		failed: 0,
 		failures: newImportFailureLog(),
 		missingMaps: newImportFailureLog(),
 		missingPhotos: newImportFailureLog(),
 		unreadableMaps: newImportFailureLog(),
+		tooLargeMaps: newImportFailureLog(),
 		filledMaps: 0,
 		filledPhotos: 0,
 		firstStart: null,
@@ -291,9 +306,11 @@ interface ActivityTrack {
 	/// not: it may be an outdoor run recorded with GPS off (decisions § 3128).
 	indoor: boolean;
 	/// Why the file, though there, gave nothing: it cannot be unpacked, or it is
-	/// a FIT cut off before its session. The csv row is still a whole run, so
-	/// it is kept and reported as a map the archive cannot give.
+	/// a FIT with no session and fewer than two positions. The csv row is still
+	/// a whole run, so it is kept and reported as a map the archive cannot give.
 	unreadable: Error | null;
+	/// The run this app wrote the file from, before it was uploaded to Strava.
+	exportedRunId: string | null;
 }
 
 const NO_TRACK: ActivityTrack = {
@@ -303,6 +320,7 @@ const NO_TRACK: ActivityTrack = {
 	hrSeries: [],
 	indoor: false,
 	unreadable: null,
+	exportedRunId: null,
 };
 
 /// The recording behind a csv row, or none when the row names no file or the
@@ -320,10 +338,15 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 		innerName = innerName.replace(/\.gz$/i, '');
 	}
 	if (member.parser === 'fit') {
-		const parsed = await parseFitBuffer(await blob.arrayBuffer()).catch((err: unknown) => {
+		const { run: parsed, records } = await parseFitActivity(await blob.arrayBuffer()).catch((err: unknown) => {
 			throw new Error(`Corrupt FIT file: ${thrownMessage(err)}`);
 		});
-		if (!parsed) return { ...NO_TRACK, unreadable: new Error('Corrupt FIT file: no session') };
+		if (!parsed) {
+			if (records.track.length < 2) {
+				return { ...NO_TRACK, hrSeries: records.hr_series, unreadable: new Error('Corrupt FIT file: no session') };
+			}
+			return { ...NO_TRACK, track: records.track, deviceDistance: records.distance_stream };
+		}
 		return {
 			...NO_TRACK,
 			...(parsed.track.length >= 2 ? { track: parsed.track, deviceDistance: parsed.distance_stream } : {}),
@@ -332,9 +355,9 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 			indoor: parsed.indoor,
 		};
 	}
-	const { route, hrSeries, indoor } = await parseActivityFile(new File([blob], innerName));
+	const { route, hrSeries, indoor, exportedRunId } = await parseActivityFile(new File([blob], innerName));
 	if (route === null || route.waypoints.length < 2) {
-		return { ...NO_TRACK, fileDistanceM: indoor?.distanceM ?? null, hrSeries };
+		return { ...NO_TRACK, fileDistanceM: indoor?.distanceM ?? null, hrSeries, exportedRunId };
 	}
 	return {
 		...NO_TRACK,
@@ -344,6 +367,7 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 		track: withDeviceDistances(route.waypoints, route.distance_stream),
 		deviceDistance: route.distance_stream,
 		fileDistanceM: route.distance_m,
+		exportedRunId,
 	};
 }
 
@@ -356,7 +380,13 @@ async function importOne(
 	shoes: readonly ShoeLike[],
 	progress: StravaZipProgress,
 ): Promise<number | null> {
-	const { track, deviceDistance, fileDistanceM, hrSeries, indoor, unreadable } = await readTrack(archive, row);
+	const { track, deviceDistance, fileDistanceM, hrSeries, indoor, unreadable, exportedRunId } =
+		await readTrack(archive, row);
+	const here = exportedRunId === null ? null : await store.exportedRunHere(exportedRunId);
+	if (here !== null) {
+		progress[here]++;
+		return null;
+	}
 	const durationS = storedDurationS(row.durationS, track);
 	const photos = photoPaths(archive, row);
 	const entry = { name: row.name || row.id, startedAt };
@@ -428,7 +458,7 @@ async function importOne(
 	if (unreadable !== null) {
 		recordImportFailure(progress.unreadableMaps, entry, unreadable);
 	} else if (track && !saved.trackUploaded) {
-		recordImportFailure(progress.missingMaps, entry, new Error(saved.trackError ?? ''));
+		recordMapNotStored(progress, entry, saved.trackError);
 	}
 
 	const shoe = matchStravaShoe(row.gear, shoes);
@@ -456,18 +486,22 @@ async function fillGaps(
 	const entry = { name: row.name || row.id, startedAt: row.startedAt };
 	if (!existing.hasTrack) {
 		try {
-			const { track, deviceDistance, unreadable } = await readTrack(archive, row);
+			if (/\.fit(\.gz)?$/i.test(row.filename)) await loadFitParser();
+			const { track, deviceDistance, unreadable } = await readTrack(archive, row).catch((err: unknown) => ({
+				...NO_TRACK,
+				unreadable: err,
+			}));
 			if (unreadable !== null) {
 				recordImportFailure(progress.unreadableMaps, entry, unreadable);
 			} else if (track) {
-				await store.attachTrack(existing.id, {
+				const attached = await store.attachTrack(existing.id, {
 					track,
 					embedded_bests: computeEmbeddedBests(track, activityType, deviceDistance),
 				});
-				progress.filledMaps++;
+				if (attached) progress.filledMaps++;
 			}
 		} catch (err) {
-			recordImportFailure(progress.missingMaps, entry, err);
+			recordMapNotStored(progress, entry, err);
 		}
 	}
 	progress.filledPhotos += await uploadPhotos(
@@ -488,7 +522,9 @@ function photoPaths({ zip, root }: Archive, row: StravaExportRow): { kept: strin
 	return { kept, dropped: all.length - kept.length };
 }
 
-/// Upload what is still owed and record what is owed after it. Auxiliary: a
+/// Upload what is still owed, record what is owed after it, and answer how many
+/// were added. A photo this archive does not hold stays owed, since another
+/// download may have it; one that can never be stored does not. Auxiliary: a
 /// photo that fails never fails its run.
 async function uploadPhotos(
 	store: StravaArchiveStore,
@@ -500,31 +536,39 @@ async function uploadPhotos(
 ): Promise<number> {
 	if (owed.length === 0) return 0;
 	const left: string[] = [];
+	let added = 0;
+	let failed = false;
 	let firstError: unknown = null;
 	for (const p of owed) {
 		try {
 			const blob = await zip.blob(root + p);
-			if (blob === null) throw new Error(`Malformed export: photo not found in zip: ${p}`);
+			if (blob === null) {
+				progress.lostPhotos++;
+				left.push(p);
+				continue;
+			}
 			const ext = (p.split('.').pop() ?? '').toLowerCase();
-			await store.addPhoto(
+			const outcome = await store.addPhoto(
 				runId,
 				p,
 				new File([blob], p.split('/').pop()!, { type: STRAVA_PHOTO_MIME[ext] }),
 			);
+			if (outcome === 'added') added++;
+			else if (outcome === 'unusable') progress.lostPhotos++;
 		} catch (err) {
+			failed = true;
 			firstError ??= err;
 			left.push(p);
 		}
 	}
 	if (left.length < owed.length) {
-		try {
-			await store.setPendingPhotos(runId, left);
-		} catch (e) {
-			console.warn('strava import: the photos still owed were not recorded', e);
-		}
+		await store
+			.setPendingPhotos(runId, left)
+			.catch(() => store.setPendingPhotos(runId, left))
+			.catch((e: unknown) => console.warn('strava import: the photos still owed were not recorded', e));
 	}
-	if (left.length > 0) recordImportFailure(progress.missingPhotos, entry, firstError);
-	return owed.length - left.length;
+	if (failed) recordImportFailure(progress.missingPhotos, entry, firstError);
+	return added;
 }
 
 // --- CSV parsing ---

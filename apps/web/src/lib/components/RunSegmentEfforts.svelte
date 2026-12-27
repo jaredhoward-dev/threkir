@@ -13,6 +13,7 @@
 	import { rankPillClass, rankPillText } from '#lib/segments/effort_rank.ts';
 	import { effortStanding } from '#lib/segments/effort_state.ts';
 	import { distanceInPreferred } from '#lib/format/units.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		runId: string;
@@ -22,6 +23,13 @@
 
 	let efforts = $state<SegmentEffortWithSegment[]>([]);
 	let globalEfforts = $state<GlobalSegmentEffortWithSegment[]>([]);
+	const AFTER_LOAD = [
+		'[data-testid="run-segment-efforts-error"] button',
+		'[data-testid="run-segment-efforts"]',
+		'[data-testid="run-catalogue-efforts"]',
+		'[data-testid="run-segment-efforts-none"]',
+	];
+
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 
@@ -64,17 +72,17 @@
 {#if loading}
 	<p class="muted">{m('segmentEfforts.checking')}</p>
 {:else if loadError !== null}
-	<div class="error-banner" role="alert">
+	<div class="error-banner" role="alert" data-testid="run-segment-efforts-error">
 		<span class="material-symbols" aria-hidden="true">error</span>
 		<div>
 			<strong>{m('runs.loadFailed')}</strong>
 			{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 		</div>
-		<button class="btn btn-outline btn-sm" onclick={load}>{m('runs.retry')}</button>
+		<button class="btn btn-outline btn-sm" onclick={handsFocus(load, AFTER_LOAD)}>{m('runs.retry')}</button>
 	</div>
 {:else if efforts.length > 0 || globalEfforts.length > 0}
 	{#if efforts.length > 0}
-		<ul class="efforts">
+		<ul class="efforts" data-testid="run-segment-efforts">
 			{#each efforts as e (e.effort.id)}
 				<li>
 					<a class="effort-row" href="/routes/{e.segment.route_id}#segment-{e.segment.id}">
@@ -101,7 +109,7 @@
 				<a class="browse-link" href="/segments">{m('segments.browseAll')}</a>
 			{/snippet}
 		</SectionHeader>
-		<ul class="efforts">
+		<ul class="efforts" data-testid="run-catalogue-efforts">
 			{#each globalEfforts as e (e.effort.id)}
 				{@const standing = effortStanding(e.effort, e.rank)}
 				<li>
@@ -134,11 +142,11 @@
 		</ul>
 	{/if}
 {:else if routeId}
-	<p class="muted">
+	<p class="muted" data-testid="run-segment-efforts-none">
 		{m('segmentEfforts.none')}
 	</p>
 {:else}
-	<p class="muted">
+	<p class="muted" data-testid="run-segment-efforts-none">
 		{m('segmentEfforts.linkHint')}
 	</p>
 {/if}

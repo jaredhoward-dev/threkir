@@ -53,6 +53,13 @@ function readStored(): ConsentState {
 
 let state = $state<ConsentState>(readStored());
 
+const withdrawalListeners = new Set<() => void>();
+
+/// Runs [listener] each time this page records a refusal or clears the choice.
+export function onConsentWithdrawn(listener: () => void): void {
+	withdrawalListeners.add(listener);
+}
+
 export const consent = {
 	get choice(): ConsentChoice {
 		return state.choice;
@@ -75,6 +82,7 @@ export const consent = {
 			} catch {}
 			writeCookie(choice);
 		}
+		if (choice === 'rejected') for (const listener of withdrawalListeners) listener();
 	},
 	reset() {
 		state = { choice: null, timestamp: null };
@@ -84,6 +92,7 @@ export const consent = {
 			} catch {}
 			clearCookie();
 		}
+		for (const listener of withdrawalListeners) listener();
 	},
 };
 

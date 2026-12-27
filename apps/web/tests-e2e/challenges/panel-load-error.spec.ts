@@ -32,4 +32,27 @@ test.describe('ChallengesPanel — load failure', () => {
 		await expect(strip).toBeVisible({ timeout: 10_000 });
 		await expect(strip.getByRole('button', { name: 'Retry' })).toBeVisible();
 	});
+
+	test('a retry that finds no challenge lands on a heading in view, not at the top of the page', async ({
+		page,
+		mockRoute
+	}) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/my_active_challenges*', (route) =>
+			route.fulfill({
+				status: fail ? 500 : 200,
+				contentType: 'application/json',
+				body: fail ? JSON.stringify({ message: 'simulated my_active_challenges failure' }) : '[]'
+			})
+		);
+		await page.goto('/dashboard/progress');
+		const retry = page.getByTestId('my-challenges-retry');
+		await expect(retry).toBeVisible({ timeout: 10_000 });
+
+		fail = false;
+		await retry.press('Enter');
+
+		await expect(page.locator('section.challenges-strip')).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.locator('#main-content :is(h1, h2, h3, h4):focus')).toBeInViewport();
+	});
 });

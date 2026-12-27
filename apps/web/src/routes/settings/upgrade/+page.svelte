@@ -62,6 +62,7 @@
 	const isPro = $derived(auth.isPro);
 
 	function handleGetPro() {
+		if (purchasing) return;
 		const userId = auth.user?.id;
 		if (!userId) {
 			showToast(m('upgrade.signInToUpgrade'), 'error');
@@ -231,7 +232,7 @@
 						<span class="plan-price">{monthlyLabel} {m('upgrade.perMonth')}</span>
 					</label>
 				</fieldset>
-				<button class="btn btn-primary tier-cta" onclick={handleGetPro} disabled={purchasing}>
+				<button class="btn btn-primary tier-cta" onclick={handleGetPro} aria-disabled={purchasing}>
 					{purchasing
 						? m('upgrade.redirecting')
 						: plan === 'annual'

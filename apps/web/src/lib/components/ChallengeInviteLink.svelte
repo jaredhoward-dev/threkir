@@ -10,6 +10,7 @@
 	import { buildChallengeShareCanonical } from '#lib/share/share_challenge_meta.ts';
 	import { withShareRef } from '#lib/share/share_ref.ts';
 	import { ownShareRef } from '#lib/share/share_attribution.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let {
 		challengeId,
@@ -93,7 +94,12 @@
 		<h2>{m('challengeInvite.title')}</h2>
 		{#if canManage && loadFailed}
 			<p class="error" role="alert">{m('challengeInvite.loadFailed')}</p>
-			<button type="button" class="btn btn-outline btn-sm" onclick={load}>
+			<button
+				type="button"
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(load, ['[data-testid="challenge-invite-retry"]', '[data-testid="challenge-invite-link"] h2', '#main-content h1'])}
+				data-testid="challenge-invite-retry"
+			>
 				{m('challenges.retry')}
 			</button>
 		{:else if canManage && inviteUrl}

@@ -87,7 +87,8 @@
 						type="button"
 						class="btn btn-primary"
 						onclick={acceptWaiver}
-						disabled={!waiverAck || waiverBusy}
+						disabled={!waiverAck}
+						aria-disabled={waiverBusy}
 					>
 						{waiverBusy ? m('clubJoin.joiningTitle') : m('clubJoin.waiverContinue')}
 					</button>

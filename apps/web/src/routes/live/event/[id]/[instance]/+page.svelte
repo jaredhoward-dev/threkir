@@ -51,6 +51,7 @@
 	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus, handsFocusToMap } from '#lib/util/focus_handoff.ts';
 	import {
 		finishMethodBadge,
 		groupResultsByCourse,
@@ -93,6 +94,7 @@
 	let nowTick = $state(Date.now());
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let resultsFailed = $state(false);
 
 	let channel: RealtimeChannel | null = null;
 
@@ -193,14 +195,18 @@
 				fetchRaceSession(eventId, instance),
 				fetchRecentRacePings(eventId, instance),
 				fetchLatestRacePings(eventId, instance),
-				fetchEventResults(eventId, instance)
+				fetchEventResults(eventId, instance).catch((re: unknown) => {
+					console.warn('live/event: results read failed', re);
+					return null;
+				})
 			]);
 			event = e;
 			race = rs;
 			recentPings = ps;
 			leaderPings = lp;
-			results = rr;
-			profiles = await buildProfiles(lp, rr);
+			resultsFailed = rr === null;
+			if (rr) results = rr;
+			profiles = await buildProfiles(lp, results);
 			// A failed course read degrades to the single combined board
 			// rather than failing the tracker.
 			try {
@@ -367,6 +373,7 @@
 			},
 			apply: (v) => {
 				results = v.rows;
+				resultsFailed = false;
 				profiles = v.profiles;
 			},
 			onError: (err) => {
@@ -821,7 +828,7 @@
 <div class="page">
 	<header class="hero">
 		<p class="kicker">{m('liveEvent.kicker')}</p>
-		<h1>{event?.title ?? m('liveEvent.heroFallback')}</h1>
+		<h1 id="live-event-title">{event?.title ?? m('liveEvent.heroFallback')}</h1>
 		<HelpLink route="/live/event/[id]/[instance]" />
 		<div class="status-row">
 			<span class="status-dot status-{race?.status ?? 'idle'}"></span>
@@ -837,13 +844,13 @@
 	{#if loading}
 		<p class="muted">{m('shell.loading')}</p>
 	{:else if loadError !== null}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="live-event-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('liveEvent.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('liveEvent.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="live-event-load-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
 		</div>
 	{:else}
 		<div class="layout">
@@ -884,7 +891,7 @@
 				{#if pings.length > 0}
 					{#if mapConsented}
 						<div class="map-card">
-							<div bind:this={mapContainer} class="race-map"></div>
+							<div bind:this={mapContainer} class="race-map" role="region" aria-label={m('runMap.regionLabel')}></div>
 							<MapControlStack
 								idPrefix="live-event"
 								onzoom={zoomBy}
@@ -906,7 +913,7 @@
 								<p>
 									{m('liveEvent.mapConsentPrefix')}<strong>MapTiler</strong>{m('liveEvent.mapConsentMiddle')}<strong>{m('liveEvent.loadMap')}</strong>{m('liveEvent.mapConsentSuffix')}<a href="/cookie-notice">{m('liveEvent.cookieNoticeLink')}</a>.
 								</p>
-								<button type="button" class="btn btn-primary" onclick={loadMapNow}>
+								<button type="button" class="btn btn-primary" onclick={handsFocusToMap(loadMapNow, () => mapContainer)}>
 									{m('liveEvent.loadMap')}
 								</button>
 							</div>
@@ -921,6 +928,13 @@
 			</aside>
 		</div>
 
+		{#if resultsFailed}
+			<div class="error-banner" role="alert" data-testid="live-event-results-error">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div>{m('clubEvent.resultsLoadFailed')}</div>
+				<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="live-event-results-error"] button', '#live-event-title'])}>{m('liveEvent.retry')}</button>
+			</div>
+		{/if}
 		{#if finishedResults.length > 0 || dnfResults.length > 0}
 			<section class="results">
 				{#if finishedResults.length > 0}

@@ -67,7 +67,7 @@ Nearly everything under Phase 1 "Android" in `roadmap.md` is implemented. Specif
 - Background GPS recording with foreground service, auto-pause, lap markers, wakelock.
 - An approximate-only location grant (Android 12+) is detected at run start (`RunRecorder.preciseLocationOff`) and disclosed by an 8 s banner with a Settings action; the run still records ([run_recording.md § Precise location](../../docs/features/run_recording.md#precise-location), decisions § 1985).
 - Offline-first: runs save to `LocalRunStore` → sync on connectivity change / app foreground / WorkManager periodic background sync → reconcile via `last_modified_at` timestamps.
-- The first sync cycle with a session runs `ForeignRowCleanup` once per account (marker in `Preferences`): it removes club routes and coached athletes' runs that builds before decisions § 1937 stored as owned. It drops a synced row only when the owned-id walk lacks it, and an unsynced row only when the server names another owner — never unsynced work for being absent ([decisions § 1938](../../docs/architecture/decisions.md)).
+- The first sync cycle with a session runs `ForeignRowCleanup` once per account (marker in `Preferences`): it removes club routes and coached athletes' runs that builds before decisions § 1937 stored as owned. It drops only a synced row with nothing waiting to be sent that the owned-id walk lacks. Nothing unsent is ever deleted by a cleanup, whoever the server says holds its id ([decisions § 1938](../../docs/architecture/decisions.md), § 3421).
 - Strava ZIP import (GPX/TCX/FIT) and Health Connect import. Batch cloud push via `saveRunsBatch`.
 - Disk-backed tile cache.
 - Training plans chain and carry several races (decisions § 2008 / § 2009 / § 2053). Three TS↔Dart parity pairs own the reading rules — `plan_current.dart` (which active plan is current / queued, and which plans a new window overlaps), `plan_races.dart` (every race in a plan, its A/B/C priority, the next one) and `plan_serialize.dart` (plan import: the parse half of web's `plan_serialize.ts`, used by `widgets/plan_import_sheet.dart` from **Import a plan** on the new-plan screen). Every create path asks `widgets/plan_overlap_dialog.dart` (`confirmPlanOverlap`) before writing; a write the `training_plans_active_no_overlap` constraint still refuses (23P01) surfaces as `ActivePlanExistsError` via `planWriteError` in `training_service.dart`. A race goal time is always `h:mm:ss` (`formatGoalTimeS` / `parseRaceGoalTimeS` in `goal_time.dart`), never pace-guessed.
@@ -77,8 +77,7 @@ Nearly everything under Phase 1 "Android" in `roadmap.md` is implemented. Specif
 - Configurable split interval for voice cues (Settings > Split interval).
 - Advanced GPS mode (Settings > Advanced GPS). It changes the recorded track's density only; every run already records at `LocationAccuracy.bestForNavigation` with a 1 s Android fix interval (#1090), so distance comes from the shared `GpsDistanceEstimator` in `run_recorder` ([docs/features/gps_distance.md](../../docs/features/gps_distance.md)) for every fix past the accuracy gate, with the pedometer filling GPS gaps via `RunRecorder.setStepCount`.
 
-**Stubbed or deferred:**
-- Strava live OAuth (the ZIP import path is shipped). The OAuth surface is a Settings → Connect Strava button that's still scaffolded behind the same `apps/web` flow that ADR §41 covers.
+**Stubbed or deferred:** nothing listed here is current; `docs/product/parity.md` has the per-platform gaps.
 
 ## Files
 

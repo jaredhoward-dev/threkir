@@ -46,14 +46,12 @@ interface Case {
 
 const fixture: { cases: Case[] } = JSON.parse(readFileSync(FIXTURE, 'utf-8'));
 
-/// One tap of "Log". A meal the runner names replaces the saved ones, as the
-/// phone's log form does; with none the saved ones stand, as on this page.
+/// One tap of "Log" (decisions § 3353).
 function oneTap(c: Case): TemplateLogInput[] {
-	const slot = (saved: MealSlot | null | undefined) => (c.meal_slot === null ? (saved ?? null) : null);
 	const items = c.saved.items.map((it, position) => ({
 		position,
 		itemName: it.item_name,
-		mealSlot: slot(it.meal_slot),
+		mealSlot: it.meal_slot ?? null,
 		quantity: it.quantity,
 		calories: it.calories,
 		proteinG: it.protein_g,
@@ -61,7 +59,7 @@ function oneTap(c: Case): TemplateLogInput[] {
 		fatG: it.fat_g,
 		externalId: it.external_id,
 	}));
-	const plan = { name: c.saved.name, mealSlot: slot(c.saved.meal_slot) };
+	const plan = { name: c.saved.name, mealSlot: c.saved.meal_slot };
 	if (c.saved.kind === 'meal') return entriesFromTemplate({ ...plan, items }, c.meal_slot);
 	const one = logInputFromRecipe({ ...plan, servings: c.saved.servings, ingredients: items }, c.meal_slot);
 	return one ? [one] : [];
@@ -115,10 +113,16 @@ for (const c of fixture.cases) {
 	});
 }
 
-test('the cases cover a meal, a recipe, a part serving, a missing nutrient and an empty one', () => {
+test('the cases cover a meal, a recipe, a meal chosen over the saved one, a part serving, a missing nutrient and an empty one', () => {
 	const has = (p: (c: Case) => boolean) => fixture.cases.some(p);
 	assert.ok(has((c) => c.saved.kind === 'meal' && c.servings === 1));
 	assert.ok(has((c) => c.saved.kind === 'recipe' && c.servings === 1 && c.saved.servings > 1));
+	for (const kind of ['meal', 'recipe']) {
+		assert.ok(
+			has((c) => c.saved.kind === kind && !!c.saved.meal_slot && !!c.meal_slot && c.saved.meal_slot !== c.meal_slot),
+			kind,
+		);
+	}
 	assert.ok(has((c) => c.saved.kind === 'meal' && c.servings % 1 !== 0));
 	assert.ok(has((c) => c.saved.kind === 'recipe' && c.servings % 1 !== 0));
 	assert.ok(has((c) => c.expect.some((e) => e.carbs_g === null || e.fat_g === null)));

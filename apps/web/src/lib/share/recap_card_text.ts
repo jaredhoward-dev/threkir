@@ -4,13 +4,14 @@
 /// apps/mobile_android/lib/widgets/recap_share_card.dart: the same six cells
 /// in the same order.
 
-import { RECAP_BADGE_IDS, type RecapBadge, type RecapBadgeId, type YearInRunningRecap } from '../runs/recap';
+import { RECAP_BADGE_IDS, recapCountsShown, type RecapBadge, type RecapBadgeId, type YearInRunningRecap } from '../runs/recap';
 import type { MessageKey } from '../i18n/messages';
 import { DEFAULT_SITE_URL } from '../core/site_url';
 import { formatHoursMinutes } from '../format/time';
 import { formatInteger } from '../format/number';
 import { formatElevationIn } from '../format/elevation';
 import { formatThresholdDistance } from '../format/short_distance';
+import { monthYearLabel } from '../format/calendar';
 
 export type RecapTranslate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -65,6 +66,18 @@ const RECAP_BADGE_TEXT: Record<
 	night: { label: 'recap.badgeLabel_night', detail: 'recap.badgeDetail_night', param: 'time' },
 };
 
+/// How many trophies, and over what: the year, or the month on a month's recap.
+export function recapEarnedLine(
+	recap: Pick<YearInRunningRecap, 'badges' | 'year' | 'month'>,
+	t: RecapTranslate,
+	locale?: string,
+): string {
+	const n = recap.badges.length;
+	return recap.month == null
+		? t('recap.earnedInYear', { n, year: recap.year })
+		: t('recap.earnedInMonth', { n, period: monthYearLabel(recap.year, recap.month, locale) });
+}
+
 export function recapBadgeText(
 	b: RecapBadge,
 	t: RecapTranslate,
@@ -110,6 +123,22 @@ export function recapBadgeFromSnapshot(raw: unknown): RecapBadge | null {
 		if (hit) value = param === 'time' ? hit[0] : Number(hit[0]);
 	}
 	return value == null ? { id: o.id, icon } : { id: o.id, icon, value };
+}
+
+const COUNT_BADGES: ReadonlySet<RecapBadgeId> = new Set(['pr-5', 'pr-1', 'photo-25', 'photo-1']);
+
+/// A snapshot's trophies, without the record and photo ones when a month was
+/// published with the year's counts behind them (`recapCountsShown`).
+export function recapBadgesFromSnapshot(s: {
+	month?: number;
+	countsPeriod?: unknown;
+	badges?: unknown;
+}): RecapBadge[] {
+	const own = recapCountsShown(s);
+	return (Array.isArray(s.badges) ? (s.badges as unknown[]) : [])
+		.map(recapBadgeFromSnapshot)
+		.filter((b) => b != null)
+		.filter((b) => own || !COUNT_BADGES.has(b.id));
 }
 
 export function recapWholeDistance(meters: number, unit: 'km' | 'mi', locale?: string): string {

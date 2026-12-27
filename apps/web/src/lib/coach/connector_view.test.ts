@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RUN_SOURCES } from '../runs/source_badge';
 import {
-	CLAUDE_HIDDEN_RUN_SOURCES,
+	CONNECTOR_HIDDEN_RUN_SOURCES,
 	coachWeeklyTotals,
-	hiddenFromClaude,
+	hiddenFromConnector,
 	runnerDate,
 	runnerZone,
 	weekStartOf,
@@ -19,10 +19,10 @@ test('the hidden sources are the connector\'s, in TS and in SQL', () => {
 	const m = lib.match(/EXCLUDED_RUN_SOURCES = \[([^\]]*)\]/);
 	assert.ok(m, 'EXCLUDED_RUN_SOURCES not found in mcp/lib.ts');
 	const listed = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
-	assert.deepEqual([...CLAUDE_HIDDEN_RUN_SOURCES].sort(), listed);
-	assert.equal(hiddenFromClaude('strava'), true);
-	assert.equal(hiddenFromClaude('app'), false);
-	assert.equal(hiddenFromClaude(null), false);
+	assert.deepEqual([...CONNECTOR_HIDDEN_RUN_SOURCES].sort(), listed);
+	assert.equal(hiddenFromConnector('strava'), true);
+	assert.equal(hiddenFromConnector('app'), false);
+	assert.equal(hiddenFromConnector(null), false);
 });
 
 test('a run is placed on the runner\'s day, and an unknown zone reads as UTC', () => {
@@ -53,7 +53,7 @@ test('weekly totals: newest first, empty weeks kept, a late evening run on its l
 	];
 	const weeks = coachWeeklyTotals(runs, '2026-06-17', 'America/New_York', 'monday', 3);
 	assert.deepEqual(
-		weeks.map((w) => [w.week_start, w.in_progress, w.activities, w.distance_m, w.claude_cannot_see_activities, w.claude_cannot_see_m]),
+		weeks.map((w) => [w.week_start, w.in_progress, w.activities, w.distance_m, w.connector_cannot_see_activities, w.connector_cannot_see_m]),
 		[
 			['2026-06-15', true, 1, 5_000, 1, 5_000],
 			['2026-06-08', false, 1, 8_000, 0, 0],
@@ -86,12 +86,12 @@ test('weekly totals count every activity type and every source, as the connector
 		in_progress: true,
 		activities: 13,
 		distance_m: 102_000,
-		claude_cannot_see_activities: 4,
-		claude_cannot_see_m: 20_000,
+		connector_cannot_see_activities: 4,
+		connector_cannot_see_m: 20_000,
 	});
 
 	const strava = { started_at: at, distance_m: 30_000, source: 'strava', activity_type: 'cycle' };
 	const [withRide] = coachWeeklyTotals([...byType, strava], '2026-06-17', 'UTC', 'monday', 1);
 	assert.equal(withRide.distance_m, 92_000, 'an imported ride adds its distance too');
-	assert.equal(withRide.claude_cannot_see_m, 30_000);
+	assert.equal(withRide.connector_cannot_see_m, 30_000);
 });

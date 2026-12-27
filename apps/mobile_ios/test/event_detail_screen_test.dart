@@ -20,6 +20,7 @@ import '../lib/session_steps.dart';
 import '../lib/social_service.dart';
 import '../lib/widgets/course_lines_map.dart';
 import '../lib/widgets/loading_skeletons.dart';
+import '../lib/widgets/option_dialog.dart';
 import 'pump_until.dart';
 import 'realtime_drain.dart';
 import 'screen_rules.dart';
@@ -200,6 +201,8 @@ class _EventSocial extends SocialService {
 
   /// What the server answers an RSVP with; null accepts it.
   Object? rsvpRefusal;
+  final rsvpInstances = <DateTime>[];
+  bool eventGone = false;
 
   @override
   Future<bool> isOccurrenceCalledOff(String eventId, DateTime instance) async {
@@ -215,7 +218,7 @@ class _EventSocial extends SocialService {
   @override
   Future<ClubView?> fetchClubBySlug(String slug) async => club;
   @override
-  Future<EventView?> fetchEventById(String eventId) async => EventView(
+  Future<EventView?> fetchEventById(String eventId) async => eventGone ? null : EventView(
     row: EventRow(
       raceStartMode: startMode,
       id: 'e1',
@@ -354,6 +357,7 @@ class _EventSocial extends SocialService {
     String? courseId,
   }) async {
     rsvpCalls++;
+    rsvpInstances.add(instance);
     final refusal = rsvpRefusal;
     if (refusal != null) throw refusal;
     lastRsvpStatus = status;
@@ -1031,6 +1035,55 @@ void main() {
       expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
       expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
       expect(find.text(l10n.errorStateRetry), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    _tallTest('a date the organiser moved the event off says so, with no '
+        'Retry, and the next answer goes to the new date (decisions § 3386)',
+        (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial()
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_occurrence_not_found', code: 'P0001');
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final moved = DateTime.utc(2026, 6, 21, 9);
+      social.startsAt = moved;
+      await tester.tap(find.text("I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(l10n.eventOccurrenceMoved), findsOneWidget);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      expect(find.text(l10n.errorStateRetry), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+
+      social.rsvpRefusal = null;
+      await tester.tap(find.text("I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.rsvpInstances, [DateTime.utc(2026, 6, 20, 8), moved]);
+      expect(social.lastRsvpStatus, 'going');
+    });
+
+    _tallTest('a moved date whose reload finds no event keeps the page up',
+        (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial()
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_occurrence_not_found', code: 'P0001');
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      social.eventGone = true;
+      await tester.tap(find.text("I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+      expect(find.text(l10n.eventOccurrenceMoved), findsOneWidget);
+      expect(find.text("I'm in"), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
     });
 
@@ -2158,7 +2211,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.byType(OptionDialog), findsNothing);
       expect(social.rsvpCalls, 1);
       expect(social.lastRsvpCourseId, 'c-5k');
     });
@@ -2203,7 +2256,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.byType(OptionDialog), findsNothing);
       expect(social.rsvpCalls, 0);
     });
 
@@ -2220,7 +2273,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.byType(OptionDialog), findsNothing);
       expect(social.lastRsvpCourseId, isNull);
     });
 

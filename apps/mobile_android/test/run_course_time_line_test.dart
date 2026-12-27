@@ -131,6 +131,24 @@ void main() {
     expect(find.byKey(_line), findsNothing);
   });
 
+  testWidgets('a time the runner added on another course keeps the line', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeApi(times: [
+        {..._time, 'added_by_runner': true},
+      ]),
+      metadata: {'course_timing': 'finished'},
+    );
+    await pumpUntil(
+      tester,
+      () => find.byKey(_line).evaluate().isNotEmpty,
+      describe: 'the course time line',
+    );
+    expect(find.text(_pending), findsOneWidget);
+  });
+
   testWidgets('a time on the run replaces the line', (tester) async {
     await _pump(
       tester,
@@ -383,5 +401,54 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(every * 2);
     expect(api2.timeReads, before);
+  });
+
+  testWidgets('no re-read runs in the background, and one runs on return', (
+    tester,
+  ) async {
+    final api = _FakeApi();
+    await pumpDetail(tester, api);
+    final before = api.timeReads;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(every * 4);
+    await tester.pump();
+    expect(api.timeReads, before);
+
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    await tester.pump();
+    expect(api.timeReads, before + 1);
+    await tester.pump(every);
+    await tester.pump();
+    expect(api.timeReads, before + 2);
+  });
+
+  testWidgets('a return with nothing pending reads nothing', (tester) async {
+    final api = _FakeApi(times: [_time]);
+    await _pump(tester, api, metadata: {'course_timing': 'finished'});
+    await tester.pump();
+    final before = api.timeReads;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(every);
+    expect(api.timeReads, before);
   });
 }

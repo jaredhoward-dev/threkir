@@ -11,6 +11,7 @@ import 'local_food_store.dart';
 import 'local_meal_template_store.dart';
 import 'local_recipe_store.dart';
 import 'meal_template.dart';
+import 'nutrition_totals.dart' show mealSlots;
 import 'recipe.dart';
 import 'typed_decimal.dart';
 import 'widgets/nutrition_log_sheet.dart' show SavedFoodOption;
@@ -19,8 +20,8 @@ import 'widgets/top_banner.dart';
 /// The saved meals, then the saved recipes, for `showNutritionLogSheet`.
 ///
 /// A meal logs each of its foods, a recipe one serving as a single summed
-/// entry; both go to the meal the form is on, whatever meal they were saved
-/// from. Nothing here syncs: after the form closes the caller drains [foods],
+/// entry; both go to the meal the runner chose, else to the one they were saved
+/// from (decisions § 3353). Nothing here syncs: after the form closes the caller drains [foods],
 /// and also [templates] and [recipes], since a delete reports nothing back.
 List<SavedFoodOption> savedFoodOptions({
   required LocalFoodStore foods,
@@ -35,6 +36,7 @@ List<SavedFoodOption> savedFoodOptions({
           detail: l10n.nutritionTemplateItems(t.itemCount),
           kcal: _templateCalories(t),
           isRecipe: false,
+          savedSlots: _slots(t.items.map((it) => it.mealSlot ?? t.mealSlot)),
           onLog: (slot, startedAt) => _logTemplate(foods, t, slot, startedAt),
           onDelete: () => templates.deleteLocal(t.id),
         ),
@@ -47,10 +49,20 @@ List<SavedFoodOption> savedFoodOptions({
             ingredients: _planned(r),
           ).calories,
           isRecipe: true,
+          savedSlots: _slots([r.mealSlot]),
           onLog: (slot, startedAt) => _logRecipe(foods, r, slot, startedAt),
           onDelete: () => recipes.deleteLocal(r.id),
         ),
     ];
+
+/// In the day's order; a food saved with no meal is one of the diary's snacks.
+List<String> _slots(Iterable<String?> saved) {
+  final found = {for (final s in saved) s ?? 'snack'};
+  return [
+    for (final s in mealSlots)
+      if (found.contains(s)) s,
+  ];
+}
 
 double? _templateCalories(StoredMealTemplate t) {
   final known = [for (final it in t.items) ?it.calories];
@@ -74,20 +86,19 @@ List<PlannedRecipeIngredient> _planned(StoredRecipe r) => [
 Future<bool> _logTemplate(
   LocalFoodStore foods,
   StoredMealTemplate t,
-  String slot,
+  String? slot,
   DateTime startedAt,
 ) async {
-  // `entriesFromTemplate` prefers a saved slot to the override, so the saved
-  // ones are left out: the form's meal is the one the runner is looking at.
   final inputs = entriesFromTemplate(
     PlannedTemplate(
       name: t.name,
-      mealSlot: null,
+      mealSlot: t.mealSlot,
       items: [
         for (final (i, it) in t.items.indexed)
           PlannedTemplateItem(
             position: i,
             itemName: it.itemName,
+            mealSlot: it.mealSlot,
             calories: it.calories,
             proteinG: it.proteinG,
             carbsG: it.carbsG,
@@ -119,14 +130,14 @@ Future<bool> _logTemplate(
 Future<bool> _logRecipe(
   LocalFoodStore foods,
   StoredRecipe r,
-  String slot,
+  String? slot,
   DateTime startedAt,
 ) async {
   final input = logInputFromRecipe(
     PlannedRecipe(
       name: r.name,
       servings: r.servings,
-      mealSlot: null,
+      mealSlot: r.mealSlot,
       ingredients: _planned(r),
     ),
     slotOverride: slot,

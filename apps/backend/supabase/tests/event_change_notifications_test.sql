@@ -43,12 +43,16 @@ values ('eeeeeeee-eeee-eeee-eeee-eeeeeeee2001',
         'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa2001', 'Park gates');
 
 -- The owner RSVPs too: an editor is never told about their own edit.
+-- Rows from before the occurrence guard (20280626100000), so with it off:
+-- two sit on dates this one-off does not have.
+alter table event_attendees disable trigger event_attendees_occurrence_guard;
 insert into event_attendees (event_id, user_id, status, instance_start) values
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeee2001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa2001', 'going', date_trunc('minute', now()) + interval '2 days'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeee2001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa2002', 'going', date_trunc('minute', now()) + interval '2 days'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeee2001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa2003', 'maybe', date_trunc('minute', now()) + interval '2 days'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeee2001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa2004', 'going', date_trunc('minute', now()) - interval '5 days'),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeee2001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa2005', 'going', date_trunc('minute', now()) + interval '9 days');
+alter table event_attendees enable trigger event_attendees_occurrence_guard;
 insert into event_exceptions (event_id, instance_start, cancelled_by)
 values ('eeeeeeee-eeee-eeee-eeee-eeeeeeee2001', date_trunc('minute', now()) + interval '9 days',
         'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa2001');

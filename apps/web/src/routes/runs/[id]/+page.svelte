@@ -89,6 +89,7 @@
 		fetchRunParkCourseTimes,
 		fetchParkCourseAttempts,
 		fetchRunParkCoursesScored,
+		fetchRunEffortStamps,
 		type RunMatchInfo,
 		type RouteLinkOption,
 	} from '#lib/core/data.ts';
@@ -101,9 +102,11 @@
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
 	import { pickShareCourse, shareCoursePlaces } from '#lib/parks/park_courses.ts';
-	import { courseTimeStatus, readCourseTiming } from '#lib/parks/course_time_status.ts';
+	import { courseStampsChanged, courseTimeStatus, readCourseTiming, type CourseEffortStamps } from '#lib/parks/course_time_status.ts';
+	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
 	import {
 		parkCourseStandingNotes,
+		parkCourseTimesRechecking,
 		parkCourseTimesFor,
 		type RunParkCourseTimesRead,
 	} from '#lib/parks/park_course_standing.ts';
@@ -166,6 +169,7 @@
 	import { supabase } from '#lib/core/supabase.ts';
 	import { METADATA_KEYS } from '#lib/core/schema.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { activityTypeIcon, activityUsesSpeed } from '#lib/runs/activity_type.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
@@ -250,6 +254,7 @@
 		});
 	}
 	let editing = $state(false);
+	let editForm = $state<HTMLElement>();
 	let editTitle = $state('');
 	let editNotes = $state('');
 	// DNF flag, mirrored from the runs.is_dnf column into the edit form.
@@ -754,6 +759,11 @@
 		editing = true;
 	}
 
+	function closeEdit() {
+		void handsFocusOnLeave([editForm], '.action-btns .icon-btn');
+		editing = false;
+	}
+
 	async function saveEdit() {
 		if (!run || savingEdit) return;
 		savingEdit = true;
@@ -768,7 +778,7 @@
 			);
 			if (outcome.kind === 'saved') {
 				run = { ...run, ...runEditColumns(outcome.row) };
-				editing = false;
+				closeEdit();
 			} else if (outcome.kind === 'conflict') {
 				// Changed elsewhere since this page loaded, in a field this edit
 				// also writes: show the server's copy and keep the dialog open
@@ -784,7 +794,7 @@
 				showToast(m('runDetail.editConflict'), 'error');
 			} else {
 				showToast(m('runDetail.editGone'), 'error');
-				editing = false;
+				closeEdit();
 			}
 		} catch (e) {
 			showToast(m('runDetail.saveFailed', { error: errorCopy(e, m, 'runDetail.saveFailed') }), 'error');
@@ -976,6 +986,7 @@
 	}
 
 	async function confirmSaveAsRoute() {
+		if (savingRoute) return;
 		if (!run?.track || run.track.length < 2) return;
 		const name = routeNameInput.trim();
 		if (!name) return;
@@ -1141,6 +1152,9 @@
 	let appealTarget = $state<{ effortId: string; label: string } | null>(null);
 	let appealedEfforts = $state<ReadonlySet<string>>(new Set());
 	let activityDialogOpen = $state(false);
+	// Both dialogs can take away the button that opened them (a sent appeal,
+	// an activity type the boards count), so each names where focus goes then.
+	const COURSE_FIX_RETURN_FOCUS = ['#park-course-standing-heading', '#park-course-attempts-heading', '#main-content h1'];
 
 	async function changeActivityType(to: ActivityType) {
 		if (!run) return;
@@ -1213,16 +1227,71 @@
 		const runId = courseScoredReadRunId;
 		if (runId) void readCourseServerScored(runId);
 	});
+	/// The run note says the times are being checked again: look for the
+	/// re-score on the same cadence, and read the times again once it has
+	/// written them, or at the cap, when they show what a reload would. The
+	/// chips make that read: until it lands, the next check asks for it again.
+	const courseRescoreRunId = $derived(
+		run && parkCourseAttemptsRunId && parkCourseTimesRechecking(parkCourseTimes, run.metadata, run.activity_type)
+			? run.id
+			: null,
+	);
+	let courseStampsBefore: { runId: string; stamps: Promise<CourseEffortStamps | null> } | null = null;
+	function readCourseStampsBefore(runId: string) {
+		const stamps = fetchRunEffortStamps(runId).catch((e: unknown) => {
+			console.warn('run effort stamps read failed', e);
+			return null;
+		});
+		courseStampsBefore = { runId, stamps };
+	}
+	$effect(() => {
+		const runId = courseRescoreRunId;
+		if (!runId) return;
+		const opened = courseStampsBefore?.runId === runId ? courseStampsBefore.stamps : null;
+		let before: CourseEffortStamps | null = null;
+		let checks = 0;
+		let reading = false;
+		let stopped = false;
+		let askedFrom: typeof parkCourseTimesRead | undefined;
+		const check = async () => {
+			if (reading || stopped) return;
+			if (askedFrom !== undefined && parkCourseTimesRead !== askedFrom) {
+				stop();
+				return;
+			}
+			reading = true;
+			let done = ++checks >= COURSE_TIME_RECHECK_CAP;
+			try {
+				before ??= await opened;
+				const now = await fetchRunEffortStamps(runId);
+				if (!before) before = now;
+				else if (courseStampsChanged(before, now) && (await fetchRunParkCoursesScored(runId))) done = true;
+			} catch (e) {
+				console.warn('run course re-score check failed', e);
+			}
+			reading = false;
+			if (!done || stopped) return;
+			if (checks >= COURSE_TIME_RECHECK_CAP) stop();
+			askedFrom = parkCourseTimesRead;
+			parkCourseRefresh++;
+		};
+		const stopPoll = startVisiblePoll(() => void check(), COURSE_TIME_RECHECK_INTERVAL_MS);
+		const stop = () => {
+			stopped = true;
+			stopPoll();
+		};
+		return stop;
+	});
 	const courseRecheckRunId = $derived(courseTime === 'pending' ? courseScoredReadRunId : null);
 	$effect(() => {
 		const runId = courseRecheckRunId;
 		if (!runId) return;
 		let checks = 0;
-		const timer = setInterval(() => {
-			if (++checks >= COURSE_TIME_RECHECK_CAP) clearInterval(timer);
+		const stop = startVisiblePoll(() => {
+			if (++checks >= COURSE_TIME_RECHECK_CAP) stop();
 			void readCourseServerScored(runId);
 		}, COURSE_TIME_RECHECK_INTERVAL_MS);
-		return () => clearInterval(timer);
+		return stop;
 	});
 	let shareCourse = $state<{
 		name: string;
@@ -1413,6 +1482,7 @@
 				ele: p.ele ?? null,
 				ts: p.ts ?? null,
 			})),
+			run.id,
 		);
 		const safeName = title.replace(/[^a-z0-9\-_. ]/gi, '_').replace(/\s+/g, '_');
 		downloadFile(gpx, `${safeName}.gpx`, 'application/gpx+xml');
@@ -2396,7 +2466,7 @@
 					<div class="route-suggest-sub">{m('runDetail.linkThisRunPrompt')}</div>
 				</div>
 				<div class="route-suggest-actions">
-					<button class="btn-sm btn-outline-sm" onclick={() => (suggestedRoute = null)}>{m('runDetail.dismiss')}</button>
+					<button class="btn-sm btn-outline-sm" onclick={handsFocus(() => (suggestedRoute = null))}>{m('runDetail.dismiss')}</button>
 					<button class="btn-sm btn-primary-sm" onclick={() => suggestedRoute && linkRoute(suggestedRoute)}>{m('runDetail.link')}</button>
 				</div>
 			</div>
@@ -2417,13 +2487,13 @@
 					</div>
 				</div>
 				<div class="route-suggest-actions">
-					<button class="btn-sm btn-outline-sm" onclick={() => (routeChoices = [])}>{m('runDetail.dismiss')}</button>
+					<button class="btn-sm btn-outline-sm" onclick={handsFocus(() => (routeChoices = []))}>{m('runDetail.dismiss')}</button>
 				</div>
 			</div>
 		{/if}
 
 		{#if editing}
-			<div class="edit-form">
+			<div class="edit-form" bind:this={editForm}>
 				<label class="edit-field">
 					<span class="edit-label">{m('runDetail.titleLabel')}</span>
 					<input type="text" bind:value={editTitle} class="edit-input" />
@@ -2454,11 +2524,11 @@
 					<button
 						class="btn-sm btn-outline-sm"
 						disabled={savingEdit}
-						onclick={() => editing = false}>{m('runDetail.cancel')}</button
+						onclick={closeEdit}>{m('runDetail.cancel')}</button
 					>
 					<button
 						class="btn-sm btn-primary-sm"
-						disabled={savingEdit}
+						aria-disabled={savingEdit}
 						data-testid="run-edit-save"
 						onclick={saveEdit}
 					>
@@ -2693,7 +2763,10 @@
 			notes={parkCourseStanding}
 			appealed={appealedEfforts}
 			onappeal={(effortId, label) => (appealTarget = { effortId, label })}
-			onactivity={() => (activityDialogOpen = true)}
+			onactivity={() => {
+				if (run) readCourseStampsBefore(run.id);
+				activityDialogOpen = true;
+			}}
 			{boardPrompt}
 			onmakepublic={() => void requestMakePublic(false)}
 			ondismissprompt={() => {
@@ -2707,12 +2780,14 @@
 				label={appealTarget.label}
 				onclose={() => (appealTarget = null)}
 				onsent={(id) => (appealedEfforts = new Set([...appealedEfforts, id]))}
+				returnFocus={COURSE_FIX_RETURN_FOCUS}
 			/>
 		{/if}
 		<ParkCourseActivityDialog
 			open={activityDialogOpen}
 			onclose={() => (activityDialogOpen = false)}
 			onconfirm={changeActivityType}
+			returnFocus={COURSE_FIX_RETURN_FOCUS}
 		/>
 
 		<RunRaceRetime
@@ -3213,7 +3288,8 @@
 			<button
 				class="btn-primary"
 				type="submit"
-				disabled={savingRoute || !routeNameInput.trim()}
+				disabled={!routeNameInput.trim()}
+				aria-disabled={savingRoute}
 				data-testid="name-route-save"
 			>
 				{m('runDetail.save')}
@@ -4625,6 +4701,7 @@
 
 	.edit-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-sm);
 		justify-content: flex-end;
 	}

@@ -1,0 +1,58 @@
+{
+  "pages": [
+    {
+      "url": "https://www.mass.gov/locations/middlesex-fells-reservation",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "\"1798127107-gzip\"",
+      "last_modified": "Thu, 24 Dec 2026 15:45:07 GMT",
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.mass.gov/info-details/massgis-data-department-of-conservation-and-recreation-roads-trails",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "\"1798134126-gzip\"",
+      "last_modified": "Thu, 24 Dec 2026 17:42:06 GMT",
+      "notices": [
+        {
+          "sha": "905596e12aed0352",
+          "quote": "Visitors should rely on official DCR maps, signage, and web-based mapping resources when planning their visit. Third-party mapping applications may display uno…"
+        },
+        {
+          "sha": "14b40f1fb8c8f1a3",
+          "quote": "Trail data displayed on third-party applications may not reflect current trail conditions, closures, access restrictions, or authorized recreational uses. DCR…"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.friendsofthefells.org/plan-a-trip/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.friendsofthefells.org/find-a-trail/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Fri, 06 Nov 2026 11:46:43 GMT",
+      "notices": [
+        {
+          "sha": "88c45cbd6e6419b0",
+          "quote": "Accessed from the Skyline Trail, this trail ascends through the woods to the base of Bear Hill Tower, which is currently closed. An easy hike."
+        },
+        {
+          "sha": "23ce9c81ca9798c0",
+          "quote": "Skirting the edge of a wetland, this trail ascends Whip and Wamoset Hills and passes close to Crystal Spring. The trail connects to Virginia Wood Trail on the…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

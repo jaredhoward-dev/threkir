@@ -33,6 +33,9 @@ enum SettingsDestination {
 
   /// Download my data, under Account: where a finished export is collected.
   downloadMyData,
+
+  /// Recently deleted, under Account.
+  recentlyDeleted,
   safety,
   integrations,
   gear,

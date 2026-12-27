@@ -1,0 +1,22 @@
+{
+  "pages": [
+    {
+      "url": "https://www.dcr.virginia.gov/state-parks/twin-lakes",
+      "reader": "dcr_alert/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [
+        {
+          "sha": "13266f45a5669a99",
+          "quote": "The Discovery Center Saturday and Sunday: 10 a.m. to 5 p.m. The Discovery Center may be closed when staff are not available."
+        },
+        {
+          "sha": "2afe1840d094ee71",
+          "quote": "The concession stand and boat rentals are closed until Memorial Day weekend 2027."
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

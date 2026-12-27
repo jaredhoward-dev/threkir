@@ -122,6 +122,12 @@ void main() {
     await tester.pump();
   });
 
+  worstCaseTestWidgets('the driving safety notice', (tester, locale) async {
+    await tester.pumpWidget(_Harness(ack: false).app(worstCase: locale));
+    await tester.pumpAndSettle();
+    await expectDialogReadable(tester, l10nFor(locale).courseDriveNoticeBody);
+  });
+
   testWidgets(
     'the first open shows the safety notice, and accepting records it',
     (tester) async {

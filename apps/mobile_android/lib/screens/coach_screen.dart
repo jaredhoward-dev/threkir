@@ -1003,6 +1003,7 @@ class _CoachScreenState extends State<CoachScreen> {
     final ok = await showDialog<bool>(
           context: context,
           builder: (_) => AlertDialog(
+            scrollable: true,
             title: Text(l10n.coachArchiveTitle),
             content: Text(l10n.coachArchiveBody),
             actions: [

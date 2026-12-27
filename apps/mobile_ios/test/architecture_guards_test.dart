@@ -883,7 +883,7 @@ void main() {
       r'Future<Run> save\(Run run\)',
       r'Future<void> saveFromRemote\(Run run\)',
       r'Future<void> saveManyFromRemote\(Iterable<Run> runs\)',
-      r'Future<void> update\(Run updated\)',
+      r'Future<bool> update\(Run updated\)',
       r'Future<void> delete\(String runId\)',
       r'Future<void> deleteMany\(Iterable<String> runIds\)',
       r'Future<void> markSynced\(String runId\)',
@@ -892,7 +892,7 @@ void main() {
       r'Future<void> adoptPushedEdit\(Run landed, PendingRunEdit sent,\s*\{Set<String> held = const \{\}\}\)',
       r'Future<void> rebasePendingEdit\(Run server\)',
       r'Future<void> queueRouteLink\(String runId\)',
-      r'Future<void> noteRefused\(Map<String, String> reasons\)',
+      r'Future<void> noteRefused\(Map<String, String> reasons,\s*\{required Iterable<Run> sent\}\)',
       r'Future<void> dropPendingRouteLink\(String runId\)',
     ];
     for (final signature in runEntryPoints) {
@@ -907,7 +907,6 @@ void main() {
 
     const routeEntryPoints = [
       r'Future<void> markRouteSynced\(String routeId\)',
-      r'Future<void> markManyRoutesSynced\(Iterable<String> routeIds\)',
       r'Future<void> tagRoutesOwner\(Iterable<String> routeIds, String owner\)',
       r'Future<void> delete\(String routeId\)',
       r'Future<void> deleteMany\(Iterable<String> routeIds\)',
@@ -1111,7 +1110,7 @@ void main() {
       // longer decides anything against the server (decisions § 2147).
       for (final signature in [
         r'Future<Run> _save\(Run run\)\s*async\s*\{',
-        r'Future<void> _update\(Run updated\)\s*async\s*\{',
+        r'Future<bool> _update\(Run updated\)\s*async\s*\{',
       ]) {
         expect(
           _extractMethodBody(source, signature),
@@ -1155,7 +1154,7 @@ void main() {
       // is pushed as a compare-and-swap of the fields it changed.
       final body = _extractMethodBody(
         source,
-        r'Future<void> _update\(Run updated\)\s*async\s*\{',
+        r'Future<bool> _update\(Run updated\)\s*async\s*\{',
       );
       expect(body, contains('changedRunFields('));
       expect(body, contains('PendingRunEdit('));
@@ -1864,6 +1863,61 @@ void main() {
         reason: 'routeStore._loadAll must use _dir.listSync() — '
             'mirrors the runStore listing decision (async _dir.list() '
             'deadlocks RunsScreen widget tests under flutter_test).',
+      );
+    });
+
+    test('every sidecar file name is refused as a route id and skipped as a '
+        'route file', () {
+      // Reason: a route's file is `<id>.json` beside the sidecars, so a
+      // sidecar the id check does not know can be replaced by a route saved
+      // under its name, and one _loadAll does not skip is read as a route.
+      final source = File('lib/local_route_store.dart').readAsStringSync();
+      final names = RegExp(r'static const (_\w*Filename)\b')
+          .allMatches(source)
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(names.length, greaterThanOrEqualTo(7),
+          reason: 'the sidecar constants were not found');
+      final refused = RegExp(r'_notRoutes = \{([^}]*)\}')
+          .firstMatch(source)
+          ?.group(1);
+      expect(refused, isNotNull, reason: '_notRoutes was not found');
+      final loadAll = _extractMethodBody(
+        source,
+        r'Future<void> _loadAll\(\)\s*async\s*\{',
+      );
+      for (final name in names) {
+        expect(RegExp('\\b$name\\b').hasMatch(refused!), isTrue,
+            reason: '$name must be in _notRoutes, or an id can name '
+                'that file');
+        expect(loadAll, contains('endsWith($name)'),
+            reason: '$name must be left out of the route files _loadAll '
+                'reads');
+      }
+    });
+
+    test('a route file path is built only by RowFiles', () {
+      // Reason: an id comes from imported files, backups, server rows and
+      // share hand-offs; a path built from one anywhere else skips the check
+      // that keeps it inside the store's folder (§ 3335).
+      final source = File('lib/local_route_store.dart').readAsStringSync();
+      final built = RegExp(
+              r'''File\(\s*['"]\$\{[^}]*\}/\$(?:\{([^}]*)\}|(\w+))''')
+          .allMatches(source)
+          .toList();
+      expect(built.length, greaterThanOrEqualTo(7),
+          reason: 'the pattern no longer finds the sidecar paths, so it '
+              'would not find a route path either');
+      final fromAnId = [
+        for (final m in built)
+          if (!RegExp(r'^_\w+Filename$').hasMatch(m.group(1) ?? m.group(2)!))
+            m,
+      ];
+      expect(
+        [for (final m in fromAnId) source.substring(0, m.start).split('\n').length],
+        isEmpty,
+        reason: 'these lines build a file path from an id; go through '
+            '_filesIn(dir), which refuses one that cannot name a route file',
       );
     });
   });
@@ -5782,6 +5836,9 @@ void main() {
       'screens/races_screen.dart::l.racesEditorTitle': 1,
       'screens/races_screen.dart::widget.race.name': 1,
       'screens/roadbook_screen.dart::l10n.roadbookPlanTitle': 1,
+      // Keeps an unfinished session's logged sets as a workout before the
+      // changed routine is started again; Cancel leaves the session as it was.
+      'screens/routine_detail_screen.dart::l10n.gymDraftRoutineChangedTitle': 1,
       'screens/route_builder_screen.dart::l10n.routeBuilderGenerateLoop': 1,
       'screens/route_builder_screen.dart::l10n.routeBuilderSaveDialogTitle': 1,
       'screens/run_detail_screen.dart::l10n.runDetailEditTitle': 1,
@@ -5848,9 +5905,16 @@ void main() {
       // deduped against what is already there, so a wider window can only add
       // runs — there is nothing here to lose.
       'screens/settings_integrations_screen.dart::l10n.integrationsStravaLookbackTitle': 1,
+      // Shown after a disconnect Strava did not confirm (decisions § 3348). The
+      // disconnect is already done; one button closes it, the other opens
+      // Strava's own page. Nothing is discarded either way.
+      'screens/settings_integrations_screen.dart::l10n.integrationsStravaGrantTitle': 1,
       // Explains what a feature is. Its only action is dismissal; nothing is
       // decided here and nothing can be lost by tapping it.
       'widgets/info_tip.dart::title': 1,
+      // Picks one of a list. It has no buttons: an option is the answer, and
+      // tapping outside changes nothing.
+      'widgets/option_dialog.dart::title': 1,
       // Explains what a derived metric IS. Its only action is dismissal;
       // nothing is decided here and nothing can be lost by tapping it.
       'widgets/metric_label.dart::metricText(l10n, metric)': 1,

@@ -6,10 +6,10 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { prefilledClubName } from '#lib/social/club_setup.ts';
 	import {
-		STRAVA_CLUB_LINK_ERROR_KEYS,
 		parseStravaClubParam,
 		prefilledClubLocation,
 	} from '#lib/integrations/strava_clubs.ts';
+	import { stravaClubLinkErrorText } from '#lib/integrations/strava_wait_message.ts';
 	import { isStravaConfigured, linkStravaClub, StravaClubLinkFailure } from '#lib/integrations/strava.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 
@@ -28,9 +28,9 @@
 				showToast(m('stravaClubs.linkedNew'), 'success');
 			} catch (e) {
 				console.warn('clubs/new: strava link failed', e);
-				const reason = e instanceof StravaClubLinkFailure ? e.reason : 'generic';
+				const failure = e instanceof StravaClubLinkFailure ? e : new StravaClubLinkFailure('generic');
 				showToast(
-					m('stravaClubs.createdNotLinked', { reason: m(STRAVA_CLUB_LINK_ERROR_KEYS[reason]) }),
+					m('stravaClubs.createdNotLinked', { reason: stravaClubLinkErrorText(m, failure) }),
 					'error',
 					8000
 				);

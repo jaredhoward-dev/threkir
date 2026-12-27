@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus, landFocus, resolveFocusTarget } from '#lib/util/focus_handoff.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { startVisiblePoll } from '#lib/core/visible_poll.ts';
@@ -201,6 +202,23 @@
 		return startVisiblePoll(() => void messagesInbox.poll(), DM_INBOX_POLL_MS);
 	});
 
+	const THREADS_FOCUS = ['[data-testid="inbox-threads-error"] button', '#inbox-heading', '[data-testid="inbox-back-to-inbox"]'];
+
+	// A poll can bring the list back and take the error away under a focused
+	// Retry, with no press for handsFocus to answer. This runs before the page
+	// updates, while the Retry still holds the focus it is about to lose. A
+	// press sets threadsLoading, and handsFocus lands that one.
+	let threadsHadFailed = false;
+	$effect.pre(() => {
+		const failed = messagesInbox.threadsError;
+		const recovered = threadsHadFailed && !failed && !messagesInbox.threadsLoading;
+		threadsHadFailed = failed;
+		if (!recovered) return;
+		const retry = document.activeElement;
+		if (!retry?.closest('[data-testid="inbox-threads-error"]')) return;
+		void tick().then(() => landFocus(retry, resolveFocusTarget(THREADS_FOCUS, document), document));
+	});
+
 	// Leaving the Coach conversation re-decides the row: the runner may have
 	// just accepted the disclosure there, and has a newer message either way.
 	let wasOnCoach = false;
@@ -247,7 +265,7 @@
 							{m('messages.backToInbox')}
 						</button>
 					{:else}
-						<h2>{m('messages.heading')}</h2>
+						<h2 id="inbox-heading">{m('messages.heading')}</h2>
 						<div class="new-actions">
 							<button
 								type="button"
@@ -330,9 +348,9 @@
 					</div>
 				{:else}
 				{#if messagesInbox.threadsError}
-					<p class="muted empty" role="alert">
+					<p class="muted empty" role="alert" data-testid="inbox-threads-error">
 						{m('messages.threadsLoadFailed')}
-						<button type="button" class="btn btn-secondary btn-sm" onclick={() => void messagesInbox.loadThreads()}>
+						<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => messagesInbox.loadThreads(), THREADS_FOCUS)}>
 							{m('messages.retry')}
 						</button>
 					</p>
@@ -360,8 +378,8 @@
 											type="button"
 											class="btn btn-primary btn-sm"
 											data-testid="group-invite-accept"
-											disabled={inviteBusy !== null}
-											onclick={() => void acceptInvite(invite)}
+											aria-disabled={inviteBusy !== null}
+											onclick={handsFocus(() => acceptInvite(invite))}
 										>
 											{m('groups.inviteAccept')}
 										</button>
@@ -422,7 +440,7 @@
 										class="pin-toggle"
 										data-testid="inbox-coach-pin"
 										aria-pressed={pinned}
-										disabled={placing}
+										aria-disabled={placing}
 										title={pinned ? m('messages.coachUnpin') : m('messages.coachPin')}
 										aria-label={pinned ? m('messages.coachUnpin') : m('messages.coachPin')}
 										onclick={togglePin}
@@ -498,7 +516,7 @@
 					</ul>
 				{/if}
 				{#if !messagesInbox.threadsError && split.inbox.length === 0 && !showingArchived && !showingRequests}
-					<p class="muted empty">{m('messages.emptyThreads')}</p>
+					<p class="muted empty">{messagesInbox.threadsLoading ? m('shell.loading') : m('messages.emptyThreads')}</p>
 				{/if}
 				{#if !showingArchived && !showingRequests && requestCount > 0}
 					<button

@@ -47,7 +47,7 @@ test.describe('/messages — permission boundaries', () => {
 			const composer = page.getByPlaceholder('Message…');
 			await expect(composer).toBeVisible({ timeout: 10_000 });
 			await composer.fill(`e2e-should-fail ${Date.now()}`);
-			await page.getByRole('button', { name: 'Send' }).click();
+			await page.getByRole('button', { name: 'Send', exact: true }).click();
 
 			// The send-failure surfaces in the role="alert" banner — never a
 			// silent swallow, never the message bubble appearing as if it sent.
@@ -108,7 +108,7 @@ test.describe('/messages — permission boundaries', () => {
 			const composer = page.getByPlaceholder('Message…');
 			await expect(composer).toBeVisible({ timeout: 10_000 });
 			await composer.fill(`e2e-blocked ${Date.now()}`);
-			await page.getByRole('button', { name: 'Send' }).click();
+			await page.getByRole('button', { name: 'Send', exact: true }).click();
 
 			await expect(page.locator('.send-error[role="alert"]')).toBeVisible({ timeout: 10_000 });
 

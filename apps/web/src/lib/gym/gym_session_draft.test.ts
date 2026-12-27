@@ -17,6 +17,7 @@ import {
 	restoreSessionDraft,
 	resumedStartedAt,
 	serialWrites,
+	sessionRow,
 	stripSessionDraft,
 } from './gym_session_draft';
 
@@ -374,52 +375,63 @@ test('writes run one at a time in the order asked, and a failed one does not blo
 	assert.deepEqual(seen, ['a start', 'a end', 'b', 'c']);
 });
 
-// The three below model the runner's writers (GymSessionRunner.svelte) over a
-// fake table, with a first save whose request stalls past its turn.
-function stalledSession() {
+// Below, the runner's writers (GymSessionRunner.svelte) over a fake table that
+// refuses a taken id and answers it with the stored row, as `createGymWorkout`
+// does. A save's request can stall past its turn; `land` is when it arrives.
+type Saved = { state: 'draft' | 'finished'; sets: number };
+
+function stalledSession(draft: string | null = null) {
 	const inTurn = serialWrites(5);
-	const rows = new Map<string, 'draft' | 'finished'>();
-	const state = { draftId: null as string | null, abandoned: false, finished: null as string | null };
-	const autosave = (id: string, request: Promise<void>) =>
-		inTurn(async (turn) => {
-			if (state.abandoned) return;
-			if (state.draftId === null) {
-				await request;
-				rows.set(id, 'draft');
-				if (turn.overtaken()) {
-					rows.delete(id);
-					return;
-				}
-				state.draftId = id;
-				return;
-			}
-			try {
-				await request;
-				if (rows.has(state.draftId)) rows.set(state.draftId, 'draft');
-			} finally {
-				if (turn.overtaken()) {
-					void inTurn(async () => {
-						if (state.finished && rows.has(state.finished)) rows.set(state.finished, 'finished');
-					});
-				}
-			}
-		});
-	const finish = (id: string) =>
-		inTurn(async () => {
-			if (state.draftId === null) state.draftId = id;
-			rows.set(state.draftId, 'finished');
-			state.finished = state.draftId;
-			state.abandoned = true;
-		});
-	const discard = () => {
-		state.abandoned = true;
-		return inTurn(async () => {
-			const id = state.draftId;
-			state.draftId = null;
-			if (id) rows.delete(id);
-		});
+	const table = new Map<string, Saved>();
+	if (draft) table.set(draft, { state: 'draft', sets: 1 });
+	let request: Promise<void> = Promise.resolve();
+	const row = sessionRow<Saved>(draft, {
+		create: async (id, fields) => {
+			await request;
+			if (!table.has(id)) table.set(id, fields);
+		},
+		update: async (id, fields) => {
+			await request;
+			if (table.has(id)) table.set(id, fields);
+		},
+	});
+	let finished: Saved | null = null;
+	let discarded = false;
+	const send = (fields: Saved, over: Promise<void>) => {
+		request = over;
+		const sent = row.save(fields);
+		request = Promise.resolve();
+		return sent;
 	};
-	return { inTurn, rows, state, autosave, finish, discard };
+	const settle = () =>
+		inTurn(async () => {
+			if (finished) await row.save(finished);
+			else if (discarded) table.delete(row.id);
+		});
+	return {
+		row,
+		table,
+		settled: () => inTurn(async () => {}),
+		autosave: (sets: number, over: Promise<void> = Promise.resolve()) =>
+			inTurn(async (turn) => {
+				try {
+					await send({ state: 'draft', sets }, over);
+				} finally {
+					if (turn.overtaken()) void settle();
+				}
+			}),
+		finish: async (sets: number) => {
+			const fields: Saved = { state: 'finished', sets };
+			await inTurn(() => row.save(fields));
+			finished = fields;
+		},
+		discard: () =>
+			inTurn(async () => {
+				if (!row.sent()) return;
+				table.delete(row.id);
+				discarded = true;
+			}),
+	};
 }
 
 function stall(): { request: Promise<void>; land: () => void } {
@@ -430,46 +442,87 @@ function stall(): { request: Promise<void>; land: () => void } {
 
 test('a save that never settles holds Finish and Discard only for its turn', async () => {
 	const s = stalledSession();
-	void s.autosave('w1', new Promise<void>(() => {}));
-	await s.finish('w2');
-	assert.deepEqual([...s.rows], [['w2', 'finished']]);
+	void s.autosave(1, new Promise<void>(() => {}));
+	await s.finish(2);
+	assert.deepEqual([...s.table], [[s.row.id, { state: 'finished', sets: 2 }]]);
 
 	const d = stalledSession();
-	void d.autosave('w1', new Promise<void>(() => {}));
+	void d.autosave(1, new Promise<void>(() => {}));
 	await d.discard();
-	assert.deepEqual([...d.rows], []);
+	assert.deepEqual([...d.table], []);
 });
 
-test('a first save that lands after the Finish or Discard that passed it leaves no second row', async () => {
+test('a first save that lands after the save or Finish that passed it is the same row', async () => {
 	const s = stalledSession();
 	const first = stall();
-	const late = s.autosave('w1', first.request);
-	await s.finish('w2');
+	const late = s.autosave(1, first.request);
+	await s.finish(3);
 	first.land();
+	// Read before the runner's own repair runs, as when the tab has closed.
 	await late;
-	assert.deepEqual([...s.rows], [['w2', 'finished']], 'one workout, and it is the finished one');
+	assert.deepEqual([...s.table], [[s.row.id, { state: 'finished', sets: 3 }]]);
 
-	const d = stalledSession();
+	const a = stalledSession();
 	const slow = stall();
-	const lateDraft = d.autosave('w1', slow.request);
-	await d.discard();
+	const lateDraft = a.autosave(1, slow.request);
+	await a.autosave(2);
 	slow.land();
 	await lateDraft;
-	assert.deepEqual([...d.rows], [], 'the discarded session does not come back as a draft');
-	assert.equal(d.state.draftId, null);
+	assert.deepEqual([...a.table], [[a.row.id, { state: 'draft', sets: 2 }]]);
+});
+
+test('a first save that was stored but not answered is brought up to date by the next', async () => {
+	const s = stalledSession();
+	const lost = sessionRow<Saved>(null, {
+		create: async (id, fields) => {
+			if (s.table.has(id)) return;
+			s.table.set(id, fields);
+			throw new Error('connection lost');
+		},
+		update: async (id, fields) => void s.table.set(id, fields),
+	});
+	await assert.rejects(lost.save({ state: 'draft', sets: 1 }), /connection lost/);
+	assert.equal(lost.sent(), true);
+	assert.equal(lost.stored(), false);
+	await lost.save({ state: 'finished', sets: 2 });
+	assert.deepEqual([...s.table], [[lost.id, { state: 'finished', sets: 2 }]]);
+	assert.equal(lost.stored(), true);
+});
+
+test('a first save that lands after the Discard that passed it does not come back as a draft', async () => {
+	const s = stalledSession();
+	const first = stall();
+	const late = s.autosave(1, first.request);
+	await s.discard();
+	first.land();
+	await late;
+	await s.settled();
+	assert.deepEqual([...s.table], []);
 });
 
 test('a later save that lands after the Finish that passed it does not leave the workout a draft', async () => {
 	const s = stalledSession();
-	await s.autosave('w1', Promise.resolve());
+	await s.autosave(1);
 	const second = stall();
-	const late = s.autosave('w1', second.request);
-	await s.finish('w2');
-	assert.deepEqual([...s.rows], [['w1', 'finished']]);
+	const late = s.autosave(2, second.request);
+	await s.finish(3);
 	second.land();
 	await late;
-	await s.inTurn(async () => {});
-	assert.deepEqual([...s.rows], [['w1', 'finished']], 'the finish is written again behind the late save');
+	await s.settled();
+	assert.deepEqual([...s.table], [[s.row.id, { state: 'finished', sets: 3 }]]);
+});
+
+test('a resumed session keeps its row and is never created again', async () => {
+	const s = stalledSession('w1');
+	assert.equal(s.row.id, 'w1');
+	assert.equal(s.row.stored(), true);
+	const resumed = sessionRow<Saved>('w1', {
+		create: async () => assert.fail('the row exists'),
+		update: async (id, fields) => void s.table.set(id, fields),
+	});
+	await resumed.save({ state: 'draft', sets: 2 });
+	assert.deepEqual([...s.table], [['w1', { state: 'draft', sets: 2 }]]);
+	assert.notEqual(sessionRow(null, { create: async () => {}, update: async () => {} }).id, s.row.id);
 });
 
 test('a write is only overtaken once a later one has started', async () => {

@@ -4,6 +4,8 @@ import 'package:core_models/core_models.dart';
 import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 
+import 'xml_doctype.dart';
+
 /// Parses GPX, KML, and GeoJSON files into [Route] objects.
 ///
 /// All methods are pure file parsing — no network calls.
@@ -15,7 +17,7 @@ class RouteParser {
     if (all.isNotEmpty) return all.first;
     // A pointless file still surfaces the name it declared, so the caller can
     // say WHICH import came back empty.
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     return _buildRoute(
         _containerName(doc, const ['trk', 'metadata', 'rte']), const []);
   }
@@ -29,7 +31,7 @@ class RouteParser {
   /// leg — poisoning its distance, elevation and map. Mirrors the web
   /// importer's one-route-per-track contract (`integrations/import.ts`).
   static List<Route> routesFromGpx(String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     final docName = _containerName(doc, const ['metadata']);
     final routes = <Route>[];
 
@@ -65,7 +67,7 @@ class RouteParser {
   /// whose points are its line ([routesFromGpx]). Mirrors `readWaypoint` in
   /// web's `routes/route_marker_import.ts`.
   static List<GpxWaypoint> waypointsFromGpx(String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     final drawsALine = doc
             .findAllElements('trk', namespace: '*')
             .any((e) => _waypointsFrom(e, 'trkpt').isNotEmpty) ||
@@ -112,8 +114,8 @@ class RouteParser {
   static Route fromKml(String xmlString) {
     final all = routesFromKml(xmlString);
     if (all.isNotEmpty) return all.first;
-    final doc = XmlDocument.parse(xmlString);
-    final name = doc.findAllElements('name').firstOrNull?.innerText.trim();
+    final doc = parseXml(xmlString);
+    final name = doc.findAllElements('name', namespace: '*').firstOrNull?.innerText.trim();
     return _buildRoute(
         (name == null || name.isEmpty) ? _fallbackName : name, const []);
   }
@@ -128,17 +130,17 @@ class RouteParser {
   /// Placemark is read as one route from its bare `<coordinates>`. Mirrors
   /// `parseKml` in the web importer (`integrations/import.ts`).
   static List<Route> routesFromKml(String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
-    final document = doc.findAllElements('Document').firstOrNull;
+    final doc = parseXml(xmlString);
+    final document = doc.findAllElements('Document', namespace: '*').firstOrNull;
     final docName =
         (document == null ? null : _elementName(document)) ?? _fallbackName;
 
     final routes = <Route>[];
-    for (final placemark in doc.findAllElements('Placemark')) {
+    for (final placemark in doc.findAllElements('Placemark', namespace: '*')) {
       final points = [
         for (final line in placemark.descendantElements)
           if (line.name.local == 'LineString' || line.name.local == 'LinearRing')
-            for (final coords in line.findAllElements('coordinates'))
+            for (final coords in line.findAllElements('coordinates', namespace: '*'))
               ..._kmlCoords(coords.innerText),
       ];
       if (points.length < 2) continue;
@@ -146,7 +148,7 @@ class RouteParser {
     }
     if (routes.isEmpty) {
       final points = [
-        for (final coords in doc.findAllElements('coordinates'))
+        for (final coords in doc.findAllElements('coordinates', namespace: '*'))
           ..._kmlCoords(coords.innerText),
       ];
       if (points.length >= 2) routes.add(_buildRoute(docName, points));
@@ -184,7 +186,7 @@ class RouteParser {
   /// unrelated courses. Mirrors `parseTcx` in the web importer
   /// (`integrations/import.ts`), names included.
   static List<Route> routesFromTcx(String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     final courses = [
       for (final el in doc.descendantElements)
         if (el.name.local == 'Activity' || el.name.local == 'Course') el,
@@ -196,7 +198,7 @@ class RouteParser {
       // Its own notes or name only: an activity's `<Id>` is its start time,
       // and the `<Name>` further down is the watch's.
       final name = const ['Notes', 'Name']
-          .map((tag) => scope.findElements(tag).firstOrNull?.innerText.trim())
+          .map((tag) => scope.findElements(tag, namespace: '*').firstOrNull?.innerText.trim())
           .firstWhere((n) => n != null && n.isNotEmpty, orElse: () => null);
       routes.add(_buildRoute(name ?? _fallbackName, points));
     }
@@ -215,14 +217,14 @@ class RouteParser {
   /// (apps/web/src/lib/integrations/import.ts).
   static ({Route route, List<double?>? distancesMetres}) tcxWithDistances(
       String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
 
     final name = doc
-            .findAllElements('Name')
+            .findAllElements('Name', namespace: '*')
             .firstOrNull
             ?.innerText
             .trim() ??
-        doc.findAllElements('Notes').firstOrNull?.innerText.trim() ??
+        doc.findAllElements('Notes', namespace: '*').firstOrNull?.innerText.trim() ??
         'Imported route';
 
     final track = _tcxTrack(doc.rootElement);
@@ -233,31 +235,49 @@ class RouteParser {
     );
   }
 
+  /// The id of the run this app wrote a GPX or TCX from, or null for any other
+  /// file: `<threkir:run>` in the track's or the activity's extensions. A file
+  /// that names two is not one run's export. Web's `exportedRunId` applies the
+  /// same rule (`exported_run_id.ts`, decisions § 3417).
+  static String? exportedRunId(String xmlString) {
+    if (!xmlString.contains(_runIdNamespace)) return null;
+    final named = parseXml(xmlString)
+        .findAllElements('run', namespace: _runIdNamespace)
+        .toList();
+    if (named.length != 1) return null;
+    final id = named.single.innerText.trim().toLowerCase();
+    return _runId.hasMatch(id) ? id : null;
+  }
+
+  static const _runIdNamespace = 'https://threkir.com/xmlschemas/run/1';
+  static final _runId =
+      RegExp(r'^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
+
   /// The first TCX `<Activity>`'s distance as its laps total it, for a
   /// treadmill run with no positions to measure: a lap's own
   /// `<DistanceMeters>`, else the furthest Trackpoint distance in the lap.
   /// Null when the file has no activity. Lockstep with `tcxIndoorSummary` in
   /// apps/web/src/lib/integrations/import.ts.
   static double? tcxLapDistanceMetres(String xmlString) {
-    final activity = XmlDocument.parse(xmlString)
+    final activity = parseXml(xmlString)
         .descendantElements
         .where((el) => el.name.local == 'Activity')
         .firstOrNull;
     if (activity == null) return null;
     double? metres(XmlElement parent) {
       final text =
-          parent.findElements('DistanceMeters').firstOrNull?.innerText.trim();
+          parent.findElements('DistanceMeters', namespace: '*').firstOrNull?.innerText.trim();
       final n = text == null || text.isEmpty ? null : double.tryParse(text);
       return n != null && n.isFinite && n >= 0 ? n : null;
     }
 
     var total = 0.0;
-    for (final lap in activity.findElements('Lap')) {
+    for (final lap in activity.findElements('Lap', namespace: '*')) {
       var d = metres(lap);
       if (d == null) {
         d = 0;
-        for (final track in lap.findElements('Track')) {
-          for (final pt in track.findElements('Trackpoint')) {
+        for (final track in lap.findElements('Track', namespace: '*')) {
+          for (final pt in track.findElements('Trackpoint', namespace: '*')) {
             final at = metres(pt);
             if (at != null && at > d!) d = at;
           }
@@ -273,10 +293,10 @@ class RouteParser {
   /// Empty for a file that has one, whose waypoints carry their own. Lockstep
   /// with `parseActivityFile` in apps/web/src/lib/integrations/import.ts.
   static List<HeartRateSample> tcxHeartRateSeries(String xmlString) {
-    final root = XmlDocument.parse(xmlString).rootElement;
+    final root = parseXml(xmlString).rootElement;
     if (_tcxTrack(root).points.isNotEmpty) return const [];
     final series = <HeartRateSample>[];
-    for (final pt in root.findAllElements('Trackpoint')) {
+    for (final pt in root.findAllElements('Trackpoint', namespace: '*')) {
       final bpm = _tcxBpm(pt);
       if (bpm == null) continue;
       series.add((bpm: bpm, timestamp: _tcxTime(pt)));
@@ -285,14 +305,14 @@ class RouteParser {
   }
 
   static int? _tcxBpm(XmlElement trackpoint) => _plausibleBpm(trackpoint
-      .findElements('HeartRateBpm')
+      .findElements('HeartRateBpm', namespace: '*')
       .firstOrNull
-      ?.findElements('Value')
+      ?.findElements('Value', namespace: '*')
       .firstOrNull
       ?.innerText);
 
   static DateTime? _tcxTime(XmlElement trackpoint) {
-    final text = trackpoint.findElements('Time').firstOrNull?.innerText;
+    final text = trackpoint.findElements('Time', namespace: '*').firstOrNull?.innerText;
     return text == null ? null : DateTime.tryParse(text);
   }
 
@@ -300,19 +320,19 @@ class RouteParser {
       XmlElement scope) {
     final points = <Waypoint>[];
     final distances = <double?>[];
-    for (final pt in scope.findAllElements('Trackpoint')) {
-      final position = pt.findElements('Position').firstOrNull;
+    for (final pt in scope.findAllElements('Trackpoint', namespace: '*')) {
+      final position = pt.findElements('Position', namespace: '*').firstOrNull;
       if (position == null) continue;
 
-      final latNode = position.findElements('LatitudeDegrees').firstOrNull;
-      final lngNode = position.findElements('LongitudeDegrees').firstOrNull;
+      final latNode = position.findElements('LatitudeDegrees', namespace: '*').firstOrNull;
+      final lngNode = position.findElements('LongitudeDegrees', namespace: '*').firstOrNull;
       if (latNode == null || lngNode == null) continue;
 
       final lat = double.tryParse(latNode.innerText);
       final lng = double.tryParse(lngNode.innerText);
       if (!_isUsableLat(lat) || !_isUsableLng(lng)) continue;
 
-      final eleNode = pt.findElements('AltitudeMeters').firstOrNull;
+      final eleNode = pt.findElements('AltitudeMeters', namespace: '*').firstOrNull;
       final ele = _finiteOrNull(
           eleNode != null ? double.tryParse(eleNode.innerText) : null);
 
@@ -323,7 +343,7 @@ class RouteParser {
         timestamp: _tcxTime(pt),
         bpm: _tcxBpm(pt),
       ));
-      final distNode = pt.findElements('DistanceMeters').firstOrNull;
+      final distNode = pt.findElements('DistanceMeters', namespace: '*').firstOrNull;
       final dist = _finiteOrNull(
           distNode != null ? double.tryParse(distNode.innerText.trim()) : null);
       distances.add(dist);

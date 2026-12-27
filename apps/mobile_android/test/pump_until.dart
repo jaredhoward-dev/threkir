@@ -135,3 +135,26 @@ Future<bool Function()> holdFinish(
   if (stopFailure != null) fail('the Finish hold threw: $stopFailure');
   return () => stopped;
 }
+
+final _writesToSettle = <Future<void> Function()>[];
+
+/// Have the running [storeWidgetTest] wait for [settled] (a store's
+/// `debugWritesSettled`) once its body returns.
+void settleWritesAfterTest(Future<void> Function() settled) =>
+    _writesToSettle.add(settled);
+
+/// A [testWidgets] that waits for every store handed to
+/// [settleWritesAfterTest] before the case ends. A store answers from memory
+/// while its files are still being written, so a case that ends on the answer
+/// races its directory's delete on a busy machine (decisions § 1093).
+void storeWidgetTest(String description, WidgetTesterCallback body) {
+  testWidgets(description, (tester) async {
+    _writesToSettle.clear();
+    await body(tester);
+    for (final writes in _writesToSettle) {
+      var settled = false;
+      unawaited(writes().whenComplete(() => settled = true));
+      await pumpUntil(tester, () => settled, describe: 'the disk to settle');
+    }
+  });
+}

@@ -31,10 +31,14 @@ apps/web/src/lib/help/
                     mergeFetchedGuides — pure, no run-time imports
   markup.ts         parseMarkup / plainText / markupProblems / routeHref / sectionId
   catalogue.ts      createHelpIndex(guides, lang) — pure; the enum value lists
+  order.ts          contentsOrder: the order guides are listed in, shared by both indexes
   index.ts          import.meta.glob over guides/ → the English index
   localized.svelte.ts
                     helpIndex() — the index in the app locale; loadHelpGuides
                     fetches a translated locale's JSON once
+  links.ts          createLinkIndex / withFetchedTitles — pure
+  links.en.json     generated: every guide's id, title, kind, category, routes
+  links.svelte.ts   guideLink / guideLinksForRoute — what HelpLink reads
   labels.ts         enum value → catalogue key (category, kind, audience, …)
 apps/web/src/lib/components/help/
   HelpRichText.svelte    renders one marked-up string from tokens (no {@html})
@@ -48,12 +52,18 @@ apps/web/src/routes/help/
   search/+page.svelte    ranked results for ?q=
 scripts/gen_help_guides.mjs        → apps/mobile_{android,ios}/assets/help/guides.<locale>.json
                                      apps/web/static/help-guides/guides.<locale>.json (not en)
+                                     apps/web/src/lib/help/links.en.json
+                                     apps/web/static/help-guides/links.<locale>.json (not en): titles by id
                                      apps/mobile_{android,ios}/assets/help/illustrations/<id>.svg (byte copies)
 scripts/check_help_translations.mjs  the staleness guard (§ Translation)
 scripts/check_help_illustrations.mjs the illustration guard (§ Illustrations)
 ```
 
 `index.ts` only binds the Vite glob to `catalogue.ts`; everything testable lives in the pure module, so the unit suite (raw `tsx`, no Vite) builds the same index from the files on disk.
+
+### Two indexes
+
+A page with a "How this works" link needs a guide's title and routes, not its text, so the link reads a **small index** (`links.svelte.ts`) and only the `/help` pages load the guides (`index.ts`, `localized.svelte.ts`). Both come from the same guide files: `gen_help_guides.mjs` writes `links.en.json` (1.6 KB gzipped, bundled) and one `links.<locale>.json` of titles per translated locale, which the browser fetches only when a list of several guides is on screen; `--check` fails on a stale one, and `links.test.ts` holds every route's guides, titles and order equal to the full index's in every locale. Before the split, the 11 pages with such a link downloaded all the English guides, 47 KB more than they do now, and a reader in another language fetched all of theirs as well (decisions § 3411). `apps/web/src/lib/guide_import_guard.test.ts` follows every route's static imports and fails one outside `/help` that reaches guide text.
 
 ### The contract
 
@@ -82,7 +92,7 @@ Titles, summaries, section headings and illustration alt text take no markup at 
 - **`<HelpLink route="/the/route/[id]" />`** — "How this works" near a page title: one guide links straight to it, several open a short disclosure list, none renders nothing (and fails the guard). Mount it with a literal route id.
 - **`<HelpLink guide="<id>" />`** — the same link to one named guide, for a part of a page whose guide would be lost in the page's route list: the event editor's **Start and finish lines** section and its **How the race starts** picker, and the Scheduled GO / Self-timed race panel (`choose-how-your-race-starts` for a race director, `run-a-self-timed-race` for a runner). Mount it with a literal guide id.
 - **`<InfoTip guide="<id>" …>`** — adds "Read the guide" after the tip's own text.
-- **Mobile, `openGuide(context, '<id>')`** (`screens/help_screen.dart`) — opens one guide from wherever the decision it explains is made, labelled with the existing `infoTipReadGuide` string: the clubs empty state (`create-a-club`), the event screen's Scheduled GO / Self-timed race control card (`choose-how-your-race-starts`) and a runner's self-timed card (`run-a-self-timed-race`), an `InfoTipButton` with a `guideId`, and for `location-permission` the onboarding **Location access** page (the pre-run **Allow location all the time** dialog that also linked it is now a row in the idle Run page's limits sheet, which carries no guide link, decisions § 3135). A guide that explains an OS permission (`location-permission`) has no `routes`, since no web page records a run, so it is reached this way rather than through a *How this works* button.
+- **Mobile, `openGuide(context, '<id>')`** (`screens/help_screen.dart`) — opens one guide from wherever the decision it explains is made, labelled with the existing `infoTipReadGuide` string: the clubs empty state (`create-a-club`), the event screen's Scheduled GO / Self-timed race control card (`choose-how-your-race-starts`) and a runner's self-timed card (`run-a-self-timed-race`), an `InfoTipButton` with a `guideId`, and for `location-permission` the onboarding **Location access** page and the **Allow location all the time** row of the idle Run page's limits sheet (the only row of that sheet with a guide; the guide opens over the sheet, so going back returns to the row, decisions § 3347). A guide that explains an OS permission (`location-permission`) has no `routes`, since no web page records a run, so it is reached this way rather than through a *How this works* button.
 
 ### Mobile
 
@@ -167,7 +177,11 @@ Most guides are listed by their own `routes`; one is worth naming because its su
 
 `apps/web/src/lib/help/help_labels_guard.test.ts` (unit job) fails when a `**label**` in any guide or translation is not a string the app shows in that locale. It reads every catalogue of the locale whatever the guide's `platforms` (a web guide still names the phone app's button): the web catalogue, the phone ARB (`apps/mobile_android/lib/l10n/app_<locale>.arb`, which iOS shares), the Wear OS `strings.xml` and the Apple Watch `Localizable.xcstrings`. Mobile renders the same generated JSON, so there is no Dart twin of this check. The match is exact and case-sensitive after `...` → `…`, a trailing `↗` and runs of spaces are normalised; a placeholder (`{n}`, `%1$s`, `%@`) stands for digits, spaces and punctuation but never a word, so `**Show all 12 upcoming**` matches `Show all {n} upcoming`; a bracketed count may be left out (`**Save entries**` for `Save entries ({n})`, `**項目を保存**` for `項目を保存（{n}件）`); an ICU plural or select matches any branch; and a label may be the leading clause of a longer message, up to a dash, colon or full stop. A label the app does not draw at all (Android's and iOS's own permission prompts and settings, which `location-permission` and `record-your-first-run` walk through) goes in the test's `NOT_IN_A_CATALOGUE` with a reason, per guide and locale; that list may only shrink, and an entry fails once its label is in a catalogue or no longer quoted. A word that names a state rather than a control (the results list's *No badge*) is emphasis, `*…*`, not a label.
 
+The guard cannot check a label the operating system draws (`NOT_IN_A_CATALOGUE`), so read those from the platform's own strings, never translate them: Android from AOSP's `PermissionController` and `Settings` modules (`res/values-<locale>/strings.xml`), iOS from the simulator runtime's `CoreLocation.framework` and Settings string files. Spanish takes Spain's label and names the Latin American one beside it where they differ (decisions § 3354).
+
 `apps/web/src/lib/i18n/locale_reach.test.ts` scans the pt-PT and pt-BR translations for the other variant's words and for `tu`, as it does the catalogues and the Learn guides.
+
+`apps/web/src/lib/guide_import_guard.test.ts` (unit job) fails when a page outside `/help` statically imports guide text, directly or through another module (§ Two indexes).
 
 CI also runs `node scripts/gen_help_guides.mjs --check`, `node scripts/check_help_translations.mjs`, `node scripts/check_help_illustrations.mjs` and the three scripts' unit suites in `build-web`, before the install. On mobile, `help_illustration_test.dart` pins the palette to the web contract, compiles every shipped file under flutter_svg and pins the guide screen's labelled render. `markup.test.ts` and `catalogue.test.ts` pin the parser and the index; `tests-e2e/help/help-centre.spec.ts` pins the pages, search, anchors, the account-menu path and the event page's HelpLink.
 

@@ -17,7 +17,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -874,28 +873,42 @@ func (c *SupabaseClient) LinkRunToRoute(ctx context.Context, runID, routeID stri
 	return err
 }
 
-// FetchExpiringStravaIntegrations returns Strava integrations whose
-// access token expires within `within`. Used by the token-refresh
-// handler — the wider window the cron picks, the larger this slice
-// gets, so it's the only knob between "refresh ahead of expiry" and
-// "burn Strava's quota on too many rotations".
+// refusedRefreshBackoff is how long the sweep leaves a link alone after Strava
+// refused its refresh and the link was kept. The runner's own Sync does not
+// wait for it.
+const refusedRefreshBackoff = 24 * time.Hour
+
+// FetchExpiringStravaIntegrations returns live Strava integrations whose
+// access token expires within `within`: links never refused first, soonest to
+// expire first, then those whose last refusal is over refusedRefreshBackoff
+// old (decisions § 3366). Without the back-off a kept refusal is the oldest
+// expiry of every sweep.
 //
-// Bounded at 500 rows. The job handler walks the slice sequentially
-// (one Strava call per row at ~1 s) and finishes well inside the
-// per-job HandleTimeout. If a tenant ever has more than 500 expiring
-// at once the next cron tick picks up the remainder.
+// Bounded at 500 rows. If more than 500 are expiring at once the next cron
+// tick picks up the remainder.
 func (c *SupabaseClient) FetchExpiringStravaIntegrations(ctx context.Context, within time.Duration) ([]IntegrationRow, error) {
-	cutoff := time.Now().Add(within).UTC().Format(time.RFC3339)
+	now := time.Now().UTC()
 	q := url.Values{}
 	q.Set("provider", "eq.strava")
-	q.Set("token_expiry", "lt."+cutoff)
-	// Filter out already-disconnected rows so a permanently-broken
-	// grant doesn't get retried every hour forever. Migration
-	// 20261004_001 added the column. /audit/strava High #2.
+	q.Set("token_expiry", "lt."+now.Add(within).Format(time.RFC3339))
 	q.Set("disconnected_at", "is.null")
-	q.Set("select", "id,user_id")
-	q.Set("order", "token_expiry.asc")
+	q.Set("or", "(refresh_refused_at.is.null,refresh_refused_at.lt."+now.Add(-refusedRefreshBackoff).Format(time.RFC3339)+")")
+	q.Set("select", "user_id")
+	q.Set("order", "refresh_refused_at.asc.nullsfirst,token_expiry.asc")
 	q.Set("limit", "500")
+	rows, err := c.expiringIntegrations(ctx, q)
+	// A worker released before migration 20280617100000 sweeps without the
+	// back-off until the backend release adds the column.
+	var hErr *HTTPError
+	if errors.As(err, &hErr) && hErr.StatusCode == http.StatusBadRequest && strings.Contains(hErr.Body, "refresh_refused_at") {
+		q.Del("or")
+		q.Set("order", "token_expiry.asc")
+		return c.expiringIntegrations(ctx, q)
+	}
+	return rows, err
+}
+
+func (c *SupabaseClient) expiringIntegrations(ctx context.Context, q url.Values) ([]IntegrationRow, error) {
 	u := c.BaseURL + "/rest/v1/" + schema.TableIntegrations + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
@@ -932,21 +945,6 @@ func (c *SupabaseClient) GetIntegrationTokens(ctx context.Context, userID, provi
 		return nil, nil
 	}
 	return &rows[0], nil
-}
-
-// SetIntegrationTokens round-trips a refreshed pair through Vault via
-// the `set_integration_tokens` RPC. The function also updates
-// `integrations.token_expiry` + `updated_at` so the next sweep skips
-// this user.
-func (c *SupabaseClient) SetIntegrationTokens(ctx context.Context, userID, provider, accessToken, refreshToken string, tokenExpiry time.Time) error {
-	params := map[string]any{
-		"p_user_id":       userID,
-		"p_provider":      provider,
-		"p_access_token":  accessToken,
-		"p_refresh_token": refreshToken,
-		"p_token_expiry":  tokenExpiry.UTC().Format(time.RFC3339),
-	}
-	return c.rpc(ctx, "set_integration_tokens", params, nil)
 }
 
 // DisconnectDeauthorizedAthlete calls the `disconnect_deauthorized_athlete`
@@ -1077,33 +1075,20 @@ func (c *SupabaseClient) SetIntegrationTokensCAS(
 	return applied, nil
 }
 
-// MarkIntegrationDisconnected stamps `disconnected_at = now()` +
-// `disconnected_reason` on the integrations row for the given user
-// + provider. Idempotent: re-stamping is harmless — the timestamp
-// updates to the newer mark but the FetchExpiring sweep filter
-// remains effective. /audit/strava High #2.
-func (c *SupabaseClient) MarkIntegrationDisconnected(ctx context.Context, userID, provider, reason string) error {
-	q := url.Values{}
-	q.Set("user_id", "eq."+userID)
-	q.Set("provider", "eq."+provider)
-	u := c.BaseURL + "/rest/v1/" + schema.TableIntegrations + "?" + q.Encode()
-	body, err := json.Marshal(map[string]any{
-		"disconnected_at":     time.Now().UTC().Format(time.RFC3339),
-		"disconnected_reason": reason,
-	})
-	if err != nil {
-		return err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, u, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Prefer", "return=minimal")
-	if _, err := c.do(ctx, req); err != nil {
-		return err
-	}
-	return nil
+// RecordRefreshRefusal calls the `record_integration_refresh_refusal` RPC
+// (migration 20280617100000, decisions § 3366): the link is ended when
+// `endsLink`, otherwise backed off. False means nothing was written, because
+// the link no longer holds `refusedRefresh`. The token travels in the body, as
+// for SetIntegrationTokensCAS: a table filter would put it in a URL.
+func (c *SupabaseClient) RecordRefreshRefusal(ctx context.Context, userID, provider, refusedRefresh string, endsLink bool) (bool, error) {
+	var recorded bool
+	err := c.rpc(ctx, "record_integration_refresh_refusal", map[string]any{
+		"p_user_id":               userID,
+		"p_provider":              provider,
+		"p_refused_refresh_token": refusedRefresh,
+		"p_ends_link":             endsLink,
+	}, &recorded)
+	return recorded, err
 }
 
 // FindStravaRun returns the run already here for a Strava activity, or nil. It
@@ -1603,6 +1588,7 @@ var orderByTable = map[string]string{
 	schema.TableEventPricing:             "event_id,instance_start",
 	schema.TableFollowRequests:           "requester_id,target_id",
 	schema.TableInstructorPayoutAccounts: "user_id",
+	schema.TableParkCourseClaims:         "run_id,park_course_id",
 	schema.TablePersonalRecords:          "user_id,distance",
 	schema.TableRunGear:                  "run_id,gear_id",
 	schema.TableRunCommentLikes:          "user_id,comment_id",
@@ -1619,15 +1605,6 @@ var orderByTable = map[string]string{
 	schema.TableWaterIntake:              "user_id,day",
 	schema.TableRunDeletions:             "user_id,run_id",
 	schema.TableDeletedItems:             "user_id,item_kind,item_id",
-}
-
-// exportJobsFilter is the PostgREST filter for the jobs that are a user's:
-// those whose payload names the user, and the queued bulk jobs whose payload
-// names a run and whose runner is in jobs.owner (migration 20280324100000,
-// set again on a re-queue by 20280326100000). The same pair delete-account's
-// drain matches. uid is already query-escaped.
-func exportJobsFilter(uid string) string {
-	return "or=(payload->>user_id.eq." + uid + ",owner.eq." + uid + ")"
 }
 
 func orderForExportTable(table string) string {
@@ -2448,7 +2425,7 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// (right of access), so the export must reflect them.
 		{
 			name: "integrations.json", table: schema.TableIntegrations, filter: uidEq,
-			sel: "id,provider,external_id,scope,last_sync_at,sync_cursor,disconnected_at,disconnected_reason,created_at,updated_at",
+			sel: "id,provider,external_id,scope,last_sync_at,sync_cursor,disconnected_at,disconnected_reason,revoke_unconfirmed_at,end_dismissed_for,created_at,updated_at",
 		},
 		// run_kudos given BY the user (the row where user_id = me).
 		{name: "run_kudos.json", table: schema.TableRunKudos, filter: uidEq, sel: "*"},
@@ -2504,6 +2481,9 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// park_course_attempts — why each of the subject's runs got no time on a
 		// park course it set out on (migration 20280106001446, issue #1446).
 		{name: "park_course_attempts.json", table: schema.TableParkCourseAttempts, filter: uidEq, sel: "*"},
+		// park_course_claims — the park courses the subject added a run's time to
+		// the board of (migration 20280627120000, decisions § 3404).
+		{name: "park_course_claims.json", table: schema.TableParkCourseClaims, filter: uidEq, sel: "*"},
 		// gear + run_gear — owner-private inventory + join.
 		{name: "gear.json", table: schema.TableGear, filter: "owner_id=eq." + uid, sel: "*"},
 		// gear_wear_logs — the subject's dated per-shoe wear observations
@@ -3129,59 +3109,30 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 		comp.note(strings.TrimSuffix(s.name, ".json"), written, total, complete)
 	}
 
-	// jobs summary — GDPR Art 15(1) right-to-know, audit/data-export-
-	// completeness May 2026 Medium. The `jobs` table holds the user's
-	// UUID inside payload jsonb (`payload->>user_id`). Disclosing the
-	// raw payload would leak internal retry state + worker timing
-	// details; the audit's preferred shape is a count-by-kind summary.
-	//
-	// A queued bulk job names a run, not a user, and carries the runner
-	// in jobs.owner, so exportJobsFilter matches either.
-	//
-	// Fetch the kind column only via PostgREST jsonb path filter, then
-	// group + count in Go. The counts are a reduction, so the walk keeps
-	// one integer per kind however many jobs the subject has run.
-	// Failure to fetch is tolerated as with every other table — the rest
-	// of the export still ships.
+	// jobs summary: GDPR Art 15(1) right-to-know, audit/data-export-
+	// completeness May 2026 Medium. A count by kind, because the raw payload
+	// would leak internal retry state. The database finds the subject's jobs
+	// (decisions § 3423): a job may name only a run or a photo's owner. A
+	// failed read is tolerated as with every other section.
 	{
-		jq := url.Values{}
-		jq.Set("select", "kind")
-		jq.Set("order", orderForExportTable(schema.TableJobs))
-		u := c.BaseURL + "/rest/v1/" + schema.TableJobs + "?" + jq.Encode() +
-			"&" + exportJobsFilter(uid)
-		type jobKindRow struct {
-			Kind string `json:"kind"`
-		}
-		counts := map[string]int{}
-		_, complete, err := walkExportPages(ctx, c, u, func(page []jobKindRow) error {
-			for _, r := range page {
-				counts[r.Kind]++
+		u := c.BaseURL + "/rest/v1/rpc/" + jobsSummaryRPC +
+			"?p_user_id=" + uid + "&order=kind"
+		written := 0
+		total, complete, err := walkExportPages(ctx, c, u, func(page []map[string]interface{}) error {
+			if err := emit(jobsSummaryEntry, page); err != nil {
+				return err
 			}
+			written += len(page)
 			return nil
 		})
 		if err != nil {
+			var ee *emitError
+			if errors.As(err, &ee) {
+				return comp, ee.err
+			}
 			complete = false
 		}
-		kinds := make([]string, 0, len(counts))
-		for kind := range counts {
-			kinds = append(kinds, kind)
-		}
-		sort.Strings(kinds)
-		summary := make([]map[string]interface{}, 0, len(kinds))
-		for _, kind := range kinds {
-			summary = append(summary, map[string]interface{}{
-				"kind":  kind,
-				"count": counts[kind],
-			})
-		}
-		if len(summary) > 0 {
-			if err := emit("jobs_summary.json", summary); err != nil {
-				return comp, err
-			}
-		}
-		// One entry per kind, not one per job — but the aggregate is
-		// only trustworthy if every job row was scanned.
-		comp.note("jobs_summary", len(summary), len(summary), complete)
+		comp.note(strings.TrimSuffix(jobsSummaryEntry, ".json"), written, total, complete)
 	}
 
 	// Two-step fetch for run_gear: PostgREST's `in.()` filter takes
@@ -3274,6 +3225,8 @@ const (
 	heldStravaActivitiesEntry = "held_strava_activities.json"
 	connectedAppsRPC          = "export_connected_apps"
 	connectedAppsEntry        = "connected_apps.json"
+	jobsSummaryRPC            = "export_job_counts"
+	jobsSummaryEntry          = "jobs_summary.json"
 )
 
 // DownloadRawTrackBytes pulls the **gzipped** bytes from Storage

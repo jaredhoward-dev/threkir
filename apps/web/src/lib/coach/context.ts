@@ -338,7 +338,7 @@ export const COACH_CONTEXT_REGISTRY: Readonly<Record<string, CoachContextEntry>>
 	'recent_runs.duration_s': RUN_FIELD,
 	'recent_runs.elevation_gain_m': RUN_FIELD,
 	'recent_runs.activity_type': RUN_FIELD,
-	// Lets the Coach say which runs Claude cannot read (CLAUDE_HIDDEN_RUN_SOURCES).
+	// Lets the Coach say which runs a connected assistant cannot read (CONNECTOR_HIDDEN_RUN_SOURCES).
 	'recent_runs.source': RUN_FIELD,
 	// Narrowed key by key by pickAllowedRunMetadata, avg_bpm only with
 	// health-data consent.

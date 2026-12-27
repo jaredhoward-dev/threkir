@@ -39,7 +39,8 @@ void main() {
   Map<String, dynamic> row(String id) => rows.firstWhere((r) => r['id'] == id);
 
   group("the server's runs.csv from the Everything download", () {
-    final parsed = CsvRunImporter.parse(serverCsv);
+    final parsed = CsvRunImporter.parse(serverCsv, userId: 'ben');
+    String fileId(Run r) => parsed.exportedIds[r.id]!;
 
     test('the file has the server header, not the list header', () {
       final header = const LineSplitter().convert(serverCsv).first.split(',');
@@ -52,12 +53,35 @@ void main() {
     test('every run row comes in and none is refused', () {
       expect(parsed.failures.items, isEmpty);
       expect(rows, isNotEmpty);
-      expect(parsed.runs.map((r) => r.id), rows.map((r) => r['id']));
+      expect(parsed.runs.map(fileId), rows.map((r) => r['id']));
+    });
+
+    test('no run is saved under the id the file names', () {
+      final theirs = {for (final r in rows) r['id']};
+      final signedOut = CsvRunImporter.parse(serverCsv);
+      final cleo = CsvRunImporter.parse(serverCsv, userId: 'cleo');
+      for (final (i, run) in parsed.runs.indexed) {
+        expect(run.id, restoredCopyId('ben', fileId(run)),
+            reason: 'the id a backup of the same account gives it here');
+        expect(run.id, isNot(cleo.runs[i].id));
+        expect(theirs, isNot(contains(run.id)));
+        expect(theirs, isNot(contains(signedOut.runs[i].id)));
+      }
+      expect(cleo.runsNotIn(parsed.runs), isEmpty);
+      expect(signedOut.runsNotIn(parsed.runs), isEmpty);
+    });
+
+    test('a run in Recently deleted is known by the file\'s id or the copy\'s',
+        () {
+      final [first, second, ...] = parsed.runs;
+      expect(parsed.idsInTrash(parsed.runs, {fileId(first), second.id}),
+          {first.id, second.id});
+      expect(parsed.idsInTrash(parsed.runs, const {}), isEmpty);
     });
 
     test('start, distance, time and source are the account\'s own', () {
       for (final run in parsed.runs) {
-        final from = row(run.id);
+        final from = row(fileId(run));
         expect(run.startedAt.isUtc, isTrue, reason: run.id);
         expect(run.startedAt, DateTime.parse(from['started_at'] as String),
             reason: run.id);
@@ -67,7 +91,7 @@ void main() {
         expect(run.source.name, from['source'], reason: run.id);
         expect(run.track, isEmpty);
       }
-      final first = parsed.runs.firstWhere((r) => r.id.endsWith('1'));
+      final first = parsed.runs.firstWhere((r) => fileId(r).endsWith('1'));
       expect(first.startedAt, DateTime.utc(2026, 6, 1, 6));
       expect(first.distanceMetres, 10013);
       expect(first.duration, const Duration(minutes: 50));
@@ -78,16 +102,16 @@ void main() {
           '2026-06-01T06:00:00+00:00,2026-06-01T06:50:00+00:00',
           '2026-06-01T08:00:00+02:00,2026-06-01T06:50:00+00:00');
       expect(shifted, isNot(serverCsv));
-      final run = CsvRunImporter.parse(shifted)
-          .runs
-          .firstWhere((r) => r.id.endsWith('1'));
+      final moved = CsvRunImporter.parse(shifted);
+      final run = moved.runs
+          .firstWhere((r) => moved.exportedIds[r.id]!.endsWith('1'));
       expect(run.startedAt.toUtc(), DateTime.utc(2026, 6, 1, 6));
     });
 
     test('an imported run keeps its external id; a recorded one gets a '
         'stable csv one', () {
       for (final run in parsed.runs) {
-        final from = row(run.id);
+        final from = row(fileId(run));
         if (from['external_id'] != null) {
           expect(run.externalId, from['external_id'], reason: run.id);
         } else {
@@ -100,13 +124,12 @@ void main() {
               ),
               reason: run.id);
         }
-        expect(parsed.exportedIds[run.id], run.id);
       }
       expect(parsed.runs.map((r) => r.externalId), contains('strava:9001'));
     });
 
     test('what the columns carry beyond the summary is kept', () {
-      final byId = {for (final r in parsed.runs) r.id: r};
+      final byId = {for (final r in parsed.runs) fileId(r): r};
       for (final from in rows) {
         final run = byId[from['id']]!;
         final meta = run.metadata!;
@@ -141,7 +164,7 @@ void main() {
       expect(dnf.failures.items, isEmpty);
       expect([
         for (final r in dnf.runs)
-          if (r.metadata![MetadataKeys.isDnf] == true) r.id,
+          if (r.metadata![MetadataKeys.isDnf] == true) dnf.exportedIds[r.id],
       ], [
         '22222222-2222-4222-8222-000000000004'
       ]);
@@ -195,7 +218,7 @@ void main() {
     });
 
     test('a second import of the same file parses to the same runs', () {
-      final again = CsvRunImporter.parse(serverCsv);
+      final again = CsvRunImporter.parse(serverCsv, userId: 'ben');
       expect(again.runs.map((r) => r.id), parsed.runs.map((r) => r.id));
       expect(again.runs.map((r) => r.externalId),
           parsed.runs.map((r) => r.externalId));
@@ -248,7 +271,8 @@ void main() {
       final list = CsvRunImporter.parse(
           buildRunsCsv(rows, includeHeartRate: true));
       final server = CsvRunImporter.parse(serverCsv);
-      expect(list.exportedIds.values.toSet(), server.runs.map((r) => r.id).toSet());
+      expect(list.exportedIds.values.toSet(),
+          server.exportedIds.values.toSet());
       expect(list.runsNotIn(server.runs), isEmpty);
       expect(server.runsNotIn(list.runs), isEmpty);
     });

@@ -147,8 +147,8 @@ Deno.test('scorableGeometries hands the matcher a segment\'s start and end lines
 });
 
 Deno.test('attemptRows keys each attempt by its park course and drops a plain segment\'s (issue #1446)', () => {
-  const skipped = { outcome: 'skipped_checkpoint', progressM: 1447, courseM: 3595, missedCheckpoint: 2, checkpointCount: 4 };
-  const short = { outcome: 'stopped_short', progressM: 300, courseM: 1000, missedCheckpoint: null, checkpointCount: 0 };
+  const skipped = { outcome: 'skipped_checkpoint', progressM: 1447, courseM: 3595, missedCheckpoint: 2, checkpointCount: 4, startedAt: '2026-10-17T13:05:00.000Z' };
+  const short = { outcome: 'stopped_short', progressM: 300, courseM: 1000, missedCheckpoint: null, checkpointCount: 0, startedAt: '2026-10-17T13:06:00.000Z' };
   assertEquals(
     attemptRows(
       ['course', 'plain', 'timed-course'],
@@ -158,21 +158,22 @@ Deno.test('attemptRows keys each attempt by its park course and drops a plain se
         { id: 'pc-3', global_segment_id: 'timed-course', checkpoints: [] },
       ],
     ),
-    [{ park_course_id: 'pc-1', outcome: 'skipped_checkpoint', progress_m: 1447, course_m: 3595, missed_checkpoint: 2, checkpoint_count: 4 }],
+    [{ park_course_id: 'pc-1', outcome: 'skipped_checkpoint', progress_m: 1447, course_m: 3595, missed_checkpoint: 2, checkpoint_count: 4, started_at: '2026-10-17T13:05:00.000Z' }],
   );
   assertEquals(attemptRows(['course'], [skipped], [{ global_segment_id: 'course', checkpoints: [] }]), []);
 });
 
 Deno.test('withMockedAttempts records a whole-course mocked_location attempt for a mocked refusal only (decisions § 2629)', () => {
-  const short = { outcome: 'stopped_short', progressM: 300, courseM: 1000, missedCheckpoint: null, checkpointCount: 0 };
+  const short = { outcome: 'stopped_short', progressM: 300, courseM: 1000, missedCheckpoint: null, checkpointCount: 0, startedAt: '2026-10-17T13:06:00.000Z' };
+  const efforts = [null, { started_at: '2026-10-17T13:07:00.000Z' }, null];
   const geometries = [
     { distance_m: 1000 },
     { distance_m: 5000.4, checkpoints: [{ lat: 0, lng: 0 }, { lat: 0, lng: 1 }] },
     { distance_m: 3000 },
   ];
-  assertEquals(withMockedAttempts([short, null, null], [false, true, false], geometries), [
+  assertEquals(withMockedAttempts([short, null, null], [false, true, false], efforts, geometries), [
     short,
-    { outcome: 'mocked_location', progressM: 5000, courseM: 5000, missedCheckpoint: null, checkpointCount: 2 },
+    { outcome: 'mocked_location', progressM: 5000, courseM: 5000, missedCheckpoint: null, checkpointCount: 2, startedAt: '2026-10-17T13:07:00.000Z' },
     null,
   ]);
 });

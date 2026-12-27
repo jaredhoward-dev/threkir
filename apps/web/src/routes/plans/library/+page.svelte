@@ -12,6 +12,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
 	import { goalEventLabel, planLengthLabel } from '#lib/training/goal_event_label.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let plans = $state<PublicPlanLibraryEntry[]>([]);
 	let loading = $state(true);
@@ -34,8 +35,9 @@
 	/// Bumped per request, so a slow earlier search can never overwrite the
 	/// answer to a newer one.
 	let requestSeq = 0;
-	/// True only until the first answer lands. A search after that keeps the
-	/// current results on screen (marked busy) instead of blanking them.
+	/// True once a read has answered, false again after one fails. A search
+	/// keeps the current results on screen (marked busy) instead of blanking
+	/// them; a Retry has none to keep, and shows the loading line.
 	let loaded = $state(false);
 
 	async function load() {
@@ -47,7 +49,7 @@
 		plans = res.plans;
 		loadError = res.error;
 		loading = false;
-		loaded = true;
+		loaded = res.error === null;
 	}
 
 	onMount(load);
@@ -76,9 +78,9 @@
 	{#if loading && !loaded}
 		<p class="state">{m('planLibrary.loading')}</p>
 	{:else if loadError}
-		<div class="state error">
+		<div class="state error" data-testid="plan-library-error">
 			<p>{m('planLibrary.loadError')}</p>
-			<button class="btn btn-outline" type="button" onclick={load}>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['[data-testid="plan-library-error"] button', '[data-testid="plan-library-list"]', '#main-content h1'])}>
 				{m('planLibrary.retry')}
 			</button>
 		</div>
@@ -87,7 +89,7 @@
 			{query.trim() ? m('planLibrary.emptySearch', { query }) : m('planLibrary.empty')}
 		</p>
 	{:else}
-		<ul class="plan-grid" aria-busy={loading}>
+		<ul class="plan-grid" aria-busy={loading} data-testid="plan-library-list">
 			{#each plans as p (p.id)}
 				<li>
 					<ListCard class="plan-card" href="/plans/library/{p.id}" title={p.name} subtitle={m('planLibrary.byAuthor', { author: p.author_handle ?? m('planLibrary.anonymousAuthor') })}>

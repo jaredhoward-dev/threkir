@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,8 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/apple_watch_route_bridge.dart';
+import '../lib/local_route_store.dart';
+import '../lib/offline_store_wipe.dart';
 import '../lib/watch_ingest_queue.dart';
 import '../lib/watch_sent_routes.dart';
 
@@ -50,6 +53,16 @@ Map<String, dynamic> _payload({Object? routeId}) => {
       'track': '[]',
       if (routeId != null) 'route_id': routeId,
     };
+
+/// Waits on the real event loop for [done], which the channel reply and the
+/// writes behind it reach in their own time. Gives up quietly: the
+/// expectations after it say what never happened.
+Future<void> _until(Future<bool> Function() done) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 2));
+  while (!await done() && DateTime.now().isBefore(deadline)) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -212,6 +225,57 @@ void main() {
       expect(await WatchSentRoutes.load(), {_routeA, _routeB});
     });
 
+    test('a sign-out keeps the ids of the routes it leaves on the watch',
+        () async {
+      final dir = Directory.systemTemp.createTempSync('watch_sent_signout_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      String? signedIn;
+      final store = LocalRouteStore()..currentUserIdProvider = () => signedIn;
+      await store.init(overrideDirectory: dir);
+      Route starred(String id, String userId) => Route(
+            id: id,
+            userId: userId,
+            name: id,
+            waypoints: points,
+            distanceMetres: 5000,
+            isStarred: true,
+          );
+      await store.save(starred(_routeB, ''));
+      signedIn = 'u';
+      await store.save(starred(_routeA, 'u'));
+      final bridge = AppleWatchRouteBridge()..attach(store);
+      addTearDown(bridge.detach);
+      await _until(() async =>
+          (await WatchSentRoutes.load()).containsAll({_routeA, _routeB}));
+
+      signedIn = null;
+      calls.clear();
+      final plans = Completer<void>();
+      bridge.attach(store);
+      final wipe = wipeRouteLeftovers(roadbookPlans: () => plans.future);
+      await _until(() async =>
+          calls.isNotEmpty &&
+          !(await WatchSentRoutes.load()).contains(_routeA));
+      plans.complete();
+      await wipe;
+
+      expect(
+        [
+          for (final r in calls.single.arguments['saved_routes'] as List)
+            (r as Map)['route_id'],
+        ],
+        [_routeB],
+      );
+      expect(await WatchSentRoutes.load(), {_routeB});
+    });
+
+    test('a clear is not undone by a record already under way', () async {
+      final record = WatchSentRoutes.record([_routeA]);
+      final clear = WatchSentRoutes.clear();
+      await Future.wait([record, clear]);
+      expect(await WatchSentRoutes.load(), isEmpty);
+    });
+
     test('a push the native side refuses records nothing', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
@@ -256,6 +320,16 @@ void main() {
     test('saves a watch run linked to a route the phone sent', () async {
       await WatchSentRoutes.record([_routeA]);
       expect((await drained(_payload(routeId: _routeA))).routeId, _routeA);
+    });
+
+    test('saves a watch run without a link once the sent ids are cleared',
+        () async {
+      await WatchSentRoutes.record([_routeA]);
+      await WatchSentRoutes.clear();
+      expect(await WatchSentRoutes.load(), isEmpty);
+      expect((await drained(_payload(routeId: _routeA))).routeId, isNull);
+      await WatchSentRoutes.record([_routeB]);
+      expect(await WatchSentRoutes.load(), {_routeB});
     });
 
     test('saves a watch run without a link it cannot vouch for', () async {

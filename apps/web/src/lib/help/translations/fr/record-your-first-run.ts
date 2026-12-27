@@ -16,7 +16,7 @@ export const translation: GuideTranslation = {
 					type: 'steps',
 					items: [
 						'Touchez le grand bouton au milieu de la barre du bas. Il porte le nom de votre activité par défaut, par exemple **Course**, et ouvre la page de course.',
-						'Touchez **DÉMARRER**. La première fois, votre téléphone demande l\'accès à la localisation : autorisez-le, sinon la course n\'enregistre que le temps, sans distance ni carte.',
+						'Touchez **DÉMARRER**. La première fois, votre téléphone demande l\'accès à la localisation : autorisez-le. Si vous refusez, aucune course ne démarre. Touchez de nouveau **DÉMARRER** et l\'app demande **Démarrer sans GPS ?**, où **Enregistrer le temps seul** lance une course sans carte, distance ni allure.',
 						'Un compte à rebours de trois secondes s\'écoule pendant que le GPS se prépare, puis le chrono démarre.',
 					],
 				},
@@ -77,7 +77,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'À l\'arrêt, la course est d\'abord enregistrée sur votre téléphone, puis envoyée sur votre compte. Le récapitulatif affiche **Synchronisé** une fois qu\'elle est en sécurité dans le cloud, ou **Enregistré hors ligne.** si vous êtes déconnecté. Une course qui n\'a pas pu être envoyée reste sur le téléphone et l\'envoi est réessayé plus tard.',
+					text: 'Quand vous arrêtez l\'enregistrement, la course est d\'abord enregistrée sur votre téléphone, puis envoyée sur votre compte. Le récapitulatif affiche **Synchronisé** une fois qu\'elle est en sécurité dans le cloud, ou **Enregistré hors ligne.** si vous êtes déconnecté. Une course qui n\'a pas pu être envoyée reste sur le téléphone et l\'envoi est réessayé plus tard.',
 				},
 				{
 					type: 'list',
@@ -100,7 +100,7 @@ export const translation: GuideTranslation = {
 		's0.heading': '30756af0134e4bf1',
 		's0.b0': '6dc07a2b5e601838',
 		's0.b1.i0': '28ea403360a520f1',
-		's0.b1.i1': '68b860679cd99712',
+		's0.b1.i1': 'd9791860e31a3d4f',
 		's0.b1.i2': 'a406181fe0c90b54',
 		's0.b2': 'f776b4b4202d8779',
 		's1.heading': '7c0f775fc550ae67',

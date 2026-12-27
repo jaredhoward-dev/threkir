@@ -1,13 +1,20 @@
 import 'dart:async';
 
 import 'package:api_client/api_client.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lib/delivered_notifications.dart';
 import '../lib/main.dart' show pendingPushTarget, routePushOpen;
 import '../lib/push_messaging_bridge.dart';
 import '../lib/push_target.dart';
+import '../lib/push_token_debt.dart';
 
 class _FakeApi extends ApiClient {
+  @override
+  String? userId;
+
   final List<Map<String, dynamic>> registrations = [];
   final List<String> removals = [];
   final List<({String token, bool enabled})> enabledWrites = [];
@@ -43,6 +50,12 @@ class _FakeApi extends ApiClient {
   }
 }
 
+class _RefusingApi extends _FakeApi {
+  @override
+  Future<void> removeDeviceToken(String token) async =>
+      throw Exception('Not authenticated');
+}
+
 class _FakeMessaging implements PushMessaging {
   _FakeMessaging({this.available = true});
 
@@ -63,7 +76,10 @@ class _FakeMessaging implements PushMessaging {
   }
 
   @override
-  Future<String?> getToken() async => token;
+  Future<String?> getToken() async {
+    log.add('get');
+    return token;
+  }
 
   @override
   Stream<String> get onTokenRefresh => _refresh.stream;
@@ -82,7 +98,22 @@ class _FakeMessaging implements PushMessaging {
   }
 
   @override
-  Future<void> deleteToken() async => deleted = true;
+  Future<bool> deleteToken() async {
+    log.add('delete');
+    if (offline) return false;
+    token = 'tok-${++_minted}';
+    return deleted = true;
+  }
+
+  /// Every call that touches the token, in order.
+  final log = <String>[];
+  bool offline = false;
+  int _minted = 1;
+
+  @override
+  Stream<void> get onForegroundMessage => _foreground.stream;
+  final _foreground = StreamController<void>.broadcast();
+  void emitForeground() => _foreground.add(null);
 
   void emitRefresh(String t) => _refresh.add(t);
 
@@ -91,10 +122,152 @@ class _FakeMessaging implements PushMessaging {
   void dispose() {
     _refresh.close();
     _opened.close();
+    _foreground.close();
   }
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    PushTokenDebt.forgetForTest();
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('a sign-out with no connection (decisions § 3421)', () {
+    late _FakeMessaging messaging;
+    late _FakeApi api;
+    late StreamController<void> reconnects;
+    final opened = <String?>[];
+
+    setUp(() async {
+      // Unanswered, the channel's reply comes from the engine in its own time,
+      // which on a busy machine is after pumpEventQueue has given up.
+      const shade = MethodChannel('run_app/delivered_notifications');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(shade, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(shade, null));
+      messaging = _FakeMessaging()..offline = true;
+      api = _FakeApi();
+      reconnects = StreamController<void>.broadcast();
+      opened.clear();
+    });
+
+    PushMessagingBridge started() => PushMessagingBridge(
+          messaging: messaging,
+          api: api,
+          reconnects: () => reconnects.stream,
+          onOpenNotification: (m) => opened.add(m.url),
+        )..attach();
+
+    /// The app closed and opened again: only what is on disk is left.
+    Future<PushMessagingBridge> restarted(PushMessagingBridge old) async {
+      old.detach();
+      PushTokenDebt.forgetForTest();
+      final bridge = started();
+      await pumpEventQueue();
+      return bridge;
+    }
+
+    test('is finished at the next start with one', () async {
+      final bridge = started();
+      await bridge.handleSignedOut();
+      expect(await PushTokenDebt.owed(), isTrue);
+
+      final again = await restarted(bridge);
+      expect(await PushTokenDebt.owed(), isTrue);
+      messaging.offline = false;
+      await restarted(again);
+      expect(messaging.deleted, isTrue);
+      expect(await PushTokenDebt.owed(), isFalse);
+      expect(api.registrations, isEmpty);
+    });
+
+    test('is finished on reconnecting, once', () async {
+      final bridge = started();
+      await bridge.handleSignedOut();
+      messaging.offline = false;
+      messaging.log.clear();
+      reconnects.add(null);
+      reconnects.add(null);
+      await pumpEventQueue();
+      expect(messaging.log, ['delete']);
+      expect(await PushTokenDebt.owed(), isFalse);
+    });
+
+    test('the next account gets a new token, never the old one', () async {
+      final bridge = started();
+      await bridge.handleSignedOut();
+      api.userId = 'next';
+      final again = await restarted(bridge);
+      messaging.emitRefresh('tok-1');
+      await pumpEventQueue();
+      expect(api.registrations, isEmpty);
+      expect(messaging.log, isNot(contains('get')));
+
+      messaging.offline = false;
+      messaging.log.clear();
+      reconnects.add(null);
+      await pumpEventQueue();
+      expect(messaging.log, ['delete', 'get']);
+      expect(api.registrations.single['token'], 'tok-2');
+      expect(again.currentToken, 'tok-2');
+    });
+
+    test('a message that arrives meanwhile is not opened, and clears the shade',
+        () async {
+      var cleared = 0;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(deliveredNotificationsChannel,
+          (MethodCall call) async {
+        cleared++;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(
+          deliveredNotificationsChannel, null));
+      final bridge = started();
+      messaging.emitForeground();
+      await pumpEventQueue();
+      expect(cleared, 0);
+      expect(messaging.log, isEmpty);
+
+      await bridge.handleSignedOut();
+      messaging.emitOpened(const PushOpenedMessage(url: '/theirs'));
+      await pumpEventQueue();
+      expect(opened, isEmpty);
+
+      messaging.offline = false;
+      messaging.emitForeground();
+      await pumpEventQueue();
+      expect(cleared, 1);
+      expect(await PushTokenDebt.owed(), isFalse);
+
+      messaging.emitOpened(const PushOpenedMessage(url: '/mine'));
+      await pumpEventQueue();
+      expect(opened, ['/mine']);
+    });
+
+    test('the tap that opened the app is not opened, though it settles first',
+        () async {
+      final bridge = started();
+      await bridge.handleSignedOut();
+      messaging
+        ..offline = false
+        ..initialMessage = const PushOpenedMessage(url: '/theirs');
+      await restarted(bridge);
+      expect(await PushTokenDebt.owed(), isFalse);
+      expect(opened, isEmpty);
+    });
+
+    test('a deletion that throws is still owed', () async {
+      await PushTokenDebt.owe();
+      expect(await PushTokenDebt.settle(() async => throw Exception('x')),
+          isFalse);
+      expect(await PushTokenDebt.owed(), isTrue);
+    });
+  });
+
   test('unavailable messaging makes attach() a complete no-op', () {
     final messaging = _FakeMessaging(available: false);
     final api = _FakeApi();
@@ -127,6 +300,17 @@ void main() {
     final bridge = PushMessagingBridge(messaging: messaging, api: api);
     await bridge.setNotificationsEnabled(true);
     expect(api.enabledWrites, isEmpty);
+    messaging.dispose();
+  });
+
+  test('signing out ends delivery though the row cannot be removed', () async {
+    // The session is already gone, so the server refuses the removal; the
+    // departing account's messages stop only when the token itself does.
+    final messaging = _FakeMessaging();
+    final bridge =
+        PushMessagingBridge(messaging: messaging, api: _RefusingApi());
+    await bridge.handleSignedOut();
+    expect(messaging.deleted, isTrue);
     messaging.dispose();
   });
 

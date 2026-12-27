@@ -1640,6 +1640,7 @@ func buildGpxDoc(ref gpxRef, track []TrackPoint) string {
 	if kind := gpxActivity(ref.activityType); kind != "" {
 		fmt.Fprintf(&b, "    <type>%s</type>\n", kind)
 	}
+	fmt.Fprintf(&b, `    <extensions><threkir:run xmlns:threkir="https://threkir.com/xmlschemas/run/1">%s</threkir:run></extensions>`+"\n", xmlEscape(ref.id))
 	b.WriteString("    <trkseg>\n")
 	for _, p := range track {
 		fmt.Fprintf(&b, `      <trkpt lat="%s" lon="%s">`, gpxFloat(p.Lat), gpxFloat(p.Lng))

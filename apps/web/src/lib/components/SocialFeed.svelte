@@ -35,6 +35,7 @@
 		type FeedRow,
 	} from '#lib/social/feed_highlights.ts';
 	import { ACTIVITY_TYPE_ICONS, activityTypeKey } from '#lib/runs/activity_type.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	// `all` and `lift` are not `activity_type` values — they are feed scopes, so
 	// they keep their own keys. The four real activity values resolve through the
@@ -48,6 +49,9 @@
 		})),
 		{ value: 'lift', labelKey: 'socialFeed.activityLift', icon: 'fitness_center' },
 	];
+
+	/// The filter in force stands above every state of the feed.
+	const ACTIVE_FILTER = '.activity-group [aria-pressed="true"]';
 
 	let entries = $state<ActivityFeedEntry[]>([]);
 	let engagement = $state<
@@ -121,9 +125,9 @@
 		}
 	}
 
-	function retryBadgeAwards() {
+	function retryBadgeAwards(): Promise<void> {
 		badgeAwardsFailed = false;
-		topUpBadgeAwards();
+		return topUpBadgeAwards();
 	}
 
 	function badgeLabel(b: BadgeAwardFeedEntry): string {
@@ -185,8 +189,17 @@
 		}
 	}
 
+	let feedRows = $state<HTMLElement>();
+	let shownBefore = new Set<string>();
+
+	function firstAddedRow(): HTMLElement | null {
+		const added = rows.findIndex((row) => !shownBefore.has(rowKey(row)));
+		return (feedRows?.children.item(added < 0 ? rows.length - 1 : added) ?? null) as HTMLElement | null;
+	}
+
 	async function loadMore() {
 		if (loadingMore) return;
+		shownBefore = new Set(rows.map(rowKey));
 		if (exhausted) {
 			loadingMore = true;
 			await topUpBadgeAwards();
@@ -295,7 +308,7 @@
 	{#if badgeAwardsFailed && showHighlights}
 		<p class="badge-strip-error" role="status" data-testid="feed-badges-error">
 			<span>{m('badges.feedLoadFailed')}</span>
-			<button type="button" class="btn btn-outline btn-sm" onclick={retryBadgeAwards}>{m('runs.retry')}</button>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(retryBadgeAwards, ['[data-testid="feed-badges-error"] button', ACTIVE_FILTER])}>{m('runs.retry')}</button>
 		</p>
 	{/if}
 
@@ -341,7 +354,7 @@
 					<button
 						class="btn btn-primary"
 						type="button"
-						onclick={() => (activityFilter = 'all')}
+						onclick={handsFocus(() => (activityFilter = 'all'), ACTIVE_FILTER)}
 					>
 						{m('socialFeed.clearFilters')}
 					</button>
@@ -355,7 +368,7 @@
 			/>
 		{/if}
 	{:else}
-		<div class="feed">
+		<div class="feed" bind:this={feedRows}>
 			{#each rows as row (rowKey(row))}
 				{#if row.kind === 'highlight'}
 					{@const h = row.highlight}
@@ -460,7 +473,7 @@
 								class="kudos-pill"
 								class:given={eng.viewer_has_kudos}
 								type="button"
-								disabled={kudosBusy.has(entry.id)}
+								aria-disabled={kudosBusy.has(entry.id)}
 								onclick={() => toggleKudos(entry.id)}
 								aria-label={eng.viewer_has_kudos ? m('socialFeed.rescindKudos') : m('socialFeed.giveKudos')}
 							>
@@ -482,7 +495,7 @@
 
 		{#if moreToLoad}
 			<div class="load-more">
-				<button class="btn btn-outline" onclick={loadMore} disabled={loadingMore}>
+				<button class="btn btn-outline" onclick={handsFocus(loadMore, firstAddedRow)} aria-disabled={loadingMore} aria-busy={loadingMore}>
 					{loadingMore ? m('shell.loading') : m('socialFeed.loadMore')}
 				</button>
 			</div>
@@ -673,7 +686,8 @@
 		color: var(--color-danger-text);
 		border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
 	}
-	.kudos-pill:disabled { opacity: 0.6; cursor: progress; }
+	.kudos-pill:disabled,
+	.kudos-pill[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
 	.load-more {
 		display: flex;
 		justify-content: center;

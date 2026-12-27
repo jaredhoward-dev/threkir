@@ -680,7 +680,7 @@ const REGISTER: Record<string, Record<string, [number, LiteralRole]>> = {
 	// parks/park_course_colours.test.ts.
 	'lib/parks/park_course_colours.ts': {
 		'032122': [1, 'cartographic'], '13345B': [1, 'cartographic'], '6C2C68': [1, 'cartographic'],
-		'774F05': [1, 'cartographic'], C72F20: [1, 'cartographic'], '7E7B8B': [1, 'cartographic'],
+		'774F05': [1, 'cartographic'], BF2517: [1, 'cartographic'], '706D7D': [1, 'cartographic'],
 		DBF8F9: [1, 'cartographic'], CAE0FC: [1, 'cartographic'], E7BCE2: [1, 'cartographic'],
 		E9AC4F: [1, 'cartographic'], ED8B84: [1, 'cartographic'], '9794A5': [1, 'cartographic'],
 	},

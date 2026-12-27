@@ -638,6 +638,56 @@ void main() {
           reason: 'the retry must reach the sets step, not leave it zero-set');
     });
 
+    test('a replayed create leaves an edited workout and food entry alone '
+        '(decisions § 3396)', () async {
+      final sentAt = DateTime.now().toUtc();
+      final editedAt = sentAt.add(const Duration(seconds: 1));
+      final workoutId = uuid();
+      final foodId = uuid();
+      cleanup.add(() => api.deleteGymWorkout(workoutId));
+      cleanup.add(() => api.deleteFoodLog(foodId));
+      Future<GymWorkoutRow> createWorkout() => api.createGymWorkout(
+            id: workoutId,
+            title: 'Replay legs',
+            startedAt: sentAt,
+            lastModifiedAt: sentAt,
+            sets: <GymSetInput>[
+              (
+                exerciseName: 'Squat',
+                reps: 5,
+                weightKg: 100,
+                rpe: null,
+                setType: null,
+                durationS: null,
+                exerciseId: null,
+              ),
+            ],
+          );
+      Future<FoodLogRow> createFood() => api.logFood(
+            id: foodId,
+            startedAt: sentAt,
+            itemName: 'Replay oats',
+            lastModifiedAt: sentAt,
+          );
+      expect((await createWorkout()).lastModifiedAt, sentAt);
+      expect((await createFood()).lastModifiedAt, sentAt);
+      await client.from('gym_workouts').update({
+        'title': 'Edited legs',
+        'last_modified_at': editedAt.toIso8601String(),
+      }).eq('id', workoutId);
+      await client.from('food_log').update({
+        'item_name': 'Edited oats',
+        'last_modified_at': editedAt.toIso8601String(),
+      }).eq('id', foodId);
+      final workout = await createWorkout();
+      expect(workout.title, 'Edited legs');
+      expect(workout.lastModifiedAt, editedAt);
+      expect(await countIn('gym_sets', 'workout_id', workoutId), 1);
+      final food = await createFood();
+      expect(food.itemName, 'Edited oats');
+      expect(food.lastModifiedAt, editedAt);
+    });
+
     test('createGymRoutine replays idempotently (no duplicate exercises/sets)',
         () async {
       final id = uuid();
@@ -720,6 +770,80 @@ void main() {
       expect(await countIn('meal_templates', 'id', id), 1);
       expect(await countIn('meal_template_items', 'template_id', id), 2,
           reason: 'the replay must not duplicate the template items');
+    });
+
+    test('a replayed create leaves an edited meal alone, and finishes a '
+        'routine that was cut short (decisions § 3391)', () async {
+      final sentAt = DateTime.now().toUtc();
+      final editedAt = sentAt.add(const Duration(seconds: 1));
+      final mealId = uuid();
+      cleanup.add(() => api.deleteMealTemplate(mealId));
+      Future<MealTemplateRow> createMeal() => api.createMealTemplate(
+            id: mealId,
+            name: 'Replay breakfast',
+            lastModifiedAt: sentAt,
+            items: <MealTemplateItemInput>[
+              (
+                itemName: 'Eggs',
+                mealSlot: null,
+                calories: 150,
+                proteinG: 12,
+                carbsG: 1,
+                fatG: 10,
+                externalId: null,
+              ),
+            ],
+          );
+      expect((await createMeal()).lastModifiedAt, sentAt);
+      await client.from('meal_templates').update({
+        'name': 'Edited breakfast',
+        'last_modified_at': editedAt.toIso8601String(),
+      }).eq('id', mealId);
+      final meal = await createMeal();
+      expect(meal.name, 'Edited breakfast');
+      expect(meal.lastModifiedAt, editedAt);
+      expect(await countIn('meal_template_items', 'template_id', mealId), 1);
+
+      final routineId = uuid();
+      cleanup.add(() => api.deleteGymRoutine(routineId));
+      await client.from('gym_routines').insert({
+        'id': routineId,
+        'author_id': client.auth.currentUser!.id,
+        'title': 'Cut short',
+        'exercise_count': 1,
+        'last_modified_at': sentAt.toIso8601String(),
+      });
+      await api.createGymRoutine(
+        id: routineId,
+        title: 'Cut short',
+        lastModifiedAt: sentAt,
+        exercises: <GymRoutineExerciseInput>[
+          (
+            exerciseName: 'Deadlift',
+            exerciseKey: 'deadlift',
+            supersetGroup: null,
+            supersetOrder: null,
+            modality: null,
+            progression: null,
+            progressionParams: null,
+            sets: <GymRoutineSetInput>[
+              (
+                setType: null,
+                targetRepsMin: 5,
+                targetRepsMax: null,
+                targetWeightKg: 142.5,
+                targetPercent1rm: null,
+                targetRpe: null,
+                restS: null,
+                targetDurationS: null,
+                targetDistanceM: null,
+              ),
+            ],
+          ),
+        ],
+      );
+      final detail = (await api.fetchGymRoutineDetail(routineId))!;
+      expect(detail.exercises.single.sets.single.targetWeightKg, 142.5);
     });
 
     test('createRecipe replays idempotently (no duplicate ingredients)',

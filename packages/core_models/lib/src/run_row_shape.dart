@@ -12,12 +12,14 @@ import 'run_altitude.dart';
 /// four embedded bests by `20270325_001`, and `event_id` has been a column
 /// since `20260424_001` — which added it for exactly this, "so the watch /
 /// phone record-for-this-event flow has a first-class column to stamp at save
-/// time". `track_url` / `hr_series_url` are the read-side stashes
+/// time". `race_listing_id` is lifted for a run read back from a file, whose
+/// race the file names (decisions § 3378). `track_url` / `hr_series_url` are the read-side stashes
 /// `ApiClient._runFromRow` synthesises back out of their columns for
 /// lazy-loading callers; they are never authored into the bag.
 const Map<String, String> kRunPromotedMetadataColumns = <String, String>{
   MetadataKeys.activityType: RunRow.colActivityType,
   MetadataKeys.eventId: RunRow.colEventId,
+  MetadataKeys.raceListingId: RunRow.colRaceListingId,
   MetadataKeys.isDnf: RunRow.colIsDnf,
   MetadataKeys.fastest5kS: RunRow.colFastest5kS,
   MetadataKeys.fastest10kS: RunRow.colFastest10kS,
@@ -45,6 +47,8 @@ const Set<String> kRunClientOnlyMetadataKeys = <String>{
   MetadataKeys.serverUpdatedAt,
   MetadataKeys.lastModifiedAt,
   MetadataKeys.editedHere,
+  MetadataKeys.exportedRunId,
+  MetadataKeys.uploadAsked,
 };
 
 /// The bag as it is persisted: every [kRunPromotedMetadataColumns] and
@@ -160,6 +164,7 @@ RunRow runRowFromRun(
     safetyAudience: false,
     activityType: (meta?[MetadataKeys.activityType] as String?) ?? 'run',
     eventId: runPromotedId(meta, MetadataKeys.eventId),
+    raceListingId: runPromotedId(meta, MetadataKeys.raceListingId),
     isDnf: meta?[MetadataKeys.isDnf] == true,
     elevationGainM: runPromotedDouble(meta, MetadataKeys.elevationM) ??
         storableRunClimbMetres(run.track, run.source),

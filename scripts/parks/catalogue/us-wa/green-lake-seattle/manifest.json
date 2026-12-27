@@ -7,7 +7,7 @@
     "region_code": "US-WA",
     "country_code": "US",
     "timezone": "America/Los_Angeles",
-    "website_url": "https://www.seattle.gov/parks/allparks/green-lake-park",
+    "website_url": "https://www.seattle.gov/parks/parks/green-lake-park",
     "osm_boundary": "relation/6580044"
   },
   "release": {
@@ -54,7 +54,7 @@
       "elevation_m": 3,
       "published_distance_m": 4506,
       "published_deviation_pct": 0,
-      "published_source": "https://www.seattle.gov/parks/allparks/green-lake-park",
+      "published_source": "https://www.seattle.gov/parks/parks/green-lake-park",
       "checkpoints": [
         {
           "lat": 47.673929,

@@ -17,6 +17,7 @@ import 'package:test/test.dart';
 /// running as real code.
 class _FakePostgrest extends http.BaseClient {
   final Set<String> deadEvents = {};
+  final Set<String> deadListings = {};
   Map<String, dynamic>? otherError;
   final List<List<Map<String, dynamic>>> runWrites = [];
   final List<List<Map<String, dynamic>>> landed = [];
@@ -49,6 +50,16 @@ class _FakePostgrest extends http.BaseClient {
             'constraint "runs_event_id_fkey"',
       }, 409, request);
     }
+    if (rows.any((r) => deadListings.contains(r['race_listing_id']))) {
+      return _json({
+        'code': '23503',
+        'details': 'Key (race_listing_id) is not present in table '
+            '"race_listings".',
+        'hint': null,
+        'message': 'insert or update on table "runs" violates foreign key '
+            'constraint "runs_race_listing_id_fkey"',
+      }, 409, request);
+    }
     landed.add(rows);
     return _json(const <dynamic>[], 201, request);
   }
@@ -65,7 +76,7 @@ class _FakePostgrest extends http.BaseClient {
       );
 }
 
-Run _run(String id, {String? eventId}) => Run(
+Run _run(String id, {String? eventId, String? listingId}) => Run(
       id: id,
       startedAt: DateTime.utc(2026, 9, 20, 7),
       duration: const Duration(minutes: 30),
@@ -73,6 +84,7 @@ Run _run(String id, {String? eventId}) => Run(
       source: RunSource.watch,
       metadata: {
         if (eventId != null) MetadataKeys.eventId: eventId,
+        if (listingId != null) MetadataKeys.raceListingId: listingId,
       },
     );
 
@@ -116,6 +128,29 @@ void main() {
       expect(fake.landedRows, hasLength(1));
       expect(fake.landedRows.single['id'], 'run-1');
       expect(fake.landedRows.single.containsKey('event_id'), isFalse);
+    });
+
+    test('a run whose race and event are both gone lands without either',
+        () async {
+      fake.deadEvents.add('event-gone');
+      fake.deadListings.add('listing-gone');
+
+      await api.saveRun(
+          _run('run-1', eventId: 'event-gone', listingId: 'listing-gone'));
+
+      expect(fake.landedRows.single['id'], 'run-1');
+      expect(fake.landedRows.single.containsKey('event_id'), isFalse);
+      expect(fake.landedRows.single.containsKey('race_listing_id'), isFalse);
+    });
+
+    test('a race that is gone costs only the race link', () async {
+      fake.deadListings.add('listing-gone');
+
+      await api.saveRun(
+          _run('run-1', eventId: 'event-live', listingId: 'listing-gone'));
+
+      expect(fake.landedRows.single['event_id'], 'event-live');
+      expect(fake.landedRows.single.containsKey('race_listing_id'), isFalse);
     });
 
     test('a live event keeps its link and costs one request', () async {

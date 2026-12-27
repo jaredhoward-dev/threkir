@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { deleteRoute } from '../fixtures/simulate';
+import { stravaTcx } from '../fixtures/strava-archive';
 import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readCount, readRow } from '../fixtures/db-read';
@@ -446,6 +447,59 @@ test.describe('/routes — Import route modal', () => {
 		const afterCount = await routesCountForUser(USER_A.id);
 		expect(afterCount).toBe(beforeCount);
 	});
+
+	for (const [name, whole, tag] of [
+		['cut.gpx', MINIMAL_GPX, '<trkpt'],
+		['cut.tcx', stravaTcx(new Date('2030-01-01T00:00:00Z'), { gps: true }), '<Trackpoint>'],
+		['cut.kml', MINIMAL_KML, '151.2776']
+	] as const) {
+		test(`${name}: a file cut off part-way is refused in words, not imported short`, async ({
+			page
+		}) => {
+			await page.goto('/routes');
+			await page.getByRole('button', { name: /Import/ }).first().click();
+			await expect(
+				page.locator('[aria-label="Route file drop zone"]')
+			).toBeVisible({ timeout: 5_000 });
+
+			await page.locator('input[type="file"]').setInputFiles({
+				name,
+				mimeType: 'application/xml',
+				buffer: Buffer.from(whole.slice(0, whole.lastIndexOf(tag)), 'utf-8')
+			});
+			await expect(page.locator('.error')).toContainText('This file is damaged or was cut off', {
+				timeout: 10_000
+			});
+			await expect(page.locator('.preview')).toHaveCount(0);
+			await expect(page.getByRole('button', { name: /^Save Route$/ })).toHaveCount(0);
+		});
+	}
+
+	for (const [name, whole] of [
+		['faulty.gpx', MINIMAL_GPX.replace('<ele>10</ele>', '<ele>10</ele><extensions><x:hr>140</x:hr></extensions>')],
+		['faulty.kml', MINIMAL_KML.replace('<LineString>', '<LineString><gx:altitudeOffset>0</gx:altitudeOffset>')]
+	] as const) {
+		test(`${name}: a raw ampersand, an undeclared prefix and NUL padding do not stop the import`, async ({
+			page
+		}) => {
+			await page.goto('/routes');
+			await page.getByRole('button', { name: /Import/ }).first().click();
+			await expect(
+				page.locator('[aria-label="Route file drop zone"]')
+			).toBeVisible({ timeout: 5_000 });
+
+			await page.locator('input[type="file"]').setInputFiles({
+				name,
+				mimeType: 'application/xml',
+				buffer: Buffer.from(`${whole.replace(/<name>[^<]*/, '<name>Rock & Roll')}\0\0\0`, 'utf-8')
+			});
+			await expect(page.locator('.preview input[type="text"]').first()).toHaveValue('Rock & Roll', {
+				timeout: 10_000
+			});
+			await expect(page.locator('.preview .stat-value').nth(2)).toHaveText('5');
+			await expect(page.locator('.error')).toHaveCount(0);
+		});
+	}
 
 	test('hitting the 30/hour create_route cap on import surfaces the friendly "slow down" toast', async ({
 		page

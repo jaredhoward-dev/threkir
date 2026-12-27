@@ -37,6 +37,7 @@ Future<bool> confirmImplausiblySlowDuration(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true,
       title: Text(l10n.manualDurationSlowTitle),
       content: Text(l10n.manualDurationSlowBody),
       actions: [

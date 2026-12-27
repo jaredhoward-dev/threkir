@@ -23,6 +23,7 @@
 		type OverlayStat,
 		type OverlayUnits,
 	} from '#lib/runs/live_overlay.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let enabled = $state(false);
 	let loading = $state(true);
@@ -83,6 +84,7 @@
 	onMount(load);
 
 	async function create() {
+		if (busy) return;
 		busy = true;
 		actionError = null;
 		copied = false;
@@ -159,15 +161,20 @@
 			<p class="error" role="alert" data-testid="streamer-overlay-load-error">
 				{m('streamerOverlay.loadFailed')}
 			</p>
-			<button type="button" class="btn btn-outline btn-sm" onclick={load}>
+			<button
+				type="button"
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(load, ['[data-testid="streamer-overlay-retry"]', '[data-testid="streamer-overlay-card"] h2', '#main-content h1'])}
+				data-testid="streamer-overlay-retry"
+			>
 				{m('streamerOverlay.retry')}
 			</button>
 		{:else if overlay === null}
 			<button
 				type="button"
 				class="btn btn-primary btn-sm"
-				onclick={create}
-				disabled={busy}
+				onclick={handsFocus(create)}
+				aria-disabled={busy}
 				data-testid="streamer-overlay-create"
 			>
 				{m('streamerOverlay.create')}

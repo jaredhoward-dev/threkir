@@ -39,9 +39,8 @@ void main() {
         view: MileageView.weekly,
         now: now,
       );
-      expect(out, hasLength(1));
-      expect(out.first.distanceM, 13000);
-      expect(out.first.label, 'May 11');
+      expect(out.map((p) => p.label), ['May 11', 'May 18']);
+      expect(out.map((p) => p.distanceM), [13000, 0]);
     });
 
     test('separates runs across week boundaries', () {
@@ -55,20 +54,17 @@ void main() {
         view: MileageView.weekly,
         now: now,
       );
-      expect(out, hasLength(2));
       // Order is chronological.
-      expect(out[0].label, 'May 4');
-      expect(out[0].distanceM, 5000);
-      expect(out[1].label, 'May 11');
-      expect(out[1].distanceM, 8000);
+      expect(out.map((p) => p.label), ['May 4', 'May 11', 'May 18']);
+      expect(out.map((p) => p.distanceM), [5000, 8000, 0]);
     });
 
     test('caps at the most-recent 12 buckets by default', () {
-      // 14 weeks of runs → only the last 12 buckets survive.
+      // 14 weeks of runs up to now's → only the last 12 buckets survive.
       final runs = <Run>[];
       for (var i = 0; i < 14; i++) {
         runs.add(_run(
-          startedAt: DateTime(2026, 1, 5).add(Duration(days: 7 * i)),
+          startedAt: DateTime(2026, 2, 16 + 7 * i, 12),
           distanceM: 1000.0 * (i + 1),
         ));
       }
@@ -108,9 +104,8 @@ void main() {
         view: MileageView.monthly,
         now: now,
       );
-      expect(out, hasLength(1));
-      expect(out.first.distanceM, 13000);
-      expect(out.first.label, "Apr '26");
+      expect(out.map((p) => p.label), ["Apr '26", "May '26"]);
+      expect(out.map((p) => p.distanceM), [13000, 0]);
     });
 
     test('separates runs across month boundaries with chronological order',
@@ -139,9 +134,8 @@ void main() {
         view: MileageView.yearly,
         now: now,
       );
-      expect(out, hasLength(1));
-      expect(out.first.label, '2025');
-      expect(out.first.distanceM, 20000);
+      expect(out.map((p) => p.label), ['2025', '2026']);
+      expect(out.map((p) => p.distanceM), [20000, 0]);
     });
 
     test('separates runs across year boundaries', () {
@@ -206,7 +200,7 @@ void main() {
 
     test('padding does NOT fire on weekly / monthly views', () {
       final weekly = aggregateMileage(
-        [_run(startedAt: DateTime(2026, 4, 1), distanceM: 5000)],
+        [_run(startedAt: padNow, distanceM: 5000)],
         view: MileageView.weekly,
         now: padNow,
         padYearlyToMin: true,
@@ -214,7 +208,7 @@ void main() {
       expect(weekly.length, 1,
           reason: 'Weekly view must ignore padYearlyToMin.');
       final monthly = aggregateMileage(
-        [_run(startedAt: DateTime(2026, 4, 1), distanceM: 5000)],
+        [_run(startedAt: padNow, distanceM: 5000)],
         view: MileageView.monthly,
         now: padNow,
         padYearlyToMin: true,
@@ -234,6 +228,136 @@ void main() {
               'non-rendering callers (tests, analytics) see the same '
               'output they always have.');
     });
+  });
+
+  group('a period with no run keeps its slot', () {
+    List<int> distances(List<MileagePeriod> out) =>
+        out.map((p) => p.distanceM).toList();
+
+    test('weeks off between runs, and since the last one, read as gaps', () {
+      final out = aggregateMileage(
+        [
+          _run(startedAt: DateTime(2026, 5, 6, 7), distanceM: 3000),
+          _run(startedAt: DateTime(2026, 4, 15, 7), distanceM: 2000),
+          _run(startedAt: DateTime(2026, 4, 1, 7), distanceM: 1000),
+        ],
+        view: MileageView.weekly,
+        now: now,
+        minBuckets: 3,
+      );
+      expect(out.first.startsAt, DateTime(2026, 3, 30));
+      expect(distances(out), [1000, 0, 2000, 0, 0, 3000, 0, 0]);
+    });
+
+    test('months off between runs keep their slots across a new year', () {
+      final out = aggregateMileage(
+        [
+          _run(startedAt: DateTime(2025, 11, 30, 23, 30), distanceM: 1000),
+          _run(startedAt: DateTime(2026, 1, 1, 0, 30), distanceM: 2000),
+          _run(startedAt: DateTime(2026, 3, 31, 23, 30), distanceM: 3000),
+        ],
+        view: MileageView.monthly,
+        now: now,
+        minBuckets: 3,
+      );
+      expect(out.map((p) => p.label), [
+        "Nov '25",
+        "Dec '25",
+        "Jan '26",
+        "Feb '26",
+        "Mar '26",
+        "Apr '26",
+        "May '26",
+      ]);
+      expect(distances(out), [1000, 0, 2000, 0, 3000, 0, 0]);
+    });
+
+    test('years off between runs keep their slots', () {
+      final out = aggregateMileage(
+        [
+          _run(startedAt: DateTime(2018, 12, 31, 23), distanceM: 1000),
+          _run(startedAt: DateTime(2021, 1, 1, 1), distanceM: 2000),
+        ],
+        view: MileageView.yearly,
+        now: now,
+        padYearlyToMin: true,
+      );
+      expect(out.first.label, '2018');
+      expect(distances(out), [1000, 0, 0, 2000, 0, 0, 0, 0, 0]);
+    });
+
+    test('the most recent 12 are kept, counting the empty ones', () {
+      final runs = [
+        _run(startedAt: DateTime(2010, 5, 4), distanceM: 9000),
+        _run(startedAt: DateTime(2026, 5, 18), distanceM: 1000),
+      ];
+      for (final view in MileageView.values) {
+        final out = aggregateMileage(runs, view: view, now: now);
+        expect(distances(out), [...List.filled(11, 0), 1000], reason: '$view');
+      }
+    });
+
+    test('one run in the current period is one slot', () {
+      for (final view in MileageView.values) {
+        final out = aggregateMileage(
+          [_run(startedAt: DateTime(2026, 5, 18, 7), distanceM: 5000)],
+          view: view,
+          now: now,
+        );
+        expect(distances(out), [5000], reason: '$view');
+      }
+    });
+
+    test('a run dated after the current period is dropped', () {
+      final future = _run(startedAt: DateTime(2099, 1, 1), distanceM: 9000);
+      for (final view in MileageView.values) {
+        expect(
+          distances(aggregateMileage(
+            [
+              _run(startedAt: DateTime(2026, 5, 18, 7), distanceM: 5000),
+              future,
+            ],
+            view: view,
+            now: now,
+          )),
+          [5000],
+          reason: '$view',
+        );
+        expect(aggregateMileage([future], view: view, now: now), isEmpty,
+            reason: '$view');
+        expect(
+          distances(
+              aggregateMileage([future], view: view, now: now, minBuckets: 3)),
+          [0, 0, 0],
+          reason: '$view',
+        );
+      }
+    });
+
+    test('week slots step by calendar over both clock changes', () {
+      for (final (first, last) in [
+        (DateTime(2026, 2, 23), DateTime(2026, 4, 6)),
+        (DateTime(2026, 10, 12), DateTime(2026, 11, 16)),
+      ]) {
+        final out = aggregateMileage(
+          [
+            _run(startedAt: first, distanceM: 1000),
+            _run(startedAt: last, distanceM: 2000),
+          ],
+          view: MileageView.weekly,
+          now: DateTime(last.year, last.month, last.day, 12),
+        );
+        final expected = [
+          for (var d = first;
+              !d.isAfter(last);
+              d = DateTime(d.year, d.month, d.day + 7))
+            d,
+        ];
+        expect(out.map((p) => p.startsAt), expected);
+        expect(distances(out),
+            [1000, ...List.filled(expected.length - 2, 0), 2000]);
+      }
+    }, tags: 'tz');
   });
 
   group('back-fill window', () {

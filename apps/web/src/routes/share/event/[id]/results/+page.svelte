@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { formatDuration } from '#lib/format/time.ts';
@@ -12,6 +13,7 @@
 		type EventCheckpoint
 	} from '#lib/core/data.ts';
 	import { buildBoard, type BoardCheckpoint, type BoardRunner } from '#lib/runs/checkpoint_board.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import type { EventWithMeta } from '#lib/types.ts';
 
 	let eventId = $derived(page.params.id as string);
@@ -23,6 +25,7 @@
 	let board = $state<BoardRunner[]>([]);
 	let loading = $state(true);
 	let notFound = $state(false);
+	let loadError = $state<string | null>(null);
 
 	let boardCheckpoints = $derived<BoardCheckpoint[]>(
 		checkpoints.map((c) => ({
@@ -37,6 +40,7 @@
 	async function load() {
 		loading = true;
 		notFound = false;
+		loadError = null;
 		try {
 			const ev = await fetchEventById(eventId);
 			// RLS hides a private event's row from a non-member / anon viewer —
@@ -65,8 +69,8 @@
 				})),
 				raceStartMs
 			);
-		} catch {
-			notFound = true;
+		} catch (e) {
+			loadError = errorCopy(e, m, 'share/event/[id]/results: loadError', 'clubEvent.loadError');
 		} finally {
 			loading = false;
 		}
@@ -105,6 +109,19 @@
 <main class="results-page" id="main-content">
 	{#if loading}
 		<p class="muted">{m('checkpoint.publicLoading')}</p>
+	{:else if loadError !== null}
+		<div class="error-banner" role="alert" data-testid="public-results-error">
+			<span class="material-symbols" aria-hidden="true">error</span>
+			<div>
+				<strong>{m('clubEvent.loadError')}</strong>
+				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
+			</div>
+			<button
+				class="btn btn-outline"
+				onclick={handsFocus(load, ['[data-testid="public-results-error"] button', '#main-content'])}
+				>{m('clubEvent.retry')}</button
+			>
+		</div>
 	{:else if notFound}
 		<EmptyState icon="search_off" title={m('checkpoint.publicTitle')} text={m('checkpoint.publicNotFound')} />
 	{:else}
@@ -151,6 +168,20 @@
 </main>
 
 <style>
+	.error-banner {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		padding: var(--space-md);
+		border-radius: var(--radius-md);
+		background: var(--color-danger-light);
+		color: var(--color-danger-text);
+	}
+	.error-banner div {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
 	.results-page {
 		max-width: 72rem;
 		margin: 0 auto;

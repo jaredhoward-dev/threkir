@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { goto } from '$app/navigation';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -245,10 +246,14 @@
 				return m('notificationBell.dataExportFailed');
 			case 'data_export_expired':
 				return m('notificationBell.dataExportExpired');
+			case 'strava_run_removed':
+				return m('notificationsList.verbStravaRunRemoved');
 			case 'policy_notice':
 				return m('notificationBell.policyNotice');
 			case 'refund_failed':
 				return m('notificationBell.refundFailed');
+			case 'payment_returned':
+				return m('notificationsList.verbPaymentReturned');
 			default:
 				return m('notificationBell.generic');
 		}
@@ -319,7 +324,7 @@
 			<header class="popover-head">
 				<h3 id="notif-popover-heading">{m('notificationBell.title')}</h3>
 				{#if notificationStore.unreadCount > 0}
-					<button class="link-btn" type="button" onclick={handleMarkAll} disabled={markingAll}>
+					<button class="link-btn" type="button" onclick={handsFocus(handleMarkAll, '#notif-popover-heading')} aria-disabled={markingAll}>
 						{m('notificationBell.markAllRead')}
 					</button>
 				{/if}

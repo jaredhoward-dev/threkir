@@ -189,12 +189,17 @@ StravaClubSetup stravaClubSetup(StravaClub club) => (
       stravaClubId: club.stravaClubId,
     );
 
-/// The edge function's refusal codes the clubs screen explains in words.
+/// The edge function's refusal codes the clubs screen explains in words, for a
+/// link and for the list.
 enum StravaClubLinkError {
   stravaAdminRequired,
   stravaClubAlreadyLinked,
   notClubAdmin,
+  notConfigured,
   reconnect,
+  unavailable,
+  rateLimited,
+  tooManyRequests,
   generic,
 }
 
@@ -206,19 +211,31 @@ StravaClubLinkError stravaClubLinkError(String? code) {
       return StravaClubLinkError.stravaClubAlreadyLinked;
     case 'not_club_admin':
       return StravaClubLinkError.notClubAdmin;
+    case 'strava_not_configured':
+      return StravaClubLinkError.notConfigured;
     case 'refresh_failed':
     case 'strava_not_connected':
       return StravaClubLinkError.reconnect;
+    case 'strava_unavailable':
+      return StravaClubLinkError.unavailable;
+    case 'strava_rate_limited':
+      return StravaClubLinkError.rateLimited;
+    case 'rate_limit_exceeded':
+      return StravaClubLinkError.tooManyRequests;
     default:
       return StravaClubLinkError.generic;
   }
 }
 
-/// A link or unlink the server refused, naming which refusal.
+/// A link, unlink or list the server refused, naming which refusal.
 class StravaClubLinkFailure implements Exception {
-  const StravaClubLinkFailure(this.reason);
+  const StravaClubLinkFailure(this.reason, {this.retryAfterS});
 
   final StravaClubLinkError reason;
+
+  /// Seconds until the call may be made again, when Strava or our own limiter
+  /// throttled it and the function could tell.
+  final int? retryAfterS;
 
   @override
   String toString() => 'StravaClubLinkFailure(${reason.name})';

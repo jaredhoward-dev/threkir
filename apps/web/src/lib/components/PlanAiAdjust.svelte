@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// "Adjust with AI" on /plans/[id] (decisions § 1979). The AI is the
 	// interface, never the planner: the server turns the runner's request into
 	// validated edit operations, this component applies them with the
@@ -171,11 +172,11 @@
 		return true;
 	}
 
-	function onApplyClick(): void {
-		if (!result || result.check.verdict === 'reject') return;
+	function onApplyClick(): void | Promise<void> {
+		if (!result || result.check.verdict === 'reject' || saving) return;
 		if (dayTurned()) return;
 		if (result.check.verdict === 'confirm') confirmHarder = true;
-		else void persist();
+		else return persist();
 	}
 
 	function payload() {
@@ -273,7 +274,7 @@
 		maxlength={MAX_PLAN_EDIT_REQUEST_CHARS}
 		placeholder={m('planDetail.aiAdjustPlaceholder')}
 		aria-describedby="ai-adjust-hint"
-		disabled={busy || saving}
+		readonly={busy || saving}
 	></textarea>
 	<div class="actions">
 		<button type="button" class="btn btn-secondary btn-sm" onclick={onclose} disabled={saving}>
@@ -283,7 +284,8 @@
 			type="button"
 			class="btn btn-outline btn-sm"
 			onclick={suggest}
-			disabled={busy || saving || !request.trim()}
+			disabled={!request.trim()}
+			aria-disabled={busy || saving}
 			aria-busy={busy}
 		>
 			{busy ? m('planDetail.aiAdjustWorking') : m('planDetail.aiAdjustSubmit')}
@@ -369,8 +371,8 @@
 					<button
 						type="button"
 						class="btn {reviewer ? 'btn-outline' : 'btn-primary'} btn-sm"
-						onclick={onApplyClick}
-						disabled={saving}
+						onclick={handsFocus(onApplyClick)}
+						aria-disabled={saving}
 						aria-busy={saving}
 					>
 						{reviewer ? m('planChange.applyAnyway') : m('planDetail.aiAdjustApply')}
@@ -379,8 +381,8 @@
 						<button
 							type="button"
 							class="btn btn-primary btn-sm"
-							onclick={sendToCoach}
-							disabled={saving}
+							onclick={handsFocus(sendToCoach)}
+							aria-disabled={saving}
 							aria-busy={saving}
 							data-testid="ai-adjust-send"
 						>

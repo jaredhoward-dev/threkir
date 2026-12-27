@@ -1,9 +1,9 @@
-/// Build-time index of the Learn guides. Each guide is a `.md` file
-/// under `./guides/` whose YAML frontmatter mdsvex exposes as the
-/// module's `metadata` export and whose body compiles to a Svelte
-/// component (the `default` export). `import.meta.glob(..., { eager:
-/// true })` resolves every file at build time, so the hub + article +
-/// category routes prerender to static HTML with zero runtime cost.
+/// Build-time index of the Learn guides: what a listing, a card or a head tag
+/// needs of each `.md` file under `./guides/`, and none of its text. mdsvex
+/// answers a `?metadata` import with the YAML frontmatter alone, so the glob
+/// resolves every file at build time without compiling or shipping a body.
+/// The bodies are `bodies.svelte.ts`, one chunk per language, which only the
+/// article route loads (decisions § 3411).
 ///
 /// The pure index operations (list / resolve / group / localize) live in
 /// `guides_index.ts` so they're unit-testable under `tsx` without Vite's
@@ -12,46 +12,26 @@
 /// English guide; a localized variant is `<slug>.<locale>.md` (e.g.
 /// `road-running-101.de.md`). `getGuide(slug, locale)` resolves the
 /// active locale's file and falls back to English when a localized file
-/// is absent — wired now even though only English files are authored in
-/// this phase.
+/// is absent.
 
+import READING_MINUTES from 'virtual:learn-reading-minutes';
 import * as idx from './guides_index';
-import type { GuideIndexEntry, GuideMeta, GuideModule } from './guides_index';
+import type { GuideFrontmatter, GuideIndexEntry, GuideMeta } from './guides_index';
 import { isKnownCategory, isKnownCtaFeature } from './categories';
 
 export type {
 	GuideFrontmatter,
-	GuideComponent,
-	GuideModule,
 	GuideIndexEntry,
 	GuideMeta,
 } from './guides_index';
 
 const DEFAULT_LOCALE = idx.DEFAULT_LOCALE;
 
-const modules = import.meta.glob<GuideModule>('./guides/*.md', { eager: true });
-
-/// The same files again as raw text, purely to count words for the reading
-/// estimate. The compiled module exposes frontmatter and a Svelte component
-/// and neither can be counted, so the source is read a second time; both
-/// globs resolve at build time, so this costs nothing at runtime.
-const sources = import.meta.glob<string>('./guides/*.md', {
+const frontmatter = import.meta.glob<GuideFrontmatter>('./guides/*.md', {
 	eager: true,
-	query: '?raw',
-	import: 'default',
+	query: '?metadata',
+	import: 'metadata',
 });
-
-const READING_MINUTES: Record<string, number> = (() => {
-	const out: Record<string, number> = {};
-	for (const [path, raw] of Object.entries(sources)) {
-		const { slug, locale } = parseFilename(path);
-		// Keyed on the English source: a localized file is a translation of
-		// the same guide and its word count differs by language, not by how
-		// much there is to read.
-		if (locale === DEFAULT_LOCALE) out[slug] = idx.estimateReadingMinutes(raw);
-	}
-	return out;
-})();
 
 /// Whole minutes to read a guide, or `null` for a slug with no source — a
 /// card renders no estimate rather than a wrong one.
@@ -71,9 +51,8 @@ function parseFilename(path: string): { slug: string; locale: string } {
 
 function buildIndex(): GuideIndexEntry[] {
 	const out: GuideIndexEntry[] = [];
-	for (const [path, mod] of Object.entries(modules)) {
+	for (const [path, fm] of Object.entries(frontmatter)) {
 		const { slug, locale } = parseFilename(path);
-		const fm = mod.metadata;
 		out.push({
 			slug,
 			locale,
@@ -84,7 +63,6 @@ function buildIndex(): GuideIndexEntry[] {
 			updated: idx.frontmatterDate(fm.updated),
 			heroImage: fm.heroImage,
 			cta: fm.cta,
-			component: mod.default,
 		});
 	}
 	return out;

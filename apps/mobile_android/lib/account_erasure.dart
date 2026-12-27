@@ -15,12 +15,13 @@ import 'map_view_memory.dart';
 import 'offline_store_wipe.dart';
 import 'offline_sync_store.dart';
 import 'offline_tile_pack.dart';
-import 'screens/roadbook_screen.dart' show roadbookPlanPrefsKey;
+import 'screens/roadbook_screen.dart' show forgetRoadbookPlans;
 import 'settings_sync.dart';
 import 'strava_import_service.dart';
 import 'today_widget.dart';
 import 'watch_ingest_queue.dart';
 import 'watch_park_courses.dart';
+import 'watch_sent_routes.dart';
 import 'water_days.dart';
 
 /// Removes a deleted account from this phone (decisions § 3177).
@@ -62,14 +63,26 @@ class AccountErasure {
 
   /// What the account left in the preferences and outside the app, by name.
   /// No file time says whose it is, so these also run when nobody is signed
-  /// in: a kill after the sign-out would otherwise leave them.
+  /// in: a kill after the sign-out would otherwise leave them. Not when the
+  /// session had ended before the deletion was proven: the sign-out emptied
+  /// them, and what is there now was put there since.
   final Map<String, Future<void> Function(String userId)> settings;
 
   final Future<void> Function(String routeId) _deleteOfflineMap;
 
   static const Duration _ownedRunsTimeout = Duration(seconds: 20);
   static const Duration _signOutTimeout = Duration(seconds: 10);
+  static const Duration _ticketTimeout = Duration(seconds: 10);
+
+  /// At launch, where the first screen waits for it.
   static const Duration _goneTimeout = Duration(seconds: 2);
+
+  /// A deletion can still be running on the server this long after it was asked
+  /// for, so until then "the account exists" does not settle it.
+  static const Duration _deletionMayRun = Duration(minutes: 15);
+
+  /// How long an unanswered ticket is asked about.
+  static const Duration _ticketAskedFor = Duration(days: 90);
 
   /// Past this the access token that could prove a deletion has long expired.
   static const Duration _goneProvable = Duration(days: 1);
@@ -81,13 +94,27 @@ class AccountErasure {
   /// one, and afterwards nothing can say whose it was. Removes nothing, and a
   /// failure does not hold up the deletion.
   ///
-  /// Also notes that the deletion was asked for, in case its answer is lost.
+  /// Also notes that the deletion was asked for, in case its answer is lost,
+  /// with a ticket to ask about it later.
   Future<void> prepare(String userId) async {
     try {
       markers.writeUnconfirmed(userId);
     } catch (e) {
       debugPrint('Account erasure: request not noted: $e');
     }
+    await Future.wait([_takeTicket(userId), _claimOwned(userId)]);
+  }
+
+  Future<void> _takeTicket(String userId) async {
+    try {
+      final ticket = await api!.deletionTicket().timeout(_ticketTimeout);
+      markers.writeUnconfirmed(userId, ticket: ticket);
+    } catch (e) {
+      debugPrint('Account erasure: no ticket: ${safeErrorLabel(e)}');
+    }
+  }
+
+  Future<void> _claimOwned(String userId) async {
     try {
       final owned = await api!.fetchOwnedRunIds().timeout(_ownedRunsTimeout);
       // Asked again after a lost answer, the server lists none.
@@ -116,26 +143,60 @@ class AccountErasure {
     for (final userId in markers.pending) {
       await _erase(userId);
     }
-    for (final userId in markers.unconfirmed) {
-      await _settleUnconfirmed(userId);
-    }
+    await settleUnconfirmed(timeout: _goneTimeout);
   }
 
-  /// A deletion was asked for and the app closed without hearing the answer.
-  /// Only the account's own session can still prove it is gone, so anything
-  /// but that proof erases nothing and ends the question. Without an answer it
-  /// is asked again at the next start.
-  Future<void> _settleUnconfirmed(String userId) async {
+  Future<void>? _settling;
+
+  /// Ask about every deletion that was requested and never answered. Never
+  /// throws. Erases only what the server says is gone.
+  Future<void> settleUnconfirmed({
+    Duration timeout = const Duration(seconds: 20),
+  }) =>
+      _settling ??= () async {
+        try {
+          for (final userId in markers.unconfirmed) {
+            await _settleUnconfirmed(userId, timeout);
+          }
+        } finally {
+          _settling = null;
+        }
+      }();
+
+  /// Two things prove an account is gone: Auth accepting the account's own
+  /// unexpired token and finding no user (§ 3186), and the server answering
+  /// the ticket taken before the request (§ 3421). A session that expired, was
+  /// revoked or was refused is neither, and erases nothing.
+  Future<void> _settleUnconfirmed(String userId, Duration timeout) async {
     final api = this.api;
     if (api == null) return;
     try {
-      if (api.userId == userId &&
-          DateTime.now().difference(markers.askedAt(userId)) < _goneProvable &&
-          await api.accountIsGone(userId).timeout(_goneTimeout)) {
-        await eraseConfirmed(userId);
+      final askedAt = markers.askedAt(userId);
+      final age = DateTime.now().difference(askedAt);
+      final ticket = markers.ticketFor(userId);
+      if (ticket == null) {
+        if (api.userId == userId &&
+            age < _goneProvable &&
+            await api.accountIsGone(userId).timeout(timeout)) {
+          await eraseConfirmed(userId);
+          return;
+        }
+        markers.clearUnconfirmed(userId);
         return;
       }
-      markers.clearUnconfirmed(userId);
+      final bool gone;
+      try {
+        gone = await api.accountIsGoneByTicket(userId, ticket).timeout(timeout);
+      } catch (_) {
+        if (age > _ticketAskedFor) markers.clearUnconfirmed(userId);
+        rethrow;
+      }
+      if (gone) {
+        if (api.userId != userId) markers.write(userId, endedBy: askedAt);
+        await eraseConfirmed(userId);
+      } else if (age > _deletionMayRun) {
+        markers.clearUnconfirmed(userId);
+      }
     } catch (e) {
       debugPrint('Account erasure: deletion not settled: ${safeErrorLabel(e)}');
     }
@@ -159,7 +220,11 @@ class AccountErasure {
     final signedIn = api?.userId;
     final theirs = signedIn == userId;
     for (final MapEntry(key: name, value: body) in {
-      if (theirs || (api != null && signedIn == null)) ...settings,
+      if (theirs ||
+          (api != null &&
+              signedIn == null &&
+              !markers.sessionHadEnded(userId)))
+        ...settings,
       if (theirs) ...deviceWide,
     }.entries) {
       await step(name, () async {
@@ -221,9 +286,9 @@ class AccountErasure {
   /// What is kept beside a route rather than in its store. Before the routes:
   /// they are what says which.
   Future<bool> _eraseRouteExtras(String userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    for (final id in routeStore.routeIdsOwnedBy(userId)) {
-      await prefs.remove(roadbookPlanPrefsKey(id));
+    final ids = routeStore.routeIdsOwnedBy(userId);
+    await forgetRoadbookPlans(routeIds: ids);
+    for (final id in ids) {
       await _deleteOfflineMap(id);
     }
     return true;
@@ -264,6 +329,7 @@ Map<String, Future<void> Function(String userId)> settingsErasureSteps({
       'active plan': (_) => clearActivePlanCache(),
       'home-screen widget': (_) => TodayWidgetBridge().clear(),
       'watch park courses': (_) => WatchParkCourses().clear(),
+      'watch sent routes': (_) => WatchSentRoutes.clear(),
     };
 
 /// Remove [userId] from the preferences: every key that names the account or

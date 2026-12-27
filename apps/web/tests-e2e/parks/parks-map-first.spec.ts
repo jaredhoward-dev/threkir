@@ -252,6 +252,19 @@ test.describe('park courses on a phone', () => {
 		await page.getByTestId('parks-courses-retry').click();
 		await expect(failed).toHaveCount(0);
 		await expect(card).toContainText('2 courses');
+		// Retry went with the failure line: focus is on the list it filled.
+		await expect(page.getByTestId('parks-list')).toBeFocused();
+	});
+
+	test('Clear search in the no-match state puts focus back in the search field', async ({ page }) => {
+		await page.goto('/parks?view=list');
+		const search = page.getByTestId('parks-search');
+		await search.fill(`no such park ${TAG}`);
+		await expect(page.getByTestId('parks-no-match')).toBeVisible({ timeout: 15_000 });
+		await page.getByTestId('parks-clear-search').click();
+		await expect(page.getByTestId('parks-no-match')).toHaveCount(0);
+		await expect(search).toHaveValue('');
+		await expect(search).toBeFocused();
 	});
 
 	test('parks whose pills would overlap share one marker for their state that zooms in until each has its own', async ({

@@ -18,6 +18,7 @@ import {
   MEAL_SLOTS,
   type MealSlot,
   mealOf,
+  type ShownFoodRow,
   TARGET_NUTRIENTS,
 } from './nutrition.ts';
 import { addDays, localDate, localDayStart } from './training.ts';
@@ -48,12 +49,13 @@ export type FoodFields = {
   cholesterol_mg?: number | null;
 };
 
-export type FoodWriteEntry = FoodFields & { is_estimate: boolean };
+/// Without a name only in an undo whose entry's name is held back.
+export type FoodWriteEntry = Omit<FoodFields, 'item_name'> & { item_name?: string; is_estimate: boolean };
 
 export type FoodWritePayload = {
   started_at?: string | null;
   meal_slot?: MealSlot | null;
-  entries: FoodWriteEntry[];
+  entries: Array<Omit<FoodWriteEntry, 'item_name'> & { item_name?: string | null }>;
   request_id: string;
 };
 
@@ -70,6 +72,8 @@ export type LogFoodResult = {
   /// The day the meal landed on, in the runner's zone, with every entry of
   /// that day counted; null when it could not be read after the write.
   day: FoodDay | null;
+  /// Set when a repeat returns an entry whose name is held back.
+  names_note?: string;
 };
 
 export type UpdateFoodResult = {
@@ -77,6 +81,7 @@ export type UpdateFoodResult = {
   /// The arguments that put the entry back as it was.
   undo: FoodWriteEntry & { entry_id: string; started_at: string };
   day: FoodDay | null;
+  names_note?: string;
 };
 
 export type DeleteFoodResult = {
@@ -86,6 +91,7 @@ export type DeleteFoodResult = {
   /// The log_food arguments that log the entry again, with a new entry id.
   undo: { started_at: string; request_id: string; entries: FoodWriteEntry[] };
   day: FoodDay | null;
+  names_note?: string;
 } & Restorable;
 
 /// An error a food write function raised on purpose; `code` is its SQLSTATE.
@@ -132,7 +138,7 @@ export function foodPayload(args: FoodWritePayload): FoodWritePayload {
     meal_slot: args.meal_slot ?? null,
     request_id: args.request_id,
     entries: args.entries.map((e) => ({
-      item_name: e.item_name,
+      item_name: e.item_name ?? null,
       meal_slot: e.meal_slot ?? null,
       calories: e.calories ?? null,
       protein_g: e.protein_g ?? null,
@@ -179,11 +185,17 @@ export function foodRow(raw: unknown): FoodLogRow {
   };
 }
 
+/// A row whose name the database may have held back, as every food reply gets it.
+export function shownFoodRow(raw: unknown): ShownFoodRow {
+  return { ...foodRow(raw), item_name: (raw as { item_name: string | null }).item_name };
+}
+
 /// A row as log_food takes it, every field named, so sending it back restores
-/// each value, the empty ones included.
-export function writeEntryOf(r: FoodLogRow): FoodWriteEntry {
+/// each value, the empty ones included. A name held back is left out: the
+/// database keeps it or puts it back (decisions § 3368).
+export function writeEntryOf(r: ShownFoodRow): FoodWriteEntry {
   return {
-    item_name: r.item_name,
+    ...(r.item_name === null ? {} : { item_name: r.item_name }),
     meal_slot: mealOf(r),
     calories: r.calories,
     protein_g: r.protein_g,
@@ -214,7 +226,7 @@ export function loggedDay(startedAtIso: string, timeZone: string): { date: strin
 const dayText = (day: FoodDay | null): string =>
   day ? daySummaryText(day) : "The day's totals could not be read; call list_food_log to see them.";
 
-const named = (e: FoodLogEntry): string => `${e.item_name} (${e.meal_slot}${e.is_estimate ? ', estimate' : ''})`;
+const named = (e: FoodLogEntry): string => `${e.item_name ?? 'a food whose name is not shown'} (${e.meal_slot}${e.is_estimate ? ', estimate' : ''})`;
 
 /// What went in, and where the day stands when known.
 export function logFoodText(r: LogFoodResult): string {
@@ -223,11 +235,11 @@ export function logFoodText(r: LogFoodResult): string {
   const head = r.repeated
     ? `These ${n} food entr${n === 1 ? 'y was' : 'ies were'} already in the food log; nothing new was added: ${names}.`
     : `Logged ${n} food entr${n === 1 ? 'y' : 'ies'}: ${names}.`;
-  return `${head} ${dayText(r.day)}`;
+  return `${head} ${dayText(r.day)}${r.names_note ? ` ${r.names_note}` : ''}`;
 }
 
 export const updateFoodText = (r: UpdateFoodResult): string =>
-  `Changed ${named(r.entry)}. To undo, call update_food_entry with "undo". ${dayText(r.day)}`;
+  `Changed ${named(r.entry)}. To undo, call update_food_entry with "undo". ${dayText(r.day)}${r.names_note ? ` ${r.names_note}` : ''}`;
 
 const deleteUndoText = (r: DeleteFoodResult): string =>
   r.restorable_until === null
@@ -235,7 +247,7 @@ const deleteUndoText = (r: DeleteFoodResult): string =>
     : `${restoreText(r)} Or, to undo it here, call log_food with "undo" exactly as it is.`;
 
 export const deleteFoodText = (r: DeleteFoodResult): string =>
-  `${r.repeated ? 'Already deleted' : 'Deleted'} ${named(r.deleted)}. ${deleteUndoText(r)} ${dayText(r.day)}`;
+  `${r.repeated ? 'Already deleted' : 'Deleted'} ${named(r.deleted)}. ${deleteUndoText(r)} ${dayText(r.day)}${r.names_note ? ` ${r.names_note}` : ''}`;
 
 const SLOT = { type: ['string', 'null'], enum: [...MEAL_SLOTS, null] } as const;
 const amount = (maximum: number, description: string) =>
@@ -278,8 +290,15 @@ export const FOOD_WRITE_SCHEMA = {
       maxItems: FOOD_WRITE_MAX_ENTRIES,
       items: {
         type: 'object',
-        properties: { ...FOOD_PROPERTIES, meal_slot: { ...SLOT, description: "This entry's meal, if it differs from the call's meal_slot." } },
-        required: ['item_name', 'is_estimate'],
+        properties: {
+          ...FOOD_PROPERTIES,
+          item_name: {
+            ...FOOD_PROPERTIES.item_name,
+            description: `${FOOD_PROPERTIES.item_name.description} Always send it, except in an "undo" from delete_food_entry that has none.`,
+          },
+          meal_slot: { ...SLOT, description: "This entry's meal, if it differs from the call's meal_slot." },
+        },
+        required: ['is_estimate'],
         additionalProperties: false,
       },
       description: 'The foods of one meal, one entry each. Leave an amount out when nobody knows it; never send 0 for unknown.',

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
+import { readCount, readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
@@ -284,6 +285,189 @@ test.describe('/gym/session — draft and resume', () => {
 			});
 		} finally {
 			await cleanup(r);
+		}
+	});
+
+	test('a session finished on another device keeps the sets of both, and says so', async ({ page }) => {
+		// Two autosaves, each on the 10 s tick.
+		test.setTimeout(90_000);
+		const r = await seedRoutine(Date.now());
+		const admin = getAdminClient();
+		try {
+			await startSession(page, r.id);
+			await page.getByTestId('gym-step-complete').click();
+			const draft = await waitForDraft(r.title);
+			const { error } = await admin
+				.from('gym_workouts')
+				.update({
+					metadata: { routine_id: r.id, gym_adherence: 'partial' },
+					last_modified_at: new Date().toISOString(),
+				})
+				.eq('id', draft.id);
+			if (error) throw error;
+			await admin
+				.from('gym_sets')
+				.insert({ workout_id: draft.id, set_index: 1, exercise_name: 'Phone curl', reps: 9 });
+
+			await expect(page.getByTestId('gym-finished-elsewhere')).toBeVisible({ timeout: 25_000 });
+			await page.getByTestId('gym-step-complete').click();
+			await page.getByTestId('gym-session-discard').click();
+			await expect(page.getByTestId('gym-leave-discard')).toHaveCount(0);
+			await page.getByTestId('gym-leave-keep-draft').click();
+			await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`), { timeout: 15_000 });
+
+			const sets = await readRows(
+				'the sets of the workout',
+				admin.from('gym_sets').select('exercise_name').eq('workout_id', draft.id).order('set_index')
+			);
+			expect(sets.map((s) => s.exercise_name).sort()).toEqual([r.press, r.press, 'Phone curl'].sort());
+			const [kept] = await draftRows(r.title);
+			expect(kept.metadata).toEqual({ routine_id: r.id, gym_adherence: 'partial' });
+		} finally {
+			await cleanup(r);
+		}
+	});
+
+	test('a workout edited here and on another device keeps the sets of both', async ({ page }) => {
+		const r = await seedRoutine(Date.now());
+		const admin = getAdminClient();
+		try {
+			const { data: workout, error } = await admin
+				.from('gym_workouts')
+				.insert({ user_id: USER_A.id, title: r.title, started_at: new Date().toISOString() })
+				.select('id')
+				.single();
+			if (error) throw error;
+			await admin
+				.from('gym_sets')
+				.insert({ workout_id: workout.id, set_index: 0, exercise_name: r.press, reps: 5 });
+			await page.goto(`/gym/${workout.id}`);
+			await page.getByRole('button', { name: 'Edit', exact: true }).click();
+			const reps = page.getByRole('dialog').getByLabel('Reps').first();
+			await expect(reps).toHaveValue('5');
+
+			await admin
+				.from('gym_sets')
+				.insert({ workout_id: workout.id, set_index: 1, exercise_name: r.row, reps: 8 });
+			await admin
+				.from('gym_workouts')
+				.update({ last_modified_at: new Date().toISOString() })
+				.eq('id', workout.id);
+
+			await reps.fill('6');
+			await page.getByRole('dialog').getByRole('button', { name: 'Save workout' }).click();
+			await expect(page.getByRole('dialog')).toHaveCount(0);
+			const sets = await readRows(
+				'the sets of the workout',
+				admin.from('gym_sets').select('exercise_name, reps').eq('workout_id', workout.id).order('set_index')
+			);
+			expect(sets).toEqual([
+				{ exercise_name: r.press, reps: 6 },
+				{ exercise_name: r.row, reps: 8 },
+			]);
+		} finally {
+			await cleanup(r);
+		}
+	});
+
+	test('a first save that reaches the server after the tab closed adds no second workout', async ({
+		page,
+		request,
+		mockRoute,
+	}) => {
+		// The first autosave comes on the 10 s tick and holds its turn for 15 s.
+		test.setTimeout(90_000);
+		const r = await seedRoutine(Date.now());
+		let stalled: { url: string; headers: Record<string, string>; body: string } | null = null;
+		try {
+			await mockRoute(page, '**/rest/v1/gym_workouts*', async (route) => {
+				const sent = route.request();
+				if (sent.method() !== 'POST' || stalled) return route.continue();
+				// Never answered: this is the request still out when the tab goes.
+				stalled = { url: sent.url(), headers: await sent.allHeaders(), body: sent.postData() ?? '' };
+			});
+			await startSession(page, r.id);
+			await page.getByTestId('gym-step-complete').click();
+			await expect.poll(() => stalled !== null, { timeout: 20_000 }).toBe(true);
+
+			await page.getByTestId('gym-step-complete').click();
+			await page.getByTestId('gym-step-complete').click();
+			await page.getByTestId('gym-session-finish-save').click();
+			await page.waitForURL(/\/gym\/[0-9a-f-]+$/, { timeout: 30_000 });
+			await page.close();
+
+			const { url, headers, body } = stalled!;
+			const late = await request.post(url, {
+				headers: {
+					apikey: headers['apikey'],
+					authorization: headers['authorization'],
+					prefer: headers['prefer'],
+					'content-type': 'application/json',
+				},
+				data: body,
+			});
+			expect(late.status()).toBe(409);
+
+			const rows = await draftRows(r.title);
+			expect(rows).toHaveLength(1);
+			const kept = rows[0].metadata as Record<string, unknown>;
+			expect(kept.gym_session_draft).toBeUndefined();
+			expect(kept.gym_adherence).toBe('completed');
+		} finally {
+			await cleanup(r);
+		}
+	});
+
+	test('a first save that lands after a discard leaves the copy in Recently deleted and no workout', async ({
+		page,
+		mockRoute,
+	}) => {
+		// The first autosave holds its turn for 15 s, and the next one stores the session.
+		test.setTimeout(120_000);
+		const r = await seedRoutine(Date.now());
+		const admin = getAdminClient();
+		let held = false;
+		let letGo = () => {};
+		const released = new Promise<void>((resolve) => (letGo = resolve));
+		let sessionId = '';
+		try {
+			await mockRoute(page, '**/rest/v1/gym_workouts*', async (route) => {
+				if (route.request().method() !== 'POST' || held) return route.continue();
+				held = true;
+				sessionId = (route.request().postDataJSON() as { id: string }).id;
+				await released;
+				await route.continue();
+			});
+			await startSession(page, r.id);
+			await page.getByTestId('gym-step-complete').click();
+			await expect.poll(() => held, { timeout: 20_000 }).toBe(true);
+			await waitForDraft(r.title);
+
+			await page.getByTestId('gym-session-discard').click();
+			await page.getByTestId('gym-leave-discard').click();
+			await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`), { timeout: 30_000 });
+			const trashed = () =>
+				readCount(
+					'the trash',
+					admin.from('deleted_items').select('item_id', { count: 'exact', head: true }).eq('item_id', sessionId),
+				);
+			expect(await trashed()).toBe(1);
+			expect(await draftRows(r.title)).toHaveLength(0);
+
+			// The id is in Recently deleted, so the database stores no second row
+			// under it (406: the insert returned nothing) and the copy the runner
+			// can restore stays the only one.
+			const late = page.waitForResponse(
+				(res) => res.request().method() === 'POST' && res.url().includes('/rest/v1/gym_workouts'),
+			);
+			letGo();
+			expect((await late).status()).toBe(406);
+			expect(await draftRows(r.title)).toHaveLength(0);
+			expect(await trashed()).toBe(1);
+		} finally {
+			letGo();
+			await cleanup(r);
+			if (sessionId) await admin.from('deleted_items').delete().eq('item_id', sessionId);
 		}
 	});
 });

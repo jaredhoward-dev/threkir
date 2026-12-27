@@ -52,6 +52,12 @@
         "lng": -78.750404
       },
       "surface": "trail",
+      "seasonal_closures": [
+        {
+          "closed_from": "12-25",
+          "reopens_on": "12-26"
+        }
+      ],
       "geometry_source": "osm",
       "source_ref": "way/149307425,way/1387416550,way/1387416554,way/1387416555",
       "trail_names": [
@@ -157,6 +163,12 @@
         "lng": -78.760378
       },
       "surface": "trail",
+      "seasonal_closures": [
+        {
+          "closed_from": "12-25",
+          "reopens_on": "12-26"
+        }
+      ],
       "geometry_source": "osm",
       "source_ref": "way/149768855,way/732147080,way/185992613,way/185992604,way/148530617,way/54115896,way/207741611,way/207741612,way/733095001",
       "trail_names": [
@@ -407,6 +419,12 @@
         "lng": -78.759128
       },
       "surface": "trail",
+      "seasonal_closures": [
+        {
+          "closed_from": "12-25",
+          "reopens_on": "12-26"
+        }
+      ],
       "geometry_source": "osm",
       "source_ref": "way/732147080,way/185992613,way/185992604,way/148530617,way/54115896,way/207741611,way/207741612,way/733095001",
       "trail_names": [

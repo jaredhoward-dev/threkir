@@ -137,6 +137,7 @@ import '../live_course_timing.dart';
 import '../event_course_run_offer.dart'
     show
         eventCourseOfferedOnIdleRun,
+        GoingCourseRuns,
         eventCourseRunAfter,
         eventCourseRunIdleLead;
 import '../nearby_courses.dart'
@@ -1667,6 +1668,24 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return (lat, lng) => readNearbyCourses(api, lat, lng);
   }
 
+  /// What the idle page's last good read said about the group runs on park
+  /// courses the runner is going to; null when none has succeeded.
+  GoingCourseRuns? _goingCourseRuns;
+
+  /// Whether the server will count this silent time through a group run;
+  /// null when the phone cannot tell.
+  bool? _isGroupRunTime(LiveCourseCandidate candidate, DateTime? startedAt) {
+    final going = _goingCourseRuns;
+    final courseId = candidate.courseId;
+    if (going == null ||
+        courseId == null ||
+        startedAt == null ||
+        going.userId != widget.apiClient?.userId) {
+      return null;
+    }
+    return going.counts(courseId: courseId, startedAt: startedAt);
+  }
+
   /// The read behind the idle page's group run course (#1627): the soonest
   /// group run on an open course the runner is going to and could be
   /// starting now. None without a backend, or with a race loaded.
@@ -1674,12 +1693,23 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final api = widget.apiClient;
     if (api == null || _raceCourse != null) return null;
     return () async {
+      final userId = api.userId;
+      final readAt = DateTime.now();
       final going = await widget.social
           .fetchGoingOccurrences(
             window: eventCourseRunIdleLead,
             startedWithin: eventCourseRunAfter,
           )
           .timeout(kBackendLoadTimeout);
+      _goingCourseRuns = GoingCourseRuns(
+        userId: userId,
+        readAt: readAt,
+        runs: [
+          for (final event in going)
+            if (event.parkCourse case final course?)
+              (courseId: course.id, start: event.nextInstanceStart),
+        ],
+      );
       final now = DateTime.now();
       for (final event in going) {
         final course = event.parkCourse;
@@ -2669,6 +2699,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       builder: (ctx) {
         final l10n = AppLocalizations.of(ctx);
         return AlertDialog(
+          scrollable: true,
           title: Text(l10n.runNoGpsStartTitle),
           content: Text(block == _GpsStartBlock.servicesOff
               ? l10n.runNoGpsStartServicesOffBody
@@ -5309,10 +5340,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// Explain what the runner just lost: under a foreground-only location
   /// grant ("While using the app") Android stopped feeding fixes while the
   /// app was off screen, so the clock kept running and the ground they
-  /// covered while away was not counted. The run itself never stopped and
-  /// nothing already recorded was lost, which is what the copy says — and
-  /// it is only ever shown once the gap is evidenced by a stale fix
-  /// (see [shouldDiscloseBackgroundLocationLimit]), never at run start.
+  /// covered while away was not counted. The copy says that and which option
+  /// to pick, and no more: the banner is up for six seconds. It is only ever
+  /// shown once the gap is evidenced by a stale fix (see
+  /// [shouldDiscloseBackgroundLocationLimit]), never at run start.
   void _notifyBackgroundLocationLimited() {
     if (!mounted) return;
     _showTopBanner(
@@ -5447,6 +5478,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                     timeSeconds: t.timeSeconds,
                     segmentId: t.candidate.segmentId,
                     routeId: t.candidate.routeId,
+                    groupRun: _isGroupRunTime(t.candidate, t.startedAt),
                   ),
             ];
     } catch (e) {
@@ -5867,6 +5899,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             context: context,
             builder: (ctx) => AlertDialog(
               key: const ValueKey('live-share-keep-public-dialog'),
+              scrollable: true,
               title: Text(_l10n.runLiveShareEndedTitle),
               content: Text(_l10n.runLiveShareEndedBody),
               actions: [

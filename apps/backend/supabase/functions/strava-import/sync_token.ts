@@ -2,8 +2,11 @@
 //
 // A refresh Strava refused for good (the grant is dead) and one that failed
 // for now (a throttle, an outage, no answer) both come back as no token. Only
-// the first is a reason to tell the runner to connect again.
+// the first is a reason to tell the runner to connect again. A deployment with
+// no Strava credentials never asks: Strava would refuse, and that refusal says
+// nothing about the grant.
 
+import type { StravaClient } from '../_shared/strava_client.ts';
 import type { StravaRefreshFailureReason } from '../_shared/strava.ts';
 
 export const SYNC_REFRESH_WINDOW_MS = 300_000;
@@ -11,7 +14,8 @@ export const SYNC_REFRESH_WINDOW_MS = 300_000;
 export type SyncToken =
 	| { kind: 'ok'; accessToken: string }
 	| { kind: 'reconnect' }
-	| { kind: 'unavailable' };
+	| { kind: 'unavailable' }
+	| { kind: 'not_configured' };
 
 export interface StoredSyncTokens {
 	access_token: string | null;
@@ -27,6 +31,7 @@ export type SyncRefresh = (
 export async function accessTokenForSync(
 	stored: StoredSyncTokens,
 	refresh: SyncRefresh,
+	client: StravaClient | null,
 	now: number = Date.now(),
 ): Promise<SyncToken> {
 	const accessToken = stored.access_token ?? '';
@@ -36,17 +41,19 @@ export async function accessTokenForSync(
 
 	const grant = { refused: false };
 	let refreshed: string | null = null;
-	try {
-		refreshed = await refresh(stored.refresh_token ?? '', () => {
-			grant.refused = true;
-			return Promise.resolve();
-		});
-	} catch (_) {
-		refreshed = null;
+	if (client) {
+		try {
+			refreshed = await refresh(stored.refresh_token ?? '', () => {
+				grant.refused = true;
+				return Promise.resolve();
+			});
+		} catch (_) {
+			refreshed = null;
+		}
 	}
 	if (refreshed) return { kind: 'ok', accessToken: refreshed };
 	if (grant.refused) return { kind: 'reconnect' };
 	// The stored token is still good for the minutes it has left.
 	if (accessToken && now < expiryMs) return { kind: 'ok', accessToken };
-	return { kind: 'unavailable' };
+	return { kind: client ? 'unavailable' : 'not_configured' };
 }

@@ -24,6 +24,7 @@ import '../nutrition_targets.dart';
 import '../preferences.dart';
 import '../settings_sync.dart';
 import '../widgets/error_state.dart';
+import '../widgets/option_dialog.dart';
 import '../widgets/top_banner.dart';
 import 'settings_body_metrics_screen.dart';
 import '../screen_names.dart';
@@ -216,9 +217,9 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
   }) {
     return showDialog<String>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(title),
-        children: [
+      builder: (ctx) => OptionDialog(
+        title: title,
+        options: [
           for (var i = 0; i < options.length; i++)
             RadioListTile<String>(
               title: Text(labels[i]),
@@ -368,11 +369,15 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
         // label when the two do not share a line (2x text, 320 dp).
         SectionHeader(
           label: l10n.nutritionTargetsTotal,
-          trailing: Text(
-            '${t.calories} kcal',
-            style: theme.textTheme.titleLarge
-                ?.copyWith(color: theme.colorScheme.primary),
-          ),
+          // Without the day's workouts the total is unknown, and a figure
+          // here is the one a runner eats to.
+          trailing: _workoutsMissing
+              ? null
+              : Text(
+                  '${t.calories} kcal',
+                  style: theme.textTheme.titleLarge
+                      ?.copyWith(color: theme.colorScheme.primary),
+                ),
         ),
         const SizedBox(height: 4),
         _row(theme,

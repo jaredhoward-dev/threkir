@@ -201,6 +201,7 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole days 
       steps_completed: 2,
       steps_skipped: 1,
       skipped_steps: [{ movement_name: 'Pigeon', side: 'right', round: 1 }],
+      can_undo: false,
     }],
   });
 });

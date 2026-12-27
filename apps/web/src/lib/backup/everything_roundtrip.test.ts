@@ -12,7 +12,7 @@ import type { JsonObject } from '../types';
 import { DbError } from '../core/supabase_error';
 import { openZip } from '../core/zip_archive';
 import { parseBackupArchive } from './backup_reader';
-import { restoreOrchestrate, type RestoreBackend } from './restore_orchestrator';
+import { restoreOrchestrate, RUN_FILL_COLUMNS, type RestoreBackend } from './restore_orchestrator';
 import { buildRunsCsv, RUNS_CSV_COLUMNS } from './runs_csv';
 
 const ARCHIVE = new Uint8Array(
@@ -56,7 +56,6 @@ class Database {
 			uploadTrack: async (path, bytes) => void this.files.set(path, bytes),
 			uploadHeartRate: async (path, bytes) => void this.files.set(path, bytes),
 			fetchValidEventIds: async () => new Set(),
-			async removeRunFiles() {},
 			fetchOwned: async () => ({
 				runIds: ids(this.runs),
 				runIdByExternalId: new Map(
@@ -65,6 +64,11 @@ class Database {
 						.map((r) => [r.external_id as string, r.id as string])
 				),
 				trashedRunIds: new Set<string>(),
+				filledByRunId: new Map(
+					this.owned(this.runs, uid).map(
+						(r) => [r.id as string, new Set(RUN_FILL_COLUMNS.filter((key) => r[key]))] as const
+					)
+				),
 				restoredAtByRunId: new Map(
 					this.owned(this.runs, uid).flatMap((r) => {
 						const at = (r.metadata as JsonObject | undefined)?.restored_at;
@@ -92,6 +96,11 @@ class Database {
 				);
 				if (clash) throw new DbError('duplicate key value', '23505');
 				this.put(this.runs, row, uid);
+				return true;
+			},
+			fillRun: async (id, fill) => {
+				if (this.runs.get(id)?.user_id !== uid) return false;
+				this.put(this.runs, { ...fill, id }, uid);
 				return true;
 			},
 			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),

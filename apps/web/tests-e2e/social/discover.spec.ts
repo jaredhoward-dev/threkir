@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
+import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -62,6 +63,7 @@ test.describe('/social — activity discovery', () => {
 		// says when on the event's clock, in the suite's en-GB.
 		await expect(row.locator('strong')).toHaveText('E2E Discover Class');
 		await expect(row.getByTestId('discover-when')).toHaveText('Weekly · Sun · 19:00');
+		await expect(row.getByTestId('discover-course')).toHaveCount(0);
 
 		// Category 'class' keeps it; 'run' filters it out.
 		await page.getByTestId('discover-cat-class').click();
@@ -86,6 +88,88 @@ test.describe('/social — activity discovery', () => {
 		await expect(row).toBeVisible({ timeout: 10_000 });
 		await page.getByTestId('discover-time').selectOption('morning');
 		await expect(row).toBeHidden({ timeout: 10_000 });
+	});
+});
+
+/** An event that names a park course says so on its card (issue #1627, decisions § 3053). */
+test.describe('/social — an event on a park course', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+	const discipline = `E2E Course Run ${tag}`;
+	const courseName = `E2E Discover Loop ${tag}`;
+	let eventId: string | null = null;
+	let parkId: string | null = null;
+	let segmentId: string | null = null;
+
+	test.beforeAll(async () => {
+		const admin = getAdminClient();
+		const seg = await admin
+			.from('global_segments')
+			.insert({
+				name: courseName,
+				waypoints: [
+					{ lat: 37.27, lng: -78.65 },
+					{ lat: 37.279, lng: -78.65 },
+				],
+				distance_m: 1000,
+				surface: 'trail',
+				country_code: 'US',
+			})
+			.select('id')
+			.single();
+		if (seg.error) throw seg.error;
+		segmentId = seg.data.id;
+		const park = await admin
+			.from('parks')
+			.insert({
+				slug: `e2e-discover-park-${tag}`,
+				name: `E2E Discover Park ${tag}`,
+				agency: 'state',
+				region_code: 'US-VA',
+				country_code: 'US',
+				timezone: 'America/New_York',
+			})
+			.select('id')
+			.single();
+		if (park.error) throw park.error;
+		parkId = park.data.id;
+		const course = await admin
+			.from('park_courses')
+			.insert({
+				park_id: park.data.id,
+				global_segment_id: seg.data.id,
+				slug: 'discover-loop',
+				course_shape: 'loop',
+				geometry_source: 'osm',
+			})
+			.select('id')
+			.single();
+		if (course.error) throw course.error;
+		eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: 'E2E Discover Course Run',
+			discipline,
+		});
+		const named = await admin.from('events').update({ park_course_id: course.data.id }).eq('id', eventId);
+		if (named.error) throw named.error;
+	});
+
+	test.afterAll(async () => {
+		const admin = getAdminClient();
+		if (eventId) await deleteEvent(eventId);
+		if (parkId) await admin.from('parks').delete().eq('id', parkId);
+		if (segmentId) await admin.from('global_segments').delete().eq('id', segmentId);
+	});
+
+	test('the card says which course the event runs', async ({ page }) => {
+		await page.goto('/social?tab=events');
+		await page.getByTestId('discover-search').fill(discipline);
+		const row = page.getByTestId('discover-results').getByRole('link', { name: /E2E Discover Course Run/ });
+		await expect(row).toHaveCount(1, { timeout: 10_000 });
+		await expect(row).toHaveAttribute('href', new RegExp(`/events/${eventId}`));
+		await expect(row.getByTestId('discover-course')).toHaveText(`Runs ${courseName}`);
 	});
 });
 

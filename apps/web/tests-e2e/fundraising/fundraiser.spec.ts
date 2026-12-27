@@ -100,9 +100,11 @@ async function cleanupAll(): Promise<void> {
 	const admin = getAdminClient();
 	for (const id of createdFundraisers.splice(0)) {
 		try {
+			// A fundraiser holding a paid donation is not deleted (decisions § 3407).
+			await admin.from('donations').delete().eq('fundraiser_id', id);
 			await admin.from('fundraisers').delete().eq('id', id);
 		} catch (_) {
-			/* best-effort; donations cascade */
+			/* best-effort */
 		}
 	}
 	for (const id of createdRuns.splice(0)) {

@@ -14,6 +14,7 @@
 	import { formatDateShort } from '#lib/format/time.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 
 	let date = $derived(page.params.date as string);
@@ -116,7 +117,7 @@
 					<strong>{m('nutrition.loadFailed')}</strong>
 					<span class="load-error-detail">{loadError}</span>
 				</div>
-				<button class="btn btn-outline" type="button" onclick={() => void load()}>{m('nutrition.retry')}</button>
+				<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['[data-testid="meal-load-error"] button', '#main-content h1'])}>{m('nutrition.retry')}</button>
 			</div>
 		{:else}
 			<section class="card-elevated macro-card" data-testid="meal-macros">

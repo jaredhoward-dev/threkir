@@ -14,8 +14,9 @@ import 'route_parser.dart' show HeartRateSample, importedElevationGain;
 ///
 /// This parser reads just enough of the FIT spec to extract lat/lng/altitude/
 /// timestamp/heart rate from "record" messages (global message number 20), and
-/// the first "session" message's total distance. It ignores every other
-/// message type (lap, device info, etc.).
+/// the first "session" message's total distance. Of every other message type
+/// (lap, device info, etc.) it reads only the timestamp, which is the
+/// reference a later compressed-timestamp record header counts from.
 class FitParser {
   /// FIT epoch: December 31, 1989, 00:00:00 UTC.
   static final _fitEpoch = DateTime.utc(1989, 12, 31);
@@ -113,6 +114,7 @@ class FitParser {
     final heartRateSeries = <HeartRateSample>[];
     var anyDistance = false;
     _Session? session;
+    int? lastTimestamp;
     void addRecord(_Record rec) {
       final waypoint = rec.waypoint;
       if (waypoint == null) {
@@ -143,8 +145,17 @@ class FitParser {
         if (def == null) {
           break; // can't decode without a definition
         }
+        // The offset is the low 5 bits of the time, so it replaces those of
+        // the last timestamp, 32 s later when it has wrapped below them.
+        // Without a full timestamp first there is nothing to count from.
+        final reference = lastTimestamp;
+        if (reference != null) {
+          lastTimestamp =
+              reference + (((recordHeader & 0x1F) - reference) & 0x1F);
+        }
         if (def.globalMesgNum == _recordMesgNum) {
-          addRecord(_parseRecordMessage(bytes, offset, def));
+          addRecord(_parseRecordMessage(bytes, offset, def,
+              headerTimestamp: lastTimestamp));
         }
         offset += def.totalFieldSize;
         continue;
@@ -203,6 +214,7 @@ class FitParser {
           break;
         }
 
+        lastTimestamp = _readTimestamp(bytes, offset, def) ?? lastTimestamp;
         if (def.globalMesgNum == _recordMesgNum) {
           addRecord(_parseRecordMessage(bytes, offset, def));
         } else if (def.globalMesgNum == _sessionMesgNum) {
@@ -242,14 +254,35 @@ class FitParser {
     return _Session(distanceMetres, subSport);
   }
 
-  static _Record _parseRecordMessage(
+  /// The message's timestamp (field 253, the same number in every message
+  /// type) in FIT seconds, or null when it has none.
+  static int? _readTimestamp(
       Uint8List bytes, int startOffset, _FieldDefinition def) {
+    var offset = startOffset;
+    for (final field in def.fields) {
+      if (offset + field.size > bytes.length) break;
+      if (field.fieldNum == _fieldTimestamp && field.size >= 4) {
+        final v = def.bigEndian
+            ? _readUint32BE(bytes, offset)
+            : _readUint32LE(bytes, offset);
+        return v == 0xFFFFFFFF ? null : v;
+      }
+      offset += field.size;
+    }
+    return null;
+  }
+
+  /// [headerTimestamp] is the time a compressed-timestamp header gave the
+  /// message, in FIT seconds; it is the message's time when set.
+  static _Record _parseRecordMessage(
+      Uint8List bytes, int startOffset, _FieldDefinition def,
+      {int? headerTimestamp}) {
     int? rawDistance;
     int? rawLat;
     int? rawLng;
     int? rawAltitude;
     int? rawEnhancedAlt;
-    int? rawTimestamp;
+    int? rawTimestamp = headerTimestamp;
     int? bpm;
 
     var offset = startOffset;
@@ -301,7 +334,7 @@ class FitParser {
             final v = def.bigEndian
                 ? _readUint32BE(bytes, offset)
                 : _readUint32LE(bytes, offset);
-            if (v != 0xFFFFFFFF) rawTimestamp = v;
+            if (v != 0xFFFFFFFF) rawTimestamp = headerTimestamp ?? v;
           }
       }
       offset += field.size;

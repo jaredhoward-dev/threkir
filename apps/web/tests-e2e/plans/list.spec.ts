@@ -171,6 +171,7 @@ test.describe('/plans', () => {
 		const showAll = page.getByRole('button', { name: /Show all plans/i });
 		await expect(showAll).toBeVisible();
 		await showAll.click();
+		await expect(page.getByTestId('plans-summary')).toBeFocused();
 		await expect(
 			filterRow.getByRole('button', { name: /^All\b/ })
 		).toHaveAttribute('aria-pressed', 'true');

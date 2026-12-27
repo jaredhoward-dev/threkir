@@ -292,6 +292,38 @@ void main() {
       expect(button('workoutDetailRelink').onPressed, isNotNull);
     });
 
+    worstCaseTestWidgets('the re-link picker', (tester, locale) async {
+      final training = _FakeTraining(_completedWorkout(), [
+        for (var day = 1; day <= 9; day++)
+          _cand('run-$day', '2026-04-0${day}T07:00:00Z'),
+      ]);
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: WorkoutDetailScreen(
+          training: training,
+          planId: 'fake-plan-id',
+          workoutId: 'fake-workout-id',
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final relink = find.byKey(const Key('workoutDetailRelink'));
+      await tester.scrollUntilVisible(relink, 200,
+          scrollable: primaryScrollable());
+      await tester.pumpAndSettle();
+      await tester.tap(relink);
+      await tester.pumpAndSettle();
+      await expectDialogReadable(tester, l10nFor(locale).workoutRelinkHint);
+
+      final last = find.byType(ListTile).last;
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(training.lastMarkRunId, 'run-9');
+      await tester.pump(const Duration(seconds: 6));
+    });
+
     // A failed candidate read was a dead end: the text said "try again" and
     // the dialog offered only Cancel.
     testWidgets('a failed candidate load offers a Retry that loads them',

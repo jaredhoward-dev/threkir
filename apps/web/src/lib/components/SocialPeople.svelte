@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -43,6 +44,7 @@
 
 	let searchTimer: ReturnType<typeof setTimeout> | null = null;
 	let searchGen = 0;
+	let searchError = $state<string | null>(null);
 
 	let hasQuery = $derived(query.trim().length > 0);
 	let visible = $derived(hasQuery ? results : suggestions);
@@ -85,12 +87,11 @@
 			const next = await searchPeople(term, 20);
 			if (gen !== searchGen) return;
 			results = next;
+			searchError = null;
 		} catch (e) {
-			// Without this catch, a network error during search left
-			// the user looking at an empty results list with no
-			// feedback. Surface the failure so they know to retry.
 			if (gen === searchGen) {
-				showToast(m('socialPeople.searchFailed', { error: errorCopy(e, m, 'socialPeople.searchFailed') }), 'error');
+				results = [];
+				searchError = errorCopy(e, m, 'socialPeople.searchFailed');
 			}
 		} finally {
 			if (gen === searchGen) searching = false;
@@ -100,6 +101,7 @@
 	function clearSearch() {
 		query = '';
 		results = [];
+		searchError = null;
 		searchGen++;
 	}
 
@@ -156,6 +158,21 @@
 		<SectionHeader label={m('socialPeople.searchResults')} flush />
 		{#if searching}
 			<p class="muted" role="status">{m('socialPeople.searching')}</p>
+		{:else if searchError !== null}
+			<EmptyState
+				icon="cloud_off"
+				tone="danger"
+				headingLevel={3}
+				title={m('socialPeople.searchFailed', { error: searchError })}
+				role="alert"
+				data-testid="people-search-error"
+			>
+				{#snippet actions()}
+					<button class="btn btn-primary" type="button" onclick={handsFocus(runSearch, ['[data-testid="people-search-error"] button', '[data-testid="people-search"]'])}>
+						{m('clubHome.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
 		{:else if results.length === 0}
 			<EmptyState
 				icon="search_off"
@@ -227,7 +244,7 @@
 							type="button"
 							class="follow-btn"
 							class:following={person.viewer_follows}
-							disabled={rowBusy.has(person.id)}
+							aria-disabled={rowBusy.has(person.id)}
 							onclick={(e) => toggleFollow(person, e)}
 							aria-label={person.viewer_follows
 								? m('socialPeople.unfollowName', { name: person.display_name ?? m('socialPeople.runnerFallbackLower') })
@@ -287,7 +304,7 @@
 									type="button"
 									class="follow-btn"
 									class:following={person.viewer_follows}
-									disabled={rowBusy.has(person.id)}
+									aria-disabled={rowBusy.has(person.id)}
 									onclick={(e) => toggleFollow(person, e)}
 									aria-label={person.viewer_follows
 										? m('socialPeople.unfollowName', { name: person.display_name ?? m('socialPeople.runnerFallbackLower') })
@@ -404,7 +421,8 @@
 		background: transparent;
 		color: var(--color-primary);
 	}
-	.follow-btn:disabled {
+	.follow-btn:disabled,
+	.follow-btn[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: progress;
 	}

@@ -391,8 +391,11 @@ test.describe('/settings/safety — you are a safety contact for', () => {
 			const sms = page.getByTestId('safety-contact-of-sms');
 			await expect(sms).not.toBeChecked();
 
-			await sms.check();
+			await sms.press('Space');
 			await expect.poll(smsOptInAt, { timeout: 10_000 }).not.toBeNull();
+			await expect(sms).toBeEnabled();
+			await expect(sms).toBeChecked();
+			await expect(sms).toBeFocused();
 
 			// The withdrawal half — the whole point of the surface. Before this
 			// existed the consent could only ever be granted.

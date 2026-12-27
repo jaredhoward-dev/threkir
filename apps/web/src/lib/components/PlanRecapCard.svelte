@@ -15,6 +15,7 @@
 		type RecapPlan,
 		type RecapWorkout
 	} from '#lib/training/plan_recap.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	/// The end-of-plan recap (issue #1186), for a plan the runner has filed as
 	/// completed. Generic on purpose: a walk-run graduation header renders
@@ -83,7 +84,12 @@
 
 	{#if loadError !== null}
 		<p class="plan-recap-error" role="alert">{m('planRecap.loadFailed')}</p>
-		<button type="button" class="btn btn-outline btn-sm" onclick={load}>{m('planRecap.retry')}</button>
+		<button
+			type="button"
+			class="btn btn-outline btn-sm"
+			onclick={handsFocus(load, ['[data-testid="plan-recap-retry"]', '#plan-recap-title'])}
+			data-testid="plan-recap-retry"
+		>{m('planRecap.retry')}</button>
 	{:else if recap === null}
 		<p class="plan-recap-muted" aria-busy="true">{m('planRecap.loading')}</p>
 	{:else}

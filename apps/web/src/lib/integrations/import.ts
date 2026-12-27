@@ -17,6 +17,8 @@ import { computeElevationGain } from '../routes/route_simplify';
 import { gpxPosition, isUsableLatLng } from './gpx_position';
 import { markersForLines, readWaypoint, type ImportedMarker } from '../routes/route_marker_import';
 import { AppError } from '../core/app_error';
+import { exportedRunId } from './exported_run_id';
+import { repairXml } from './xml_repair';
 
 export interface ImportedRoute {
 	name: string;
@@ -83,6 +85,8 @@ export interface ActivityFile {
 	indoor: TcxIndoorSummary | null;
 	/** True when the file held exactly one usable position: no line, yet not a recording without GPS. */
 	loneFix: boolean;
+	/** The id of the run this app wrote the file from; null for any other file. */
+	exportedRunId: string | null;
 }
 
 /**
@@ -168,17 +172,17 @@ export function tcxIndoorSummary(activity: XmlLike): TcxIndoorSummary {
 export async function parseActivityFile(file: File): Promise<ActivityFile> {
 	const ext = file.name.split('.').pop()?.toLowerCase();
 	if (ext !== 'gpx' && ext !== 'tcx') {
-		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [], indoor: null, loneFix: false };
+		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [], indoor: null, loneFix: false, exportedRunId: null };
 	}
-	const doc = parseXml(await file.text());
+	const doc = parseWholeXml(await file.text(), ext === 'gpx' ? 'GPX' : 'TCX');
 	const routes = ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc);
 	// One fix is not a line: a treadmill session that caught a stray position
 	// is still read from its laps and its heart rate.
 	if (routes.length > 0 && routes[0].waypoints.length >= 2) {
-		return { route: routes[0], hrSeries: [], indoor: null, loneFix: false };
+		return { route: routes[0], hrSeries: [], indoor: null, loneFix: false, exportedRunId: exportedRunId(doc) };
 	}
 	const root = ext === 'gpx' ? 'gpx' : 'TrainingCenterDatabase';
-	if (doc.documentElement?.localName !== root || doc.querySelector('parsererror')) {
+	if (doc.documentElement?.localName !== root) {
 		throw new Error(`Malformed ${ext.toUpperCase()} file`);
 	}
 	const points = Array.from(doc.querySelectorAll(ext === 'gpx' ? 'trkpt' : 'Trackpoint'));
@@ -195,6 +199,7 @@ export async function parseActivityFile(file: File): Promise<ActivityFile> {
 		hrSeries,
 		indoor: activity ? tcxIndoorSummary(activity) : null,
 		loneFix: routes.length > 0,
+		exportedRunId: exportedRunId(doc),
 	};
 }
 
@@ -207,8 +212,58 @@ export function xmlSource(text: string): string {
 	return text.trimStart();
 }
 
-function parseXml(text: string): Document {
-	return new DOMParser().parseFromString(xmlSource(text), 'text/xml');
+/** The elements a whole file holds as many of as were read, by format. */
+const WHOLE_FILE = {
+	GPX: { root: 'gpx', parts: ['trkpt', 'rtept', 'wpt'] },
+	TCX: { root: 'TrainingCenterDatabase', parts: ['Trackpoint', 'Lap'] },
+	KML: { root: 'kml', parts: ['Placemark', 'coordinates'] },
+};
+
+/**
+ * A document that is read to its end, or an error. Firefox hands back only a
+ * `<parsererror>` for one cut off part-way; Chromium puts one beside the
+ * elements it had read, which then passed for a short track (decisions § 3373).
+ *
+ * A text the parser refuses is read again through `repairXml`; one it accepts
+ * never is. An error left after that is not damage by itself, because Chromium
+ * reports some namespace errors and still reads the whole file: the file is
+ * refused when its closing tag is missing or fewer points and laps were read
+ * than it holds.
+ */
+function parseWholeXml(text: string, format: keyof typeof WHOLE_FILE): Document {
+	const parse = (xml: string) => new DOMParser().parseFromString(xml, 'text/xml');
+	const source = xmlSource(text);
+	const doc = parse(source);
+	if (!doc.querySelector('parsererror')) return doc;
+	const repaired = repairXml(source);
+	const again = repaired === source ? doc : parse(repaired);
+	if (again.querySelector('parsererror') && !readToItsEnd(again, repaired, format)) {
+		throw new AppError('importRoute.fileDamaged', { message: `Malformed ${format} file` });
+	}
+	return again;
+}
+
+function readToItsEnd(doc: Document, source: string, format: keyof typeof WHOLE_FILE): boolean {
+	const { root, parts } = WHOLE_FILE[format];
+	if (doc.documentElement?.localName !== root) return false;
+	const prefix = '(?:[\\w.-]+:)?';
+	// Comments and CDATA are matched whole, so a tag written inside one is not counted;
+	// one never closed runs to the end, which keeps the scan linear.
+	const tokens = new RegExp(
+		`<!--[\\s\\S]*?(?:-->|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|$)|</${prefix}${root}\\s*>|<${prefix}(?:${parts.join('|')})[\\s/>]`,
+		'g'
+	);
+	const blank = (from: number, to?: number) => /^[\s\0]*$/.test(source.slice(from, to));
+	let written = 0;
+	let closedAt = -1;
+	for (const { 0: token, index } of source.matchAll(tokens)) {
+		const end = index + token.length;
+		if (token.startsWith('</')) closedAt = end;
+		else if (!token.startsWith('<!')) written++;
+		else if (closedAt >= 0 && blank(closedAt, index)) closedAt = end;
+	}
+	if (closedAt < 0 || !blank(closedAt)) return false;
+	return doc.querySelectorAll(parts.join()).length === written;
 }
 
 // --- TCX ---
@@ -222,7 +277,7 @@ function parseXml(text: string): Document {
  * Each `<Activity>` (or `<Course>`) becomes its own route.
  */
 function parseTcx(xml: string): ImportedRoute[] {
-	const routes = tcxRoutes(parseXml(xml));
+	const routes = tcxRoutes(parseWholeXml(xml, 'TCX'));
 	if (routes.length === 0) {
 		throw new AppError('importRoute.noRouteInFile', { message: 'TCX file contains no track points' });
 	}
@@ -320,7 +375,7 @@ export function trackpointDistance(tp: {
 // --- GPX ---
 
 function parseGpx(xml: string): ImportedRoute[] {
-	const routes = gpxRoutes(parseXml(xml));
+	const routes = gpxRoutes(parseWholeXml(xml, 'GPX'));
 	if (routes.length === 0) {
 		throw new AppError('importRoute.noRouteInFile', { message: 'GPX file contains no track, route, or waypoints' });
 	}
@@ -372,7 +427,7 @@ function gpxBpm(pt: Element): number | undefined {
 	// Garmin's `gpxtpx:TrackPointExtension` puts `<hr>` under
 	// `<extensions>`; namespace prefixes vary by exporter so match
 	// any element with localName === 'hr' (or 'heartrate').
-	const ext = pt.getElementsByTagName('extensions')[0];
+	const ext = pt.getElementsByTagNameNS('*', 'extensions')[0];
 	if (!ext) return undefined;
 	const node =
 		ext.getElementsByTagNameNS('*', 'hr')[0] ?? ext.getElementsByTagNameNS('*', 'heartrate')[0];
@@ -415,7 +470,7 @@ export function parseEle(text: string | null | undefined): number | undefined {
 // --- KML ---
 
 function parseKml(xml: string): ImportedRoute[] {
-	const doc = parseXml(xml);
+	const doc = parseWholeXml(xml, 'KML');
 	const kmlDocument = doc.querySelector('Document');
 	const defaultName = kmlDocument ? childName(kmlDocument, DEFAULT_ROUTE_NAME) : DEFAULT_ROUTE_NAME;
 

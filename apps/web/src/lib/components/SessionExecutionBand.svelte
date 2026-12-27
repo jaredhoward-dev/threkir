@@ -69,7 +69,7 @@
 	};
 	const word = $derived(sessionPhaseWord(step, phase, paused));
 	const pill = $derived({ ...PILL[word], label: sessionPhaseLabel(m, word) });
-	const repeatLine = $derived(sessionRepeatLine(m, step));
+	const repeatLine = $derived(sessionRepeatLine(m, step, next));
 
 	/// The one number on screen: what is counting down, or how much of the
 	/// movement there is to do before it starts.

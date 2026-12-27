@@ -221,7 +221,7 @@ export const MUTATIONS = [
   {
     id: 'strava-non-create-early-return-dropped',
     file: 'strava-webhook/index.ts',
-    from: "if (event.object_type !== 'activity' || (event.aspect_type !== 'create' && !updated)) {",
+    from: "if (event.object_type !== 'activity' || (event.aspect_type !== 'create' && !updated && !deleted)) {",
     to: 'if (false) {',
     probe: {
       fn: 'strava-webhook',
@@ -233,7 +233,7 @@ export const MUTATIONS = [
     kills: ['strava-webhook: 200 "OK" on non-create event after valid secret'],
     spares: ['strava-webhook: 400 missing_object_id_or_owner_id on create-shaped event with no ids'],
     reason:
-      'every non-actionable event (an athlete update, a delete) is processed as an activity create ' +
+      'every non-actionable event (an athlete update) is processed as an activity create ' +
       'and burns a webhook_events row',
   },
   {
@@ -431,8 +431,8 @@ export const MUTATIONS = [
   {
     id: 'stripe-donation-paid-write-dropped',
     file: 'stripe-events-webhook/index.ts',
-    from: "    .from('donations')\n    .update({\n      status: 'paid',",
-    to: "    .from('donations')\n    .update({\n      status: 'pending',",
+    from: '? await handleDonationCompleted(service, session, event.type, refunds)',
+    to: '? Response.json({ ok: true, donation_paid: true })',
     beacon: { from: METHOD_GATE_405, to: METHOD_GATE_BEACON },
     probe: { fn: 'stripe-events-webhook' },
     expect: { status: 418 },

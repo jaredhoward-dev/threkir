@@ -44,6 +44,14 @@ void main() {
       expect(page.next, isNull);
     });
 
+    test('only a run the server marks is gone on Strava', () {
+      final page = parseDeletedItems([
+        {..._row('a', kind: 'run'), 'gone_on_strava': true},
+        _row('b'),
+      ], limit: 50);
+      expect([for (final i in page.items) i.goneOnStrava], [true, false]);
+    });
+
     test('a blank name is none', () {
       final page = parseDeletedItems([_row('a', name: ' ')], limit: 50);
       expect(page.items.single.name, isNull);

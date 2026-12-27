@@ -54,6 +54,9 @@ test('the site origin default is spelled in exactly one place', () => {
 				// the `@` immediately before the host, so an interpolated uid
 				// (`${startIso}@host`) is spared as surely as a literal mailbox.
 				if (line.includes(`@${host}`)) continue;
+				// An XML namespace is an identifier written into exported files: it has to
+				// stay the same whatever origin a build serves (decisions § 3417).
+				if (line.includes(`https://${host}/xmlschemas/`)) continue;
 				offenders.push(`${rel}: ${line.trim().slice(0, 80)}`);
 			}
 		}

@@ -58,7 +58,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Vos propres plans de séance : les créer, les modifier et les supprimer.',
 						'Votre journal alimentaire, si vous avez donné votre consentement aux données de santé : ajouter des repas, et modifier ou supprimer les repas qu\'elle a ajoutés au cours des 30 derniers jours.',
-						'Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou ignorer des séances prévues. Une modification peut être annulée tant que la séance n\'est pas faite ou modifiée à nouveau, et une modification d\'un plan de votre coach lui est d\'abord envoyée, sauf si vous en décidez autrement. Elle peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l\'app.',
+						'Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou ignorer des séances prévues. Une modification peut être annulée tant que la séance n\'est pas faite ou modifiée à nouveau, et une modification d\'un plan de votre coach lui est d\'abord envoyée, sauf si vous en décidez autrement. Elle peut retirer une course qu\'elle a enregistrée si vous ne l\'avez pas modifiée depuis. Elle peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l\'app.',
 						'Votre objectif de distance hebdomadaire et vos autres objectifs de course, seulement après votre accord : les définir, les modifier ou les supprimer. Chaque modification peut être annulée.',
 						'Vos routines de musculation : en créer de nouvelles et supprimer celles qu\'elle a créées.',
 						'Uniquement quand Threkir l\'active : enregistrer une séance de musculation ou une séance guidée dont vous lui parlez, et retirer une séance qu\'elle a enregistrée si vous ne l\'avez pas modifiée depuis.',
@@ -147,7 +147,7 @@ export const translation: GuideTranslation = {
 		's2.b0': '93ec7ebd022f6e0e',
 		's2.b1.i0': '516994425ad515d4',
 		's2.b1.i1': 'fad78ac9ccfa371b',
-		's2.b1.i2': 'f6086a82db2c864f',
+		's2.b1.i2': '0f351b994abbfcb6',
 		's2.b1.i3': '44fab601485f352c',
 		's2.b1.i4': '1655523eb54383bb',
 		's2.b1.i5': '7780e86679692e75',

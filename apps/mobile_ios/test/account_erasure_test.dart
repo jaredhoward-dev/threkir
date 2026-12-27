@@ -14,8 +14,10 @@ import '../lib/account_erasure_markers.dart';
 import '../lib/background_sync.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/screens/roadbook_screen.dart' show roadbookPlanPrefsKey;
 import '../lib/strava_import_service.dart';
 import '../lib/watch_ingest_queue.dart';
+import '../lib/watch_sent_routes.dart';
 
 // Deleting an account removes what sign-out keeps for it on this phone, and
 // nothing of anybody else's (decisions § 3177).
@@ -51,8 +53,25 @@ class _Api extends ApiClient {
   int goneAsked = 0;
   final List<String> sent = [];
 
+  /// Null is a server without the ticket, or no connection.
+  String? ticket;
+
+  /// What the ticket is answered; null is no answer.
+  bool? ticketGone;
+  final List<(String, String)> ticketAsked = [];
+
   @override
   String? get userId => user;
+
+  @override
+  Future<String> deletionTicket() async =>
+      ticket ?? (throw Exception('no ticket'));
+
+  @override
+  Future<bool> accountIsGoneByTicket(String userId, String ticket) async {
+    ticketAsked.add((userId, ticket));
+    return ticketGone ?? (throw Exception('no answer'));
+  }
 
   @override
   Future<Set<String>> fetchOwnedRunIds() async {
@@ -206,10 +225,19 @@ void main() {
         ..writeAsBytesSync([1]);
     }
 
+    final prefs = await SharedPreferences.getInstance();
+    for (final id in ['my-route', 'their-route']) {
+      await prefs.setString(roadbookPlanPrefsKey(id), '{"goal_s":14400}');
+    }
+
     final e = erasure();
     await e.prepare(_gone);
     expect(await e.eraseConfirmed(_gone), isTrue);
 
+    expect(
+      prefs.getKeys().where((k) => k.startsWith('roadbook_plan.')),
+      [roadbookPlanPrefsKey('their-route')],
+    );
     expect(api.user, isNull);
     expect(runsLeft(), {'theirs'});
     expect(routes.ownerTag('their-route'), _other);
@@ -355,6 +383,149 @@ void main() {
         expect(markers.unconfirmed, isEmpty);
       }
       expect(api.goneAsked, 0);
+    });
+  });
+
+  // The same, once the access token that could prove it has expired (§ 3421).
+  group('a deletion whose answer was lost and whose session has ended', () {
+    File note() => File(
+        '${root.path}/documents/account_erasure_unconfirmed/$_gone');
+
+    void asked(Duration ago) =>
+        note().setLastModifiedSync(DateTime.now().subtract(ago));
+
+    Future<void> askedThenSignedOut({Duration ago = Duration.zero}) async {
+      api.ticket = 'ticket-1';
+      await saveRunsAs(_gone, ['mine']);
+      await saveRunsAs(_other, ['theirs']);
+      await saveRunsAs(null, ['signed-out']);
+      await erasure().prepare(_gone);
+      asked(ago);
+      api.user = null;
+      await open();
+    }
+
+    test('erases the account\'s, and nobody else\'s, on a definite yes',
+        () async {
+      await askedThenSignedOut(ago: const Duration(days: 40));
+      api.ticketGone = true;
+      await erasure().resume();
+
+      expect(api.ticketAsked, [(_gone, 'ticket-1')]);
+      expect(runsLeft(), {'theirs', 'signed-out'});
+      expect(markers.unconfirmed, isEmpty);
+      expect(markers.any, isFalse);
+    });
+
+    test('a session that ended is not a deletion: no answer erases nothing',
+        () async {
+      await askedThenSignedOut(ago: const Duration(days: 40));
+      for (var start = 0; start < 3; start++) {
+        await erasure().resume();
+        await open();
+      }
+      expect(runsLeft(), {'mine', 'theirs', 'signed-out'});
+      expect(markers.unconfirmed, [_gone], reason: 'asked again next time');
+    });
+
+    test('an account that still exists ends the question', () async {
+      await askedThenSignedOut(ago: const Duration(hours: 1));
+      api.ticketGone = false;
+      await erasure().resume();
+      expect(markers.unconfirmed, isEmpty);
+      api.ticketGone = true;
+      await erasure().resume();
+      expect(runsLeft(), {'mine', 'theirs', 'signed-out'});
+    });
+
+    test('but not while the deletion may still be running', () async {
+      await askedThenSignedOut(ago: const Duration(minutes: 1));
+      api.ticketGone = false;
+      await erasure().resume();
+      expect(markers.unconfirmed, [_gone]);
+      expect(runsLeft(), contains('mine'));
+    });
+
+    test('unanswered for three months, it is asked once more and dropped',
+        () async {
+      await askedThenSignedOut(ago: const Duration(days: 91));
+      await erasure().resume();
+      expect(api.ticketAsked, hasLength(1));
+      expect(markers.unconfirmed, isEmpty);
+      expect(runsLeft(), contains('mine'));
+    });
+
+    test('leaves what was written since, by the next account or by nobody',
+        () async {
+      for (final now in [null, _other]) {
+        await askedThenSignedOut(ago: const Duration(days: 2));
+        api
+          ..user = now
+          ..ticketGone = true;
+        final before = File('${root.path}/documents/gym/before.json')
+          ..createSync(recursive: true)
+          ..setLastModifiedSync(
+              DateTime.now().subtract(const Duration(days: 3)));
+        final since = File('${root.path}/documents/gym/since.json')
+          ..createSync();
+        final emptied = <String>[];
+        Future<void> body(String _) async => emptied.add('x');
+
+        await erasure(settings: {'s': body}, deviceWide: {'d': body}).resume();
+
+        expect(runsLeft(), isNot(contains('mine')));
+        expect(emptied, isEmpty);
+        expect(before.existsSync(), isFalse);
+        expect(since.existsSync(), isTrue);
+        expect(api.user, now);
+      }
+    });
+
+    test('killed half way, the next start still leaves what is new', () async {
+      await askedThenSignedOut(ago: const Duration(days: 2));
+      markers.write(_gone, endedBy: markers.askedAt(_gone));
+      final since = File('${root.path}/documents/gym/since.json')
+        ..createSync(recursive: true);
+      var emptied = false;
+
+      await AccountErasureMarkers.sweepAtLaunch();
+      await open();
+      await erasure(settings: {'s': (_) async => emptied = true}).resume();
+
+      expect(runsLeft(), {'theirs', 'signed-out'});
+      expect(since.existsSync(), isTrue);
+      expect(emptied, isFalse);
+    });
+
+    test('still signed in here, the whole erasure runs', () async {
+      await askedThenSignedOut();
+      api
+        ..user = _gone
+        ..ticketGone = true;
+      final emptied = <String>[];
+      await erasure(
+        settings: {'s': (_) async => emptied.add('settings')},
+        deviceWide: {'d': (_) async => emptied.add('device')},
+      ).resume();
+      expect(emptied, ['settings', 'device']);
+      expect(api.user, isNull);
+      expect(runsLeft(), isNot(contains('mine')));
+    });
+
+    test('a retry that gets no ticket keeps the first one', () async {
+      api.ticket = 'ticket-1';
+      await erasure().prepare(_gone);
+      api.ticket = null;
+      await erasure().prepare(_gone);
+      expect(markers.ticketFor(_gone), 'ticket-1');
+    });
+
+    test('a confirmed deletion leaves no ticket behind', () async {
+      api.ticket = 'ticket-1';
+      final e = erasure();
+      await e.prepare(_gone);
+      await e.eraseConfirmed(_gone);
+      expect(note().existsSync(), isFalse);
     });
   });
 
@@ -678,6 +849,18 @@ void main() {
     ran.clear();
     await e().resume();
     expect(ran, isEmpty);
+  });
+
+  test('killed after the sign-out, the ids sent to the watch still go',
+      () async {
+    await WatchSentRoutes.record(['3f2b8c1e-5a47-4d0b-9c36-1e7a2b9d4f10']);
+    markers.write(_gone);
+    api.user = null;
+    const name = 'watch sent routes';
+    final steps = settingsErasureSteps(api: api, settingsSync: null);
+    await erasure(settings: {name: steps[name]!}).resume();
+    expect(await WatchSentRoutes.load(), isEmpty);
+    expect(markers.any, isFalse);
   });
 
   test('the share plugin\'s copies go, one shared since stays', () async {

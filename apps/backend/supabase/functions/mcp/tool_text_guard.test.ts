@@ -47,11 +47,6 @@ const ASSISTANT_ALLOWED: ReadonlyArray<{ file: string; line: RegExp; why: string
     line: /^const DEFAULT_ALLOWED_ORIGINS = \['https:\/\/claude\.ai', 'https:\/\/claude\.com'\];$/,
     why: 'browser origins the server accepts are real host names, and no assistant reads them',
   },
-  {
-    file: 'gym_tools.ts',
-    line: /^(made_by_claude: boolean;|made_by_connected_app: r\.made_by_claude,)$/,
-    why: 'the column public.mcp_gym_routines returns; the tool serves it as made_by_connected_app',
-  },
 ];
 
 const HERE = new URL('./', import.meta.url);
@@ -109,6 +104,7 @@ const GATED_TOOLS = [
   'log_food',
   'create_session_plan',
   'log_manual_run',
+  'undo_manual_run',
   'save_plan_change',
   'search_race_calendar',
   'draft_race_change',
@@ -213,9 +209,14 @@ Deno.test('no line of connector code names an assistant outside the allowlist, o
   assertEquals(problems, []);
 });
 
+// A word matcher whose strings are patterns, never shown: "Schläge pro Minute"
+// is German for beats a minute.
+const PATTERNS_ONLY = 'private.mcp_mentions_heart_rate';
+
 function sqlProblems(functions: Map<string, SqlFunction[]>): string[] {
   const problems: string[] = [];
   for (const [name, defs] of functions) {
+    if (name === PATTERNS_ONLY) continue;
     for (const { file, text } of defs) {
       for (const s of sqlStrings(text)) {
         const named = s.match(ASSISTANT);
@@ -238,6 +239,7 @@ Deno.test('no text in a connector SQL function, as last defined, names an assist
   const functions = connectorFunctions(live, called);
   // A helper with no mcp_ prefix, in a migration whose name has none either.
   assert(functions.has('private.plan_change_fields'), 'the functions a connector function calls went unread');
+  assert(functions.has(PATTERNS_ONLY), `${PATTERNS_ONLY} is gone: drop its exemption`);
   assertEquals(sqlProblems(functions), []);
 });
 

@@ -251,5 +251,7 @@ test.describe('/routes', () => {
 		await expect(page.locator('.route-card').first()).toBeVisible({
 			timeout: 10_000
 		});
+		// The press removed its own button; the count it changed takes focus.
+		await expect(page.getByTestId('routes-count')).toBeFocused();
 	});
 });

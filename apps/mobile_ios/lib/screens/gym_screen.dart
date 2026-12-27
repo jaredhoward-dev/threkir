@@ -1,7 +1,6 @@
 import 'dart:async' show unawaited;
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show MetadataKeys;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -22,6 +21,7 @@ import '../social_service.dart';
 import '../widgets/error_state.dart';
 import '../widgets/gym_compose_sheet.dart';
 import '../widgets/pending_sync_banner.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/tab_view_bar.dart';
 import '../widgets/top_banner.dart';
 import 'gym_detail_screen.dart';
@@ -173,12 +173,6 @@ Future<void> refreshGymCatalogue(
   }
 }
 
-typedef _DraftOffer = ({
-  StoredGymWorkout draft,
-  StoredRoutine routine,
-  bool outdated,
-});
-
 /// Phase 4 multi-modal Gym (decisions §63). Workout list + PR badges + a
 /// log-workout composer, mirroring web `/gym`. Reads + writes route through
 /// [LocalGymStore] so logging a lift works offline; a best-effort server
@@ -260,6 +254,9 @@ class _GymScreenState extends State<GymScreen>
   bool _routineStoreReady = false;
 
   GymShow _show = GymShow.log;
+
+  final _resumeFlight = SingleFlight();
+  bool _askingForDraft = false;
 
   /// Views are built the first time they are shown and kept from then on.
   final Set<GymShow> _opened = {GymShow.log};
@@ -411,50 +408,47 @@ class _GymScreenState extends State<GymScreen>
     // already refreshed the list, so nothing more to do here.
   }
 
-  // The newest in-flight guided-session draft the resume card offers. One that
-  // carries its own steps resumes whatever happened to the routine. One saved
-  // by an older app needs the routine, and is `outdated` when the routine no
-  // longer lines up with the sets already logged. L4 auxiliary read: a
-  // malformed row or a broken routine store must degrade to "no card", never
-  // break the gym list.
-  _DraftOffer? _resumableDraft() {
+  // L4 auxiliary read: a malformed row or a broken routine store must degrade
+  // to "no card", never break the gym list.
+  GymDraftOffer? _resumableDraft({String? routineId}) {
     try {
-      for (final w in widget.store.workouts) {
-        final meta = w.row['metadata'];
-        if (!hasGymSessionDraft(meta)) continue;
-        final rid = (meta as Map)[MetadataKeys.routineId];
-        if (rid is! String) continue;
-        final routine = _routineStoreReady ? _routineStore.byId(rid) : null;
-        if (gymDraftSteps(meta) != null) {
-          return (
-            draft: w,
-            routine: StoredRoutine(
-              row: {'id': rid, 'title': w.workout.title ?? routine?.title},
-              exercises: routine?.exercises ?? const [],
-              syncState: RoutineSyncState.synced,
-            ),
-            outdated: false,
-          );
-        }
-        if (routine == null) continue;
-        final fits = gymDraftFitsSteps(
-          meta,
-          loggedSets: w.sets,
-          stepKeys: [
-            for (final s in storedRoutineSteps(routine)) s.exerciseKey,
-          ],
-          changedSinceStart: gymRoutineChangedSince(
-              routine.row['last_modified_at'], w.row['started_at']),
-        );
-        return (draft: w, routine: routine, outdated: !fits);
-      }
+      return gymDraftOffer(
+        widget.store.workouts,
+        routineById: (id) => _routineStoreReady ? _routineStore.byId(id) : null,
+        routineId: routineId,
+      );
     } catch (e) {
       debugPrint('gym_screen: draft scan failed: $e');
     }
     return null;
   }
 
-  Future<void> _resumeDraft(_DraftOffer d) async {
+  /// The card can be behind another device: a session finished there and
+  /// resumed here would lose the sets added, because the server keeps the
+  /// finished copy (decisions § 3396). One finished is shown instead.
+  Future<void> _resumeDraft(GymDraftOffer tapped) async {
+    final routineId = tapped.routine.id;
+    setState(() => _askingForDraft = true);
+    await askForOpenGymDraft(
+      widget.api,
+      widget.store,
+      routineId: routineId,
+      offer: () => _resumableDraft(routineId: routineId),
+    );
+    if (!mounted) return;
+    setState(() => _askingForDraft = false);
+    final d = _resumableDraft(routineId: routineId);
+    if (d == null) {
+      final finished = widget.store.byId(tapped.draft.id);
+      if (finished != null) {
+        await _open(finished);
+      } else {
+        showTopBanner(context, AppLocalizations.of(context).gymNotFound);
+      }
+      return;
+    }
+    // The card now says why it cannot be resumed, and offers to keep the sets.
+    if (d.outdated) return;
     final saved = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         settings: ScreenName.gymSession.settings,
@@ -676,7 +670,8 @@ class _GymScreenState extends State<GymScreen>
     );
   }
 
-  Widget _draftCard(_DraftOffer d, ThemeData theme, AppLocalizations l10n) {
+  Widget _draftCard(GymDraftOffer d, ThemeData theme, AppLocalizations l10n) {
+    void resume() => _resumeFlight.openOnce(() => _resumeDraft(d));
     final title = d.routine.title.trim();
     final summary =
         '${title.isEmpty ? l10n.gymUntitled : title} · ${l10n.gymDraftSetCount(d.draft.sets.length)}';
@@ -684,7 +679,7 @@ class _GymScreenState extends State<GymScreen>
       margin: const EdgeInsets.fromLTRB(
           AppInsets.gutter, AppInsets.pageTop, AppInsets.gutter, 0),
       dense: true,
-      onTap: d.outdated ? null : () => _resumeDraft(d),
+      onTap: d.outdated || _askingForDraft ? null : resume,
       leading: Icon(d.outdated ? Icons.info_outline : Icons.play_circle_outline,
           color: theme.colorScheme.primary),
       title: d.outdated ? l10n.gymDraftRoutineChangedTitle : l10n.gymDraftTitle,
@@ -694,7 +689,7 @@ class _GymScreenState extends State<GymScreen>
       subtitleMaxLines: d.outdated ? 12 : 2,
       actions: [
         TextButton(
-          onPressed: () => _discardDraft(d.draft),
+          onPressed: _askingForDraft ? null : () => _discardDraft(d.draft),
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
           child: Text(l10n.gymSessionDiscardConfirm),
         ),
@@ -705,12 +700,22 @@ class _GymScreenState extends State<GymScreen>
           )
         else ...[
           TextButton(
-            onPressed: () => _saveDraftAsIs(d.draft),
+            onPressed: _askingForDraft ? null : () => _saveDraftAsIs(d.draft),
             child: Text(l10n.gymDraftSave),
           ),
           FilledButton(
-            onPressed: () => _resumeDraft(d),
-            child: Text(l10n.gymDraftResume),
+            onPressed: resume,
+            child: _askingForDraft
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: theme.colorScheme.onPrimary,
+                      semanticsLabel: l10n.gymDraftResume,
+                    ),
+                  )
+                : Text(l10n.gymDraftResume),
           ),
         ],
       ],

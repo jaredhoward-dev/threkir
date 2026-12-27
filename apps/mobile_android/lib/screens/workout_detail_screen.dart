@@ -1039,34 +1039,33 @@ class _RelinkPickerDialogState extends State<_RelinkPickerDialog> {
     } else if (_candidates.isEmpty) {
       body = Text(l10n.workoutRelinkEmpty);
     } else {
-      body = ListView.builder(
-        shrinkWrap: true,
-        itemCount: _candidates.length,
-        itemBuilder: (ctx, i) {
-          final run = _candidates[i];
-          final isCurrent = run.id == currentId;
-          return ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(formatDateShort(run.startedAt, tag)),
-            subtitle: Text(
-              '${fmtKm(run.distanceM, 2)} · ${fmtHms(run.durationS)}',
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final run in _candidates)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(formatDateShort(run.startedAt, tag)),
+              subtitle: Text(
+                '${fmtKm(run.distanceM, 2)} · ${fmtHms(run.durationS)}',
+              ),
+              trailing: run.id == currentId
+                  ? Text(
+                      l10n.workoutRelinkCurrent,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    )
+                  : null,
+              onTap: () => Navigator.of(context).pop(run.id),
             ),
-            trailing: isCurrent
-                ? Text(
-                    l10n.workoutRelinkCurrent,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                  )
-                : null,
-            onTap: () => Navigator.of(context).pop(run.id),
-          );
-        },
+        ],
       );
     }
 
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.workoutRelinkTitle),
       content: SizedBox(
         width: double.maxFinite,
@@ -1079,7 +1078,7 @@ class _RelinkPickerDialogState extends State<_RelinkPickerDialog> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
-            Flexible(child: body),
+            body,
           ],
         ),
       ),

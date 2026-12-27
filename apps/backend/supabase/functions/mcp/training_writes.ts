@@ -1,13 +1,16 @@
 /// Input shapes and error mapping for the connector's training writes (issue
-/// #1650, decisions § 3045): log_manual_run. Changes to the plan go through
+/// #1650, decisions § 3045): log_manual_run, and undo_manual_run (decisions
+/// § 3384), which takes back a run the same app logged. Changes to the plan go through
 /// plan_change_tools.ts, which shares the refusal codes here.
 ///
 /// As with the session plan writes (session_writes.ts), the connector role
 /// holds no table write privilege: each tool calls one SECURITY DEFINER
-/// function (migrations 20280221110000, 20280310110000) that checks the grant's session, the
+/// function (migrations 20280221110000, 20280310110000, 20280625100000) that checks the grant's session, the
 /// `mcp_training_write` flag, ownership and every rule the app's own form
 /// applies. This file shapes what goes in and turns the function's refusals
 /// into the text Claude reads.
+
+import { type Restorable, restoreText } from './trash.ts';
 
 export const MANUAL_RUN_ACTIVITY_TYPES = ['run', 'walk', 'hike', 'cycle', 'stroller'] as const;
 export type ManualRunActivityType = (typeof MANUAL_RUN_ACTIVITY_TYPES)[number];
@@ -20,6 +23,7 @@ export const MANUAL_RUN_MAX_DURATION_S = 864_000;
 export const MANUAL_RUN_MAX_DISTANCE_M = 2_000_000;
 export const MANUAL_RUN_MAX_ELEVATION_M = 20_000;
 export const MANUAL_RUNS_A_DAY = 30;
+export const MANUAL_RUN_UNDOS_A_DAY = 30;
 
 /// A caller-chosen id for one logical write, stored as `mcp:<request_id>` in
 /// external_id so a retried call returns the first write (decisions § 3045).
@@ -53,6 +57,13 @@ export type ManualRunResult = {
   repeated: boolean;
 };
 
+export type ManualRunUndoResult = {
+  run_id: string;
+  started_at: string;
+  /// True when an earlier call had already removed this run.
+  repeated: boolean;
+} & Restorable;
+
 export class TrainingWriteError extends Error {
   constructor(readonly code: string, message: string) {
     super(message);
@@ -60,8 +71,9 @@ export class TrainingWriteError extends Error {
 }
 
 /// The SQLSTATEs migration 20280221110000 raises: invalid, not the caller's,
-/// writes off or the session gone, the daily create cap.
-export const TRAINING_WRITE_CODES = ['MCPV1', 'MCPN1', 'MCPF1', 'MCPL1'] as const;
+/// writes off or the session gone, the daily cap, and (20280625100000) a run
+/// changed or built on since.
+export const TRAINING_WRITE_CODES = ['MCPV1', 'MCPN1', 'MCPF1', 'MCPL1', 'MCPP1'] as const;
 
 /// A refusal the functions raised on purpose becomes a TrainingWriteError;
 /// anything else stays an infrastructure failure named by its code, never by
@@ -80,6 +92,8 @@ export function trainingWriteErrorText(err: unknown): string | null {
   switch (err.code) {
     case 'MCPV1':
       return `The run was not logged: ${err.message}`;
+    case 'MCPN1':
+    case 'MCPP1':
     case 'MCPF1':
     case 'MCPL1':
       return err.message;
@@ -126,4 +140,10 @@ export function manualRunText(r: ManualRunResult): string {
     return `Run ${r.run_id} was already logged by an earlier call with this request_id; nothing new was added. ${VISIBILITY_TEXT[r.visibility]}`;
   }
   return `Logged run ${r.run_id}. ${VISIBILITY_TEXT[r.visibility]}`;
+}
+
+export function manualRunUndoText(r: ManualRunUndoResult): string {
+  return r.repeated
+    ? `An earlier call already removed run ${r.run_id}; nothing more was removed. ${restoreText(r)}`
+    : `Removed run ${r.run_id}, which started at ${r.started_at}. ${restoreText(r)}`;
 }

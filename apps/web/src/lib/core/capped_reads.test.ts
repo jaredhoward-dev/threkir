@@ -61,6 +61,8 @@ function passes(row: Row, column: string, op: string, value: string): boolean {
 			return compare(v, value) > 0;
 		case 'lt':
 			return compare(v, value) < 0;
+		case 'in':
+			return value.slice(1, -1).split(',').includes(String(v));
 		case 'not':
 			assert.equal(value, 'is.null', `the fake does not speak not.${value}`);
 			return v !== null;
@@ -323,6 +325,33 @@ test('fetchRecapExtras: a count that could not be read is null, and the other on
 	assert.deepEqual(extras, { photoCount: null, personalRecordCount: 0 });
 });
 
+test("fetchMonthRecapExtras: the month's own photos and records, on either side of local midnight", async () => {
+	const at = (...d: [number, number, number, number]) => new Date(...d).toISOString();
+	const photo = (id: string, started_at: string) => ({ id, owner_id: 'user-1', runs: { started_at } });
+	const record = (id: string, best_time_s: number, achieved_at: string) => ({
+		id, user_id: 'user-1', distance: '5k', best_time_s, achieved_at,
+	});
+	tables.run_photos = [
+		photo('feb', at(2026, 1, 28, 23)),
+		photo('first', at(2026, 2, 1, 0)),
+		photo('last', at(2026, 2, 31, 23)),
+		photo('apr', at(2026, 3, 1, 0)),
+	];
+	tables.personal_records = [record('standing', 1300, at(2026, 5, 6, 8))];
+	tables.personal_record_improvements = [record('beaten', 1400, at(2026, 2, 7, 8)), record('standing', 1300, at(2026, 5, 6, 8))];
+	assert.deepEqual(await data.fetchMonthRecapExtras(2026, 3), { photoCount: 2, personalRecordCount: 1 });
+	assert.deepEqual(await data.fetchMonthRecapExtras(2026, 5), { photoCount: 0, personalRecordCount: 0 });
+
+	for (const table of ['personal_records', 'personal_record_improvements']) {
+		requests = [];
+		failAt = null;
+		await data.fetchMonthRecapExtras(2026, 3);
+		failAt = requests.findIndex((u) => u.pathname.endsWith(`/${table}`));
+		requests = [];
+		assert.deepEqual(await data.fetchMonthRecapExtras(2026, 3), { photoCount: 2, personalRecordCount: null }, table);
+	}
+});
+
 test('fetchFoodLogWithError: a window past the cap is read whole, oldest first', async () => {
 	const start = Date.UTC(2026, 5, 1);
 	tables.food_log = Array.from({ length: 1400 }, (_, i) => ({
@@ -445,4 +474,22 @@ test('a page that totals, ranks or counts a run history is told when the read fa
 		assert.equal(calls.length, reads, `${file}: re-anchor this test`);
 		for (const [, args] of calls) assert.match(args!, /throwOnError:\s*true/, file);
 	}
+});
+
+test('fetchOccurrenceRefunds: a refund owed past the cap is still shown, and a failed page is an error', async () => {
+	const at = '2027-03-01T10:00:00+00:00';
+	const order = (i: number, status: string): Row => ({
+		id: `order-${pad(i)}`,
+		event_id: 'event-1',
+		instance_start: at,
+		status,
+		refund_owed_at: status === 'paid' ? at : null,
+		refund_initiated_at: null,
+	});
+	tables.event_orders = [...Array.from({ length: 1500 }, (_, i) => order(i, 'refunded')), order(1500, 'paid')];
+	const [shown] = await data.fetchOccurrenceRefunds('event-1', [at]);
+	assert.deepEqual([shown.state.done, shown.state.owed], [1500, 1]);
+	assert.equal(requests.length, 2);
+	failAt = 3;
+	await assert.rejects(data.fetchOccurrenceRefunds('event-1', [at]));
 });

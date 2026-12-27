@@ -11,6 +11,7 @@ import { localDateTime } from './local_time.ts';
 import { dayContext, type TrainingPrefs, zoneFields } from './training.ts';
 import { REQUEST_ID_SCHEMA } from './training_writes.ts';
 import { RESTORE_NOTICE, type Restorable, restoreText } from './trash.ts';
+import type { ReadCanUndo } from './undoable.ts';
 
 export const GYM_DEFAULT_LIMIT = 20;
 export const GYM_MAX_LIMIT = 50;
@@ -46,6 +47,7 @@ export type GymWorkoutRow = {
   set_count: number;
   volume_kg: number;
   from_routine_id: string | null;
+  logged_by_connected_app: boolean;
   sets: GymSetRow[];
 };
 
@@ -56,7 +58,7 @@ export type GymRoutineRow = {
   notes: string | null;
   notes_withheld: boolean;
   exercise_count: number;
-  made_by_claude: boolean;
+  made_by_connected_app: boolean;
   is_public_template: boolean;
   updated_at: string;
   exercises: unknown[];
@@ -141,6 +143,7 @@ export function summarizeGymWorkout(row: GymWorkoutRow, timeZone: string) {
     set_count: row.set_count,
     volume_kg: row.volume_kg,
     from_routine_id: row.from_routine_id,
+    logged_by_connected_app: row.logged_by_connected_app === true,
     sets: row.sets,
   };
 }
@@ -157,13 +160,13 @@ function refusal(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true };
 }
 
-export function registerGymTools(server: McpServer, deps: GymReadDeps, now: () => number, authOf: AuthOf): void {
+export function registerGymTools(server: McpServer, deps: GymReadDeps, now: () => number, authOf: AuthOf, canUndoWorkouts: ReadCanUndo): void {
   server.registerTool(
     'list_gym_workouts',
     {
       title: 'Gym workouts',
       description:
-        'Lists your logged gym workouts, newest first: date, title, duration, total volume, and every set (exercise, set type, reps, load in kg, RPE, duration). Loads are always in kilograms; convert them if the runner uses pounds (1 kg = 2.20462 lb). Follow-along sessions (yoga, pilates, mobility) are not here: list_workout_sessions has them. "from_routine_id" names the gym routine the workout was done from, as list_gym_routines gives it. A title or note that mentions heart rate is held back, with title_withheld or notes_withheld true. "from", "to", "local_date" and "local_time" are in your own time zone. "truncated" is true when more workouts matched than "limit".',
+        'Lists your logged gym workouts, newest first: date, title, duration, total volume, and every set (exercise, set type, reps, load in kg, RPE, duration). Loads are always in kilograms; convert them if the runner uses pounds (1 kg = 2.20462 lb). Follow-along sessions (yoga, pilates, mobility) are not here: list_workout_sessions has them. "from_routine_id" names the gym routine the workout was done from, as list_gym_routines gives it. "logged_by_connected_app" is true for a workout a connected app logged, you or another one; false means the runner logged it. "can_undo" is true for one you logged yourself that undo_gym_workout would take back now; when it is false on a workout a connected app logged, another app logged it, or the runner edited, shared or restored it since, or that tool is not offered to you, and it does not say which. Null means it could not be checked just now. A title or note that mentions heart rate is held back, with title_withheld or notes_withheld true. "from", "to", "local_date" and "local_time" are in your own time zone. "truncated" is true when more workouts matched than "limit".',
       inputSchema: fromJsonSchema<{ from?: string; to?: string; limit?: number }>({
         type: 'object',
         properties: {
@@ -187,7 +190,9 @@ export function registerGymTools(server: McpServer, deps: GymReadDeps, now: () =
         limit,
       });
       const truncated = read.length > limit;
-      const workouts = read.slice(0, limit).map((r) => summarizeGymWorkout(r, day.timeZone));
+      const rows = read.slice(0, limit);
+      const canUndo = await canUndoWorkouts(token, rows.map((r) => r.id));
+      const workouts = rows.map((r) => ({ ...summarizeGymWorkout(r, day.timeZone), can_undo: canUndo(r.id) }));
       const body = { from: w.window.from, to: w.window.to, ...zoneFields(day), truncated, workouts };
       return reply(workouts.length === 0 ? `No gym workouts from ${w.window.from} to ${w.window.to}.` : JSON.stringify(body), body);
     },
@@ -213,7 +218,7 @@ export function registerGymTools(server: McpServer, deps: GymReadDeps, now: () =
         notes: r.notes,
         ...(r.notes_withheld ? { notes_withheld: true } : {}),
         exercise_count: r.exercise_count,
-        made_by_connected_app: r.made_by_claude,
+        made_by_connected_app: r.made_by_connected_app,
         shared_publicly: r.is_public_template,
         updated_at: r.updated_at,
         exercises: r.exercises,

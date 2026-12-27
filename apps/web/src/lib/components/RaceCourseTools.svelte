@@ -5,6 +5,7 @@
 	import Modal from './Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import {
@@ -143,6 +144,7 @@
 	let approving = $state<RaceCourseSuggestion | null>(null);
 
 	async function openLink(forSuggestion: RaceCourseSuggestion | null = null) {
+		if (busy) return;
 		approving = forSuggestion;
 		linkSource = race.course?.source ?? 'official';
 		linkOpen = true;
@@ -356,7 +358,7 @@
 									type="button"
 									class="btn {placement === 'queue' ? 'btn-primary' : 'btn-outline'} btn-sm"
 									onclick={() => void openLink(s)}
-									disabled={busy}
+									aria-disabled={busy}
 									data-testid="race-course-approve"
 								>
 									{m('raceCourse.reviewApprove')}
@@ -364,8 +366,8 @@
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
-									onclick={() => reject(s)}
-									disabled={busy}
+									onclick={handsFocusToNext(() => reject(s), '[data-testid="race-course-reject"]', '#race-course-tools-heading')}
+									aria-disabled={busy}
 									data-testid="race-course-reject"
 								>
 									{m('raceCourse.reviewReject')}
@@ -423,7 +425,7 @@
 		{#if linkRoutesFailed}
 			<div class="routes-error" role="alert" data-testid="race-course-link-load-error">
 				<p>{m('raceCourse.routesLoadFailed')}</p>
-				<button class="btn-secondary btn-sm" type="button" onclick={() => loadLinkRoutes(approving)}>
+				<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(() => loadLinkRoutes(approving), ['[data-testid="race-course-link-load-error"] button', '[data-testid="race-course-link-route"]', '[data-testid="race-course-link-empty"]'])}>
 					{m('raceCourse.routesRetry')}
 				</button>
 			</div>
@@ -485,7 +487,8 @@
 				type="button"
 				class="btn btn-primary"
 				onclick={submitLink}
-				disabled={busy || !linkRouteId}
+				disabled={!linkRouteId}
+				aria-disabled={busy}
 				data-testid="race-course-link-confirm"
 			>
 				{approving ? m('raceCourse.reviewApprove') : m('raceCourse.linkConfirm')}
@@ -500,7 +503,7 @@
 		{#if suggestRoutesFailed}
 			<div class="routes-error" role="alert" data-testid="race-course-suggest-load-error">
 				<p>{m('raceCourse.routesLoadFailed')}</p>
-				<button class="btn-secondary btn-sm" type="button" onclick={loadSuggestRoutes}>
+				<button class="btn-secondary btn-sm" type="button" onclick={handsFocus(loadSuggestRoutes, ['[data-testid="race-course-suggest-load-error"] button', '[data-testid="race-course-suggest-route"]', '[data-testid="race-course-suggest-empty"]'])}>
 					{m('raceCourse.routesRetry')}
 				</button>
 			</div>

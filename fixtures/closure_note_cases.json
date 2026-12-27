@@ -1,0 +1,184 @@
+{
+  "cases": [
+    {
+      "name": "the sweep's note gives its sentence and its source apart",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://www.nps.gov/shen/planyourvisit/conditions.htm",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed.",
+      "source": {
+        "name": "National Park Service",
+        "url": "https://www.nps.gov/shen/planyourvisit/conditions.htm"
+      }
+    },
+    {
+      "name": "a query and a fragment stay in the address",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: County Parks, http://parks.example/a?b=1#c",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed.",
+      "source": {
+        "name": "County Parks",
+        "url": "http://parks.example/a?b=1#c"
+      }
+    },
+    {
+      "name": "a bare host gets its root path",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: County Parks, https://parks.example",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed.",
+      "source": {
+        "name": "County Parks",
+        "url": "https://parks.example/"
+      }
+    },
+    {
+      "name": "the scheme and host are lower-cased",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: County Parks, HTTPS://Parks.Example/A",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed.",
+      "source": {
+        "name": "County Parks",
+        "url": "https://parks.example/A"
+      }
+    },
+    {
+      "name": "a note that is only its source has no sentence",
+      "note": "Source: County Parks, https://parks.example/x",
+      "text": "",
+      "source": {
+        "name": "County Parks",
+        "url": "https://parks.example/x"
+      }
+    },
+    {
+      "name": "space round the note is dropped",
+      "note": "  Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://www.nps.gov/shen/planyourvisit/conditions.htm\n",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed.",
+      "source": {
+        "name": "National Park Service",
+        "url": "https://www.nps.gov/shen/planyourvisit/conditions.htm"
+      }
+    },
+    {
+      "name": "a line break before the source",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed.\nSource: County Parks, https://parks.example/x",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed.",
+      "source": {
+        "name": "County Parks",
+        "url": "https://parks.example/x"
+      }
+    },
+    {
+      "name": "markup in a note stays text",
+      "note": "<img src=x onerror=alert(1)> Source: <b>NPS</b>, https://www.nps.gov/\"onmouseover=\"x",
+      "text": "<img src=x onerror=alert(1)>",
+      "source": {
+        "name": "<b>NPS</b>",
+        "url": "https://www.nps.gov/%22onmouseover=%22x"
+      }
+    },
+    {
+      "name": "no source",
+      "note": "Bridge out past the second ford.",
+      "text": "Bridge out past the second ford.",
+      "source": null
+    },
+    {
+      "name": "the word source in a sentence",
+      "note": "Source of the creek is flooded, see https://example.org/x",
+      "text": "Source of the creek is flooded, see https://example.org/x",
+      "source": null
+    },
+    {
+      "name": "no note",
+      "note": null,
+      "text": "",
+      "source": null
+    },
+    {
+      "name": "a blank note",
+      "note": "   ",
+      "text": "",
+      "source": null
+    },
+    {
+      "name": "words after the address",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://www.nps.gov/shen/planyourvisit/conditions.htm and the ranger station",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://www.nps.gov/shen/planyourvisit/conditions.htm and the ranger station",
+      "source": null
+    },
+    {
+      "name": "refused address: javascript:alert(1)",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, javascript:alert(1)",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, javascript:alert(1)",
+      "source": null
+    },
+    {
+      "name": "refused address: JaVaScRiPt:alert(1)",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, JaVaScRiPt:alert(1)",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, JaVaScRiPt:alert(1)",
+      "source": null
+    },
+    {
+      "name": "refused address: data:text/html,<script>alert(1)</script>",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, data:text/html,<script>alert(1)</script>",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, data:text/html,<script>alert(1)</script>",
+      "source": null
+    },
+    {
+      "name": "refused address: //evil.example/x",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, //evil.example/x",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, //evil.example/x",
+      "source": null
+    },
+    {
+      "name": "refused address: /admin",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, /admin",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, /admin",
+      "source": null
+    },
+    {
+      "name": "refused address: ftp://www.nps.gov/x",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, ftp://www.nps.gov/x",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, ftp://www.nps.gov/x",
+      "source": null
+    },
+    {
+      "name": "refused address: https://",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://",
+      "source": null
+    },
+    {
+      "name": "refused address: https://user:pw@www.nps.gov/x",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://user:pw@www.nps.gov/x",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://user:pw@www.nps.gov/x",
+      "source": null
+    },
+    {
+      "name": "refused address: https://www.nps.gov@evil.example/x",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://www.nps.gov@evil.example/x",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://www.nps.gov@evil.example/x",
+      "source": null
+    },
+    {
+      "name": "refused address: https://evil.example\\@www.nps.gov/x",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://evil.example\\@www.nps.gov/x",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, https://evil.example\\@www.nps.gov/x",
+      "source": null
+    },
+    {
+      "name": "refused address: www.nps.gov/x",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, www.nps.gov/x",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, www.nps.gov/x",
+      "source": null
+    },
+    {
+      "name": "refused address: tel:911",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, tel:911",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, tel:911",
+      "source": null
+    },
+    {
+      "name": "refused address: intent://x#Intent;end",
+      "note": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, intent://x#Intent;end",
+      "text": "Closed: the National Park Service lists the Limberlost Trail as closed. Source: National Park Service, intent://x#Intent;end",
+      "source": null
+    }
+  ]
+}

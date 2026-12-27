@@ -265,6 +265,47 @@ test.describe.serial('report a problem with a park course', () => {
 		}
 	});
 
+	test('a course closed for an alert names its source as a link in the admin panel', async ({ browser }) => {
+		const lead = 'Closed: the National Park Service lists the Meadow Trail as closed.';
+		const source = 'https://www.nps.gov/zzzy/planyourvisit/conditions.htm';
+		const note = `${lead} Source: National Park Service, ${source}`;
+		const admin = getAdminClient();
+		const closed = await admin
+			.from('park_courses')
+			.update({ status: 'closed', status_note: note })
+			.eq('id', courseIds[2]);
+		if (closed.error) throw closed.error;
+		const logged = await admin.from('park_course_status_actions').insert({
+			park_course_id: courseIds[2],
+			course_slug: COURSES[2].slug,
+			action: 'close',
+			status_before: 'open',
+			note,
+		});
+		if (logged.error) throw logged.error;
+
+		const ctx = await signedInContext(browser, users[1]);
+		try {
+			const page = await ctx.newPage();
+			await page.goto('/admin/reports');
+			const row = page.getByTestId('admin-queue-row').filter({ hasText: courseIds[2].slice(0, 8) });
+			await expect(row).toBeVisible({ timeout: 15_000 });
+			await row.getByTestId('admin-queue-review').click();
+
+			for (const place of ['admin-course-status', 'admin-course-history']) {
+				const shown = page.getByTestId(place);
+				await expect(shown).toContainText(lead);
+				await expect(shown).not.toContainText('https://');
+				const link = shown.getByRole('link', { name: 'Source: National Park Service' });
+				await expect(link).toHaveAttribute('href', source);
+				await expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+				await expect(link).toHaveAttribute('target', '_blank');
+			}
+		} finally {
+			await ctx.close();
+		}
+	});
+
 	test('the admin closes the course from the land-manager request', async ({ browser }) => {
 		const ctx = await signedInContext(browser, users[1]);
 		try {

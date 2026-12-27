@@ -51,7 +51,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Der Termin bleibt abgesagt, auch wenn Stripe eine Erstattung ablehnt. Du siehst eine Meldung, wie viele Erstattungen nicht gestartet werden konnten, und die Kursseite bekommt eine Karte **Erstattungen für abgesagte Termine**, die pro abgesagtem Termin zeigt, wer noch nichts erstattet bekommen hat, welche Erstattungen laufen und welche die Bank zurückgeschickt hat.',
+					text: 'Der Termin bleibt abgesagt, auch wenn Stripe eine Erstattung ablehnt. Du siehst eine Meldung, wie viele Erstattungen nicht gestartet werden konnten, und die Kursseite hat eine Karte **Erstattungen**, die pro Termin zeigt, wie viele Personen noch nichts erstattet bekommen haben, welche Erstattungen laufen oder abgeschlossen sind und welche die Bank zurückgeschickt hat.',
 				},
 				{
 					type: 'list',
@@ -102,7 +102,7 @@ export const translation: GuideTranslation = {
 		's2.heading': '3fb0e8cd8d1ab1a9',
 		's2.b0': '7fa0c327762bc337',
 		's3.heading': '9ea612affe97dc23',
-		's3.b0': '734dd195583da93f',
+		's3.b0': '8c69190bdecbdb37',
 		's3.b1.i0': 'a63f61852a0c3de7',
 		's3.b1.i1': '7f81dbe53b5fa733',
 		's3.b1.i2': '17e04336cbe74225',

@@ -121,6 +121,25 @@ async function draftBytes(page: Page): Promise<Buffer> {
 	return Buffer.from(bytes);
 }
 
+/** Stands in for the worker: stores `bytes` as the re-encoded copy and marks the image ready. */
+async function standInReencode(
+	image: { id: string; storage_path: string },
+	bytes: Buffer,
+	width: number,
+	height: number
+): Promise<void> {
+	const admin = getAdminClient();
+	const { error: putError } = await admin.storage
+		.from('dm-images')
+		.upload(image.storage_path, bytes, { contentType: 'image/jpeg', upsert: true });
+	if (putError) throw new Error(`stand-in re-encode failed: ${putError.message}`);
+	const { error: readyError } = await admin
+		.from('direct_message_images')
+		.update({ status: 'ready', width, height, processed_at: new Date().toISOString() })
+		.eq('id', image.id);
+	if (readyError) throw new Error(`mark ready failed: ${readyError.message}`);
+}
+
 async function openAs(browser: Browser, user: SagaUser): Promise<{ page: Page; close: () => Promise<void> }> {
 	const ctx = await browser.newContext({ storageState: user.storageStatePath });
 	await acceptCookieConsent(ctx);
@@ -217,15 +236,7 @@ test.describe('/messages — photos and links', () => {
 		expect(bytes.subarray(0, 2).toString('hex')).toBe('ffd8');
 		expect(bytes.includes(Buffer.from('Exif'))).toBe(false);
 
-		const { error: putError } = await admin.storage
-			.from('dm-images')
-			.upload(image!.storage_path, bytes, { contentType: 'image/jpeg', upsert: true });
-		if (putError) throw new Error(`stand-in re-encode failed: ${putError.message}`);
-		const { error: readyError } = await admin
-			.from('direct_message_images')
-			.update({ status: 'ready', width: 40, height: 30, processed_at: new Date().toISOString() })
-			.eq('id', image!.id);
-		if (readyError) throw new Error(`mark ready failed: ${readyError.message}`);
+		await standInReencode(image!, bytes, 40, 30);
 
 		const v = await openAs(browser, viewer);
 		try {
@@ -318,6 +329,95 @@ test.describe('/messages — photos and links', () => {
 		if (error || !data) throw new Error(`message seed failed: ${error?.message}`);
 		return { imageId: id, messageId: data.id };
 	}
+
+	test('a shown photo keeps the URL it loaded from while its link is renewed every minute, and a hidden tab stops signing', async ({
+		browser,
+		mockRoute
+	}) => {
+		const stamp = Date.now().toString(36);
+		const { sender, viewer } = await pair(stamp);
+		const { imageId } = await seedPhotoMessage(sender, viewer, `renewed ${stamp}`);
+		// The browser reads the format from the bytes, so a PNG stands in for
+		// the worker's JPEG.
+		await standInReencode({ id: imageId, storage_path: `${sender.id}/${imageId}.jpg` }, png(40, 30), 40, 30);
+
+		const v = await openAs(browser, viewer);
+		try {
+			// Signing is a POST to the object's sign path; the bytes are a GET
+			// of the same path with the token.
+			let signs = 0;
+			let gets = 0;
+			await mockRoute(v.page, '**/storage/v1/object/sign/dm-images/**', async (route) => {
+				if (route.request().method() === 'POST') {
+					signs += 1;
+				} else if (++gets === 1) {
+					await route.abort();
+					return;
+				}
+				await route.continue();
+			});
+			const setVisibility = (state: 'hidden' | 'visible') =>
+				v.page.evaluate((value) => {
+					Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+					document.dispatchEvent(new Event('visibilitychange'));
+				}, state);
+
+			await v.page.clock.install();
+			await v.page.goto(`/messages/${sender.id}`);
+			const link = v.page.getByTestId('dm-photo');
+			const img = link.locator('img');
+
+			// The first download is refused: the photo is signed again and
+			// paints from the fresh URL.
+			await expect
+				.poll(() => img.evaluate((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0), {
+					timeout: 20_000
+				})
+				.toBe(true);
+			expect(signs).toBeGreaterThanOrEqual(2);
+			const painted = { signs, gets, at: Date.now() };
+			const src = await img.getAttribute('src');
+			const firstHref = await link.getAttribute('href');
+			expect(src).toMatch(/\/object\/sign\/dm-images\//);
+
+			// A token signed in the same second could be the same token, and a
+			// request a stray timer started needs real time to reach the route.
+			const realSecond = async () => {
+				const from = Date.now();
+				await expect.poll(() => Date.now() - from, { timeout: 5_000 }).toBeGreaterThan(1_100);
+			};
+			await realSecond();
+			await v.page.clock.fastForward('01:00');
+			await expect.poll(() => signs, { timeout: 10_000 }).toBe(painted.signs + 1);
+			await expect(link).not.toHaveAttribute('href', firstHref!);
+			await expect(img).toHaveAttribute('src', src!);
+			expect(gets, 'a renewal downloads nothing').toBe(painted.gets);
+
+			await setVisibility('hidden');
+			await v.page.clock.fastForward('05:00');
+			await realSecond();
+			expect(signs, 'a hidden tab signs nothing').toBe(painted.signs + 1);
+			const renewedHref = await link.getAttribute('href');
+
+			await setVisibility('visible');
+			await expect.poll(() => signs, { timeout: 10_000 }).toBe(painted.signs + 2);
+			await expect(link).not.toHaveAttribute('href', renewedHref!);
+			await expect(img).toHaveAttribute('src', src!);
+			await realSecond();
+			expect(signs, 'coming back signs once').toBe(painted.signs + 2);
+			expect(gets).toBe(painted.gets);
+
+			const token = new URL((await link.getAttribute('href'))!).searchParams.get('token');
+			expect(token, 'the link is a signed URL').not.toBeNull();
+			const claims = JSON.parse(Buffer.from(token!.split('.')[1], 'base64url').toString('utf8')) as {
+				iat: number;
+				exp: number;
+			};
+			expect(claims.exp - claims.iat).toBe(120);
+		} finally {
+			await v.close();
+		}
+	});
 
 	test('a photo the server refused reads as not sent, to both sides, with no image', async ({ browser }) => {
 		const stamp = Date.now().toString(36);

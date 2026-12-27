@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -9,6 +10,7 @@ import '../lib/l10n/date_format.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/local_run_store.dart';
+import '../lib/run_notice_log.dart';
 import '../lib/strava_import_service.dart';
 import '../lib/widgets/strava_import_status.dart';
 
@@ -25,6 +27,7 @@ Map<String, Object?> _unreadable(String name, String? startedAt) => {
 void main() {
   final l10n = AppLocalizationsEn();
   late Directory dir;
+  late LocalRunStore store;
 
   setUpAll(initializeDateFormatting);
   setUp(() => dir = Directory.systemTemp.createTempSync('strava_status_'));
@@ -34,6 +37,13 @@ void main() {
     WidgetTester tester, {
     List<Map<String, Object?>> unreadable = const [],
     int truncated = 0,
+    int filled = 0,
+    int filledPhotos = 0,
+    int missingPhotos = 0,
+    List<String> photosHeld = const [],
+    List<Map<String, Object?>> missing = const [],
+    List<Map<String, Object?>> tooLarge = const [],
+    List<String> inTrash = const [],
   }) async {
     final service = (await tester.runAsync(() async {
       final state = File('${dir.path}/strava_import.json')
@@ -56,10 +66,19 @@ void main() {
           'failures_truncated': 0,
           'unreadable_maps': unreadable,
           'unreadable_maps_truncated': truncated,
+          'filled_maps': filled,
+          'filled_photos': filledPhotos,
+          'missing_photos': missingPhotos,
+          'photos_held': photosHeld,
+          'missing_maps': missing,
+          'too_large_maps': tooLarge,
           'extras': <Object>[],
         }));
-      final store = LocalRunStore();
+      store = LocalRunStore();
       await store.init(overrideDirectory: Directory('${dir.path}/runs'));
+      store
+        ..currentUserIdProvider = (() => 'me')
+        ..addNotice(RunNotice.leftOutOfStrava, inTrash, 'me');
       StravaImportService.debugUseStateFile(store, state);
       final service = StravaImportService.of(store);
       await service.resume();
@@ -81,6 +100,35 @@ void main() {
   }
 
   const line = Key('strava-import-unreadable-maps');
+
+  testWidgets('a run whose map holds its photos back says what to do first',
+      (tester) async {
+    await pumpResult(tester, photosHeld: ['big']);
+    final held = l10n.importResultPhotosHeld(1, l10n.runDetailBlockedDropTrack);
+    expect(held, contains('Upload without the trace'));
+    expect(find.text(held), findsNothing, reason: 'no such run is here');
+
+    await tester.runAsync(() async {
+      await store.save(Run(
+        id: 'big',
+        startedAt: DateTime.utc(2024, 3, 1),
+        duration: const Duration(minutes: 30),
+        distanceMetres: 5000,
+        track: const [],
+        source: RunSource.strava,
+        externalId: 'strava:1',
+      ));
+      await store.markBlocked({'big': RunPushBlockReason.trackTooLarge});
+    });
+    await tester.pump();
+    expect(find.text(held), findsOneWidget);
+    expect(find.text(l10n.importResultMissingPhotos(1)), findsNothing);
+
+    await tester.runAsync(() => store.clearBlocked(['big']));
+    await tester.pump();
+    expect(find.text(held), findsNothing);
+    expect(find.text(l10n.importResultMissingPhotos(1)), findsOneWidget);
+  });
 
   testWidgets('two runs kept without their map are counted and named',
       (tester) async {
@@ -107,6 +155,21 @@ void main() {
     expect(find.textContaining('not listed'), findsNothing);
   });
 
+  testWidgets('runs left out because they were deleted are said, not counted as '
+      'added', (tester) async {
+    await pumpResult(tester, inTrash: ['a']);
+    expect(find.text(l10n.importResultAdded(3)), findsOneWidget);
+    expect(find.text(l10n.recentlyDeletedRunsNotAdded(1)), findsOneWidget);
+    await tester.tap(find.text(l10n.importResultClose));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.recentlyDeletedRunsNotAdded(1)), findsNothing);
+
+    await pumpResult(tester, inTrash: ['a', 'b', 'c', 'd']);
+    expect(find.text(l10n.importResultAdded(0)), findsOneWidget);
+    expect(find.text(l10n.importResultPrivate), findsNothing);
+    expect(find.text(l10n.importResultSeeRuns), findsNothing);
+  });
+
   testWidgets('one run kept without its map reads in the singular',
       (tester) async {
     await pumpResult(tester,
@@ -131,6 +194,40 @@ void main() {
     await tester.tap(find.text(l10n.importResultUnreadableMapsShow));
     await tester.pumpAndSettle();
     expect(find.text(l10n.importResultUnreadableMapsMore(3)), findsOneWidget);
+  });
+
+  testWidgets('maps given to runs that had none, and ones to try again, are said',
+      (tester) async {
+    await pumpResult(tester,
+        filled: 2, missing: [_unreadable('Canal run', '2024-03-17T06:30:00Z')]);
+    expect(find.text(l10n.importResultFilledMaps(2)), findsOneWidget);
+    expect(find.byKey(const Key('strava-import-missing-maps')), findsOneWidget);
+    expect(find.text(l10n.importResultMissingMaps(1)), findsOneWidget);
+    expect(find.byKey(line), findsNothing);
+  });
+
+  testWidgets('a map too large for the account is said apart, and named',
+      (tester) async {
+    await pumpResult(tester,
+        tooLarge: [_unreadable('Ten years', '2024-03-17T06:30:00Z')]);
+    final text = tester
+        .widget<Text>(find.byKey(const Key('strava-import-too-large-maps')))
+        .data!;
+    expect(text, l10n.importResultTooLargeMaps(1));
+    expect(text, isNot(contains('Choose the same file again')));
+    expect(find.byKey(const Key('strava-import-missing-maps')), findsNothing);
+    expect(find.byKey(line), findsNothing);
+
+    await tester.tap(find.text(l10n.importResultUnreadableMapsShow));
+    await tester.pumpAndSettle();
+    expect(find.text('Ten years'), findsOneWidget);
+  });
+
+  testWidgets('photos given to runs owed them, and ones to try again, are said',
+      (tester) async {
+    await pumpResult(tester, filledPhotos: 3, missingPhotos: 1);
+    expect(find.text(l10n.importResultFilledPhotos(3)), findsOneWidget);
+    expect(find.text(l10n.importResultMissingPhotos(1)), findsOneWidget);
   });
 
   testWidgets('a result with every map read says nothing about maps',

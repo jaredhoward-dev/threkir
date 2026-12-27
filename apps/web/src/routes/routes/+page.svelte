@@ -24,6 +24,7 @@
 	import type { RouteListItem } from '#lib/routes/route_list_columns.ts';
 	import type { Snapshot } from './$types';
 	import { isListStale, listToken } from '#lib/core/list_freshness.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let routes = $state<RouteListItem[]>([]);
 	let loading = $state(true);
@@ -238,6 +239,8 @@
 	});
 	const activeCount = $derived(activeFilters.length);
 
+	const ROUTES_COUNT = '[data-testid="routes-count"]';
+
 	function clearFilters() {
 		search = '';
 		surfaceFilter = 'any';
@@ -413,13 +416,13 @@
 		</div>
 		<p class="sr-only" role="status">{m('routesPage.loadingRoutes')}</p>
 	{:else if fetchError}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="routes-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('routesPage.loadError')}</strong>
 				<span class="error-detail">{fetchError}</span>
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('routesPage.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="routes-load-error"] button', ROUTES_COUNT, '[data-testid="routes-empty"] .empty-state-title'])}>{m('routesPage.retry')}</button>
 		</div>
 	{:else if routes.length === 0}
 		<EmptyState icon="route" title={m('routesPage.emptyTitle')} text={m('routesPage.emptyText')} mascot data-testid="routes-empty">
@@ -456,12 +459,12 @@
 		/>
 
 		<div class="filter-meta">
-			<span>
+			<span data-testid="routes-count">
 				{m('routesPage.routeCount', { shown: filteredRoutes.length, total: routes.length })}
 				{#if filtersActive}<span class="meta-sep"> · </span>{m('routesPage.filtered')}{/if}
 			</span>
 			{#if filtersActive}
-				<button type="button" class="link-btn" onclick={clearFilters}>{m('routesPage.clearFilters')}</button>
+				<button type="button" class="link-btn" onclick={handsFocus(clearFilters, ROUTES_COUNT)}>{m('routesPage.clearFilters')}</button>
 			{/if}
 		</div>
 
@@ -472,7 +475,7 @@
 				text={m('routesPage.noMatchText')}
 			>
 				{#snippet actions()}
-					<button type="button" class="btn btn-primary" onclick={clearFilters}>
+					<button type="button" class="btn btn-primary" onclick={handsFocus(clearFilters, ROUTES_COUNT)}>
 						{m('routesPage.clearFilters')}
 					</button>
 				{/snippet}

@@ -10,6 +10,7 @@
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
 	import {
 		fetchParkCollectionTicks,
@@ -151,6 +152,7 @@
 	}
 
 	function locate() {
+		if (locating) return;
 		const seq = ++nearSeq;
 		locateFailed = false;
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -287,7 +289,7 @@
 	}
 
 	async function savePlace() {
-		if (!place) return;
+		if (!place || saveState === 'saving') return;
 		saveState = 'saving';
 		try {
 			saved = await saveMyPlace(place.lat, place.lng);
@@ -333,7 +335,7 @@
 	{:else if loadFailed}
 		<EmptyState icon="error" tone="danger" title={m('collections.loadFailed')} role="alert" data-testid="collections-load-error">
 			{#snippet actions()}
-				<button type="button" class="btn btn-outline" onclick={load}>{m('parks.retry')}</button>
+				<button type="button" class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="collections-load-error"] button', '#main-content h1'])}>{m('parks.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	{:else if collections.length === 0}
@@ -370,7 +372,7 @@
 		<SectionHeader title label={m('collections.nearTitle')} id="collections-near-heading" />
 		<p class="intro" id="collections-near-intro">{m('collections.nearIntro')}</p>
 		<div class="near-controls">
-			<button type="button" class="btn btn-outline" onclick={locate} disabled={locating} data-testid="collections-near-locate">
+			<button type="button" class="btn btn-outline" onclick={locate} aria-disabled={locating} data-testid="collections-near-locate">
 				<span class="material-symbols" aria-hidden="true">my_location</span>
 				{locating ? m('collections.nearLocating') : m('collections.nearUseLocation')}
 			</button>
@@ -397,7 +399,7 @@
 		{:else if placeLookup.status === 'unavailable'}
 			<div class="place-failed" role="alert" data-testid="collections-near-place-failed">
 				<p class="state-msg">{m('collections.nearPlaceFailed')}</p>
-				<button type="button" class="btn btn-outline" onclick={lookUpPlace} data-testid="collections-near-place-retry">{m('parks.retry')}</button>
+				<button type="button" class="btn btn-outline" onclick={handsFocus(lookUpPlace, ['[data-testid="collections-near-place-retry"]', '[data-testid="collections-near-place-results"]', '[data-testid="collections-near-place"]'])} data-testid="collections-near-place-retry">{m('parks.retry')}</button>
 			</div>
 		{:else if placeLookup.status === 'ok' && placeLookup.places.length === 0}
 			<p class="state-msg" role="status" data-testid="collections-near-place-empty">{m('collections.nearPlaceEmpty')}</p>
@@ -427,7 +429,7 @@
 						{placeName ? m('collections.nearFromPlace', { place: placeName }) : m('collections.nearFromYou')}
 					{/if}
 				</span>
-				<button type="button" class="btn btn-outline" onclick={clearPlace} data-testid="collections-near-clear">
+				<button type="button" class="btn btn-outline" onclick={handsFocus(clearPlace, '[data-testid="collections-near-locate"]')} data-testid="collections-near-clear">
 					{m('collections.nearClear')}
 				</button>
 			</p>
@@ -438,8 +440,8 @@
 					<button
 						type="button"
 						class="btn btn-outline"
-						onclick={savePlace}
-						disabled={saveState === 'saving'}
+						onclick={handsFocus(savePlace, '[data-testid="collections-saved-place-forget"]')}
+						aria-disabled={saveState === 'saving'}
 						aria-describedby="collections-saved-place-note"
 						data-testid="collections-saved-place-save"
 					>
@@ -476,7 +478,7 @@
 			{:else if parksState === 'failed'}
 				<div class="place-failed" role="alert" data-testid="collections-near-parks-failed">
 					<p class="state-msg">{m('parks.loadFailed')}</p>
-					<button type="button" class="btn btn-outline" onclick={loadParks}>{m('parks.retry')}</button>
+					<button type="button" class="btn btn-outline" onclick={handsFocus(loadParks, ['[data-testid="collections-near-parks-failed"] button', '#collections-near-heading'])}>{m('parks.retry')}</button>
 				</div>
 			{:else if nearParks.length === 0}
 				<p class="state-msg" data-testid="collections-near-empty">{m('collections.nearEmpty', { radius: formatDistance(radiusKm * 1000) })}</p>

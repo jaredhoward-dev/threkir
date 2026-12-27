@@ -297,7 +297,7 @@
 		{#if oncancel}
 			<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>{m('clubEditor.cancel')}</button>
 		{/if}
-		<button type="submit" class="btn btn-primary" disabled={!name.trim() || busy}>
+		<button type="submit" class="btn btn-primary" disabled={!name.trim()} aria-disabled={busy}>
 			{#if existing}
 				{busy ? m('clubEditor.saving') : m('clubEditor.saveChanges')}
 			{:else}

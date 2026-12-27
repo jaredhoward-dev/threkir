@@ -6,10 +6,12 @@ import {
 	courseTimeStatus,
 	readCourseTiming,
 	type CourseTimeInput,
+	courseStampsChanged,
 } from './course_time_status.ts';
 
-const ok = { state: 'ok' };
-const unclaimed = { state: 'unclaimed' };
+const at = (state: string, added_by_runner = false) => ({ state, added_by_runner });
+const ok = at('ok');
+const unclaimed = at('unclaimed');
 
 function input(over: Partial<CourseTimeInput> = {}): CourseTimeInput {
 	return { timing: 'finished', read: true, scored: false, times: [], attempts: 0, ...over };
@@ -58,8 +60,8 @@ test('timing that never started says so, scored or not', () => {
 
 test('a time on the run wins over every line', () => {
 	assert.equal(courseTimeStatus(input({ times: [ok] })), 'none');
-	assert.equal(courseTimeStatus(input({ timing: 'started', times: [ok, { state: 'under_review' }] })), 'none');
-	assert.equal(courseTimeStatus(input({ timing: 'not_started', times: [{ state: 'excluded' }] })), 'none');
+	assert.equal(courseTimeStatus(input({ timing: 'started', times: [ok, at('under_review')] })), 'none');
+	assert.equal(courseTimeStatus(input({ timing: 'not_started', times: [at('excluded')] })), 'none');
 });
 
 test('a time on a course the run did not choose leaves the line for the chosen one', () => {
@@ -69,6 +71,15 @@ test('a time on a course the run did not choose leaves the line for the chosen o
 	assert.equal(courseTimeStatus(input({ times: [unclaimed], scored: true })), 'none');
 	assert.equal(courseTimeStatus(input({ times: [unclaimed], attempts: 1 })), 'none');
 	assert.equal(courseTimeStatus(input({ times: [unclaimed, ok] })), 'none');
+});
+
+test('a time the runner added to the board leaves the line for the chosen course', () => {
+	const added = at('ok', true);
+	assert.equal(courseTimeStatus(input({ times: [added] })), 'pending');
+	assert.equal(courseTimeStatus(input({ times: [at('under_review', true)] })), 'pending');
+	assert.equal(courseTimeStatus(input({ timing: 'not_started', times: [added] })), 'notStarted');
+	assert.equal(courseTimeStatus(input({ times: [added], scored: true })), 'none');
+	assert.equal(courseTimeStatus(input({ times: [added, ok] })), 'none');
 });
 
 test('an attempt card wins over every line', () => {
@@ -86,4 +97,18 @@ test('each shown status has its own sentence and none has no key', () => {
 	assert.ok(en[pending!].length > 0);
 	assert.ok(en[notStarted!].length > 0);
 	assert.notEqual(en[pending!], en[notStarted!]);
+});
+
+test('a re-score shows as a rewritten stamp, an effort gone or an effort added', () => {
+	assert.equal(courseStampsChanged({ a: '1', b: null }, { a: '2', b: null }), true);
+	assert.equal(courseStampsChanged({ a: '1', b: null }, { a: '1', b: '2' }), true);
+	assert.equal(courseStampsChanged({ a: '1', b: '1' }, { a: '1' }), true);
+	assert.equal(courseStampsChanged({ a: '1' }, {}), true);
+	assert.equal(courseStampsChanged({ a: '1' }, { a: '1', b: '1' }), true);
+	assert.equal(courseStampsChanged({ a: null }, { b: null }), true);
+});
+
+test('the same stamps are a re-score still waiting', () => {
+	assert.equal(courseStampsChanged({ a: '1', b: null }, { b: null, a: '1' }), false);
+	assert.equal(courseStampsChanged({}, {}), false);
 });

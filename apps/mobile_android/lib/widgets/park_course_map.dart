@@ -5,7 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppMotion, AppSemanticColors, ChartPalette, ReaderPlaceDot, reduceMotion;
+    show
+        AppMotion,
+        AppRadius,
+        AppSemanticColors,
+        ChartPalette,
+        ReaderPlaceDot,
+        reduceMotion;
 
 import '../course_gates.dart';
 import '../course_jump.dart';
@@ -44,6 +50,22 @@ Color parkCourseLineColour(int index, {required bool darkBasemap}) {
   final kinds = (darkBasemap ? ChartPalette.dark : ChartPalette.light).kinds;
   return kinds[index % kinds.length];
 }
+
+/// The map's ground, painted under and round a map colour repeated on a card
+/// or in a map key (decisions § 3418). Not [mapOverlayOutline]: that is white
+/// exactly when the map is dark, so on a light card it vanishes with the pale
+/// colours it should set apart. Same two values as web's `mapLabelHalo`.
+Color courseSwatchGround({required bool darkBasemap}) =>
+    darkBasemap ? const Color(0xFF0F172A) : Colors.white;
+
+/// The 2 dp edge of [courseSwatchGround] round a strip or a key's mark. A
+/// shadow, so it takes no room from the layout.
+List<BoxShadow> courseSwatchEdge({required bool darkBasemap}) => [
+  BoxShadow(
+    color: courseSwatchGround(darkBasemap: darkBasemap),
+    spreadRadius: 2,
+  ),
+];
 
 AppSemanticColors _endPalette(bool darkBasemap) =>
     darkBasemap ? AppSemanticColors.dark : AppSemanticColors.light;
@@ -777,7 +799,15 @@ class ParkCourseMapLegend extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ExcludeSemantics(
-              child: SizedBox.square(dimension: 22, child: mark),
+              child: DecoratedBox(
+                key: const ValueKey('park-course-legend-ground'),
+                decoration: BoxDecoration(
+                  color: courseSwatchGround(darkBasemap: darkBasemap),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                  boxShadow: courseSwatchEdge(darkBasemap: darkBasemap),
+                ),
+                child: SizedBox.square(dimension: 22, child: mark),
+              ),
             ),
             const SizedBox(width: 6),
             Flexible(

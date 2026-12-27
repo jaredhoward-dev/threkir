@@ -12,7 +12,8 @@ them. Nothing moves until an operator runs it, and nothing here runs on
 
 Legacy series with no `timezone` are not touched: their instants were always
 minted in each viewer's own zone and no stored fact says which zone a row
-meant, so they keep the looser server rule (bounds plus a whole-day offset).
+meant, so the server accepts what the series offers for any local date the
+start can have (decisions § 3386, § 3409).
 
 ## What the migration did on push
 

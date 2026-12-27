@@ -689,6 +689,53 @@ void main() {
       final json = recapSnapshotJson(r);
       expect(json['month'], 3);
     });
+
+    test('a month says its counts are its own, a year needs no mark', () {
+      expect(recapSnapshotJson(buildMonthInRunningRecap([], 2026, 3))['countsPeriod'],
+          'month');
+      expect(
+          recapSnapshotJson(buildYearInRunningRecap([], 2026))
+              .containsKey('countsPeriod'),
+          isFalse);
+    });
+  });
+
+  group('recordsSetBetween', () {
+    RecapRecord rec(String distance, int seconds, DateTime at) =>
+        (distance: distance, bestTimeS: seconds, achievedAt: at.toUtc());
+    int march(List<RecapRecord> standing, List<RecapRecord> log) =>
+        recordsSetBetween(standing, log, DateTime(2026, 3), DateTime(2026, 4));
+
+    test('a record beaten in a later month still counts in its own', () {
+      final now = rec('5k', 1300, DateTime(2026, 6, 6, 8));
+      expect(march([now], [now, rec('5k', 1400, DateTime(2026, 3, 7, 8))]), 1);
+      expect(march([now], [now]), 0);
+    });
+
+    test('a distance counts once, and a record from before the log counts', () {
+      final best = rec('5k', 1380, DateTime(2026, 3, 21, 8));
+      expect(march([best], [best, rec('5k', 1400, DateTime(2026, 3, 7, 8))]), 1);
+      expect(march([best, rec('10k', 3000, DateTime(2026, 3, 9, 8))], []), 2);
+    });
+
+    test('the month runs between local midnights', () {
+      expect(march([rec('5k', 1400, DateTime(2026, 3, 1))], []), 1);
+      expect(march([rec('5k', 1400, DateTime(2026, 3, 31, 23, 59, 59))], []), 1);
+      expect(march([rec('5k', 1400, DateTime(2026, 4, 1))], []), 0);
+      expect(march([rec('5k', 1400, DateTime(2026, 2, 28, 23, 59, 59))], []), 0);
+    });
+
+    test('an import logged newest first claims no record an older run held', () {
+      final older = rec('5k', 1350, DateTime(2025, 5, 3, 8));
+      expect(march([older], [rec('5k', 1400, DateTime(2026, 3, 7, 8)), older]), 0);
+      expect(march([older], [rec('5k', 1350, DateTime(2026, 3, 7, 8)), older]), 0);
+    });
+
+    test('a logged time faster than the standing best was corrected', () {
+      final now = rec('5k', 1400, DateTime(2026, 3, 21, 8));
+      expect(march([now], [rec('5k', 400, DateTime(2026, 2, 7, 8))]), 1);
+      expect(march([], [rec('5k', 400, DateTime(2026, 3, 7, 8))]), 0);
+    });
   });
 
   // The flip side of the boundary rule: a streak has to *reach* the period

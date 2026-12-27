@@ -189,8 +189,7 @@ export function checkNameHost(clientName: string, host: string): NameHostCheck {
 }
 
 /// The line under the host. `unknownApp` is a request Auth has already approved
-/// from a runner with several connected apps: Auth's answer does not say which
-/// app it is for, so no name can be checked.
+/// whose app the database could not name either, so no name can be checked.
 export type HostNotice = 'mismatch' | 'unconfirmed' | 'unknownApp' | 'checkHost';
 
 export function hostNotice(clientName: string | null, host: string): HostNotice {
@@ -228,7 +227,7 @@ export type AccessLine = {
 /// Recorded with each approval. The database holds the app to that version on
 /// every read and write, and refuses one above its own
 /// private.mcp_newest_consent_page().
-export const CONSENT_PAGE_VERSION = 3;
+export const CONSENT_PAGE_VERSION = 4;
 
 /// How much one app may change (issue #1684 P3.2, decisions § 3216), narrowest
 /// first. An app nobody chose for is at 'add', what `change` below lists.
@@ -310,24 +309,34 @@ export type ConsentRequest =
 
 const unsafeRedirect = () => Object.assign(new Error('unsafe redirect'), { consentFailure: 'unsafeRedirect' as const });
 
-/// The runner's grants as one comparable value, and the name of the app when
-/// there is only one. Auth answers a request itself only for an app on that
-/// list, so a single name is the asking app's, and an empty list (`grants` is
-/// null) means it was removed since.
-async function readGrants(client: OAuthServerClient): Promise<{ grants: string | null; onlyApp: string | null }> {
+/// The runner's grants as one comparable value, null when the list is empty:
+/// the asking app was removed since.
+async function readGrants(client: OAuthServerClient): Promise<string | null> {
 	const list = await listConnectedApps(client);
-	const apps = groupConnectedApps(list);
-	return {
-		grants: list.length > 0 ? JSON.stringify(list.map((g) => [g.client.id, g.granted_at]).sort()) : null,
-		onlyApp: apps.length === 1 ? apps[0].name : null,
-	};
+	return list.length > 0 ? JSON.stringify(list.map((g) => [g.client.id, g.granted_at]).sort()) : null;
+}
+
+export type ReadRequestAppName = () => PromiseLike<{ data: string | null; error: unknown }>;
+
+/// The app behind a request Auth approved by itself, whose answer carries no
+/// client (decisions § 3405). Null when the database cannot say, and the page
+/// then says it can't tell which app it is.
+async function requestAppName(read: ReadRequestAppName): Promise<string | null> {
+	try {
+		const { data, error } = await read();
+		if (!error) return clientDisplayName(data);
+		console.error('oauth consent: app name not read', error);
+	} catch (e) {
+		console.error('oauth consent: app name not read', e);
+	}
+	return null;
 }
 
 export type ConfirmCheck = 'leave' | 'changed' | 'unread';
 
 /// Asked when the runner allows an app approved before: it may have been
-/// removed in another tab since the page opened, and Auth's answer does not
-/// say which app it is, so any change to the list refuses. A list that was
+/// removed in another tab since the page opened, and the
+/// page knows the app by a name others may share, so any change to the list refuses. A list that was
 /// empty or could not be read when the page opened leaves nothing to compare
 /// with and refuses too; one that cannot be read now is `unread`, and the runner can try again.
 export async function checkBeforeLeaving(
@@ -336,7 +345,7 @@ export async function checkBeforeLeaving(
 ): Promise<ConfirmCheck> {
 	if (request.grants === null) return 'changed';
 	try {
-		return (await readGrants(client)).grants === request.grants ? 'leave' : 'changed';
+		return (await readGrants(client)) === request.grants ? 'leave' : 'changed';
 	} catch (e) {
 		console.error('oauth consent: connected apps not read', e);
 		return 'unread';
@@ -347,18 +356,25 @@ export async function checkBeforeLeaving(
 /// approved before, Auth answers with the finished redirect instead of the
 /// request's details; that is a question here too, and the URL, which carries
 /// the code, is followed only when the runner says so.
-export async function loadConsentRequest(client: OAuthServerClient, authorizationId: string): Promise<ConsentRequest> {
+export async function loadConsentRequest(
+	client: OAuthServerClient,
+	authorizationId: string,
+	readAppName: ReadRequestAppName,
+): Promise<ConsentRequest> {
 	const { data, error } = await client.auth.oauth.getAuthorizationDetails(authorizationId);
 	if (error) throw dbError(error);
 	if (!data) throw new Error('empty authorization details');
 	if ('redirect_url' in data) {
 		const host = redirectHost(data.redirect_url);
 		if (!host) throw unsafeRedirect();
-		const read = await readGrants(client).catch((e) => {
-			console.error('oauth consent: connected apps not read', e);
-			return null;
-		});
-		return { kind: 'confirm', url: data.redirect_url, clientName: read?.onlyApp ?? null, host, grants: read?.grants ?? null };
+		const [grants, clientName] = await Promise.all([
+			readGrants(client).catch((e) => {
+				console.error('oauth consent: connected apps not read', e);
+				return null;
+			}),
+			requestAppName(readAppName),
+		]);
+		return { kind: 'confirm', url: data.redirect_url, clientName, host, grants };
 	}
 	const host = redirectHost(data.redirect_uri);
 	if (!host) throw unsafeRedirect();

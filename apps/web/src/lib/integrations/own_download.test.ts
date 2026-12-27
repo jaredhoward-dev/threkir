@@ -201,9 +201,10 @@ function account(): { store: StravaArchiveStore; calls: string[] } {
 			existingRuns: called('existingRuns', []),
 			shoes: called('shoes', []),
 			saveRun: called('saveRun', null),
-			attachTrack: called('attachTrack', undefined),
-			addPhoto: called('addPhoto', undefined),
+			attachTrack: called('attachTrack', true),
+			addPhoto: called('addPhoto', 'added' as const),
 			setPendingPhotos: called('setPendingPhotos', undefined),
+			exportedRunHere: called('exportedRunHere', null),
 			setShoe: called('setShoe', undefined),
 		},
 	};

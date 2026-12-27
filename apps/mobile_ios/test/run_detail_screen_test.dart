@@ -19,6 +19,8 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/guided_runs_screen.dart';
+import '../lib/deleted_items.dart';
+import '../lib/screens/recently_deleted_screen.dart';
 import '../lib/screens/run_detail_screen.dart';
 import '../lib/settings_sync.dart';
 import '../lib/widgets/live_run_map.dart';
@@ -51,13 +53,14 @@ Run _run({
   bool withTrack = false,
   List<Waypoint>? track,
   Map<String, dynamic>? metadata,
+  RunSource source = RunSource.app,
 }) =>
     Run(
       id: 'run-1',
       startedAt: DateTime.utc(2026, 4, 15, 7, 30),
       duration: duration,
       distanceMetres: distanceMetres,
-      source: RunSource.app,
+      source: source,
       metadata: metadata ??
           (title != null ? {'title': title, 'activity_type': 'run'} : null),
       // The secondary-stats row (which hosts the Calories pill) is
@@ -485,6 +488,12 @@ class _DeletedFilesApi extends ApiClient {
   @override
   Future<bool> restoreTrashedRun(String runId) => restore();
 
+  Set<String> goneOnStrava = const {};
+
+  @override
+  Future<Set<String>> goneOnStravaRunIds(Iterable<String> ids) async =>
+      goneOnStrava.intersection(ids.toSet());
+
   @override
   String? get userId => 'user-1';
 
@@ -610,6 +619,19 @@ class _FakeSettingsSync extends SettingsSyncService {
   Future<SettingsService> reloadedService() => _service!.load();
 }
 
+class _EmptyTrash implements DeletedItemsApi {
+  @override
+  Future<DeletedItemsPage> list(
+          {DateTime? before, int limit = kDeletedItemsPageSize}) async =>
+      parseDeletedItems(const [], limit: limit);
+
+  @override
+  Future<bool> deleteForGood(DeletedItem item) => throw UnimplementedError();
+
+  @override
+  Future<RestoreResult> restore(DeletedItem item) => throw UnimplementedError();
+}
+
 Future<void> _pump(WidgetTester tester, Run run,
     {double? bodyWeightKg,
     LocalRouteStore? routeStore,
@@ -620,6 +642,7 @@ Future<void> _pump(WidgetTester tester, Run run,
     double textScale = 1.0,
     Locale locale = const Locale('en'),
     RunPushBlockReason? blocked,
+    DeletedItemsApi? deletedItemsApi,
     ThemeData? theme}) async {
   SharedPreferences.setMockInitialValues({
     if (bodyWeightKg != null) 'body_weight_kg': bodyWeightKg,
@@ -657,6 +680,7 @@ Future<void> _pump(WidgetTester tester, Run run,
         preferences: prefs,
         apiClient: apiClient,
         settingsSync: settingsSync,
+        deletedItemsApi: deletedItemsApi,
       ),
     ),
   );
@@ -2193,6 +2217,31 @@ void main() {
       expect(find.text('Already in your account'), findsNothing);
     });
 
+    testWidgets('a copy whose other one is in Recently deleted says what will '
+        'work, and opens the list', (tester) async {
+      await _pump(tester, _run(),
+          blocked: RunPushBlockReason.otherCopyInTrash,
+          deletedItemsApi: _EmptyTrash(),
+          textScale: 1.5);
+
+      expect(find.text('Another copy was deleted'), findsOneWidget);
+      expect(find.textContaining('delete the other one for good'),
+          findsOneWidget);
+      expect(find.text('Already in your account'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Retry'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Delete'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final open = find.text('Open Recently deleted');
+      await tester.ensureVisible(open);
+      await tester.pump();
+      await tester.tap(open);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(RecentlyDeletedScreen), findsOneWidget);
+      expect(find.text('Nothing here'), findsOneWidget);
+    });
+
     testWidgets('a run deleted elsewhere says why it is here, and Keep queues it',
         (tester) async {
       final run = _run();
@@ -2372,6 +2421,26 @@ void main() {
           describe: 'the run to be kept');
       await pumpUntilStoreWritesSettle(tester);
       expect(asked, ['restore, waiting to upload: 0']);
+    });
+
+    // Decisions § 3425.
+    testWidgets('Keep refuses a run that was deleted on Strava, and says why',
+        (tester) async {
+      final said = find.text("This run was deleted on Strava, so it can't be kept here.");
+      var restores = 0;
+      final api = _DeletedFilesApi()
+        ..goneOnStrava = {'run-1'}
+        ..restore = () async {
+          restores++;
+          return true;
+        };
+      final store = await keepParked(tester, _run(source: RunSource.strava),
+          api, (_) => said.evaluate().isNotEmpty);
+      expect(restores, 0);
+      expect(store.unsyncedRuns, isEmpty);
+      expect(store.blockedReason('run-1'), RunPushBlockReason.deletedElsewhere);
+      expect(find.widgetWithText(OutlinedButton, 'Delete'), findsOneWidget);
+      await letBannerGo(tester);
     });
 
     testWidgets('Keep waits when the run could not be restored, and says so',

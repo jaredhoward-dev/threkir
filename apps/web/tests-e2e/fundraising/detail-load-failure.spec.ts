@@ -89,6 +89,7 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 		await banner.getByRole('button', { name: 'Retry' }).click();
 		await expect(page.getByTestId('fundraiser-load-error')).toHaveCount(0, { timeout: 15_000 });
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	});
 
 	test('a failed totals or feed read reports that panel without blanking the page', async ({
@@ -100,6 +101,11 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 		// nothing. The campaign row itself still reads fine, so the page must
 		// stay up and each panel must own its failure.
 		let failPanels = true;
+		let release = () => {};
+		let held: Promise<void> = Promise.resolve();
+		const holdReads = () => {
+			held = new Promise((r) => (release = r));
+		};
 		for (const rpc of ['fundraiser_totals', 'fundraiser_feed']) {
 			await page.route(`**/rest/v1/rpc/${rpc}*`, async (route) => {
 				if (failPanels) {
@@ -110,6 +116,7 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 					});
 					return;
 				}
+				await held;
 				await route.fallback();
 			});
 		}
@@ -134,11 +141,43 @@ test.describe('/fundraisers/[id] — a failed read is not a missing campaign', (
 
 		// Each retry re-reads only its own panel.
 		failPanels = false;
+		holdReads();
 		await totalsError.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByTestId('fundraiser-totals-loading')).toBeVisible();
+		await expect(page.getByRole('progressbar')).toHaveCount(0);
+		release();
 		await expect(page.getByTestId('fundraiser-totals-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByRole('progressbar')).toBeFocused();
 		await expect(page.getByTestId('fundraiser-feed-error')).toBeVisible();
+		holdReads();
 		await feedError.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByTestId('fundraiser-feed-loading')).toBeVisible();
+		await expect(page.getByText('Be the first to donate.')).toHaveCount(0);
+		release();
 		await expect(page.getByTestId('fundraiser-feed-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.locator('#fundraiser-feed-heading')).toBeFocused();
+	});
+
+	test('the poll after a donation hands focus on when it takes a focused Retry away', async ({ page, mockRoute }) => {
+		let failPanels = true;
+		for (const rpc of ['fundraiser_totals', 'fundraiser_feed']) {
+			await mockRoute(page, `**/rest/v1/rpc/${rpc}*`, async (route) => {
+				if (!failPanels) return route.fallback();
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: `simulated ${rpc} failure` }),
+				});
+			});
+		}
+		await page.clock.install();
+		await page.goto(`/fundraisers/${fundraiserId}?donated=1`);
+		const totalsRetry = page.getByTestId('fundraiser-totals-error').getByRole('button', { name: 'Retry' });
+		await totalsRetry.focus({ timeout: 15_000 });
+		failPanels = false;
+		await page.clock.runFor(1_500);
+		await expect(page.getByTestId('fundraiser-totals-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByRole('progressbar')).toBeFocused();
 	});
 
 	test('a genuinely absent fundraiser still gets the not-found line', async ({ page }) => {

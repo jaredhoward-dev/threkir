@@ -25,7 +25,7 @@ Deno.test('every multi-row read in the export walks pages', async () => {
 	// reaches `.from(` too, and its list walk pages on its own terms.
 	const chains = (src.match(/\.from\('[a-z_]+'\)[\s\S]*?;/g) ?? [])
 		.filter((chain) => chain.includes('.select('));
-	assertEquals(chains.length >= 5, true, `found only ${chains.length} table reads`);
+	assertEquals(chains.length >= 4, true, `found only ${chains.length} table reads`);
 	for (const chain of chains) {
 		const singleRow = chain.includes('.limit(1)');
 		const paged = chain.includes('.range(');

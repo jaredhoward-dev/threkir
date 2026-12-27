@@ -93,6 +93,37 @@ void main() {
     expectParked(store);
   });
 
+  test('one whose other copy is in Recently deleted says so, again after a '
+      'retry, and keeps the edit', () async {
+    await store.save(import('r', metadata: {'title': 'Morning run'}));
+    await store.update(import('r', metadata: {'title': 'With Sam'}));
+    Future<void> skipped() => store.yieldToStored({'r': 'r'},
+        owner: 'user-1', inTrash: const {'r'});
+    await skipped();
+    expect(store.blockedReason('r'), RunPushBlockReason.otherCopyInTrash);
+
+    await store.retryAlreadyInAccount('r');
+    expect(store.unsyncedRuns.single.id, 'r');
+    await skipped();
+    final reopened = LocalRunStore();
+    await reopened.init(overrideDirectory: dir);
+    expect(reopened.blockedReason('r'), RunPushBlockReason.otherCopyInTrash);
+    expect((await reopened.runById('r'))!.metadata!['title'], 'With Sam');
+  });
+
+  test('a copy read from a file says so too, before Retry and after', () async {
+    await store.save(import('r', metadata: {'exported_run_id': 'first'}));
+    await store.update(import('r',
+        metadata: {'exported_run_id': 'first', 'title': 'With Sam'}));
+    Future<void> skipped() => store.yieldToStored({'r': 'r'},
+        owner: 'user-1', inTrash: const {'r'});
+    await skipped();
+    expect(store.blockedReason('r'), RunPushBlockReason.otherCopyInTrash);
+    await store.retryAlreadyInAccount('r');
+    await skipped();
+    expect(store.blockedReason('r'), RunPushBlockReason.otherCopyInTrash);
+  });
+
   test('retry leaves a run parked for another reason alone', () async {
     await store.save(import('r'));
     await store.markBlocked({'r': RunPushBlockReason.trackTooLarge});

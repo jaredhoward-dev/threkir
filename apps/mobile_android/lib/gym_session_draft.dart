@@ -10,13 +10,17 @@
 /// resumed only when [gymDraftFitsSteps] finds nothing would move.
 library;
 
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart' show MetadataKeys;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:run_recorder/run_recorder.dart' show GymRunnerStep;
 
+import 'backend_timeout.dart' show kUnfinishedSessionWait;
 import 'gym_prs.dart';
 import 'gym_routine.dart';
 import 'local_gym_store.dart';
-import 'local_routine_store.dart' show StoredRoutine;
+import 'local_routine_store.dart' show RoutineSyncState, StoredRoutine;
+import 'offline_sync_store.dart' show SyncState, storedClockOrEpoch;
 
 /// Does a `gym_workouts` row's metadata bag carry an in-flight guided session?
 ///
@@ -70,6 +74,7 @@ int gymDraftLoggedCount(Object? metadata) {
 Future<void> saveGymDraftAsIs(LocalGymStore store, StoredGymWorkout draft) =>
     store.updateLocal(
       draft.id,
+      from: store.editStart(draft.copy),
       metadata: {...(draft.row['metadata'] as Map? ?? const {})}
         ..remove(MetadataKeys.gymSessionDraft),
     );
@@ -166,6 +171,124 @@ bool gymRoutineChangedSince(Object? routineModifiedAt, Object? sessionStartedAt)
       sessionStartedAt is String ? DateTime.tryParse(sessionStartedAt) : null;
   if (modified == null || started == null) return true;
   return modified.isAfter(started);
+}
+
+/// An unfinished session and what resuming it needs. `outdated` when the
+/// routine no longer lines up with the sets already logged.
+typedef GymDraftOffer = ({
+  StoredGymWorkout draft,
+  StoredRoutine routine,
+  bool outdated,
+});
+
+/// The newest unfinished session in [workouts] (newest first), of [routineId]
+/// alone when given. One that carries its own steps resumes whatever happened
+/// to the routine. One saved by an older app needs the routine to replay onto,
+/// and is passed over when [routineById] no longer has it.
+GymDraftOffer? gymDraftOffer(
+  List<StoredGymWorkout> workouts, {
+  required StoredRoutine? Function(String id) routineById,
+  String? routineId,
+}) {
+  for (final w in workouts) {
+    final meta = w.row['metadata'];
+    if (!hasGymSessionDraft(meta)) continue;
+    final rid = (meta as Map)[MetadataKeys.routineId];
+    if (rid is! String || (routineId != null && rid != routineId)) continue;
+    final routine = routineById(rid);
+    if (gymDraftSteps(meta) != null) {
+      return (
+        draft: w,
+        routine: StoredRoutine(
+          row: {'id': rid, 'title': w.workout.title ?? routine?.title},
+          exercises: routine?.exercises ?? const [],
+          syncState: RoutineSyncState.synced,
+        ),
+        outdated: false,
+      );
+    }
+    if (routine == null) continue;
+    final fits = gymDraftFitsSteps(
+      meta,
+      loggedSets: w.sets,
+      stepKeys: [for (final s in storedRoutineSteps(routine)) s.exerciseKey],
+      changedSinceStart: gymRoutineChangedSince(
+          routine.row['last_modified_at'], w.row['started_at']),
+    );
+    return (draft: w, routine: routine, outdated: !fits);
+  }
+  return null;
+}
+
+/// Bring [store] up to the server on [routineId]'s unfinished session, so that
+/// [offer] reads one started, carried on, finished or deleted elsewhere. Work
+/// this phone has not sent stays as it is, and so does a copy newer than the
+/// one the server answered with. Nothing is written once [mayWrite] says no.
+/// A failed read throws.
+Future<void> refreshOpenGymDraft(
+  ApiClient api,
+  LocalGymStore store, {
+  required String routineId,
+  required GymDraftOffer? Function() offer,
+  required bool Function() mayWrite,
+}) async {
+  final checked = <String>{};
+  final open = await api.fetchGymSessionDraft(routineId);
+  if (!mayWrite()) return;
+  if (open != null) {
+    final found = StoredGymWorkout(
+      row: open.workout,
+      sets: open.sets,
+      syncState: SyncState.synced,
+      lastModifiedAt: storedClockOrEpoch(open.workout['last_modified_at']),
+    );
+    checked.add(found.id);
+    final held = store.byId(found.id);
+    if (held == null || !held.lastModifiedAt.isAfter(found.lastModifiedAt)) {
+      await store.installRestored(found);
+    }
+  }
+  // One this phone still holds as unfinished, which the server did not name.
+  for (var held = offer();
+      held != null &&
+          held.draft.syncState == SyncState.synced &&
+          checked.add(held.draft.id);
+      held = offer()) {
+    final there =
+        await store.pullOne(api, held.draft.id, mayWrite: mayWrite);
+    if (there == null) return;
+  }
+}
+
+/// [refreshOpenGymDraft] before a session is started or resumed. One started,
+/// carried on or finished on another device since the last refresh is not in
+/// the phone's store. Waits [kUnfinishedSessionWait] at most, and not at all
+/// when this phone holds an unfinished session it has yet to send. An answer
+/// after that is dropped (decisions § 3390). Never throws.
+Future<void> askForOpenGymDraft(
+  ApiClient? api,
+  LocalGymStore store, {
+  required String routineId,
+  required GymDraftOffer? Function() offer,
+}) async {
+  final reader = api?.userId;
+  if (api == null || reader == null) return;
+  final held = offer();
+  if (held != null && held.draft.syncState != SyncState.synced) return;
+  var waiting = true;
+  try {
+    await refreshOpenGymDraft(
+      api,
+      store,
+      routineId: routineId,
+      offer: offer,
+      mayWrite: () => waiting && api.userId == reader,
+    ).timeout(kUnfinishedSessionWait);
+  } catch (e) {
+    debugPrint('gym_session_draft: asking for a draft failed: $e');
+  } finally {
+    waiting = false;
+  }
 }
 
 /// A stored routine as the ordered per-set steps a session runs.

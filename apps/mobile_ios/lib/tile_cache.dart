@@ -10,6 +10,7 @@ import 'package:http_cache_file_store/http_cache_file_store.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'offline_tile_pack.dart';
+import 'row_file.dart';
 
 /// Persistent on-disk cache for MapTiler tiles shared by every live map
 /// instance in the app. Tiles survive across app launches — so the second
@@ -90,7 +91,9 @@ class TileCache {
   /// 45 Hz must hand `TileLayer` the same object every frame.
   static TileProvider tileProviderForRoute(String? routeId) {
     final root = _offlinePacksRoot;
-    if (routeId == null || root == null) return tileProvider;
+    if (routeId == null || !isRowId(routeId) || root == null) {
+      return tileProvider;
+    }
     return _packProviders[routeId] ??= OfflinePackTileProvider(
       packDir: Directory('$root/$routeId'),
       fallback: tileProvider,

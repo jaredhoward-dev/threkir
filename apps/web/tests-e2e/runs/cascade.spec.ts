@@ -7,7 +7,8 @@ import {
 	insertRun
 } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
-import { readCount, readMaybeRow, readRows } from '../fixtures/db-read';
+import { readCount, readMaybeRow } from '../fixtures/db-read';
+import { runFilesListedForErase } from '../fixtures/run-files';
 
 /**
  * Backend boundary: deleting a `runs` row cascades to every child
@@ -132,12 +133,8 @@ test.describe('/runs/[id] — delete cascades through every child table', () => 
 		);
 		expect(stillThere).toBeNull();
 
-		// Storage object swept by the permanent delete.
-		const list = await readRows(
-			'runs Storage objects under the owner prefix',
-			admin.storage.from('runs').list(USER_A.id, { search: runId })
-		);
-		expect(list.find((f) => f.name.startsWith(runId))).toBeUndefined();
+		// Its track is handed to the job that erases it, in the row's own delete.
+		expect(await runFilesListedForErase(runId)).toEqual([`${USER_A.id}/${runId}.json.gz`]);
 	});
 
 	test('cascade also sweeps run_photos + their Storage objects when the run is deleted', async ({

@@ -175,6 +175,37 @@ void main() {
       expect(find.text('10.00 km'), findsNothing);
     });
 
+    testWidgets('a month off is a flat bar, read out with its month and zero',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(
+        tester,
+        runs: [
+          _run(startedAt: DateTime(2026, 1, 10, 7), distanceM: 5000),
+          _run(startedAt: DateTime(2026, 3, 10, 7), distanceM: 10000),
+          _run(startedAt: DateTime(2026, 5, 10, 7), distanceM: 5000),
+        ],
+        now: now,
+        textScale: 2.0,
+      );
+      await tester.tap(find.text('Month'));
+      await tester.pump();
+      final spoken = [
+        "Jan '26: 5.00 km",
+        "Feb '26: 0.00 km",
+        "Mar '26: 10.00 km",
+        "Apr '26: 0.00 km",
+        "May '26: 5.00 km",
+      ];
+      for (final label in spoken) {
+        expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+      }
+      expect(find.bySemanticsLabel("May '26"), findsNothing,
+          reason: 'a printed date is part of its bar, not a second stop');
+      expect(_barHeights(tester), [55, 2, 110, 2, 55]);
+      semantics.dispose();
+    });
+
     testWidgets('the dates sit under their bars, whole, at any text size',
         (tester) async {
       // Twelve weeks. Tilted under every bar, a date ran across the bar beside
@@ -422,3 +453,17 @@ List<Color> _barColours(WidgetTester tester) => tester
     .where((d) => d.borderRadius is BorderRadius)
     .map((d) => d.color!)
     .toList();
+
+/// Heights of the rendered bars, in column order.
+List<double> _barHeights(WidgetTester tester) => [
+      for (final e in find
+          .descendant(
+            of: find.byType(MileageTrendCard),
+            matching: find.byWidgetPredicate((w) =>
+                w is Container &&
+                w.decoration is BoxDecoration &&
+                (w.decoration! as BoxDecoration).borderRadius is BorderRadius),
+          )
+          .evaluate())
+        e.size!.height,
+    ];

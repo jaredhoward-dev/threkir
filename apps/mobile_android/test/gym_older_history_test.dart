@@ -41,6 +41,7 @@ class _Api extends ApiClient {
     final gone = oldGone;
     await hold?.future;
     if (fail) throw Exception('offline');
+    olderAnswered++;
     return [
       if (!gone) _olderSet('old', 'Bench', 140),
       // The newest page's own oldest workout comes back too.
@@ -51,6 +52,22 @@ class _Api extends ApiClient {
   @override
   Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
       fetchGymWorkoutsWithSets({int limit = 50}) async => _page(limit);
+
+  /// How far the older read had got at each read of the routine.
+  final routineReads = <int>[];
+
+  @override
+  Future<
+      ({
+        GymRoutineRow routine,
+        List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})>
+            exercises,
+      })?> fetchGymRoutineDetail(String id) async {
+    routineReads.add(olderAnswered);
+    return null;
+  }
+
+  int olderAnswered = 0;
 
   @override
   Future<({GymWorkoutRow workout, List<GymSetRow> sets})?>
@@ -98,7 +115,8 @@ Map<String, dynamic> _olderSet(String workout, String name, num weight) => {
 
 /// [count] workouts a day apart, newest first: `w0` lifted 110, the rest 100.
 List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})> _page(
-        int count) =>
+        int count,
+        {String? routineId}) =>
     [
       for (var i = 0; i < count; i++)
         (
@@ -110,6 +128,7 @@ List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})> _page(
                 .toIso8601String(),
             'is_public': false,
             'last_modified_at': '2026-06-01T00:00:00+00:00',
+            if (routineId != null) 'metadata': {'routine_id': routineId},
           },
           sets: [
             {
@@ -412,6 +431,64 @@ void main() {
     expect(find.text('No history for this exercise yet.'), findsNothing);
   });
 
+  group('first launch after an update: synced workouts and no mark file', () {
+    File mark() => File('${dir.path}/older_history.mark');
+
+    Future<void> seedUnmarked(WidgetTester tester) async {
+      await seed(tester, count: 3);
+      await tester.runAsync(() async {
+        mark().deleteSync();
+        store = LocalGymStore();
+        await store.init(overrideDirectory: dir);
+      });
+    }
+
+    testWidgets('offline, records say they could not be checked and offer '
+        'Retry', (tester) async {
+      await seedUnmarked(tester);
+      api.fail = true;
+      await show(tester, GymRecordsScreen(api: api, store: store));
+      expect(find.text(_failed), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.textContaining('sessions'), findsNothing);
+      expect(find.textContaining('110'), findsNothing);
+    });
+
+    testWidgets('offline, an exercise lists its sessions under the notice, '
+        'with no headline', (tester) async {
+      await seedUnmarked(tester);
+      api.fail = true;
+      await show(tester,
+          GymExerciseScreen(api: api, store: store, exerciseName: 'Bench'));
+      expect(find.text(_failed), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.textContaining('× 5'), findsWidgets);
+      expect(find.text('Heaviest'), findsNothing);
+      expect(find.textContaining('sessions'), findsNothing);
+    });
+
+    testWidgets('online, one older read brings the records, and writes no mark',
+        (tester) async {
+      await seedUnmarked(tester);
+      await show(tester, GymRecordsScreen(api: api, store: store));
+      expect(api.reads, 1);
+      expect(api.upTo,
+          DateTime.utc(2026, 6, 1).subtract(const Duration(days: 2)));
+      expect(find.text(_failed), findsNothing);
+      expect(find.byType(ListSkeleton), findsNothing);
+      expect(find.textContaining('140'), findsWidgets);
+
+      // Only an unwindowed refresh settles it: the next launch asks again.
+      expect(mark().existsSync(), isFalse);
+      late LocalGymStore next;
+      await tester.runAsync(() async {
+        next = LocalGymStore();
+        await next.init(overrideDirectory: dir);
+      });
+      expect(next.olderSetsMissing, isTrue);
+    });
+  });
+
   testWidgets('a workout keeps the record it can check', (tester) async {
     await seed(tester, count: 3);
     await show(
@@ -426,5 +503,29 @@ void main() {
         tester, GymDetailScreen(api: api, store: store, workoutId: 'w0'));
     expect(find.text(_failed), findsOneWidget);
     expect(find.text('Heaviest'), findsNothing);
+  });
+
+  testWidgets('next targets do not wait for the older read, then follow it',
+      (tester) async {
+    await seed(tester);
+    await tester.runAsync(() => store.replaceFromServer(
+        _page(kGymFetchLimit, routineId: 'r1'),
+        fetchLimit: kGymFetchLimit));
+    api.hold = Completer();
+    await show(
+        tester, GymDetailScreen(api: api, store: store, workoutId: 'w0'));
+    expect(api.routineReads, [0]);
+    api.fail = true;
+    api.hold!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(_failed), findsOneWidget);
+    api
+      ..fail = false
+      ..routineReads.clear();
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.routineReads, [1]);
   });
 }

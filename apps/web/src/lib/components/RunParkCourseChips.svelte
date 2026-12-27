@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import { claimParkCourseEffort, fetchRunParkCourseTimes } from '#lib/core/data.ts';
 	import {
+		courseClaimAnnouncementKey,
 		courseClaimCanRetry,
 		courseClaimRefusalKey,
 		courseTimeLabel,
@@ -14,6 +16,8 @@
 	import { boardPeriodParam, COURSE_BOARD_HASH, regionSlug, type RunParkCourseTime } from '#lib/parks/park_courses.ts';
 	import { monthName } from '#lib/format/calendar.ts';
 	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
+	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		runId: string;
@@ -59,12 +63,21 @@
 		}
 	}
 
+	// Derived, so the page re-reading the same run is not a change of run: the
+	// page asks for a re-read through `refresh`, once a re-score has landed.
+	const shownRunId = $derived(runId);
+
 	$effect(() => {
 		void refresh;
-		if (isOwner) void load();
+		void shownRunId;
+		if (isOwner) untrack(() => void load());
 	});
 
 	const groups = $derived(groupCourseTimes(times));
+
+	// Retry and Add to board each go away when they work: focus lands on the
+	// time's chip, else the first chip or Add to board that is left.
+	const COURSE_TIMES_FOCUS = ['[data-testid="run-park-course-chip"]', '[data-testid="run-course-claim-add"]'];
 
 	/// Add to board (issue #1661): one claim at a time, and a refusal stays
 	/// under its own time until the next press.
@@ -82,6 +95,11 @@
 			times = withClaimOutcome(times, t.effort_id, outcome);
 			ontimes?.(times, forRunId);
 			await load();
+			if (forRunId !== runId) return;
+			showToast(
+				m(courseClaimAnnouncementKey(times.find((time) => time.effort_id === t.effort_id)), { course: courseTimeLabel(t) }),
+				'success',
+			);
 		} catch (e) {
 			console.warn('add to board failed', e);
 			if (forRunId === runId) claimRefused = { ...claimRefused, [t.effort_id]: courseClaimRefusalKey(e) };
@@ -122,14 +140,14 @@
 	{#if failed}
 		<p class="park-course-error" role="status" data-testid="run-park-courses-error">
 			<span>{m('runDetail.parkCoursesLoadFailed')}</span>
-			<button type="button" class="retry" onclick={load} disabled={loading} aria-busy={loading}>{m('runs.retry')}</button>
+			<button type="button" class="retry" onclick={handsFocus(() => (loading ? undefined : load()), COURSE_TIMES_FOCUS)} aria-disabled={loading} aria-busy={loading}>{m('runs.retry')}</button>
 		</p>
 	{:else}
 		{#if groups.listed.length > 0}
 			<ul class="park-course-chips" aria-label={m('runDetail.parkCourses')} data-testid="run-park-courses">
 				{#each groups.listed as t (t.effort_id)}
 					<li>
-						<a class="park-course-chip" href={href(t)} data-testid="run-park-course-chip">
+						<a class="park-course-chip" href={href(t)} data-effort-id={t.effort_id} data-testid="run-park-course-chip">
 							<span class="material-symbols" aria-hidden="true">park</span>
 							<span class="name">{courseTimeLabel(t)}</span>
 							<span class="time">{formatDuration(t.time_seconds)}</span>
@@ -155,11 +173,11 @@
 								<button
 									type="button"
 									class="btn btn-secondary claim-add"
-									disabled={claiming !== null}
+									aria-disabled={claiming !== null}
 									aria-busy={claiming === t.effort_id}
 									aria-label={m('courseClaim.addAria', { course: courseTimeLabel(t) })}
 									data-testid="run-course-claim-add"
-									onclick={() => addToBoard(t)}
+									onclick={handsFocus(() => addToBoard(t), [`[data-effort-id="${t.effort_id}"]`, ...COURSE_TIMES_FOCUS])}
 								>{m('courseClaim.add')}</button>
 							{/if}
 							<AdminEffortLink effortId={t.effort_id} />

@@ -21,6 +21,7 @@
 	import { DELETED_ITEM_KIND_KEYS, RESTORE_RESULTS } from '#lib/settings/recently_deleted_copy.ts';
 	import { deleteForGood, fetchDeletedItems, restoreDeletedItem } from '#lib/settings/recently_deleted_api.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let view = $state<'loading' | 'off' | 'failed' | 'ready'>('loading');
 	let items = $state<DeletedItem[]>([]);
@@ -57,14 +58,8 @@
 
 	onMount(load);
 
-	async function retry() {
-		await load();
-		await tick();
-		content?.focus();
-	}
-
 	async function loadMore() {
-		if (loadingMore || before === null) return;
+		if (loadingMore || busy !== null || before === null) return;
 		loadingMore = true;
 		moreError = null;
 		try {
@@ -154,7 +149,9 @@
 			problem = { key: item.key, text: m(result.key, { name: nameOf(item) }) };
 			return focusRow(item.key);
 		}
-		showToast(m(result.key, { name: nameOf(item) }), result.tone);
+		const said = m(result.key, { name: nameOf(item) });
+		const back = answer === 'restored' || answer === 'already_restored';
+		showToast(back && item.goneOnStrava ? `${said} ${m('recentlyDeleted.goneOnStrava')}` : said, result.tone);
 		await remove(item);
 	}
 
@@ -203,7 +200,7 @@
 				data-testid="deleted-load-error"
 			>
 				{#snippet actions()}
-					<button type="button" class="btn btn-outline tall" onclick={retry} data-testid="deleted-retry">
+					<button type="button" class="btn btn-outline tall" onclick={handsFocus(load, () => document.querySelector<HTMLElement>('[data-testid="deleted-retry"]') ?? content)} data-testid="deleted-retry">
 						{m('settingsAccount.retry')}
 					</button>
 				{/snippet}
@@ -219,6 +216,7 @@
 							{#if item.name !== null || item.kind !== 'run'}<span class="line">{kindLine(item)}</span>{/if}
 							<span class="line">{m('recentlyDeleted.on', { date: formatDate(item.deletedAt) })}</span>
 							<span class="line left" data-testid="deleted-time-left">{m('recentlyDeleted.daysLeft', { days: daysLeft(item.expiresAt, now) })}</span>
+							{#if item.goneOnStrava}<span class="line left" data-testid="deleted-gone-on-strava">{m('recentlyDeleted.goneOnStrava')}</span>{/if}
 							{#if problem?.key === item.key}
 								<span class="item-problem" role="alert" data-testid="deleted-problem">{problem.text}</span>
 							{/if}
@@ -258,8 +256,8 @@
 				<button
 					type="button"
 					class="btn btn-outline tall more"
-					onclick={loadMore}
-					disabled={loadingMore || busy !== null}
+					onclick={handsFocus(loadMore, () => content)}
+					aria-disabled={loadingMore || busy !== null}
 					aria-busy={loadingMore}
 					data-testid="deleted-load-more"
 				>

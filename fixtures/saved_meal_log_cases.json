@@ -49,6 +49,16 @@
 			]
 		},
 		{
+			"name": "a recipe goes to the meal the runner names, not the one it was saved in",
+			"saved": { "kind": "recipe", "name": "Chili", "servings": 2, "meal_slot": "dinner", "items": [
+				{ "item_name": "Mince", "quantity": 1, "calories": 300, "protein_g": 26, "carbs_g": 0, "fat_g": 20, "external_id": null }
+			] },
+			"servings": 1, "meal_slot": "lunch",
+			"expect": [
+				{ "item_name": "Chili", "meal_slot": "lunch", "calories": 150, "protein_g": 13, "carbs_g": 0, "fat_g": 10, "product_ref": null }
+			]
+		},
+		{
 			"name": "two servings of a recipe hold what two taps write",
 			"saved": { "kind": "recipe", "name": "Chili", "servings": 3, "meal_slot": null, "items": [
 				{ "item_name": "Mince", "quantity": 1, "calories": 100, "protein_g": 10, "carbs_g": 0, "fat_g": 5, "external_id": null }

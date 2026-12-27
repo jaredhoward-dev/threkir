@@ -29,7 +29,13 @@ import (
 //     read the activity again and narrow the run when its audience on
 //     Strava is narrower than the one last seen (AudienceAfterStravaUpdate),
 //     never widen it. `updates.private` is not required: Strava sends it
-//     only for a move to or from Only You.
+//     only for a move to or from Only You. For a run the link imported,
+//     the name, type and figures are then compared with what Strava last
+//     said (takeStravaEdit, decisions § 3412).
+//   - An activity `delete` for such a run → once Strava answers that the
+//     activity is gone, the run goes to Recently deleted
+//     (handler_strava_edits.go). A link that has ended counts here too
+//     (decisions § 3425).
 //   - Any other aspect → finish_job(done).
 //   - Integration row missing (user disconnected since the webhook
 //     fired) → finish_job(done). Strava would retry forever on
@@ -58,7 +64,7 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		return fmt.Errorf("strava_event: bad payload: %w", err)
 	}
 	remembered := p.ImportedRunID
-	err := w.processStravaEvent(ctx, &p)
+	err := w.processStravaEvent(ctx, &p, job.Attempts <= 1)
 	if err == nil || !stravaRetryable(err) {
 		return err
 	}
@@ -137,12 +143,13 @@ func (w *Worker) errStravaNotConfigured() error {
 }
 
 // processStravaEvent sets p.ImportedRunID once a create has a run here.
-func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) error {
+// firstAttempt says no earlier attempt has seen this event's grant refused.
+func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload, firstAttempt bool) error {
 	if p.IsAthleteDeauthorization() {
 		return w.handleStravaDeauthorization(ctx, *p)
 	}
-	updated := p.IsActivityUpdate()
-	if p.ObjectType != "activity" || (p.AspectType != "create" && !updated) {
+	updated, deleted := p.IsActivityUpdate(), p.IsActivityDelete()
+	if p.ObjectType != "activity" || (p.AspectType != "create" && !updated && !deleted) {
 		// Strava ack'd 200 already at the webhook endpoint for these;
 		// the job exists only because we enqueued before filtering.
 		// Drop cleanly.
@@ -160,17 +167,39 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 	if err != nil {
 		return fmt.Errorf("strava_event: integration lookup: %w", err)
 	}
-	if userID == "" {
+	if userID == "" && !deleted {
 		w.Log.Info("strava_event: no integration for athlete; dropping", "owner_id", p.OwnerID)
 		return nil
 	}
 
-	existing, err := w.Backend.FindStravaRun(ctx, userID, p.ObjectID)
-	if err != nil {
+	var existing *StravaRunRef
+	var holders []StravaLink
+	var notHereYet error
+	if deleted {
+		holders, notHereYet, err = w.askAboutStravaDeletion(ctx, p)
+		if err != nil {
+			return err
+		}
+		if len(holders) == 0 {
+			return notHereYet
+		}
+		if userID == "" {
+			return w.removeRunsWithNobodyToAsk(ctx, holders, p)
+		}
+	} else if existing, err = w.Backend.FindStravaRun(ctx, userID, p.ObjectID); err != nil {
 		return fmt.Errorf("strava_event: dedupe check: %w", err)
 	}
 	if updated && existing == nil {
 		return nil
+	}
+	// A failed check is returned once the audience is settled, so it never
+	// leaves a run open that Strava has made private.
+	followed := false
+	var followedErr error
+	if updated {
+		if followed, followedErr = w.Backend.FollowsStravaActivity(ctx, userID, p.ObjectID); followedErr != nil {
+			followedErr = fmt.Errorf("strava_event: followed check: %w", followedErr)
+		}
 	}
 	if !updated && existing == nil && p.ImportedRunID != "" {
 		w.Log.Info("strava_event: run deleted since an earlier attempt; not imported again",
@@ -180,11 +209,11 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 	if !updated && existing != nil {
 		p.ImportedRunID = existing.ID
 	}
-	if updated && !existing.IsPublic && !existing.FollowersOnly {
+	if updated && !followed && !existing.IsPublic && !existing.FollowersOnly {
 		// Nothing here to narrow, so no Strava request is spent on it. The
 		// update goes unread, so the audience recorded for the run is dropped
 		// rather than trusted later.
-		return w.forgetStravaAudience(ctx, userID, p.ObjectID, existing)
+		return errors.Join(w.forgetStravaAudience(ctx, userID, p.ObjectID, existing), followedErr)
 	}
 	// A run an earlier attempt inserted without its track is finished below.
 	if !updated && existing != nil && !existing.OwedTrack() {
@@ -201,6 +230,9 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 		// the disconnect, or Vault returned nothing. Either way we
 		// can't act on this event — ack as done so Strava stops
 		// retrying.
+		if deleted {
+			return errors.Join(w.removeRunsWithNobodyToAsk(ctx, holders, p), notHereYet)
+		}
 		w.Log.Info("strava_event: no access token in vault; dropping", "user_id", userID)
 		return nil
 	}
@@ -216,7 +248,10 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 		if refreshErr == nil && fresh != nil && fresh.AccessToken != "" {
 			accessToken = fresh.AccessToken
 			expiry := time.Unix(fresh.ExpiresAt, 0).UTC()
-			if setErr := w.Backend.SetIntegrationTokens(ctx, userID, "strava",
+			// Compare-and-set, as every refresh: it never replaces a newer pair,
+			// and it takes back an end the sweep wrote when it lost this race
+			// (decisions § 3366).
+			if _, setErr := w.Backend.SetIntegrationTokensCAS(ctx, userID, "strava", tokens.RefreshToken,
 				fresh.AccessToken, fresh.RefreshToken, expiry); setErr != nil {
 				w.Log.Warn("strava_event: token persist after refresh failed",
 					"err", setErr, "user_id", userID)
@@ -227,12 +262,25 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 			// the user must re-connect. Anything else is remembered, because
 			// a read refused after it says nothing about the activity.
 			refreshFailedForNow = stravaRefreshFailureForNow(refreshErr)
+			if refreshFailedForNow == nil {
+				newer, readErr := w.stravaTokenStoredSince(ctx, userID, tokens.RefreshToken, firstAttempt)
+				refreshFailedForNow = readErr
+				if newer != "" {
+					accessToken = newer
+				} else if deleted && readErr == nil {
+					return errors.Join(w.removeRunsWithNobodyToAsk(ctx, holders, p), notHereYet)
+				}
+			}
 			w.Log.Warn("strava_event: proactive refresh failed; trying with old token",
 				"err", refreshErr, "user_id", userID, "grant_dead", refreshFailedForNow == nil)
 		}
 	}
 
 	if existing != nil && !updated {
+		if refreshFailedForNow != nil && !time.Now().Before(*tokens.TokenExpiry) {
+			// An expired token's refusal would be taken as the track's own.
+			return refreshFailedForNow
+		}
 		return w.storeStravaTrack(ctx, accessToken, p.ObjectID, existing.ID, userID, existing.ActivityType, existing.StartedAt)
 	}
 
@@ -267,6 +315,13 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 			}
 			return refreshFailedForNow
 		}
+		if deleted {
+			if !result.Gone {
+				w.Log.Warn("strava_event: deletion not confirmed, the grant was refused; run kept", "activity_id", p.ObjectID)
+				return nil
+			}
+			return errors.Join(w.removeRunsDeletedOnStrava(ctx, holders, p), notHereYet)
+		}
 		if updated {
 			w.Log.Warn("strava_event: updated activity unreadable; run left as it is",
 				"activity_id", p.ObjectID, "run_id", existing.ID)
@@ -281,8 +336,24 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 		return errors.New("strava_event: fetch ok but activity nil")
 	}
 
-	if updated {
+	if deleted {
+		// Strava sends a delete for an activity its owner only hid from us
+		// (https://developers.strava.com/docs/webhooks/), and anyone holding the
+		// callback's secret could send one. The activity is still there.
+		w.Log.Info("strava_event: activity still on Strava; run kept", "activity_id", p.ObjectID)
+		if existing, err = w.Backend.FindStravaRun(ctx, userID, p.ObjectID); err != nil {
+			return fmt.Errorf("strava_event: read run: %w", err)
+		}
+		if existing == nil {
+			return nil
+		}
 		return w.narrowRunToStrava(ctx, userID, existing, act)
+	}
+	if updated {
+		if err := errors.Join(w.narrowRunToStrava(ctx, userID, existing, act), followedErr); err != nil || !followed {
+			return err
+		}
+		return w.takeStravaEdit(ctx, accessToken, userID, existing, act)
 	}
 
 	activityType, leftOut := classifyStravaActivity(stravaSport(act))
@@ -371,15 +442,15 @@ func stravaNearDuplicateUnread(err error) error {
 }
 
 // stravaRefreshFailureForNow is nil when a failed token refresh means the
-// grant is dead (a 4xx that is not a throttle or a timeout, as the refresh
-// sweep reads it), and otherwise the transient error a job returns to be
+// grant is dead (Strava refused the refresh token itself, as the refresh sweep
+// reads it), and otherwise the transient error a job returns to be
 // retried. The upstream body is left out of the error, which is stored on the
 // job.
 func stravaRefreshFailureForNow(refreshErr error) error {
 	status := http.StatusServiceUnavailable
 	var hErr *HTTPError
 	if errors.As(refreshErr, &hErr) {
-		if hErr.StatusCode >= 400 && hErr.StatusCode < 500 && !isRetryableUpstreamStatus(hErr.StatusCode) {
+		if readStravaRefreshRefusal(hErr).GrantRefused {
 			return nil
 		}
 		if isRetryableUpstreamStatus(hErr.StatusCode) {
@@ -387,6 +458,32 @@ func stravaRefreshFailureForNow(refreshErr error) error {
 		}
 	}
 	return &HTTPError{StatusCode: status, Body: "strava token refresh failed for now; activity read refused"}
+}
+
+// stravaTokenStoredSince is the access token of a pair stored since
+// refusedRefresh was read, or "" when the link holds nothing newer. Of two
+// refreshes sending one token, Strava may refuse the second by name because the
+// first replaced it, and the grant is alive (decisions § 3380). The error is
+// the transient one a job returns: an unread pair says nothing about the grant,
+// nor does a first attempt that still finds the refused token, since the
+// refusal can arrive before the other refresh has stored its pair. The next
+// attempt is a minute later, long after that store.
+func (w *Worker) stravaTokenStoredSince(ctx context.Context, userID, refusedRefresh string, firstAttempt bool) (string, error) {
+	stored, err := w.Backend.GetIntegrationTokens(ctx, userID, "strava")
+	if err != nil {
+		w.Log.Warn("strava_event: stored tokens not read after a refused refresh", "err", err, "user_id", userID)
+		return "", &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "strava tokens unread after a refused refresh"}
+	}
+	if stored == nil || stored.RefreshToken == "" {
+		return "", nil
+	}
+	if stored.RefreshToken == refusedRefresh {
+		if firstAttempt {
+			return "", &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "strava refused the refresh token; asked again in case another refresh replaced it"}
+		}
+		return "", nil
+	}
+	return stored.AccessToken, nil
 }
 
 // ErrStravaRunNotKept is an insert the database took and kept no row for: the
@@ -479,9 +576,36 @@ func (w *Worker) storeStravaTrack(ctx context.Context, accessToken string, activ
 		w.Log.Warn("strava_event: track still owed", "step", step, "err", err, "run_id", runID)
 		return nil
 	}
-	streams, err := w.Strava.FetchStreams(ctx, accessToken, activityID)
+	track, err := w.readStravaTrack(ctx, accessToken, activityID, runID, userID, startedAt)
 	if err != nil {
 		return fail("fetch streams", err)
+	}
+	if len(track) < 2 {
+		if err := w.Backend.SettleStravaTrack(ctx, runID, "", nil); err != nil {
+			return fail("settle", err)
+		}
+		return nil
+	}
+	path := stravaTrackPath(userID, runID)
+	if err := w.Backend.UploadMatchedTrack(ctx, path, track); err != nil {
+		return fail("upload track", err)
+	}
+	if err := w.Backend.SettleStravaTrack(ctx, runID, path, importedEmbeddedBests(track, activityType)); err != nil {
+		return fail("settle", err)
+	}
+	return nil
+}
+
+func stravaTrackPath(userID, runID string) string {
+	return fmt.Sprintf("%s/%s.json.gz", userID, runID)
+}
+
+// readStravaTrack is an activity's track as Strava has it now, with heart rate
+// only for a runner who has consented to it.
+func (w *Worker) readStravaTrack(ctx context.Context, accessToken string, activityID int64, runID, userID, startedAt string) ([]TrackPoint, error) {
+	streams, err := w.Strava.FetchStreams(ctx, accessToken, activityID)
+	if err != nil {
+		return nil, err
 	}
 	// Per-point heart rate is kept only with health-data consent (decisions
 	// § 2514); the database never sees inside the track blob, so the stream is
@@ -493,21 +617,7 @@ func (w *Worker) storeStravaTrack(ctx context.Context, accessToken string, activ
 	if cErr != nil || !consented {
 		delete(streams, "heartrate")
 	}
-	track := BuildTrackFromStreams(streams, startedAt)
-	if len(track) < 2 {
-		if err := w.Backend.SettleStravaTrack(ctx, runID, "", nil); err != nil {
-			return fail("settle", err)
-		}
-		return nil
-	}
-	path := fmt.Sprintf("%s/%s.json.gz", userID, runID)
-	if err := w.Backend.UploadMatchedTrack(ctx, path, track); err != nil {
-		return fail("upload track", err)
-	}
-	if err := w.Backend.SettleStravaTrack(ctx, runID, path, importedEmbeddedBests(track, activityType)); err != nil {
-		return fail("settle", err)
-	}
-	return nil
+	return BuildTrackFromStreams(streams, startedAt), nil
 }
 
 // handleStravaDeauthorization acts on the athlete revoking our access from

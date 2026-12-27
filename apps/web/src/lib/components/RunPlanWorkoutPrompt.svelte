@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -99,7 +100,7 @@
 			<button
 				type="button"
 				class="btn btn-outline btn-sm"
-				onclick={dismiss}
+				onclick={handsFocus(dismiss)}
 				disabled={busy}
 				data-testid="plan-link-dismiss"
 			>

@@ -2,7 +2,15 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 
 import { TEXT_LIMITS } from '../core/text_limits.ts';
+import { en } from '../i18n/locales/en.ts';
+import { messages as de } from '../i18n/locales/de.ts';
+import { messages as es } from '../i18n/locales/es.ts';
+import { messages as fr } from '../i18n/locales/fr.ts';
+import { messages as ja } from '../i18n/locales/ja.ts';
+import { messages as ptBR } from '../i18n/locales/pt-BR.ts';
+import { messages as ptPT } from '../i18n/locales/pt-PT.ts';
 import {
+	STRAVA_CLUB_LINK_ERROR_KEYS,
 	parseStravaClubParam,
 	parseStravaClubsResult,
 	prefilledClubLocation,
@@ -99,4 +107,35 @@ test('each link refusal maps to the sentence that explains it', () => {
 	assert.equal(stravaClubLinkError('strava_not_connected'), 'reconnect');
 	assert.equal(stravaClubLinkError('link_failed'), 'generic');
 	assert.equal(stravaClubLinkError(null), 'generic');
+});
+
+test('Strava being down or busy is told apart from a refused link', () => {
+	assert.equal(stravaClubLinkError('strava_unavailable'), 'unavailable');
+	assert.equal(stravaClubLinkError('strava_rate_limited'), 'rate_limited');
+});
+
+test('our own hourly limit is told apart from a Strava throttle', () => {
+	assert.equal(stravaClubLinkError('rate_limit_exceeded'), 'too_many_requests');
+});
+
+test('unset server credentials are named, not read as a refused link', () => {
+	assert.equal(stravaClubLinkError('strava_not_configured'), 'not_configured');
+	assert.equal(
+		STRAVA_CLUB_LINK_ERROR_KEYS.not_configured,
+		'settingsIntegrations.stravaErrNotConfigured',
+	);
+});
+
+test('every locale words an outage and a throttle apart from a refused link', () => {
+	const locales: Record<string, Record<string, string>> = { en, de, es, fr, ja, 'pt-BR': ptBR, 'pt-PT': ptPT };
+	for (const [name, catalogue] of Object.entries(locales)) {
+		const down = catalogue[STRAVA_CLUB_LINK_ERROR_KEYS.unavailable];
+		const busy = catalogue[STRAVA_CLUB_LINK_ERROR_KEYS.rate_limited];
+		for (const line of [down, busy]) {
+			assert.ok(line?.includes('Strava'), `${name}: ${line}`);
+			assert.notEqual(line, catalogue[STRAVA_CLUB_LINK_ERROR_KEYS.generic], name);
+			assert.notEqual(line, catalogue[STRAVA_CLUB_LINK_ERROR_KEYS.reconnect], name);
+		}
+		assert.notEqual(down, busy, name);
+	}
 });

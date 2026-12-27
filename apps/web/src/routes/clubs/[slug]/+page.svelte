@@ -65,6 +65,7 @@
 	import type { OfficialFlag, Route, TrainingPlan, SessionPlan } from '#lib/types.ts';
 	import type { RouteListItem } from '#lib/routes/route_list_columns.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DangerZone from '#lib/components/DangerZone.svelte';
 	import EventEditor from '#lib/components/EventEditor.svelte';
@@ -143,6 +144,9 @@
 	let routesError = $state<Error | null>(null);
 	let templatesError = $state<Error | null>(null);
 	let sectionRetrying = $state(false);
+	let feedError = $state<string | null>(null);
+	let eventsError = $state<string | null>(null);
+	let membersError = $state<string | null>(null);
 	let transferableRoutes = $state<RouteListItem[]>([]);
 	let showTransferModal = $state(false);
 	let showEditModal = $state(false);
@@ -286,15 +290,14 @@
 		);
 	}
 
-	// `target` is passed explicitly through the id → slug forward below rather
-	// than re-read from the reactive `slug`: after `goto` resolves, the derived
-	// has not necessarily propagated yet, so a recursive pass that re-read it
-	// could see the uuid again, forward again, and never settle — leaving the
-	// canonical URL on screen with the club still null.
-	async function load(target: string = slug) {
-		loading = true;
+	/// `inPlace` keeps the page up while it reads, so deciding a join request
+	/// can hand focus to the next one (decisions § 3424).
+	async function load({ inPlace = false } = {}) {
+		const target = slug;
+		loading = !inPlace;
 		loadError = null;
 		const clubRead = await fetchClubBySlug(target);
+		if (lifetime.aborted) return;
 		if (!clubRead.error && clubRead.club?.kind === 'host') {
 			// A host club is a posted group run's hidden container (decisions
 			// § 2982): it has no page of its own, so its address opens the run.
@@ -304,6 +307,7 @@
 			} catch (e) {
 				console.warn('fetchHostRunEventId failed', e);
 			}
+			if (lifetime.aborted) return;
 			if (runId) {
 				await goto(`/events/${runId}`, { replace: true });
 				return;
@@ -326,42 +330,62 @@
 			// slot from an email or push CTA. Resolve it and forward to the
 			// canonical slug URL rather than showing "club not found".
 			const canonical = isEntityId(target) ? await fetchClubSlugById(target) : null;
+			if (lifetime.aborted) return;
 			if (canonical && canonical !== target) {
 				await goto(`/clubs/${canonical}`, { replace: true });
-				// Same route, different param: SvelteKit reuses this component
-				// rather than remounting it, so onMount — the only thing that
-				// calls load() on arrival — never fires again and the page
-				// would sit on "Loading club…" forever. Re-enter under the now
-				// canonical slug. Bounded: only a uuid forwards, and a slug is
-				// never a uuid, so the second pass cannot forward again.
-				await load(canonical);
+				// The new slug mounts a fresh page (+layout.svelte), which loads it.
 				return;
 			}
 			loading = false;
 			return;
 		}
-		const [up, pa, po, me, pe, rt, templates] = await Promise.all([
-			fetchUpcomingEvents(club.id),
-			fetchPastEvents(club.id, 6),
-			fetchClubPosts(club.id, 20),
-			fetchClubMembers(club.id, { limit: ROSTER_PAGE_SIZE }),
+		const [, , , pe, rt, templates] = await Promise.all([
+			readEvents(club.id),
+			readFeed(club.id),
+			readMembers(club.id),
 			club.viewer_role === 'owner' || club.viewer_role === 'admin'
 				? loadPending(club.id)
 				: Promise.resolve([]),
 			fetchClubRoutesWithError(club.id),
 			loadTemplates(club.id)
 		]);
-		upcoming = up;
-		past = pa;
-		posts = po;
-		members = me.rows;
-		membersNext = me.next;
-		membersHasMore = me.next !== null;
 		pending = pe;
 		clubRoutes = rt.routes;
 		routesError = rt.error;
 		applyTemplates(templates);
 		loading = false;
+	}
+
+	// Each of these fails alone, never rejects, and leaves the rows already on
+	// screen: a failed read is not an empty club.
+	async function readEvents(clubId: string) {
+		try {
+			[upcoming, past] = await Promise.all([fetchUpcomingEvents(clubId), fetchPastEvents(clubId, 6)]);
+			eventsError = null;
+		} catch (e) {
+			eventsError = errorCopy(e, tr, 'clubs/[slug]: eventsError');
+		}
+	}
+
+	async function readFeed(clubId: string) {
+		try {
+			posts = await fetchClubPosts(clubId, 20);
+			feedError = null;
+		} catch (e) {
+			feedError = errorCopy(e, tr, 'clubs/[slug]: feedError');
+		}
+	}
+
+	async function readMembers(clubId: string) {
+		try {
+			const page = await fetchClubMembers(clubId, { limit: ROSTER_PAGE_SIZE });
+			members = page.rows;
+			membersNext = page.next;
+			membersHasMore = page.next !== null;
+			membersError = null;
+		} catch (e) {
+			membersError = errorCopy(e, tr, 'clubs/[slug]: membersError');
+		}
 	}
 
 	// A failed Routes or Templates read is an error with Retry, never the
@@ -383,6 +407,8 @@
 		sessionTemplates = st.plans;
 		gymRoutineTemplates = gr.routines;
 	}
+
+	const OPEN_TAB = '[role="tab"][aria-selected="true"]';
 
 	async function retryRoutes() {
 		if (!club || sectionRetrying) return;
@@ -430,9 +456,13 @@
 		}
 	}
 
+	let membersShown = 0;
+	const firstAddedMember = () => document.querySelectorAll<HTMLElement>('.member-list .member-link')[membersShown];
+
 	async function loadMoreMembers() {
 		if (!club || membersLoadingMore || !membersHasMore || !membersNext) return;
 		membersLoadingMore = true;
+		membersShown = members.length;
 		try {
 			const more = await fetchClubMembers(club.id, {
 				limit: ROSTER_PAGE_SIZE,
@@ -633,6 +663,7 @@
 			inFlight = true;
 			try {
 				posts = await fetchClubPosts(club.id, 20);
+				feedError = null;
 			} catch {
 				/* best-effort; swallow transient fetch errors */
 			} finally {
@@ -770,7 +801,7 @@
 		pendingBusy = new Set(pendingBusy).add(userId);
 		try {
 			await approveMember(club.id, userId);
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			showToast(tr('clubHome.toastApproveFailed', { error: errorCopy(e, tr, 'clubHome.toastApproveFailed') }), 'error');
 		} finally {
@@ -789,7 +820,7 @@
 				club.id,
 				pending.map((p) => p.user_id)
 			);
-			await load();
+			await load({ inPlace: true });
 			showToast(tr('clubHome.toastApprovedAll'));
 		} catch (e: unknown) {
 			showToast(tr('clubHome.toastApproveAllFailed', { error: errorCopy(e, tr, 'clubHome.toastApproveAllFailed') }), 'error');
@@ -805,7 +836,7 @@
 		pendingBusy = new Set(pendingBusy).add(userId);
 		try {
 			await rejectMember(club.id, userId);
-			await load();
+			await load({ inPlace: true });
 		} catch (e: unknown) {
 			showToast(tr('clubHome.toastRejectFailed', { error: errorCopy(e, tr, 'clubHome.toastRejectFailed') }), 'error');
 		} finally {
@@ -884,7 +915,7 @@
 
 	function confirmRegenerate() {
 		showRegenConfirm = false;
-		void writeInviteToken();
+		return writeInviteToken();
 	}
 
 	async function writeInviteToken() {
@@ -930,7 +961,7 @@
 			const replies = await fetchPostReplies(postId);
 			expandedThreads = { ...expandedThreads, [postId]: replies };
 			// Refresh reply counts on the top-level post list.
-			posts = await fetchClubPosts(club.id, 20);
+			await readFeed(club.id);
 		} catch (e) {
 			// The draft is only cleared once the write lands, so it is still
 			// in the box to send again.
@@ -950,7 +981,7 @@
 		try {
 			await createClubPost({ club_id: club.id, body: draftPost });
 			draftPost = '';
-			posts = await fetchClubPosts(club.id, 20);
+			await readFeed(club.id);
 		} catch (e: unknown) {
 			error = errorCopy(e, tr, 'clubHome.failedToPost', 'clubHome.failedToPost');
 		} finally {
@@ -969,7 +1000,7 @@
 		showDeletePostConfirm = null;
 		try {
 			await deleteClubPost(id);
-			posts = await fetchClubPosts(club.id, 20);
+			await readFeed(club.id);
 		} catch (e) {
 			showToast(
 				tr('clubHome.deletePostFailed', { error: errorCopy(e, tr, 'clubHome.deletePostFailed') }),
@@ -1083,7 +1114,7 @@
 	<div class="not-found" role="alert" data-testid="club-load-error">
 		<h2>{tr('clubHome.loadErrorTitle')}</h2>
 		<p>{tr('clubHome.loadErrorBody')}</p>
-		<button class="btn-secondary" onclick={() => load()}>{tr('clubHome.retry')}</button>
+		<button class="btn-secondary" onclick={handsFocus(() => load(), ['[data-testid="club-load-error"] button', '#main-content h1'])}>{tr('clubHome.retry')}</button>
 	</div>
 {:else if !club}
 	<div class="not-found">
@@ -1297,7 +1328,7 @@
 				<div class="admin-card-title">
 					<span class="material-symbols" aria-hidden="true">error</span>
 					<strong>{tr('clubHome.pendingLoadFailed', { error: pendingError })}</strong>
-					<button class="btn-secondary btn-sm approve-all" type="button" onclick={retryPending} disabled={pendingRetrying}>
+					<button class="btn-secondary btn-sm approve-all" type="button" onclick={handsFocus(retryPending, ['.pending-row .btn-primary', '#main-content h1'])} aria-disabled={pendingRetrying}>
 						{tr('clubHome.retry')}
 					</button>
 				</div>
@@ -1311,8 +1342,8 @@
 						<button
 							class="btn-secondary btn-sm approve-all"
 							type="button"
-							onclick={approveAll}
-							disabled={approvingAll}
+							onclick={handsFocus(approveAll)}
+							aria-disabled={approvingAll}
 						>
 							{approvingAll ? tr('clubHome.approving') : tr('clubHome.approveAll')}
 						</button>
@@ -1326,7 +1357,7 @@
 								<strong>{shownName(p.display_name, p.user_id)}</strong>
 								<span class="when">{tr('clubHome.requestedRelative', { time: fmtRelative(p.joined_at ?? new Date().toISOString()) })}</span>
 							</div>
-							<button class="btn-primary btn-sm" onclick={() => approve(p.user_id)} disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.approve')}</button>
+							<button class="btn-primary btn-sm" onclick={handsFocusToNext(() => approve(p.user_id), '.pending-row .btn-primary')} aria-disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.approve')}</button>
 							<button class="btn-ghost" onclick={() => (rejectingMemberId = p.user_id)} disabled={pendingBusy.has(p.user_id)}>{tr('clubHome.reject')}</button>
 						</div>
 					{/each}
@@ -1409,6 +1440,17 @@
 			</button>
 		</div>
 
+		{#snippet sectionFailed(title: string, text: string, read: (clubId: string) => Promise<void>)}
+			<EmptyState icon="cloud_off" tone="danger" headingLevel={3} {title} {text} role="alert" data-testid="club-section-error">
+				{#snippet actions()}
+					<button class="btn btn-primary" type="button" onclick={handsFocus(() => read(club!.id), ['[data-testid="club-section-error"] button', '[role="tab"][aria-selected="true"]'])}>
+						<span class="material-symbols" aria-hidden="true">refresh</span>
+						{tr('clubHome.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
+		{/snippet}
+
 		{#if tab === 'feed'}
 			{#if upcoming.length > 0}
 				<div class="next-event-card">
@@ -1449,13 +1491,18 @@
 						rows="3"
 						maxlength={lengthLimit('club_posts.body')}
 					></textarea>
-					<button class="btn-primary" type="submit" disabled={!draftPost.trim() || postingBusy}>
+					<button class="btn-primary" type="submit" aria-disabled={!draftPost.trim() || postingBusy}>
 						{postingBusy ? tr('clubHome.posting') : tr('clubHome.post')}
 					</button>
 				</form>
 			{/if}
 
-			{#if posts.length === 0}
+			{#if feedError !== null}
+				{@render sectionFailed(tr('clubHome.feedLoadFailed'), feedError, readFeed)}
+			{/if}
+			{#if posts.length === 0 && feedError !== null}
+				<!-- The failure above stands in for the list. -->
+			{:else if posts.length === 0}
 				<EmptyState
 					icon="chat"
 					headingLevel={3}
@@ -1569,6 +1616,9 @@
 				</div>
 			{/if}
 		{:else if tab === 'events'}
+			{#if eventsError !== null}
+				{@render sectionFailed(tr('clubHome.eventsLoadFailed'), eventsError, readEvents)}
+			{/if}
 			{#if upcoming.length > 0}
 				<SectionHeader label={tr('clubHome.upcoming')} class="club-events-head" />
 				<div class="event-list">
@@ -1621,7 +1671,7 @@
 						</a>
 					{/each}
 				</div>
-			{:else}
+			{:else if eventsError === null}
 				<EmptyState
 					icon="event"
 					headingLevel={3}
@@ -1697,7 +1747,7 @@
 					data-testid="club-routes-error"
 				>
 					{#snippet actions()}
-						<button class="btn btn-primary" type="button" onclick={retryRoutes} disabled={sectionRetrying}>
+						<button class="btn btn-primary" type="button" onclick={handsFocus(retryRoutes, OPEN_TAB)} aria-disabled={sectionRetrying}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.retry')}
 						</button>
@@ -1800,7 +1850,7 @@
 					data-testid="club-templates-error"
 				>
 					{#snippet actions()}
-						<button class="btn btn-primary" type="button" onclick={retryTemplates} disabled={sectionRetrying}>
+						<button class="btn btn-primary" type="button" onclick={handsFocus(retryTemplates, OPEN_TAB)} aria-disabled={sectionRetrying}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.retry')}
 						</button>
@@ -1933,7 +1983,12 @@
 		{:else if tab === 'photos'}
 			<ClubPhotos clubId={club.id} canUpload={isMember} canModerate={isAdmin} />
 		{:else if tab === 'members'}
-			{#if members.length === 0}
+			{#if membersError !== null}
+				{@render sectionFailed(tr('clubHome.membersLoadFailed'), membersError, readMembers)}
+			{/if}
+			{#if members.length === 0 && membersError !== null}
+				<!-- The failure above stands in for the list. -->
+			{:else if members.length === 0}
 				<EmptyState
 					icon="group"
 					headingLevel={3}
@@ -1994,7 +2049,7 @@
 				</div>
 				{#if membersHasMore}
 					<div class="load-more">
-						<button class="btn btn-outline" onclick={loadMoreMembers} disabled={membersLoadingMore}>
+						<button class="btn btn-outline" onclick={handsFocus(loadMoreMembers, firstAddedMember)} aria-disabled={membersLoadingMore}>
 							{membersLoadingMore ? tr('profile.loadingShort') : tr('profile.loadMore')}
 						</button>
 					</div>

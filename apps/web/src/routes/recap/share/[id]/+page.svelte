@@ -4,7 +4,7 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import type { YearInRunningRecap } from '#lib/runs/recap.ts';
-	import { recapBadgeFromSnapshot } from '#lib/share/recap_card_text.ts';
+	import { recapBadgesFromSnapshot } from '#lib/share/recap_card_text.ts';
 	import { buildRecapOgImageUrl } from '#lib/share/share_recap_meta.ts';
 
 	let { data } = $props();
@@ -18,6 +18,7 @@
 		return {
 			year: s.year ?? 0,
 			month: s.month,
+			countsPeriod: s.countsPeriod,
 			runCount: s.runCount ?? 0,
 			totalDistanceM: s.totalDistanceM ?? 0,
 			totalDurationS: s.totalDurationS ?? 0,
@@ -43,9 +44,7 @@
 			personalRecordCount: s.personalRecordCount ?? 0,
 			parkCourseCount: s.parkCourseCount ?? 0,
 			parkCount: s.parkCount ?? 0,
-			badges: (Array.isArray(s.badges) ? (s.badges as unknown[]) : [])
-				.map(recapBadgeFromSnapshot)
-				.filter((b) => b != null)
+			badges: recapBadgesFromSnapshot(s)
 		};
 	});
 

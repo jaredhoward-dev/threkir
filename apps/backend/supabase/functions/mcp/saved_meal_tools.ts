@@ -11,9 +11,9 @@
 /// gained by mistake still would not reach the assistant.
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
-import { foodRow, logFoodText } from './food_writes.ts';
+import { logFoodText } from './food_writes.ts';
 import { connectorAuth, type McpDeps, type NutritionDeps, READ_ONLY, textResult, toolError, WRITE } from './handler.ts';
-import { foodLogEntry, type FoodLogRow, MEAL_SLOTS, type MealSlot, TARGET_NUTRIENTS, type TargetNutrient } from './nutrition.ts';
+import { foodLogEntry, MEAL_SLOTS, type MealSlot, type ShownFoodRow, TARGET_NUTRIENTS, type TargetNutrient } from './nutrition.ts';
 import { BAD_TIME, foodDayReads, foodWriteCall } from './nutrition_tools.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
@@ -59,15 +59,12 @@ export type SavedMealLog = {
   started_at?: string | null;
 };
 
-/// A logged entry whose name may be held back.
-export type SavedMealLogRow = Omit<FoodLogRow, 'item_name'> & { item_name: string | null };
-
 export interface SavedMealDeps {
   /// Each calls its SECURITY DEFINER function as the user and throws a
   /// FoodWriteError (food_writes.ts) for a refusal the function raised.
   list: (token: string) => Promise<SavedMealsRow>;
   get: (token: string, savedMealId: string) => Promise<SavedMealFoodsRow>;
-  log: (token: string, payload: SavedMealLog) => Promise<{ logged: SavedMealLogRow[]; repeated: boolean }>;
+  log: (token: string, payload: SavedMealLog) => Promise<{ logged: ShownFoodRow[]; repeated: boolean }>;
 }
 
 export const SAVED_MEAL_TEXT_NOTICE =
@@ -76,10 +73,6 @@ export const SAVED_MEAL_NAME_WITHHELD_NOTE =
   'A name that is null mentions heart rate, so it is not shown. The runner sees it in Threkir.';
 const MISSING_NOTE =
   'A nutrient listed under "missing" has no value on at least one food, so the figure is a minimum: say "at least", never an exact amount.';
-
-export function savedMealLogRow(raw: unknown): SavedMealLogRow {
-  return { ...foodRow(raw), item_name: (raw as { item_name: string | null }).item_name };
-}
 
 export function savedMealView(row: SavedMealRow): SavedMealRow {
   const per = row.per_serving;

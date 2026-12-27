@@ -121,7 +121,7 @@ test.describe('owner', () => {
 		await expect(toggle).toBeVisible({ timeout: 15_000 });
 		await expect(toggle).toBeEnabled();
 		await expect(page.getByTestId('race-gallery-hint')).toContainText('The race page is public');
-		await toggle.check();
+		await toggle.press('Space');
 
 		await expect
 			.poll(
@@ -135,6 +135,9 @@ test.describe('owner', () => {
 				{ timeout: 15_000 }
 			)
 			.toBe(true);
+		await expect(toggle).toBeEnabled();
+		await expect(toggle).toBeChecked();
+		await expect(toggle).toBeFocused();
 
 		const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 		try {

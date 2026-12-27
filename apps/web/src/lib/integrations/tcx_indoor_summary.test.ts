@@ -1,6 +1,7 @@
 // A treadmill TCX carries no positions, so a Garmin export's run is totalled
-// from its laps (issue #1638). DOMParser is not available under node; the
-// browser half (a whole Garmin zip read through it) is in
+// from its laps (issue #1638). This pins the totals on plain nodes; whole TCX
+// files are read in strava_archive_xml_members.test.ts, through the DOMParser
+// xml_test_dom.ts supplies, and a whole Garmin zip in a browser in
 // tests-e2e/settings/garmin-treadmill-import.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

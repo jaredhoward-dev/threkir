@@ -4,6 +4,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { formatRelativeTime } from '#lib/format/time.ts';
@@ -69,13 +70,13 @@
 	{#if loading}
 		<p class="muted" role="status">{m('profile.loadingShort')}</p>
 	{:else if loadError !== null}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="follow-requests-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{m('followRequests.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{m('followRequests.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="follow-requests-load-error"] button', '#main-content h1'])}>{m('followRequests.retry')}</button>
 		</div>
 	{:else if requests.length === 0}
 		<EmptyState
@@ -102,18 +103,18 @@
 						<button
 							type="button"
 							class="btn btn-primary btn-sm"
-							disabled={busy.has(r.id)}
+							aria-disabled={busy.has(r.id)}
 							aria-label={m('followRequests.approveName', { name })}
-							onclick={() => act(r, true)}
+							onclick={handsFocus(() => act(r, true))}
 						>
 							{m('followRequests.approve')}
 						</button>
 						<button
 							type="button"
 							class="btn btn-outline btn-sm"
-							disabled={busy.has(r.id)}
+							aria-disabled={busy.has(r.id)}
 							aria-label={m('followRequests.declineName', { name })}
-							onclick={() => act(r, false)}
+							onclick={handsFocus(() => act(r, false))}
 						>
 							{m('followRequests.decline')}
 						</button>

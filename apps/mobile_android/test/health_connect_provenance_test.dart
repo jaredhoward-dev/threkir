@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:health/health.dart';
 
 import '../lib/health_connect_importer.dart';
+import '../lib/imported_run_id.dart';
 
 String? _provenance(
   RecordingMethod method, {
@@ -121,6 +122,23 @@ void main() {
         }
       }
     });
+  });
+
+  test('a workout read twice has one id, and another in another account (#361)',
+      () async {
+    HealthConnectImporter.debugHealth =
+        _StubHealth([_workout('w', RecordingMethod.active)]);
+    addTearDown(() => HealthConnectImporter.debugHealth = Health());
+    Future<Run> read(String? user) async =>
+        (await HealthConnectImporter.fetchWorkouts(userId: user)).runs.single;
+    for (final user in ['alice', 'ben', null]) {
+      final run = await read(user);
+      expect(run.id, importedRunId(user, 'healthconnect:w'));
+      expect((await read(user)).id, run.id);
+      expect(run.metadata![MetadataKeys.exportedRunId], 'healthconnect:w');
+    }
+    expect({for (final u in ['alice', 'ben', null]) (await read(u)).id},
+        hasLength(3));
   });
 
   group('HealthConnectImporter.fetchWorkouts writes import_provenance', () {

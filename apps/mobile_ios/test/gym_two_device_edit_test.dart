@@ -1,0 +1,769 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/gym_session_draft.dart' show saveGymDraftAsIs;
+import '../lib/local_gym_store.dart';
+import '../lib/offline_sync_store.dart' show SyncState;
+import 'gym_account_fake.dart';
+
+/// One workout edited on the phone and on another device (decisions § 3420).
+class _Account extends ApiClient {
+  final rows = <String, Map<String, dynamic>>{};
+  final sets = <String, List<Map<String, dynamic>>>{};
+  final trash = <String>{};
+  final deleted = <String>[];
+  final patches = <Map<String, dynamic>>[];
+  bool offline = false;
+
+  /// The save lands and its answer does not.
+  bool loseAnswer = false;
+
+  /// The save never arrives.
+  bool drop = false;
+
+  /// One of those turns up as the next is on its way.
+  bool delayed = false;
+  void Function()? _late;
+  void Function()? takeLate() {
+    final late = _late;
+    _late = null;
+    return late;
+  }
+  Completer<void>? hold;
+  final sent = Completer<void>();
+
+  /// What another device writes between the phone's read and its save.
+  void Function()? meanwhile;
+  int _clock = 0;
+
+  String _tick() => DateTime.utc(2030)
+      .add(Duration(minutes: ++_clock))
+      .toIso8601String();
+
+  void put(String id, List<Map<String, dynamic>> has,
+      {Map<String, dynamic> row = const {}}) {
+    rows[id] = {
+      'id': id,
+      'user_id': 'u',
+      'title': 'Legs',
+      'started_at': '2026-06-01T10:00:00.000Z',
+      'duration_s': 1800,
+      'notes': null,
+      'is_public': false,
+      'set_count': has.length,
+      'volume_kg': 0,
+      'metadata': <String, dynamic>{},
+      'created_at': '2026-06-01T10:00:00.000Z',
+      ...?rows[id],
+      ...row,
+      'last_modified_at': _tick(),
+    };
+    sets[id] = has;
+  }
+
+  void _reach() {
+    if (offline) throw const SocketException('offline');
+  }
+
+  @override
+  Future<GymEditAnswer> saveGymWorkoutEdit(
+    String id, {
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
+  }) async {
+    _reach();
+    if (seen != null) {
+      _late?.call();
+      _late = null;
+    }
+    final answer = answerGymEdit(rows[id], this.sets[id] ?? const [],
+        seen: seen, patch: patch, newSets: sets);
+    if (answer.status == GymWorkoutSaveStatus.changed) {
+      final write = meanwhile;
+      meanwhile = null;
+      write?.call();
+    }
+    if (answer.status == GymWorkoutSaveStatus.saved) {
+      if (drop) {
+        final over = rows[id];
+        if (delayed) {
+          _late = () {
+            if (!identical(rows[id], over)) return;
+            rows[id] = answer.copy!.row;
+            this.sets[id] = answer.copy!.sets;
+          };
+        }
+        throw const SocketException('never arrived');
+      }
+      patches.add(patch);
+      rows[id] = answer.copy!.row;
+      this.sets[id] = answer.copy!.sets;
+      if (!sent.isCompleted) sent.complete();
+      await hold?.future;
+      if (loseAnswer) throw const SocketException('answer lost');
+    }
+    return answer;
+  }
+
+  @override
+  Future<GymWorkoutRow> createGymWorkout({
+    String? id,
+    String? title,
+    required DateTime startedAt,
+    int? durationS,
+    String? notes,
+    bool isPublic = false,
+    String? externalId,
+    DateTime? lastModifiedAt,
+    Map<String, dynamic>? metadata,
+    List<GymSetInput> sets = const [],
+  }) async {
+    _reach();
+    void land() {
+      if (rows.containsKey(id)) return;
+      put(id!, LocalGymStore.gymSetMaps(sets),
+          row: {'title': title, 'metadata': metadata ?? <String, dynamic>{}});
+      if (lastModifiedAt != null) {
+        rows[id]!['last_modified_at'] = lastModifiedAt.toIso8601String();
+      }
+    }
+
+    if (drop) {
+      if (delayed) _late = land;
+      throw const SocketException('never arrived');
+    }
+    land();
+    if (loseAnswer) throw const SocketException('answer lost');
+    return GymWorkoutRow.fromJson(rows[id]!);
+  }
+
+  @override
+  Future<({GymWorkoutRow workout, List<GymSetRow> sets})?>
+      fetchGymWorkoutWithSets(String id) async {
+    _reach();
+    final row = rows[id];
+    if (row == null) return null;
+    return (
+      workout: GymWorkoutRow.fromJson(row),
+      sets: [
+        for (final (i, s) in sets[id]!.indexed)
+          GymSetRow.fromJson({
+            'id': '$id-$i',
+            'workout_id': id,
+            'set_index': i,
+            'exercise_key': 'k',
+            'created_at': '2026-06-01T10:00:00.000Z',
+            ...s,
+          }),
+      ],
+    );
+  }
+
+  @override
+  Future<bool> restoreTrashedGymWorkout(String id) async {
+    _reach();
+    if (!trash.remove(id)) return false;
+    rows[id] = _binned.remove(id)!;
+    return true;
+  }
+
+  final _binned = <String, Map<String, dynamic>>{};
+  void bin(String id) {
+    trash.add(id);
+    _binned[id] = rows.remove(id)!;
+  }
+
+  void deleteForGood(String id) {
+    rows.remove(id);
+    sets.remove(id);
+  }
+
+  @override
+  Future<TrashMove> moveToTrash(String kind, String id) async => TrashMove.off;
+
+  @override
+  Future<void> deleteGymWorkout(String id) async {
+    _reach();
+    deleted.add(id);
+    deleteForGood(id);
+  }
+}
+
+Map<String, dynamic> _s(String name, int reps, double kg) => {
+      'exercise_name': name,
+      'reps': reps,
+      'weight_kg': kg,
+      'rpe': null,
+      'set_type': 'working',
+      'duration_s': null,
+    };
+
+GymSetInput _in(String name, int reps, double kg) => (
+      exerciseName: name,
+      reps: reps,
+      weightKg: kg,
+      rpe: null,
+      setType: 'working',
+      durationS: null,
+      exerciseId: null,
+    );
+
+List<String> _show(List<Map<String, dynamic>> sets) => [
+      for (final s in sets) '${s['exercise_name']} ${s['reps']}x${s['weight_kg']}',
+    ];
+
+const _open = {
+  'routine_id': 'r',
+  'gym_session_draft': {'results': <Object?>[]},
+};
+const _done = {'routine_id': 'r', 'gym_adherence': 'completed'};
+
+void main() {
+  late Directory dir;
+  late _Account account;
+  late LocalGymStore phone;
+
+  Future<LocalGymStore> open() async {
+    final s = LocalGymStore();
+    await s.init(overrideDirectory: dir);
+    return s;
+  }
+
+  Future<void> refresh() => phone.replaceFromServer([
+        for (final e in account.rows.entries)
+          (workout: {...e.value}, sets: account.sets[e.key]!),
+      ]);
+
+  setUp(() async {
+    dir = Directory.systemTemp.createTempSync('gym_two_device_');
+    account = _Account();
+    phone = await open();
+    account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)]);
+    await refresh();
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  void settledOn(List<String> want, {GymWorkoutNotice? notice}) {
+    expect(_show(account.sets['w']!), want);
+    final held = phone.byId('w')!;
+    expect(_show(held.sets), want);
+    expect(held.syncState, SyncState.synced);
+    expect(held.notice, notice);
+    expect(phone.hasPending, isFalse);
+  }
+
+  test('an edit alone sends only the columns it changed', () async {
+    await phone.updateLocal('w', title: 'Leg day');
+    await phone.syncWithServer(account);
+    expect(account.patches, [
+      {'title': 'Leg day'},
+    ]);
+    settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+    expect(phone.byId('w')!.row['last_modified_at'],
+        account.rows['w']!['last_modified_at']);
+  });
+
+  test('offline for a week, then a set changed on each device', () async {
+    account.offline = true;
+    await phone.updateLocal('w', sets: [_in('Squat', 5, 105), _in('Row', 8, 50)]);
+    await phone.syncWithServer(account);
+    account.put('w', [_s('Squat', 5, 100), _s('Row', 9, 50), _s('Curl', 10, 10)],
+        row: {'title': 'From web'});
+    phone = await open();
+    account.offline = false;
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x105.0', 'Row 9x50.0', 'Curl 10x10.0']);
+    expect(phone.byId('w')!.row['title'], 'From web');
+  });
+
+  test('the same set changed on each device is kept twice and said', () async {
+    await phone.updateLocal('w', sets: [_in('Squat', 5, 105), _in('Row', 8, 50)]);
+    account.put('w', [_s('Squat', 6, 100), _s('Row', 8, 50)]);
+    await phone.syncWithServer(account);
+    settledOn(['Squat 6x100.0', 'Squat 5x105.0', 'Row 8x50.0'],
+        notice: GymWorkoutNotice.keptBoth);
+
+    await refresh();
+    phone = await open();
+    expect(phone.byId('w')!.notice, GymWorkoutNotice.keptBoth);
+    await phone.dismissNotice('w');
+    expect(phone.byId('w')!.syncState, SyncState.synced);
+    expect((await open()).byId('w')!.notice, isNull);
+  });
+
+  test('a write that lands between the read and the save is merged too',
+      () async {
+    await phone.updateLocal('w',
+        sets: [_in('Squat', 5, 100), _in('Row', 8, 50), _in('Dip', 6, 0)]);
+    account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50), _s('Curl', 1, 1)]);
+    account.meanwhile = () => account.put('w', [
+          _s('Squat', 5, 100), _s('Row', 8, 50), _s('Curl', 1, 1), //
+          _s('Curl', 2, 2),
+        ]);
+    await phone.syncWithServer(account);
+    settledOn([
+      'Squat 5x100.0', 'Row 8x50.0', 'Curl 1x1.0', 'Curl 2x2.0', //
+      'Dip 6x0.0',
+    ]);
+  });
+
+  for (final killed in [false, true]) {
+    test('a save whose answer was lost is not logged twice '
+        '(app killed: $killed)', () async {
+      await phone.updateLocal('w', sets: [
+        _in('Squat', 5, 105), _in('Row', 8, 50), _in('Dip', 6, 0), //
+      ]);
+      account.loseAnswer = true;
+      await phone.syncWithServer(account);
+      expect(phone.hasPending, isTrue);
+      account.loseAnswer = false;
+      if (killed) phone = await open();
+      await phone.syncWithServer(account);
+      settledOn(['Squat 5x105.0', 'Row 8x50.0', 'Dip 6x0.0']);
+      expect(account.patches, hasLength(1));
+    });
+  }
+
+  List<Map<String, dynamic>> squats(List<int> reps) =>
+      [for (final r in reps) _s('Squat', r, 100)];
+  List<int> repsOf(List<Map<String, dynamic>> sets) =>
+      [for (final s in sets) s['reps'] as int];
+  Future<void> edit(List<int> reps) =>
+      phone.updateLocal('w', sets: [for (final r in reps) _in('Squat', r, 100)]);
+
+  for (final killed in [false, true]) {
+    test('lost answers change neither the sets nor the notice '
+        '(app killed: $killed)', () async {
+      for (final (base, here, there, want, notice) in [
+        ([5, 5, 5], [5, 5], [5, 5, 5, 5], [5, 5, 5], null),
+        (
+          [5, 5, 5], [4, 5, 5], [6, 5, 5], [6, 4, 5, 5], //
+          GymWorkoutNotice.keptBoth
+        ),
+        ([5, 5], [5, 5, 9], [5, 5, 5], [5, 5, 5, 9], null),
+      ]) {
+        for (final lost in [0, 1, 2, 5]) {
+          account.put('w', squats(base));
+          await phone.dropGone('w');
+          await refresh();
+          await edit(here);
+          account.put('w', squats(there));
+          for (var i = 0; i < lost; i++) {
+            account
+              ..loseAnswer = i == 0
+              ..offline = i > 0;
+            await phone.syncWithServer(account);
+            expect(repsOf(account.sets['w']!), want);
+            if (killed) phone = await open();
+          }
+          account.loseAnswer = account.offline = false;
+          await phone.syncWithServer(account);
+          expect(repsOf(account.sets['w']!), want,
+              reason: '$base / $here / $there, $lost lost');
+          expect(repsOf(phone.byId('w')!.sets), want);
+          expect(phone.byId('w')!.notice, notice);
+          expect(phone.hasPending, isFalse);
+          await phone.dismissNotice('w');
+        }
+      }
+    });
+  }
+
+  for (final landed in [true, false]) {
+    test('a set corrected after its save was lost is one set '
+        '(landed: $landed)', () async {
+      await phone.updateLocal('w', sets: [_in('Squat', 5, 100), _in('Row', 9, 50)]);
+      landed ? account.loseAnswer = true : account.drop = true;
+      await phone.syncWithServer(account);
+      account.loseAnswer = account.drop = false;
+      await phone.updateLocal('w', sets: [_in('Squat', 5, 100), _in('Row', 10, 50)]);
+      phone = await open();
+      await phone.syncWithServer(account);
+      settledOn(['Squat 5x100.0', 'Row 10x50.0']);
+    });
+  }
+
+  test('a set corrected while its save is out and lost is one set', () async {
+    await phone.updateLocal('w', sets: [_in('Squat', 5, 100), _in('Row', 9, 50)]);
+    account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50), _s('Curl', 1, 1)]);
+    account
+      ..hold = Completer()
+      ..loseAnswer = true;
+    final drain = phone.syncWithServer(account);
+    await account.sent.future;
+    final shown = phone.byId('w')!;
+    await phone.updateLocal('w',
+        from: phone.editStart(shown.copy),
+        sets: [_in('Squat', 5, 100), _in('Row', 10, 50), _in('Curl', 1, 1)]);
+    account.hold!.complete();
+    await drain;
+    account.loseAnswer = false;
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x100.0', 'Row 10x50.0', 'Curl 1x1.0']);
+  });
+
+  for (final landed in [0, 1, 2]) {
+    test('of several first saves, the one stored is what the next is an edit '
+        'of (stored: $landed)', () async {
+      account.deleteForGood('w');
+      await phone.dropGone('w');
+      final reps = [[5], [5, 6], [5, 7]];
+      final made = await phone.createLocal(
+          startedAt: DateTime.utc(2026, 6, 1), sets: [_in('Squat', 5, 100)]);
+      for (var i = 0; i <= landed; i++) {
+        if (i > 0) {
+          await phone.updateLocal(made.id,
+              sets: [for (final r in reps[i]) _in('Squat', r, 100)]);
+        }
+        account
+          ..drop = i != landed
+          ..loseAnswer = true;
+        await phone.syncWithServer(account);
+      }
+      expect(repsOf(account.sets[made.id]!), reps[landed]);
+      account.loseAnswer = false;
+      phone = await open();
+      await phone.updateLocal(made.id,
+          sets: [_in('Squat', 5, 100), _in('Squat', 8, 100)]);
+      await phone.syncWithServer(account);
+      expect(repsOf(account.sets[made.id]!), [5, 8]);
+      expect(phone.byId(made.id)!.notice, isNull);
+      expect(phone.hasPending, isFalse);
+    });
+  }
+
+  test('a save taken back before its answer came does not return', () async {
+    account.put('w', squats([5]));
+    await refresh();
+    await edit([5, 9]);
+    account.drop = account.delayed = true;
+    await phone.syncWithServer(account);
+    account.drop = false;
+    final late = account.takeLate()!;
+    await edit([5]);
+    await phone.syncWithServer(account);
+    late();
+    expect(repsOf(account.sets['w']!), [5]);
+    expect(phone.hasPending, isFalse);
+  });
+
+  test('no set is lost and none multiplies, whatever answers are', () async {
+    final rand = Random(11);
+    for (var round = 0; round < 300; round++) {
+      final start = List.filled(1 + rand.nextInt(3), 5);
+      account
+        ..takeLate()
+        ..deleteForGood('w');
+      await phone.dropGone('w');
+      if (rand.nextBool()) {
+        account.put('w', squats(start));
+        await refresh();
+      } else {
+        await phone.createLocal(
+            id: 'w',
+            startedAt: DateTime.utc(2026, 6, 1),
+            sets: [for (final r in start) _in('Squat', r, 100)]);
+      }
+      var fives = start.length, most = start.length, fresh = 100;
+      final alive = <int>{}, gone = <int>{};
+      var noticed = false;
+      final said = <String>['$start'];
+      List<int> change(String who, List<int> sets) {
+        final at = rand.nextInt(sets.length + 1);
+        final was = at < sets.length ? sets[at] : null;
+        final kind = was == null ? 0 : rand.nextInt(4);
+        final reps =
+            who == 'there' && kind == 0 && rand.nextBool() ? 5 : ++fresh;
+        final next = [...sets];
+        if (kind > 0) next.removeAt(at);
+        if (kind < 3) next.insert(at, reps);
+        if (next.isEmpty) return sets;
+        if (kind > 0) {
+          was == 5 ? fives-- : alive.remove(was);
+          if (was != 5 && who == 'here') gone.add(was!);
+        }
+        if (kind < 3) {
+          most++;
+          reps == 5 ? fives++ : alive.add(reps);
+        }
+        said.add('$who $next');
+        return next;
+      }
+
+      for (var i = 1 + rand.nextInt(5); i > 0; i--) {
+        if (rand.nextInt(3) > 0) {
+          await edit(change('here', repsOf(phone.byId('w')!.sets)));
+        }
+        if (account.rows.containsKey('w') && rand.nextBool()) {
+          account.put('w', squats(change('there', repsOf(account.sets['w']!))));
+        }
+        final fate = rand.nextInt(4);
+        account
+          ..loseAnswer = fate == 0
+          ..drop = fate == 1 || fate == 3
+          ..delayed = fate == 3;
+        said.add(['answer lost', 'never arrived', 'saved', 'late'][fate]);
+        await phone.syncWithServer(account);
+        said.add('account ${repsOf(account.sets['w'] ?? const [])}');
+        noticed |= phone.byId('w')!.notice != null;
+        if (rand.nextInt(4) == 0) {
+          phone.dispose();
+          phone = await open();
+        }
+      }
+      account.loseAnswer = account.drop = false;
+      final late = rand.nextBool() ? account.takeLate() : null;
+      await phone.syncWithServer(account);
+      late?.call();
+      noticed |= phone.byId('w')!.notice != null;
+      final reps = repsOf(account.sets['w']!);
+      final why = '$round: ${said.join(' | ')} gave $reps';
+      expect(reps.toSet().containsAll(alive), isTrue, reason: 'lost, $why');
+      expect(reps.where((r) => r == 5).length, greaterThanOrEqualTo(fives),
+          reason: 'a five lost, $why');
+      expect(reps.length, lessThanOrEqualTo(most), reason: 'too many, $why');
+      expect(noticed || reps.toSet().intersection(gone).isEmpty, isTrue,
+          reason: 'came back unsaid, $why');
+      expect(phone.hasPending, isFalse, reason: why);
+    }
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('a finish with no recorded start beats a later autosave elsewhere',
+      () async {
+    await phone.persist(StoredGymWorkout(
+      row: {...account.rows['w']!, 'metadata': _done},
+      sets: account.sets['w']!,
+      syncState: SyncState.pendingUpdate,
+      lastModifiedAt: DateTime.utc(2029),
+    ));
+    account.put('w', account.sets['w']!, row: {'metadata': _open});
+    await phone.syncWithServer(account);
+    expect(account.rows['w']!['metadata'], _done);
+  });
+
+  test('a name whose capitals alone were corrected is saved', () async {
+    await phone.updateLocal('w',
+        from: phone.editStart(phone.byId('w')!.copy),
+        sets: [_in('SQUAT', 5, 100), _in('Row', 8, 50)]);
+    await phone.syncWithServer(account);
+    settledOn(['SQUAT 5x100.0', 'Row 8x50.0']);
+  });
+
+  for (final forGood in [false, true]) {
+    test('deleted elsewhere after a lost answer, it comes back whole '
+        '(for good: $forGood)', () async {
+      await phone.updateLocal('w', sets: [_in('Squat', 4, 100), _in('Dip', 6, 0)]);
+      account.loseAnswer = true;
+      await phone.syncWithServer(account);
+      account.loseAnswer = false;
+      forGood ? account.deleteForGood('w') : account.bin('w');
+      await phone.syncWithServer(account);
+      settledOn(['Squat 4x100.0', 'Dip 6x0.0'],
+          notice: GymWorkoutNotice.broughtBack);
+    });
+  }
+
+  test('signed out while the account is being read, nothing is sent', () async {
+    await phone.updateLocal('w', sets: [_in('Squat', 4, 100)]);
+    account.meanwhile = () => unawaited(phone.clear());
+    await phone.syncWithServer(account);
+    expect(account.patches, isEmpty);
+    expect(phone.byId('w'), isNull);
+    expect((await open()).byId('w'), isNull);
+  });
+
+  test('an edit made while the save is out goes next, on what was stored',
+      () async {
+    await phone.updateLocal('w', sets: [_in('Squat', 5, 105), _in('Row', 8, 50)]);
+    account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50), _s('Curl', 1, 1)]);
+    account.hold = Completer();
+    final opened = phone.editStart(phone.byId('w')!.copy);
+    final drain = phone.syncWithServer(account);
+    await account.sent.future;
+    await phone.updateLocal('w',
+        from: opened,
+        sets: [_in('Squat', 5, 105), _in('Row', 8, 50), _in('Dip', 6, 0)]);
+    account.hold!.complete();
+    await drain;
+    expect(phone.byId('w')!.syncState, SyncState.pendingUpdate);
+    phone = await open();
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x105.0', 'Row 8x50.0', 'Curl 1x1.0', 'Dip 6x0.0']);
+  });
+
+  for (final forGood in [false, true]) {
+    test('deleted elsewhere, an edited workout comes back and says so '
+        '(for good: $forGood)', () async {
+      await phone.updateLocal('w',
+          sets: [_in('Squat', 5, 100), _in('Row', 8, 50), _in('Dip', 6, 0)]);
+      forGood ? account.deleteForGood('w') : account.bin('w');
+      await phone.syncWithServer(account);
+      settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0'],
+          notice: GymWorkoutNotice.broughtBack);
+    });
+  }
+
+  test('deleted elsewhere, one only made public here stays deleted', () async {
+    await phone.updateLocal('w', isPublic: true);
+    account.bin('w');
+    await phone.syncWithServer(account);
+    expect(account.rows, isEmpty);
+    expect(phone.byId('w'), isNull);
+    expect(phone.hasPending, isFalse);
+  });
+
+  test('a form open over another device\'s change keeps it', () async {
+    final opened = phone.editStart(phone.byId('w')!.copy);
+    account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50), _s('Curl', 1, 1)],
+        row: {'title': 'From web'});
+    await refresh();
+    await phone.updateLocal('w',
+        from: opened,
+        title: 'Legs',
+        isPublic: false,
+        sets: [_in('Squat', 5, 105), _in('Row', 8, 50)]);
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x105.0', 'Row 8x50.0', 'Curl 1x1.0']);
+    expect(account.rows['w']!['title'], 'From web');
+  });
+
+  test('a form open while the workout is deleted elsewhere is not lost',
+      () async {
+    final opened = phone.editStart(phone.byId('w')!.copy);
+    account.bin('w');
+    await phone.dropGone('w');
+    await phone.updateLocal('w',
+        from: opened, sets: [_in('Squat', 5, 105), _in('Row', 8, 50)]);
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x105.0', 'Row 8x50.0'],
+        notice: GymWorkoutNotice.broughtBack);
+  });
+
+  test('a form left open over a sign-out writes nothing for the next account',
+      () async {
+    final opened = phone.editStart(phone.byId('w')!.copy);
+    await phone.clear();
+    await phone.updateLocal('w', from: opened, sets: [_in('Squat', 5, 105)]);
+    expect(phone.byId('w'), isNull);
+    expect(phone.hasPending, isFalse);
+  });
+
+  test('an edit an older app version kept is sent, with what came after it',
+      () async {
+    Future<void> legacy(DateTime at) => phone.persist(StoredGymWorkout(
+          row: {...account.rows['w']!, 'title': 'Mine'},
+          sets: [_s('Squat', 5, 105)],
+          syncState: SyncState.pendingUpdate,
+          lastModifiedAt: at,
+        ));
+    await legacy(DateTime.utc(2031));
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x105.0']);
+
+    account.put('w', [_s('Squat', 5, 100), _s('Curl', 1, 1)]);
+    await legacy(DateTime.utc(2029));
+    await phone.syncWithServer(account);
+    settledOn(['Squat 5x100.0', 'Squat 5x105.0', 'Curl 1x1.0'],
+        notice: GymWorkoutNotice.keptBoth);
+  });
+
+  group('a session open on two devices', () {
+    setUp(() async {
+      account.put('w', [_s('Squat', 5, 100)], row: {'metadata': _open});
+      await refresh();
+    });
+
+    test('finished elsewhere, it gains the sets this phone had not sent',
+        () async {
+      await phone.updateLocal('w',
+          metadata: _open, sets: [_in('Squat', 5, 100), _in('Dip', 6, 0)]);
+      account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
+          row: {'metadata': _done, 'duration_s': 2400});
+      await phone.syncWithServer(account);
+      settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0']);
+      expect(account.rows['w']!['metadata'], _done);
+      expect(account.rows['w']!['duration_s'], 2400);
+    });
+
+    test('carried on after that, each later save adds and removes nothing',
+        () async {
+      var last = phone.editStart(phone.byId('w')!.copy);
+      account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
+          row: {'metadata': _done});
+      await refresh();
+      await phone.updateLocal('w',
+          from: last, metadata: _open, sets: [_in('Squat', 5, 100)]);
+      expect(phone.hasPending, isFalse, reason: 'nothing new to send');
+
+      for (final meta in [_open, {'gym_adherence': 'partial'}]) {
+        final sets = [
+          _in('Squat', 5, 100), _in('Dip', 6, 0), //
+          if (meta != _open) _in('Dip', 7, 0),
+        ];
+        await phone.updateLocal('w', from: last, metadata: meta, sets: sets);
+        last = phone.editStart(GymWorkoutCopy(
+          row: {...last.copy.row, 'metadata': meta},
+          sets: LocalGymStore.gymSetMaps(sets),
+        ));
+        await phone.syncWithServer(account);
+      }
+      settledOn(['Squat 5x100.0', 'Row 8x50.0', 'Dip 6x0.0', 'Dip 7x0.0']);
+      expect(account.rows['w']!['metadata'], _done);
+    });
+
+    test('discarded here after it was finished elsewhere, it stays', () async {
+      await phone.deleteLocal('w');
+      account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
+          row: {'metadata': _done});
+      await phone.syncWithServer(account);
+      expect(account.deleted, isEmpty);
+      settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+    });
+
+    test('discarded elsewhere, it comes back only for a set logged since',
+        () async {
+      final last = phone.editStart(phone.byId('w')!.copy);
+      Future<void> save(List<GymSetInput> sets) async {
+        await phone.updateLocal('w',
+            from: last,
+            metadata: {
+              ..._open,
+              'gym_session_draft': {'saved_at': 'later'},
+            },
+            sets: sets);
+        await phone.syncWithServer(account);
+      }
+
+      account.bin('w');
+      await save([_in('Squat', 5, 100)]);
+      expect(account.rows, isEmpty);
+      expect(phone.byId('w'), isNull);
+      await save([_in('Squat', 5, 100), _in('Dip', 6, 0)]);
+      settledOn(['Squat 5x100.0', 'Dip 6x0.0'],
+          notice: GymWorkoutNotice.broughtBack);
+    });
+
+    test('discarded while still open everywhere, it goes', () async {
+      await phone.deleteLocal('w');
+      await phone.syncWithServer(account);
+      expect(account.deleted, ['w']);
+      expect(phone.byId('w'), isNull);
+    });
+
+    test('saved as it is from an old card keeps the finished workout', () async {
+      final card = phone.byId('w')!;
+      account.put('w', [_s('Squat', 5, 100), _s('Row', 8, 50)],
+          row: {'metadata': _done});
+      await refresh();
+      await saveGymDraftAsIs(phone, card);
+      settledOn(['Squat 5x100.0', 'Row 8x50.0']);
+      expect(phone.byId('w')!.row['metadata'], _done);
+    });
+  });
+}

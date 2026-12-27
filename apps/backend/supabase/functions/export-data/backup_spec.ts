@@ -45,6 +45,22 @@ export function connectedAppsSpec(userId: string): BackupTableSpec {
 	};
 }
 
+/**
+ * How many background jobs of each kind are about the subject. The count is
+ * the disclosure: a raw payload would leak internal retry state. The database
+ * finds them (decisions § 3423), because a job may name only a run or a photo's
+ * owner. The Go worker reads the same function into the same entry.
+ */
+export function jobsSummarySpec(userId: string): BackupTableSpec {
+	return {
+		entry: 'jobs_summary.json',
+		table: 'rpc/export_job_counts',
+		filter: `p_user_id=${encodeURIComponent(userId)}`,
+		select: '*',
+		order: 'kind',
+	};
+}
+
 /// Offset paging is only stable under a total order, and PostgREST
 /// applies none by default — two pages of an unordered read can repeat
 /// a row and skip another, which in an Art 20 export means a row the
@@ -63,6 +79,7 @@ const ORDER_BY_TABLE: Record<string, string> = {
 	instructor_payout_accounts: 'user_id',
 	personal_records: 'user_id,distance',
 	run_comment_likes: 'user_id,comment_id',
+	park_course_claims: 'run_id,park_course_id',
 	run_gear: 'run_id,gear_id',
 	run_kudos: 'user_id,run_id',
 	run_reactions: 'user_id,run_id,reaction',
@@ -136,7 +153,7 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 			// `20261004_001` introduced these columns; GDPR Art 15
 			// requires the export to reflect them.
 			select:
-				'id,provider,external_id,scope,last_sync_at,sync_cursor,disconnected_at,disconnected_reason,created_at,updated_at',
+				'id,provider,external_id,scope,last_sync_at,sync_cursor,disconnected_at,disconnected_reason,revoke_unconfirmed_at,end_dismissed_for,created_at,updated_at',
 		},
 		{ entry: 'run_kudos.json', table: 'run_kudos', filter: uidEq, select: '*' },
 		{
@@ -196,6 +213,10 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// park course it set out on (issue #1446). Mirror of the Go worker's
 		// exportPersonalDataSpecs.
 		{ entry: 'park_course_attempts.json', table: 'park_course_attempts', filter: uidEq, select: '*' },
+		// park_course_claims — the park courses the subject added a run's time to
+		// the board of (decisions § 3404). Mirror of the Go worker's
+		// exportPersonalDataSpecs.
+		{ entry: 'park_course_claims.json', table: 'park_course_claims', filter: uidEq, select: '*' },
 		{ entry: 'gear.json', table: 'gear', filter: `owner_id=eq.${uid}`, select: '*' },
 		// gear_wear_logs (migration 20270225_001) + gear_rotations
 		// (migration 20270227_001) — owner-private gear sub-data, keyed by
@@ -884,17 +905,4 @@ export function buildBackupManifest(input: {
 		complete: incomplete.length === 0,
 		incomplete,
 	};
-}
-
-/// Aggregate raw `jobs.kind` strings into a count-by-kind summary —
-/// the audit's preferred shape over the raw payload (which would
-/// leak internal retry state).
-export function summariseJobsByKind(
-	rows: Array<{ kind: string }>,
-): Array<{ kind: string; count: number }> {
-	const counts: Record<string, number> = {};
-	for (const r of rows) {
-		counts[r.kind] = (counts[r.kind] ?? 0) + 1;
-	}
-	return Object.entries(counts).map(([kind, count]) => ({ kind, count }));
 }

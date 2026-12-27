@@ -450,6 +450,9 @@ var importantKinds = map[string]bool{
 	// message gave the date, and most people it reaches have their file.
 	"data_export_failed": true,
 	"refund_failed":      true,
+	"payment_returned":   true,
+	// A run leaves their history with two days to save anything from it.
+	"strava_run_removed": true,
 	// A seat held for the recipient that lapses to the next person if they
 	// don't act: the definition of something they are waiting on.
 	"event_waitlist_slot": true,
@@ -853,7 +856,9 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// No FK: the export lives in data_export_jobs, which the
 		// notifications row has no column for and does not need.
 		return base + "/settings/account/data"
-	case "refund_failed":
+	case "strava_run_removed":
+		return base + "/settings/account/deleted"
+	case "refund_failed", "payment_returned":
 		// Two ledgers, two shapes. An event order carries event_id and lands
 		// on the page whose banner explains the same thing at length
 		// (decisions § 825); a DONATION carries no FK at all, because

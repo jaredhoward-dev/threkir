@@ -81,4 +81,26 @@ test.describe('/learn localized prose', () => {
 		await expect(page.getByText('What road running actually is')).toBeVisible();
 		await expect(page.getByText('available in English only')).toHaveCount(0);
 	});
+
+	test('a language that cannot be downloaded says so over the English guide, and Retry brings it', async ({
+		context,
+		page,
+		mockRoute,
+	}) => {
+		await seedLocale(context, 'de');
+		let down = true;
+		await mockRoute(page, /learn-guide-bodies\/de/, (route) => (down ? route.abort() : route.continue()));
+		await page.goto('/learn/road-running-101');
+
+		const failure = page.getByTestId('guide-load-error');
+		await expect(failure).toContainText('wird deshalb auf Englisch angezeigt');
+		await expect(page.getByRole('heading', { level: 1, name: 'Road running 101' })).toBeVisible();
+		await expect(page.getByText('What road running actually is')).toBeVisible();
+
+		down = false;
+		await failure.getByRole('button', { name: 'Erneut versuchen' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Straßenlauf 101' })).toBeVisible();
+		await expect(page.getByText('Was Straßenlaufen wirklich ist')).toBeVisible();
+		await expect(failure).toHaveCount(0);
+	});
 });

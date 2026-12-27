@@ -10,9 +10,9 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../lib/backup.dart';
 import '../lib/deleted_items.dart';
 import '../lib/local_run_store.dart';
-import '../lib/offline_sync_store.dart';
 import '../lib/run_delete_log.dart';
 import '../lib/run_deletion.dart';
+import '../lib/run_notice_log.dart';
 import '../lib/runs_csv_export.dart';
 import '../lib/sync_service.dart' show SyncService, drainPendingDeletes;
 
@@ -49,6 +49,9 @@ class _Server extends ApiClient {
   final Set<String> trash = {};
   final List<String> forGood = [];
   Object? moveError;
+
+  /// Moves that find the run changed since its stamp was read.
+  int changes = 0;
   void Function(String id)? onMove;
 
   @override
@@ -57,6 +60,11 @@ class _Server extends ApiClient {
     onMove?.call(id);
     if (moveError case final e?) throw e;
     if (!trashOn) return TrashMove.off;
+    await gates[id]?.future;
+    if (changes > 0) {
+      changes--;
+      return TrashMove.changed;
+    }
     if (session != _me || !holds.remove(id)) return TrashMove.notFound;
     trash.add(id);
     return TrashMove.moved;
@@ -76,6 +84,12 @@ class _Server extends ApiClient {
         if (holds.contains(id)) id: _me,
     };
   }
+
+  final List<String> filesTaken = [];
+
+  @override
+  Future<void> removeFilesWithoutRun(Iterable<String> runIds) async =>
+      filesTaken.addAll(runIds);
 
   @override
   Future<void> deleteRunById(String runId,
@@ -532,8 +546,47 @@ void main() {
       expect(out.trashed, {'a', 'b'});
       expect(api.trash, {'a', 'b'});
       expect(api.asked, isEmpty, reason: 'the permanent delete takes the files');
+      expect(api.filesTaken, isEmpty);
       await expectGone('a');
       await expectGone('b');
+    });
+
+    test('a run that moved on while its move was out is asked for again',
+        () async {
+      api.changes = 2;
+      final out = await deleteRunsEverywhere(api, store, ['a'],
+          promise: DeletePromise.restorable);
+      expect(out.trashed, {'a'});
+      expect(api.trash, {'a'});
+      await expectGone('a');
+    });
+
+    test('one that keeps changing waits, and is never deleted for good',
+        () async {
+      api.changes = 3;
+      final out = await deleteRunsEverywhere(api, store, ['a'],
+          promise: DeletePromise.restorable);
+      expect(out.deleted, isEmpty);
+      expect(api.changes, 0);
+      expect(api.trash, isEmpty);
+      expect(api.asked, isEmpty);
+      expect(api.holds, contains('a'));
+      await sync(store);
+      expect(api.trash, {'a'});
+    });
+
+    test('kept while its move was out: it stays', () async {
+      api
+        ..changes = 1
+        ..gates['a'] = Completer();
+      final deleting = deleteRunsEverywhere(api, store, ['a']);
+      await pumpEventQueue();
+      await parkAndKeep('a');
+      api.gates['a']!.complete();
+      expect((await deleting).kept, {'a'});
+      expect(api.trash, isEmpty);
+      expect(api.holds, contains('a'));
+      await expectKept('a');
     });
 
     test('Delete for good skips it, now or after a restart offline', () async {
@@ -579,6 +632,8 @@ void main() {
       expect(out.deleted, {'a'});
       expect(out.trashed, isEmpty);
       expect(api.trash, isEmpty);
+      expect(api.filesTaken, ['a'],
+          reason: 'its map may have gone up without its row');
       await expectGone('a');
     });
 
@@ -626,9 +681,6 @@ void main() {
 
     test('promised a restore offline, and there is none when it is sent: the '
         'run comes back and the runner is told', () async {
-      final told = <(DeletedItemKind, String)>[];
-      OfflineSyncStore.onDeleteNotKept = (kind, name) => told.add((kind, name));
-      addTearDown(() => OfflineSyncStore.onDeleteNotKept = null);
       api.moveError = const SocketException('offline');
       await deleteRunsEverywhere(api, store, ['a'],
           promise: DeletePromise.restorable);
@@ -640,7 +692,10 @@ void main() {
       expect(api.holds, contains('a'));
       expect(later.hasRun('a'), isTrue);
       expect(later.pendingRemoteDeleteIds, isEmpty);
-      expect(told, [(DeletedItemKind.run, '')]);
+      expect((await open()).noticesOf(RunNotice.back, _me), {'a'});
+      expect(later.noticesOf(RunNotice.back, 'other'), isEmpty);
+      expect(await later.eraseOwner(_me), isTrue);
+      expect(later.noticesOf(RunNotice.back, _me), isEmpty);
     });
 
     test('a queued delete the account refuses brings the run back too',
@@ -652,6 +707,7 @@ void main() {
       expect(await drainPendingDeletes(api, store), isTrue);
       expect(store.hasRun('a'), isTrue);
       expect(store.pendingRemoteDeleteIds, isEmpty);
+      expect(store.noticesOf(RunNotice.inUse, _me), {'a'});
     });
 
     test('told nothing, a queued delete follows the switch as it is when sent',

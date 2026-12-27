@@ -156,7 +156,7 @@ decisions § 2383.
 | **Franklin Park: 5 km and 10 km (2 laps)** (City of Boston, MA; issue #1546): built from OSM under `scripts/parks/catalogue/us-ma/franklin-park/` on the paved Loop path round the golf course and the Wilderness paths, from the Valley Gates lot; golf and zoo paths left out; no half or marathon within the backtrack cap (§ 2813) | **Live** once a backend release loads it: both courses pass the go-live gate |
 | **Middlesex Fells Reservation: 5 km, 10 km and half marathon (3 laps)** (Mass DCR, MA; issue #1546): built from OSM under `scripts/parks/catalogue/us-ma/middlesex-fells/` from the Sheepfold lot, on ways matched to DCR's roads-and-trails layer; no marathon within the backtrack cap (§ 2814) | **Live** once a backend release loads it: all 3 courses pass the go-live gate (the 5K and half re-pinned off a 20 m dead end, § 2848) |
 | **Frick Park: 5 km, 10 km and half marathon (2 laps)** (Pittsburgh Parks, PA; issue #1546): built from OSM under `scripts/parks/catalogue/us-pa/frick-park/` from the Lower Frick lot, on ways matched to the city's trails layer, past the Nine Mile Run Trail bridge works; Schenley Park gets no course (§ 2815) | **Live** once a backend release loads it: all 3 courses pass the go-live gate |
-| **William B. Umstead State Park: Sycamore 5 km, Company Mill 10 km and half marathon (3 laps)** (NC State Parks, NC; issue #1546): built from OSM under `scripts/parks/catalogue/us-nc/umstead/`, the 10K and half on the hiking-only Company Mill Trail loop from the Reedy Creek lot and the 5K on the hiking-only Sycamore Trail loop near the Sycamore Road lot; no marathon (§ 2816) | **Live** once a backend release loads it: all 3 courses pass the go-live gate |
+| **William B. Umstead State Park: Sycamore 5 km, Company Mill 10 km and half marathon (3 laps)** (NC State Parks, NC; issue #1546): built from OSM under `scripts/parks/catalogue/us-nc/umstead/`, the 10K and half on the hiking-only Company Mill Trail loop from the Reedy Creek lot and the 5K on the hiking-only Sycamore Trail loop near the Sycamore Road lot; no marathon (§ 2816); all three close on Christmas Day each year, dated in the spec | **Live** once a backend release loads it: all 3 courses pass the go-live gate |
 | **Piedmont Park: no course** (City of Atlanta / Piedmont Park Conservancy, GA; issue #1546): nothing under `scripts/parks/catalogue/`. The one clean loop on the paths the Conservancy map draws is 3.29 km, too short for a 5K without padding; every 5K, 10K and half lap the scout finds threads 39 or more unnamed paths with six or seven near-miss joins and side trips into entrance plazas. The BeltLine Eastside Trail was not used (§ 2828) | **Not built**: no course passes the keep rule |
 | **Memorial Park, Houston: Seymour Lieberman Trail, 5 km and 10 km (2 laps)** (City of Houston / Memorial Park Conservancy, TX; issue #1546): built from OSM under `scripts/parks/catalogue/us-tx/memorial-park-houston/` on the pedestrian-only gravel Seymour Lieberman Trail, every way matched to the Conservancy's own map layer: the 4.9 km loop as a park course from the Eastern Glades entrance, and a 5K and two-lap 10K with a lead-in on the paved path to the Cullen Running Trails Center; the multi-use Bayou Wilds and Northwest trails are not used, and no half or marathon fits without padding (§ 2830) | **Live** once a backend release loads it: all three courses pass the go-live gate |
 | **Chain of Lakes Regional Park: Lake Harriet Walking Loop, 5 km and 10 km (2 laps)** (Minneapolis Park and Recreation Board, MN; issue #1546): built from OSM under `scripts/parks/catalogue/us-mn/chain-of-lakes/`, one park for the regional park, every course on Lake Harriet's pedestrian path and the William Berry Parkway Walking Trail from the Bandshell lots, with the separate bike paths refused; Bde Maka Ska, Lake of the Isles and Cedar Lake get no course yet (§ 2829) | **Live** once a backend release loads it: all 3 courses pass the go-live gate |
@@ -597,6 +597,24 @@ Issue #1455, decisions § 2635. Each note offers the fix that applies to it
   re-scores the run. Until it has, the note reads "being checked again"
   instead of offering the change, because a run on foot whose `ok` time does
   not count can only be a read from before the change.
+  While that note shows, both clients look for the re-score every 30 s, at
+  most 20 times (the pending line's cadence), and only in a visible tab or a
+  foreground app. `counts_on_boards` cannot say when it has run, because it
+  reads the live activity type and turns true with the save. What moves is
+  `global_segment_efforts.server_matched_at`, which every pass rewrites on the
+  efforts it times again (one it refuses is deleted). Run detail reads those
+  stamps when the dialog opens (`fetchRunEffortStamps`) and compares each later
+  read with them (`courseStampsChanged`); once they differ and
+  `run_park_courses_scored` answers true, it reads the times and the attempts
+  again and the note goes. A times read that fails is made again at the next
+  check (decisions § 3381). At the cap it reads them once anyway, which shows
+  what a reload would (decisions § 3369). A failed check says nothing either
+  way. A pass that read the old type cannot pass for the re-score:
+  `segment-match` hands `record_segment_match` the type its physics check
+  read, and names it again to the attempts and signal-quality writes that
+  follow. A pass whose type the run no longer has is refused and retried, and
+  `run_park_courses_scored` is false while the last pass's type is not the
+  run's (`20280623100000`, decisions § 3381).
 
 The manual, trainer, flagged and unclassified import notes offer no fix: the
 provenance is not the runner's to change.
@@ -608,7 +626,8 @@ against at least one catalogue segment, it also computes what the stored track
 says about its own signal (`segment-match/signal_quality.ts`, pure functions
 of the track and `runs.metadata`) and stores it through the service-role-only
 `record_run_signal_quality` in `private.run_signal_quality`, one row per run,
-replaced each pass, refused as `stale` when the bytes changed under the pass,
+replaced each pass, refused as `stale` when the bytes or the run's activity
+type changed under the pass (decisions § 3381),
 gone with the run (migration `20280111110000`). The findings, with detector
 version 1's thresholds:
 
@@ -657,8 +676,11 @@ The runner reads "This time is off the board while a person checks it,
 because the run's GPS recording looked unusual." on the card, beside "Ask for
 a review". A failed review call is logged and never fails the pass; the
 time then stays on the board until the run's next re-score, which records the
-row and asks again. Nothing reviews rows logged while the gate was off or under
-an earlier version: only a pass after both keys are on holds a time.
+row and asks again. A pass after both keys are on holds a time; so does the
+move of an `unclaimed` time to the board (Add to board, a link made later),
+which is reviewed on the flags the run's last pass sent to review, kept in
+`run_signal_quality.review_flags` with the gate on or off (decisions § 3419).
+Nothing else reviews rows logged while the gate was off.
 
 **Tuning them** (decisions § 2650, migration `20280112110000`). An admin
 reads the findings at `/admin/signal-quality` (linked from `/admin/reports`):
@@ -709,7 +731,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `course_time_status` parity pair (web `parks/course_time_status.ts`, Dart
   `course_time_status.dart`), fed only what run detail already reads (the
   run's park course times and its attempts):
-  1. the run holds a time that is not `unclaimed`, or an attempt card: no line, the chips and cards
+  1. the run holds a time that is neither `unclaimed` nor added by the
+     runner on another course (`added_by_runner`), or an attempt card: no line, the chips and cards
      speak (today's behaviour), whatever the phone wrote;
   2. `not_started` and neither: "No course time for this run. The clock never
      started because you did not set off from inside the start box.";
@@ -771,7 +794,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   view. A no, a failed read and an answer not yet back all leave the run
   waiting: a failed read is unknown, logged, and never "scored" or "not
   scored" (L4). While the line is still pending the page asks again every
-  30 s, at most 20 times, the phone's cadence
+  30 s, at most 20 times and only in a visible tab (a return asks at once,
+  decisions § 3381), the phone's cadence
   (`COURSE_TIME_RECHECK_INTERVAL_MS`, `COURSE_TIME_RECHECK_CAP`; a unit test
   reads the Dart constants and fails when the two drift).
 - **Both reads, on both clients.** No line shows until the times read and the
@@ -783,8 +807,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `RunParkCourseAttempts` reads the server's answer, the times and the
   attempts again every 30 s
   (`kCourseTimeRecheckInterval`), at most 20 times (ten minutes), stopping
-  when the line is no longer pending and on dispose. An unclaimed time on
-  another course does not stop it (decisions § 3172). When a later read finds
+  when the line is no longer pending and on dispose. In the background it
+  reads nothing, and the return reads at once (decisions § 3381). An
+  unclaimed time on another course does not stop it (decisions § 3172). When a later read finds
   a changed list of times, an unclaimed one included, or an attempt, it tells
   run detail, which has the chips read again,
   so the time appears without reopening the screen. A failed re-read is
@@ -823,7 +848,11 @@ in one place, `private.run_chose_global_segment`:
   after. A posted group run carries no link on the run, and this is the
   window the group run's own page lists times by
   ([Group runs on a course](#group-runs-on-a-course-issue-1627-decisions--3023)),
-  so a time that page would list is one that counts.
+  so a time that page would list is one that counts. A group run called off
+  before the time started does not count (`20280628130000`, decisions § 3409):
+  a runner who turned up anyway keeps the time as their own and has Add to
+  board, which is what the phone, whose going list leaves called-off runs out,
+  already says. One called off after the time started still counts.
 
 **What `segment-match` writes.** It still times every uploaded run against
 every course. A time on a course the run chose is written `ok`, as before. A
@@ -832,7 +861,7 @@ board, in no record, badge, month notice or challenge, and not on a group
 run's page. Anti-cheat is unchanged for both: the physics check refuses a
 time before it is written, and the checks that act on a new `ok` time (the
 rewritten-track hold, the outlier report, a decision carried over from a
-deleted run) run when an `unclaimed` time becomes `ok`. A catalogue segment
+deleted run, and the signal-quality review while its gate is on) run when an `unclaimed` time becomes `ok`. A catalogue segment
 that is no park course has nothing to choose and is timed `ok`.
 
 **Add to board.** `claim_park_course_effort(effort_id)` moves the caller's
@@ -842,19 +871,56 @@ frozen, so a time on it cannot be added. Existing times stay `ok`; a re-score
 never takes a time off the board for this rule, and moves an `unclaimed` time
 to `ok` when the run has chosen the course by then.
 
+**The run remembers what its runner added (decisions § 3404).** The claim is
+kept in `park_course_claims`, one row per run and course with when it was
+pressed, and hangs off the run rather than the time. A re-score that no
+longer times the course (its line moved, or the activity type changed)
+deletes the time and leaves the claim, so a later pass that times it again
+writes it `ok`, with the same checks a new `ok` time gets. A time that was on
+the board with no claim on record (added before the table existed, or older
+than the chosen-course rule) gets one with no date when a pass deletes it.
+`run_park_course_times` answers `added_by_runner` for a claimed time on a
+course whose route the run does not follow.
+
+**A choice made after the run was scored (decisions § 3419).** When the
+runner links their run to the course's route, or to an event that names the
+course, its `unclaimed` time goes on the board at once, as the next scoring
+pass would put it there (trigger `runs_choice_adds_course_times`). It is the
+same move Add to board makes, so the same checks run on it and a time one of
+them holds is held. Linking is not a way around a hold:
+
+- a held or excluded time keeps its state, whatever is linked or unlinked;
+- a time a pass removed does not come back, because the link adds no time;
+- a run whose track or activity type changed since it was scored waits for
+  the pass that change queued;
+- a closed course's board takes no time;
+- a link the job worker made by itself, or a connected app made, does not
+  count as the runner choosing. Add to board is still there.
+
+The link queues no scoring pass. Taking it off leaves the time on the board,
+as before. If the move fails, the link is still saved and the time stays the
+runner's own.
+
 **Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
 `run_park_course_times` returns (`groupCourseTimes` in
 `apps/web/src/lib/parks/course_claim.ts`): an `unclaimed` time is not a chip.
 It is one line under the chips, "You also ran {course} in {time}", the course
 by its short name when it has one, with an
-**Add to board** button and "Only you can see this time." beneath. Pressing
+**Add to board** button beneath, and a line that says only the runner sees the
+time and that it does not count for their best time, done parks or
+achievements until they add it. Pressing
 the button calls `claim_park_course_effort` (a POST: the function writes, so
 it never takes `{ get: true }`), takes the time off the line at once with the
 state the server answered, and reads the times again, so the time becomes a
 chip with its month and season places. A time the checks held on the way in
 (`under_review` or `excluded`) becomes a chip with no place, and the "off the
 board" card under it says so in the wording those states already have, with
-its Ask for a review. A refusal stays under the time (`role="alert"`): a
+its Ask for a review. A claim that went through is said in a toast (the
+polite live region), worded by `courseClaimAnnouncementKey` from the time as
+the reload left it: "on the board" only for a time that is `ok` and counts,
+"under review" for a held one, and otherwise "added, but not counted on the
+board"; focus moves from the button, which is gone, to the time's chip
+(decisions § 3342). A refusal stays under the time (`role="alert"`): a
 closed course says its board is taking no new times and keeps the button; a
 time that is no longer waiting (`P0002`, claimed in another tab) says to
 reload and drops the button; anything else says to try again. One claim runs
@@ -896,14 +962,21 @@ and so `admin_set_segment_effort_state`, refuses one (`55000`, hint
 chose, so a plain run that passed a start box is not told it missed a
 checkpoint.
 
-**What the runner's own pages show today.** `run_park_course_times` (owner
-only) returns an `unclaimed` time with `state = 'unclaimed'`,
-`counts_on_boards = false` and no place, and the owner can read the row. Every
-other reader of the runner's own times, "Your best" on the Look around map
-(`my_course_bests`), the done ticks, the badges and the recap, reads through
-the boards' rule and leaves it out. The issue suggests an unclaimed time
-should count on the runner's own pages; that is not built, because those
-readers share one rule with the public ones.
+**What the runner's own pages count (decisions § 3419).** An `unclaimed` time
+shows on its own run and counts nowhere else:
+
+| Own page | Counts it | Why |
+|---|---|---|
+| Run detail, the course lines and the Segments list (`run_park_course_times`, the owner's effort rows) | Shows it, with no place | It is where the runner adds it |
+| "Your best" on the phone's Look around map (`my_course_bests`) | No | It carries the course's done tick, and stands beside the boards' times |
+| Done ticks on parks and collections (`park_ticks`, `park_collection_ticks`) | No | A tick means the park badges count it too |
+| Achievements, park challenges and the month notices | No | Other people see them, or they are about a board |
+
+Running past a start line is not choosing the course, so counting the time
+in any of them would tick a park the runner never set out to do. Run detail
+says so where the time is, on web (`courseClaim.privateNote`) and on the phone
+(`courseClaimPrivateNote`): "Only you can see this time. It doesn't count for
+your best time, done parks or achievements until you add it to the board."
 
 **Add to board on the phone (run detail).** `RunParkCourseChips`
 (`widgets/run_park_course_chips.dart`, both phone twins) reads
@@ -947,7 +1020,10 @@ shared by web and the phone leave it out. `boardPromptTime` asks a private run
 "Show this run on the board?" about its counted time whether or not an
 unclaimed one sits beside it, and never names the unclaimed one.
 `courseTimeStatus` keeps "not ready yet" (or "the clock never started") for
-the chosen course while the only time written is an unclaimed one on another.
+the chosen course while the only time written is an unclaimed one on another,
+and still once the runner has added that time to the board: it is `ok` by
+then, and `added_by_runner` is what tells it from the chosen course's own
+(decisions § 3404).
 
 **Add to board on the phone's finished-run summary.** A plain run (no chosen
 course) that covered a course shows the same line right after Stop:
@@ -966,7 +1042,21 @@ narrow column at 2x text. No new strings. It has two sources, in this order:
    course could not be read at the start, and one whose route the after-Stop
    auto-link then files the run under. The line shows with the detector's
    time and the course's short name (`short_name`, else the full name) before
-   anything is uploaded, and offline.
+   anything is uploaded, and offline. Under it, until the server answers, is
+   where the time stands as far as the phone knows (decisions § 3400). A time
+   inside the window of a group run on the course that the runner is going to
+   is one the server counts with no tap: it reads "Your time will be checked
+   for the board once this run has uploaded.", then "Your time is being
+   checked for the board. This can take a few minutes.", with no button. A
+   time the phone knows is no group run's reads "Not on the board" with Add to
+   board. A time it cannot place (the going read failed, or does not reach
+   the time) has the checking sentence and the button. Signed out it is "Not
+   on the board", since nothing will upload. The window is
+   `GoingCourseRuns.counts` in `event_course_run_offer.dart`
+   (`eventCourseRunBefore`, `eventCourseRunAfter`, tested against the
+   migrations' own functions), read against the time's own start as the
+   server does; the going list is the idle Run page's last good read, so no
+   request is added and it answers offline.
 2. **The server, once the run is scored.** The claim needs the effort's id,
    which exists only after the upload and `segment-match`. When the summary's
    sync finishes, the widget asks `run_park_courses_scored` every 3 s, up to
@@ -974,16 +1064,17 @@ narrow column at 2x text. No new strings. It has two sources, in this order:
    run's times replace the phone's lines (matched by `global_segment_id`, by
    name from a row without one). An `unclaimed` time keeps the line and the
    button, at the board's time. A time in any other state is one the server
-   already counts as chosen (a group run on the course inside its window is
-   something the phone does not know), so its line becomes the standing
+   already counts as chosen (a group run on the course inside its window, for
+   one), so its line becomes the standing
    sentence with no button and no "Not on the board": "{course}: your time is
    on the board." for `ok`, the under-review or excluded sentence otherwise.
    A course the server did not time goes away.
 
 **Add to board** is live from the first moment. Pressed after the effort is
-known, it is run detail's claim, with the same answers: the line leaves and
-the banner says the time is on the board (or the under-review / excluded
-sentence); 55000 and any other failure show in the line in the error colour,
+known, it is run detail's claim, with the same answers: the times are read
+again, the line leaves and the banner says where the time stands (on the
+board, not counted because of the run, or the under-review / excluded
+sentence; `claimedCourseBanner`, decisions § 3381); 55000 and any other failure show in the line in the error colour,
 announced, and the button works again. After P0002 (the time is no longer
 the runner's to add, most often because it was added from run detail) the
 times are read again, as run detail does, and the line becomes that time's
@@ -1521,7 +1612,7 @@ course from the run* below).
   event rows and next-event card and the Run tab's upcoming-event card say
   "Runs <course>" as text (the upcoming card's read embeds the course in
   the RSVP join). The park and course screens list the next five group
-  runs on the phone too (`ParkCourseGroupRuns` over
+  runs, then Show N more, on the phone too (`ParkCourseGroupRuns` over
   `SocialService.fetchCourseGroupRuns`, the same read and filters as web;
   the pure part is the `course_group_runs` parity pair). The event screen
   lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
@@ -1613,26 +1704,48 @@ course from the run* below).
   locale, and "Hosted by <club>" or, for a posted run, "Posted by <host>"
   with the Unverified tag; the whole row is a link to the event's page
   (`/clubs/<slug>/events/<id>`, or `/events/<id>` for a posted run), so the
-  section adds no button. Soonest first, at most five
-  (`COURSE_GROUP_RUNS_SHOWN`), with no "see all" yet. No runs, or a failed
+  rows add no buttons. Soonest first, five at first
+  (`COURSE_GROUP_RUNS_SHOWN`); "Show N more" under the list reveals up to ten
+  at a time in place (`COURSE_GROUP_RUNS_PAGE`) from the read already made,
+  names the number it adds, and goes away with the last run, on web handing
+  focus to the first run it revealed (decisions § 3352). A read that met the
+  server's bound of 100 candidates or 100 courses ends the list with "There
+  may be more group runs than this list can show." No runs, or a failed
   read, shows no section at all.
   - *The read* (`apps/web/src/lib/parks/course_group_runs.ts`, shown by
-    `ParkCourseGroupRuns.svelte`) is a plain select on `events` under the
-    reader's own row security, filtered on `park_course_id`: a signed-out
-    reader gets public events of public clubs that are not hidden, a member
-    also their club's members-only events. No RPC or migration was added.
-    The candidates are a one-off not yet started or a series not past its
-    until-date, and a series is one row at its next occurrence not called
-    off (`nextLiveInstance` over `event_exceptions`), as the club Events tab
-    picks it. A one-off that has started is dropped.
-  - *Posted runs* follow the discovery rules in the client: they leave the
-    list while `clubless_group_runs_enabled()` is false, and a run whose
-    host the reader has blocked is left out. A failed flag or block read
-    hides posted runs. A host who has blocked the reader is not filtered
-    (the reader cannot read that row); that needs a server read and is open.
+    `ParkCourseGroupRuns.svelte`; on the phone
+    `SocialService.fetchCourseGroupRuns`) is the `park_course_group_runs`
+    RPC (migration `20280614100000`, decisions § 3339, replacing the plain
+    select of § 3028). It is SECURITY INVOKER, so which events a reader gets
+    is still the `events` and `clubs` policies' answer: a signed-out reader
+    gets public events of public clubs that are not hidden, a member also
+    their club's members-only events. It returns, for up to 100 courses, the
+    runs with an occurrence left that is not called off, soonest next
+    occurrence first, at most 100, so a series that has ended takes no place
+    and a new one-off is not behind old series (migration `20280616100000`,
+    decisions § 3365). A series with no timezone is placed by its UTC
+    expansion, and comes last if that has ended. A series is one row at its
+    next occurrence not called off (`nextLiveInstance` over
+    `event_exceptions`, read by the client), as the club Events tab picks
+    it. A one-off that has started is dropped.
+  - *Posted runs* follow the discovery rules on the server, in the
+    predicates `happening_near` and the other discovery reads use: a posted
+    run is left out while `private.clubless_group_runs_enabled()` is false,
+    and when the reader and its host are blocked either way
+    (`private.viewer_blocks`, so a host who blocked the reader hides the run
+    as well as the other way round; the reader could never read that row,
+    which is why the client's own filter was dropped rather than extended).
+    A club event is the club's listing and is not filtered by its author's
+    blocks. A signed-out reader holds no blocks and sees every posted run
+    while the flag is on. The run's own page follows the same rule, in the
+    `events` policy, except for a runner with an RSVP still ahead (decisions
+    § 3367, [clubless_group_runs.md](clubless_group_runs.md)).
   - The course's own status is not checked here: a course that closed after
     a run named it still lists the run, under the page's own closed notice.
   - Tests: `course_group_runs.test.ts`;
+    `apps/backend/supabase/tests/park_course_group_runs_test.sql`; on the
+    phone `course_group_runs_test.dart` and
+    `social_service_course_group_runs_test.dart`;
     `tests-e2e/parks/park-course-group-runs.spec.ts`.
 
 ## Where courses are surfaced
@@ -2007,10 +2120,15 @@ platforms:
 - **A park = map first.** The park's name once (the bar repeats it only after
   the heading scrolls away), region and agency, then a map with every course
   in its own colour (the categorical `--kind-*` / `ChartPalette.kinds` marks
-  keyed on the basemap, `parkCourseLineColour` on both platforms) and each
-  distinct start marked. On web the map is about two fifths of the screen and
+  keyed on the basemap, `parkCourseLineColour` on both platforms; all six
+  clear 3:1 on land, water and the no-key ground of their basemap, pinned in
+  `basemap_contrast.test.ts` and `live_run_map_tile_url_test.dart`,
+  decisions § 3343) and each distinct start marked. On web the map is about two fifths of the screen and
   the rest follows under it: "N courses", the hint, and roomy cards: a strip
-  in the course's line colour, the **whole** name (wraps, never clamped),
+  in the course's line colour with a 2 px edge in the map's ground colour
+  (`courseSwatchEdge` on both platforms, also under each mark in the map key,
+  so both read when the theme and the map style disagree; decisions § 3418),
+  the **whole** name (wraps, never clamped),
   distance · climb · surface (unit-aware), laps / shape / difficulty / status
   chips, this season's fastest time and this month's runners (with their
   failure lines and the park's one "No times here yet this season" line as
@@ -2990,11 +3108,21 @@ page check below.
   each flag again before its course, the order an admin's review takes them
   in, so a flag filed while the sweep runs is left as filed. The note is ours and never carries the alert's
   title or text ([park_closure_feeds.md](park_closure_feeds.md) § Needs
-  counsel or an agreement); it is English, as every closure note is, and the
-  address is shown as text, not yet as a link. An admin who reopens such a
-  course is not overruled: the same alert never closes it again.
-  `/admin/park-alerts/activity` lists these closures under the changes no
-  person made, with the alert as their source.
+  counsel or an agreement); it is English, as every closure note is. On the
+  web the course page and the park page's preview read the source back out of
+  the note (`parks/closure_note.ts`: a note ending "Source: <name>,
+  <address>" whose address is a plain http(s) one) and show it as a link,
+  "Source: National Park Service" with the label translated, opening in a new
+  tab with `rel="noopener noreferrer nofollow"`; any other note is shown
+  whole, as text (decisions § 3344). The course panel at `/admin/reports` does
+  the same for the course's note and for each note in its history (decisions
+  § 3350). The phone's course page does the same (`closure_note.dart`, the
+  Dart half of the pair, drawn by `ClosureNoteView`), opening the browser
+  (decisions § 3383). An admin who reopens such a course is not overruled: the same alert
+  never closes it again. `/admin/park-alerts/activity` lists these closures
+  under the changes no person made, with the alert as their source, and with
+  the flag off lists each flag stamped `close_ready_at` under *Would have
+  closed*.
 - **Review** at `/admin/park-alerts` (web, admins; linked from `/admin/reports`
   with the pending count): *Close course* closes it with the note the course
   page shows, through `admin_set_park_course_status` (logged in
@@ -3052,7 +3180,11 @@ page check below.
 - **What the jobs did** at `/admin/park-alerts/activity` (web, admins; linked
   from `/admin/park-alerts`), over 7, 30, 90 or 365 days: every status change
   with no actor, with its source (an alert, failing runs, a season), note and
-  alert link; the reopenings held back by the flag; and the alerts first seen
+  alert link (the address in a sweep closure's note is never printed, and is
+  the link only when the change is tied to no alert, decisions § 3361); the closures and the reopenings held back by their flags (each
+  would-be closure with its alert, its course and the trail the alert closes,
+  decisions § 3344), with a line saying whether each flag is on; and the
+  alerts first seen
   in the period by where they stand. *Unclear* is a waiting alert that names
   neither the course nor a trail it walks for certain (any `match` but `named`
   and `trail`). An alert counts once per course it may affect. Read whole
@@ -3250,7 +3382,10 @@ is now live, when an entry's checks are not the manifest's or not ones the
 gate emits, and when an unbuilt park's entry outlives its folder being added.
 `node scripts/parks/list_waits.mjs [--region <region>] [--park <slug>]` prints
 every open wait across the catalogue as JSON, which the weekly re-check below
-reads. The record
+reads. An `unbuilt_parks.json` that cannot be read or parsed is one of the
+problems it prints before exiting 1, whatever the narrowing, and a problem
+with one of that file's entries is printed only when `--region` and `--park`
+take its park. The record
 holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and
 Grayson Highlands halves, the Pole Green 5 km and 10 km, the Bryan Park 5 km).
 
@@ -3290,8 +3425,10 @@ committed manifest. Each course of a rechecked park is one of three things:
   the one on the branch it runs from: the failure counts from the first run
   after its report pull request merges, and while that pull request is open
   the park waits for its turn or a manual run with `park` set to it. An
-  entry for a park whose folder is gone cannot be rebuilt; the summary names
-  it for a person to remove.
+  entry for a park whose folder is gone cannot be rebuilt and has no course
+  left to fail: the run removes it from the record, which is a change, so it
+  reaches the default branch in the run's pull request, and the summary
+  names the park under **Not visited**.
 
 When a park was written or that record changed, the run opens one **draft**
 pull request from a `parks-recheck/<run id>` branch with those files and the
@@ -4176,7 +4313,7 @@ These gate going live, not the code:
   no entry, an open entry for a live course, checks that differ), the
   listing, and the committed catalogue's own record.
 - The chosen-course rule (decisions § 3095): `supabase/tests/park_course_unclaimed_effort_test.sql`
-  (39 assertions): the matcher's write is `unclaimed` for a plain run and
+  (54 assertions): the matcher's write is `unclaimed` for a plain run and
   `ok` for a run on the course's route, for a going attendee in the group
   run's window and for a segment that is no park course; a re-score keeps
   either state; `effort_counts_on_boards` refuses `unclaimed`; attempts are
@@ -4184,7 +4321,17 @@ These gate going live, not the code:
   `unclaimed` time, is refused on a closed course, awards as a new time does
   and writes no decision; the effort-state writer and the admin RPC refuse
   an `unclaimed` time and leave its state and the log alone; a run holding
-  an `unclaimed` time deletes cleanly.
+  an `unclaimed` time deletes cleanly; a claim outlives a re-score that
+  deletes the time and puts it back, is read by its owner only and goes with
+  the run; an attempt is read against the group-run window by its own start.
+- A choice made after scoring, and the review of a late time (decisions
+  § 3419): `supabase/tests/park_course_time_later_choice_test.sql` (38
+  assertions): a route or event the runner links moves the time to `ok` and
+  queues no scoring pass; a rewritten, excluded, removed, out-of-date or
+  closed-course time stays off the board through every link, as does one the
+  server or a connected app linked; a flagged run's claim and later link are
+  held with one report, a restored time is not held again, and a deleted
+  run's decision comes back with the time.
 - Add to board on the phone's finished-run summary (issue #1661):
   `test/finished_course_claims_test.dart` (18 tests, both twins): the line
   from the phone before the upload, nothing for a run that covered no course,

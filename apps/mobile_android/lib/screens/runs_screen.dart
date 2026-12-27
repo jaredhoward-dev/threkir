@@ -24,6 +24,7 @@ import 'package:ui_kit/ui_kit.dart'
         buildChoiceChip,
         showFilterSheet;
 
+import '../import_queue_drain.dart';
 import '../widgets/grisnir_moments.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
@@ -42,6 +43,7 @@ import '../local_gym_store.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../missing_run_pull.dart';
+import '../offline_store_wipe.dart' show kRunsFiltersKey;
 import '../preferences.dart';
 import '../deleted_items.dart';
 import '../run_deletion.dart';
@@ -49,6 +51,7 @@ import '../server_refresh.dart';
 import '../runs_history_items.dart';
 import '../social_service.dart';
 import '../settings_sync.dart';
+import '../sync_problem.dart';
 import '../widgets/activity_timeline_list.dart';
 import '../widgets/delete_runs_dialog.dart';
 import '../widgets/error_state.dart';
@@ -144,7 +147,7 @@ enum _HistoryKind { all, run, lift, meal }
 /// `runs_filters_v1` key — the shape is screen-local, not roamed
 /// through `user_settings`, because date filters are personal-context
 /// (the device + moment), not a cross-device preference.
-const String _kRunsFiltersKey = 'runs_filters_v1';
+const String _kRunsFiltersKey = kRunsFiltersKey;
 
 /// Page size for the cloud fetch + the visible-list window. Mirrors the
 /// web app's `/runs` PAGE_SIZE so a returning user sees the same shape
@@ -831,12 +834,13 @@ class _RunsScreenState extends State<RunsScreen>
 
   /// What the parked runs need, each kind in its own sentence: one the server
   /// refused, and one deleted elsewhere with an edit still here.
-  String _parkedMessage(AppLocalizations l10n) {
+  String _parkedMessage(AppLocalizations l10n, {required int heartRate}) {
     final gone = widget.runStore.deletedElsewhereCount;
     final refused = widget.runStore.blockedCount - gone;
     return [
       if (gone > 0) l10n.historyDeletedElsewhere(gone),
       if (refused > 0) l10n.historySyncBlocked(refused),
+      if (heartRate > 0) l10n.historySyncHeartRate(heartRate),
     ].join('\n');
   }
 
@@ -852,6 +856,14 @@ class _RunsScreenState extends State<RunsScreen>
 
     // A run the background task deleted meanwhile must not go up from here.
     await widget.runStore.syncDeletes();
+    await takeUpImports(api, widget.runStore);
+    if (!mounted || _syncing) return;
+    final heartRate = await widget.runStore.retryParkedHeartRate();
+    if (heartRate > 0) {
+      unawaited(drainImportQueue(api, widget.runStore).then<void>((_) {},
+          onError: (Object e) =>
+              debugPrint('RunsScreen heart rate retry failed: $e')));
+    }
     if (!mounted || _syncing) return;
     final unsynced = widget.runStore.unsyncedRuns;
     final blocked = widget.runStore.blockedCount;
@@ -859,8 +871,13 @@ class _RunsScreenState extends State<RunsScreen>
       // Parked runs are absent from `unsyncedRuns` by design, so with nothing
       // else queued this button would otherwise do nothing and say nothing —
       // and the runner would be left with a badge and no explanation.
-      if (blocked > 0) {
-        showTopBanner(context, _parkedMessage(l10n),
+      if (blocked > 0 || heartRate > 0) {
+        showTopBanner(
+            context,
+            [
+              _parkedMessage(l10n, heartRate: heartRate),
+              if (heartRate > 0) l10n.historySyncHeartRateRetrying,
+            ].join('\n'),
             duration: const Duration(seconds: 6));
       }
       return;
@@ -878,16 +895,21 @@ class _RunsScreenState extends State<RunsScreen>
       if (outcome.blocked.isNotEmpty) {
         await widget.runStore.markBlocked(outcome.blocked);
       }
+      await widget.runStore.noteRefused(outcome.refused, sent: unsynced);
       final stored = outcome.alreadyStored;
       await widget.runStore.yieldToStored(stored,
-          owner: userId, holdsMore: outcome.holdsMore);
+          owner: userId,
+          holdsMore: outcome.holdsMore,
+          inTrash: outcome.inTrash,
+          readStored: api.getRunsByIds);
+      final settled = stored.keys.where(widget.runStore.isSynced).length;
       parked = stored.keys
           .where((id) => widget.runStore.blockedReason(id) != null)
           .length;
       inTrash = outcome.inTrash
           .where((id) => widget.runStore.blockedReason(id) == null)
           .length;
-      alreadyHere = stored.length - parked - inTrash;
+      alreadyHere = stored.length - parked - inTrash - settled;
       final failed = outcome.failedIds;
       // Same partial-success contract as SyncService — only mark
       // the runs whose track upload succeeded.
@@ -896,14 +918,9 @@ class _RunsScreenState extends State<RunsScreen>
           if (!failed.contains(r.id) && !stored.containsKey(r.id)) r,
       ];
       await widget.runStore.markManySynced(landed);
-      synced = landed.length;
-      // A parked run and a deferred one read differently: one is coming back
-      // on its own, the other needs the runner to decide something.
-      if (outcome.retryable.isNotEmpty) {
-        lastError = l10n.historySyncTrackFailed(outcome.retryable.length);
-      } else if (outcome.blocked.isNotEmpty || parked > 0) {
-        lastError = l10n.historySyncBlocked(outcome.blocked.length + parked);
-      }
+      synced = landed.length + settled;
+      lastError =
+          syncProblem(l10n, outcome, parked: outcome.blocked.length + parked);
     } catch (e) {
       debugPrint('RunsScreen sync failed: $e');
       lastError = friendlyError(l10n, e);
@@ -912,11 +929,20 @@ class _RunsScreenState extends State<RunsScreen>
     if (!mounted) return;
     setState(() => _syncing = false);
 
+    final heartRateLines = [
+      if (heartRate > 0) ...[
+        l10n.historySyncHeartRate(heartRate),
+        l10n.historySyncHeartRateRetrying,
+      ],
+    ];
     if (lastError != null) {
       showTopBanner(
         context,
-        l10n.historySyncPartial(
-            synced, unsynced.length - alreadyHere - inTrash, lastError),
+        [
+          l10n.historySyncPartial(
+              synced, unsynced.length - alreadyHere - inTrash, lastError),
+          ...heartRateLines,
+        ].join('\n'),
         duration: const Duration(seconds: 6),
         actionLabel: l10n.errorStateRetry,
         onAction: _syncAll,
@@ -929,6 +955,7 @@ class _RunsScreenState extends State<RunsScreen>
             l10n.historySyncAllDone(synced),
           if (alreadyHere > 0) l10n.importStatusAlreadyHere(alreadyHere),
           if (inTrash > 0) l10n.recentlyDeletedRunsNotAdded(inTrash),
+          ...heartRateLines,
         ].join('\n'),
       );
     }
@@ -1346,6 +1373,7 @@ class _RunsScreenState extends State<RunsScreen>
     const key = Key('runs-sync-slot');
     final unsyncedCount = widget.runStore.unsyncedCount;
     final blockedCount = widget.runStore.blockedCount;
+    final heartRateCount = widget.runStore.parkedHeartRateCount;
     if (_fetching || _syncing) {
       return [
         HubTitleAction(
@@ -1373,15 +1401,16 @@ class _RunsScreenState extends State<RunsScreen>
     // With nothing queued, a parked run would leave the slot showing the
     // ordinary refresh icon and no sign that a run is stuck. It gets the
     // error colour because it needs a decision, not patience.
-    if (blockedCount > 0) {
+    if (blockedCount + heartRateCount > 0) {
       return [
         HubTitleAction(
           actionKey: key,
           icon: Icons.cloud_off,
-          tooltip: widget.runStore.deletedElsewhereCount > 0
-              ? _parkedMessage(l10n)
+          tooltip: widget.runStore.deletedElsewhereCount > 0 ||
+                  heartRateCount > 0
+              ? _parkedMessage(l10n, heartRate: heartRateCount)
               : l10n.historyBlockedTooltip(blockedCount),
-          badgeCount: blockedCount,
+          badgeCount: blockedCount + heartRateCount,
           badgeUrgent: true,
           onPressed: _syncAll,
         ),

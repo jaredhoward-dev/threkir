@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:api_client/api_client.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,6 +39,7 @@ import 'local_gear_store.dart';
 import 'local_gym_store.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
+import 'delivered_notifications.dart';
 import 'offline_store_wipe.dart';
 import 'offline_tile_pack.dart' show OfflineTilePackStore;
 import 'parkrun_barcode_cache.dart';
@@ -76,6 +78,7 @@ import 'water_days.dart';
 import 'wear_auth_bridge.dart';
 import 'wear_routes_bridge.dart';
 import 'watch_park_courses.dart' show WatchParkCourses;
+import 'watch_workout_push.dart' show WatchWorkoutBridge;
 import 'widgets/live_run_map.dart' show tileUrlFor;
 import 'widgets/undo_bar.dart';
 
@@ -439,6 +442,12 @@ void main() async {
     );
     registerActiveAccountErasure(erasure);
     await erasure.resume();
+    await finishSignOut(
+      markers: erasures,
+      clientStarted: api != null,
+      signedIn: api?.userId,
+      settings: settingsErasureSteps(api: api, settingsSync: settingsSync),
+    );
   }
 
   // Recovery runs AFTER the owner-tag providers are wired, not before:
@@ -641,15 +650,17 @@ void main() async {
         // NEXT account's bag, so anything left set would carry over.
         final departingUserId = _lastSignedInUserId;
         _lastSignedInUserId = null;
-        settingsSync
-            ?.onSignedOut(priorUserId: departingUserId)
+        erasures?.noteSignOut(departingUserId);
+        final wipes = <Future<void>>[];
+        wipes.add((settingsSync?.onSignedOut(priorUserId: departingUserId) ??
+                Future<void>.value())
             .catchError((Object e) {
           debugPrint('Settings sync on signedOut failed: $e');
-        });
+        }));
         // The unfinished-session record can carry a check-in score, which
         // is health data: it leaves with the account that wrote it.
         if (departingUserId != null) {
-          unawaited(const SessionResumeStore().clear(departingUserId));
+          wipes.add(const SessionResumeStore().clear(departingUserId));
         }
         // Clear the per-row offline stores so a DIFFERENT user signing in on
         // the same device can't read the prior user's gym/food/gear rows, and
@@ -660,22 +671,24 @@ void main() async {
         // mirroring the settings cache's drop-on-sign-out (§72).
         // The active plan saved for offline reads (today's workout on Home,
         // the Run tab and the dashboard) belongs to the departing account.
-        unawaited(clearActivePlanCache());
+        wipes.add(clearActivePlanCache());
         // The exercise demonstrations gate was the departing account's answer.
         unawaited(resetExerciseDemos());
         // Water taps still waiting to be sent go too, as unsynced food does.
-        unawaited(WaterDays.of(apiNonNull).clear());
+        wipes.add(WaterDays.of(apiNonNull).clear());
         // Unsent message drafts, and the kudos and follows remembered this
         // session, are the departing account's too (issue #1374 round 2).
         DmDrafts.clear();
         EngagementCache.instance.clear();
         FollowState.instance.clear();
         // So is the week the home-screen widget shows.
-        unawaited(TodayWidgetBridge().clear());
+        wipes.add(TodayWidgetBridge().clear());
+        // And the workout both watches hold for today.
+        wipes.add(WatchWorkoutBridge().publish(null));
         for (final s in <OfflineSyncStore>[gearStore, gymStore, foodStore]) {
-          s.clear().catchError((Object e) {
+          wipes.add(s.clear().catchError((Object e) {
             debugPrint('Offline store clear on signedOut failed: $e');
-          });
+          }));
         }
         // The screen-owned store types (routines, meal templates, recipes,
         // checkpoint crossings, session plans) have no app-singleton to
@@ -692,30 +705,48 @@ void main() async {
         WearRoutesBridge().attach(routeStore);
         AppleWatchRouteBridge().attach(routeStore);
         // The park courses the departing runner navigated, on both wrists.
-        unawaited(WatchParkCourses().clear());
-        wipeScreenOwnedOfflineStores().catchError((Object e) {
+        wipes.add(WatchParkCourses().clear());
+        wipes.add(wipeScreenOwnedOfflineStores().catchError((Object e) {
           debugPrint('Screen-owned store wipe on signedOut failed: $e');
-        });
+        }));
         // The run store's rows are owner-tagged and stay (a re-signing-in
         // account keeps its own history), but the in-progress snapshot is
         // not tagged and would be adopted by whoever signs in next.
-        wipeInProgressRecording(store);
-        unawaited(wipeMapPositions());
+        wipes.add(wipeInProgressRecording(store));
+        wipes.add(wipeMapPositions());
+        wipes.add(wipeListFilters());
+        // Race plans and the watch's sent-route ids name no account.
+        wipes.add(wipeRouteLeftovers());
         // A finished backup holds the account's whole history and waits in
         // memory to be shared; its screen only drops it while it is open.
         FullBackupJob.instance.clear();
         // Queued race finisher times are filed under whoever is signed in
         // when they replay; the departing account's go with it, as on Wear.
-        clearPendingRaceResults();
+        wipes.add(clearPendingRaceResults());
         // The device's copy of the parkrun athlete number is the departing
         // runner's; the next account reads only its own, but sign-out is the
         // boundary where none of it should remain.
-        const ParkrunBarcodeCache().clear();
+        wipes.add(const ParkrunBarcodeCache().clear());
+        // Images, tracks and exports built to be shared, and the messages
+        // and kudos still in the notification shade.
+        erasures?.sweepShared(DateTime.now());
+        unawaited(clearDeliveredNotifications());
+        // Closed before these are done, the next start does them.
+        unawaited(Future.wait(wipes)
+            .then((_) => erasures?.clearSignOut())
+            .catchError((Object e) {
+          debugPrint('Sign-out wipe not finished: $e');
+        }));
+        // A deletion whose answer was lost: its session has just ended.
+        unawaited(activeAccountErasure?.settleUnconfirmed() ??
+            Future<void>.value());
       }
     }, onError: (Object e) {
       debugPrint('Auth state stream error: ${safeErrorLabel(e)}');
       showAuthStreamError(e);
     });
+    unawaited(
+        activeAccountErasure?.settleUnconfirmed() ?? Future<void>.value());
     WearAuthBridge().attach(url: supabaseUrl, anonKey: anonKey);
     WearRoutesBridge().attach(routeStore);
     // The same list on the other wrist. `AppleWatchRouteBridge` no-ops off
@@ -735,6 +766,10 @@ void main() async {
       // this the seam existed but nothing consumed it, so every push tap
       // opened wherever the app already was and discarded the deep link.
       onOpenNotification: routePushOpen,
+      reconnects: () => Connectivity()
+          .onConnectivityChanged
+          .where((r) => r.any((c) => c != ConnectivityResult.none))
+          .map((_) {}),
     )..attach();
     final devEmail = dotenv.env['DEV_USER_EMAIL'];
     final devPassword = dotenv.env['DEV_USER_PASSWORD'];

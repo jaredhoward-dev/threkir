@@ -85,3 +85,21 @@ test('teardown clears the interval and the listener', () => {
 	h.setVisibility('visible');
 	assert.equal(ticks, 0);
 });
+
+test('a poll its own catch-up tick ends does not start again', () => {
+	const h = harness('visible');
+	let ticks = 0;
+	const stop = startVisiblePoll(
+		() => {
+			ticks++;
+			stop();
+		},
+		10_000,
+		h.deps,
+	);
+	h.setVisibility('hidden');
+	h.setVisibility('visible');
+	assert.equal(ticks, 1);
+	assert.equal(h.timers.size, 0);
+	assert.equal(h.listeners.size, 0);
+});

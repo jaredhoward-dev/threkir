@@ -32,7 +32,7 @@ test.describe('/messages — direct messages', () => {
 		const composer = page.getByPlaceholder('Message…');
 		await expect(composer).toBeVisible({ timeout: 10_000 });
 		await composer.fill(body);
-		await page.getByRole('button', { name: 'Send' }).click();
+		await page.getByRole('button', { name: 'Send', exact: true }).click();
 
 		// The sent message renders as a bubble in the conversation. Match the
 		// body EXACTLY: the thread-list preview also contains it as "You: <body>",
@@ -76,6 +76,31 @@ test.describe('/messages — direct messages', () => {
 		// The retry hits the real RPC: either threads render or the honest
 		// empty state does — the error note is gone either way.
 		await expect(errorNote).toHaveCount(0, { timeout: 10_000 });
+	});
+
+	test('a poll that brings the list back moves focus off the Retry it removes', async ({ page, mockRoute }) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/dm_threads*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.continue()
+		);
+		await page.clock.install();
+		await page.goto('/messages');
+		const errorNote = page.getByTestId('inbox-threads-error');
+		await expect(errorNote).toBeVisible({ timeout: 10_000 });
+
+		// A poll that fails too leaves the Retry, and the focus on it, alone.
+		await errorNote.getByRole('button', { name: 'Retry' }).focus();
+		const failedPoll = page.waitForResponse((r) => r.url().includes('/rpc/dm_threads') && r.status() === 500);
+		await page.clock.fastForward(30_000);
+		await failedPoll;
+		await expect(errorNote.getByRole('button', { name: 'Retry' })).toBeFocused();
+
+		fail = false;
+		await page.clock.fastForward(30_000);
+		await expect(errorNote).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.locator('#inbox-heading')).toBeFocused();
 	});
 
 	test('a failed thread load surfaces a retry instead of a stale/empty pane', async ({ page, mockRoute }) => {

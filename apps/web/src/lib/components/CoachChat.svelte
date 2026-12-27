@@ -31,6 +31,7 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { motion } from '#lib/motion/motion.svelte.ts';
 	import type { TrainingPlan } from '#lib/types.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		/// The plan the thread is kept under. With `planScope` 'season' it is
@@ -327,6 +328,10 @@
 	/// /api/coach re-checks the tier server-side, so nothing is granted here.
 	let tierKnown = $state(false);
 	let limitReached = $derived(tierKnown && usedToday >= dailyLimit);
+	// The day's last question takes the composer away while focus is in it.
+	$effect.pre(() => {
+		if (limitReached) void handsFocusOnLeave([composerEl], '.limit-bar');
+	});
 	let remaining = $derived(Math.max(0, dailyLimit - usedToday));
 
 	interface ContextSummary {
@@ -567,6 +572,11 @@
 		editingId = null;
 		editingDraft = '';
 		await runTurn({ mode: 'edit', userText: newText, anchorId: id });
+	}
+
+	/// The reply streams for a while, so focus does not wait for it.
+	function resendEdit() {
+		void commitEdit();
 	}
 
 	async function runTurn(opts: { mode: CoachMode; userText?: string; anchorId?: string }) {
@@ -1191,10 +1201,10 @@
 							<div class="edit-form">
 								<textarea bind:value={editingDraft} rows="3" aria-label={t('coachChat.editMessageLabel')}></textarea>
 								<div class="edit-actions">
-									<button type="button" class="btn-primary" onclick={commitEdit} disabled={!editingDraft.trim()}>
+									<button type="button" class="btn-primary" onclick={handsFocus(resendEdit, () => composerEl ?? scrollEl)} disabled={!editingDraft.trim()}>
 										{t('coachChat.saveAndResend')}
 									</button>
-									<button type="button" class="header-btn" onclick={cancelEdit}>{t('coachChat.cancel')}</button>
+									<button type="button" class="header-btn" onclick={handsFocus(cancelEdit, `#coach-edit-${m.id}`)}>{t('coachChat.cancel')}</button>
 								</div>
 							</div>
 						{:else if m.role === 'assistant'}
@@ -1279,6 +1289,7 @@
 								{:else}
 									<button
 										type="button"
+										id="coach-edit-{m.id}"
 										class="bubble-action"
 										title={t('coachChat.editAndResend')}
 										aria-label={t('coachChat.edit')}
@@ -1336,7 +1347,7 @@
 					rows="1"
 					maxlength="600"
 				></textarea>
-				<button type="submit" class="btn-primary" disabled={busy || !draft.trim()}>
+				<button type="submit" class="btn-primary" aria-disabled={busy || !draft.trim()}>
 					{busy ? '…' : t('coachChat.send')}
 				</button>
 			</form>

@@ -16,6 +16,7 @@ import 'package:ui_kit/ui_kit.dart'
         PageHeader,
         PushedPage;
 
+import '../auth_change_aware.dart';
 import '../elevation.dart';
 import '../fuel_plan.dart';
 import '../goal_time.dart';
@@ -42,7 +43,25 @@ const int kRoadbookDefaultSecPerKm = 390;
 /// Where a route's race plan is kept between visits. Device-local and per
 /// route: a plan is one runner's attempt at one course, not a property of the
 /// account or of the shared route row.
-String roadbookPlanPrefsKey(String routeId) => 'roadbook_plan.$routeId';
+const String _roadbookPlanPrefsPrefix = 'roadbook_plan.';
+
+String roadbookPlanPrefsKey(String routeId) =>
+    '$_roadbookPlanPrefsPrefix$routeId';
+
+/// Drop the stored plans of [routeIds], or of every route when it is null.
+/// The key names no account, so sign-out drops them all; an account deletion
+/// names the routes it owned, since it can finish under another account.
+Future<void> forgetRoadbookPlans({Iterable<String>? routeIds}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final keys = routeIds?.map(roadbookPlanPrefsKey).toList() ??
+      [
+        for (final key in prefs.getKeys())
+          if (key.startsWith(_roadbookPlanPrefsPrefix)) key,
+      ];
+  for (final key in keys) {
+    await prefs.remove(key);
+  }
+}
 
 /// The three inputs a race schedule cannot be honest without: the goal time it
 /// allocates, the wall-clock start a clock-only cut-off is resolved against,
@@ -136,6 +155,7 @@ Future<RoadbookPlan?> showRoadbookPlanSheet(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setLocalState) => AlertDialog(
+        scrollable: true,
         title: Text(l10n.roadbookPlanTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -253,7 +273,8 @@ class RoadbookScreen extends StatefulWidget {
   State<RoadbookScreen> createState() => _RoadbookScreenState();
 }
 
-class _RoadbookScreenState extends State<RoadbookScreen> {
+class _RoadbookScreenState extends State<RoadbookScreen>
+    with AuthChangeAware, ClosesForAnotherAccount {
   static const _defaultSecPerKm = kRoadbookDefaultSecPerKm;
 
   List<cm.RouteMarkerRow> _markers = const [];
@@ -325,7 +346,17 @@ class _RoadbookScreenState extends State<RoadbookScreen> {
           ? weightFluidPerHourMl(_consentedWeightKg)
           : null;
 
+  @override
+  ApiClient? get authApi => widget.api;
+
+  @override
+  void onAuthUserChanged(String? userId) {
+    if (openerSignedOut) setState(() => _consentedWeightKg = null);
+    super.onAuthUserChanged(userId);
+  }
+
   void _persistPlan() {
+    if (openerSignedOut) return;
     unawaited(saveRoadbookPlan(
       widget.route.id,
       RoadbookPlan(

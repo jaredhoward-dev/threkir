@@ -5,12 +5,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:core_models/core_models.dart';
 
+import '../lib/account_erasure_markers.dart';
 import '../lib/gym_compose_draft.dart';
 import '../lib/last_browse_fix.dart';
 import '../lib/local_run_store.dart';
 import '../lib/map_view_memory.dart';
 import '../lib/offline_store_wipe.dart';
 import '../lib/orphaned_recording.dart';
+import '../lib/push_token_debt.dart';
+import '../lib/screens/roadbook_screen.dart';
+import '../lib/watch_sent_routes.dart';
 import 'source_scan.dart';
 
 /// Pins the issue #228 fix: sign-out must wipe EVERY OfflineSyncStore-backed
@@ -146,6 +150,62 @@ void main() {
     expect((await SharedPreferences.getInstance()).getKeys(), {'theme_mode'});
   });
 
+  group('race plans and the ids sent to the watch', () {
+    const sent = '["3f2b8c1e-5a47-4d0b-9c36-1e7a2b9d4f10"]';
+    Map<String, Object> left() => {
+          roadbookPlanPrefsKey('route-1'): '{"goal_s":14400,"start_min":420}',
+          roadbookPlanPrefsKey('route-2'): '{"goal_s":3000}',
+          WatchSentRoutes.prefsKey: sent,
+          kLastBrowseFixKey: '{"lat":37.5}',
+          'roadbook_plans_seen': true,
+          'theme_mode': 'dark',
+        };
+
+    test('are forgotten, and nothing else', () async {
+      SharedPreferences.setMockInitialValues(left());
+      await wipeRouteLeftovers();
+      expect(
+        (await SharedPreferences.getInstance()).getKeys(),
+        {kLastBrowseFixKey, 'roadbook_plans_seen', 'theme_mode'},
+      );
+      expect(await loadRoadbookPlan('route-1'), isNull);
+      expect(await WatchSentRoutes.load(), isEmpty);
+    });
+
+    test('the plans failing leaves the watch ids going', () async {
+      SharedPreferences.setMockInitialValues(left());
+      await wipeRouteLeftovers(
+        roadbookPlans: () async => throw StateError('disk'),
+      );
+      final keys = (await SharedPreferences.getInstance()).getKeys();
+      expect(keys, isNot(contains(WatchSentRoutes.prefsKey)));
+      expect(keys, contains(roadbookPlanPrefsKey('route-1')));
+    });
+
+    test('the watch ids failing leaves the plans gone, and does not throw',
+        () async {
+      SharedPreferences.setMockInitialValues(left());
+      await wipeRouteLeftovers(
+        watchSentRoutes: () async => throw StateError('disk'),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(WatchSentRoutes.prefsKey), sent);
+      expect(
+        prefs.getKeys().where((k) => k.startsWith('roadbook_plan.')),
+        isEmpty,
+      );
+    });
+
+    test('naming routes forgets only their plans', () async {
+      SharedPreferences.setMockInitialValues(left());
+      await forgetRoadbookPlans(routeIds: ['route-2', 'route-9']);
+      final keys = (await SharedPreferences.getInstance()).getKeys();
+      expect(keys, contains(roadbookPlanPrefsKey('route-1')));
+      expect(keys, isNot(contains(roadbookPlanPrefsKey('route-2'))));
+      expect(keys, contains(WatchSentRoutes.prefsKey));
+    });
+  });
+
   test('sign-out reaches the gym form, the map positions and the backup', () {
     final code = blankNonCode(File('lib/main.dart').readAsStringSync());
     final start = code.indexOf('event.event == AuthChangeEvent.signedOut');
@@ -153,12 +213,150 @@ void main() {
     final branch = code.substring(start, code.indexOf('onError:', start));
     expect(branch, contains('wipeScreenOwnedOfflineStores()'));
     expect(branch, contains('wipeMapPositions()'));
+    expect(branch, contains('wipeRouteLeftovers()'));
     expect(branch, contains('FullBackupJob.instance.clear()'));
     expect(
       code,
       contains('GymComposeDraftStore.shared.currentUserIdProvider ='),
       reason: 'without it a form left open cannot tell its account has gone',
     );
+  });
+
+  group('a sign-out the app was closed in', () {
+    late Directory root;
+    late AccountErasureMarkers markers;
+
+    File put(String path, {Duration ago = Duration.zero}) =>
+        File('${root.path}/$path')
+          ..createSync(recursive: true)
+          ..setLastModifiedSync(DateTime.now().subtract(ago));
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('sign_out_cut_');
+      markers = AccountErasureMarkers(
+        Directory('${root.path}/documents')..createSync(),
+        temp: Directory('${root.path}/temp')..createSync(),
+      );
+      SharedPreferences.setMockInitialValues({
+        kExploreViewKey: '37.5,-77.5,14',
+        kRoutesFiltersKey: '{"search":"Elm Street"}',
+        kRunsFiltersKey: '{}',
+        'race_active_cache': '{}',
+        'session_resume.a': '{}',
+        'roadbook_plan.route-1': '{}',
+        'theme_mode': 'dark',
+      });
+    });
+    tearDown(() {
+      PushTokenDebt.forgetForTest();
+      root.deleteSync(recursive: true);
+    });
+
+    Future<List<String>> finish({String? signedIn, bool started = true}) async {
+      final emptied = <String>[];
+      await finishSignOut(
+        markers: markers,
+        clientStarted: started,
+        signedIn: signedIn,
+        settings: {
+          'fails': (_) async => throw StateError('busy'),
+          'settings': (userId) async => emptied.add(userId),
+        },
+      );
+      return emptied;
+    }
+
+    test('is finished at the next start, once', () async {
+      markers.noteSignOut('a');
+      expect(await finish(), ['a']);
+      expect((await SharedPreferences.getInstance()).getKeys(),
+          {'theme_mode', PushTokenDebt.prefsKey},
+          reason: 'nobody told the push bridge, so its token is still owed');
+      expect(await finish(), isEmpty);
+    });
+
+    test('does nothing when no sign-out was cut short', () async {
+      expect(await finish(), isEmpty);
+      expect((await SharedPreferences.getInstance()).getKeys(), hasLength(7));
+    });
+
+    test('a client that did not start is not a sign-out, and is asked again',
+        () async {
+      markers.noteSignOut('a');
+      expect(await finish(started: false), isEmpty);
+      expect(markers.signOutUnfinished?.userId, 'a');
+    });
+
+    test('with somebody signed in, their settings are left', () async {
+      markers.noteSignOut('a');
+      expect(await finish(signedIn: 'b'), isEmpty);
+      expect((await SharedPreferences.getInstance()).getKeys(),
+          {
+            'theme_mode',
+            'race_active_cache',
+            'roadbook_plan.route-1',
+            PushTokenDebt.prefsKey,
+          });
+      expect(markers.signOutUnfinished, isNull);
+    });
+
+    test('the sweep takes what was there and leaves what came after', () {
+      final row = put('documents/gym/row.json', ago: const Duration(hours: 1));
+      final partial =
+          put('documents/runs/in_progress.json', ago: const Duration(hours: 1));
+      final run = put('documents/runs/r1.json', ago: const Duration(hours: 1));
+      markers.noteSignOut('a');
+      final since = put('documents/gym/since.json')
+        ..setLastModifiedSync(DateTime.now().add(const Duration(minutes: 1)));
+
+      markers.sweepDeviceWide(markers.signOutUnfinished!.at,
+          importsToo: false);
+
+      expect(row.existsSync(), isFalse);
+      expect(partial.existsSync(), isFalse);
+      expect(run.existsSync(), isTrue, reason: 'runs carry their owner');
+      expect(since.existsSync(), isTrue);
+    });
+
+    test('shared files go; an archive being imported and caches stay', () {
+      const hour = Duration(hours: 1);
+      final gone = [
+        for (final name in [
+          'run-1.gpx', 'run-1.fit', 'route-1.png', 'threkir-runs-2026-12-26.csv',
+          'threkir-full-backup-2026-12-26.zip', 'share_plus/run-1.gpx', //
+        ])
+          put('temp/$name', ago: hour),
+      ];
+      final kept = [
+        for (final name in ['export_123.zip', 'tiles/1.png', 'libCached.db'])
+          put('temp/$name', ago: hour),
+      ];
+      expect(markers.sweepShared(DateTime.now()), isTrue);
+      expect([for (final f in gone) f.existsSync()], everyElement(isFalse));
+      expect([for (final f in kept) f.existsSync()], everyElement(isTrue));
+    });
+
+    test('main notes it first, clears it last, and finishes it at launch', () {
+      final code = blankNonCode(File('lib/main.dart').readAsStringSync());
+      final start = code.indexOf('event.event == AuthChangeEvent.signedOut');
+      final branch = code.substring(start, code.indexOf('onError:', start));
+      final noted = branch.indexOf('noteSignOut(');
+      expect(noted, greaterThan(0));
+      expect(noted, lessThan(branch.indexOf('.onSignedOut(')));
+      expect(branch.indexOf('clearSignOut()'),
+          greaterThan(branch.indexOf('Future.wait(wipes)')));
+      for (final call in [
+        'wipeListFilters()',
+        'sweepShared(',
+        'clearDeliveredNotifications()',
+        'settleUnconfirmed()',
+        'WatchWorkoutBridge().publish(null)',
+      ]) {
+        expect(branch, contains(call));
+      }
+      expect(code.indexOf('await finishSignOut('),
+          lessThan(code.indexOf('await store.loadInProgress()')));
+    });
   });
 
   group('the in-progress recording snapshot', () {

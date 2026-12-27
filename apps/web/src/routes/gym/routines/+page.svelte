@@ -8,6 +8,7 @@
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 
 	let routines = $state<GymRoutineSummary[]>([]);
@@ -64,13 +65,13 @@
 		</ul>
 		<p class="visually-hidden" role="status">{t('shell.loading')}</p>
 	{:else if loadError}
-		<div class="error-banner" role="alert">
+		<div class="error-banner" role="alert" data-testid="gym-routines-load-error">
 			<span class="material-symbols" aria-hidden="true">error</span>
 			<div>
 				<strong>{t('gym.routine.loadError')}</strong>
 				<span class="error-detail">{loadError}</span>
 			</div>
-			<button class="btn btn-outline" onclick={load}>{t('gym.routine.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="gym-routines-load-error"] button', '#main-content h1'])}>{t('gym.routine.retry')}</button>
 		</div>
 	{:else if routines.length === 0}
 		<EmptyState

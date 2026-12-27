@@ -27,6 +27,7 @@
 	} from '#lib/training/plan_draft_start.ts';
 	import { parseISO } from '#lib/training/training.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		onstarted: (planId: string) => void | Promise<void>;
@@ -158,7 +159,7 @@
 {#if failed}
 	<p class="load-failed" role="alert" data-testid="plan-drafts-load-failed">
 		{m('planDraft.loadFailed')}
-		<button type="button" class="btn btn-secondary btn-sm" onclick={() => void load()}>
+		<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(load, ['[data-testid="plan-drafts-load-failed"] button', '[data-testid="plan-drafts"] h2', '#main-content h1'])}>
 			{m('planChange.retry')}
 		</button>
 	</p>
@@ -229,7 +230,7 @@
 	cancelLabel={m('planChange.keep')}
 	onconfirm={() => {
 		const card = confirmingStart;
-		if (card) void start(card, true, card.draft.status === 'sent_to_coach');
+		if (card) return start(card, true, card.draft.status === 'sent_to_coach');
 	}}
 	oncancel={() => (confirmingStart = null)}
 />
@@ -244,7 +245,7 @@
 	cancelLabel={m('planChange.keep')}
 	onconfirm={() => {
 		const card = confirmingDiscard;
-		if (card) void discard(card);
+		if (card) return discard(card);
 	}}
 	oncancel={() => (confirmingDiscard = null)}
 />

@@ -286,6 +286,7 @@ class _DmEditMessageDialogState extends State<DmEditMessageDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.messagesEditTitle),
       content: TextField(
         key: const ValueKey('message-edit-field'),

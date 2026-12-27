@@ -67,6 +67,35 @@ void main() {
     );
   });
 
+  test('a row whose id names a path is not said to have no id', () {
+    for (final (isRun, noId, unusable) in [
+      (true, l10n.importRestoreWarnRunNoId(3),
+          l10n.importRestoreWarnRunUnusableId(3)),
+      (false, l10n.importRestoreWarnRouteNoId(3),
+          l10n.importRestoreWarnRouteUnusableId(3)),
+    ]) {
+      RestoreWarning of(Object? id) =>
+          RestoreWarning.unusableId(id, isRun: isRun, index: 2);
+      for (final id in [null, '', 7]) {
+        expect(restoreWarningText(l10n, of(id)), noId, reason: '$id');
+      }
+      final named = of('../../jane-doe');
+      expect(restoreWarningText(l10n, named), unusable);
+      expect('$named', isNot(contains('jane-doe')));
+    }
+  });
+
+  test('a gym workout or food entry with no usable id is named by position', () {
+    expect(
+        restoreWarningText(l10n,
+            const RestoreWarning(RestoreWarningKind.gymUnusableId, index: 2)),
+        l10n.importRestoreWarnGymUnusableId(3));
+    expect(
+        restoreWarningText(l10n,
+            const RestoreWarning(RestoreWarningKind.foodUnusableId, index: 2)),
+        l10n.importRestoreWarnFoodUnusableId(3));
+  });
+
   test('the log line carries no archive-written text', () {
     // Reason: debugPrint output becomes a Sentry breadcrumb once the reader
     // consents, and the archive is a user-supplied file, so its row ids and

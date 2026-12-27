@@ -10,9 +10,7 @@ import 'dart:io';
 int _atomicWriteSeq = 0;
 
 /// How many suffixes [_createExclusiveTemp] will try before giving up and
-/// reporting the filesystem's own error. Only a collision advances the
-/// counter, so reaching this means something other than concurrency is
-/// refusing the create.
+/// reporting the filesystem's own error. Only a collision is retried.
 const int _atomicTempAttempts = 64;
 
 /// Claim a temp sibling of [file] that no other writer holds.
@@ -35,10 +33,9 @@ Future<File> _createExclusiveTemp(File file) async {
     try {
       await tmp.create(exclusive: true);
       return tmp;
-    } on FileSystemException {
-      // Taken, or the directory is unusable. Only the first is worth
-      // retrying, and the loop bound is what stops the second from spinning:
-      // the last attempt rethrows the filesystem's own error to the caller.
+    } on PathExistsException {
+      // Only a taken name is worth another suffix. A missing or unwritable
+      // directory refuses every name alike, so that goes to the caller at once.
       if (attempt == _atomicTempAttempts - 1) rethrow;
     }
   }

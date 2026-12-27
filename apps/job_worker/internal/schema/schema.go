@@ -65,6 +65,7 @@ const (
 	TableSegmentEfforts           = "segment_efforts"
 	TableGlobalSegmentEfforts     = "global_segment_efforts"
 	TableParkCourseAttempts       = "park_course_attempts"
+	TableParkCourseClaims         = "park_course_claims"
 	TableFitnessSnapshots         = "fitness_snapshots"
 	TablePersonalRecords          = "personal_records"
 	TableDeviceTokens             = "device_tokens"

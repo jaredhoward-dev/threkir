@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import Modal from './Modal.svelte';
+	import { handsFocusBack, type FocusTarget } from '#lib/util/focus_handoff.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 
 	interface Props {
@@ -25,6 +27,10 @@
 		/// trigger them.
 		requireText?: string;
 		requireTextLabel?: string;
+		/// Where focus goes when the action takes away the control that opened
+		/// the dialog, at close or once `onconfirm`'s promise settles. Without
+		/// it, the heading nearest to where that control was.
+		returnFocus?: FocusTarget;
 		/// Forwarded to the rendered backdrop element so e2e specs
 		/// can target a specific confirm dialog (e.g. distinguishing
 		/// share-confirm-dialog from delete-confirm-dialog on the
@@ -50,21 +56,29 @@
 		onalt,
 		requireText,
 		requireTextLabel,
+		returnFocus,
 		'data-testid': testId,
 	}: Props = $props();
 
 	let challenge = $state('');
-	// While the async `onconfirm` is in flight, both buttons disable so a
-	// fast double-click can't fire the (often destructive, non-idempotent)
-	// action twice, and the dialog can't be dismissed out from under it.
+	// While the async `onconfirm` is in flight, `run` refuses a second press so
+	// a fast double-click can't fire the (often destructive, non-idempotent)
+	// action twice, and the dialog can't be dismissed out from under it. The
+	// pressed button is aria-disabled, so a failure that leaves the dialog up
+	// leaves focus on it.
 	let busy = $state(false);
+	let handBack: ((target?: FocusTarget) => void) | null = null;
+	let turn = 0;
 	// Reset the challenge whenever the dialog reopens so a prior entry
 	// can't carry over.
 	$effect(() => {
 		if (!open) {
 			challenge = '';
 			busy = false;
+			return;
 		}
+		turn++;
+		handBack = handsFocusBack();
 	});
 	// NFKC so a localized word matches however the keyboard or IME composed
 	// it (precomposed vs combining umlaut, full-width vs half-width).
@@ -76,13 +90,19 @@
 	async function run(action: () => void | Promise<void>) {
 		if (!challengeMet || busy) return;
 		busy = true;
+		const asked = turn;
+		const done = handBack;
+		const target = returnFocus;
 		try {
 			await action();
 		} finally {
-			busy = false;
+			// An action may close the dialog and work on, and the dialog be
+			// opened again meanwhile: that one's lock is not this one's.
+			if (asked === turn) busy = false;
+			await tick();
+			if (!open) done?.(target);
 		}
 	}
-	const handleConfirm = () => run(onconfirm);
 </script>
 
 <Modal
@@ -92,6 +112,7 @@
 	onclose={() => {
 		if (!busy) oncancel();
 	}}
+	{returnFocus}
 	data-testid={testId}
 >
 	<div class="confirm-content">
@@ -122,7 +143,8 @@
 					class="btn"
 					class:btn-outline={!altDanger}
 					class:btn-danger={altDanger}
-					disabled={!challengeMet || busy}
+					disabled={!challengeMet}
+					aria-disabled={busy}
 					aria-busy={busy}
 					onclick={() => run(onalt)}
 				>
@@ -134,9 +156,10 @@
 				class="btn"
 				class:btn-primary={!danger}
 				class:btn-danger={danger}
-				disabled={!challengeMet || busy}
+				disabled={!challengeMet}
+				aria-disabled={busy}
 				aria-busy={busy}
-				onclick={handleConfirm}
+				onclick={() => run(onconfirm)}
 			>
 				{#if busy}<span class="confirm-spinner" aria-hidden="true"></span>{/if}
 				{confirmLabel ?? m('common.confirm')}

@@ -1132,73 +1132,72 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       builder: (ctx) {
         final theme = Theme.of(ctx);
         return AlertDialog(
+          scrollable: true,
           title: Text(l10n.planDetailAdjustPlan),
           contentPadding: const EdgeInsets.only(top: 12, bottom: 8),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                  child: Text(
-                    l10n.planDetailAdjustPlanIntro,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant),
-                  ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(
+                  l10n.planDetailAdjustPlanIntro,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant),
                 ),
+              ),
+              _adjustOption(
+                ctx,
+                icon: Icons.auto_fix_high,
+                title: l10n.planDetailReplan,
+                description: l10n.planDetailAdjustReplanDesc,
+                value: _PlanAdjustment.replan,
+              ),
+              _adjustOption(
+                ctx,
+                icon: Icons.trending_up,
+                title: l10n.planDetailAdaptiveReplan,
+                description: l10n.planDetailAdjustAdaptiveDesc,
+                value: _PlanAdjustment.adaptiveReplan,
+              ),
+              if (_hasFutureBcRace(p))
                 _adjustOption(
                   ctx,
-                  icon: Icons.auto_fix_high,
-                  title: l10n.planDetailReplan,
-                  description: l10n.planDetailAdjustReplanDesc,
-                  value: _PlanAdjustment.replan,
+                  icon: Icons.flag_outlined,
+                  title: l10n.planDetailRaceTaper,
+                  description: l10n.planDetailAdjustRaceTaperDesc,
+                  value: _PlanAdjustment.raceTaper,
                 ),
+              if (cycleConfig != null)
                 _adjustOption(
                   ctx,
-                  icon: Icons.trending_up,
-                  title: l10n.planDetailAdaptiveReplan,
-                  description: l10n.planDetailAdjustAdaptiveDesc,
-                  value: _PlanAdjustment.adaptiveReplan,
+                  icon: Icons.favorite_border,
+                  title: cycleConfig.mode == CyclePlanMode.cycle
+                      ? l10n.planDetailCycleAdjustCycle
+                      : l10n.planDetailCycleAdjustPregnancy,
+                  description: cycleConfig.mode == CyclePlanMode.cycle
+                      ? l10n.planDetailAdjustCycleDesc
+                      : l10n.planDetailAdjustPregnancyDesc,
+                  value: _PlanAdjustment.cycle,
                 ),
-                if (_hasFutureBcRace(p))
-                  _adjustOption(
-                    ctx,
-                    icon: Icons.flag_outlined,
-                    title: l10n.planDetailRaceTaper,
-                    description: l10n.planDetailAdjustRaceTaperDesc,
-                    value: _PlanAdjustment.raceTaper,
-                  ),
-                if (cycleConfig != null)
-                  _adjustOption(
-                    ctx,
-                    icon: Icons.favorite_border,
-                    title: cycleConfig.mode == CyclePlanMode.cycle
-                        ? l10n.planDetailCycleAdjustCycle
-                        : l10n.planDetailCycleAdjustPregnancy,
-                    description: cycleConfig.mode == CyclePlanMode.cycle
-                        ? l10n.planDetailAdjustCycleDesc
-                        : l10n.planDetailAdjustPregnancyDesc,
-                    value: _PlanAdjustment.cycle,
-                  ),
-                if (p.status == 'paused')
-                  _adjustOption(
-                    ctx,
-                    icon: Icons.play_arrow,
-                    title: l10n.planDetailResumePlan,
-                    description: l10n.planDetailAdjustResumeDesc,
-                    value: _PlanAdjustment.resume,
-                  )
-                else if (p.status == 'active')
-                  _adjustOption(
-                    ctx,
-                    icon: Icons.pause,
-                    title: l10n.planDetailPausePlan,
-                    description: l10n.planDetailAdjustPauseDesc,
-                    value: _PlanAdjustment.pause,
-                  ),
-              ],
-            ),
+              if (p.status == 'paused')
+                _adjustOption(
+                  ctx,
+                  icon: Icons.play_arrow,
+                  title: l10n.planDetailResumePlan,
+                  description: l10n.planDetailAdjustResumeDesc,
+                  value: _PlanAdjustment.resume,
+                )
+              else if (p.status == 'active')
+                _adjustOption(
+                  ctx,
+                  icon: Icons.pause,
+                  title: l10n.planDetailPausePlan,
+                  description: l10n.planDetailAdjustPauseDesc,
+                  value: _PlanAdjustment.pause,
+                ),
+            ],
           ),
           actions: [
             TextButton(
@@ -2030,6 +2029,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       builder: (ctx) {
         final dl10n = AppLocalizations.of(ctx);
         return AlertDialog(
+          scrollable: true,
           title: Text(dl10n.planDetailDuplicateConfirmTitle),
           content: Text(
               dl10n.planDetailDuplicateConfirmMessage(week.weekIndex + 1)),
@@ -3892,6 +3892,7 @@ class _RestartPlanDialogState extends State<_RestartPlanDialog> {
     final raceAhead = upcomingRaceIso(widget.workouts, widget.todayIso);
     if (raceAhead != null) {
       return AlertDialog(
+        scrollable: true,
         title: Text(l10n.planDetailRestartTitle),
         content: Text(l10n.planDetailRestartRaceAhead(fmt(raceAhead))),
         actions: [
@@ -3917,6 +3918,7 @@ class _RestartPlanDialogState extends State<_RestartPlanDialog> {
         ? ''
         : ' ${l10n.planDetailRestartRaceMoves(fmt(restartedDateIso(races.last, _sourceStart, _start)))}';
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.planDetailRestartTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -3979,6 +3981,7 @@ class _ShiftDatesDialogState extends State<_ShiftDatesDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return AlertDialog(
+      scrollable: true,
       title: Text(l10n.planDetailShiftTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,

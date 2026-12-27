@@ -311,7 +311,7 @@ RecipeLogInput? logInputFromRecipe(
   );
   return RecipeLogInput(
     itemName: recipe.name,
-    mealSlot: recipe.mealSlot ?? _slotOrNull(slotOverride),
+    mealSlot: _slotOrNull(slotOverride) ?? recipe.mealSlot,
     calories: macros.calories,
     proteinG: macros.proteinG,
     carbsG: macros.carbsG,

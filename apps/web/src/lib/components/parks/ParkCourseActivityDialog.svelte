@@ -8,15 +8,18 @@
 	import { ACTIVITY_TYPE_ICONS } from '#lib/runs/activity_type.ts';
 	import { ON_FOOT_ACTIVITY_TYPES } from '#lib/parks/park_course_standing.ts';
 	import type { ActivityType } from '#lib/types.ts';
+	import type { FocusTarget } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		open: boolean;
 		onclose: () => void;
 		/// Saves the change; resolves when the page has handled the outcome.
 		onconfirm: (to: ActivityType) => Promise<void>;
+		/// Where focus goes when the button that opened this is gone on close.
+		returnFocus?: FocusTarget;
 	}
 
-	let { open, onclose, onconfirm }: Props = $props();
+	let { open, onclose, onconfirm, returnFocus }: Props = $props();
 
 	let choice = $state<ActivityType>('run');
 	let busy = $state(false);
@@ -38,7 +41,7 @@
 	}
 </script>
 
-<Modal {open} title={m('runDetail.parkCourseActivityTitle')} narrow onclose={handleClose} bodyClass="park-course-fix-body" data-testid="park-course-activity-dialog">
+<Modal {open} title={m('runDetail.parkCourseActivityTitle')} narrow onclose={handleClose} {returnFocus} bodyClass="park-course-fix-body" data-testid="park-course-activity-dialog">
 	<p class="intro">{m('runDetail.parkCourseActivityBody')}</p>
 
 	<fieldset class="choices">

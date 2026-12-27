@@ -85,9 +85,12 @@ import {
   seriesEndUntil,
   summarizeOccurrenceRefunds,
 } from './lib.ts';
-import { refundOrder, stripeRestRefundCreator } from './refund.ts';
+import { refundOrder, stripeRestRefunds } from './refund.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
+import { ownEnvironments } from '../_shared/stripe_environment.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
+
+const ENVIRONMENTS = ownEnvironments(Deno.env.get('SUPABASE_URL'), Deno.env.get('STRIPE_FORMER_HOSTS'));
 
 /// Every key of the hand-shaped params must be one Stripe declares. This is
 /// the only money-MOVING call in the tier and was the one call site without
@@ -260,7 +263,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
     return Response.json({ ok: true, action: 'noop' });
   }
 
-  const result = await refundOrder(stripeRestRefundCreator(stripeSecretKey!), service, order);
+  const result = await refundOrder(stripeRestRefunds(stripeSecretKey!, ENVIRONMENTS), service, order);
   if (result.outcome === 'failed') {
     return result.code === 'stripe_refund_failed'
       ? Response.json({ error: 'stripe_refund_failed' }, { status: 502 })
@@ -298,20 +301,10 @@ async function cancelOccurrence(args: {
     return Response.json({ error: 'not_event_organiser' }, { status: 403 });
   }
 
-  const { data: orders, error: ordersErr } = await service
-    .from('event_orders')
-    .select('id, status, stripe_checkout_session_id, stripe_payment_intent_id')
-    .eq('event_id', eventId)
-    .eq('instance_start', instanceStart)
-    .in('status', [...OCCURRENCE_CANCEL_STATUSES])
-    .order('created_at', { ascending: true });
-  if (ordersErr) {
-    console.error('occurrence orders read failed (code):', ordersErr?.code ?? 'unknown');
+  let planned = await planOccurrenceOrders(service, eventId, instanceStart);
+  if (planned === null) {
     return Response.json({ error: 'cancel_failed' }, { status: 500 });
   }
-  const planned = (orders ?? [])
-    .map((order) => ({ order, action: hostCancelAction(order.status) }))
-    .filter((p) => p.action !== 'noop');
 
   // Fail closed before anything changes: an occurrence holding money is not
   // called off unless the refunds can be issued in the same breath.
@@ -342,6 +335,14 @@ async function cancelOccurrence(args: {
     return Response.json({ error: 'cancel_failed' }, { status: 500 });
   }
 
+  // Read them again now that the date is off. An order opened or paid since the
+  // first read met no exception, so nobody else refunds it: the webhook that
+  // seated it asked before this insert (decisions § 3406). A read that fails
+  // leaves the first plan, and the refund sweep has the rest.
+  if (stripeSecretKey) {
+    planned = await planOccurrenceOrders(service, eventId, instanceStart) ?? planned;
+  }
+
   const results = await settleOrders(planned, service, stripeSecretKey);
 
   // 200 even when a refund failed: the occurrence IS cancelled, and the body
@@ -353,6 +354,31 @@ async function cancelOccurrence(args: {
     action: 'occurrence_cancelled',
     refunds: summarizeOccurrenceRefunds(results),
   });
+}
+
+type PlannedOrder = { order: CancelableOrder; action: ReturnType<typeof hostCancelAction> };
+
+/// The orders calling this date off has to release or refund, or null when they
+/// could not be read.
+async function planOccurrenceOrders(
+  service: DbClient,
+  eventId: string,
+  instanceStart: string,
+): Promise<PlannedOrder[] | null> {
+  const { data: orders, error } = await service
+    .from('event_orders')
+    .select('id, status, stripe_checkout_session_id, stripe_payment_intent_id')
+    .eq('event_id', eventId)
+    .eq('instance_start', instanceStart)
+    .in('status', [...OCCURRENCE_CANCEL_STATUSES])
+    .order('created_at', { ascending: true });
+  if (error) {
+    console.error('occurrence orders read failed (code):', error?.code ?? 'unknown');
+    return null;
+  }
+  return (orders ?? [])
+    .map((order) => ({ order, action: hostCancelAction(order.status) }))
+    .filter((p) => p.action !== 'noop');
 }
 
 type CancelableOrder = {
@@ -367,21 +393,21 @@ type CancelableOrder = {
 /// rate-limit from turning into a burst of half-recorded failures. The caller
 /// has already refused to start without a key when anything is planned.
 async function settleOrders(
-  planned: ReadonlyArray<{ order: CancelableOrder; action: ReturnType<typeof hostCancelAction> }>,
+  planned: ReadonlyArray<PlannedOrder>,
   service: DbClient,
   stripeSecretKey: string | null,
 ): Promise<OrderRefundResult[]> {
   const results: OrderRefundResult[] = [];
   if (planned.length === 0) return results;
   const stripe = newStripe(stripeSecretKey!);
-  const createRefund = stripeRestRefundCreator(stripeSecretKey!);
+  const refunds = stripeRestRefunds(stripeSecretKey!, ENVIRONMENTS);
   for (const { order, action } of planned) {
     if (action === 'release_reservation') {
       await expireReservation(stripe, order.stripe_checkout_session_id);
       results.push({ orderId: order.id, outcome: 'released' });
       continue;
     }
-    results.push(await refundOrder(createRefund, service, order));
+    results.push(await refundOrder(refunds, service, order));
   }
   return results;
 }

@@ -245,23 +245,24 @@ void main() {
     expect(input.productRef, isNull);
   });
 
-  test('logInputFromRecipe uses the recipe default slot over the override', () {
+  test('logInputFromRecipe uses the override slot over the recipe default', () {
     final input = logInputFromRecipe(
         recipe([ing(0, 'A', calories: 1)], mealSlot: 'dinner'),
         slotOverride: 'lunch');
+    expect(input?.mealSlot, 'lunch');
+  });
+
+  test('logInputFromRecipe keeps the recipe default slot with no override', () {
+    final input = logInputFromRecipe(
+        recipe([ing(0, 'A', calories: 1)], mealSlot: 'dinner'));
     expect(input?.mealSlot, 'dinner');
   });
 
-  test('logInputFromRecipe falls back to the override slot when no default', () {
-    final input = logInputFromRecipe(recipe([ing(0, 'A', calories: 1)]),
-        slotOverride: 'snack');
-    expect(input?.mealSlot, 'snack');
-  });
-
   test('logInputFromRecipe ignores an invalid override slot', () {
-    final input = logInputFromRecipe(recipe([ing(0, 'A', calories: 1)]),
+    final input = logInputFromRecipe(
+        recipe([ing(0, 'A', calories: 1)], mealSlot: 'dinner'),
         slotOverride: 'brunch');
-    expect(input?.mealSlot, isNull);
+    expect(input?.mealSlot, 'dinner');
   });
 
   test('logInputFromRecipe empty recipe yields null', () {

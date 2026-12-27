@@ -67,13 +67,14 @@ class StravaCallback {
 /// screen so the success / decline / malformed / CSRF branches can
 /// be unit-tested without invoking the auth session.
 StravaCallback parseStravaCallback(String url) {
-  Uri? parsed;
+  final Map<String, String> q;
   try {
-    parsed = Uri.parse(url);
+    // `queryParameters` decodes lazily, so a broken escape throws here and not
+    // in `Uri.parse`.
+    q = Uri.parse(url).queryParameters;
   } catch (_) {
     return const StravaCallback(error: 'invalid_url');
   }
-  final q = parsed.queryParameters;
   return StravaCallback(
     code: q['code'],
     scope: q['scope'],

@@ -74,9 +74,8 @@ function dayGap(runStartIso: string, scheduledDate: string): number {
  * current pick is always visible.
  *
  * The order is TOTAL — `started_at` descending, then `id` ascending — rather
- * than merely stable. Neither fetcher's `.order()` carries a secondary key and
- * the two queries differ (web windows on `started_at` and OR-s in the current
- * pick; the phone reads the owner's whole history), so two runs sharing an
+ * than merely stable. Neither fetcher's `.order()` carries a secondary key (both
+ * window on `started_at` and OR in the current pick), so two runs sharing an
  * exact instant reached the sort in whatever order Postgres happened to return
  * them. `Array.prototype.sort` is stable by contract and preserves that order;
  * Dart's `List.sort` is not, and past 33 elements it reorders equal elements

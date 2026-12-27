@@ -37,20 +37,16 @@ type Backend interface {
 	// that replaces apps/backend/supabase/functions/refresh-tokens.
 	FetchExpiringStravaIntegrations(ctx context.Context, within time.Duration) ([]IntegrationRow, error)
 	GetIntegrationTokens(ctx context.Context, userID, provider string) (*TokenPair, error)
-	SetIntegrationTokens(ctx context.Context, userID, provider, accessToken, refreshToken string, tokenExpiry time.Time) error
 	// SetIntegrationTokensCAS is the compare-and-set variant used by
 	// the refresh path to avoid races between cron + on-demand
 	// refresh + webhook refresh. Returns `applied = true` when the
 	// vault row matched expected + the write went through, false
 	// when another caller already rotated. /audit/strava High #3.
 	SetIntegrationTokensCAS(ctx context.Context, userID, provider, expectedRefreshToken, accessToken, refreshToken string, tokenExpiry time.Time) (applied bool, err error)
-	// MarkIntegrationDisconnected stamps `disconnected_at = now()`
-	// + `disconnected_reason = <reason>` on the integrations row
-	// when the upstream grant is permanently broken (4xx from
-	// Strava's refresh endpoint). The next FetchExpiring sweep
-	// filters by `disconnected_at IS NULL`, so the broken row
-	// stops re-appearing every hour. /audit/strava High #2.
-	MarkIntegrationDisconnected(ctx context.Context, userID, provider, reason string) error
+	// RecordRefreshRefusal ends the link, or backs it off for a day, only
+	// while it still holds the refresh token that was refused. False means it
+	// did not: another refresh or a reconnect replaced it.
+	RecordRefreshRefusal(ctx context.Context, userID, provider, refusedRefreshToken string, endsLink bool) (recorded bool, err error)
 	// TryConsumeStravaQuota gates the aggregate Strava-API call
 	// rate at 90% of Strava's published limits (90/15min + 900/day).
 	// Returns true → caller may proceed, false → caller must back
@@ -60,6 +56,9 @@ type Backend interface {
 	// Strava webhook ingest path — used by the kind='strava_event'
 	// handler that replaces apps/backend/supabase/functions/strava-webhook.
 	FindIntegrationUserByAthlete(ctx context.Context, provider string, athleteID int64) (string, error)
+	// StravaLinksOfAthlete is every account linked to the athlete, now or
+	// before, for a deletion: the runs outlive the link.
+	StravaLinksOfAthlete(ctx context.Context, athleteID int64) ([]StravaLink, error)
 	// DisconnectDeauthorizedAthlete acts on the athlete revoking our access:
 	// the database judges each live link and cuts it under one lock. `refused`
 	// is a link whose grant the provider has said is gone, or nil.
@@ -82,6 +81,13 @@ type Backend interface {
 	// seen for it (seen "" drops the record) only while the run is still as
 	// `read` found it, and reports whether it was.
 	SetRunAudience(ctx context.Context, read *StravaRunRef, isPublic, followersOnly bool, seen string) (bool, error)
+	// FollowsStravaActivity is whether the run here for the activity came over
+	// the Strava link, so an edit or a deletion there may reach it.
+	FollowsStravaActivity(ctx context.Context, userID string, activityID int64) (bool, error)
+	// TakeStravaEdit and RemoveRunDeletedOnStrava answer the outcomes the SQL
+	// functions of the same names document (migration 20280628140200).
+	TakeStravaEdit(ctx context.Context, userID string, activityID int64, edit StravaEdit) (string, error)
+	RemoveRunDeletedOnStrava(ctx context.Context, userID string, activityID, deletedAt int64, confirmed bool) (string, error)
 	// Webhook dedupe — bound to the `webhook_events` table. Returned
 	// `inserted == false` means the row already existed (Strava-side
 	// retry); the caller treats that as "ack 200, skip ingest".

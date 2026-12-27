@@ -36,6 +36,8 @@ class MetadataKeys {
   static const String event = 'event';
   static const String eventId = 'event_id';
   static const String expectedReturnAt = 'expected_return_at';
+  static const String exportedRunId = 'exported_run_id';
+  static const String uploadAsked = 'upload_asked';
   static const String fastest10kS = 'fastest_10k_s';
   static const String fastest5kS = 'fastest_5k_s';
   static const String fastestHalfMarathonS = 'fastest_half_marathon_s';
@@ -51,6 +53,7 @@ class MetadataKeys {
   static const String hrSeriesUrl = 'hr_series_url';
   static const String importedAt = 'imported_at';
   static const String importedFrom = 'imported_from';
+  static const String importPendingPhotos = 'import_pending_photos';
   static const String importProvenance = 'import_provenance';
   static const String indoor = 'indoor';
   static const String indoorEstimated = 'indoor_estimated';
@@ -70,6 +73,7 @@ class MetadataKeys {
   static const String planWorkoutDate = 'plan_workout_date';
   static const String planWorkoutId = 'plan_workout_id';
   static const String position = 'position';
+  static const String raceListingId = 'race_listing_id';
   static const String raceName = 'race_name';
   static const String raceUndoneFinishAt = 'race_undone_finish_at';
   static const String recoveredFromCrash = 'recovered_from_crash';

@@ -1,0 +1,22 @@
+{
+  "pages": [
+    {
+      "url": "https://www.falllinetrail.org/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Tue, 15 Dec 2026 11:00:40 GMT",
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.falllinetrail.org/explore/trail-sections/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Wed, 23 Dec 2026 19:35:23 GMT",
+      "notices": [],
+      "not_checked": null
+    }
+  ]
+}

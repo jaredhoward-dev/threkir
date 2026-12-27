@@ -13,6 +13,7 @@ import '../lib/import_queue_drain.dart';
 import '../lib/imported_run_id.dart';
 import '../lib/local_run_store.dart';
 import '../lib/strava_import_service.dart';
+import '../lib/strava_photo_id.dart';
 
 /// The whole import against a fake server: what is saved, what is sent, and
 /// what survives a kill, a second import and an edit.
@@ -53,11 +54,15 @@ class _FakeServer extends ApiClient {
   int pushes = 0;
   int largestPush = 0;
   bool offline = false;
+  bool mapsFail = false;
+
+  /// External ids in Recently deleted: skipped, and said so.
+  final Set<String> trashed = {};
   FutureOr<void> Function()? onPush;
 
   final List<Map<String, dynamic>> gear = [];
   final Map<String, List<String>> worn = {};
-  final List<({String? runId, Uint8List bytes, int position})> photos = [];
+  final List<({String runId, Uint8List bytes, String id})> photos = [];
   bool photosFail = false;
   FutureOr<void> Function()? onPhoto;
 
@@ -74,29 +79,25 @@ class _FakeServer extends ApiClient {
   }
 
   @override
-  Future<RunPhotoRow> addRunPhoto({
-    required String? runId,
+  Future<PhotoAdd> addImportedRunPhoto({
+    required String runId,
+    required String photoId,
     required Uint8List bytes,
     required String contentType,
     required String extension,
-    String? caption,
-    int positionIdx = 0,
-    String? eventId,
-    DateTime? eventInstanceStart,
   }) async {
     await onPhoto?.call();
     if (photosFail) throw const SocketException('offline');
-    photos.add((runId: runId, bytes: bytes, position: positionIdx));
-    return RunPhotoRow(
-      id: 'p${photos.length}',
-      runId: runId,
-      ownerId: 'user-1',
-      storagePath: 'user-1/p${photos.length}.$extension',
-      positionIdx: positionIdx,
-      createdAt: DateTime.utc(2026),
-      raceGallery: false,
-    );
+    photos.add((runId: runId, bytes: bytes, id: photoId));
+    return PhotoAdd.added;
   }
+
+  /// What each run is owed, as last recorded.
+  final Map<String, List<String>> owed = {};
+
+  @override
+  Future<void> setImportPendingPhotos(String runId, List<String> paths) async =>
+      owed[runId] = paths;
 
   @override
   Future<bool> fetchHealthDataConsented() async {
@@ -157,17 +158,27 @@ class _FakeServer extends ApiClient {
     pushes++;
     if (runs.length > largestPush) largestPush = runs.length;
     await onPush?.call();
+    if (mapsFail) {
+      final ids = {for (final r in runs) r.id};
+      return RunPushOutcome(
+          retryable: ids,
+          trackFailed: ids);
+    }
     final already = <String, String>{};
+    final inTrash = <String>{};
     for (final r in runs) {
       final held = rows[r.externalId];
-      if (held != null && held != r.id) {
+      if (trashed.contains(r.externalId)) {
+        already[r.id] = r.id;
+        inTrash.add(r.id);
+      } else if (held != null && held != r.id) {
         already[r.id] = held;
       } else {
         rows[r.externalId!] = r.id;
         sent.add(r);
       }
     }
-    return RunPushOutcome(alreadyStored: already);
+    return RunPushOutcome(alreadyStored: already, inTrash: inTrash);
   }
 }
 
@@ -247,7 +258,7 @@ void main() {
     final server = _FakeServer();
     final path = archive(3);
     await run(path, server);
-    final id = stableRunIdFromExternalId('strava:2');
+    final id = importedRunId('user-1', 'strava:2');
     final mine = (await store.runById(id))!;
     await store.update(Run(
       id: mine.id,
@@ -347,6 +358,42 @@ void main() {
     expect(server.sent, hasLength(2));
   });
 
+  test('when no map in a batch goes up, the drain stops and keeps them all',
+      () async {
+    await run(archive(40), null);
+    final server = _FakeServer()..mapsFail = true;
+    expect(await drainImportQueue(server, store), ImportDrain.stopped);
+    expect(server.pushes, 1);
+    expect(store.queuedImportCount, 40);
+
+    server.mapsFail = false;
+    expect(await drainImportQueue(server, store), ImportDrain.finished);
+    expect(store.queuedImportCount, 0);
+  });
+
+  test('runs in Recently deleted are counted, whoever uploads them, until the '
+      'result is closed', () async {
+    store.currentUserIdProvider = () => 'user-1';
+    final server = _FakeServer()..trashed.addAll(['strava:1', 'strava:3']);
+    var service = await run(archive(4), server);
+    expect(service.inTrash, 2);
+    expect(store.summaries, hasLength(2));
+    service = await run(archive(4), server);
+    expect(service.inTrash, 2, reason: 'the same two again, not four');
+    await service.dismiss();
+    expect(service.inTrash, 0);
+
+    // Offline first: the background task sends them, from its own store.
+    server.offline = true;
+    service = await run(archive(4), server);
+    expect(service.inTrash, 0);
+    server.offline = false;
+    await drainImportQueue(server, await openStore());
+    expect(service.inTrash, 2);
+    store.currentUserIdProvider = () => 'other';
+    expect(service.inTrash, 0);
+  });
+
   test('killed while reading, the next launch carries on from there', () async {
     final path = archive(50);
     final service = serviceOf(store);
@@ -375,6 +422,35 @@ void main() {
     expect(next.progress.added, 50);
     expect(next.progress.alreadyHere, 0);
     expect(server.sent.map((r) => r.id).toSet(), hasLength(50));
+  });
+
+  test('an account change stops the import, and the first account finishes it',
+      () async {
+    final server = _FakeServer();
+    store.currentUserIdProvider = () => server.user;
+    final service = serviceOf(store);
+    service.addListener(() {
+      if (service.progress.added == 20) server.user = 'user-2';
+    });
+    service.start(archive(50), api: server);
+    await service.debugRunning;
+    expect(service.progress.phase, StravaImportPhase.failed);
+    expect(service.progress.error, isA<ImportAccountChanged>());
+    expect(server.sent, isEmpty);
+    expect(store.summaries, isEmpty, reason: 'the first account\'s, not theirs');
+
+    server.user = 'user-1';
+    expect(store.summaries, hasLength(20));
+    final later = await openStore();
+    later.currentUserIdProvider = () => server.user;
+    final next = serviceOf(later);
+    await next.resume(api: server);
+    await next.debugRunning;
+    expect(next.progress.phase, StravaImportPhase.done);
+    expect(server.sent.map((r) => r.id).toSet(), {
+      for (final r in later.summaries) importedRunId('user-1', r.externalId!),
+    });
+    expect(later.summaries, hasLength(50));
   });
 
   test('an archive that stops the app is not tried on every launch', () async {
@@ -437,7 +513,7 @@ void main() {
     return path;
   }
 
-  final belt = stableRunIdFromExternalId('strava:1');
+  final belt = importedRunId('user-1', 'strava:1');
 
   test('with consent, a treadmill run gets its heart rate on the server, once',
       () async {
@@ -679,7 +755,7 @@ void main() {
     final drop = store.dropWaitingHeartRate();
     server.user = 'user-2';
     await drop;
-    expect(store.waitingHeartRateIds, {belt});
+    expect(store.waitingHeartRateIds, {importedRunId('user-2', 'strava:1')});
   });
 
   test('deleting the run deletes the heart rate that was waiting', () async {
@@ -702,7 +778,7 @@ void main() {
   });
 
   group('the account changes during a drain', () {
-    final other = stableRunIdFromExternalId('strava:2');
+    final other = importedRunId('user-1', 'strava:2');
 
     /// Two of user-1's runs on the server, their heart rate still waiting.
     Future<_FakeServer> twoWaiting() async {
@@ -806,7 +882,7 @@ void main() {
     test('is parked after three tries, kept, and stays parked', () async {
       for (final noRun in [false, true]) {
         await store.delete(belt);
-        await store.delete(stableRunIdFromExternalId('strava:2'));
+        await store.delete(importedRunId('user-1', 'strava:2'));
         final server =
             await refusing(error: noRun ? null : tooLarge, noRun: noRun);
         await drainImportQueue(server, store);
@@ -843,6 +919,62 @@ void main() {
           .existsSync(), isFalse);
     });
 
+    test('is counted, tried once more a week later, and then no more',
+        () async {
+      final server = await parked(error: tooLarge);
+      expect(store.parkedHeartRateCount, 1);
+      server.seriesError = tooLarge;
+      now = now.add(const Duration(days: 6));
+      await later(server);
+      expect(server.seriesAsked, 4);
+      for (var i = 0; i < 9; i++) {
+        await later(server, await openStore());
+      }
+      expect(server.seriesAsked, 4);
+      expect(store.parkedHeartRateCount, 1);
+      expect(store.waitingHeartRateIds, {belt});
+    });
+
+    test('put right on the server alone, goes up with that try', () async {
+      final server = await parked(error: tooLarge);
+      now = now.add(const Duration(days: 6));
+      await later(server);
+      expect(server.series.keys, [belt]);
+      expect(store.parkedHeartRateCount, 0);
+    });
+
+    test('is tried once each time the runner asks', () async {
+      final server = await parked(error: tooLarge);
+      server.seriesError = tooLarge;
+      expect(await store.retryParkedHeartRate(), 1);
+      expect(store.parkedHeartRateCount, 0);
+      await drainImportQueue(server, store);
+      expect(server.seriesAsked, 4);
+      expect(store.parkedHeartRateCount, 1);
+      await drainImportQueue(server, store);
+      expect(server.seriesAsked, 4);
+
+      await store.retryParkedHeartRate();
+      server.seriesError = const SocketException('offline');
+      await drainImportQueue(server, store);
+      expect(store.parkedHeartRateCount, 0, reason: 'no answer is no refusal');
+      server.seriesError = null;
+      await drainImportQueue(server, store);
+      expect(server.series.keys, [belt]);
+      expect(await store.retryParkedHeartRate(), 0);
+    });
+
+    test('is not another account\'s to count or retry', () async {
+      var user = 'user-1';
+      store.currentUserIdProvider = () => user;
+      await parked(error: tooLarge);
+      user = 'user-2';
+      expect(store.parkedHeartRateCount, 0);
+      expect(await store.retryParkedHeartRate(), 0);
+      user = 'user-1';
+      expect(store.parkedHeartRateCount, 1);
+    });
+
     test('is tried again once its file is put back', () async {
       final server = await parked(error: tooLarge);
       await store.keepImportedHeartRate(
@@ -858,7 +990,7 @@ void main() {
       expect(landed.series.keys, [belt]);
 
       await store.delete(belt);
-      await store.delete(stableRunIdFromExternalId('strava:2'));
+      await store.delete(importedRunId('user-1', 'strava:2'));
       final pulled = await parked(noRun: true);
       await store.saveManyFromRemote([(await store.runById(belt))!]);
       await drainImportQueue(pulled, store);
@@ -882,7 +1014,7 @@ void main() {
         StorageException('SocketException', statusCode: '_ClientSocketException'),
       ]) {
         await store.delete(belt);
-        await store.delete(stableRunIdFromExternalId('strava:2'));
+        await store.delete(importedRunId('user-1', 'strava:2'));
         final server = await refusing(error: error);
         for (var i = 0; i < 5; i++) {
           await drainImportQueue(server, store);
@@ -955,7 +1087,7 @@ void main() {
 
   test('a run edited while it uploads is still to be sent', () async {
     final server = _FakeServer();
-    final id = stableRunIdFromExternalId('strava:1');
+    final id = importedRunId('user-1', 'strava:1');
     server.onPush = () async {
       server.onPush = null;
       final r = (await store.runById(id))!;
@@ -1027,15 +1159,87 @@ void main() {
     final service = await run(archiveWithExtras(), server);
 
     expect(service.progress.phase, StravaImportPhase.done);
-    final first = stableRunIdFromExternalId('strava:1');
+    final first = importedRunId('user-1', 'strava:1');
     expect(server.worn, {
       'shoe-1': [first],
     });
-    expect(server.photos.map((p) => (p.runId, p.position)), [(first, 0)]);
+    expect(server.photos.map((p) => (p.runId, p.id)),
+        [(first, stravaPhotoId(first, 'media/a.jpg'))]);
+    expect(server.owed, {first: isEmpty});
+    expect(
+        server.sent
+            .firstWhere((r) => r.id == first)
+            .metadata![MetadataKeys.importPendingPhotos],
+        ['media/a.jpg'],
+        reason: 'the run goes up saying what it is owed');
     expect(server.photos.single.bytes, isNot(contains(0xE1)),
         reason: 'the EXIF segment never leaves the phone');
     expect(service.progress.photos, 2,
         reason: 'the HEIC cannot be cleaned and the other is not in the zip');
+    expect(service.progress.missingPhotos, 0);
+  });
+
+  test('a run read signed out and taken up keeps its shoe and photos',
+      () async {
+    final server = _FakeServer()
+      ..gear.add({'id': 'shoe-1', 'kind': 'shoe', 'name': 'Pegasus 39'});
+    final service = serviceOf(store);
+    server.user = null;
+    store.currentUserIdProvider = () => server.user;
+    // Signed in once the rows are read, before anything goes up.
+    service.addListener(() {
+      if (service.progress.phase == StravaImportPhase.uploading) {
+        server.user = 'user-1';
+      }
+    });
+    service.start(archiveWithExtras(), api: server);
+    await service.debugRunning;
+
+    final first = importedRunId('user-1', 'strava:1');
+    expect(server.sent.map((r) => r.id), contains(first));
+    expect(server.worn, {
+      'shoe-1': [first],
+    });
+    expect(server.photos.map((p) => p.runId), [first]);
+    expect(service.progress.missingPhotos, 0);
+  });
+
+  test('two accounts on one phone each import the archive', () async {
+    final path = archive(3);
+    final alice = _FakeServer();
+    store.currentUserIdProvider = () => alice.user;
+    await run(path, alice);
+    final ben = _FakeServer()..user = 'user-2';
+    store.currentUserIdProvider = () => ben.user;
+    final path2 = archive(3);
+    final service = await run(path2, ben);
+    expect(service.progress.added, 3);
+    expect(ben.sent.map((r) => r.id).toSet().intersection(
+        alice.sent.map((r) => r.id).toSet()), isEmpty);
+    expect(ben.sent, hasLength(3));
+  });
+
+  test('importing again what an older build brought in adds nothing', () async {
+    final server = _FakeServer();
+    final old = stableRunIdFromExternalId('strava:1');
+    await store.saveImportedRuns([
+      Run(
+        id: old,
+        startedAt: DateTime.utc(2021),
+        duration: const Duration(minutes: 30),
+        distanceMetres: 9000,
+        track: const [],
+        source: RunSource.strava,
+        externalId: 'strava:1',
+      ),
+    ]);
+    await store.settleImports([old]);
+    server.rows['strava:1'] = old;
+    final service = await run(archive(1), server);
+    expect(service.progress.added, 0);
+    expect(service.progress.alreadyHere, 1);
+    expect(server.sent, isEmpty);
+    expect(store.summaryRuns.single.id, old);
   });
 
   test('offline, the photos wait with nothing sent, and are counted as missed',
@@ -1045,7 +1249,9 @@ void main() {
     expect(service.progress.phase, StravaImportPhase.done);
     expect(server.photos, isEmpty);
     expect(server.worn, isEmpty);
-    expect(service.progress.photos, 3);
+    expect(service.progress.photos, 2);
+    expect(service.progress.missingPhotos, 1);
+    expect(server.owed, isEmpty, reason: 'the run still says it is owed it');
   });
 
   test('a photo that fails to upload is counted, and the run stays', () async {
@@ -1053,7 +1259,9 @@ void main() {
     final service = await run(archiveWithExtras(), server);
     expect(service.progress.phase, StravaImportPhase.done);
     expect(service.progress.added, 2);
-    expect(service.progress.photos, 3);
+    expect(service.progress.photos, 2);
+    expect(service.progress.missingPhotos, 1);
+    expect(server.owed, isEmpty, reason: 'the run still says it is owed it');
   });
 
   test('deleting the account stops the uploads', () async {

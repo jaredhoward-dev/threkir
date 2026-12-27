@@ -256,14 +256,14 @@ Deno.test('OCCURRENCE_CANCEL_STATUSES — the buyer selector, and each one acts'
 });
 
 Deno.test('refundIdempotencyKey — one key per order, whoever cancels', () => {
-  const a = refundIdempotencyKey('dddd0000-0000-0000-0000-000000000001');
+  const a = refundIdempotencyKey('dddd0000-0000-0000-0000-000000000001', 0);
   assertEquals(a, 'event-order-refund:dddd0000-0000-0000-0000-000000000001');
   // Stable: a retry replays the first refund instead of attempting a second.
-  assertEquals(refundIdempotencyKey('dddd0000-0000-0000-0000-000000000001'), a);
+  assertEquals(refundIdempotencyKey('dddd0000-0000-0000-0000-000000000001', 0), a);
   // Distinct: two registrants' refunds are never collapsed into one, which
   // would return one buyer's money and silently not the other's.
   const ids = Array.from({ length: 50 }, (_, i) => `order-${i}`);
-  assertEquals(new Set(ids.map(refundIdempotencyKey)).size, ids.length);
+  assertEquals(new Set(ids.flatMap((id) => [0, 1, 2].map((n) => refundIdempotencyKey(id, n)))).size, 3 * ids.length);
 });
 
 Deno.test('isAlreadyRefundedError — only Stripe\'s own code counts as already refunded', () => {

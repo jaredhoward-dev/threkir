@@ -19,7 +19,7 @@ test('every run from a Garmin file is saved private', () => {
 });
 
 test('an import that cannot read the runs already here refuses', () => {
-	assert.equal((source.match(/new ImportRefusedError\('existing_runs_unread'\)/g) ?? []).length, 2);
+	assert.equal((source.match(/new ImportRefusedError\('existing_runs_unread'\)/g) ?? []).length, 3);
 	assert.match(source, /if \(!garminRuns\.complete\) \{[^}]*throw new ImportRefusedError/);
 });
 

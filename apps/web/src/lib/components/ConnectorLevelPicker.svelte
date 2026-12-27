@@ -32,7 +32,7 @@
 	}
 </script>
 
-<fieldset bind:this={group} {disabled} data-testid="connector-level">
+<fieldset bind:this={group} aria-disabled={disabled} data-testid="connector-level">
 	<legend>{legend}</legend>
 	{#each CONNECTOR_LEVELS as level (level)}
 		<label>
@@ -42,6 +42,9 @@
 				value={level}
 				checked={value === level}
 				disabled={level === 'edit' && !canEdit}
+				onclick={(e) => {
+					if (disabled) e.preventDefault();
+				}}
 				onchange={() => pick(level)}
 				aria-labelledby={`${uid}-${level}-label`}
 				aria-describedby={`${uid}-${level}-hint`}
@@ -63,6 +66,9 @@
 		min-width: 0;
 		display: grid;
 		gap: var(--space-xs);
+	}
+	fieldset[aria-disabled='true'] {
+		opacity: 0.6;
 	}
 	legend {
 		font-weight: 600;

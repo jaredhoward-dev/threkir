@@ -13,8 +13,8 @@
 //     gym_routine.prefillFromRoutine.
 //
 // A template is a reusable plan, NOT a dated activity, so it never feeds the
-// activities view. An item's slot falls back to the template's default slot,
-// which falls back to the slot passed at log time.
+// activities view. The slot passed at log time wins; without one an item keeps
+// its own slot, else the template's default (decisions § 3353).
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
@@ -154,9 +154,9 @@ export function templateFromEntries(
 
 /// Expand a saved template into food-log inputs ready to insert. Items are
 /// ordered by `position` (defensively sorted — the caller may pass them in any
-/// order). Each item's slot resolves to: the item's own slot, else the
-/// template's default slot, else the caller's `slotOverride` (e.g. the slot the
-/// user picked in the log sheet), else null. An empty template yields no
+/// order). Each item's slot resolves to: the caller's `slotOverride` (the meal
+/// the user chose to add to), else the item's own slot, else the template's
+/// default slot, else null, which the diary shows under Snacks. An empty template yields no
 /// inputs (the caller treats that as a no-op, not an error).
 export function entriesFromTemplate(
 	template: PlannedTemplate,
@@ -165,7 +165,7 @@ export function entriesFromTemplate(
 	const ordered = [...template.items].sort((a, b) => a.position - b.position);
 	return ordered.map((it) => ({
 		itemName: it.itemName,
-		mealSlot: it.mealSlot ?? template.mealSlot ?? slotOverride,
+		mealSlot: slotOverride ?? it.mealSlot ?? template.mealSlot,
 		calories: it.calories,
 		proteinG: it.proteinG,
 		carbsG: it.carbsG,

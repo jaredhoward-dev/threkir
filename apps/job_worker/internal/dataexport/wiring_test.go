@@ -191,8 +191,7 @@ func TestWiring_EveryPersonalDataSectionIsStillWired(t *testing.T) {
 	if !strings.Contains(src, "f.ListObjects(ctx, wk.bucket, in.UserID)") {
 		t.Error("the Storage orphan sweep is no longer wired")
 	}
-	// The jobs count-by-kind summary is a reduction the client owns.
-	if !strings.Contains(readSource(t, "../supabase.go"), `emit("jobs_summary.json", summary)`) {
+	if !strings.Contains(readSource(t, "../supabase.go"), `emit(jobsSummaryEntry, page)`) {
 		t.Error("jobs_summary.json is no longer emitted")
 	}
 }

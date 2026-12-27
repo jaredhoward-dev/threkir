@@ -52,8 +52,8 @@ function seriesBody(): string {
 }
 
 Deno.test('the refund params come from buildRefundParams, not an inline literal', () => {
-  const call = REFUND.match(/createRefund\(\s*([^\n,]+),/);
-  assert(call, 'no createRefund call found in refundOrder — has the refund moved?');
+  const call = REFUND.match(/stripe\.create\(\s*([^\n,]+),/);
+  assert(call, 'no stripe.create call found in refundOrder — has the refund moved?');
   assert(
     call[1].trim() === 'buildRefundParams(paymentIntent)',
     'the refund body must be built by buildRefundParams, whose keys the ' +
@@ -65,7 +65,7 @@ Deno.test('the refund params come from buildRefundParams, not an inline literal'
   // inline object.
   assert(
     /body: refundFormBody\(params\),/.test(REFUND),
-    'stripeRestRefundCreator must send the params it was handed, encoded by refundFormBody',
+    'stripeRestRefunds must send the params it was handed, encoded by refundFormBody',
   );
 });
 
@@ -106,44 +106,51 @@ Deno.test('every refund in the tier goes through ONE refundOrder over ONE transp
   const files = await functionSources();
   const count = (re: RegExp) =>
     Object.entries(files).flatMap(([path, src]) => (src.match(re) ?? []).map(() => path));
-  assertEquals(count(/\brefunds\s*\.\s*create\s*\(/g), [], 'no SDK refund anywhere; use stripeRestRefundCreator');
+  assertEquals(count(/\brefunds\s*\.\s*create\s*\(/g), [], 'no SDK refund anywhere; use stripeRestRefunds');
   assertEquals([...new Set(count(/\/v1\/refunds/g))], ['events-cancel/refund.ts']);
   assertEquals(count(/api\.stripe\.com\/v1\/refunds/g), ['events-cancel/refund.ts']);
-  assertEquals(count(/\): CreateRefund \{/g), ['events-cancel/refund.ts'], 'refund.ts holds the only CreateRefund');
-  assertEquals(count(/buildRefundParams\(paymentIntent\)/g), ['events-cancel/refund.ts']);
+  assertEquals(count(/\): StripeRefunds \{/g), ['events-cancel/refund.ts'], 'refund.ts holds the only StripeRefunds');
+  // Twice, both here: an order's refund, and the refund of a payment
+  // no order row describes, which has a key of its own (decisions § 3406).
+  assertEquals(count(/buildRefundParams\(paymentIntent\)/g), ['events-cancel/refund.ts', 'events-cancel/refund.ts']);
+  assertEquals(count(/stripe\.create\(buildRefundParams\(paymentIntent\), unrecordedPaymentRefundKey\(orderId, paymentIntent\)\)/g), [
+    'events-cancel/refund.ts',
+  ]);
   const helper = REFUND.indexOf('export async function refundOrder(');
-  const call = REFUND.indexOf('createRefund(buildRefundParams(');
+  const call = REFUND.indexOf('stripe.create(buildRefundParams(');
   const next = REFUND.indexOf('\nexport ', helper + 1);
   assert(helper >= 0 && call > helper && call < next, 'the refund must be created inside refundOrder');
   // Every cancel path reaches it, and so does the webhook's cancelled-occurrence arm.
   const settle = fnBody('settleOrders');
-  assert(/results\.push\(await refundOrder\(createRefund, service, order\)\)/.test(settle));
-  assert(/const createRefund = stripeRestRefundCreator\(stripeSecretKey!\);/.test(settle));
+  assert(/results\.push\(await refundOrder\(refunds, service, order\)\)/.test(settle));
+  assert(/const refunds = stripeRestRefunds\(stripeSecretKey!, ENVIRONMENTS\);/.test(settle));
   assert(/await settleOrders\(planned, service, stripeSecretKey\)/.test(occurrenceBody()));
   assert(/await settleOrders\(planned, service, stripeSecretKey\)/.test(seriesBody()));
   assert(
-    /const result = await refundOrder\(stripeRestRefundCreator\(stripeSecretKey!\), service, order\)/
+    /const result = await refundOrder\(stripeRestRefunds\(stripeSecretKey!, ENVIRONMENTS\), service, order\)/
       .test(SRC),
   );
   assert(
-    /refundOrder\(refunds\.transport\(stripeSecretKey\), service, order\)/
+    /refundOrder\(refunds\.transport\(stripeSecretKey\), service, order, reason\.reason\)/
       .test(files['stripe-events-webhook/completed.ts']) &&
-      /transport: stripeRestRefundCreator,/.test(files['stripe-events-webhook/index.ts']),
+      /transport: \(stripeSecretKey\) => stripeRestRefunds\(stripeSecretKey, environments\),/
+        .test(files['stripe-events-webhook/index.ts']),
     'the webhook no longer refunds a cancelled occurrence through refundOrder over the one transport',
   );
   assert(
-    /refundOrder\(createRefund, service, order\)/.test(files['events-refund-sweep/handler.ts']) &&
-      /const createRefund = deps\.transport\(stripeSecretKey\);/
+    /refundOrder\(refunds, service, order\)/.test(files['events-refund-sweep/handler.ts']) &&
+      /const refunds = deps\.transport\(stripeSecretKey\);/
         .test(files['events-refund-sweep/handler.ts']) &&
-      /transport: stripeRestRefundCreator,/.test(files['events-refund-sweep/index.ts']),
+      /stripeRestRefunds\(stripeSecretKey, ownEnvironments\(Deno\.env\.get\('SUPABASE_URL'\), Deno\.env\.get\('STRIPE_FORMER_HOSTS'\)\)\)/
+        .test(files['events-refund-sweep/index.ts']),
     'the reconciliation sweep no longer retries through refundOrder (decisions § 1839)',
   );
 });
 
 Deno.test('the refund idempotency key is the shared per-order key, nothing hand-built', async () => {
-  const call = REFUND.match(/createRefund\(buildRefundParams\(paymentIntent\), ([^)]+\))\)/);
+  const call = REFUND.match(/stripe\.create\(buildRefundParams\(paymentIntent\), ([^)]+\))\)/);
   assert(call, 'refundOrder no longer passes a key beside the params');
-  assertEquals(call[1], 'refundIdempotencyKey(order.id)');
+  assertEquals(call[1], 'refundIdempotencyKey(order.id, attempt)');
   // No transport may mint a key of its own.
   assertEquals([...SRC.matchAll(/idempotencyKey:\s*([^}\n]+)/g)].map((m) => m[1].trim()), []);
   assert(
@@ -177,13 +184,25 @@ Deno.test('occurrence cancel: authority, then the Stripe gate, then the cancel, 
 
 Deno.test('occurrence cancel selects exactly the statuses the DB guard refuses a client cancel over', () => {
   assert(
-    /\.in\('status', \[\.\.\.OCCURRENCE_CANCEL_STATUSES\]\)/.test(occurrenceBody()),
+    /\.in\('status', \[\.\.\.OCCURRENCE_CANCEL_STATUSES\]\)/.test(fnBody('planOccurrenceOrders')),
     'the occurrence order read must use OCCURRENCE_CANCEL_STATUSES',
   );
   const sqlList = GUARD_SQL.match(/o\.status in \(([^)]*)\)/);
   assert(sqlList, 'guard_paid_occurrence_cancel no longer filters on o.status');
   const sqlStatuses = [...sqlList[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
   assertEquals(sqlStatuses, [...OCCURRENCE_CANCEL_STATUSES].sort());
+});
+
+Deno.test('occurrence cancel reads the orders again once the date is off, before it refunds', () => {
+  // An order paid between the first read and the exception was seated by a
+  // webhook that saw no exception, and only this read finds it (decisions § 3406).
+  const body = occurrenceBody();
+  const read = 'await planOccurrenceOrders(service, eventId, instanceStart)';
+  const first = body.indexOf(read);
+  const again = body.lastIndexOf(read);
+  assert(first !== -1 && first < body.indexOf(".from('event_exceptions')"));
+  assert(again > body.indexOf(".from('event_exceptions')") && again < body.indexOf('await settleOrders('));
+  assert(body.slice(again).startsWith(`${read} ?? planned;`), 'a failed second read must keep the first plan');
 });
 
 Deno.test('an occurrence cancel with a failed refund is reported, not swallowed', () => {

@@ -15,6 +15,7 @@ import '../lib/offline_sync_store.dart';
 import '../lib/preferences.dart';
 import '../lib/settings_sync.dart';
 import '../lib/water_days.dart';
+import 'gym_account_fake.dart';
 
 final _at = DateTime.utc(2027, 1, 5, 8);
 
@@ -203,19 +204,25 @@ class _Server extends ApiClient {
   }
 
   @override
-  Future<void> updateGymWorkout(
+  Future<GymEditAnswer> saveGymWorkoutEdit(
     String id, {
-    String? title,
-    int? durationS,
-    String? notes,
-    bool? isPublic,
-    DateTime? lastModifiedAt,
-    Map<String, dynamic>? metadata,
-    List<GymSetInput>? sets,
+    required GymWorkoutCopy? seen,
+    Map<String, dynamic> patch = const {},
+    List<Map<String, dynamic>>? sets,
   }) async {
     final e = writeError;
     if (e != null) throw e;
-    updates.add('$id $title');
+    if (seen != null) updates.add('$id ${patch['title']}');
+    return (
+      status: seen == null
+          ? GymWorkoutSaveStatus.changed
+          : GymWorkoutSaveStatus.saved,
+      copy: GymWorkoutCopy(
+        row: {...(workouts[id] ?? _row(id, 'Leg day')).toJson(), ...patch},
+        sets: sets ?? const [],
+        version: _at.toIso8601String(),
+      ),
+    );
   }
 }
 

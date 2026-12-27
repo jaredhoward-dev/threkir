@@ -4,6 +4,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import {
 		fetchParkCollectionTicks,
@@ -82,7 +83,7 @@
 		<h1 class="visually-hidden">{m('collections.title')}</h1>
 		<EmptyState icon="error" tone="danger" title={m('collections.loadFailed')} role="alert" data-testid="collection-load-error">
 			{#snippet actions()}
-				<button type="button" class="btn btn-outline" onclick={load}>{m('parks.retry')}</button>
+				<button type="button" class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="collection-load-error"] button', '[data-testid="collection-not-found"] .empty-state-title', '#main-content h1'])}>{m('parks.retry')}</button>
 			{/snippet}
 		</EmptyState>
 	{:else if !collection}

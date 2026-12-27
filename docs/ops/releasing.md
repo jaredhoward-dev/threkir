@@ -752,6 +752,19 @@ and install from there.
   `mcp_challenges` and a `training_load_read` key in `mcp_tool_flags()`; it
   goes after `20280422105000`, whose `gym_log_write` key it keeps. The
   previous `mcp` function never calls them and ignores the new key.
+- **The data export's course claims and Strava notice need `backend@*` before
+  the `worker@*`** ([decisions § 3397](../architecture/decisions.md),
+  [§ 3404](../architecture/decisions.md)). The worker reads
+  `park_course_claims` (`20280627120000`) and
+  `integrations.end_dismissed_for` (`20280627110000`); against a database
+  without them every export fails. No job kind is new, so the check that the
+  worker goes first has nothing to say here. Web and the phones come last.
+- **The data export's jobs summary needs `backend@*` before `worker@*`**
+  ([decisions § 3423](../architecture/decisions.md)). The worker counts a
+  runner's jobs with `export_job_counts` (`20280629130000`). On an older
+  database the export is still made, without `jobs_summary.json`, and its
+  manifest lists `jobs_summary` as incomplete. An older worker runs on the new
+  database unchanged.
 - **The connector's saved route tools need `backend@*` before the `mcp`
   function is used against it** (issue #1684 P5.5,
   [decisions § 3218](../architecture/decisions.md)). Migration
@@ -784,6 +797,16 @@ and install from there.
   Migration `20280430100000` adds `change_requests`, which the worker's data
   export reads, and the functions both screens call. On an older database the
   screens stay hidden.
+- **Park and course group runs and the alerts activity page need `backend@*`
+  before `web@*` and the phone builds**
+  ([decisions § 3339](../architecture/decisions.md),
+  [§ 3344](../architecture/decisions.md)). Web and phone list a park's and a
+  course's group runs through `park_course_group_runs` (migration
+  `20280614100000`); on an older database the list fails to load. The web
+  parser for `/admin/park-alerts/activity` requires `close_enabled` and
+  `would_close` (migration `20280615100000`) and shows its load error without
+  them. The connector's `list_food_log` needs `mcp_list_food_log` (migration
+  `20280613100000`), which ships in the same backend release as the function.
 - **Plan copies and the park alerts page need `backend@*` before `web@*` and
   the phone builds** ([decisions § 3207](../architecture/decisions.md),
   [§ 3210](../architecture/decisions.md)). Web and phone write
@@ -816,7 +839,39 @@ and install from there.
   `20280422110000` a food, workout or routine delete stays queued on the phone
   and is retried. Run deletes need `20280501100000` as well, on both clients
   (§ 3237): without it web cannot delete a run and the phone keeps the delete
-  queued.
+  queued. From decisions § 3408 a run's delete names the version it read and
+  calls `delete_run_for_good` (migration `20280628120000`), so both clients need
+  that backend first, for the same reason. Older clients keep working on it.
+- **Paid seats and donation records ship whole in `backend@*`**
+  ([decisions § 3406, § 3407](../architecture/decisions.md)): the migrations run
+  before the functions, which need their columns for every refund. Arm
+  `events-refund-sweep` when payments go live, not before.
+- **Gym edits, late account deletions and returned payments need `backend@*`
+  before `web@*` and the phones** ([decisions § 3420 to § 3422](../architecture/decisions.md)).
+  On an older backend: `save_gym_workout_edit` and `restore_gym_workout_row`
+  (migration `20280629110000`) are missing, so a gym edit or a restored workout
+  fails; the `deletion-status` function is missing, so a phone gets no ticket and
+  can ask after a deletion only while its session lasts; `my_returned_payment`
+  (`20280629150000`) is missing, so the event page reports a failed read.
+- **The stray run file sweep is armed after the backend release**, once its
+  dry-run counts have been read ([decisions § 3408](../architecture/decisions.md)).
+- **Strava edits and deletions need `backend@*` before `worker@*`**
+  ([decisions § 3412](../architecture/decisions.md)): every Strava update or
+  delete event calls functions from migration `20280628140200`, so on an older
+  database those jobs end as failed and are not retried (`jobs-failed-alert`
+  raises them). An update still narrows who can see the run first; its edit is
+  taken with the activity's next event. The time between the two releases loses
+  no deletion the `strava-webhook` function receives: it is kept in
+  `private.reported_strava_deletions` and queued again each hour until the new
+  worker takes it up. The receiver inside an older worker drops deletions, so
+  if Strava posts there, release the two back to back. No job kind is new. Web
+  and the phones
+  follow, since they word the `strava_run_removed` notice; removing runs stays
+  off until its switch
+  ([deployment.md](deployment.md#strava-deletes)). The phones also read
+  `run_deletions.gone_on_strava` (migration `20280629140100`, decisions § 3425):
+  on an older database Keep on a Strava run says to try again, and a pushed
+  Strava run the account does not show waits for the next sync.
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;

@@ -98,7 +98,6 @@ type RouteMatchCandidate struct {
 // fetched via the `get_integration_tokens` SECURITY DEFINER RPC —
 // the row itself never holds plaintext.
 type IntegrationRow struct {
-	ID     int64  `json:"id"`
 	UserID string `json:"user_id"`
 }
 
@@ -185,6 +184,12 @@ func (p StravaEventPayload) IsAthleteDeauthorization() bool {
 // same name.
 func (p StravaEventPayload) IsActivityUpdate() bool {
 	return p.ObjectType == "activity" && p.AspectType == "update"
+}
+
+// IsActivityDelete is Strava saying an activity is gone, or no longer ours to
+// see; the worker asks Strava which.
+func (p StravaEventPayload) IsActivityDelete() bool {
+	return p.ObjectType == "activity" && p.AspectType == "delete"
 }
 
 // NotificationEmailPayload is the payload the notifications AFTER INSERT
@@ -682,6 +687,9 @@ const (
 type StravaActivityResult struct {
 	Status   StravaFetchOutcome
 	Activity *StravaActivity
+	// Gone marks the NotFound that is Strava's own 404: a refused token is
+	// NotFound too, and says nothing about the activity.
+	Gone bool
 }
 
 // IngestedRunInfo is the projection of an inserted run row the

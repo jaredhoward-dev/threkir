@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test';
 import { noonOnBrowserDay } from '../fixtures/dates';
 import { readCount, readRows } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { runFilesListedForErase } from '../fixtures/run-files';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -304,15 +305,63 @@ test.describe('deletes in the app and Recently deleted', () => {
 		await expect(page.locator(`a[href$="/runs/${id}"]`).first()).toBeVisible();
 	});
 
-	test('run: Delete for good takes the row and its files', async () => {
+	test('run: Delete for good takes the row and lists its files to be erased', async () => {
 		const id = await plantRun('E2E gone run', 1);
 		const dialog = await askAboutRun(id);
 		await dialog.getByRole('button', { name: 'Delete for good', exact: true }).click();
 		await expect(page).toHaveURL(/\/runs$/);
 		await expect(toasts()).toContainText('E2E gone run is deleted for good.');
 		expect([await live('runs', id), await trashed(id)]).toEqual([0, 0]);
-		expect(await files(id)).toEqual([]);
+		expect(await runFilesListedForErase(id)).toEqual([`${user.id}/${id}.json.gz`]);
 	});
+
+	// The app itself sees a paid donation and stops. A refunded one is in no
+	// figure the owner can read, so there only the database refuses.
+	for (const status of ['paid', 'refunded']) {
+		test(`run: Delete for good is refused while its fundraiser has a ${status} donation`, async () => {
+			const admin = getAdminClient();
+			const id = await plantRun('E2E donated run', 1);
+			let fundraiserId: string | undefined;
+			try {
+				const payouts = await admin.from('instructor_payout_accounts').upsert({
+					user_id: user.id,
+					stripe_connect_account_id: `acct_e2e_dt_${user.id.slice(0, 8)}`,
+					charges_enabled: true,
+				});
+				if (payouts.error) throw payouts.error;
+				const fundraiser = await admin
+					.from('fundraisers')
+					.insert({ owner_user_id: user.id, run_id: id, charity_name: 'Test Charity', title: 'E2E donated run', goal_cents: 50_000 })
+					.select('id')
+					.single();
+				if (fundraiser.error) throw fundraiser.error;
+				fundraiserId = fundraiser.data.id;
+				const donation = await admin.from('donations').insert({
+					fundraiser_id: fundraiserId,
+					owner_user_id: user.id,
+					amount_cents: 2_500,
+					refunded_cents: status === 'refunded' ? 2_500 : 0,
+					status,
+				});
+				if (donation.error) throw donation.error;
+				const before = await files(id);
+				expect(before).not.toEqual([]);
+
+				const dialog = await askAboutRun(id);
+				await dialog.getByRole('button', { name: 'Delete for good', exact: true }).click();
+				await expect(page.getByTestId('toast-live-assertive')).toContainText('its fundraiser has received donations');
+
+				expect([await live('runs', id), await trashed(id)]).toEqual([1, 0]);
+				expect(await files(id)).toEqual(before);
+				const kept = await readRows('the donation', admin.from('donations').select('status').eq('fundraiser_id', fundraiserId));
+				expect(kept).toEqual([{ status }]);
+			} finally {
+				if (fundraiserId) await admin.from('donations').delete().eq('fundraiser_id', fundraiserId);
+				await deleteRun(id);
+				await admin.from('instructor_payout_accounts').delete().eq('user_id', user.id);
+			}
+		});
+	}
 
 	test('run: while only the runs switch is off, the dialog promises no restore', async ({ mockRoute }) => {
 		const id = await plantRun('E2E old way run', 1);

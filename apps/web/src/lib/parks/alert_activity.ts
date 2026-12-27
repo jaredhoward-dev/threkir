@@ -40,8 +40,16 @@ export interface HeldReopening extends ActivityCourse {
 	reopens_on: string | null;
 }
 
+/** A flag the sweep found closes its course while `park_course_alert_close`
+ *  was off (decisions § 3268, § 3344): stamped, and the course left open. */
+export interface WouldClose extends ActivityCourse {
+	matched_trail: string | null;
+}
+
 export interface ParkAlertActivity {
 	reopenEnabled: boolean;
+	closeEnabled: boolean;
+	wouldClose: WouldClose[];
 	outcomes: Record<AlertOutcome, number>;
 	changes: JobChange[];
 	held: HeldReopening[];
@@ -90,9 +98,15 @@ function course(r: Record<string, unknown>): ActivityCourse {
 export function parseParkAlertActivity(payload: unknown): ParkAlertActivity {
 	const p = record(payload, 'answer');
 	if (typeof p.reopen_enabled !== 'boolean') unreadable('reopen_enabled');
+	if (typeof p.close_enabled !== 'boolean') unreadable('close_enabled');
 	const outcomes = record(p.outcomes, 'outcomes');
 	return {
 		reopenEnabled: p.reopen_enabled as boolean,
+		closeEnabled: p.close_enabled as boolean,
+		wouldClose: list(p.would_close, 'would_close').map((r) => ({
+			...course(r),
+			matched_trail: maybeText(r.matched_trail, 'matched_trail'),
+		})),
 		outcomes: Object.fromEntries(OUTCOMES.map((o) => [o, count(outcomes[o], o)])) as Record<AlertOutcome, number>,
 		changes: list(p.changes, 'changes').map((r) => ({
 			...course(r),
@@ -117,5 +131,5 @@ export function outcomeRows(outcomes: Record<AlertOutcome, number>): Array<{ out
 }
 
 export function isQuiet(a: ParkAlertActivity): boolean {
-	return a.changes.length === 0 && a.held.length === 0 && OUTCOMES.every((o) => a.outcomes[o] === 0);
+	return a.changes.length === 0 && a.held.length === 0 && a.wouldClose.length === 0 && OUTCOMES.every((o) => a.outcomes[o] === 0);
 }

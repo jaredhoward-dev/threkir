@@ -2032,6 +2032,78 @@ $neutralised$;`,
     },
   ],
   [
+    'park_course_group_runs',
+    {
+      why: "drops the two predicates that keep a posted run off a park or course page: the host-club gate (`kind = 'club'` or the posted-runs flag) and the block check on a posted run's host (decisions § 3339). Keeps the course ids, the still-ahead window, the next-occurrence order and the cap, which are what the caller asked for. The function is SECURITY INVOKER and the events and clubs policies still decide the rest, but both dropped checks are SECURITY DEFINER helpers in its own join, so widening row-level security cannot reach them",
+      sql: `create or replace function public.park_course_group_runs(p_course_ids uuid[])
+ returns table(
+   id uuid, title text, starts_at timestamptz, timezone text, recurrence_freq text,
+   recurrence_byday text[], recurrence_until timestamptz, recurrence_count integer,
+   park_course_id uuid, clubs jsonb
+ )
+ language sql stable security invoker set search_path to 'public', 'extensions'
+as $neutralised$
+  with candidates as materialized (
+    select
+      e.id, e.title, e.starts_at, e.timezone, e.recurrence_freq, e.recurrence_byday,
+      e.recurrence_until, e.recurrence_count, e.park_course_id,
+      jsonb_build_object('name', c.name, 'slug', c.slug, 'kind', c.kind) as clubs,
+      private.public_event_next_occurrence(
+        e.starts_at, e.recurrence_freq, e.recurrence_byday, e.recurrence_until,
+        e.recurrence_count, coalesce(e.timezone, 'UTC'), now(),
+        now() + interval '87600 hours',
+        (select array_agg(x.instance_start)
+           from event_exceptions x
+          where x.event_id = e.id
+            and x.instance_start >= now())
+      ) as next_at
+    from events e
+    join clubs c on c.id = e.club_id
+    where ${mine('e')}
+      and e.park_course_id = any (p_course_ids[1:100])
+      and (
+        e.starts_at >= now()
+        or (
+          e.recurrence_freq is not null
+          and (e.recurrence_until is null or e.recurrence_until >= now())
+        )
+      )
+  )
+  select
+    k.id, k.title, k.starts_at, k.timezone, k.recurrence_freq, k.recurrence_byday,
+    k.recurrence_until, k.recurrence_count, k.park_course_id, k.clubs
+  from candidates k
+  where k.next_at is not null
+     or (k.recurrence_freq is not null and k.timezone is null)
+  order by k.next_at asc nulls last, k.id asc
+  limit 100;
+$neutralised$;`,
+      subject: 'events e',
+      witness: {
+        setup: `select set_config('pgtap_guard.witness',
+                  (select e.id::text from events e
+                     join clubs c on c.id = e.club_id and c.is_public = true
+                    where e.is_public = true
+                      and (e.recurrence_freq is not null or e.starts_at >= now())
+                      and (e.recurrence_until is null or e.recurrence_until >= now())
+                      and private.public_event_next_occurrence(
+                            e.starts_at, e.recurrence_freq, e.recurrence_byday, e.recurrence_until,
+                            e.recurrence_count, coalesce(e.timezone, 'UTC'), now(),
+                            now() + interval '87600 hours', null) is not null
+                    order by e.id limit 1), true);
+                update events set park_course_id = (select id from park_courses order by id limit 1)
+                 where id = current_setting('pgtap_guard.witness')::uuid;
+                update clubs set kind = 'host'
+                 where id = (select club_id from events where id = current_setting('pgtap_guard.witness')::uuid);
+                insert into private.feature_flags (name, enabled) values ('clubless_group_runs', false)
+                on conflict (name) do update set enabled = false;`,
+        probe: `select count(*) from park_course_group_runs(
+                  array(select park_course_id from events where id = current_setting('pgtap_guard.witness')::uuid))
+                 where id = current_setting('pgtap_guard.witness')::uuid;`,
+      },
+    },
+  ],
+  [
     'public_run_counts',
     {
       why: "drops `r.is_public = true` and the private-profile clause; keeps the caller's own `user_id = any(p_user_ids)`",
@@ -3302,14 +3374,15 @@ $neutralised$;`,
   [
     'mcp_gym_workouts',
     {
-      why: 'drops `g.user_id = auth.uid()` and `private.mcp_session_live()`; keeps the window, the two left-out kinds of workout, the limit and the row shape, with the text and set columns answered empty',
+      why: 'drops `g.user_id = auth.uid()`, `private.mcp_session_live()` and the connected page\'s `gym` check; keeps the window, the two left-out kinds of workout, the limit and the row shape, with the text and set columns answered empty',
       sql: `create or replace function public.mcp_gym_workouts(p_from timestamptz, p_to timestamptz, p_limit integer default 20)
  returns table(id uuid, started_at timestamptz, title text, title_withheld boolean, notes text, notes_withheld boolean,
-               duration_s integer, set_count integer, volume_kg double precision, from_routine_id uuid, sets jsonb)
+               duration_s integer, set_count integer, volume_kg double precision, from_routine_id uuid,
+               logged_by_connected_app boolean, sets jsonb)
  language sql stable security definer set search_path to 'public'
 as $neutralised$
   select g.id, g.started_at, null::text, false, null::text, false,
-         g.duration_s::integer, g.set_count::integer, g.volume_kg::double precision, null::uuid, '[]'::jsonb
+         g.duration_s::integer, g.set_count::integer, g.volume_kg::double precision, null::uuid, false, '[]'::jsonb
     from public.gym_workouts g
    where g.started_at >= p_from
      and g.started_at < p_to
@@ -3332,10 +3405,10 @@ $neutralised$;`,
       why: 'drops `r.author_id = auth.uid()` and `private.mcp_session_live()`; keeps the personal-routine rule, the limit and the row shape, with the text and exercise columns answered empty',
       sql: `create or replace function public.mcp_gym_routines()
  returns table(id uuid, title text, title_withheld boolean, notes text, notes_withheld boolean, exercise_count integer,
-               made_by_claude boolean, is_public_template boolean, updated_at timestamptz, exercises jsonb)
+               made_by_claude boolean, made_by_connected_app boolean, is_public_template boolean, updated_at timestamptz, exercises jsonb)
  language sql stable security definer set search_path to 'public'
 as $neutralised$
-  select r.id, null::text, false, null::text, false, r.exercise_count::integer, false,
+  select r.id, null::text, false, null::text, false, r.exercise_count::integer, false, false,
          r.is_public_template, r.last_modified_at, '[]'::jsonb
     from public.gym_routines r
    where r.club_id is null
@@ -3355,14 +3428,79 @@ $neutralised$;`,
     },
   ],
   [
+    'my_returned_payment',
+    {
+      why: 'drops `o.buyer_user_id = auth.uid()`; keeps the event, the date and every rule on which payment is going back, with "still has a live order" asked of the same buyer rather than of everyone',
+      sql: `create or replace function public.my_returned_payment(p_event_id uuid, p_instance_start timestamptz)
+ returns table(reason text, amount_cents integer, currency text)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  with orders as (
+    select o.*,
+           o.status in ('paid', 'partially_refunded')
+             and o.refund_owed_at is null and o.refund_initiated_at is null as live
+      from public.event_orders o
+     where o.event_id = p_event_id
+       and o.instance_start = p_instance_start
+       and ${mine('o')}
+  ),
+  returned as (
+    select m.buyer_user_id, coalesce(m.unseated_reason, 'called_off') as reason,
+           m.amount_cents, m.currency, m.refund_owed_at as at
+      from orders m
+     where m.refund_owed_at is not null
+       and m.status in ('paid', 'partially_refunded', 'refunded')
+       and (m.unseated_reason is not null
+            or exists (
+              select 1 from public.event_exceptions x
+               where x.event_id = m.event_id
+                 and x.instance_start = m.instance_start
+                 and m.refund_owed_at >= x.cancelled_at - interval '1 minute'))
+    union all
+    select m.buyer_user_id, 'already_paid', u.amount_cents, u.currency, u.created_at
+      from public.unmatched_payments u
+      join orders m on m.id = u.record_id
+     where u.reason = 'second_payment'
+       and u.state in ('refund_due', 'refunded')
+       and u.amount_cents is not null and u.currency is not null
+  )
+  select r.reason, r.amount_cents, r.currency
+    from returned r
+   where r.reason = 'already_paid'
+      or not exists (select 1 from orders m where m.live and m.buyer_user_id = r.buyer_user_id)
+   order by r.at desc
+   limit 1;
+$neutralised$;`,
+      subject: "event_orders o — another buyer's payment that is going back",
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+                 values ('00000000-0000-0000-0000-00000000e711', 'authenticated', 'authenticated',
+                         'pgtap-guard-returned-buyer@witness.local', '', now(), now());
+                insert into clubs (id, owner_id, name, slug, is_public)
+                 values ('00000000-0000-0000-0000-00000000e712', '00000000-0000-0000-0000-00000000e711',
+                         'guard witness returns', 'pgtap-guard-witness-returns', true);
+                insert into events (id, club_id, title, starts_at, author_id, category)
+                 values ('00000000-0000-0000-0000-00000000e713', '00000000-0000-0000-0000-00000000e712',
+                         'guard witness returned class', now(), '00000000-0000-0000-0000-00000000e711', 'class');
+                insert into event_orders (event_id, instance_start, buyer_user_id, host_user_id,
+                                          amount_cents, platform_fee_cents, status, paid_at,
+                                          refund_owed_at, unseated_reason)
+                 values ('00000000-0000-0000-0000-00000000e713', now(),
+                         '00000000-0000-0000-0000-00000000e711', '00000000-0000-0000-0000-00000000e711',
+                         1000, 50, 'paid', now(), now(), 'full');`,
+        probe: `select count(*) from my_returned_payment('00000000-0000-0000-0000-00000000e713', now());`,
+      },
+    },
+  ],
+  [
     'list_deleted_items',
     {
       why: 'drops `d.user_id = auth.uid()` and `private.require_recently_deleted()`; keeps the 28 days, the page start, the limit and the row shape',
       sql: `create or replace function public.list_deleted_items(p_before timestamptz default null, p_limit integer default 100)
- returns table(item_kind text, item_id uuid, name text, item_date timestamptz, deleted_at timestamptz, expires_at timestamptz)
+ returns table(item_kind text, item_id uuid, name text, item_date timestamptz, deleted_at timestamptz, expires_at timestamptz, gone_on_strava boolean)
  language sql stable security definer set search_path to 'public'
 as $neutralised$
-  select d.item_kind, d.item_id, d.name, d.item_date, d.deleted_at, d.deleted_at + private.deleted_item_lifetime()
+  select d.item_kind, d.item_id, d.name, d.item_date, d.deleted_at, d.deleted_at + private.deleted_item_lifetime(), false
     from public.deleted_items d
    where d.deleted_at > now() - private.deleted_item_lifetime()
      and (p_before is null or d.deleted_at < p_before)

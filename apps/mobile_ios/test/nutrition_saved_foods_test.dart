@@ -135,6 +135,40 @@ void main() {
       expect(coffee.calories, isNull);
     });
 
+    test('with no meal chosen each food goes back to the meal it was saved in',
+        () async {
+      await templates.createLocal(name: 'Usual', mealSlot: 'breakfast', items: [
+        StoredMealTemplateItem(itemName: 'Oats'),
+        StoredMealTemplateItem(itemName: 'Banana', mealSlot: 'snack'),
+      ]);
+      await templates.createLocal(
+          name: 'Loose', items: [StoredMealTemplateItem(itemName: 'Tea')]);
+      await recipes.createLocal(
+          name: 'Chili',
+          servings: 2,
+          mealSlot: 'dinner',
+          ingredients: [StoredRecipeIngredient(itemName: 'Beans')]);
+
+      final all = options();
+      expect({for (final o in all) o.name: o.savedSlots}, {
+        'Usual': ['breakfast', 'snack'],
+        'Loose': ['snack'],
+        'Chili': ['dinner'],
+      });
+      for (final o in all) {
+        expect(await o.onLog(null, lunch), isTrue);
+      }
+      expect({
+        for (final e in foods.rows.map(FoodEntry.fromRow))
+          e.itemName: e.mealSlot,
+      }, {
+        'Oats': 'breakfast',
+        'Banana': 'snack',
+        'Tea': null,
+        'Chili': 'dinner',
+      });
+    });
+
     test('a recipe logs one serving as one entry at the slot given', () async {
       await recipes.createLocal(
         name: 'Chili',
@@ -295,7 +329,7 @@ void main() {
       final saving = saveEntriesAsMeal(screen,
           templates: templates, entries: const [_oats, _coffee]);
       await tester.pumpAndSettle();
-      expect(find.text('Save as a meal template'), findsOneWidget);
+      expect(find.text('Save as a meal'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '  Usual ');
       await tester.tap(find.text('Save meal'));
       expect(await settle(tester, saving), isTrue);
@@ -410,7 +444,7 @@ void main() {
           () => saveEntriesAsMeal(screen,
               templates: fullTemplates, entries: const [_oats]),
           'Save meal',
-          'save the template'
+          'save the meal'
         ),
         (
           () => saveEntriesAsRecipe(screen,

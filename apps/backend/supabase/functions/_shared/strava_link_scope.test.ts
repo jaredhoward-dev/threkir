@@ -44,14 +44,11 @@ const GRANT = {
 	athlete: { id: 7 },
 } as StravaTokens;
 
-Deno.test('a disconnect drops the tokens and stamps the link, and deletes no row anywhere', async () => {
+Deno.test('a disconnect is the one call on the link, and writes no row beside it', async () => {
 	const { client, writes, rpcs } = recordingClient();
-	assertEquals(await disconnectStravaLocally(client, 'me', 'user_initiated'), 'ok');
-	assertEquals(rpcs, ['delete_user_provider_secrets']);
-	assertEquals(writes.map((w) => [w.table, w.verb]), [['integrations', 'update']]);
-	const stamped = writes[0].payload ?? {};
-	assertEquals(Object.keys(stamped).sort(), ['disconnected_at', 'disconnected_reason', 'sync_cursor']);
-	assert(!('last_sync_at' in stamped) && !('external_id' in stamped));
+	assertEquals(await disconnectStravaLocally(client, 'me', 't1', 'ok'), 'ok');
+	assertEquals(rpcs, ['disconnect_integration']);
+	assertEquals(writes, []);
 });
 
 Deno.test('a reconnect writes the link row only, and its last write clears how the old link ended', async () => {
@@ -69,6 +66,7 @@ Deno.test('a reconnect writes the link row only, and its last write clears how t
 		sync_cursor: null,
 		disconnected_at: null,
 		disconnected_reason: null,
+		revoke_unconfirmed_at: null,
 	});
 	for (const w of writes.slice(0, -1)) {
 		assertEquals(typeof w.payload?.disconnected_at, 'string', 'every earlier write keeps the link not connected');

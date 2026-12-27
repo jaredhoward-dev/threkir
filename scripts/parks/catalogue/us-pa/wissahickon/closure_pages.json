@@ -1,0 +1,49 @@
+{
+  "pages": [
+    {
+      "url": "https://www.phila.gov/departments/philadelphia-parks-recreation/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"0bc108a9a8957bbc29eac2f6c6d8f52a\"",
+      "last_modified": "Thu, 24 Dec 2026 05:17:12 GMT",
+      "notices": [
+        {
+          "sha": "6153206f7769ca42",
+          "quote": "Pennypack Trail Alert: Pine Road Footbridge Closed"
+        },
+        {
+          "sha": "baa8ad429902a6ef",
+          "quote": "Parker Administration to Close Out Summer 2026 at the Dell Center with Tribute to Gamble, Huff, Bell and the Sound of Philadelphia"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.phila.gov/departments/philadelphia-parks-recreation/about/trail-regulations/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"21351dabcf709b4feaf70cbfa113881f\"",
+      "last_modified": "Sun, 22 Feb 2026 03:47:45 GMT",
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.phila.gov/services/trees-parks-the-environment/get-a-trail-permit/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": "W/\"432d5cb44d29ca5f81b97ff7987dc602\"",
+      "last_modified": "Fri, 06 Mar 2026 20:46:52 GMT",
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://wanderersrunningclub.org/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": "Thu, 17 Dec 2026 02:42:09 GMT",
+      "notices": [],
+      "not_checked": null
+    }
+  ]
+}

@@ -16,6 +16,7 @@
 	} from '#lib/util/push.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -75,6 +76,7 @@
 	}
 
 	async function handleEnablePush() {
+		if (pushBusy) return;
 		pushBusy = true;
 		try {
 			await subscribeToPush();
@@ -89,6 +91,7 @@
 	}
 
 	async function handleDisablePush() {
+		if (pushBusy) return;
 		pushBusy = true;
 		try {
 			await unsubscribeFromPush();
@@ -498,8 +501,8 @@
 									<button
 										type="button"
 										class="btn btn-outline btn-sm"
-										onclick={handleDisablePush}
-										disabled={pushBusy}
+										onclick={handsFocus(handleDisablePush, '[data-testid="device-push-row"] button')}
+										aria-disabled={pushBusy}
 									>
 										<span class="material-symbols" aria-hidden="true">notifications_off</span>
 										{pushBusy ? m('settingsDevices.pushUpdating') : m('settingsDevices.disablePush')}
@@ -508,8 +511,8 @@
 									<button
 										type="button"
 										class="btn btn-primary btn-sm"
-										onclick={handleEnablePush}
-										disabled={pushBusy}
+										onclick={handsFocus(handleEnablePush, '[data-testid="device-push-row"] button')}
+										aria-disabled={pushBusy}
 									>
 										<span class="material-symbols" aria-hidden="true">notifications_active</span>
 										{pushBusy ? m('settingsDevices.pushEnabling') : m('settingsDevices.enablePush')}
@@ -527,7 +530,7 @@
 											type="button"
 											class="override-clear"
 											title={m('settingsDevices.clearOverrideTitle')}
-											onclick={() => clearOverride(d.device_id, k)}
+											onclick={handsFocusToNext(() => clearOverride(d.device_id, k), '.override-clear', '.override-add-btn')}
 										>
 											{m('settingsDevices.clear')}
 										</button>
@@ -574,7 +577,7 @@
 		: m('settingsDevices.removeConfirmMessage')}
 	confirmLabel={confirmingRemove === currentDeviceId ? m('settingsDevices.resetConfirmLabel') : m('settingsDevices.removeConfirmLabel')}
 	danger
-	onconfirm={() => { if (confirmingRemove) removeDevice(confirmingRemove); }}
+	onconfirm={() => (confirmingRemove ? removeDevice(confirmingRemove) : undefined)}
 	oncancel={() => (confirmingRemove = null)}
 />
 
@@ -632,7 +635,7 @@
 				<button type="button" class="btn btn-outline btn-sm" onclick={() => (addingForDevice = null)}>
 					{m('settingsDevices.cancel')}
 				</button>
-				<button type="button" class="btn btn-primary btn-sm" disabled={addBusy} onclick={commitAddOverride}>{m('settingsDevices.save')}</button>
+				<button type="button" class="btn btn-primary btn-sm" aria-disabled={addBusy} onclick={commitAddOverride}>{m('settingsDevices.save')}</button>
 			</div>
 	{/if}
 </Modal>
@@ -875,6 +878,7 @@
 	}
 	.dialog-actions {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 0.4rem;
 	}

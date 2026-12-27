@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/changed_items.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -412,6 +413,18 @@ void main() {
     expect(find.textContaining('This list shows how things stand now'),
         findsOneWidget);
     await _settleBanner(tester);
+  });
+
+  testWidgets('a run whose fundraiser took money says why it stays',
+      (tester) async {
+    final api = _Api([_delete('d')])
+      ..actError = const PostgrestException(message: 'in use', code: '55006');
+    await _pump(tester, api);
+    await _tap(tester, _button('approve', 'd'));
+    expect(find.textContaining('its fundraiser has received donations'),
+        findsOneWidget);
+    expect(_button('approve', 'd'), findsOneWidget);
+    expect(find.textContaining('is in Recently deleted'), findsNothing);
   });
 
   testWidgets("another account never sees the last one's requests",

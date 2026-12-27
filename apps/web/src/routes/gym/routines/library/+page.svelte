@@ -6,6 +6,7 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import { fetchPublicGymRoutineLibrary, type PublicGymRoutineEntry } from '#lib/core/data.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	let routines = $state<PublicGymRoutineEntry[]>([]);
 	let loading = $state(true);
@@ -53,9 +54,9 @@
 	{#if loading}
 		<p class="state" role="status">{t('gymLibrary.loading')}</p>
 	{:else if loadError}
-		<div class="state error" role="alert">
+		<div class="state error" role="alert" data-testid="gym-library-load-error">
 			<p>{t('gymLibrary.loadError')}</p>
-			<button class="btn btn-outline" type="button" onclick={load}>{t('gymLibrary.retry')}</button>
+			<button class="btn btn-outline" type="button" onclick={handsFocus(load, ['[data-testid="gym-library-load-error"] button', '#main-content h1'])}>{t('gymLibrary.retry')}</button>
 		</div>
 	{:else if routines.length === 0}
 		<p class="state" data-testid="gym-library-empty">

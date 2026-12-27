@@ -695,6 +695,8 @@ export interface CourseAttempt {
 	/** 1-based, the first checkpoint not passed in order; only for `skipped_checkpoint`. */
 	missedCheckpoint: number | null;
 	checkpointCount: number;
+	/** The attempt's first fix: when it left the start box, or set out backward. */
+	startedAt: string;
 }
 
 /**
@@ -1043,12 +1045,14 @@ function judgeWindow(
 	const checkpoints = segment.checkpoints ?? [];
 	const count = checkpoints.length;
 	const courseM = Math.max(1, Math.round(segment.distance_m));
+	const startedAt = line[w.fromIdx].ts;
+	if (!startedAt) return null;
 	const passed = checkpointsPassedInOrder(line, checkpoints, w.fromIdx, w.toIdx, toleranceM);
 	if (w.reverse) {
 		if (!w.entered || count < 2) return null;
 		const reversed = checkpointsPassedInOrder(line, [...checkpoints].reverse(), w.fromIdx, w.toIdx, toleranceM);
 		if (reversed < 2 || reversed <= passed) return null;
-		return { outcome: 'wrong_direction', progressM: 0, courseM, missedCheckpoint: null, checkpointCount: count };
+		return { outcome: 'wrong_direction', progressM: 0, courseM, missedCheckpoint: null, checkpointCount: count, startedAt };
 	}
 	if (count > 0 && passed === 0) return null;
 
@@ -1097,7 +1101,7 @@ function judgeWindow(
 
 	const progressM = Math.min(courseM, Math.max(0, Math.round(lineM > 0 ? (reached / lineM) * segment.distance_m : 0)));
 	if (passed < count && (w.entered || furthest > cap)) {
-		return { outcome: 'skipped_checkpoint', progressM, courseM, missedCheckpoint: passed + 1, checkpointCount: count };
+		return { outcome: 'skipped_checkpoint', progressM, courseM, missedCheckpoint: passed + 1, checkpointCount: count, startedAt };
 	}
 	return {
 		outcome: w.gapped ? 'gps_gap' : w.entered ? 'off_course' : 'stopped_short',
@@ -1105,6 +1109,7 @@ function judgeWindow(
 		courseM,
 		missedCheckpoint: null,
 		checkpointCount: count,
+		startedAt,
 	};
 }
 

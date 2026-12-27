@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// Site-admin review of the NPS alerts the daily closures sweep flagged
 	// against park courses (issue #1313 Phase 6, decisions § 2454). A flag never
 	// changes a course: the admin reads the alert and closes the course here,
@@ -253,8 +254,8 @@
 								<button
 									class="btn-secondary btn-sm"
 									type="button"
-									disabled={busy === row.id}
-									onclick={() => file(row, 'reviewed')}
+									aria-disabled={busy === row.id}
+									onclick={handsFocus(() => file(row, 'reviewed'))}
 									data-testid="park-alert-reviewed"
 								>
 									{t('admin.parkAlerts.markReviewed')}
@@ -262,8 +263,8 @@
 								<button
 									class="btn-secondary btn-sm"
 									type="button"
-									disabled={busy === row.id}
-									onclick={() => file(row, 'dismissed')}
+									aria-disabled={busy === row.id}
+									onclick={handsFocus(() => file(row, 'dismissed'))}
 									data-testid="park-alert-dismiss"
 								>
 									{t('admin.parkAlerts.dismiss')}

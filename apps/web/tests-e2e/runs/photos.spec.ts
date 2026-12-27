@@ -161,6 +161,7 @@ test.describe('/runs/[id] — RunPhotos upload + delete', () => {
 		const newCaption = `e2e edited ${Date.now()}`;
 		const captionForm = tile.locator('form.caption-edit');
 		await expect(captionForm).toBeVisible({ timeout: 5_000 });
+		await expect(captionForm.locator('input[type="text"]')).toBeFocused();
 		await captionForm.locator('input[type="text"]').fill(newCaption);
 		await captionForm.getByRole('button', { name: 'Save' }).click();
 
@@ -168,6 +169,7 @@ test.describe('/runs/[id] — RunPhotos upload + delete', () => {
 		await expect(tile.locator('figcaption')).toHaveText(newCaption, {
 			timeout: 10_000
 		});
+		await expect(tile.getByRole('button', { name: 'Edit caption' })).toBeFocused();
 
 		// Backend confirms.
 		const row = await readRow(

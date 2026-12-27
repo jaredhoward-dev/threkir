@@ -825,8 +825,8 @@ test('the live event page keeps its map card to the map and the stack, and fills
 	assert.ok(card, 'the live event page no longer has the map card this test reads');
 	assert.doesNotMatch(card[0], /<(button|a|p|span|section|aside)\b/, 'the map card holds the map and the round stack alone (rule 3)');
 	assert.equal(markup.match(/btn-primary/g)?.length, 1, 'one filled button: Load map, which is on the page only before the map is (rule 6)');
-	assert.match(markup, /class="btn btn-primary" onclick=\{loadMapNow\}/);
-	assert.equal(markup.match(/<button\b/g)?.length, 2, 'the page has Retry and Load map and no actions of its own; a new action goes in an ActionMenu in the hero (rule 5)');
+	assert.match(markup, /class="btn btn-primary" onclick=\{handsFocusToMap\(loadMapNow, /);
+	assert.equal(markup.match(/<button\b/g)?.length, 3, 'the page has a Retry for the page and one for its results, Load map, and no actions of its own; a new action goes in an ActionMenu in the hero (rule 5)');
 	assert.doesNotMatch(markup, /<a\b[^>]*class="btn/, 'a link drawn as a button is a page action; it goes in an ActionMenu in the hero (rule 5)');
 });
 
@@ -1042,7 +1042,7 @@ test("the route page fills one button whichever forms are open: the preview, els
 	assert.equal(fills.length, 2, 'the loaded route page fills a button besides the details Save and the review Submit');
 	const details = markup.slice(markup.indexOf('{#if editingDetails}'), markup.indexOf('{:else if route.description}'));
 	assert.equal(details.match(/btn-primary/g)?.length, 1, 'the details editor fills its Save alone');
-	assert.match(details, /<button type="submit" class="btn btn-primary btn-sm" disabled=\{detailsSaving\}>/);
+	assert.match(details, /<button type="submit" class="btn btn-primary btn-sm" aria-disabled=\{detailsSaving\}>/);
 	assert.match(
 		markup,
 		/class="btn \{editingDetails \? 'btn-secondary' : 'btn-primary'\} btn-sm"[^>]*data-testid="route-review-submit"/,
@@ -1081,8 +1081,8 @@ test("the event page fills one button: the race director's next control around t
 	assert.match(markup, /class="btn btn-danger" onclick=\{\(\) => handleEnd\('finished'\)\}/, 'End race is never the filled button');
 
 	assert.match(source, /racePrimary = \$derived\(\s*raceDirectorPrimary\(\{/);
-	assert.match(source, /registerFills = \$derived\(\s*!isPast &&\s*!!pricing &&\s*activeException === null &&\s*registerButtonDrawn\(/);
-	assert.match(markup, /\{:else if !isPast && pricing\}\s*<div class="register-box"/, 'registerFills no longer says when the register box is drawn');
+	assert.match(source, /registerFills = \$derived\(\s*!isPast &&\s*!!pricing &&\s*pricingKnown &&\s*activeException === null &&\s*registerButtonDrawn\(/);
+	assert.match(markup, /\{:else if !isPast && pricing && pricingKnown\}\s*<div class="register-box"/, 'registerFills no longer says when the register box is drawn');
 
 	for (const [testid, cls] of [
 		['occurrence-refunds-retry', 'btn btn-outline btn-sm'],
@@ -1116,7 +1116,7 @@ test("a posted group run fills one button: I'm going until it is answered, else 
 	assert.equal(markup.match(/btn-primary/g)?.length, 2);
 	assert.match(
 		markup,
-		/\{#if myId\}\s*<button[^>]*class:btn-primary=\{!going\}\s+class:btn-secondary=\{going\}[\s\S]*?\{:else\}\s*<a class="btn btn-primary"[^>]*data-testid="group-run-sign-in"/,
+		/\{:else if myId\}\s*<button[^>]*class:btn-primary=\{!going\}\s+class:btn-secondary=\{going\}[\s\S]*?\{:else\}\s*<a class="btn btn-primary"[^>]*data-testid="group-run-sign-in"/,
 		'the answer is filled until it is given, and a signed-out reader has the sign-in in its place',
 	);
 	assert.deepEqual(inPageFills(source, markup, 3), []);

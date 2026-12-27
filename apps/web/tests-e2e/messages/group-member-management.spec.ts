@@ -195,8 +195,9 @@ test.describe('/messages — group members sheet and people picker', () => {
 		const o = await openAs(browser, owner);
 		try {
 			const sheet = await openSheet(o.page);
-			await sheet.getByTestId('group-rename').click();
+			await sheet.getByTestId('group-rename').press('Enter');
 			const input = sheet.getByTestId('group-rename-input');
+			await expect(input).toBeFocused();
 			await expect(input).toHaveValue(title);
 			await expect(sheet.getByTestId('group-rename-error')).toHaveCount(0);
 
@@ -214,6 +215,7 @@ test.describe('/messages — group members sheet and people picker', () => {
 			await expect(sheet.getByTestId('group-rename-error')).toHaveCount(0);
 			await sheet.getByTestId('group-rename-save').click();
 			await expect(sheet.getByTestId('group-rename-input')).toHaveCount(0, { timeout: 10_000 });
+			await expect(sheet.getByTestId('group-rename')).toBeFocused();
 			await expect(o.page.getByTestId('group-title')).toHaveText(renamed);
 			await o.page.keyboard.press('Escape');
 			await expect(
@@ -257,8 +259,9 @@ test.describe('/messages — group members sheet and people picker', () => {
 		const o = await openAs(browser, owner);
 		try {
 			const sheet = await openSheet(o.page);
-			await sheet.getByTestId('group-invite-more').click();
+			await sheet.getByTestId('group-invite-more').press('Enter');
 			const panel = sheet.getByTestId('group-invite-panel');
+			await expect(panel.getByTestId('group-people-search')).toBeFocused({ timeout: 10_000 });
 			await expect(panel.getByTestId('group-people-count')).toHaveText('0 of 23 selected', { timeout: 10_000 });
 			// Members and live invitations are not offered again.
 			for (const taken of [ann, ben, cid, fillers[0]]) {
@@ -268,6 +271,7 @@ test.describe('/messages — group members sheet and people picker', () => {
 			await expect(panel.getByTestId('group-people-count')).toHaveText('1 of 23 selected');
 			await panel.getByTestId('group-invite-send').click();
 			await expect(sheet.getByTestId('group-invite-panel')).toHaveCount(0, { timeout: 10_000 });
+			await expect(sheet.getByTestId('group-invite-more')).toBeFocused();
 			await expect(memberRow(o.page, invitee)).toHaveAttribute('data-role', 'invited', { timeout: 10_000 });
 			await expect(memberRow(o.page, invitee)).toContainText(invitee.displayName);
 		} finally {
@@ -331,6 +335,8 @@ test.describe('/messages — group members sheet and people picker', () => {
 			await expect(sheet.getByTestId('group-invite-panel')).toHaveCount(0, { timeout: 10_000 });
 			await expect(sheet.getByTestId('group-member')).toHaveCount(32, { timeout: 10_000 });
 			await expect(sheet.getByTestId('group-invite-more')).toBeDisabled();
+			// With no seat left Invite cannot hold focus, so Rename takes it.
+			await expect(sheet.getByTestId('group-rename')).toBeFocused();
 		} finally {
 			await o.ctx.close();
 		}

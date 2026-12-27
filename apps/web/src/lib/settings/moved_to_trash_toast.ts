@@ -1,6 +1,6 @@
 import { m } from '../i18n/store.svelte';
 import { showToast } from '../stores/toast.svelte';
-import type { DeletedItemKind } from './recently_deleted';
+import type { BulkDeleteOutcome, DeletedItemKind } from './recently_deleted';
 import { DELETED_ITEM_KIND_KEYS } from './recently_deleted_copy';
 
 /// Longer than an ordinary toast, because this one carries a link.
@@ -17,9 +17,16 @@ export function toastMovedToTrash(kind: DeletedItemKind, name: string | null | u
 	showToast(m('recentlyDeleted.moved', { name: deletedItemName(kind, name) }), 'success', TOAST_MS, restoreLink());
 }
 
-/// The same for several runs at once, with how many are still there.
-export function toastRunsMovedToTrash(count: number, failed: number): void {
-	const moved = m('runs.movedToast', { count });
-	if (failed === 0) showToast(moved, 'success', TOAST_MS, restoreLink());
-	else showToast(`${moved} ${m('runs.notDeletedToast', { count: failed })}`, 'error', TOAST_MS, restoreLink());
+/// What a bulk delete of runs did, and why any are still there.
+export function toastRunsDeleted({ trashed, deleted, failed, inUse }: BulkDeleteOutcome): void {
+	const other = failed.length - inUse;
+	const parts = [
+		trashed.length > 0 && m('runs.movedToast', { count: trashed.length }),
+		trashed.length === 0 && (deleted.length > 0 || failed.length === 0) && m('runs.deletedToast', { count: deleted.length }),
+		inUse > 0 && m('recentlyDeleted.runsInUse', { count: inUse }),
+		other > 0 && m('runs.notDeletedToast', { count: other }),
+	].filter((p) => p !== false);
+	const tone = failed.length > 0 ? 'error' : 'success';
+	if (trashed.length > 0) showToast(parts.join(' '), tone, TOAST_MS, restoreLink());
+	else showToast(parts.join(' '), tone);
 }

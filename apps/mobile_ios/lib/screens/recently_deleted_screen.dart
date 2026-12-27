@@ -177,14 +177,19 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen>
           unawaited(refreshAfterServerChange());
           if (!mounted) return;
           _drop(item);
+          final said = !shown
+              ? l10n.recentlyDeletedRestoredNotShown(name)
+              : result == RestoreResult.restored
+                  ? l10n.recentlyDeletedRestored(name)
+                  : l10n.recentlyDeletedAlreadyRestored(name);
           showTopBanner(
             context,
-            !shown
-                ? l10n.recentlyDeletedRestoredNotShown(name)
-                : result == RestoreResult.restored
-                    ? l10n.recentlyDeletedRestored(name)
-                    : l10n.recentlyDeletedAlreadyRestored(name),
-            duration: shown ? const Duration(seconds: 3) : kTopBannerMaxDuration,
+            item.goneOnStrava
+                ? '$said ${l10n.recentlyDeletedGoneOnStrava}'
+                : said,
+            duration: shown && !item.goneOnStrava
+                ? const Duration(seconds: 3)
+                : kTopBannerMaxDuration,
           );
         case RestoreResult.notFound:
           if (!mounted) return;
@@ -376,6 +381,11 @@ class _RecentlyDeletedScreenState extends State<RecentlyDeletedScreen>
                   l10n.recentlyDeletedDaysLeft(item.daysLeft(now)),
                   style: quiet,
                 ),
+                if (item.goneOnStrava)
+                  Text(
+                    l10n.recentlyDeletedGoneOnStrava,
+                    style: theme.textTheme.bodyMedium,
+                  ),
               ],
             ),
           ),

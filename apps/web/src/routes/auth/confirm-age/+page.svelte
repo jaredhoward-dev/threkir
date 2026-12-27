@@ -29,6 +29,7 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
+		if (loading) return;
 		error = '';
 		const gate = checkSignUpGates(true, confirmAdult, acceptTerms);
 		if (!gate.ok) {
@@ -87,7 +88,8 @@
 			<button
 				type="submit"
 				class="btn btn-primary confirm-cta"
-				disabled={loading || !confirmAdult || !acceptTerms}
+				disabled={!confirmAdult || !acceptTerms}
+				aria-disabled={loading}
 			>
 				{loading ? m('confirmAge.saving') : m('confirmAge.continue')}
 			</button>

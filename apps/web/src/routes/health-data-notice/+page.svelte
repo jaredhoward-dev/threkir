@@ -2,7 +2,7 @@
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 
-	const lastUpdated = '2026-12-22';
+	const lastUpdated = '2026-12-26';
 
 	let { data } = $props();
 </script>
@@ -72,7 +72,7 @@
 		(so that one happened that day), and whether one overlaps a run it tries to log. Apart from what the next two paragraphs describe, the only things it can change are your own session plans, your gym routines (it can create
 		one, and delete one it created), your gym workouts and follow-along sessions (it can log one you
 		tell it about, and remove one it logged if you have not changed it since), your training (a run you
-		tell it about, and your planned workouts, which it can move, edit, add, skip or bring back,
+		tell it about, which it can remove again if you have not changed it since, and your planned workouts, which it can move, edit, add, skip or bring back,
 		with an undo), your weekly distance goal and other run goals (after you say yes, with an
 		undo) and, only with your health-data consent, your food log (it can add entries, and
 		change or delete the ones it added in the last 30 days) and your body weight (it can save a

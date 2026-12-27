@@ -55,6 +55,10 @@ export function crossingKey(c: { userId: string | null; bib: string | null }): s
 /**
  * Group crossings by runner and project each against the checkpoints.
  *
+ * `markedDnf` holds the `crossingKey`s an organiser marked DNF by hand. That
+ * mark outranks what the stamps say: a runner pulled after the last checkpoint
+ * is not a finisher.
+ *
  * `raceStartMs` is the wall-clock race start (epoch ms) used to convert each
  * crossing's `in_time` into elapsed seconds. A crossing without an `in_time`
  * (out-only stamp) contributes no elapsed sample for that checkpoint — the
@@ -66,7 +70,8 @@ export function crossingKey(c: { userId: string | null; bib: string | null }): s
 export function buildBoard(
 	checkpoints: BoardCheckpoint[],
 	crossings: BoardCrossing[],
-	raceStartMs: number
+	raceStartMs: number,
+	markedDnf: ReadonlySet<string> = new Set()
 ): BoardRunner[] {
 	const projCheckpoints: ProjectionCheckpoint[] = checkpoints.map((c) => ({
 		id: c.id,
@@ -107,12 +112,14 @@ export function buildBoard(
 				elapsedS: (new Date(c.inTime as string).getTime() - raceStartMs) / 1000
 			}))
 			.filter((c) => Number.isFinite(c.elapsedS) && c.elapsedS >= 0);
+		const projection = projectRunner(projCheckpoints, projCrossings);
+		const marked = markedDnf.has(key) || (g.bib !== null && markedDnf.has(`bib:${g.bib}`));
 		runners.push({
 			key,
 			userId: g.userId,
 			bib: g.bib,
 			name: g.name,
-			projection: projectRunner(projCheckpoints, projCrossings)
+			projection: marked ? { ...projection, status: 'dnf' } : projection
 		});
 	}
 

@@ -1,0 +1,50 @@
+{
+  "pages": [
+    {
+      "url": "https://pittsburghparks.org/explore-your-parks/regional-parks/frick-park/",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-27",
+      "etag": null,
+      "last_modified": "Sat, 26 Dec 2026 23:07:53 GMT",
+      "notices": [
+        {
+          "sha": "310ff200149b44a3",
+          "quote": "Close"
+        }
+      ],
+      "not_checked": null
+    },
+    {
+      "url": "https://data.wprdc.org/dataset/pittsburgh-trails",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-24",
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.pittsburghpa.gov/Recreation-Events/CitiParks/Our-Parks/About-Parks/Parks-Rules",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-27",
+      "etag": null,
+      "last_modified": null,
+      "notices": [],
+      "not_checked": null
+    },
+    {
+      "url": "https://www.pa.gov/agencies/penndot/projects-near-you/district-11-projects/commercial-street-bridge-replacement",
+      "reader": "closure_lines/1",
+      "read_at": "2026-12-27",
+      "etag": "\"149a86-66385225cd694-gzip\"",
+      "last_modified": "Sat, 26 Dec 2026 08:21:58 GMT",
+      "notices": [
+        {
+          "sha": "c7531c3671e26e6a",
+          "quote": "A 17-day full closure occurred on I-376 Parkway East for crews to demolish the former bridge and laterally slide the new 22-million-pound bridge into place. Th…"
+        }
+      ],
+      "not_checked": null
+    }
+  ]
+}

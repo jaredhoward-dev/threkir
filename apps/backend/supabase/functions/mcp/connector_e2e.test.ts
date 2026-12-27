@@ -132,6 +132,7 @@ const WRITE_TOOLS = [
   'set_nutrition_plan',
   'tag_run_gear',
   'undo_gym_workout',
+  'undo_manual_run',
   'undo_plan_change',
   'update_food_entry',
   'update_session_plan',
@@ -289,7 +290,7 @@ async function connect(
   clientName: string,
   user: Session,
   redirectUri = CLAUDE_CALLBACK,
-  page: number | null = 3,
+  page: number | null = 4,
 ): Promise<string> {
   const verifier = randomB64url(32);
   const state = randomB64url(16);
@@ -581,6 +582,20 @@ Deno.test({
         await runnerMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 5_000_000, duration_s: 1500 }),
         'log_manual_run past the distance cap',
       );
+      const wrong = ok(
+        await runnerMcp.call('log_manual_run', {
+          activity_type: 'run',
+          started_at: new Date(Date.now() - 12 * 3600_000).toISOString(),
+          distance_m: 3000,
+          duration_s: 1100,
+        }),
+        'log_manual_run for a run to take back',
+      );
+      const canUndo = async (id: string) => ok(await runnerMcp.call('get_run', { run_id: id }), 'get_run').run.can_undo;
+      assertEquals(await canUndo(wrong.run_id), true, 'the app is told it can take back the run it logged');
+      assertEquals(ok(await runnerMcp.call('undo_manual_run', { run_id: wrong.run_id }), 'undo_manual_run').repeated, false);
+      assertEquals(ok(await runnerMcp.call('undo_manual_run', { run_id: wrong.run_id }), 'undo_manual_run again').repeated, true);
+      refused(await alexMcp.call('undo_manual_run', { run_id: loggedRunId }), 'undo_manual_run for another runner\'s run');
       const athleteRun = ok(
         await alexMcp.call('log_manual_run', {
           activity_type: 'run',
@@ -1012,6 +1027,7 @@ Deno.test({
       // deno-lint-ignore no-explicit-any
       const mine = (await list()).find((w: any) => w.workout_id === logged.workout_id);
       assertEquals(mine?.sets[0].weight_kg, 61.23, 'the load is stored in kg');
+      assertEquals(mine?.can_undo, true, 'and the app that logged it can take it back');
       const row = await rest(morgan.token, `/rest/v1/gym_workouts?select=is_public&id=eq.${logged.workout_id}`);
       assertEquals(await row.json(), [{ is_public: false }], 'the app reads it, private');
       refused(await alexMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), "undo_gym_workout on another runner's workout");
@@ -1059,6 +1075,7 @@ Deno.test({
       refused(await morganMcp.call('log_session', { ...args, request_id: crypto.randomUUID() }), 'log_session over a logged session');
       const session = ok(await morganMcp.call('get_workout_session', { workout_id: logged.workout_id }), 'get_workout_session');
       assert(JSON.stringify(session).includes(made.plan_id), 'the session reads back with its plan');
+      assertEquals(session.session.can_undo, true, 'and the app that logged it can take it back');
       const row = await rest(morgan.token, `/rest/v1/gym_workouts?select=is_public,metadata->>session_adherence&id=eq.${logged.workout_id}`);
       assertEquals(await row.json(), [{ is_public: false, session_adherence: 'completed' }], 'the app reads it, private');
       const change = { request_id: crypto.randomUUID(), workout_id: logged.workout_id };
@@ -1250,6 +1267,36 @@ Deno.test({
           assertEquals(await answer('undo_change_request', { p_id: asked.change_id }), 'undone', `${tool}: the runner undoes it`);
           assertEquals(await now(), before, `${tool}: the undo puts it back`);
         }
+        const onPhone = async (metadata: Record<string, unknown>) => {
+          const res = await rest(runner.token, `/rest/v1/runs?id=eq.${run.id}`, {
+            method: 'PATCH',
+            headers: { ...json, Prefer: 'return=representation' },
+            body: JSON.stringify({ metadata }),
+          });
+          assertEquals([res.status, (await res.json()).length], [200, 1], 'the runner changes the run on the phone');
+        };
+        const [{ now: runNow }] = asks;
+        const late = { request_id: crypto.randomUUID(), run_id: run.id, title: 'From the app', activity_type: 'walk' };
+        const overtaken = ok(await runnerMcp.call('request_run_edit', late), 'request_run_edit before a change on the phone');
+        await onPhone({ title: 'Typed in the app', notes: 'Written on the phone' });
+        const kept = { activity_type: 'run', metadata: { title: 'Typed in the app', notes: 'Written on the phone' } };
+        assertEquals(await answer('answer_change_request', { p_id: overtaken.change_id, p_approve: true }), 'stale', 'a run changed on the phone meanwhile is not changed over it');
+        assertEquals(await runNow(), kept, 'and stays as the phone has it');
+        const stands = ok(await runnerMcp.call('request_run_edit', late), 'request_run_edit asking how a stale request stands');
+        assertEquals([stands.change_id, stands.status, stands.repeated], [overtaken.change_id, 'stale', true], 'the app is told it was stale');
+
+        const applied = ok(
+          await runnerMcp.call('request_run_edit', { request_id: crypto.randomUUID(), run_id: run.id, activity_type: 'walk' }),
+          'request_run_edit before an undo',
+        );
+        assertEquals(await answer('answer_change_request', { p_id: applied.change_id, p_approve: true }), 'applied', 'the runner approves it');
+        await onPhone({ title: 'Renamed on the phone', notes: 'Written on the phone' });
+        assertEquals(await answer('undo_change_request', { p_id: applied.change_id }), 'stale', 'an edit is not undone over a later change on the phone');
+        assertEquals(
+          await runNow(),
+          { activity_type: 'walk', metadata: { title: 'Renamed on the phone', notes: 'Written on the phone' } },
+          'which stands beside the approved change',
+        );
         const typed = await add('runs', {
           user_id: runner.userId,
           started_at: '2019-03-02T08:00:00Z',
@@ -1654,6 +1701,12 @@ Deno.test({
       assertEquals(grants.status, 200, 'the grant list');
       const listed: Array<{ client: { id: string } }> = await grants.json();
       assert(listed.some((g) => g.client.id === id), 'the approved client is on the grant list the page reads');
+      const appName = await fetch(`${BASE}/rest/v1/rpc/connector_request_app_name`, {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify({ p_authorization_id: authorizationId }),
+      });
+      assertEquals([appName.status, await appName.json()], [200, name], 'the database names the app the answer left out');
       // Allowing it again records the page through the request Auth approved by itself.
       await recordConsentPage(morgan, authorizationId, 3);
     });

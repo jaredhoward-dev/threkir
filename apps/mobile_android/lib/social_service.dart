@@ -233,6 +233,8 @@ class ClubPostView {
   });
 }
 
+typedef ReturnedPayment = ({String reason, int amountCents, String currency});
+
 class AttendeeView {
   final String userId;
   final String status;
@@ -769,6 +771,13 @@ bool isCalledOffRefusal(Object error) =>
     error is PostgrestException &&
     error.message == 'event_occurrence_called_off';
 
+/// Whether [error] is the server refusing an RSVP for a date the event does
+/// not have, because the organiser moved it after the page read it
+/// (`event_attendees_occurrence_guard`, 20280626100000).
+bool isDateGoneRefusal(Object error) =>
+    error is PostgrestException &&
+    error.message == 'event_occurrence_not_found';
+
 /// All Supabase calls for the social layer. Instances are notifier-backed so
 /// the screens can subscribe to refresh events (joined a club, posted an
 /// update, RSVP'd) without threading callbacks. One instance per app.
@@ -856,6 +865,30 @@ class SocialService extends ChangeNotifier {
         .maybeSingle();
     if (row == null) return null;
     return _fundraiserFromRow(Map<String, dynamic>.from(row));
+  }
+
+  /// Why the viewer's payment for this occurrence came back, and how much
+  /// (decisions § 3422); null when none did.
+  Future<ReturnedPayment?> fetchMyReturnedPayment(
+    String eventId,
+    DateTime instanceStart,
+  ) async {
+    if (currentUserId == null) return null;
+    final raw = await _c.rpc(
+      'my_returned_payment',
+      params: {
+        'p_event_id': eventId,
+        'p_instance_start': instanceStartKey(instanceStart),
+      },
+      get: true,
+    );
+    if (raw is! List || raw.isEmpty) return null;
+    final row = Map<String, dynamic>.from(raw.first as Map);
+    return (
+      reason: row['reason'] as String,
+      amountCents: (row['amount_cents'] as num).toInt(),
+      currency: row['currency'] as String,
+    );
   }
 
   Future<FundraiserTotalsView?> fetchFundraiserTotals(
@@ -2384,43 +2417,29 @@ class SocialService extends ChangeNotifier {
 
   /// The upcoming group runs on these park courses (issue #1627), for the
   /// course and park screens. Mirrors web `fetchCourseGroupRuns`: the
-  /// candidates are a one-off still ahead or a series not past its
-  /// until-date, filtered on the server; throws on a failed events or
-  /// called-off read, and a failed flag or block read hides posted runs, so
-  /// the list shows fewer runs, never one it should not.
-  Future<List<CourseGroupRun>> fetchCourseGroupRuns(
+  /// server's `park_course_group_runs` returns the runs with the soonest next
+  /// occurrence (decisions § 3365), already without the posted runs this
+  /// reader is not shown (flag off, or blocked either way with the host);
+  /// throws on a failed read of the runs or of the called-off occurrences.
+  Future<CourseGroupRunList> fetchCourseGroupRuns(
     List<String> courseIds, {
     DateTime? now,
-    int limit = courseGroupRunsShown,
   }) async {
-    if (courseIds.isEmpty) return const [];
+    if (courseIds.isEmpty) return (runs: const <CourseGroupRun>[], capped: false);
     final at = (now ?? DateTime.now()).toUtc();
-    final nowIso = at.toIso8601String();
-    final data = await _c
-        .from('events')
-        .select(courseGroupRunCols)
-        .inFilter('park_course_id', courseIds.take(kInFilterChunk).toList())
-        .or('starts_at.gte.$nowIso,'
-            'and(recurrence_freq.not.is.null,recurrence_until.is.null),'
-            'and(recurrence_freq.not.is.null,recurrence_until.gte.$nowIso)')
-        .order('starts_at', ascending: true)
-        .limit(kInFilterChunk);
+    final data = await _c.rpc('park_course_group_runs', params: {
+      'p_course_ids': courseIds.take(kInFilterChunk).toList(),
+    });
     final rows = (data as List).cast<Map<String, dynamic>>();
-    if (rows.isEmpty) return const [];
-
-    final hostOwnerIds = <String>{
-      for (final r in rows)
-        if (r['clubs'] case final Map<String, dynamic> c
-            when c['kind'] == 'host' && c['owner_id'] is String)
-          c['owner_id'] as String,
-    }.toList();
+    final capped = courseGroupRunsCapped(rows.length, courseIds.length);
+    if (rows.isEmpty) return (runs: const <CourseGroupRun>[], capped: capped);
 
     final ids = [for (final r in rows) r['id'] as String];
     final exceptions = await _c
         .from('event_exceptions')
         .select('event_id, instance_start')
         .inFilter('event_id', ids)
-        .gte('instance_start', nowIso);
+        .gte('instance_start', instanceStartKey(at));
     final cancelled = <String, List<DateTime>>{};
     for (final x in (exceptions as List)) {
       final id = (x as Map)['event_id'];
@@ -2429,35 +2448,9 @@ class SocialService extends ChangeNotifier {
       (cancelled[id] ??= <DateTime>[]).add(when.toUtc());
     }
 
-    var hostRunsShown = true;
-    Set<String>? blocked = <String>{};
-    if (hostOwnerIds.isNotEmpty) {
-      hostRunsShown = await fetchClublessGroupRunsEnabled();
-      final uid = _uid;
-      if (uid != null) {
-        try {
-          final b = await _c
-              .from('user_blocks')
-              .select('blocked_id')
-              .eq('blocker_id', uid)
-              .inFilter('blocked_id', hostOwnerIds);
-          blocked = {
-            for (final r in (b as List))
-              if ((r as Map)['blocked_id'] case final String id) id,
-          };
-        } catch (e) {
-          debugPrint('fetchCourseGroupRuns: block read failed: $e');
-          blocked = null;
-        }
-      }
-    }
-    return upcomingCourseGroupRuns(
-      rows,
-      at,
-      cancelled: cancelled,
-      hostRunsShown: hostRunsShown && blocked != null,
-      blockedHostIds: blocked,
-      limit: limit,
+    return (
+      runs: upcomingCourseGroupRuns(rows, at, cancelled: cancelled),
+      capped: capped,
     );
   }
 

@@ -28,6 +28,7 @@ import type { BackupArchive, BackupProgress } from './backup_writer';
 import { parseBackupArchive } from './backup_reader';
 import {
 	restoreOrchestrate,
+	RUN_FILL_COLUMNS,
 	type RestoreBackend,
 	type RestoreProgress,
 	type RestoreResult
@@ -319,16 +320,12 @@ function supabaseRestoreBackend(): RestoreBackend {
 			});
 			if (error) throw dbError(error);
 		},
-		async removeRunFiles(paths) {
-			const { error } = await supabase.storage.from(BUCKETS.runs).remove(paths);
-			if (error) throw dbError(error);
-		},
 		async fetchOwned() {
 			const userId = auth.user?.id;
 			if (!userId) throw new Error('Not authenticated');
 			const [runs, routes, gym, food, trashed] = await Promise.all([
 				wholeWalk(walkById((after, limit) => {
-					const q = supabase.from(TABLES.runs).select('id, external_id, started_at, distance_m, restored_at:metadata->>restored_at').eq('user_id', userId);
+					const q = supabase.from(TABLES.runs).select('id, external_id, started_at, distance_m, track_url, hr_series_url, route_id, event_id, race_listing_id, restored_at:metadata->>restored_at').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
@@ -358,6 +355,9 @@ function supabaseRestoreBackend(): RestoreBackend {
 				restoredAtByRunId: new Map(
 					runs.flatMap((r) => (r.restored_at ? [[r.id, r.restored_at] as const] : []))
 				),
+				filledByRunId: new Map(
+					runs.map((r) => [r.id, new Set(RUN_FILL_COLUMNS.filter((key) => r[key]))] as const)
+				),
 				routeIds: new Set(routes.map((r) => r.id)),
 				gymWorkoutIds: new Set(gym.map((r) => r.id)),
 				foodIds: new Set(food.map((r) => r.id))
@@ -365,10 +365,12 @@ function supabaseRestoreBackend(): RestoreBackend {
 		},
 		async upsertGymWorkout(row) {
 			markListsStale('history');
-			const { error } = await supabase
-				.from(TABLES.gym_workouts)
-				.upsert(row as Insertable<'gym_workouts'>, { onConflict: 'id' });
+			const { data, error } = await supabase.rpc('restore_gym_workout_row', {
+				p_row: row as Json,
+			});
 			if (error) throw dbError(error);
+			// Skipped: it is in Recently deleted.
+			if (!data) throw new Error('gym workout not saved');
 		},
 		async upsertGymSets(rows) {
 			const send = async (sets: JsonObject[]) => {
@@ -398,6 +400,19 @@ function supabaseRestoreBackend(): RestoreBackend {
 			const { data, error } = await supabase
 				.from(TABLES.runs)
 				.upsert(row as Insertable<'runs'>, { onConflict: 'id' })
+				.select('id');
+			if (error) throw dbError(error);
+			return data.length > 0;
+		},
+		async fillRun(id, fill) {
+			const userId = auth.user?.id;
+			if (!userId) throw new Error('Not authenticated');
+			markListsStale('runs', 'history', 'routes');
+			const { data, error } = await supabase
+				.from(TABLES.runs)
+				.update(fill)
+				.eq('id', id)
+				.eq('user_id', userId)
 				.select('id');
 			if (error) throw dbError(error);
 			return data.length > 0;

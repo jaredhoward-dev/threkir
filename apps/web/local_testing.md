@@ -191,7 +191,7 @@ Easiest for cross-network testing: web `.env.local` and the mobile app both poin
 **Test path**
 1. `/settings/integrations` → **Connect Strava** → Strava OAuth screen → return.
 2. Click **Sync now** → activities populate. Filter `/runs` by Source: Strava to verify.
-3. Disconnect → row removed from `integrations`; subsequent sync attempts return "not connected".
+3. Disconnect → the `integrations` row is kept and stamped `disconnected_at`; subsequent sync attempts return "not connected".
 
 ### Web push notifications
 

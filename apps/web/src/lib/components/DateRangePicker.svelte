@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { formatISO } from '#lib/training/training.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { monthNames, weekdayAbbrevs } from '#lib/format/calendar.ts';
@@ -46,6 +46,7 @@
 
 	let pendingFrom = $state<Date | null>(null);
 	let pendingTo = $state<Date | null>(null);
+	let startChip = $state<HTMLElement | null>(null);
 
 	const today = new Date();
 	const firstMonth = new Date(today.getFullYear() - 2, today.getMonth(), 1);
@@ -168,10 +169,14 @@
 		onTapDate(new Date(viewYear, viewMonth, day));
 	}
 
-	function clearPending(): void {
+	// Clear disables itself once there is nothing to clear, which would drop
+	// focus, so it goes to the start date the runner picks next.
+	async function clearPending(): Promise<void> {
 		pendingFrom = null;
 		pendingTo = null;
 		onclear?.();
+		await tick();
+		startChip?.focus();
 	}
 
 	function apply(): void {
@@ -197,9 +202,17 @@
 <Modal {open} {onclose} title={m('dateRange.title')} bodyClass="range-body" dimBackdrop={false}>
 	<div class="range-picker">
 		<div class="chip-row">
-			<div class="chip" class:active={activeStart}>
-				<span class="chip-label">{m('dateRange.start')}</span>
-				<span class="chip-value">
+			<div
+				class="chip"
+				class:active={activeStart}
+				role="group"
+				tabindex="-1"
+				aria-labelledby="range-start-label range-start-value"
+				data-testid="range-start"
+				bind:this={startChip}
+			>
+				<span class="chip-label" id="range-start-label">{m('dateRange.start')}</span>
+				<span class="chip-value" id="range-start-value">
 					{pendingFrom ? formatChip(pendingFrom) : m('dateRange.tapDate')}
 				</span>
 			</div>

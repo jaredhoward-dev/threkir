@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-22';
+	const lastUpdated = '2026-12-26';
 
 	let { data } = $props();
 </script>
@@ -495,8 +495,9 @@
 			coach first unless you choose to apply it yourself, and then your coach is told. It can also
 			draft a whole new training plan, made by our plan generator or written by the assistant; we
 			check it the same way, and it starts only when you start it yourself in the app, which may end
-			a plan it overlaps once you agree. It cannot edit or delete a run, unless we switch on
-			editing and deleting (below) and you allow it.
+			a plan it overlaps once you agree. It can remove a run it logged if you have not changed it
+			since. It cannot edit or delete any other run, unless we switch on editing and deleting (below)
+			and you allow it.
 		</li>
 		<li data-testid="ai-connector-writes-plan-upkeep">
 			<strong>Your training plans and races</strong>, only once we switch it on: it can mark a

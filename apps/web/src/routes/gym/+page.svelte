@@ -11,8 +11,9 @@
 		fetchSessionPlans,
 		fetchExerciseCatalogue,
 		fetchGymRoutines,
-		updateGymWorkout,
-		deleteGymWorkout,
+		closeGymDraft,
+		discardGymDraft,
+		GymDraftFinishedError,
 		type GymWorkout,
 		type GymWorkoutSummary,
 	} from '#lib/core/data.ts';
@@ -21,7 +22,6 @@
 		draftRoutineId,
 		hasSessionDraft,
 		draftSteps,
-		stripSessionDraft,
 	} from '#lib/gym/gym_session_draft.ts';
 	import type { Exercise } from '#lib/types.ts';
 	import { formatDate } from '#lib/format/time.ts';
@@ -32,6 +32,7 @@
 	import GymEditor from '#lib/components/GymEditor.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 
@@ -121,9 +122,7 @@
 		if (!current || draftBusy) return;
 		draftBusy = true;
 		try {
-			await updateGymWorkout(current.draft.id, {
-				metadata: stripSessionDraft(current.draft.metadata),
-			});
+			await closeGymDraft(current.draft);
 			await load();
 		} catch (e) {
 			console.error('gym draft save-as-is failed', e);
@@ -131,6 +130,12 @@
 		} finally {
 			draftBusy = false;
 		}
+	}
+
+	function draftNotDiscarded(e: unknown): string {
+		if (!(e instanceof GymDraftFinishedError)) return t('gym.deleteFailed');
+		void load();
+		return t('gym.session.finishedElsewhere');
 	}
 
 	onMount(async () => {
@@ -189,8 +194,8 @@
 				<button
 					type="button"
 					class="btn btn-secondary"
-					onclick={saveDraftAsIs}
-					disabled={draftBusy}
+					onclick={handsFocus(saveDraftAsIs)}
+					aria-disabled={draftBusy}
 					data-testid="gym-draft-save-as-is"
 				>
 					{t('gym.draft.saveAsIs')}
@@ -275,7 +280,7 @@
 				<strong>{t('gym.loadError')}</strong>
 				{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 			</div>
-			<button class="btn btn-outline" onclick={load}>{t('gym.routine.retry')}</button>
+			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="gym-load-error"] button', '#main-content h1'])}>{t('gym.routine.retry')}</button>
 		</div>
 	{:else if workouts.length === 0}
 		<EmptyState
@@ -344,8 +349,8 @@
 		title={t('gym.session.discardTitle')}
 		message={t('gym.session.discardBody')}
 		confirmLabel={t('gym.session.discardConfirm')}
-		failed={t('gym.deleteFailed')}
-		remove={(choice) => deleteGymWorkout(draft.id, choice)}
+		failed={draftNotDiscarded}
+		remove={(choice) => discardGymDraft(draft.id, choice)}
 		ondeleted={load}
 		data-testid="gym-draft-discard-dialog"
 	/>

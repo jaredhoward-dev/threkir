@@ -3,6 +3,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { formatRelativeTime } from '#lib/format/time.ts';
 	import { currentLocale, m as t } from '#lib/i18n/store.svelte.ts';
+	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import {
@@ -55,6 +56,7 @@
 	let comments = $state<RunCommentWithAuthor[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let commentList = $state<HTMLElement>();
 	let kudosBusy = $state(false);
 	let draftBody = $state('');
 	let posting = $state(false);
@@ -75,9 +77,14 @@
 
 	let isOwn = $derived(auth.user?.id === runOwnerId);
 
-	async function load() {
-		loading = true;
-		loadError = null;
+	/// After a post, [keepUp]: the composer and whatever is above it, the
+	/// failure banner included, stay until the read answers. Hiding them took
+	/// away the button that focus is on or was handed to.
+	async function load(keepUp = false) {
+		if (!keepUp) {
+			loading ||= loadError !== null;
+			loadError = null;
+		}
 		try {
 			const [k, c] = await Promise.all([
 				fetchKudosForRunWithError(runId),
@@ -85,17 +92,23 @@
 			]);
 			const failure = k.error ?? c.error;
 			if (failure) {
-				loadError = errorCopy(failure, t, 'RunSocial: loadError');
+				showLoadError(failure);
 				return;
 			}
+			loadError = null;
 			kudos = k.kudos;
 			comments = c.comments;
 			await loadExtras(c.comments);
 		} catch (e) {
-			loadError = errorCopy(e, t, 'RunSocial: loadError');
+			showLoadError(e);
 		} finally {
 			loading = false;
 		}
+	}
+
+	function showLoadError(e: unknown) {
+		void handsFocusOnLeave([commentList], '[data-testid="run-social-error"] button');
+		loadError = errorCopy(e, t, 'RunSocial: loadError');
 	}
 
 	// Reactions, comment likes and mention links are an L4 layer over kudos and
@@ -114,7 +127,7 @@
 		mentionIds = ids;
 	}
 
-	onMount(load);
+	onMount(() => void load());
 
 	const REACTION_LABEL_KEYS: Record<ReactionKey, MessageKey> = {
 		fire: 'runSocial.reactionFire',
@@ -186,7 +199,7 @@
 		mentionCaret = caret;
 		// § 269's search: the opt-out, minor and block filters all apply, so the
 		// picker never offers someone People search would not.
-		const found = await searchPeople(`@${q.query}`, 8);
+		const found = await searchPeople(`@${q.query}`, 8).catch(() => []);
 		if (seq !== mentionSeq) return;
 		mentionPeople = found.filter((p) => p.handle);
 	}
@@ -208,7 +221,7 @@
 	}
 
 	async function toggleKudos() {
-		if (!auth.loggedIn || isOwn) return;
+		if (!auth.loggedIn || isOwn || kudosBusy) return;
 		kudosBusy = true;
 		try {
 			if (kudos.viewer_has_kudos) {
@@ -233,13 +246,13 @@
 
 	async function submitComment() {
 		const body = draftBody.trim();
-		if (!body || !auth.loggedIn) return;
+		if (!body || !auth.loggedIn || posting) return;
 		posting = true;
 		try {
 			await postRunComment({ run_id: runId, body });
 			draftBody = '';
 			closeMentions();
-			await load();
+			await load(true);
 		} catch (e) {
 			showToast(t('runSocial.commentPostFailed', { error: errorCopy(e, t, 'runSocial.commentPostFailed') }), 'error');
 		} finally {
@@ -249,14 +262,15 @@
 
 	async function submitReply(parentId: string) {
 		const body = replyBody.trim();
-		if (!body || !auth.loggedIn) return;
+		if (!body || !auth.loggedIn || posting) return;
 		posting = true;
 		try {
 			await postRunComment({ run_id: runId, body, parent_comment_id: parentId });
+			void handsFocusOnLeave([document.activeElement], `[data-reply="${parentId}"]`);
 			replyBody = '';
 			replyTo = null;
 			closeMentions();
-			await load();
+			await load(true);
 		} catch (e) {
 			showToast(t('runSocial.replyPostFailed', { error: errorCopy(e, t, 'runSocial.replyPostFailed') }), 'error');
 		} finally {
@@ -311,7 +325,8 @@
 		<button
 			class="kudos-btn"
 			class:given={kudos.viewer_has_kudos}
-			disabled={!auth.loggedIn || isOwn || kudosBusy}
+			disabled={!auth.loggedIn || isOwn}
+			aria-disabled={kudosBusy}
 			type="button"
 			onclick={toggleKudos}
 			title={!auth.loggedIn
@@ -328,7 +343,7 @@
 			<span class="kudos-count">{kudos.count}</span>
 			<span class="kudos-label">{t('runSocial.kudosLabel')}</span>
 		</button>
-		<span class="comment-count">
+		<span class="comment-count" data-testid="run-comment-count">
 			<span class="material-symbols">chat_bubble_outline</span>
 			{t('runSocial.commentCount', { n: comments.length })}
 		</span>
@@ -342,7 +357,8 @@
 				type="button"
 				data-reaction={r.key}
 				aria-pressed={r.viewerReacted}
-				disabled={!auth.loggedIn || isOwn || reactionBusy !== null}
+				disabled={!auth.loggedIn || isOwn}
+				aria-disabled={reactionBusy !== null}
 				aria-label={r.viewerReacted
 					? t('runSocial.removeReaction', { label: reactionLabel(r.key) })
 					: t('runSocial.reactWith', { label: reactionLabel(r.key) })}
@@ -361,16 +377,16 @@
 
 	{#if !loading}
 		{#if loadError !== null}
-			<div class="error-banner" role="alert">
+			<div class="error-banner" role="alert" data-testid="run-social-error">
 				<span class="material-symbols" aria-hidden="true">error</span>
 				<div>
 					<strong>{t('runs.loadFailed')}</strong>
 					{#if loadError}<span class="error-detail">{loadError}</span>{/if}
 				</div>
-				<button class="btn btn-outline btn-sm" onclick={load}>{t('runs.retry')}</button>
+				<button class="btn btn-outline btn-sm" onclick={handsFocus(() => load(), ['[data-testid="run-social-error"] button', '[data-testid="run-comment-count"]'])}>{t('runs.retry')}</button>
 			</div>
 		{:else}
-		<div class="comments">
+		<div class="comments" bind:this={commentList}>
 			{#each topLevel as comment (comment.id)}
 				<article class="comment">
 					<!-- Redundant image link for the same destination as the author-name
@@ -417,7 +433,7 @@
 						<p>{@render body(comment.body)}</p>
 						{@render likeButton(comment)}
 						{#if auth.loggedIn}
-							<button class="link-btn" type="button" onclick={() => (replyTo = replyTo === comment.id ? null : comment.id)}>
+							<button class="link-btn" type="button" data-reply={comment.id} onclick={() => (replyTo = replyTo === comment.id ? null : comment.id)}>
 								{t('runSocial.reply')}
 							</button>
 						{/if}
@@ -489,7 +505,7 @@
 									/>
 									{#if mentionField === 'reply'}{@render mentionList()}{/if}
 								</div>
-								<button class="btn btn-primary btn-sm" type="submit" disabled={!replyBody.trim() || posting}>
+								<button class="btn btn-primary btn-sm" type="submit" aria-disabled={!replyBody.trim() || posting}>
 									{posting ? t('runSocial.posting') : t('runSocial.reply')}
 								</button>
 							</form>
@@ -513,7 +529,7 @@
 					></textarea>
 					{#if mentionField === 'comment'}{@render mentionList()}{/if}
 				</div>
-				<button class="btn btn-primary" type="submit" disabled={!draftBody.trim() || posting}>
+				<button class="btn btn-primary" type="submit" aria-disabled={!draftBody.trim() || posting}>
 					{posting ? t('runSocial.posting') : t('runSocial.post')}
 				</button>
 			</form>
@@ -536,7 +552,8 @@
 		type="button"
 		data-testid="comment-like"
 		aria-pressed={like.viewer_liked}
-		disabled={!auth.loggedIn || own || likeBusy !== null}
+		disabled={!auth.loggedIn || own}
+		aria-disabled={likeBusy !== null}
 		aria-label={like.viewer_liked ? t('runSocial.unlikeComment') : t('runSocial.likeComment')}
 		title={own ? t('runSocial.cannotLikeOwnComment') : undefined}
 		onclick={() => toggleLike(c)}
@@ -599,12 +616,13 @@
 			background var(--transition-fast);
 	}
 
-	.kudos-btn:disabled {
+	.kudos-btn:disabled,
+	.kudos-btn[aria-disabled='true'] {
 		cursor: not-allowed;
 		opacity: 0.6;
 	}
 
-	.kudos-btn:not(:disabled):not(.given):hover {
+	.kudos-btn:not(:disabled):not([aria-disabled='true']):not(.given):hover {
 		border-color: var(--color-primary);
 		color: var(--color-primary);
 	}
@@ -662,7 +680,9 @@
 	}
 
 	.reaction-btn:disabled,
-	.like-btn:disabled {
+	.like-btn:disabled,
+	.reaction-btn[aria-disabled='true'],
+	.like-btn[aria-disabled='true'] {
 		cursor: not-allowed;
 		opacity: 0.6;
 	}

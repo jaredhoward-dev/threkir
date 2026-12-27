@@ -17,6 +17,7 @@ import {
 	connectedAppsSpec,
 	heldStravaActivitiesSpec,
 	isSafeStoragePath,
+	jobsSummarySpec,
 	orderForTable,
 	DIRECT_MESSAGES_RECEIVED_SELECT,
 	EVENT_ORDERS_AS_HOST_SELECT,
@@ -24,7 +25,6 @@ import {
 	PROFILE_SELECT,
 	shapeExportRoute,
 	stripProfileId,
-	summariseJobsByKind,
 } from './backup_spec.ts';
 
 const TEST_UID = '00000000-0000-0000-0000-000000000abc';
@@ -74,7 +74,8 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// both legs of organiser_dispute_actions. Direct-message reactions and
 	// photos (migrations 20271213121602 + 20271213121604) added
 	// direct_message_reactions + direct_message_images. Park course attempts
-	// (migration 20280106001446) added park_course_attempts. The saved place
+	// (migration 20280106001446) added park_course_attempts. Add to board
+	// (migration 20280627120000) added park_course_claims. The saved place
 	// (migration 20280202100000) added user_saved_places. Group runs posted
 	// without a club (issue #1623) added events_authored. The connector's
 	// tool-call record (migration 20280222100000) added mcp_tool_calls. Plan
@@ -86,7 +87,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// Recently deleted (migration 20280422110000) added deleted_items.
 	// Changes connected apps asked for (migration 20280430100000) added change_requests.
 	// Water from connected apps (migration 20280502100000) added water_app_additions.
-	assertEquals(specs.length, 101, `expected 101 specs, got ${specs.length}`);
+	assertEquals(specs.length, 102, `expected 102 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -293,6 +294,7 @@ Deno.test('achievements / challenges / recaps exported owner-scoped (GDPR Art 20
 		'public_recaps.json',
 		'global_segment_efforts.json',
 		'park_course_attempts.json',
+		'park_course_claims.json',
 	]) {
 		const spec = specs.find((s) => s.entry === entry);
 		assertExists(spec);
@@ -627,6 +629,8 @@ Deno.test('integrations spec includes disconnect timestamps (GDPR Art 15)', () =
 	assertExists(integ);
 	assertEquals(integ.select.includes('disconnected_at'), true);
 	assertEquals(integ.select.includes('disconnected_reason'), true);
+	assertEquals(integ.select.includes('revoke_unconfirmed_at'), true);
+	assertEquals(integ.select.includes('end_dismissed_for'), true);
 });
 
 Deno.test('integrations spec no longer reads the retired UltraSignup name columns', () => {
@@ -706,40 +710,6 @@ Deno.test('filter values are URL-encoded (raw filter is interpolated into the RE
 	const sent = specs.find((s) => s.entry === 'direct_messages_sent.json');
 	assertExists(sent);
 	assertEquals(sent.filter, 'sender_id=eq.a%20b%26c%23d');
-});
-
-Deno.test('summariseJobsByKind aggregates raw rows', () => {
-	const rows = [
-		{ kind: 'map_match' },
-		{ kind: 'map_match' },
-		{ kind: 'token_refresh' },
-		{ kind: 'map_match' },
-		{ kind: 'strava_event' },
-		{ kind: 'token_refresh' },
-	];
-	const summary = summariseJobsByKind(rows);
-	const sorted = [...summary].sort((a, b) => a.kind.localeCompare(b.kind));
-	assertEquals(sorted, [
-		{ kind: 'map_match', count: 3 },
-		{ kind: 'strava_event', count: 1 },
-		{ kind: 'token_refresh', count: 2 },
-	]);
-});
-
-Deno.test('summariseJobsByKind empty input → empty output', () => {
-	assertEquals(summariseJobsByKind([]), []);
-});
-
-Deno.test('summariseJobsByKind never leaks raw payload', () => {
-	// Defence-in-depth: the audit prefers the count-by-kind shape
-	// over the raw payload (which would leak internal retry state).
-	// The summary's only keys are `kind` + `count`.
-	const summary = summariseJobsByKind([
-		{ kind: 'map_match' },
-	]);
-	for (const row of summary) {
-		assertEquals(Object.keys(row).sort(), ['count', 'kind']);
-	}
 });
 
 Deno.test('PROFILE_SELECT carries the subscription columns and matches the Go projection', () => {
@@ -915,6 +885,7 @@ Deno.test('every spec is read under a total order so offset paging cannot skip a
 	assertEquals(orderForTable('run_reactions'), 'user_id,run_id,reaction');
 	assertEquals(orderForTable('run_comment_likes'), 'user_id,comment_id');
 	assertEquals(orderForTable('run_gear'), 'run_id,gear_id');
+	assertEquals(orderForTable('park_course_claims'), 'run_id,park_course_id');
 	assertEquals(orderForTable('personal_records'), 'user_id,distance');
 	assertEquals(orderForTable('event_attendees'), 'event_id,user_id,instance_start');
 	assertEquals(orderForTable('food_log'), 'id');
@@ -1220,5 +1191,16 @@ Deno.test('the apps the subject connected are read through the service-only RPC 
 	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
 	assertEquals(spec.order, 'id');
 	// Not a table: the table-spec list must not carry it twice.
+	assertEquals(buildBackupSpecs(TEST_UID).some((s) => s.entry === spec.entry), false);
+});
+
+Deno.test('the jobs summary is counted by the service-only RPC (decisions § 3423)', () => {
+	const spec = jobsSummarySpec(TEST_UID);
+	// The same function and entry the Go worker reads (supabase.go,
+	// jobsSummaryRPC / jobsSummaryEntry).
+	assertEquals(spec.table, 'rpc/export_job_counts');
+	assertEquals(spec.entry, 'jobs_summary.json');
+	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
+	assertEquals(spec.order, 'kind');
 	assertEquals(buildBackupSpecs(TEST_UID).some((s) => s.entry === spec.entry), false);
 });

@@ -3,6 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 
 import 'health_consent_gate.dart';
+import 'imported_run_id.dart';
 import 'local_run_store.dart';
 
 /// Whether [drainImportQueue] got to the end of the queue. Runs it could not
@@ -11,6 +12,34 @@ enum ImportDrain { finished, stopped }
 
 /// Runs read, sent and released at a time. Eight tracks upload at once.
 const int _batchRuns = 16;
+
+/// Give [store]'s unsent imports the signed-in account's own ids, before any
+/// goes up (`LocalRunStore.adoptImports`).
+///
+/// One an older build saved under the id every account shares may have gone up
+/// already, so it is first looked for on the account. When the account cannot
+/// be read it keeps that id for now: the push that follows is refused if
+/// another account has it, and the next cycle asks again (decisions § 3398).
+Future<void> takeUpImports(ApiClient api, LocalRunStore store) async {
+  final user = api.userId;
+  if (user == null) return;
+  final free = await _notOnAccount(api, user, store.sharedImportIds(user));
+  if (api.userId != user) return;
+  await store.adoptImports(user, notOnAccount: free);
+}
+
+Future<Set<String>> _notOnAccount(
+    ApiClient api, String user, Set<String> ids) async {
+  if (ids.isEmpty) return ids;
+  try {
+    // A coach can read an athlete's row, which is not this account's.
+    final owners = await api.fetchRunOwners(ids);
+    return {for (final id in ids) if (owners[id] != user) id};
+  } catch (e) {
+    debugPrint('imports not looked for on the account: $e');
+    return const {};
+  }
+}
 
 final Map<LocalRunStore, Future<ImportDrain>> _draining = {};
 
@@ -21,20 +50,26 @@ final Map<LocalRunStore, Future<ImportDrain>> _draining = {};
 /// resumed import's are the same one. Each run is added, never written over:
 /// see `ApiClient.saveImportedRuns`. A lost connection ends the drain and
 /// keeps the rest (decisions § 3019).
+///
+/// [takeUp] gives runs under a shared id the account's own first. The
+/// background task leaves that to the app, whose store may be asleep with the
+/// same runs in its list and would show both.
 Future<ImportDrain> drainImportQueue(
   ApiClient api,
   LocalRunStore store, {
   bool Function()? stop,
+  bool takeUp = true,
 }) =>
-    _draining[store] ??= _drain(api, store, stop).whenComplete(() {
+    _draining[store] ??= _drain(api, store, stop, takeUp).whenComplete(() {
       // A block, not an arrow: `remove` returns this very future, and
       // `whenComplete` would wait for it.
       _draining.remove(store);
     });
 
-Future<ImportDrain> _drain(
-    ApiClient api, LocalRunStore store, bool Function()? stop) async {
+Future<ImportDrain> _drain(ApiClient api, LocalRunStore store,
+    bool Function()? stop, bool takeUp) async {
   final held = <String>{};
+  final looked = <String>{};
   final seriesTried = <String>{};
   while (true) {
     final user = api.userId;
@@ -51,6 +86,22 @@ Future<ImportDrain> _drain(
       return held.isEmpty ? ImportDrain.finished : ImportDrain.stopped;
     }
     if (api.userId != user) return ImportDrain.stopped;
+    if (takeUp) {
+      final shared = [
+        for (final r in batch)
+          if (hasSharedImportId(r) && looked.add(r.id)) r,
+      ];
+      final older = {
+        for (final r in shared)
+          if (r.metadata?[MetadataKeys.exportedRunId] == null) r.id,
+      };
+      final free = await _notOnAccount(api, user, older);
+      if (free.isNotEmpty || older.length < shared.length) {
+        if (api.userId != user) return ImportDrain.stopped;
+        await store.adoptQueuedImports(user, batch, notOnAccount: free);
+        continue;
+      }
+    }
     final RunPushOutcome outcome;
     try {
       outcome = await api.saveImportedRuns(batch);
@@ -71,7 +122,18 @@ Future<ImportDrain> _drain(
     if (outcome.alreadyStored.isNotEmpty) {
       held.addAll(
           await store.yieldToStored(outcome.alreadyStored,
-              owner: user, holdsMore: outcome.holdsMore));
+              owner: user,
+              holdsMore: outcome.holdsMore,
+              inTrash: outcome.inTrash,
+              readStored: api.getRunsByIds));
+      store.noteLeftOut(batch, outcome.inTrash,
+          owner: user, fromImportQueue: true);
+    }
+    // No map in the batch went up, so the next batch's would not either.
+    if (outcome.interruptedBy != null ||
+        batch.every((r) => outcome.trackFailed.contains(r.id))) {
+      debugPrint('import queue: maps not sent, ${store.queuedImportCount} left');
+      return ImportDrain.stopped;
     }
   }
 }

@@ -1696,7 +1696,9 @@ class _ProfileScreenState extends State<ProfileScreen>
       // dependencies), so the request is parked for the shell to drain —
       // decisions § 710, § 3083.
       openSettings(SettingsDestination.downloadMyData);
-    } else if (kind == 'refund_failed' &&
+    } else if (kind == 'strava_run_removed') {
+      openSettings(SettingsDestination.recentlyDeleted);
+    } else if ((kind == 'refund_failed' || kind == 'payment_returned') &&
         item.row.eventId != null &&
         item.eventClubSlug != null) {
       // Only the event-order half has somewhere to go. A donation refund
@@ -1924,10 +1926,14 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifDataExportFailed;
       case 'data_export_expired':
         return l10n.profileNotifDataExportExpired;
+      case 'strava_run_removed':
+        return l10n.profileNotifStravaRunRemoved;
       case 'policy_notice':
         return l10n.profileNotifPolicyNotice;
       case 'refund_failed':
         return l10n.profileNotifRefundFailed;
+      case 'payment_returned':
+        return l10n.profileNotifPaymentReturned;
       case 'message':
         return item.row.conversationId != null
             ? l10n.profileNotifGroupMessage(name)

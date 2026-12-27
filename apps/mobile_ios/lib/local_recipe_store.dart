@@ -40,6 +40,17 @@ class StoredRecipeIngredient {
         'external_id': externalId,
       };
 
+  factory StoredRecipeIngredient.fromRow(RecipeIngredientRow row) =>
+      StoredRecipeIngredient(
+        itemName: row.itemName,
+        quantity: row.quantity,
+        calories: row.calories,
+        proteinG: row.proteinG,
+        carbsG: row.carbsG,
+        fatG: row.fatG,
+        externalId: row.externalId,
+      );
+
   factory StoredRecipeIngredient.fromJson(Map<String, dynamic> json) =>
       StoredRecipeIngredient(
         itemName: json['item_name'] as String? ?? '',
@@ -261,8 +272,44 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
     notifyListeners();
   }
 
+  /// A create sent before may have landed with its answer lost. The recipe is
+  /// then left as the account has it, and this copy takes that version
+  /// (decisions § 3391).
   @override
-  Future<void> pushCreate(ApiClient api, StoredRecipe stored) =>
+  Future<void> pushCreate(ApiClient api, StoredRecipe stored) async {
+    final landed = await _send(api, stored);
+    if (landed.lastModifiedAt.isAtSameMomentAs(stored.lastModifiedAt)) return;
+    final latest = await api.fetchRecipeDetail(stored.id);
+    if (latest == null) return;
+    await changeRow(
+      stored.id,
+      (existing) => identical(existing, stored)
+          ? StoredRecipe(
+              row: latest.recipe.toJson(),
+              ingredients: [
+                for (final it in latest.ingredients)
+                  StoredRecipeIngredient.fromRow(it),
+              ],
+              syncState: SyncState.synced,
+              lastModifiedAt: latest.recipe.lastModifiedAt.toUtc(),
+            )
+          : null,
+    );
+  }
+
+  /// Nothing edits a saved recipe on the phone, so only an entry left on disk
+  /// gets here. It is written over the row it names, never deleted first: a
+  /// create that then failed would leave the account without the recipe
+  /// (decisions § 3377).
+  @override
+  Future<void> pushUpdate(ApiClient api, StoredRecipe stored) =>
+      _send(api, stored, replace: true);
+
+  Future<RecipeRow> _send(
+    ApiClient api,
+    StoredRecipe stored, {
+    bool replace = false,
+  }) =>
       api.createRecipe(
         id: stored.id,
         name: stored.name,
@@ -270,22 +317,15 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
         mealSlot: stored.mealSlot,
         lastModifiedAt: stored.lastModifiedAt,
         ingredients: _ingredientsToInput(stored.ingredients),
+        replace: replace,
       );
 
-  // There is no edit path (build / save / delete only), so a recipe never
-  // reaches pendingUpdate — but the base class requires the hook. Recreate to
-  // stay correct if a future edit path ever flips the state.
+  /// [pushCreate] has already stored the account's version of one that landed
+  /// before.
   @override
-  Future<void> pushUpdate(ApiClient api, StoredRecipe stored) async {
-    await api.deleteRecipe(stored.id);
-    await api.createRecipe(
-      id: stored.id,
-      name: stored.name,
-      servings: stored.servings,
-      mealSlot: stored.mealSlot,
-      lastModifiedAt: stored.lastModifiedAt,
-      ingredients: _ingredientsToInput(stored.ingredients),
-    );
+  Future<void> markSynced(StoredRecipe pushed) async {
+    if (rowsById[pushed.id]?.syncState == SyncState.synced) return;
+    await super.markSynced(pushed);
   }
 
   @override

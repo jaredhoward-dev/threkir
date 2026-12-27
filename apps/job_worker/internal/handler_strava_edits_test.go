@@ -1,0 +1,348 @@
+package internal
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+var followedKey = importedKey{"user-A", 100}
+
+func stravaDeleteJob(t *testing.T, at time.Time) *Job {
+	return &Job{ID: 1, Kind: "strava_event", Attempts: 1, Payload: stravaEventPayload(t, StravaEventPayload{
+		ObjectType: "activity", AspectType: "delete", ObjectID: 100, OwnerID: 200, EventTime: at.Unix(),
+	})}
+}
+
+func goneActivity(st *fakeStrava, gone bool) {
+	st.byActivity[100] = StravaActivityResult{Status: StravaFetchNotFound, Gone: gone}
+}
+
+func TestStravaDelete_ARunIsRemovedOnlyOnceStravaSaysTheActivityIsGone(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		setup func(be *fakeBackend, st *fakeStrava)
+		asked []bool
+	}{
+		{"gone", func(_ *fakeBackend, st *fakeStrava) { goneActivity(st, true) }, []bool{false, true}},
+		{"refused token", func(_ *fakeBackend, st *fakeStrava) { goneActivity(st, false) }, []bool{false}},
+		{"still there: hidden from us, or a forged event", func(*fakeBackend, *fakeStrava) {}, []bool{false}},
+		{"no token", func(be *fakeBackend, _ *fakeStrava) { delete(be.tokensByUser, "user-A") }, []bool{false}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 6000, SportType: "Run", Visibility: "everyone"})
+			be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100", IsPublic: true}
+			held := &followedActivity{removal: "removed"}
+			be.stravaFollowed[followedKey] = held
+			c.setup(be, st)
+			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(held.asked, c.asked) {
+				t.Errorf("deletion calls = %v, want %v", held.asked, c.asked)
+			}
+		})
+	}
+}
+
+func TestStravaDelete_AnActivityHiddenThereIsHiddenHere(t *testing.T) {
+	yes := true
+	be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 6000, SportType: "Run", Private: &yes, Visibility: "only_me"})
+	be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100", IsPublic: true}
+	be.stravaFollowed[followedKey] = &followedActivity{}
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"run-100:false:false"}; !reflect.DeepEqual(be.audiences, want) {
+		t.Errorf("audiences = %v, want %v", be.audiences, want)
+	}
+}
+
+func TestStravaDelete_AnOutageIsRetried(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100})
+	held := &followedActivity{removal: "removed"}
+	be.stravaFollowed[followedKey] = held
+	w := newStravaWorker(be, st)
+	var later *RetryAfterError
+
+	st.byActivity[100] = StravaActivityResult{Status: StravaFetchTransient}
+	if err := w.handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); !errors.As(err, &later) {
+		t.Errorf("Strava down: err = %v, want a retry", err)
+	}
+	held.err = &HTTPError{StatusCode: 503}
+	if err := w.handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); !errors.As(err, &later) {
+		t.Errorf("database down: err = %v, want a retry", err)
+	}
+}
+
+// A run whose fundraiser took money, one waiting for the switch, and one
+// already gone are all answers: the job ends.
+func TestStravaDelete_EveryAnswerEndsTheJob(t *testing.T) {
+	for _, outcome := range []string{"removed", "kept", "waiting", "already_deleted", "not_here", "already_known"} {
+		be, st := connectedStrava(&StravaActivity{ID: 100})
+		goneActivity(st, true)
+		be.stravaFollowed[followedKey] = &followedActivity{removal: outcome}
+		if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); err != nil {
+			t.Errorf("%s: %v", outcome, err)
+		}
+	}
+}
+
+func TestStravaDelete_ARunNotHereYetIsLookedForAgainThenDropped(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100})
+	w := newStravaWorker(be, st)
+	var later *RetryAfterError
+	if err := w.handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); !errors.As(err, &later) {
+		t.Errorf("fresh event: err = %v, want a retry, since the import may still be saving", err)
+	}
+	if err := w.handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now().Add(-stravaImportSettles-time.Second))); err != nil {
+		t.Errorf("older event: %v", err)
+	}
+	if len(st.activityCalls) != 0 {
+		t.Errorf("a deletion of something not here cost %d Strava requests", len(st.activityCalls))
+	}
+}
+
+// Decisions § 3425: the runs outlive the link they came over.
+func TestStravaDelete_ReachesARunWhoseLinkHasEnded(t *testing.T) {
+	ended := StravaLink{UserID: "user-B", ReadAll: true}
+	for _, c := range []struct {
+		name  string
+		setup func(be *fakeBackend, st *fakeStrava)
+		want  []bool
+		reads int
+	}{
+		{"nobody to ask", func(be *fakeBackend, _ *fakeStrava) {
+			delete(be.integrationByAthlete, 200)
+		}, []bool{false, true}, 0},
+		{"nobody to ask, and a delete may mean hidden", func(be *fakeBackend, _ *fakeStrava) {
+			delete(be.integrationByAthlete, 200)
+			be.endedStravaLinks[0].ReadAll = false
+		}, []bool{false}, 0},
+		{"another account holds the athlete now: gone", func(_ *fakeBackend, st *fakeStrava) {
+			goneActivity(st, true)
+		}, []bool{false, true}, 1},
+		{"another account holds the athlete now: still there", func(*fakeBackend, *fakeStrava) {}, []bool{false}, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 6000, SportType: "Run", Visibility: "everyone"})
+			held := &followedActivity{removal: "removed"}
+			be.stravaFollowed[importedKey{"user-B", 100}] = held
+			be.endedStravaLinks = []StravaLink{ended}
+			c.setup(be, st)
+			old := time.Now().Add(-stravaImportSettles - time.Second)
+			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, old)); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(held.asked, c.want) {
+				t.Errorf("deletion calls = %v, want %v", held.asked, c.want)
+			}
+			if len(st.activityCalls) != c.reads {
+				t.Errorf("Strava was asked %d times, want %d", len(st.activityCalls), c.reads)
+			}
+		})
+	}
+}
+
+func TestStravaDelete_AnEndedLinkIsServedWhileTheLiveOnesImportMayStillBeSaving(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100})
+	goneActivity(st, true)
+	held := &followedActivity{removal: "removed"}
+	be.stravaFollowed[importedKey{"user-B", 100}] = held
+	be.endedStravaLinks = []StravaLink{{UserID: "user-B", ReadAll: true}}
+	var later *RetryAfterError
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); !errors.As(err, &later) {
+		t.Errorf("err = %v, want a retry for the live link", err)
+	}
+	if want := []bool{false, true}; !reflect.DeepEqual(held.asked, want) {
+		t.Errorf("deletion calls = %v, want %v", held.asked, want)
+	}
+}
+
+func TestStravaDelete_ALinkWhoseGrantIsGoneIsTreatedAsEnded(t *testing.T) {
+	for _, dead := range []bool{true, false} {
+		refusal := error(&HTTPError{StatusCode: 503})
+		if dead {
+			refusal = &HTTPError{StatusCode: 400, Body: `{"errors":[{"resource":"RefreshToken","field":"refresh_token","code":"invalid"}]}`}
+		}
+		be, st := connectedStravaExpired(refusal, StravaActivityResult{Status: StravaFetchNotFound})
+		be.liveReadAll = true
+		held := &followedActivity{removal: "removed"}
+		be.stravaFollowed[followedKey] = held
+		job := stravaDeleteJob(t, time.Now())
+		job.Attempts = 2
+		err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job)
+		want := []bool{false}
+		if dead {
+			want = []bool{false, true}
+		}
+		if (err == nil) != dead || !reflect.DeepEqual(held.asked, want) {
+			t.Errorf("dead = %v: err = %v, calls = %v, want %v", dead, err, held.asked, want)
+		}
+	}
+}
+
+func TestStravaDelete_LinksThatCannotBeReadAreRetried(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100})
+	be.stravaLinksErr = &HTTPError{StatusCode: 503}
+	var later *RetryAfterError
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now())); !errors.As(err, &later) {
+		t.Errorf("err = %v, want a retry", err)
+	}
+}
+
+func TestStravaLinksOfAthlete_KeepsEndedLinksAndReadsTheirScope(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if q := r.URL.Query(); q.Get("provider") != "eq.strava" || q.Get("external_id") != "eq.42" || q.Has("disconnected_at") {
+			t.Errorf("query = %v", q)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[{"user_id":"a","disconnected_at":null,"scope":"read,activity:read_all"},` +
+			`{"user_id":"b","disconnected_at":"2026-05-10T12:00:00Z","scope":"read,activity:read"},` +
+			`{"user_id":"c","disconnected_at":"2026-05-10T12:00:00Z","scope":null}]`))
+	}))
+	defer srv.Close()
+	got, err := NewSupabaseClient(srv.URL, "service-key").StravaLinksOfAthlete(context.Background(), 42)
+	want := []StravaLink{{UserID: "a", Live: true, ReadAll: true}, {UserID: "b"}, {UserID: "c"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("links = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+func TestStravaEdit_ARunReadFromTheArchiveIsNeverOffered(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100, Name: "Renamed", Distance: 6000, SportType: "Run", Visibility: "everyone"})
+	be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100", IsPublic: true}
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.streamsCalls) != 0 || len(be.uploaded) != 0 {
+		t.Error("a run that is not followed was changed")
+	}
+}
+
+func TestStravaEdit_ANewNameCostsNoTrack(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100, Name: "Tempo", Distance: 6000.4, ElapsedTime: 1500, Type: "Run", SportType: "TrailRun"})
+	held := &followedActivity{}
+	be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100"}
+	be.stravaFollowed[followedKey] = held
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if len(held.edits) != 1 || held.edits[0].Name != "Tempo" || held.edits[0].ActivityType != "run" || held.edits[0].DistanceM != 6000 || held.edits[0].DurationS != 1500 {
+		t.Errorf("edits = %+v", held.edits)
+	}
+	if len(st.streamsCalls) != 0 {
+		t.Error("the track was asked for though no figure moved")
+	}
+}
+
+func TestStravaEdit_ACropStoresTheTrackThenTakesTheFiguresOnce(t *testing.T) {
+	path := "user-A/run-100.json.gz"
+	line := map[string]StravaStream{
+		"latlng": {Data: []json.RawMessage{json.RawMessage(`[51.5,-0.1]`), json.RawMessage(`[51.51,-0.1]`)}},
+		"time":   {Data: []json.RawMessage{json.RawMessage(`0`), json.RawMessage(`400`)}},
+	}
+	setup := func() (*fakeBackend, *fakeStrava, *followedActivity) {
+		be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 4000, MovingTime: 1000, StartDate: "2026-05-11T10:05:00Z", SportType: "Run"})
+		st.streamsByActivity = map[int64]map[string]StravaStream{100: line}
+		be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100", TrackURL: &path}
+		held := &followedActivity{takes: []string{"track_changed"}}
+		be.stravaFollowed[followedKey] = held
+		return be, st, held
+	}
+
+	be, st, held := setup()
+	w := newStravaWorker(be, st)
+	for range 2 {
+		if err := w.handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(be.uploaded[path]) != 2 || len(st.streamsCalls) != 1 {
+		t.Errorf("points stored = %d, track reads = %d, want 2 and 1 over two events", len(be.uploaded[path]), len(st.streamsCalls))
+	}
+	if len(held.edits) != 3 || held.edits[0].TrackStored || !held.edits[1].TrackStored || held.edits[1].TrackURL != path || held.edits[2].TrackStored {
+		t.Errorf("edits = %+v", held.edits)
+	}
+
+	be, st, held = setup()
+	be.uploadErr = &HTTPError{StatusCode: 503}
+	var later *RetryAfterError
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); !errors.As(err, &later) {
+		t.Errorf("err = %v, want a retry", err)
+	}
+	if len(held.edits) != 1 {
+		t.Error("the figures were taken though the track was not stored")
+	}
+
+	be, st, held = setup()
+	st.streamsByActivity = nil
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if len(held.edits) != 1 || len(be.uploaded) != 0 {
+		t.Error("new figures were put over the old track")
+	}
+}
+
+func TestStravaEdit_FiguresRefusedAfterTheTrackAreRetried(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 4000, MovingTime: 1000, StartDate: "2026-05-11T10:05:00Z", SportType: "Run"})
+	st.streamsByActivity = map[int64]map[string]StravaStream{100: {
+		"latlng": {Data: []json.RawMessage{json.RawMessage(`[51.5,-0.1]`), json.RawMessage(`[51.51,-0.1]`)}},
+		"time":   {Data: []json.RawMessage{json.RawMessage(`0`), json.RawMessage(`400`)}},
+	}}
+	be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100"}
+	held := &followedActivity{takes: []string{"track_changed", "track_changed"}, takeErrs: []error{nil, &HTTPError{StatusCode: 400, Body: "refused"}}}
+	be.stravaFollowed[followedKey] = held
+	w := newStravaWorker(be, st)
+	var later *RetryAfterError
+	err := w.handleStravaEvent(context.Background(), stravaUpdateJob(t, nil))
+	if !errors.As(err, &later) || !strings.Contains(err.Error(), "run-100") {
+		t.Fatalf("err = %v, want a retry that names the run", err)
+	}
+	if err := w.handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if len(held.edits) != 4 || !held.edits[3].TrackStored {
+		t.Errorf("edits = %+v, want the figures taken on the next attempt", held.edits)
+	}
+}
+
+// A worker released before its migration gets a 404 from the lookup.
+func TestStravaEdit_AFailedLookupStillNarrowsTheRun(t *testing.T) {
+	yes := true
+	for _, status := range []int{404, 503} {
+		be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 6000, SportType: "Run", Private: &yes, Visibility: "only_me"})
+		be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100", IsPublic: true}
+		held := &followedActivity{followErr: &HTTPError{StatusCode: status}}
+		be.stravaFollowed[followedKey] = held
+		err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil))
+		if want := []string{"run-100:false:false"}; !reflect.DeepEqual(be.audiences, want) {
+			t.Errorf("%d: audiences = %v, want %v", status, be.audiences, want)
+		}
+		var later *RetryAfterError
+		if err == nil || errors.As(err, &later) != (status == 503) {
+			t.Errorf("%d: err = %v", status, err)
+		}
+		if len(held.edits) != 0 {
+			t.Errorf("%d: an edit was taken for a run not known to be followed", status)
+		}
+	}
+}
+
+func TestFetchActivity_OnlyA404SaysTheActivityIsGone(t *testing.T) {
+	for status, gone := range map[int]bool{401: false, 403: false, 404: true} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+		got, err := (&StravaClient{BaseURL: srv.URL}).FetchActivity(context.Background(), "at", 100)
+		srv.Close()
+		if err != nil || got.Status != StravaFetchNotFound || got.Gone != gone {
+			t.Errorf("%d: %+v, %v", status, got, err)
+		}
+	}
+}

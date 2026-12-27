@@ -519,7 +519,10 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   is nothing to recompute. The owner reads it through
   `run_park_courses_scored`: true when `courses_scored_at >= scored_at`, or
   when `scored_at` is over five minutes old; a rewritten track reads false
-  until its own pass (decisions § 2927). Both run details read it, the phone
+  until its own pass (decisions § 2927), and so does a run whose activity
+  type is no longer the one the pass scored under
+  (`run_track_extents.scored_activity_type`, decisions § 3381). Both run
+  details read it, the phone
   and the web (decisions § 2933).
 - **Authoritative recompute:** the owner's stored track (plus the smoothed
   sidecar the run's metadata names for those bytes), scored against
@@ -529,11 +532,13 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   times the run, with that time and start. Its `state` is not part of the
   recompute: a new row is `ok` when the run chose the course and `unclaimed`
   when it did not (`private.run_chose_global_segment`, `20280225100000`,
-  decisions § 3095), and from then on only a decision, the owner's
-  `claim_park_course_effort` or a re-score of a run that has since chosen the
-  course moves it. A claim fires the triggers a new `ok` row fires (badges
+  decisions § 3095), unless its runner added the course to the board before
+  (`park_course_claims`, `20280627120000`, decisions § 3404), and from then on only a decision, the owner's
+  `claim_park_course_effort`, or the run choosing the course since (at once when
+  its runner links the route or event, `runs_choice_adds_course_times`,
+  `20280629100001`, decisions § 3419; else at the next re-score) moves it. A claim fires the triggers a new `ok` row fires (badges
   through `global_segment_efforts_award_restored`, the hold, the outlier
-  check, a decision tombstone) and refreshes the month notices; the boards
+  check, a decision tombstone, the signal-quality review while its gate is on) and refreshes the month notices; the boards
   are computed on read. A park course that is `closed` is
   no candidate and its rows are frozen as they were when it closed: no writer
   inserts, corrects or deletes one (`private.global_segment_course_closed`,
@@ -545,7 +550,8 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   `runs_track_object_enqueue_segment_match` (the bytes uploaded or rewritten)
   or `runs_activity_type_enqueue_segment_match` (the owner changed the run's
   `activity_type`, which the physics check reads, `20280108081455`).
-  A result for bytes that are no longer stored is refused and the job retried.
+  A result for bytes that are no longer stored, or timed under an activity
+  type the run no longer has, is refused and the job retried.
   It is the only writer: no client role may insert, update or delete an
   effort (`20280214120000`, decisions § 2987). Until then the web run-detail
   fallback reconciled the owner's run itself, held to a client-bounds trigger
@@ -578,7 +584,8 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   `segment_match_activity_type_rematch_test.sql`, the bulk re-score in
   `catalogue_effort_rescore_test.sql`; the closed-course rule in
   `park_course_boards_test.sql`; the `unclaimed` state and the claim in
-  `park_course_unclaimed_effort_test.sql`.
+  `park_course_unclaimed_effort_test.sql`; a choice made after scoring in
+  `park_course_time_later_choice_test.sql`.
 
 ## `run_route_coverage` and `segment_efforts` (a run's linked route)
 
@@ -686,7 +693,7 @@ TS route coverage measure over a stored track (issue #1636,
 
 ## `run_deletions`
 
-Not a cache of another table: the runs it names are gone, so nothing can rebuild it. The contract is with `runs`: a runner's id is in `run_deletions` or in `runs`, never both. `runs_record_deletions` (AFTER DELETE) and `runs_clear_deletions` (AFTER INSERT), both statement triggers in the deleting or inserting transaction, keep it. A phone deletes its copies on it, so a row left behind for a live run would matter; the phone therefore checks `runs` too. Kept 365 days. Migration `20280329100000`, [decisions § 3160](../architecture/decisions.md); pgtap `run_deletions_test.sql`.
+Not a cache of another table: the runs it names are gone, so nothing can rebuild it. The contract is with `runs`: a runner's id is in `run_deletions` or in `runs`, never both. `runs_record_deletions` (AFTER DELETE) and `runs_clear_deletions` (AFTER INSERT), both statement triggers in the deleting or inserting transaction, keep it. A phone deletes its copies on it, so a row left behind for a live run would matter; the phone therefore checks `runs` too. Kept 365 days. A row with `gone_on_strava` also keeps the run out: a client's insert under that id is skipped (`20280629140100`, [decisions § 3425](../architecture/decisions.md)). It is written while the run is in Recently deleted, and a restore clears it with the row. Migration `20280329100000`, [decisions § 3160](../architecture/decisions.md); pgtap `run_deletions_test.sql`, `strava_deletes_and_edits_test.sql`.
 
 ## `deleted_items`
 
