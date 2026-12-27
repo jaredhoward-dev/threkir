@@ -906,7 +906,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         );
       }
     }
-    installAnswer(next, preserved);
+    installAnswer(next, preserved, whole: everything);
     _dropDepartedOlder();
     // A full page: there may be more behind it. This page's bound, not the
     // first one seen: workouts added elsewhere since can lie between the two
