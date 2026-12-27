@@ -1603,7 +1603,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       // store hydrates the user's routines (including the new one) so the
       // detail screen renders it offline-first, mirroring how the gym
       // screen owns its own LocalRoutineStore.
-      final routines = store = LocalRoutineStore();
+      final routines = LocalRoutineStore();
+      store = routines;
       await routines.init();
       await routines.syncWithServer(api);
       await routines.refreshWith(
@@ -1617,7 +1618,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         },
       );
       if (!mounted) return;
-      final workouts = gymStore = LocalGymStore();
+      final workouts = LocalGymStore();
+      gymStore = workouts;
       await workouts.init();
       if (!mounted) return;
       final route = opened = MaterialPageRoute<void>(
