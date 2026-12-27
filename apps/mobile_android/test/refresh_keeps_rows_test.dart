@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,6 +49,23 @@ Map<String, dynamic> _row(String id, {DateTime? at, DateTime? changedAt}) => {
       'started_at': (at ?? _june).toIso8601String(),
       'last_modified_at': (changedAt ?? _june).toIso8601String(),
     };
+
+class _Refusing extends ApiClient {
+  @override
+  Future<GymWorkoutRow> createGymWorkout({
+    String? id,
+    String? title,
+    required DateTime startedAt,
+    int? durationS,
+    String? notes,
+    bool isPublic = false,
+    String? externalId,
+    DateTime? lastModifiedAt,
+    Map<String, dynamic>? metadata,
+    List<GymSetInput> sets = const [],
+  }) async =>
+      throw StateError('offline');
+}
 
 void main() {
   late Directory dir;
@@ -118,6 +136,26 @@ void main() {
       final relaunched = await open();
       expect(relaunched.byId('w1'), isNull);
       expect(relaunched.rowsById['w1']!.syncState, SyncState.pendingDelete);
+    });
+
+    test('keeps a later edit another open store holds, over an older unsent '
+        'copy of the same workout', () async {
+      final second = await open();
+      final made = await second.createLocal(title: 'Mine', startedAt: _june);
+      final first = await open();
+      // Marks the create as sent in both stores, so the first one's record is
+      // no longer what it last wrote.
+      await second.syncWithServer(_Refusing());
+      await second.persist(StoredGymWorkout(
+        row: {...made.row, 'title': 'Edited'},
+        sets: const [],
+        syncState: SyncState.pendingCreate,
+        lastModifiedAt: made.lastModifiedAt.add(const Duration(minutes: 1)),
+      ));
+
+      await first.replaceFromServer([_workout('w1')]);
+
+      expect((await open()).byId(made.id)!.row['title'], 'Edited');
     });
 
     test('still drops a workout sent by another store and gone from the '
