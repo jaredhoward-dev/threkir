@@ -204,6 +204,21 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// [_activeInstance] runs ahead of it while a picked date is being read.
   DateTime? _shownInstance;
 
+  /// Until the picked date is read, the people, results and race on the page
+  /// are another date's, so nothing is written about them.
+  bool get _dateRead =>
+      _shownInstance != null && _shownInstance == _activeInstance;
+
+  /// The date on screen is gone; the next load that lands moves to the
+  /// event's next one.
+  bool _dateDropped = false;
+
+  /// Reads in the order they started, and the newest that has landed: an
+  /// older answer never replaces a newer one.
+  int _readSeq = 0;
+  int _landedSeq = 0;
+  int _pickSeq = 0;
+
   /// The occurrence's courses as frozen when its race session was created
   /// (decisions § 2391), keyed by course id. Empty without a frozen copy, in
   /// which case the course map reads the live course row.
@@ -831,8 +846,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
+    final seq = ++_readSeq;
     setState(() {
-      _loading = true;
+      _loading = _event == null;
       _loadError = null;
     });
     try {
@@ -843,16 +860,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           .timeout(kBackendLoadTimeout);
       final club = headResults[0] as ClubView?;
       final event = headResults[1] as EventView?;
+      if (!mounted) return;
       if (event == null) {
-        // The page still up needs a date: a refused RSVP may have dropped it.
-        _activeInstance ??= _event?.nextInstanceStart;
-        if (mounted) setState(() => _loading = false);
+        setState(() => _loading = false);
         return;
       }
       if (club?.row.kind == 'host') {
         // A posted group run (decisions § 2982) has its own page, with none
         // of a club event's parts; an old link to it lands there.
-        if (!mounted) return;
         // single-flight: the page's own load replacing itself, not a tap
         await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
           settings: ScreenName.groupRun.settings,
@@ -861,7 +876,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         ));
         return;
       }
-      final at = _activeInstance ??= event.nextInstanceStart;
+      final from = _activeInstance;
+      final at =
+          from == null || _dateDropped ? event.nextInstanceStart : from;
       final now = DateTime.now();
       // Match web (persona #40): a full year of upcoming occurrences at the
       // default cap, so a weekly series' weeks 7+ are reachable in the picker
@@ -873,8 +890,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       // A scheduled or self-timed session is created lazily; the screen's
       // first read creates it when it is due (ensure_race_session).
       if (event.row.raceStartMode != 'host_go') {
-        await widget.social.ensureRaceSession(event.row.id, at);
-        final offset = await widget.social.fetchServerClockOffset();
+        final offset = await () async {
+          await widget.social.ensureRaceSession(event.row.id, at);
+          return widget.social.fetchServerClockOffset();
+        }()
+            .timeout(kBackendLoadTimeout, onTimeout: () => null);
         if (offset != null) _serverOffset = offset;
       }
       final bodyResults = await Future.wait([
@@ -884,15 +904,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         widget.social.fetchEventMeetPoint(event.row.id),
         widget.social.fetchCancelledInstances(event.row.id),
       ]).timeout(kBackendLoadTimeout);
-      if (!mounted) return;
+      if (!mounted || seq < _landedSeq) return;
+      _landedSeq = seq;
+      var raceKept = false;
       setState(() {
         _event = event;
         _club = club;
         // Another date picked during these reads draws its own answers.
-        if (_activeInstance == at || _shownInstance == null) {
+        if (_activeInstance == from) {
+          _activeInstance = at;
+          _dateDropped = false;
           _attendees = bodyResults[0] as List<AttendeeView>;
           _results = bodyResults[1] as List<EventResultView>;
-          _takeRaceSession(bodyResults[2] as _RaceSessionRead);
+          raceKept = _takeRaceSession(bodyResults[2] as _RaceSessionRead, at);
           _shownInstance = at;
         }
         _meetPoint = bodyResults[3] as ({double lat, double lng})?;
@@ -910,6 +934,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         );
         _loading = false;
       });
+      if (raceKept) _sayRaceKept();
       unawaited(_maybeLoadSessionPlan(event));
       unawaited(_maybeLoadGymRoutine(event));
       unawaited(_loadFrozenCourses());
@@ -928,21 +953,37 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       }
     } on TimeoutException catch (e) {
       debugPrint('EventDetailScreen._load timed out: $e');
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _loadError = _EventLoadError.timeout;
-        });
-      }
+      _loadFailed(seq, _EventLoadError.timeout);
     } catch (e, s) {
       debugPrint('EventDetailScreen._load failed: $e\n$s');
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _loadError = _EventLoadError.generic;
-        });
-      }
+      _loadFailed(seq, _EventLoadError.generic);
     }
+  }
+
+  String _loadErrorCopy(AppLocalizations l10n, _EventLoadError error) =>
+      error == _EventLoadError.timeout
+          ? l10n.eventTimeoutError
+          : l10n.eventLoadError;
+
+  /// An event already on screen stays up with its controls, and the failure
+  /// is said beside it (decisions § 3442). A newer read speaks for itself.
+  void _loadFailed(int seq, _EventLoadError error) {
+    if (!mounted || seq != _readSeq) return;
+    if (_event == null) {
+      setState(() {
+        _loading = false;
+        _loadError = error;
+      });
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    showTopBanner(
+      context,
+      _loadErrorCopy(l10n, error),
+      duration: const Duration(seconds: 6),
+      actionLabel: l10n.errorStateRetry,
+      onAction: _load,
+    );
   }
 
   /// Its own failure, so a race that cannot be read leaves the page up.
@@ -958,19 +999,45 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
   }
 
-  void _takeRaceSession(_RaceSessionRead read) {
+  /// A failed re-read of the same date keeps a race last seen armed or
+  /// running, so End stays; the server refuses what no longer applies. Any
+  /// other failed read is an error, so Arm is never offered on a guess.
+  /// True when the race was kept.
+  bool _takeRaceSession(_RaceSessionRead read, DateTime at) {
+    final held = _raceSession?.status;
+    if (read.failed &&
+        at == _shownInstance &&
+        (held == 'armed' || held == 'running')) {
+      return true;
+    }
     _raceSession = read.row;
     _raceSessionFailed = read.failed;
+    return false;
+  }
+
+  void _sayRaceKept() {
+    if (!mounted || _club?.isRaceDirector != true) return;
+    final l10n = AppLocalizations.of(context);
+    showTopBanner(
+      context,
+      l10n.racesDetailLoadFailed,
+      duration: const Duration(seconds: 6),
+      actionLabel: l10n.errorStateRetry,
+      onAction: _retryRaceSession,
+    );
   }
 
   Future<void> _retryRaceSession() async {
     final e = _event;
     final at = _shownInstance;
-    if (e == null || at == null) return;
+    if (!mounted || e == null || at == null) return;
+    final landed = _landedSeq;
     final read = await _readRaceSession(e.row.id, at)
         .timeout(kBackendLoadTimeout, onTimeout: () => (row: null, failed: true));
-    if (!mounted || _shownInstance != at) return;
-    setState(() => _takeRaceSession(read));
+    if (!mounted || _shownInstance != at || _landedSeq != landed) return;
+    var kept = false;
+    setState(() => kept = _takeRaceSession(read, at));
+    if (kept) _sayRaceKept();
     unawaited(_loadFrozenCourses());
   }
 
@@ -996,7 +1063,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// courses: a failed read leaves the map on the live course row.
   Future<void> _loadFrozenCourses() async {
     final e = _event;
-    final inst = _activeInstance;
+    final inst = _shownInstance;
     final race = _raceSession;
     if (e == null || inst == null || race?.coursesFrozenAt == null) {
       if (_frozenCourses.isNotEmpty && mounted) {
@@ -1024,10 +1091,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// (a warning the web editor shows inline) is not checked here.
   Future<void> _armWithPreflight() async {
     final e = _event;
-    if (e == null || _raceBusy) return;
+    final inst = _activeInstance;
+    if (e == null || inst == null || !_dateRead || _raceBusy) return;
     var courses = _courses;
+    setState(() => _raceBusy = true);
     try {
-      courses = await widget.social.fetchEventCourses(e.row.id);
+      courses = await widget.social
+          .fetchEventCourses(e.row.id)
+          .timeout(kBackendLoadTimeout);
     } catch (err) {
       debugPrint(
           'EventDetailScreen._armWithPreflight: ${safeErrorLabel(err)}');
@@ -1038,8 +1109,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             context, l10n.eventRaceControlFailed(friendlyError(l10n, err)));
         return;
       }
+    } finally {
+      if (mounted) setState(() => _raceBusy = false);
     }
-    if (!mounted) return;
+    if (!mounted || inst != _shownInstance || !_dateRead) return;
     final issues = racePreflight([
       for (final c in courses)
         PreflightCourse(
@@ -1054,7 +1127,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final names = {for (final c in courses) c.id: c.name};
     final go =
         await confirmRacePreflight(context, issues, (id) => names[id] ?? '');
-    if (go && mounted) await _raceMutation(_RaceAction.arm);
+    if (go && mounted) await _raceMutation(_RaceAction.arm, inst);
   }
 
   /// The course on the viewer's own RSVP for the occurrence on screen.
@@ -1172,8 +1245,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   Future<void> _pickInstance(DateTime dt) async {
+    if (!mounted) return;
+    final seq = _pickSeq = ++_readSeq;
     setState(() {
       _activeInstance = dt;
+      _dateDropped = false;
       _returnedPayment = null;
     });
     final e = _event;
@@ -1193,7 +1269,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           .timeout(kBackendLoadTimeout);
     } catch (err) {
       debugPrint('EventDetailScreen date read failed: ${safeErrorLabel(err)}');
-      if (!mounted || _activeInstance != dt) return;
+      if (!mounted || seq != _pickSeq) return;
+      // A load begun since may have read this date already.
+      if (_dateRead && _landedSeq > seq) return;
       // Back to the date the page's rows belong to, not this one's name over
       // them (decisions § 3442).
       setState(() => _activeInstance = _shownInstance);
@@ -1208,13 +1286,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       );
       return;
     }
-    if (!mounted || _activeInstance != dt) return;
+    if (!mounted || _activeInstance != dt || seq < _landedSeq) return;
+    _landedSeq = seq;
+    var raceKept = false;
     setState(() {
       _attendees = attendees;
       _results = results;
-      _takeRaceSession(race);
+      raceKept = _takeRaceSession(race, dt);
       _shownInstance = dt;
     });
+    if (raceKept) _sayRaceKept();
     unawaited(_loadFrozenCourses());
     unawaited(_loadCourseTimes());
     unawaited(_loadReturnedPayment());
@@ -1301,7 +1382,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _submitMyTime() async {
     final e = _event;
     final inst = _activeInstance;
-    if (e == null || inst == null || _submittingResult) return;
+    if (e == null || inst == null || !_dateRead || _submittingResult) return;
     if (!await ensureSignedIn(context,
         viewerId: widget.social.currentUserId, onSignedIn: _load)) {
       return;
@@ -1314,16 +1395,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       builder: (ctx) => _SubmitTimeSheet(social: widget.social),
     );
     if (picked == null || !mounted) return;
-    await _submitPickedResult(picked);
+    await _submitPickedResult(picked, inst);
   }
 
   /// The submit half of [_submitMyTime], split out so the failure
   /// banner's Retry can re-send the already-picked result without
   /// re-opening the sheet.
-  Future<void> _submitPickedResult(_SubmitResultChoice picked) async {
+  /// [inst] is the date it was picked for, whatever the page shows by then.
+  Future<void> _submitPickedResult(
+      _SubmitResultChoice picked, DateTime inst) async {
     final e = _event;
-    final inst = _activeInstance;
-    if (e == null || inst == null || _submittingResult) return;
+    if (!mounted || e == null || _submittingResult) return;
     setState(() => _submittingResult = true);
     try {
       await widget.social.submitEventResult(
@@ -1347,7 +1429,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           l10n.eventSubmitFailed(friendlyError(l10n, err)),
           duration: const Duration(seconds: 6),
           actionLabel: l10n.errorStateRetry,
-          onAction: () => _submitPickedResult(picked),
+          onAction: () => _submitPickedResult(picked, inst),
         );
       }
     } finally {
@@ -1358,7 +1440,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _removeMyResult() async {
     final e = _event;
     final inst = _activeInstance;
-    if (e == null || inst == null || _submittingResult) return;
+    if (e == null || inst == null || !_dateRead || _submittingResult) return;
     setState(() => _submittingResult = true);
     try {
       await widget.social.removeEventResult(e.row.id, inst);
@@ -1380,7 +1462,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Future<void> _approveResult(EventResultView r, bool approve) async {
     final e = _event;
     final inst = _activeInstance;
-    if (e == null || inst == null || _resultActionBusy) return;
+    if (e == null || inst == null || !_dateRead || _resultActionBusy) return;
     final uid = r.userId;
     await _resultAction(() => uid != null
         ? widget.social.approveEventResult(
@@ -1389,7 +1471,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   }
 
   Future<void> _editResult(EventResultView r) async {
-    if (_resultActionBusy) return;
+    if (!_dateRead || _resultActionBusy) return;
     final l10n = AppLocalizations.of(context);
     final edit = await showDialog<ResultEdit>(
       context: context,
@@ -1429,10 +1511,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// snackbar; successful writes leave the realtime channel to push
   /// the UI back into sync (belt-and-suspenders: we also reload on
   /// return in case realtime is slow).
-  Future<void> _raceMutation(_RaceAction action) async {
+  /// [inst] is the date the button was pressed on.
+  Future<void> _raceMutation(_RaceAction action, DateTime inst) async {
     final e = _event;
-    final inst = _activeInstance;
-    if (e == null || inst == null || _raceBusy) return;
+    if (e == null || !_dateRead || inst != _shownInstance || _raceBusy) return;
     setState(() => _raceBusy = true);
     try {
       final social = widget.social;
@@ -1458,7 +1540,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           ),
       };
       if (mounted) {
-        setState(() => _raceSession = row);
+        _takeRaceWrite(row, inst);
         unawaited(_loadFrozenCourses());
       }
     } catch (err) {
@@ -1472,6 +1554,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
   }
 
+  void _takeRaceWrite(RaceSessionRow row, DateTime inst) {
+    if (!mounted || inst != _shownInstance) return;
+    setState(() {
+      _raceSession = row;
+      _raceSessionFailed = false;
+    });
+  }
+
   /// End / Cancel are irreversible and affect every participant, so they
   /// confirm before firing (mirrors the web ConfirmDialog gate). Arm and
   /// GO stay one-tap.
@@ -1481,10 +1571,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final inst = _activeInstance;
     // End states how many racers it will mark DNF, as web's End does; a
     // count that cannot be read is omitted rather than guessed.
-    final dnf = isCancel || e == null || inst == null
+    if (e == null || inst == null || !_dateRead) return;
+    final dnf = isCancel
         ? null
-        : await widget.social.fetchRaceDnfPreview(e.row.id, inst);
-    if (!mounted) return;
+        : await widget.social
+            .fetchRaceDnfPreview(e.row.id, inst)
+            .timeout(kBackendLoadTimeout, onTimeout: () => null);
+    if (!mounted || !_dateRead || inst != _shownInstance) return;
     final l10n = AppLocalizations.of(context);
     final ok = await confirmDestructive(
       context,
@@ -1496,7 +1589,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           : l10n.eventRaceEndConfirmBody,
       confirmLabel: isCancel ? l10n.eventRaceCancelRace : l10n.eventRaceEnd,
     );
-    if (ok) await _raceMutation(action);
+    if (ok) await _raceMutation(action, inst);
   }
 
   /// The organiser's edit form (issue #1627), the same one Create opens on
@@ -1535,7 +1628,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       } catch (err) {
         if (isDateGoneRefusal(err)) {
           // Dropped, so the caller's reload lands on the event's next date.
-          _activeInstance = null;
+          _dateDropped = true;
           if (mounted) {
             showTopBanner(
               context,
@@ -1623,7 +1716,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       String userId, String? current, String value) async {
     final e = _event;
     final inst = _activeInstance;
-    if (e == null || inst == null || _markingAttendance != null) return;
+    if (e == null ||
+        inst == null ||
+        !_dateRead ||
+        _markingAttendance != null) {
+      return;
+    }
     // Toggle off when the host taps the already-set state.
     final next = current == value ? null : value;
     setState(() => _markingAttendance = userId);
@@ -1631,7 +1729,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       // Scope the mark to the occurrence in view — a recurring event keeps a
       // distinct attendee row per instance_start.
       await widget.social.markAttendance(e.row.id, userId, inst, next);
-      if (mounted) {
+      if (mounted && inst == _shownInstance) {
         setState(() {
           _attendees = [
             for (final a in _attendees)
@@ -1678,9 +1776,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (_loadError != null) {
       return DetailPage.placeholder(
         child: AppErrorState(
-          message: _loadError == _EventLoadError.timeout
-              ? l10n.eventTimeoutError
-              : l10n.eventLoadError,
+          message: _loadErrorCopy(l10n, _loadError!),
           onRetry: _load,
         ),
       );
@@ -1954,6 +2050,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               ),
             ],
             if (athletic &&
+                _dateRead &&
                 _club?.isRaceDirector != true &&
                 _raceMode == SessionStartMode.selfTimed &&
                 _raceStatus == 'running') ...[
@@ -1962,8 +2059,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             ],
             if (athletic && _club?.isRaceDirector == true) ...[
               const SizedBox(height: 24),
-              _buildRaceControl(theme, active),
-              const SizedBox(height: 12),
+              if (_dateRead) ...[
+                _buildRaceControl(theme, active),
+                const SizedBox(height: 12),
+              ],
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -2014,15 +2113,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 results: _results,
                 myUserId: widget.social.currentUserId,
                 submitting: _submittingResult,
-                onSubmit: _submitMyTime,
-                onRemove: _removeMyResult,
+                onSubmit: _dateRead ? _submitMyTime : null,
+                onRemove: _dateRead ? _removeMyResult : null,
                 eventTitle: e.row.title,
                 clubName: _club?.row.name,
                 certificateDate: _activeInstance ?? e.row.startsAt,
                 courses: _courses,
                 moderation: _club?.isRaceDirector == true
                     ? ResultModeration(
-                        busy: _resultActionBusy,
+                        busy: _resultActionBusy || !_dateRead,
                         onApprove: _approveResult,
                         onEdit: _editResult,
                       )
@@ -2172,7 +2271,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   List<Widget> _buildWaitlistOffer(ThemeData theme, EventView e) {
     final me = widget.social.currentUserId;
     final active = _activeInstance;
-    if (me == null || active == null || _cancelled.contains(active.toUtc())) {
+    if (me == null ||
+        active == null ||
+        !_dateRead ||
+        _cancelled.contains(active.toUtc())) {
       return const [];
     }
     AttendeeView? mine;
@@ -2411,7 +2513,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           await widget.social.cancelEventSeries(e.row.id, reason: reason);
       if (!mounted) return;
       _reportCancel(refunds, series: true);
-      _activeInstance = null;
+      _dateDropped = true;
       await _load();
     } catch (err) {
       debugPrint('EventDetailScreen series cancel failed: $err');
@@ -2501,7 +2603,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       ? AppSemanticColors.of(context).success
                       : theme.colorScheme.outline,
                   icon: const Icon(Icons.check_circle_outline),
-                  onPressed: _markingAttendance != null
+                  onPressed: _markingAttendance != null || !_dateRead
                       ? null
                       : () =>
                           _markAttendance(a.userId, attendance, 'attended'),
@@ -2512,7 +2614,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       ? theme.colorScheme.error
                       : theme.colorScheme.outline,
                   icon: const Icon(Icons.cancel_outlined),
-                  onPressed: _markingAttendance != null
+                  onPressed: _markingAttendance != null || !_dateRead
                       ? null
                       : () => _markAttendance(a.userId, attendance, 'no_show'),
                 ),
@@ -2582,6 +2684,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   _RaceAction? get _racePrimary {
     final e = _event;
     if (e == null ||
+        !_dateRead ||
         _raceSessionFailed ||
         _club?.isRaceDirector != true ||
         !isAthleticEventCategory(e.row.category) ||
@@ -2671,7 +2774,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _buildCourses(ThemeData theme) {
     final l10n = AppLocalizations.of(context);
     final mine = _myCourseId;
-    final canPick = _canRsvp && _viewerGoing && _courses.length > 1;
+    final canPick =
+        _canRsvp && _dateRead && _viewerGoing && _courses.length > 1;
     return Column(
       key: const Key('event-courses'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2844,7 +2948,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final e = _event;
     final inst = _activeInstance;
     final race = _raceSession;
-    if (e == null || inst == null || race == null || _raceBusy) return;
+    if (e == null ||
+        inst == null ||
+        race == null ||
+        !_dateRead ||
+        _raceBusy) {
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     final minutes = await showDialog<int>(
       context: context,
@@ -2870,7 +2980,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           instance: inst,
           selfTimed: selfTimed,
           start: base.add(Duration(minutes: minutes)),
-        ));
+        ), inst);
   }
 
   /// Keep a self-timed window open longer, capped at 7 days from its opening.
@@ -2880,7 +2990,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final race = _raceSession;
     final opens = race?.windowOpensAt;
     final closes = race?.windowClosesAt;
-    if (e == null || inst == null || opens == null || closes == null || _raceBusy) {
+    if (e == null ||
+        inst == null ||
+        opens == null ||
+        closes == null ||
+        !_dateRead ||
+        _raceBusy) {
       return;
     }
     final l10n = AppLocalizations.of(context);
@@ -2902,14 +3017,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     var next = closes.add(Duration(hours: hours));
     if (next.isAfter(cap)) next = cap;
     await _raceWrite(() => widget.social
-        .setRaceWindowClose(eventId: e.row.id, instance: inst, closes: next));
+        .setRaceWindowClose(eventId: e.row.id, instance: inst, closes: next), inst);
   }
 
-  Future<void> _raceWrite(Future<RaceSessionRow> Function() write) async {
+  Future<void> _raceWrite(
+      Future<RaceSessionRow> Function() write, DateTime inst) async {
+    if (inst != _shownInstance) return;
     setState(() => _raceBusy = true);
     try {
       final row = await write();
-      if (mounted) setState(() => _raceSession = row);
+      _takeRaceWrite(row, inst);
     } catch (err) {
       debugPrint('event race control failed: ${safeErrorLabel(err)}');
       if (mounted) {
@@ -3059,7 +3176,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   key: const ValueKey('race-go'),
                   onPressed: _raceBusy
                       ? null
-                      : () => _raceMutation(_RaceAction.go),
+                      : () => _raceMutation(_RaceAction.go, active),
                   icon: const Icon(Icons.flag_outlined),
                   label: Text(l10n.eventRaceFireGo),
                 ),
@@ -3386,8 +3503,9 @@ class EventResultsSection extends StatelessWidget {
   final List<EventResultView> results;
   final String? myUserId;
   final bool submitting;
-  final VoidCallback onSubmit;
-  final VoidCallback onRemove;
+  /// Null while the results are another date's.
+  final VoidCallback? onSubmit;
+  final VoidCallback? onRemove;
   final String eventTitle;
   final String? clubName;
   final DateTime certificateDate;
@@ -3421,7 +3539,7 @@ class EventResultsSection extends StatelessWidget {
       body: l10n.eventRemoveResultBody,
       confirmLabel: l10n.eventRemoveResultConfirm,
     );
-    if (ok) onRemove();
+    if (ok) onRemove?.call();
   }
 
   @override
@@ -3438,8 +3556,9 @@ class EventResultsSection extends StatelessWidget {
           iconColor: theme.colorScheme.primary,
           trailing: hasMine
               ? TextButton(
-                  onPressed:
-                      submitting ? null : () => _confirmRemove(context),
+                  onPressed: submitting || onRemove == null
+                      ? null
+                      : () => _confirmRemove(context),
                   child: Text(l10n.eventRemoveMine),
                 )
               : FilledButton.tonalIcon(
