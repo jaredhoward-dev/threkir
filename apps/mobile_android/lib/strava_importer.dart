@@ -11,6 +11,7 @@ import 'package:gpx_parser/gpx_parser.dart';
 
 import 'cross_source_dedup.dart';
 import 'embedded_bests.dart';
+import 'heart_rate_series.dart';
 import 'import_failures.dart';
 import 'import_refusal.dart';
 import 'imported_run_id.dart';
@@ -29,18 +30,6 @@ typedef _ActivityFile = ({
   List<HeartRateSample> heartRate,
   String? exportedRunId,
 });
-
-/// The heart-rate series as the server holds it: gzipped JSON, one
-/// `{bpm, ts?}` per reading, the shape web's `saveRun` writes and
-/// `ApiClient.fetchHrSeries` reads (decisions § 116).
-Uint8List _encodeHeartRate(List<HeartRateSample> samples) =>
-    Uint8List.fromList(gzip.encode(utf8.encode(jsonEncode([
-      for (final s in samples)
-        {
-          'bpm': s.bpm,
-          if (s.timestamp case final at?) 'ts': at.toUtc().toIso8601String(),
-        },
-    ]))));
 
 /// Start and distance of a run already here, for the duplicate check.
 typedef RunEffort = ({DateTime startedAt, double distanceMetres});
@@ -495,7 +484,9 @@ class StravaArchiveReader {
         points += run.track.length;
         final series = file?.heartRate ?? const <HeartRateSample>[];
         if (run.track.length < 2 && series.isNotEmpty) {
-          heartRate[run.id] = _encodeHeartRate(series);
+          heartRate[run.id] = encodeHeartRateSeries([
+            for (final s in series) (bpm: s.bpm, timestamp: s.timestamp),
+          ]);
           points += series.length;
         }
         photos += _photoCount(row.media) - kept.length;

@@ -19,6 +19,11 @@ class _Server extends http.BaseClient {
   final Set<String> files = {};
   final Set<String> keepsNone = {};
   final Set<String> trash = {};
+
+  /// Null when the account cannot say.
+  bool? consent = true;
+  bool refusesPatch = false;
+  final List<Map<String, dynamic>> given = [];
   bool rowUnread = false;
   String? refuses;
   void Function()? afterSave;
@@ -45,8 +50,27 @@ class _Server extends http.BaseClient {
       ], 200, request);
     }
     if (path.endsWith('/rpc/save_imported_runs')) return _save(request);
+    if (path.endsWith('/rpc/get_my_profile')) {
+      return consent == null
+          ? _json({'message': 'down'}, 403, request)
+          : _json([
+              {
+                'id': 'user-1',
+                'health_data_consent_at':
+                    consent! ? '2026-01-01T00:00:00Z' : null,
+              },
+            ], 200, request);
+    }
     if (!path.endsWith('/rest/v1/runs')) {
       return _json(const <Object>[], 200, request);
+    }
+    if (request.method == 'PATCH') {
+      if (refusesPatch) return _json({'message': 'down'}, 403, request);
+      final body = jsonDecode((request as http.Request).body) as Map;
+      given.add(body['metadata'] as Map<String, dynamic>);
+      return _json([
+        {'id': 'strava'},
+      ], 200, request);
     }
     if (request.method != 'GET') {
       plainWrites.add((request as http.Request).body);
@@ -65,6 +89,13 @@ class _Server extends http.BaseClient {
       return _json([
         for (final r in asked.isEmpty ? listed : stored)
           if (ids.contains('${r['id']}')) r,
+      ], 200, request);
+    }
+    if (query['id']?.single.startsWith('eq.') ?? false) {
+      return _json([
+        for (final r in stored.isEmpty ? listed : stored)
+          if ('eq.${r['id']}' == query['id']!.single)
+            {'updated_at': null, 'metadata': const {'title': 'Theirs'}},
       ], 200, request);
     }
     final externalIds = query['external_id']?.join();
@@ -358,29 +389,108 @@ void main() {
           expect(dropped, isEmpty);
         });
 
+        test('a lap another source brought $when does not take the next lap',
+            () async {
+          hold([lapRow('lap-1', '2026-04-09T06:57:30+00:00', map: 'x')]);
+          final outcome = await push([
+            _run('here',
+                metres: 400,
+                duration: const Duration(seconds: 80),
+                source: RunSource.garmin,
+                track: _trace),
+          ]);
+          expect(outcome.alreadyStored, isEmpty);
+          expect(server.stored, hasLength(2));
+        });
+
+        for (final seconds in [0, null]) {
+          test('one $when stored as lasting $seconds goes by start and distance',
+              () async {
+            hold([
+              lapRow('it', '2026-04-09T06:58:00+00:00', map: 'x')
+                ..['duration_s'] = seconds,
+            ]);
+            final outcome = await push([
+              _run('here',
+                  metres: 400,
+                  duration: const Duration(seconds: 80),
+                  source: RunSource.strava),
+            ]);
+            expect(outcome.alreadyStored, {'here': 'it'});
+          });
+        }
+
+        test('an import $when that does not say how long it lasted does too',
+            () async {
+          hold([lapRow('it', '2026-04-09T07:02:00+00:00', map: 'x')]);
+          final outcome = await push([
+            _run('here',
+                metres: 400,
+                duration: Duration.zero,
+                source: RunSource.strava),
+          ]);
+          expect(outcome.alreadyStored, {'here': 'it'});
+        });
+
         const beating = [
           Waypoint(lat: 1, lng: 2, bpm: 140),
           Waypoint(lat: 1.1, lng: 2.1, bpm: 150),
         ];
-        for (final (what, run, more, said) in [
-          ('a trace with heart rate, against none', _run('here', track: beating),
-              const <String, Object?>{}, true),
+        const none = <String, Object?>{};
+        for (final (what, run, more, adds, gives) in [
+          ('a trace with heart rate, against none',
+              _run('here', track: beating), none, true, false),
           ('a trace with heart rate, against an average only',
-              _run('here', track: beating), const {'avg_bpm': '145'}, true),
+              _run('here', track: beating), const {'avg_bpm': '145'}, true,
+              false),
           ('a trace with heart rate, against a series',
-              _run('here', track: beating), const {'hr_series_url': 's'}, false),
-          ('an average, against none', _run('here', avgBpm: 145),
-              const <String, Object?>{}, true),
+              _run('here', track: beating), const {'hr_series_url': 's'}, false,
+              false),
+          ('an average, against none', _run('here', avgBpm: 145), none, false,
+              true),
           ('an average, against an average', _run('here', avgBpm: 145),
-              const {'avg_bpm': '144'}, false),
+              const {'avg_bpm': '144'}, false, false),
         ]) {
-          test('$what $when: ${said ? 'kept' : 'given up'}', () async {
+          test('$what $when is handed over, not parked', () async {
             hold([_row('strava', trackUrl: 'x', more: more)]);
             final outcome = await push([run]);
             expect(outcome.alreadyStored, {'here': 'strava'});
-            expect(outcome.holdsMore, said ? {'here'} : isEmpty);
+            expect(outcome.holdsMore, isEmpty);
+            expect(outcome.addsHeartRate, adds ? {'here'} : isEmpty);
+            expect(server.given, [
+              if (gives) {'title': 'Theirs', 'avg_bpm': 145},
+            ]);
+          });
+
+          test('$what $when, with a no to health data, counts for nothing',
+              () async {
+            server.consent = false;
+            hold([_row('strava', trackUrl: 'x', more: more)]);
+            final outcome = await push([run]);
+            expect(outcome.alreadyStored, {'here': 'strava'});
+            expect(outcome.holdsMore, isEmpty);
+            expect(outcome.addsHeartRate, isEmpty);
+            expect(server.given, isEmpty);
           });
         }
+
+        test('heart rate $when is not a no when the answer cannot be read',
+            () async {
+          await api.fetchHealthDataConsented();
+          server.consent = null;
+          hold([_row('strava', trackUrl: 'x')]);
+          final outcome = await push([_run('here', track: beating)]);
+          expect(outcome.holdsMore, isEmpty);
+          expect(outcome.addsHeartRate, {'here'});
+        });
+
+        test('an average $when that could not be given keeps the copy',
+            () async {
+          server.refusesPatch = true;
+          hold([_row('strava', trackUrl: 'x')]);
+          final outcome = await push([_run('here', avgBpm: 145)]);
+          expect(outcome.holdsMore, {'here'});
+        });
       }
 
       test('an account switched to during the comparison gets nothing',

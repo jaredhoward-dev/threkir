@@ -1558,6 +1558,7 @@ class ApiClient {
           uncompared: {...outcome.uncompared, ...waiting},
           alreadyStored: {...check.storedAs, ...outcome.alreadyStored},
           holdsMore: {...check.holdsMore, ...outcome.holdsMore},
+          addsHeartRate: {...check.addsHeartRate, ...outcome.addsHeartRate},
           inTrash: check.inTrash,
         ));
   }
@@ -1717,16 +1718,18 @@ class ApiClient {
         for (final r in fresh) if (!stored.containsKey(r.id)) r,
       ], trashed),
     };
+    final adds = await _addedBy(userId, all, {
+      for (final e in stored.entries)
+        if (e.value.id != e.key) e.key: e.value,
+    });
     return _ImportCheck(
       fresh: {for (final r in fresh) r.id},
       storedAs: {
         for (final e in stored.entries) e.key: e.value.id,
         for (final id in inTrash) id: id,
       },
-      holdsMore: _holdingMore(all, {
-        for (final e in stored.entries)
-          if (e.value.id != e.key) e.key: e.value,
-      }),
+      holdsMore: adds.holdsMore,
+      addsHeartRate: adds.addsHeartRate,
       inTrash: inTrash,
       unseenEvents: await _unseenEvents([
         for (final r in imports) if (!stored.containsKey(r.id)) r,
@@ -1920,15 +1923,67 @@ class ApiClient {
             r.id,
       };
 
+  /// What the copies [runs] add to the account's rows for them, in [stored].
+  /// Heart rate alone never holds a copy back: most outdoor runs have it along
+  /// the trace and hardly a row names a series, so nearly every import a second
+  /// phone made would wait for the runner. An average the row lacks is given to
+  /// it here, and [addsHeartRate] is for the phone to send as a series. With no
+  /// health-data consent there is nothing of it to add (decisions § 3448).
+  Future<({Set<String> holdsMore, Set<String> addsHeartRate})> _addedBy(
+      String userId, List<Run> runs, Map<String, _StoredRun> stored) async {
+    final holdsMore = _holdingMore(runs, stored);
+    final averages = <Run>[];
+    final series = <String>{};
+    for (final r in runs) {
+      final row = stored[r.id];
+      if (row == null || holdsMore.contains(r.id)) continue;
+      if (_present(r.metadata?[_heartRate]) && !row.has.contains(_heartRate)) {
+        averages.add(r);
+      }
+      if (!row.has.contains(_heartRateSeries) &&
+          r.track.any((p) => p.bpm != null)) {
+        series.add(r.id);
+      }
+    }
+    final none = averages.isEmpty && series.isEmpty;
+    final consented = none ? false : await healthDataConsentNow();
+    if (consented == false) {
+      return (holdsMore: holdsMore, addsHeartRate: <String>{});
+    }
+    for (final r in averages) {
+      try {
+        // Unknown consent: the database would drop the average and not say so.
+        if (consented == null) throw StateError('consent not read');
+        await _giveAverageHeartRate(userId, stored[r.id]!.id, r);
+      } catch (e) {
+        debugPrint('average heart rate of ${r.id} not given: '
+            '${safeErrorLabel(e)}');
+        holdsMore.add(r.id);
+      }
+    }
+    return (holdsMore: holdsMore, addsHeartRate: series.difference(holdsMore));
+  }
+
+  /// Give run [runId] the average heart rate of [from], and its highest, unless
+  /// it has an average by now. A compare-and-swap, as in
+  /// [setImportPendingPhotos].
+  Future<void> _giveAverageHeartRate(
+          String userId, String runId, Run from) =>
+      _changeRunMetadata(userId, runId, (metadata) {
+        if (_present(metadata[_heartRate])) return null;
+        return {
+          ...metadata,
+          for (final key in [_heartRate, MetadataKeys.maxBpm])
+            key: ?metadata[key] ?? from.metadata?[key],
+        };
+      });
+
   static const _ownWordsKeys = [
     MetadataKeys.title,
     MetadataKeys.notes,
     MetadataKeys.perceivedEffort,
   ];
 
-  /// A heart rate at all, and one along the run. A row says the second only by
-  /// naming a series: whether its map carries one is not known without the
-  /// file, so a copy whose own does is kept (decisions § 3448).
   static const _heartRate = MetadataKeys.avgBpm;
   static const _heartRateSeries = RunRow.colHrSeriesUrl;
 
@@ -1949,11 +2004,6 @@ class ApiClient {
         if (_present(run.routeId)) RunRow.colRouteId,
         for (final key in _ownWordsKeys)
           if (_present(run.metadata?[key])) key,
-        if (_present(run.metadata?[_heartRate])) _heartRate,
-        if (run.track.any((p) => p.bpm != null)) ...{
-          _heartRate,
-          _heartRateSeries,
-        },
       };
 
   static _StoredRun _storedRunFrom(Map<String, dynamic> row) => (
@@ -1963,11 +2013,10 @@ class ApiClient {
             RunRow.colTrackUrl,
             RunRow.colRouteId,
             _heartRateSeries,
+            _heartRate,
             ..._ownWordsKeys,
           ])
             if (_present(row[key])) key,
-          if (_present(row[_heartRate]) || _present(row[_heartRateSeries]))
-            _heartRate,
         },
       );
 
@@ -2057,6 +2106,7 @@ class ApiClient {
       for (final r in fresh)
         if (near[r.id] == null && !inTrash.contains(r.id)) r,
     ], routes, {...outcome.failedIds, ...outcome.alreadyStored.keys});
+    final adds = await _addedBy(userId, runs, stored);
     return _noteTrashed(
         [for (final r in send) if (!outcome.alreadyStored.containsKey(r.id)) r],
         outcome.copyWith(
@@ -2065,7 +2115,8 @@ class ApiClient {
             for (final id in inTrash) id: id,
             ...outcome.alreadyStored,
           },
-          holdsMore: {..._holdingMore(runs, stored), ...outcome.holdsMore},
+          holdsMore: {...adds.holdsMore, ...outcome.holdsMore},
+          addsHeartRate: {...adds.addsHeartRate, ...outcome.addsHeartRate},
           inTrash: inTrash,
         ));
   }
@@ -2081,8 +2132,7 @@ class ApiClient {
       () => _client
           .from(RunRow.table)
           .select('$_storedRunColumns, ${RunRow.colStartedAt}, '
-              '${RunRow.colDistanceM}, ${RunRow.colDurationS}, '
-              '${RunRow.colSource}')
+              '${RunRow.colDistanceM}, ${RunRow.colDurationS}')
           .eq(RunRow.colUserId, userId)
           .gte(RunRow.colStartedAt,
               starts.first.subtract(kCrossSourceTimeWindow).toIso8601String())
@@ -2098,7 +2148,6 @@ class ApiClient {
                   startedAt: r.startedAt,
                   metres: r.distanceMetres,
                   lasted: r.duration,
-                  source: r.source.name,
                 ),
                 rows,
               )
@@ -2191,6 +2240,20 @@ class ApiClient {
   Future<void> setImportPendingPhotos(String runId, List<String> paths) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
+    await _changeRunMetadata(userId, runId, (metadata) {
+      final next = {...metadata}..remove(MetadataKeys.importPendingPhotos);
+      if (paths.isNotEmpty) next[MetadataKeys.importPendingPhotos] = paths;
+      return next;
+    });
+  }
+
+  /// Write what [change] makes of the metadata of [runId], or nothing when it
+  /// answers null. Asked again when the run was saved meanwhile.
+  Future<void> _changeRunMetadata(
+    String userId,
+    String runId,
+    Map<String, dynamic>? Function(Map<String, dynamic> metadata) change,
+  ) async {
     for (var attempt = 0; attempt < 3; attempt++) {
       final row = await _client
           .from(RunRow.table)
@@ -2199,9 +2262,9 @@ class ApiClient {
           .eq(RunRow.colUserId, userId)
           .maybeSingle();
       if (row == null) return;
-      final metadata = {...?(row[RunRow.colMetadata] as Map<String, dynamic>?)}
-        ..remove(MetadataKeys.importPendingPhotos);
-      if (paths.isNotEmpty) metadata[MetadataKeys.importPendingPhotos] = paths;
+      final metadata = change(
+          {...?(row[RunRow.colMetadata] as Map<String, dynamic>?)});
+      if (metadata == null) return;
       final update = _client
           .from(RunRow.table)
           .update({RunRow.colMetadata: metadata})
@@ -2403,6 +2466,7 @@ class ApiClient {
       unconfirmed: Set.unmodifiable(asked.skipped),
       alreadyStored: held.storedAs,
       holdsMore: held.holdsMore,
+      addsHeartRate: held.addsHeartRate,
       refused: Map.unmodifiable(probe.refused),
       unsent: Set.unmodifiable(probe.unsent),
     );
@@ -2416,6 +2480,7 @@ class ApiClient {
       ({
         Map<String, String> storedAs,
         Set<String> holdsMore,
+        Set<String> addsHeartRate,
         Set<String> waiting
       })> _settleAsked(
           String userId, List<Run> runs, _AskedImports asked) async {
@@ -2444,9 +2509,11 @@ class ApiClient {
       for (final r in runs)
         if (r.track.isNotEmpty && stored.containsKey(r.id)) r.id,
     ]);
+    final adds = await _addedBy(userId, asked.originals, stored);
     return (
       storedAs: {for (final e in stored.entries) e.key: e.value.id},
-      holdsMore: _holdingMore(asked.originals, stored),
+      holdsMore: adds.holdsMore,
+      addsHeartRate: adds.addsHeartRate,
       waiting: {
         ...asked.unsettled,
         for (final id in asked.storedAs.keys)
@@ -2681,23 +2748,23 @@ class ApiClient {
         metres: (row[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
         lasted: Duration(
             seconds: (row[RunRow.colDurationS] as num?)?.toInt() ?? 0),
-        source: row[RunRow.colSource] as String?,
       );
 
-  /// Whether [stored], a run of the account's, is the import [run]. One from
-  /// the same source must also have been under way at the same moment, so a
-  /// repeat of a track session is kept. Web twin: `isStoredCopy`
+  /// Whether [stored], a run of the account's, is the import [run]: about the
+  /// same start and distance, and under way at the same moment, so a repeat of
+  /// a track session is a run of its own. A run that does not say how long it
+  /// lasted is judged by the first two alone. Web twin: `isStoredCopy`
   /// (`garmin_dedupe.ts`).
   static bool _isStoredCopy(_Effort run, _Effort stored) {
     if (!isSameEffort(
         run.startedAt, run.metres, stored.startedAt, stored.metres)) {
       return false;
     }
-    if (run.source != stored.source) return true;
     final (first, second) = run.startedAt.isBefore(stored.startedAt)
         ? (run, stored)
         : (stored, run);
-    return second.startedAt.isBefore(first.startedAt.add(first.lasted));
+    return first.lasted <= Duration.zero ||
+        second.startedAt.isBefore(first.startedAt.add(first.lasted));
   }
 
   static bool _isDeadRunEventStamp(PostgrestException e) =>
@@ -15054,7 +15121,6 @@ typedef _Effort = ({
   DateTime startedAt,
   double metres,
   Duration lasted,
-  String? source,
 });
 
 /// A run the account holds, and which of the things a copy could add it has.
@@ -15066,6 +15132,7 @@ class _ImportCheck {
     this.fresh = const {},
     this.storedAs = const {},
     this.holdsMore = const {},
+    this.addsHeartRate = const {},
     this.neverRestored = const {},
     this.inTrash = const {},
     this.unseenEvents = const {},
@@ -15080,6 +15147,9 @@ class _ImportCheck {
 
   /// Those of them whose copy here holds something that row does not.
   final Set<String> holdsMore;
+
+  /// See [RunPushOutcome.addsHeartRate].
+  final Set<String> addsHeartRate;
 
   /// Runs restored on this phone that the account had all along, so the stamp
   /// that says a backup brought them back is not theirs to carry.
@@ -15102,7 +15172,7 @@ class _AskedImports {
   final Set<String> ids;
 
   /// The runs as this phone holds them. What is sent has lost a route the
-  /// account does not know, and heart rate it has no consent for.
+  /// account does not know.
   final List<Run> originals;
   final Set<String> saved = {};
 

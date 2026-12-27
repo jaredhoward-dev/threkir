@@ -517,6 +517,7 @@ class SyncService with WidgetsBindingObserver {
           await runStore.yieldToStored(stored,
               owner: userId,
               holdsMore: outcome.holdsMore,
+              addsHeartRate: outcome.addsHeartRate,
               inTrash: outcome.inTrash,
               readStored: api.getRunsByIds);
           runStore.noteLeftOut(unsynced, outcome.inTrash, owner: userId);
