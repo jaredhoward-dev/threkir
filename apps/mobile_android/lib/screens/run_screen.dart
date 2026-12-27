@@ -1340,7 +1340,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// A planned workout still loading onto this recorder. A Start that
   /// arrives with it (Today's workout, a plan's Start) waits for the load,
   /// so the runner is armed before the 3-2-1 rather than part-way into the
-  /// run; the load ends within [kBackendLoadTimeout] and a failed one leaves
+  /// run; the load ends within [_startCheckWait] and a failed one leaves
   /// a plain run to start. Resolves false when the workout is no longer what
   /// the runner asked for, and then nothing starts.
   Future<bool>? _workoutLoad;
@@ -2397,21 +2397,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   Future<void> _maybePreloadWorkoutRunner() async {
     final wo = widget.initialWorkout;
     if (wo == null) return;
-    Map<String, int> paces = const {};
-    try {
-      // `.timeout` so a hung backend doesn\'t leave the workout
-      // runner half-initialised (cm-pre-load is best-effort —
-      // missing paces just means the runner uses defaults). See
-      // backend_timeout.dart for the 15 s ceiling.
-      final plan = await widget.training
-          .fetchPlanForWorkout(wo)
-          .timeout(kBackendLoadTimeout);
-      paces = planPaceBag(plan);
-    } catch (e) {
-      debugPrint('Failed to load plan paces for workout ${wo.id}: $e');
-    }
+    final paces = await _planPacesFor(wo);
     if (!mounted) return;
-    final steps = expandPlanWorkoutSteps(wo, paces: paces);
+    final steps = expandPlanWorkoutSteps(wo, paces: paces ?? const {});
     if (steps.isEmpty) return;
     final runner = WorkoutRunner(steps: steps);
     _workoutEventsSub = runner.events.listen(_onWorkoutEvent);
@@ -2421,6 +2409,30 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _activeWorkoutRow = wo;
     });
     _publishWorkoutBand();
+    if (paces == null && workoutUsesPlanPaces(wo)) {
+      showTopBanner(context, _l10n.runWorkoutPacesUnread,
+          duration: kTopBannerMaxDuration);
+    }
+  }
+
+  /// The paces of [wo]'s plan, or null when they could not be read. A failed
+  /// read is answered from the plan this page already holds when that plan has
+  /// the workout. Bounded by [_startCheckWait], because a Start waits on it:
+  /// the paces are a hint on the run, never a reason to hold it back
+  /// (decisions § 3452).
+  Future<Map<String, int>?> _planPacesFor(PlanWorkoutRow wo) async {
+    try {
+      return planPaceBag(await widget.training
+          .fetchPlanForWorkout(wo)
+          .timeout(kBackendLoadTimeout)
+          .timeout(_startCheckWait));
+    } catch (e) {
+      debugPrint('fetchPlanForWorkout failed for ${wo.id}: $e');
+    }
+    final held = _planOverview;
+    return held != null && held.weeks.any((w) => w.id == wo.weekId)
+        ? planPaceBag(held.plan)
+        : null;
   }
 
   void _onWorkoutEvent(WorkoutExecEvent e) {
@@ -6331,14 +6343,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// start.
   Future<bool> _startStructuredWorkout(PlanWorkoutRow held) async {
     if (_state != _ScreenState.idle) return true;
-    final planRead = widget.training
-        .fetchPlanForWorkout(held)
-        .timeout(kBackendLoadTimeout)
-        .then<Map<String, int>>(planPaceBag)
-        .catchError((Object e) {
-      debugPrint('fetchPlanForWorkout failed for ${held.id}: $e');
-      return const <String, int>{};
-    });
+    final planRead = _planPacesFor(held);
     final wo = await _workoutAsPlanned(held);
     if (!mounted) return false;
     if (wo == null) {
@@ -6349,7 +6354,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final paces = await planRead;
     if (!mounted) return false;
     if (_state != _ScreenState.idle) return true;
-    final steps = expandPlanWorkoutSteps(wo, paces: paces);
+    final steps = expandPlanWorkoutSteps(wo, paces: paces ?? const {});
     if (steps.isEmpty) {
       if (mounted) {
         showTopBanner(context, _l10n.runWorkoutNoStructure);
@@ -6366,7 +6371,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _activeWorkoutRow = wo;
     });
     _publishWorkoutBand();
-    if (mounted) {
+    if (paces == null && workoutUsesPlanPaces(wo)) {
+      showTopBanner(context, _l10n.runWorkoutPacesUnread,
+          duration: kTopBannerMaxDuration);
+    } else {
       showTopBanner(context, _l10n.runWorkoutLoaded(steps.length));
     }
     return true;

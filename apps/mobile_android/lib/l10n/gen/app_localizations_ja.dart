@@ -2771,6 +2771,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'プランが変更されました。今日のワークアウトを確認してから、もう一度スタートしてください。';
 
   @override
+  String get runWorkoutPacesUnread =>
+      'プランのペースを読み込めなかったため、一部のステップは標準ペースになっています。';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6540,6 +6544,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventNotFound => 'イベントが見つかりません。';
+
+  @override
+  String get upcomingEventLoadFailed => '次のイベントを読み込めませんでした。';
 
   @override
   String get upcomingEventOpenFailed => 'このイベントを開けませんでした。';
@@ -16537,6 +16544,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get challengesTeamPrivateClub => '非公開クラブ';
+
+  @override
+  String get fundraiserLoadFailed => 'この募金を読み込めませんでした。接続を確認してもう一度お試しください。';
+
+  @override
+  String get fundraiserTotalsFailed => '集まった金額を読み込めませんでした。これはこの募金の合計ではありません。';
+
+  @override
+  String get fundraiserFeedFailed => '支援者の一覧を読み込めませんでした。';
 
   @override
   String fundraiserRaisedOfGoal(String raised, String goal) {

@@ -2967,6 +2967,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tu plan ha cambiado. Revisa el entrenamiento de hoy y vuelve a empezar.';
 
   @override
+  String get runWorkoutPacesUnread =>
+      'No se pudieron cargar los ritmos de tu plan, así que algunos pasos usan un ritmo estándar.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -7124,6 +7128,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventNotFound => 'Evento no encontrado.';
+
+  @override
+  String get upcomingEventLoadFailed => 'No se pudo cargar tu próximo evento.';
 
   @override
   String get upcomingEventOpenFailed => 'No se pudo abrir este evento.';
@@ -17858,6 +17865,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get challengesTeamPrivateClub => 'Club privado';
+
+  @override
+  String get fundraiserLoadFailed =>
+      'No se pudo cargar esta recaudación. Revisa tu conexión e inténtalo de nuevo.';
+
+  @override
+  String get fundraiserTotalsFailed =>
+      'No se pudo cargar lo recaudado. Este no es el total de la campaña.';
+
+  @override
+  String get fundraiserFeedFailed =>
+      'No se pudo cargar la lista de colaboradores.';
 
   @override
   String fundraiserRaisedOfGoal(String raised, String goal) {

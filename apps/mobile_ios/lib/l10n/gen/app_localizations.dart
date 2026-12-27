@@ -4529,6 +4529,12 @@ abstract class AppLocalizations {
   /// **'Your plan has changed. Check today\'s workout, then start again.'**
   String get runWorkoutPlanChanged;
 
+  /// Banner in place of 'Workout loaded' when the plan a workout belongs to could not be read, so its easy, tempo and similar steps run to a stand-in pace
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your plan\'s paces, so some steps use a standard pace.'**
+  String get runWorkoutPacesUnread;
+
   /// Banner shown when a structured workout is loaded on the recorder, before its run starts (the centre button's Start, or the countdown a Start on the workout already began)
   ///
   /// In en, this message translates to:
@@ -10656,6 +10662,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Event not found.'**
   String get eventNotFound;
+
+  /// On Home in the next event card's place when the read failed; Retry sits beside it. Same text as web dash.eventLoadFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your next event.'**
+  String get upcomingEventLoadFailed;
 
   /// Banner when tapping the next-event card on Home cannot open the event (its club could not be read, or the runner left it); offers Retry
   ///
@@ -27215,6 +27227,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Private club'**
   String get challengesTeamPrivateClub;
+
+  /// On a run or event whose fundraiser could not be read; Retry sits beside it. Same text as web fundraiser.loadFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load this fundraiser. Check your connection and try again.'**
+  String get fundraiserLoadFailed;
+
+  /// In place of the raised amount when it could not be read; Retry sits beside it. Same text as web fundraiser.totalsFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the amount raised. This isn’t the campaign’s total.'**
+  String get fundraiserTotalsFailed;
+
+  /// In place of the supporters list when it could not be read; Retry sits beside it. Same text as web fundraiser.feedFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the supporters list.'**
+  String get fundraiserFeedFailed;
 
   /// Thermometer raised-of-goal label
   ///

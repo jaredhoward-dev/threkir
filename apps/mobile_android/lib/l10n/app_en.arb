@@ -3690,6 +3690,10 @@
   "@runWorkoutPlanChanged": {
     "description": "Banner when Start on today's workout finds it was moved, skipped, finished or removed elsewhere since the phone last read the plan; nothing starts"
   },
+  "runWorkoutPacesUnread": "Couldn't load your plan's paces, so some steps use a standard pace.",
+  "@runWorkoutPacesUnread": {
+    "description": "Banner in place of 'Workout loaded' when the plan a workout belongs to could not be read, so its easy, tempo and similar steps run to a stand-in pace"
+  },
   "runWorkoutLoaded": "Workout loaded · {count, plural, one{{count} step} other{{count} steps}}",
   "@runWorkoutLoaded": {
     "description": "Banner shown when a structured workout is loaded on the recorder, before its run starts (the centre button's Start, or the countdown a Start on the workout already began)",
@@ -9075,6 +9079,10 @@
   "eventNotFound": "Event not found.",
   "@eventNotFound": {
     "description": "Shown when the event does not exist"
+  },
+  "upcomingEventLoadFailed": "Couldn't load your next event.",
+  "@upcomingEventLoadFailed": {
+    "description": "On Home in the next event card's place when the read failed; Retry sits beside it. Same text as web dash.eventLoadFailed"
   },
   "upcomingEventOpenFailed": "Couldn't open this event.",
   "@upcomingEventOpenFailed": {
@@ -22659,6 +22667,18 @@
   "challengesTeamPrivateClub": "Private club",
   "@challengesTeamPrivateClub": {
     "description": "Club-vs-club leaderboard label for a club the viewer cannot read"
+  },
+  "fundraiserLoadFailed": "Couldn’t load this fundraiser. Check your connection and try again.",
+  "@fundraiserLoadFailed": {
+    "description": "On a run or event whose fundraiser could not be read; Retry sits beside it. Same text as web fundraiser.loadFailed"
+  },
+  "fundraiserTotalsFailed": "Couldn’t load the amount raised. This isn’t the campaign’s total.",
+  "@fundraiserTotalsFailed": {
+    "description": "In place of the raised amount when it could not be read; Retry sits beside it. Same text as web fundraiser.totalsFailed"
+  },
+  "fundraiserFeedFailed": "Couldn’t load the supporters list.",
+  "@fundraiserFeedFailed": {
+    "description": "In place of the supporters list when it could not be read; Retry sits beside it. Same text as web fundraiser.feedFailed"
   },
   "fundraiserRaisedOfGoal": "{raised} of {goal} raised",
   "@fundraiserRaisedOfGoal": {

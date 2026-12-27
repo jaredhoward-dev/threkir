@@ -17,9 +17,16 @@ import 'worst_case_layout.dart';
 
 class _FakeTraining extends TrainingService {
   List<TrainingPlanRow> plans = const [];
+  Object? plansError;
+  Completer<void>? plansGate;
 
   @override
-  Future<List<TrainingPlanRow>> fetchMyPlans() async => plans;
+  Future<List<TrainingPlanRow>> fetchMyPlans() async {
+    final error = plansError;
+    await plansGate?.future;
+    if (error != null) throw error;
+    return plans;
+  }
 
   @override
   Future<PlanRunHistory?> fetchPlanRunHistory() async => null;
@@ -1049,5 +1056,48 @@ void main() {
     await tester.pump();
     await tester.pump();
     await walkScrollable(tester, primaryScrollable(), 'Race detail');
+  });
+
+  testWidgets('plans that could not be read are said, with Retry, and no plan '
+      'is offered as if there were none (decisions § 3452)', (tester) async {
+    final service =
+        _FakeRaceService(listing: _listing(raceDate: _isoDaysOut(120)));
+    final training = _FakeTraining()
+      ..plans = [_activePlan(name: 'Autumn 10k', endsInDays: 30)]
+      ..plansError = Exception('offline');
+    await tester.pumpWidget(_app(service, training: training, aiPlan: true));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+
+    expect(find.byKey(const Key('race-detail-plans-error')), findsOneWidget);
+    expect(find.text('Build a plan for this race'), findsNothing);
+    expect(find.byKey(const Key('race-detail-tailor-ai')), findsNothing);
+    expect(find.text('Moab Marathon'), findsWidgets);
+
+    training.plansError = null;
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('race-detail-plans-error')), findsNothing);
+    expect(
+        find.widgetWithText(FilledButton, 'Add to my season'), findsOneWidget);
+  });
+
+  testWidgets('Build a plan waits for the plans to be read', (tester) async {
+    final service =
+        _FakeRaceService(listing: _listing(raceDate: _isoDaysOut(120)));
+    final training = _FakeTraining()..plansGate = Completer<void>();
+    await tester.pumpWidget(_app(service, training: training));
+    await tester.pump();
+    await tester.pump();
+    FilledButton build() => tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Build a plan for this race'));
+    expect(build().onPressed, isNull);
+
+    training.plansGate!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(build().onPressed, isNotNull);
   });
 }
