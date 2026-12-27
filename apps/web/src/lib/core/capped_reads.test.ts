@@ -507,7 +507,7 @@ test('a saved meal, recipe, workout or segment throws when any of its reads fail
 		tables[table] = [{ id, is_active: true }];
 		for (failAt = 0; failAt < reads; failAt++) {
 			requests = [];
-			await assert.rejects(read(id), undefined, `${table}, request ${failAt}`);
+			await assert.rejects(read(id), Error, `${table}, request ${failAt}`);
 		}
 		failAt = null;
 		assert.ok(await read(id), table);
