@@ -126,6 +126,7 @@ test('namedTarget takes one address on this machine and nothing that can redirec
     [['--db-url', 'postgresql://u@db.example.com/postgres'], /not this machine/],
     [['--db-url', 'postgresql://u@127.0.0.1,db.example.com/postgres'], /not this machine/],
     [['--db-url', `${local}?host=db.example.com`], /parameters/],
+    [['--db-url', 'postgresql://u@db.example.com,@127.0.0.1/postgres'], /more than one "@"/],
     [['--db-url', local, `--db-url=${local}`], /more than once/],
   ])) {
     const { target, refusal } = namedTarget(args);

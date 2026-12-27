@@ -118,6 +118,8 @@ export function namedTarget(argv) {
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname.toLowerCase())) {
     return refuse(`the host "${url.hostname}" is not this machine`);
   }
+  // Node takes the host after the last `@`, libpq after the first.
+  if (named[0].split('@').length > 2) return refuse('--db-url holds more than one "@"');
   // libpq lets `?host=` and `?service=` override the host just checked.
   if (url.search || url.hash) return refuse('--db-url carries parameters');
   return {
