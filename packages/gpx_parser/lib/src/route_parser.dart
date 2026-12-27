@@ -4,6 +4,8 @@ import 'package:core_models/core_models.dart';
 import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 
+import 'xml_doctype.dart';
+
 /// Parses GPX, KML, and GeoJSON files into [Route] objects.
 ///
 /// All methods are pure file parsing — no network calls.
@@ -15,7 +17,7 @@ class RouteParser {
     if (all.isNotEmpty) return all.first;
     // A pointless file still surfaces the name it declared, so the caller can
     // say WHICH import came back empty.
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     return _buildRoute(
         _containerName(doc, const ['trk', 'metadata', 'rte']), const []);
   }
@@ -29,7 +31,7 @@ class RouteParser {
   /// leg — poisoning its distance, elevation and map. Mirrors the web
   /// importer's one-route-per-track contract (`integrations/import.ts`).
   static List<Route> routesFromGpx(String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     final docName = _containerName(doc, const ['metadata']);
     final routes = <Route>[];
 
@@ -65,7 +67,7 @@ class RouteParser {
   /// whose points are its line ([routesFromGpx]). Mirrors `readWaypoint` in
   /// web's `routes/route_marker_import.ts`.
   static List<GpxWaypoint> waypointsFromGpx(String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     final drawsALine = doc
             .findAllElements('trk', namespace: '*')
             .any((e) => _waypointsFrom(e, 'trkpt').isNotEmpty) ||
@@ -112,7 +114,7 @@ class RouteParser {
   static Route fromKml(String xmlString) {
     final all = routesFromKml(xmlString);
     if (all.isNotEmpty) return all.first;
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     final name = doc.findAllElements('name', namespace: '*').firstOrNull?.innerText.trim();
     return _buildRoute(
         (name == null || name.isEmpty) ? _fallbackName : name, const []);
@@ -128,7 +130,7 @@ class RouteParser {
   /// Placemark is read as one route from its bare `<coordinates>`. Mirrors
   /// `parseKml` in the web importer (`integrations/import.ts`).
   static List<Route> routesFromKml(String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     final document = doc.findAllElements('Document', namespace: '*').firstOrNull;
     final docName =
         (document == null ? null : _elementName(document)) ?? _fallbackName;
@@ -184,7 +186,7 @@ class RouteParser {
   /// unrelated courses. Mirrors `parseTcx` in the web importer
   /// (`integrations/import.ts`), names included.
   static List<Route> routesFromTcx(String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
     final courses = [
       for (final el in doc.descendantElements)
         if (el.name.local == 'Activity' || el.name.local == 'Course') el,
@@ -215,7 +217,7 @@ class RouteParser {
   /// (apps/web/src/lib/integrations/import.ts).
   static ({Route route, List<double?>? distancesMetres}) tcxWithDistances(
       String xmlString) {
-    final doc = XmlDocument.parse(xmlString);
+    final doc = parseXml(xmlString);
 
     final name = doc
             .findAllElements('Name', namespace: '*')
@@ -239,7 +241,7 @@ class RouteParser {
   /// same rule (`exported_run_id.ts`, decisions § 3417).
   static String? exportedRunId(String xmlString) {
     if (!xmlString.contains(_runIdNamespace)) return null;
-    final named = XmlDocument.parse(xmlString)
+    final named = parseXml(xmlString)
         .findAllElements('run', namespace: _runIdNamespace)
         .toList();
     if (named.length != 1) return null;
@@ -257,7 +259,7 @@ class RouteParser {
   /// Null when the file has no activity. Lockstep with `tcxIndoorSummary` in
   /// apps/web/src/lib/integrations/import.ts.
   static double? tcxLapDistanceMetres(String xmlString) {
-    final activity = XmlDocument.parse(xmlString)
+    final activity = parseXml(xmlString)
         .descendantElements
         .where((el) => el.name.local == 'Activity')
         .firstOrNull;
@@ -291,7 +293,7 @@ class RouteParser {
   /// Empty for a file that has one, whose waypoints carry their own. Lockstep
   /// with `parseActivityFile` in apps/web/src/lib/integrations/import.ts.
   static List<HeartRateSample> tcxHeartRateSeries(String xmlString) {
-    final root = XmlDocument.parse(xmlString).rootElement;
+    final root = parseXml(xmlString).rootElement;
     if (_tcxTrack(root).points.isNotEmpty) return const [];
     final series = <HeartRateSample>[];
     for (final pt in root.findAllElements('Trackpoint', namespace: '*')) {
