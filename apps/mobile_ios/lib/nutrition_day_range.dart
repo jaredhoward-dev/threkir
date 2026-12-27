@@ -245,12 +245,18 @@ class NutritionDayRange extends ChangeNotifier {
       },
       startedAt: (row) => row.startedAt,
       apply: (rows, window, stale) async {
-        await _store.replaceFromServer(
-          _withChangesSince(before, rows, window),
-          windowStart: window.start,
-          windowEnd: window.end,
-        );
+        final taken = await _store.refreshWith(() async => rows, (rows) async {
+          if (stale()) return;
+          await _store.replaceFromServer(
+            _withChangesSince(before, rows, window),
+            windowStart: window.start,
+            windowEnd: window.end,
+          );
+        });
         if (stale()) return;
+        if (taken == null) {
+          throw StateError('the store was emptied before the answer was taken');
+        }
         _known.addAll(_daysOf(window));
         _changed();
       },

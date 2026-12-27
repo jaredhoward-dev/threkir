@@ -195,6 +195,10 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
   /// server's older copy.
   Future<void> replaceFromServer(List<Map<String, dynamic>> serverRows) async {
     requireInitialised('replaceFromServer');
+    await takeAnswer(() => _takeRows(serverRows));
+  }
+
+  Future<void> _takeRows(List<Map<String, dynamic>> serverRows) async {
     final preserved = <String, StoredGear>{};
     final syncedLocal = <String, StoredGear>{};
     for (final entry in rowsById.entries) {
@@ -204,11 +208,11 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
         syncedLocal[entry.key] = entry.value;
       }
     }
-    rowsById.clear();
+    final next = <String, StoredGear>{};
     for (final row in serverRows) {
       final id = row['id'] as String;
       if (preserved.containsKey(id)) {
-        rowsById[id] = preserved.remove(id)!;
+        next[id] = preserved.remove(id)!;
         continue;
       }
       // Newer-wins, mirroring the gym / food stores: a late-arriving stale
@@ -235,12 +239,15 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
           serverTs != null &&
           localTs != null &&
           serverTs.isBefore(localTs)) {
-        rowsById[id] = local;
+        next[id] = local;
       } else {
-        rowsById[id] = StoredGear(row: row, syncState: SyncState.synced);
+        next[id] = StoredGear(row: row, syncState: SyncState.synced);
       }
     }
-    rowsById.addAll(preserved);
+    rowsById
+      ..clear()
+      ..addAll(next)
+      ..addAll(preserved);
     await rewriteAll();
     notifyListeners();
   }

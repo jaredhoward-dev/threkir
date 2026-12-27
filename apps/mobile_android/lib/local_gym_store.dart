@@ -847,13 +847,16 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       }
       windowStart = oldest;
     }
+    // A workout the page holds is taken from it, however far back the copy held
+    // here is dated.
+    final inPage = {for (final w in serverWorkouts) w.workout['id']};
     final preserved = <String, StoredGymWorkout>{};
     final syncedLocal = <String, StoredGymWorkout>{};
     for (final entry in rowsById.entries) {
       if (entry.value.syncState != SyncState.synced) {
         preserved[entry.key] = entry.value;
-      } else if (outsideFetchWindow(
-          entry.value.startedAt, windowStart, windowEnd)) {
+      } else if (!inPage.contains(entry.key) &&
+          outsideFetchWindow(entry.value.startedAt, windowStart, windowEnd)) {
         preserved[entry.key] = entry.value;
       } else {
         syncedLocal[entry.key] = entry.value;

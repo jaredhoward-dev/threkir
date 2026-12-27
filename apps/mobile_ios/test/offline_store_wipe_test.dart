@@ -472,9 +472,6 @@ void main() {
     }
 
     test('cannot reach a store past refreshWith', () {
-      // Its reads carry their own account and generation check, made right
-      // before the store changes.
-      const ownCheck = {'lib/nutrition_day_range.dart'};
       final fills = RegExp(r'\.(replaceFromServer|upsertFromServer)\b');
       final offenders = <String>[];
       var found = 0;
@@ -487,7 +484,6 @@ void main() {
         final calls = fills.allMatches(code).length;
         if (calls == 0) continue;
         found++;
-        if (ownCheck.contains(f.path)) continue;
         if ('.refreshWith('.allMatches(code).length < calls) {
           offenders.add(f.path);
         }

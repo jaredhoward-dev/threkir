@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show FoodLogRow;
+import 'package:core_models/core_models.dart' show FoodLogRow, serialiseStoreWrite;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_android/diary_day.dart';
 import 'package:mobile_android/local_food_store.dart';
@@ -366,6 +366,48 @@ void main() {
     api.hold!.complete();
     await reading;
     expect(storedIds(), isEmpty);
+  });
+
+  test('a load queued ahead of the answer does not undo it', () async {
+    api.food = [_food('oats', DateTime(2026, 8, 13, 8))];
+    final gate = Completer<void>();
+    final busy = serialiseStoreWrite(dir.path, () => gate.future);
+    final load = store.loadAll();
+    final reading = range.show(_week);
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([busy, load, reading]);
+    expect(storedIds(), ['oats']);
+  });
+
+  test('food sent while the answer waits its turn is kept', () async {
+    final made = await store.createLocal(
+        startedAt: DateTime(2026, 8, 13, 9), itemName: 'a');
+    final gate = Completer<void>();
+    final sent = serialiseStoreWrite(dir.path, () async {
+      await gate.future;
+      await store.persist(store.asSynced(store.rowsById[made.id]!));
+    });
+    final reading = range.show(_week);
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([sent, reading]);
+    expect(storedIds(), [made.id]);
+  });
+
+  test('an answer the store was emptied under leaves its days unknown',
+      () async {
+    api.food = [_food('oats', DateTime(2026, 8, 13, 8))];
+    final gate = Completer<void>();
+    final busy = serialiseStoreWrite(dir.path, () => gate.future);
+    final wipe = store.clear();
+    final reading = range.view(_week);
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([busy, wipe]);
+    expect(await reading, isFalse);
+    expect(storedIds(), isEmpty);
+    expect(range.knownDays, isEmpty);
   });
 
   test('food deleted elsewhere goes on the next read', () async {
