@@ -6474,6 +6474,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You deleted a run on Strava, so it was removed here too. It is erased for good within 2 days, even if you restore it';
 
   @override
+  String get profileNotifPaymentReturned =>
+      'A payment you made for an event is going back to you.';
+
+  @override
   String get profileNotifRefundFailed =>
       'A refund we started couldn\'t be completed. The money is still with us and we\'ll arrange another way to return it.';
 
@@ -20843,6 +20847,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventSeriesWasCancelled => 'This series was cancelled.';
+
+  @override
+  String eventPaymentReturnedFull(String price) {
+    return 'The event was full when you paid, so your $price goes back to you. It can take a few days to arrive.';
+  }
+
+  @override
+  String eventPaymentReturnedCalledOff(String price) {
+    return 'This event was called off, so your $price goes back to you. It can take a few days to arrive.';
+  }
+
+  @override
+  String eventPaymentReturnedAlreadyPaid(String price) {
+    return 'You had already paid for this event, so your second payment of $price goes back to you. It can take a few days to arrive.';
+  }
 
   @override
   String eventWaitlistOfferHeld(String time) {

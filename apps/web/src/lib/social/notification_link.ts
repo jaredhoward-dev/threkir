@@ -128,6 +128,7 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 		case 'strava_run_removed':
 			return '/settings/account/deleted';
 		case 'refund_failed':
+		case 'payment_returned':
 			// The event page carries the same explanation at length (§ 825).
 			// A DONATION refund failure has no FK to carry and no surface to
 			// point at — `donations` has no client SELECT policy — so it

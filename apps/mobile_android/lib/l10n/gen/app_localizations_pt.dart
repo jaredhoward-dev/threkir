@@ -6543,6 +6543,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Eliminou uma corrida no Strava, por isso também foi removida daqui. Será apagada definitivamente no prazo de 2 dias, mesmo que a restaure';
 
   @override
+  String get profileNotifPaymentReturned =>
+      'Estamos a devolver-lhe um pagamento que fez para um evento.';
+
+  @override
   String get profileNotifRefundFailed =>
       'Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.';
 
@@ -21076,6 +21080,21 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventSeriesWasCancelled => 'Esta série foi cancelada.';
+
+  @override
+  String eventPaymentReturnedFull(String price) {
+    return 'O evento já estava cheio quando pagou, por isso devolvemos-lhe $price. O dinheiro pode demorar alguns dias a chegar.';
+  }
+
+  @override
+  String eventPaymentReturnedCalledOff(String price) {
+    return 'Este evento foi cancelado, por isso devolvemos-lhe $price. O dinheiro pode demorar alguns dias a chegar.';
+  }
+
+  @override
+  String eventPaymentReturnedAlreadyPaid(String price) {
+    return 'Já tinha pago este evento, por isso devolvemos-lhe o segundo pagamento de $price. O dinheiro pode demorar alguns dias a chegar.';
+  }
 
   @override
   String eventWaitlistOfferHeld(String time) {
@@ -35636,6 +35655,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Você excluiu uma corrida no Strava, então ela também foi removida daqui. Ela será apagada de vez em até 2 dias, mesmo que você a restaure';
 
   @override
+  String get profileNotifPaymentReturned =>
+      'Estamos devolvendo um pagamento que você fez para um evento.';
+
+  @override
   String get profileNotifRefundFailed =>
       'Um reembolso que iniciamos não pôde ser concluído. O dinheiro ainda está conosco e vamos combinar outra forma de devolver.';
 
@@ -50154,6 +50177,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventSeriesWasCancelled => 'Esta série foi cancelada.';
+
+  @override
+  String eventPaymentReturnedFull(String price) {
+    return 'O evento já estava lotado quando você pagou, então devolvemos seus $price. Pode levar alguns dias para chegar.';
+  }
+
+  @override
+  String eventPaymentReturnedCalledOff(String price) {
+    return 'Este evento foi cancelado, então devolvemos seus $price. Pode levar alguns dias para chegar.';
+  }
+
+  @override
+  String eventPaymentReturnedAlreadyPaid(String price) {
+    return 'Você já tinha pago este evento, então devolvemos o segundo pagamento de $price. Pode levar alguns dias para chegar.';
+  }
 
   @override
   String eventWaitlistOfferHeld(String time) {

@@ -1349,7 +1349,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "L'occurrence reste annulée même si Stripe refuse un remboursement. Un message vous indique combien de remboursements n'ont pas pu être lancés, et la page du cours affiche une carte **Remboursements des occurrences annulées** qui liste, pour chaque date annulée, qui n'a pas encore été remboursé, quels remboursements sont en cours et ceux que la banque a renvoyés."
+            "text": "L'occurrence reste annulée même si Stripe refuse un remboursement. Un message vous indique combien de remboursements n'ont pas pu être lancés, et la page du cours affiche une carte **Remboursements** qui indique, pour chaque date, combien de personnes n'ont pas encore été remboursées, quels remboursements sont en cours ou terminés et ceux que la banque a renvoyés."
           },
           {
             "type": "list",

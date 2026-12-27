@@ -57,7 +57,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'The occurrence is still cancelled even if Stripe refuses a refund. You\'ll see a message saying how many refunds couldn\'t be started, and the class page gains a **Refunds on cancelled occurrences** card listing, per cancelled date, who hasn\'t been refunded yet, which refunds are in progress, and any the bank sent back.'
+					text: 'The occurrence is still cancelled even if Stripe refuses a refund. You\'ll see a message saying how many refunds couldn\'t be started, and the class page has a **Refunds** card listing, per date, how many people haven\'t been refunded yet, which refunds are in progress or done, and any the bank sent back.'
 				},
 				{
 					type: 'list',

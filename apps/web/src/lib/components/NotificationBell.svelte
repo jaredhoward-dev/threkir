@@ -252,6 +252,8 @@
 				return m('notificationBell.policyNotice');
 			case 'refund_failed':
 				return m('notificationBell.refundFailed');
+			case 'payment_returned':
+				return m('notificationsList.verbPaymentReturned');
 			default:
 				return m('notificationBell.generic');
 		}

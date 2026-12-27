@@ -1349,7 +1349,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "A ocorrência fica cancelada mesmo que o Stripe recuse um reembolso. Verá uma mensagem a indicar quantos reembolsos não puderam ser iniciados, e a página da aula passa a ter um cartão **Reembolsos de ocorrências canceladas** que lista, por cada data cancelada, quem ainda não foi reembolsado, que reembolsos estão em curso e os que o banco devolveu."
+            "text": "A ocorrência fica cancelada mesmo que o Stripe recuse um reembolso. Verá uma mensagem a indicar quantos reembolsos não puderam ser iniciados, e a página da aula tem um cartão **Reembolsos** que mostra, por data, quantas pessoas ainda não foram reembolsadas, que reembolsos estão em curso ou concluídos e os que o banco devolveu."
           },
           {
             "type": "list",
