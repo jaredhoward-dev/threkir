@@ -333,7 +333,7 @@ function supabaseRestoreBackend(): RestoreBackend {
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
-					const q = supabase.from(TABLES.gym_workouts).select('id').eq('user_id', userId);
+					const q = supabase.from(TABLES.gym_workouts).select('id, set_count, last_modified_at').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
@@ -360,6 +360,9 @@ function supabaseRestoreBackend(): RestoreBackend {
 				),
 				routeIds: new Set(routes.map((r) => r.id)),
 				gymWorkoutIds: new Set(gym.map((r) => r.id)),
+				gymVersionsWithoutSets: new Map(
+					gym.flatMap((r) => (r.set_count === 0 ? [[r.id, r.last_modified_at] as const] : []))
+				),
 				foodIds: new Set(food.map((r) => r.id))
 			};
 		},
@@ -386,6 +389,28 @@ function supabaseRestoreBackend(): RestoreBackend {
 				// its own name for it, so only the link goes.
 				if ((e as { code?: unknown }).code !== '23503') throw e;
 				await send(rows.map((set) => ({ ...set, exercise_id: null })));
+			}
+		},
+		async fillGymSets(id, version, sets) {
+			markListsStale('history');
+			const send = async (rows: JsonObject[]) => {
+				const { data, error } = await supabase.rpc('save_gym_workout_edit', {
+					p_id: id,
+					p_expected_last_modified_at: version,
+					p_expected_sets: [],
+					p_patch: {},
+					p_sets: rows as Json
+				});
+				if (error) throw dbError(error);
+				return (data as { status?: unknown } | null)?.status === 'saved';
+			};
+			// The server gives each set its own id.
+			const rows = sets.map(({ id: _id, workout_id: _workout, ...set }) => set);
+			try {
+				return await send(rows);
+			} catch (e) {
+				if ((e as { code?: unknown }).code !== '23503') throw e;
+				return await send(rows.map((set) => ({ ...set, exercise_id: null })));
 			}
 		},
 		async upsertFood(rows) {

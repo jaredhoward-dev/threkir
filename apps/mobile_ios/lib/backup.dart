@@ -19,7 +19,8 @@ import 'loggable_message.dart';
 import 'local_gym_store.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
-import 'offline_sync_store.dart' show SyncState, SyncStateWire;
+import 'offline_sync_store.dart'
+    show SyncState, SyncStateWire, parseServerTimestamp, storedClockOrEpoch;
 import 'restore_columns.dart';
 import 'restore_warning.dart';
 import 'row_file.dart';
@@ -1249,7 +1250,11 @@ class BackupService {
     }
 
     await _restoreLogsOnline(apiNonNull, uid, gym, food,
-        consented: consented, owned: owned, idFor: idFor, result: result);
+        consented: consented,
+        owned: owned,
+        idFor: idFor,
+        gymStore: gymStore,
+        result: result);
 
     onProgress?.call(const RestoreProgress.done());
     noteIncompleteArchive(manifest, result);
@@ -1416,8 +1421,51 @@ class BackupService {
     ];
   }
 
+  /// Give a workout the account holds with no sets those of the backup, when
+  /// nothing has changed it since the backup was made (decisions § 3464). One
+  /// with a change on this phone the account has not taken is left alone.
+  static Future<bool> _fillHeldGymSets(
+    ApiClient api,
+    String uid,
+    String id,
+    Map<String, dynamic> record, {
+    required OwnedRows owned,
+    required LocalGymStore? gymStore,
+  }) async {
+    final version = owned.gymVersionsWithoutSets[id];
+    final held = parseServerTimestamp(version);
+    final archived = parseServerTimestamp(record['last_modified_at']);
+    final sets = wholeArchivedGymSets(record);
+    if (version == null ||
+        sets == null ||
+        held == null ||
+        archived == null ||
+        !held.isAtSameMomentAs(archived) ||
+        (gymStore?.hasUnsentChange(id) ?? false)) {
+      return false;
+    }
+    final answer = await fillGymSets(api, id, version: version, sets: sets);
+    if (answer.status != GymWorkoutSaveStatus.saved) return false;
+    if (gymStore?.byId(id) != null && api.userId == uid) {
+      final now = answer.copy!;
+      try {
+        await gymStore!.installRestored(StoredGymWorkout(
+          row: now.row,
+          sets: now.sets,
+          syncState: SyncState.synced,
+          lastModifiedAt: storedClockOrEpoch(now.version),
+        ));
+      } catch (e) {
+        debugPrint('[restore] gym sets not stored here: '
+            '${loggableMessage('$e')}');
+      }
+    }
+    return true;
+  }
+
   /// Gym workouts and the food log, straight to the account. Only what it does
-  /// not hold: a workout edited since the backup stays as it is now. The food
+  /// not hold: a workout edited since the backup stays as it is now, and one
+  /// an earlier restore left without its sets gets them. The food
   /// log is health data and is left out without consent, as the database would
   /// refuse it.
   Future<void> _restoreLogsOnline(
@@ -1428,6 +1476,7 @@ class BackupService {
     required bool consented,
     required OwnedRows owned,
     required String Function(String original, Set<String> held) idFor,
+    required LocalGymStore? gymStore,
     required RestoreResult result,
   }) async {
     final dropped = {'gym': <String>{}, 'food': <String>{}};
@@ -1448,8 +1497,14 @@ class BackupService {
         continue;
       }
       final id = idFor(origId, owned.gymWorkoutIds);
-      if (owned.gymWorkoutIds.contains(id)) continue;
       try {
+        if (owned.gymWorkoutIds.contains(id)) {
+          if (await _fillHeldGymSets(api, uid, id, record,
+              owned: owned, gymStore: gymStore)) {
+            result.gymWorkoutsImported++;
+          }
+          continue;
+        }
         await api.upsertGymWorkoutRowRaw(known(
             {...row, 'id': id, 'user_id': uid},
             kGymWorkoutRestoreColumns,
@@ -1472,6 +1527,13 @@ class BackupService {
         result.warn(RestoreWarning(RestoreWarningKind.gym,
             itemId: origId, error: e));
       }
+    }
+
+    // Those a restore made before signing in left here, not sent yet.
+    try {
+      await gymStore?.fillRestoredSets(gym);
+    } catch (e) {
+      result.warn(RestoreWarning(RestoreWarningKind.gym, error: e));
     }
 
     final foodRows = <Map<String, dynamic>>[];
@@ -1544,6 +1606,9 @@ class BackupService {
             gym,
             generateNewIds: generateNewIds,
           );
+          if (!generateNewIds) {
+            result.gymWorkoutsImported += await gymStore.fillRestoredSets(gym);
+          }
         } catch (e) {
           result.warn(RestoreWarning(RestoreWarningKind.gym, error: e));
         }

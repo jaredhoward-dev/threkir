@@ -167,6 +167,8 @@ export interface OwnedRows {
 	filledByRunId: ReadonlyMap<string, ReadonlySet<RunFillColumn>>;
 	routeIds: ReadonlySet<string>;
 	gymWorkoutIds: ReadonlySet<string>;
+	/** `last_modified_at` of each gym workout that has no sets. */
+	gymVersionsWithoutSets: ReadonlyMap<string, string>;
 	foodIds: ReadonlySet<string>;
 }
 
@@ -220,6 +222,11 @@ export interface RestoreBackend {
 	fetchOwned(): Promise<OwnedRows>;
 	upsertGymWorkout(row: JsonObject): Promise<void>;
 	upsertGymSets(rows: JsonObject[]): Promise<void>;
+	/**
+	 * Give a workout these sets, only while it has none and is still `version`.
+	 * False when it is not, and then nothing is written.
+	 */
+	fillGymSets(id: string, version: string, sets: JsonObject[]): Promise<boolean>;
 	upsertFood(rows: JsonObject[]): Promise<void>;
 	/**
 	 * False when the database skipped the run because it is in Recently
@@ -318,6 +325,7 @@ const NOTHING_OWNED: OwnedRows = {
 	filledByRunId: new Map(),
 	routeIds: new Set(),
 	gymWorkoutIds: new Set(),
+	gymVersionsWithoutSets: new Map(),
 	foodIds: new Set()
 };
 
@@ -671,8 +679,9 @@ export async function restoreOrchestrate(
 
 /**
  * Gym workouts and the food log. Only what the account does not hold: a
- * workout edited since the backup stays as it is now. The food log is health
- * data and is left out without consent, as the database would refuse it.
+ * workout edited since the backup stays as it is now, and one an earlier
+ * restore left without its sets gets them. The food log is health data and is
+ * left out without consent, as the database would refuse it.
  */
 async function restoreLogs(
 	parsed: ParsedBackup,
@@ -706,8 +715,14 @@ async function restoreLogs(
 			continue;
 		}
 		const id = await idFor(origId, owned.gymWorkoutIds);
-		if (owned.gymWorkoutIds.has(id)) continue;
 		try {
+			if (owned.gymWorkoutIds.has(id)) {
+				const version = versionLackingSets(row, sets, owned.gymVersionsWithoutSets.get(id));
+				if (version !== null && (await backend.fillGymSets(id, version, sets))) {
+					result.gymWorkoutsImported++;
+				}
+				continue;
+			}
 			await backend.upsertGymWorkout(
 				known({ ...row, id, user_id: userId }, GYM_WORKOUT_RESTORE_COLUMNS, 'gym')
 			);
@@ -748,6 +763,28 @@ async function restoreLogs(
 	}
 	noteDroppedColumns('gym', [...dropped.gym], result);
 	noteDroppedColumns('food', [...dropped.food], result);
+}
+
+/**
+ * The version at which a workout the account holds is missing the sets the
+ * backup has for it, or null when that is not certain. Every change to a
+ * workout's sets moves its `last_modified_at`, so none there at the version the
+ * backup has with sets means they never arrived; at any other version the
+ * runner may have taken them away (decisions § 3464). A list shorter than the
+ * row's own count is not the whole of it. The phone's `_fillHeldGymSets`
+ * applies the same rule.
+ */
+function versionLackingSets(
+	row: JsonObject,
+	sets: readonly JsonObject[],
+	held: string | undefined
+): string | null {
+	if (held === undefined || sets.length === 0) return null;
+	if (typeof row.set_count === 'number' && row.set_count !== sets.length) return null;
+	const archived = row.last_modified_at;
+	if (typeof archived !== 'string' || Date.parse(archived) !== Date.parse(held)) return null;
+	// The backup's own, so the server compares the two past the millisecond.
+	return archived;
 }
 
 const LOG_CHUNK = 200;

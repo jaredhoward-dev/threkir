@@ -82,6 +82,7 @@ class Database {
 				})),
 				routeIds: ids(this.routes),
 				gymWorkoutIds: ids(this.gym),
+				gymVersionsWithoutSets: new Map(),
 				foodIds: ids(this.food)
 			}),
 			upsertRoute: async (row) => this.put(this.routes, row, uid),
@@ -106,6 +107,7 @@ class Database {
 			},
 			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),
 			upsertGymSets: async () => {},
+			fillGymSets: async () => false,
 			upsertFood: async (rows) => {
 				for (const r of rows) this.put(this.food, r, uid);
 			}

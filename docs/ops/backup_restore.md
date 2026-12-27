@@ -280,6 +280,14 @@ may hold more than the archive did, so all-time records wait for a refresh or
 for the older workouts to be read. An online restore writes to the account, not
 the store.
 
+A workout already held is left as it is, with one exception: one with no sets at
+all, at the very `last_modified_at` the file has it at with sets, gets them.
+Restores on a phone before decisions § 3454 lost the sets of an "Everything"
+file, and restoring the file again mends that (decisions § 3464). Every change to
+a workout's sets moves the stamp, so at any other stamp the runner may have taken
+them away and nothing is written. The account checks both under the row's lock,
+so a second restore, or another device, adds nothing twice.
+
 A food entry's catalogue product is `product_ref`. Files made before migration
 `20280304100000` hold it in `external_id`, and it moves across on restore, so a
 product logged since does not block the old rows.

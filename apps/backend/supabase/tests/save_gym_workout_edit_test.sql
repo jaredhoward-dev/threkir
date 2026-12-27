@@ -9,8 +9,10 @@
 --      totals right; a patch alone leaves the sets as they are.
 --   4. A set the table refuses rolls the whole edit back.
 --   5. A draft is still refused over a finished workout.
+--   6. Sets saved over a version with none go in once, which is how a restore
+--      gives a workout back the sets it lacks (decisions § 3464).
 begin;
-select plan(21);
+select plan(24);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -111,6 +113,20 @@ select throws_ok(
        (select last_modified_at from gym_workouts where id = '3f420000-0000-4000-8000-000000000001'),
        null, '{"metadata": {"gym_session_draft": {"results": []}}}', null) $$,
   'GYFD1', null, 'a draft is still refused over a finished workout');
+
+-- ── Sets for a workout that has none ──
+insert into gym_workouts (id, user_id, started_at, last_modified_at)
+values ('3f420000-0000-4000-8000-000000000002', '3f420000-0000-4000-8000-0000000000a1', now() - interval '2 days',
+        '2026-12-01T10:00:00.123456Z');
+select is(
+  save_gym_workout_edit('3f420000-0000-4000-8000-000000000002', '2026-12-01T10:00:00.123456Z', '[]', '{}',
+    (select v from given where k = 'next')) ->> 'status',
+  'saved', 'a workout with no sets takes the ones a backup has');
+select is(
+  save_gym_workout_edit('3f420000-0000-4000-8000-000000000002', '2026-12-01T10:00:00.123456Z', '[]', '{}',
+    (select v from given where k = 'next')) ->> 'status',
+  'changed', 'and not a second time');
+select is((select count(*)::integer from gym_sets where workout_id = '3f420000-0000-4000-8000-000000000002'), 3, 'so each is there once');
 
 reset role;
 set local role anon;
