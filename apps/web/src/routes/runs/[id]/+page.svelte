@@ -2304,7 +2304,7 @@
 								type="button"
 								class="meta-item pr-chip"
 								onclick={() => handleShareImage('pr')}
-								disabled={generatingImage}
+								aria-disabled={generatingImage}
 								data-testid="run-share-pr"
 							>
 								<span class="material-symbols" aria-hidden="true">military_tech</span>
@@ -2423,7 +2423,7 @@
 							aria-label={m('runDetail.shareImageAria')}
 							title={m('runDetail.shareImage')}
 							onclick={() => handleShareImage()}
-							disabled={generatingImage}
+							aria-disabled={generatingImage}
 						>
 							<span class="material-symbols">image</span>
 						</button>
@@ -4066,7 +4066,7 @@
 		cursor: pointer;
 	}
 
-	.pr-chip:disabled {
+	.pr-chip[aria-disabled='true'] {
 		cursor: progress;
 		opacity: 0.6;
 	}

@@ -769,6 +769,43 @@ test.describe('/settings/gear — rotations', () => {
 		expect(ghostStillThere).toBe(1);
 	});
 
+	test('Enter twice in the name field creates one rotation, and an empty name none', async ({
+		page,
+		mockRoute
+	}) => {
+		const rotName = `E2E Twice ${Date.now()}`;
+		let posts = 0;
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		await mockRoute(page, '**/rest/v1/gear_rotations*', async (route) => {
+			if (route.request().method() === 'POST') {
+				posts++;
+				await held;
+			}
+			await route.continue();
+		});
+		await page.goto('/settings/gear');
+		const field = page.locator('.rotation-create input');
+		const create = page.locator('.rotation-create').getByRole('button', { name: 'Create' });
+		await field.focus();
+		await page.keyboard.press('Enter');
+		expect(posts).toBe(0);
+
+		await field.fill(rotName);
+		await page.keyboard.press('Enter');
+		await expect.poll(() => posts).toBe(1);
+		await page.keyboard.press('Enter');
+		await create.focus();
+		await page.keyboard.press('Enter');
+		await expect(create).toBeFocused();
+
+		answer();
+		await expect(page.locator('.rotation-row', { hasText: rotName })).toHaveCount(1);
+		await expect(field).toHaveValue('');
+		await expect(create).toBeFocused();
+		expect(posts).toBe(1);
+	});
+
 	test('rename a rotation persists', async ({ page }) => {
 		const admin = getAdminClient();
 		const orig = `E2E Rot ${Date.now()}`;
@@ -889,6 +926,8 @@ test.describe('/settings/gear — rotation next-up', () => {
 				page.locator('.gear-row', { hasText: freshName }).locator('.default-pill')
 			).toBeVisible({ timeout: 5_000 });
 			await expect(nextUp).toContainText('Already the current pair');
+			// The press took its own button away, so what it changed has focus.
+			await expect(nextUp).toBeFocused();
 
 			await expect
 				.poll(

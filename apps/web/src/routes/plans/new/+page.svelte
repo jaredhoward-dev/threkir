@@ -167,6 +167,9 @@
 	let cloning = $state(false);
 	let selectedStarterId = $state('');
 	let creatingStarter = $state(false);
+	/// The plan exists and its page is loading, so another press would make a
+	/// second one. The busy flags are down by then, or their guard would stop it.
+	let openingPlan = $state(false);
 	let gymSuggestions = $state<string[]>([]);
 
 	const headingKey = $derived(
@@ -315,7 +318,7 @@
 	}
 
 	async function cloneSelected() {
-		if (!selectedTemplateId || !startDate || cloning) return;
+		if (!selectedTemplateId || !startDate || cloning || openingPlan) return;
 		const option = templates.find((t) => t.template.id === selectedTemplateId);
 		if (!option) return;
 		const start = startDate;
@@ -338,10 +341,12 @@
 				showToast(m('plansNew.toastCreated'));
 				// The busy guard refuses navigation while the clone is in flight.
 				cloning = false;
-				goto(`/plans/${outcome.value}`);
+				openingPlan = true;
+				await goto(`/plans/${outcome.value}`);
 			} catch (e) {
 				showToast(m('plansNew.toastCloneFailed', { error: errorCopy(e, m, 'plansNew.toastCloneFailed') }), 'error');
 			} finally {
+				openingPlan = false;
 				cloning = false;
 			}
 		};
@@ -372,7 +377,7 @@
 	}
 
 	async function createFromStarter() {
-		if (!selectedStarterId || !startDate || creatingStarter) return;
+		if (!selectedStarterId || !startDate || creatingStarter || openingPlan) return;
 		alignStarterStart();
 		const starterId = selectedStarterId;
 		const start = startDate;
@@ -409,13 +414,15 @@
 				}
 				showToast(m('plansNew.toastCreated'));
 				creatingStarter = false;
-				goto(`/plans/${outcome.value.id}`);
+				openingPlan = true;
+				await goto(`/plans/${outcome.value.id}`);
 			} catch (e) {
 				showToast(
 					m('plansNew.toastCreateFailed', { error: errorCopy(e, m, 'plansNew.toastCreateFailed') }),
 					'error'
 				);
 			} finally {
+				openingPlan = false;
 				creatingStarter = false;
 			}
 		};
@@ -519,7 +526,8 @@
 			<button
 				class="btn btn-primary"
 				type="button"
-				disabled={!selectedStarterId || !startDate || creatingStarter}
+				disabled={!selectedStarterId || !startDate}
+				aria-disabled={creatingStarter || openingPlan}
 				onclick={createFromStarter}
 			>
 				{#if creatingStarter}
@@ -575,7 +583,7 @@
 				<button
 					class="btn btn-primary"
 					type="button"
-					aria-disabled={!selectedTemplateId || !startDate || cloning}
+					aria-disabled={!selectedTemplateId || !startDate || cloning || openingPlan}
 					onclick={cloneSelected}
 				>
 					{#if cloning}

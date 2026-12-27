@@ -128,7 +128,7 @@
 
 	async function handleAddWear() {
 		const note = wearNote.trim();
-		if (!editingId || !note) return;
+		if (!editingId || !note || addingWear) return;
 		addingWear = true;
 		try {
 			const created = await addGearWearLog({
@@ -231,7 +231,7 @@
 
 	async function handleCreateRotation() {
 		const name = newRotationName.trim();
-		if (!name) return;
+		if (!name || creatingRotation) return;
 		creatingRotation = true;
 		try {
 			await createGearRotation(name);
@@ -326,6 +326,7 @@
 	let movingStar = $state(false);
 
 	async function handleWearNext(g: GearWithDistance) {
+		if (movingStar) return;
 		movingStar = true;
 		try {
 			await setDefaultGear(g.id, g.kind);
@@ -765,7 +766,7 @@
 					maxlength="60"
 					placeholder={t('settingsGear.rotationNamePlaceholder')}
 				/>
-				<button class="btn-primary btn-sm" type="submit" disabled={creatingRotation || !newRotationName.trim()}>
+				<button class="btn-primary btn-sm" type="submit" aria-disabled={creatingRotation || !newRotationName.trim()}>
 					{t('settingsGear.rotationCreate')}
 				</button>
 			</form>
@@ -790,7 +791,7 @@
 									{t('settingsGear.rotationMemberCount', { n: r.gear_ids.length })}
 								</span>
 								{#if next}
-									<div class="rotation-next" data-testid="rotation-next">
+									<div class="rotation-next" id="rotation-next-{r.id}" data-testid="rotation-next">
 										<span class="rotation-next-name">
 											{t('settingsGear.rotationNextUp', { name: next.picked.name })}
 										</span>
@@ -800,9 +801,9 @@
 											<button
 												class="btn-outline btn-sm"
 												type="button"
-												disabled={movingStar}
+												aria-disabled={movingStar}
 												aria-label={t('settingsGear.rotationMakeCurrentLabel', { name: next.picked.name })}
-												onclick={() => handleWearNext(next.picked)}
+												onclick={handsFocus(() => handleWearNext(next.picked), `#rotation-next-${r.id}`)}
 											>
 												{t('settingsGear.rotationMakeCurrent')}
 											</button>
@@ -1015,7 +1016,7 @@
 					<button
 						type="button"
 						class="btn-outline btn-sm wear-add-btn"
-						disabled={addingWear || !wearNote.trim()}
+						aria-disabled={addingWear || !wearNote.trim()}
 						onclick={handleAddWear}
 					>
 						{addingWear ? t('settingsGear.wearLogAdding') : t('settingsGear.wearLogAdd')}

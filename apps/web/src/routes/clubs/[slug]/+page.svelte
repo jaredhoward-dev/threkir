@@ -153,9 +153,9 @@
 	let transferRouteId = $state('');
 	let clubTemplates = $state<TrainingPlan[]>([]);
 	let sessionTemplates = $state<SessionPlan[]>([]);
-	let adoptingSession = $state('');
+	let adoptingSession = $state<string | null>(null);
 	let gymRoutineTemplates = $state<(GymRoutineSummary & OfficialFlag)[]>([]);
-	let adoptingRoutine = $state('');
+	let adoptingRoutine = $state<string | null>(null);
 	const templatesCount = $derived(
 		clubTemplates.length + sessionTemplates.length + gymRoutineTemplates.length
 	);
@@ -484,14 +484,14 @@
 		try {
 			const newId = await cloneGymRoutineTemplate(templateId);
 			showToast(tr('clubHome.gymRoutineAdopted'));
-			goto(`/gym/routines/${newId}`);
+			await goto(`/gym/routines/${newId}`);
 		} catch (e) {
 			showToast(
 				tr('clubHome.toastFailed', { error: errorCopy(e, tr, 'clubHome.toastFailed') }),
 				'error'
 			);
 		} finally {
-			adoptingRoutine = '';
+			adoptingRoutine = null;
 		}
 	}
 
@@ -507,7 +507,7 @@
 				'error'
 			);
 		} finally {
-			adoptingSession = '';
+			adoptingSession = null;
 		}
 	}
 
@@ -1930,7 +1930,7 @@
 										<button
 											class="btn btn-primary btn-sm"
 											type="button"
-											disabled={adoptingSession === s.id}
+											aria-disabled={adoptingSession !== null}
 											onclick={() => adoptSessionTemplate(s.id)}
 											data-testid="session-template-adopt"
 										>
@@ -1966,7 +1966,7 @@
 										<button
 											class="btn btn-primary btn-sm"
 											type="button"
-											disabled={adoptingRoutine === g.id}
+											aria-disabled={adoptingRoutine !== null}
 											onclick={() => adoptGymRoutineTemplate(g.id)}
 											data-testid="gym-routine-template-adopt"
 										>
