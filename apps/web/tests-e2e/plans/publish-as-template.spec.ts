@@ -98,6 +98,7 @@ test.describe('Plan publish-as-template — round-trip', () => {
 		await expect(publishRow.locator('select')).toHaveValue('', {
 			timeout: 10_000
 		});
+		await expect(publishRow.getByRole('button', { name: 'Publish' })).toBeFocused();
 
 		// Source plan untouched — name, status, is_template, club_id,
 		// and parent_template_id are all exactly what they were
