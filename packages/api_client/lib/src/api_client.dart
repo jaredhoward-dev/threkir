@@ -265,6 +265,12 @@ class ApiClient {
   /// (`RouteLinkKeeper` in `sync_service.dart`).
   static void Function(String runId, String routeId)? onRunRouteLinkDropped;
 
+  /// Whether the caller still has this route to send. The server can hold
+  /// another account's under the id, which the foreign key accepts, so a run
+  /// goes up without the link and [onRunRouteLinkDropped] is told, as for a
+  /// route the server does not have.
+  static bool Function(String routeId)? runRouteLinkWaits;
+
   static void _notifyRunRouteLinkDropped(String runId, String routeId) {
     try {
       onRunRouteLinkDropped?.call(runId, routeId);
@@ -2406,13 +2412,26 @@ class ApiClient {
     String? onConflict, {
     bool insertOnly = false,
   }) async {
-    final Object body = rows.length == 1 ? rows.single : rows;
+    final waiting = <String, String>{
+      for (final row in rows)
+        if (row[RunRow.colRouteId] case final String routeId
+            when runRouteLinkWaits?.call(routeId) ?? false)
+          row[RunRow.colId] as String: routeId,
+    };
+    final sent = [
+      for (final row in rows)
+        waiting.containsKey(row[RunRow.colId])
+            ? ({...row}..remove(RunRow.colRouteId))
+            : row,
+    ];
+    final Object body = sent.length == 1 ? sent.single : sent;
     if (onConflict == null) {
       await _client.from(RunRow.table).upsert(body);
     } else {
       await _client.from(RunRow.table).upsert(body,
           onConflict: onConflict, ignoreDuplicates: insertOnly);
     }
+    waiting.forEach(_notifyRunRouteLinkDropped);
   }
 
   static bool _isDeadRunEventStamp(PostgrestException e) =>

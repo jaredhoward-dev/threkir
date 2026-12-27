@@ -1104,7 +1104,7 @@ void main() {
     });
 
     test('changes nothing when it cannot be read, or holds no row', () async {
-      await prefs.setUseMiles(true);
+      await prefs.setUseMiles(true, byRunner: false);
       for (final read in <Future<String?> Function()>[
         () async => throw Exception('network down'),
         () async => null,
@@ -1115,6 +1115,41 @@ void main() {
         expect(await svc.refresh(), isTrue);
         expect(prefs.useMiles, isTrue);
       }
+    });
+
+    test('gives way to a unit chosen before signing in, which is saved to the '
+        'account', () async {
+      column = () async => 'km';
+      await prefs.setUseMiles(true);
+      sync({});
+      await svc.onSignedIn();
+      expect(prefs.useMiles, isTrue);
+      expect(service.server['preferred_unit'], 'mi');
+      expect(prefs.unitChosenHere, isFalse);
+
+      service.server = {};
+      await svc.refresh();
+      expect(prefs.useMiles, isFalse, reason: 'an undo still has the column');
+    });
+
+    test('a unit the account names comes before one chosen signed out',
+        () async {
+      await prefs.setUseMiles(true);
+      sync({'preferred_unit': 'km'});
+      await svc.onSignedIn();
+      expect(prefs.useMiles, isFalse);
+      expect(service.server['preferred_unit'], 'km');
+    });
+
+    test('miles chosen on a build that kept no note of it survive', () async {
+      SharedPreferences.setMockInitialValues({'use_miles': true});
+      prefs = Preferences();
+      await prefs.init();
+      column = () async => 'km';
+      sync({});
+      await svc.onSignedIn();
+      expect(prefs.useMiles, isTrue);
+      expect(service.server['preferred_unit'], 'mi');
     });
 
     test('is not asked over a saved copy of the bags', () async {

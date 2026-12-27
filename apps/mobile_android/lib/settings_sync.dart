@@ -163,10 +163,20 @@ class SettingsSyncService extends ChangeNotifier {
     await _applyProfileUnit(loaded, mayApply);
   }
 
+  /// A unit the runner chose before signing in, or that never reached the
+  /// account. An older build kept no note of that: there, miles this account's
+  /// settings had not named was a choice, since only those two set it.
+  bool _unitChosenHere(SettingsService loaded) =>
+      preferences.unitChosenHere ??
+      (preferences.useMiles &&
+          loaded.universalBeforeLoad?[SettingsKeys.preferredUnit] == null);
+
   /// The unit in the profile column, for an account whose bags name none, in
   /// the order web reads them (`effectivePreferredUnit`). Only against bags the
   /// server returned: a saved copy without the key does not say it is unset. A
-  /// column that cannot be read changes nothing.
+  /// column that cannot be read changes nothing. A unit the runner chose on this
+  /// phone comes first, and is saved to the account: every account's column has
+  /// a value, so it cannot say that somebody picked it.
   Future<void> _applyProfileUnit(
       SettingsService loaded, bool Function()? mayApply) async {
     final read = profileUnitReader;
@@ -174,7 +184,16 @@ class SettingsSyncService extends ChangeNotifier {
         loaded.isServerHydrated &&
         loaded.device[SettingsKeys.preferredUnit] == null &&
         loaded.universal[SettingsKeys.preferredUnit] == null;
-    if (read == null || !unset()) return;
+    if (!unset()) return;
+    if (_unitChosenHere(loaded)) {
+      try {
+        await pushPreferredUnit();
+      } catch (e) {
+        debugPrint('[SettingsSyncService] unit chosen here not saved: $e');
+      }
+      return;
+    }
+    if (read == null) return;
     final String? unit;
     try {
       unit = await read().timeout(kBackendLoadTimeout);
@@ -381,6 +400,7 @@ class SettingsSyncService extends ChangeNotifier {
     if (s.device[SettingsKeys.preferredUnit] != null) {
       await s.updateDevice(change);
     }
+    await preferences.settleUnitChoice();
     notifyListeners();
   }
 
@@ -510,7 +530,9 @@ class SettingsSyncService extends ChangeNotifier {
     if (unit is String) {
       final useMiles = unit == 'mi';
       if (useMiles != preferences.useMiles) {
-        preferences.setUseMiles(useMiles);
+        preferences.setUseMiles(useMiles, byRunner: false);
+      } else if (preferences.unitChosenHere != false) {
+        unawaited(preferences.settleUnitChoice());
       }
     }
     final dat = prefs[SettingsKeys.defaultActivityType];

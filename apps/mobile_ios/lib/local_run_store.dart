@@ -1337,6 +1337,7 @@ class LocalRunStore extends ChangeNotifier {
       });
 
   Future<bool> _update(Run updated, {bool byRunner = true}) async {
+    updated = _withCurrentRoute(updated);
     if (!_hasRunFile(updated.id)) {
       await _catchUpMoved();
       final id = currentRunId(updated.id);

@@ -583,12 +583,14 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     if (!ok) return;
     if (!mounted) return;
     setState(() => _deleting = true);
-    final ids = Set<String>.from(_selected);
+    final store = widget.routeStore;
+    final ids = {for (final id in _selected) store.currentRouteId(id)};
+    final unsent = ids.where(store.holdsUnsent).toSet();
     final failedIds = <String>{};
     final refusedIds = <String>{};
     final api = widget.apiClient;
     if (api != null && api.userId != null) {
-      for (final id in ids) {
+      for (final id in ids.difference(unsent)) {
         try {
           await api.deleteRoute(id);
         } on RouteDeleteRefusedException {
@@ -602,7 +604,9 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
       }
     }
     final ok2 = ids.difference(failedIds).difference(refusedIds);
-    if (ok2.isNotEmpty) await widget.routeStore.deleteMany(ok2);
+    if (ok2.isNotEmpty) {
+      await store.deleteAsked(ok2, ownerUserId: api?.userId);
+    }
     if (failedIds.isNotEmpty) {
       // Queue the failed ids for retry so a partial-delete failure
       // isn't abandoned — SyncService drains this on its usual triggers
@@ -675,9 +679,10 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
     );
   }
 
-  Future<void> _toggleStar(cm.Route route) async {
-    final next = !route.isStarred;
+  Future<void> _toggleStar(cm.Route shown) async {
     final store = widget.routeStore;
+    final route = store.currentRoute(shown);
+    final next = !route.isStarred;
     final api = widget.apiClient;
     final pushed = api != null &&
         api.userId != null &&
