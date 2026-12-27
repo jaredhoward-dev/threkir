@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
+import { pressStep } from '../fixtures/gym_runner';
 
 /**
  * Gym routine → guided runner → progression journey — the gym-programming
@@ -167,7 +168,7 @@ test.describe('gym routine runner journey — author → guided run → adherenc
 				await expect(band).toContainText('Set 1/3');
 				await expect(page.getByTestId('gym-set-reps')).toHaveValue('5');
 				await expect(page.getByTestId('gym-set-weight')).toHaveValue('100');
-				await page.getByTestId('gym-step-complete').click();
+				await pressStep(page, 'complete');
 
 				// Step 2 — the superset partner (accessory), not the main lift's
 				// second set.
@@ -175,12 +176,12 @@ test.describe('gym routine runner journey — author → guided run → adherenc
 				await expect(band).toContainText('Set 2/3');
 				await expect(page.getByTestId('gym-set-reps')).toHaveValue('8');
 				await expect(page.getByTestId('gym-set-weight')).toHaveValue('40');
-				await page.getByTestId('gym-step-complete').click();
+				await pressStep(page, 'complete');
 
 				// Step 3 — back to the main lift for round two of the superset.
 				await expect(band).toContainText(mainLift);
 				await expect(band).toContainText('Set 3/3');
-				await page.getByTestId('gym-step-complete').click();
+				await pressStep(page, 'complete');
 
 				// All steps drained → the finish panel; save the session. The runner
 				// persists one gym_workout linked to the routine, then client-side

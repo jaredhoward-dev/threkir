@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
+import { pressStep } from '../fixtures/gym_runner';
 
 /**
  * /gym programming engine — DEPTH coverage of the routines → supersets →
@@ -266,17 +267,17 @@ test.describe('/gym programming — routines → supersets → runner → progre
 		await expect(band).toContainText('Set 1/4');
 
 		// Step 2 — B1 (the superset partner, not A's second set).
-		await page.getByTestId('gym-step-complete').click();
+		await pressStep(page, 'complete');
 		await expect(band).toContainText(exB);
 		await expect(band).toContainText('Set 2/4');
 
 		// Step 3 — back to A for its second set (round 2 of the superset).
-		await page.getByTestId('gym-step-complete').click();
+		await pressStep(page, 'complete');
 		await expect(band).toContainText(exA);
 		await expect(band).toContainText('Set 3/4');
 
 		// Step 4 — the standalone C, after the whole superset group drains.
-		await page.getByTestId('gym-step-complete').click();
+		await pressStep(page, 'complete');
 		await expect(band).toContainText(exC);
 		await expect(band).toContainText('Set 4/4');
 	});
@@ -305,8 +306,8 @@ test.describe('/gym programming — routines → supersets → runner → progre
 
 		await startSession(page, routineId);
 		// Complete both sets at the prefilled target (5 @ 100, both hit).
-		await page.getByTestId('gym-step-complete').click();
-		await page.getByTestId('gym-step-complete').click();
+		await pressStep(page, 'complete');
+		await pressStep(page, 'complete');
 		await expect(page.getByTestId('gym-session-finish')).toBeVisible({ timeout: 10_000 });
 		await page.getByTestId('gym-session-finish-save').click();
 		await page.waitForURL(/\/gym\/[0-9a-f-]+$/, { timeout: 15_000 });
@@ -348,7 +349,7 @@ test.describe('/gym programming — routines → supersets → runner → progre
 		// as hit (session Completed), but linear progression requires hitting the
 		// FULL rep target to add load — 4 < 5 → it holds.
 		await page.getByTestId('gym-set-reps').fill('4');
-		await page.getByTestId('gym-step-complete').click();
+		await pressStep(page, 'complete');
 		await expect(page.getByTestId('gym-session-finish')).toBeVisible({ timeout: 10_000 });
 		await page.getByTestId('gym-session-finish-save').click();
 		await page.waitForURL(/\/gym\/[0-9a-f-]+$/, { timeout: 15_000 });
@@ -383,9 +384,9 @@ test.describe('/gym programming — routines → supersets → runner → progre
 
 		await startSession(page, routineId);
 		// Complete set 1 + set 2 at target, SKIP set 3 → 2/3 hit = 0.667 < 0.8.
-		await page.getByTestId('gym-step-complete').click();
-		await page.getByTestId('gym-step-complete').click();
-		await page.getByTestId('gym-step-skip').click();
+		await pressStep(page, 'complete');
+		await pressStep(page, 'complete');
+		await pressStep(page, 'skip');
 		await expect(page.getByTestId('gym-session-finish')).toBeVisible({ timeout: 10_000 });
 		await page.getByTestId('gym-session-finish-save').click();
 		await page.waitForURL(/\/gym\/[0-9a-f-]+$/, { timeout: 15_000 });

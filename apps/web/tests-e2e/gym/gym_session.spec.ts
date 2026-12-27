@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
+import { pressStep } from '../fixtures/gym_runner';
 
 /**
  * /gym/session/[routineId] — the gym guided-session runner (gym_programming.md
@@ -131,7 +132,7 @@ test.describe('/gym/session — guided runner', () => {
 			await expect(band).toContainText('Set 1/3');
 			await expect(band).toContainText(r.pressExercise);
 
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 
 			// rest_s > 0 on Press set 1 → the rest timer interposes before the
 			// counter advances. Skip it, then we are on step 2.
@@ -153,7 +154,7 @@ test.describe('/gym/session — guided runner', () => {
 
 			await expect(page.getByTestId('gym-rest-timer')).toHaveCount(0);
 
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 
 			const timer = page.getByTestId('gym-rest-timer');
 			await expect(timer).toBeVisible({ timeout: 10_000 });
@@ -177,12 +178,12 @@ test.describe('/gym/session — guided runner', () => {
 			await startSession(page, r.id);
 
 			// Skip the very first set (no rest precedes it) → straight to set 2.
-			await page.getByTestId('gym-step-skip').click();
+			await pressStep(page, 'skip');
 			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/3');
 
 			// Complete set 2, skip past its rest, complete the final set, finish.
-			await page.getByTestId('gym-step-complete').click();
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
+			await pressStep(page, 'complete');
 			await page.getByTestId('gym-session-finish-save').click();
 
 			await page.waitForURL(/\/gym\/[0-9a-f-]+$/, { timeout: 15_000 });
@@ -225,10 +226,10 @@ test.describe('/gym/session — guided runner', () => {
 			await startSession(page, r.id);
 
 			// Complete set 1 (prefilled 5 @ 60) → rest → skip → set 2 → set 3.
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await page.getByTestId('rest-skip').click();
-			await page.getByTestId('gym-step-complete').click();
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
+			await pressStep(page, 'complete');
 
 			await expect(page.getByTestId('gym-session-finish')).toBeVisible({ timeout: 10_000 });
 			await page.getByTestId('gym-session-finish-save').click();

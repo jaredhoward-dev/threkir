@@ -13,6 +13,7 @@ import {
 	insertRun,
 } from '../fixtures/simulate';
 import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
+import { pressStep } from '../fixtures/gym_runner';
 
 /**
  * Moving between two addresses of one route (decisions § 3428). SvelteKit
@@ -180,7 +181,7 @@ test.describe('two addresses of one page', () => {
 
 			await page.goto(`/gym/session/${a.id}`);
 			await expect(band).toContainText(a.lift, { timeout: 15_000 });
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await expect(band).toContainText('Set 2/2');
 
 			await followLink(page, `/gym/session/${b.id}`);

@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 import { readCount, readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
+import { pressStep } from '../fixtures/gym_runner';
 
 /**
  * /gym/session/[routineId] — the draft / resume path (decisions.md § 483,
@@ -111,7 +112,7 @@ test.describe('/gym/session — draft and resume', () => {
 		const r = await seedRoutine(Date.now());
 		try {
 			await startSession(page, r.id);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/3');
 
 			const draft = await waitForDraft(r.title);
@@ -130,8 +131,8 @@ test.describe('/gym/session — draft and resume', () => {
 
 			// Finishing from the resumed runner replaces the draft in place: one
 			// row, no fork, and the marker is gone because it is no longer in flight.
-			await page.getByTestId('gym-step-complete').click();
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
+			await pressStep(page, 'complete');
 			await page.getByTestId('gym-session-finish-save').click();
 			await page.waitForURL(/\/gym\/[0-9a-f-]+$/, { timeout: 15_000 });
 
@@ -150,7 +151,7 @@ test.describe('/gym/session — draft and resume', () => {
 		const r = await seedRoutine(Date.now());
 		try {
 			await startSession(page, r.id);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/3');
 
 			await page.getByTestId('gym-session-discard').click();
@@ -175,7 +176,7 @@ test.describe('/gym/session — draft and resume', () => {
 		const r = await seedRoutine(Date.now());
 		try {
 			await startSession(page, r.id);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await page.getByTestId('gym-session-discard').click();
 			await page.getByTestId('gym-leave-keep-draft').click();
 			await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`), { timeout: 15_000 });
@@ -202,7 +203,7 @@ test.describe('/gym/session — draft and resume', () => {
 		const r = await seedRoutine(Date.now());
 		try {
 			await startSession(page, r.id);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await page.getByTestId('gym-session-discard').click();
 			await page.getByTestId('gym-leave-keep-draft').click();
 			await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`), { timeout: 15_000 });
@@ -225,7 +226,7 @@ test.describe('/gym/session — draft and resume', () => {
 		const r = await seedRoutine(Date.now());
 		try {
 			await startSession(page, r.id);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/3');
 
 			await page.getByRole('link', { name: /Back to routines/ }).click();
@@ -252,7 +253,7 @@ test.describe('/gym/session — draft and resume', () => {
 		const r = await seedRoutine(Date.now());
 		try {
 			await startSession(page, r.id);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/3');
 
 			// Fail every gym_workouts write so the draft cannot land.
@@ -295,7 +296,7 @@ test.describe('/gym/session — draft and resume', () => {
 		const admin = getAdminClient();
 		try {
 			await startSession(page, r.id);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			const draft = await waitForDraft(r.title);
 			const { error } = await admin
 				.from('gym_workouts')
@@ -310,7 +311,7 @@ test.describe('/gym/session — draft and resume', () => {
 				.insert({ workout_id: draft.id, set_index: 1, exercise_name: 'Phone curl', reps: 9 });
 
 			await expect(page.getByTestId('gym-finished-elsewhere')).toBeVisible({ timeout: 25_000 });
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await page.getByTestId('gym-session-discard').click();
 			await expect(page.getByTestId('gym-leave-discard')).toHaveCount(0);
 			await page.getByTestId('gym-leave-keep-draft').click();
@@ -387,11 +388,11 @@ test.describe('/gym/session — draft and resume', () => {
 				stalled = { url: sent.url(), headers: await sent.allHeaders(), body: sent.postData() ?? '' };
 			});
 			await startSession(page, r.id);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await expect.poll(() => stalled !== null, { timeout: 20_000 }).toBe(true);
 
-			await page.getByTestId('gym-step-complete').click();
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
+			await pressStep(page, 'complete');
 			await page.getByTestId('gym-session-finish-save').click();
 			await page.waitForURL(/\/gym\/[0-9a-f-]+$/, { timeout: 30_000 });
 			await page.close();
@@ -439,7 +440,7 @@ test.describe('/gym/session — draft and resume', () => {
 				await route.continue();
 			});
 			await startSession(page, r.id);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await expect.poll(() => held, { timeout: 20_000 }).toBe(true);
 			await waitForDraft(r.title);
 

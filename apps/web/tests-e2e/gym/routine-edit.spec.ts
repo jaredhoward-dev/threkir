@@ -5,6 +5,7 @@ import { readRow, readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { setUserSetting } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
+import { pressStep } from '../fixtures/gym_runner';
 
 /**
  * /gym/routines/[id]/edit — a saved routine opened in the create form
@@ -435,7 +436,7 @@ test.describe('/gym/routines/[id]/edit', () => {
 			await page.goto(`/gym/session/${r.id}`);
 			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/2');
 			await expect(page.getByTestId('gym-exec-band')).toContainText(r.row);
-			await page.getByTestId('gym-step-complete').click();
+			await pressStep(page, 'complete');
 			await page.getByTestId('gym-session-finish-save').click();
 			await page.waitForURL(new RegExp(`/gym/${workoutId}$`));
 			const { sets } = await workoutAsStored(workoutId);

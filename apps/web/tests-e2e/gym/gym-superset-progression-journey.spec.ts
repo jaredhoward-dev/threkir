@@ -5,6 +5,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { readRows } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { pressStep } from '../fixtures/gym_runner';
 
 /**
  * Gym P2 supersets + P4 progression journey — the gym-programming engine's
@@ -213,24 +214,24 @@ test.describe('gym superset + progression journey — 3-member chain → guided 
 					await expect(band).toContainText('Set 1/5');
 					await expect(page.getByTestId('gym-set-reps')).toHaveValue('8');
 					await expect(page.getByTestId('gym-set-weight')).toHaveValue('100');
-					await page.getByTestId('gym-step-complete').click();
+					await pressStep(page, 'complete');
 
 					// Step 2 — B (the superset partner), not A's second set.
 					await expect(band).toContainText(exB);
 					await expect(band).toContainText('Set 2/5');
 					await expect(page.getByTestId('gym-set-reps')).toHaveValue('10');
-					await page.getByTestId('gym-step-complete').click();
+					await pressStep(page, 'complete');
 
 					// Step 3 — C, the third member of the round-robin, lands BEFORE A2.
 					await expect(band).toContainText(exC);
 					await expect(band).toContainText('Set 3/5');
 					await expect(page.getByTestId('gym-set-reps')).toHaveValue('12');
-					await page.getByTestId('gym-step-complete').click();
+					await pressStep(page, 'complete');
 
 					// Step 4 — back to A for round 1 (A2). SKIP it (one of two skips).
 					await expect(band).toContainText(exA);
 					await expect(band).toContainText('Set 4/5');
-					await page.getByTestId('gym-step-skip').click();
+					await pressStep(page, 'skip');
 
 					// Step 5 — D, the standalone, emitted after the whole group drains.
 					// SKIP it too: with 3/5 = 60% hit (< the 80% completed threshold)
@@ -238,7 +239,7 @@ test.describe('gym superset + progression journey — 3-member chain → guided 
 					// → still `completed`, so two skips are required to reach partial.
 					await expect(band).toContainText(exD);
 					await expect(band).toContainText('Set 5/5');
-					await page.getByTestId('gym-step-skip').click();
+					await pressStep(page, 'skip');
 
 					// All steps drained → finish panel; save the session.
 					await expect(page.getByTestId('gym-session-finish')).toBeVisible({ timeout: 10_000 });
