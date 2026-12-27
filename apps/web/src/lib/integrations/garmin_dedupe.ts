@@ -48,7 +48,8 @@ export const CROSS_PROVIDER_START_TOLERANCE_S = 180;
 export const CROSS_PROVIDER_DISTANCE_FRACTION = 0.05;
 
 /// True when `candidate` is a near-duplicate of any row in `existing` —
-/// start within the tolerance AND distance within the fraction.
+/// start within the tolerance AND distance within the fraction. A run with no
+/// distance is never one: the start alone does not say (decisions § 3433).
 export function isCrossProviderDuplicate(
 	candidate: RunIdentity,
 	existing: readonly RunIdentity[],
@@ -60,7 +61,7 @@ export function isCrossProviderDuplicate(
 		if (dtS > CROSS_PROVIDER_START_TOLERANCE_S) continue;
 		const larger = Math.max(Math.abs(candidate.distanceM), Math.abs(row.distanceM));
 		const diff = Math.abs(candidate.distanceM - row.distanceM);
-		if (larger === 0 || diff <= larger * CROSS_PROVIDER_DISTANCE_FRACTION) return true;
+		if (larger > 0 && diff <= larger * CROSS_PROVIDER_DISTANCE_FRACTION) return true;
 	}
 	return false;
 }

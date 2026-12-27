@@ -31,7 +31,6 @@ func TestStravaDelete_ARunIsRemovedOnlyOnceStravaSaysTheActivityIsGone(t *testin
 		asked []bool
 	}{
 		{"gone", func(_ *fakeBackend, st *fakeStrava) { goneActivity(st, true) }, []bool{false, true}},
-		{"refused token", func(_ *fakeBackend, st *fakeStrava) { goneActivity(st, false) }, []bool{false}},
 		{"still there: hidden from us, or a forged event", func(*fakeBackend, *fakeStrava) {}, []bool{false}},
 		{"no token", func(be *fakeBackend, _ *fakeStrava) { delete(be.tokensByUser, "user-A") }, []bool{false}},
 	} {
@@ -185,6 +184,68 @@ func TestStravaDelete_ALinkWhoseGrantIsGoneIsTreatedAsEnded(t *testing.T) {
 		if (err == nil) != dead || !reflect.DeepEqual(held.asked, want) {
 			t.Errorf("dead = %v: err = %v, calls = %v, want %v", dead, err, held.asked, want)
 		}
+	}
+}
+
+// Decisions § 3433: a 401 or 403 on a grant that still refreshes says nothing
+// about the activity, so it is asked again once there is a new access token.
+func TestStravaDelete_ARefusedReadIsAskedAgainWithTheNextToken(t *testing.T) {
+	in := func(d time.Duration) *time.Time { at := time.Now().Add(d); return &at }
+	for _, c := range []struct {
+		name      string
+		eventAge  time.Duration
+		tokenEnds *time.Time
+		wantWait  time.Duration // 0: the job ends
+	}{
+		{"a token with two hours left", time.Minute, in(2 * time.Hour), 2 * time.Hour},
+		{"a token whose end is not known", time.Minute, nil, 6 * time.Hour},
+		{"an end further off than a token lasts", time.Minute, in(30 * time.Hour), 6 * time.Hour},
+		{"the next token still comes inside 48 hours", 45 * time.Hour, in(2 * time.Hour), 2 * time.Hour},
+		{"the next token would come after 48 hours", 47 * time.Hour, in(2 * time.Hour), 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStrava(nil)
+			be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-A", RefreshToken: "rt-A", TokenExpiry: c.tokenEnds}
+			goneActivity(st, false)
+			held := &followedActivity{removal: "removed"}
+			be.stravaFollowed[followedKey] = held
+			w := newStravaWorker(be, st)
+			job := stravaDeleteJob(t, time.Now().Add(-c.eventAge))
+			err := w.handleStravaEvent(context.Background(), job)
+			if c.wantWait == 0 {
+				if err != nil {
+					t.Fatalf("err = %v, want the job ended", err)
+				}
+				return
+			}
+			var later *RetryAfterError
+			if !errors.As(err, &later) || !isTransient(err) {
+				t.Fatalf("err = %v, want a retry", err)
+			}
+			if off := c.wantWait - later.After; off < 0 || off > time.Minute {
+				t.Errorf("asked again in %v, want %v", later.After, c.wantWait)
+			}
+
+			goneActivity(st, true)
+			job.Attempts++
+			if err := w.handleStravaEvent(context.Background(), job); err != nil {
+				t.Fatal(err)
+			}
+			if want := []bool{false, false, true}; !reflect.DeepEqual(held.asked, want) {
+				t.Errorf("deletion calls = %v, want %v", held.asked, want)
+			}
+		})
+	}
+}
+
+func TestStravaDelete_AReadRefusedWithAFreshTokenWaitsForThatTokensEnd(t *testing.T) {
+	be, st := connectedStravaExpired(nil, StravaActivityResult{Status: StravaFetchNotFound})
+	st.byToken["rt-A"] = StravaTokenResponse{AccessToken: "at-new", RefreshToken: "rt-A2", ExpiresAt: time.Now().Add(3 * time.Hour).Unix()}
+	be.stravaFollowed[followedKey] = &followedActivity{removal: "removed"}
+	var later *RetryAfterError
+	err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaDeleteJob(t, time.Now()))
+	if !errors.As(err, &later) || later.After > 3*time.Hour || later.After < 3*time.Hour-time.Minute {
+		t.Errorf("err = %v, later = %v, want a retry in 3 hours", err, later)
 	}
 }
 

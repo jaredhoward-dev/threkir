@@ -2851,10 +2851,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 456 migrations write a function-level `from public, anon` revoke
-today (431 as `revoke execute`, 37 as `revoke all`); it is the house form for
+trigger calls). 457 migrations write a function-level `from public, anon` revoke
+today (432 as `revoke execute`, 37 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 1117 migrations in version order and fails the PR on
+keeps it — it replays all 1118 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
@@ -3200,7 +3200,7 @@ select * from claim_next_job('worker-1', null);
 
 ### `export_job_counts(p_user_id)`
 
-SECURITY INVOKER, `service_role` only (migration `20280629130000`, [decisions § 3423](../architecture/decisions.md)). Returns `(kind, count)`: how many [`jobs`](#jobs) of each kind, in any status, are about the runner. A job is theirs by `payload->>user_id`, `payload->>owner_id` (photo jobs) or `jobs.owner`, or because the run (`run_id`, `coverage_run_id`) or route (`coverage_route_id`) it names is theirs. Both export paths read it into `jobs_summary.json` (`jobsSummarySpec` in `export-data/backup_spec.ts`, `jobsSummaryRPC` in the Go worker). One pass over `jobs` per export; nothing is stored, so a job whose run was erased is about nobody. pgtap: `export_job_counts_test.sql`.
+SECURITY INVOKER, `service_role` only (migration `20280629130000`, [decisions § 3423](../architecture/decisions.md)). Returns `(kind, count)`: how many [`jobs`](#jobs) of each kind, in any status, are about the runner. A job is theirs by `payload->>user_id`, `payload->>owner_id` (photo jobs) or `jobs.owner`, or because the run (`run_id`, `coverage_run_id`) or route (`coverage_route_id`) it names is theirs. Since `20280703100000` ([decisions § 3433](../architecture/decisions.md)) also because the notification it names (`notification_id`) is in their inbox or the message picture (`image_id`) is one they sent. Both export paths read it into `jobs_summary.json` (`jobsSummarySpec` in `export-data/backup_spec.ts`, `jobsSummaryRPC` in the Go worker). One pass over `jobs` per export; nothing is stored, so a job whose run was erased is about nobody. pgtap: `export_job_counts_test.sql`.
 
 ### `finish_job(job_id, result_status, err)`
 

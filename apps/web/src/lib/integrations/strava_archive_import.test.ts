@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 import JSZip from 'jszip';
@@ -23,6 +24,7 @@ import {
 } from './strava-zip';
 import { toExistingRun } from './strava-zip-dedupe';
 import type { ShoeLike } from './strava_gear';
+import { isOtherUpload, type StravaEffort } from './strava_other_upload';
 import { installDomParser } from './xml_test_dom';
 
 // node has no DOMParser; the GPX members below need one.
@@ -190,6 +192,23 @@ test('a run recorded in the app two seconds and a few metres apart is not import
 	);
 	assert.deepEqual([out.imported, out.skipped, out.failed], [1, 1, 0]);
 	assert.deepEqual(account.runs.map((r) => r.input.external_id), ['strava:2']);
+});
+
+test('a second upload of one run is told apart by the case table every copy of the rule replays', () => {
+	type Effort = { start_s: number; distance_m: number; duration_s: number };
+	const { cases } = JSON.parse(
+		readFileSync(new URL('../../../../../fixtures/strava_other_upload_cases.json', import.meta.url), 'utf8'),
+	) as { cases: { name: string; candidate: Effort; held: Effort[]; other_upload: boolean }[] };
+	assert.ok(cases.length >= 18);
+	const t0 = Date.parse('2026-04-15T07:00:00Z');
+	const effort = (e: Effort): StravaEffort => ({
+		startedAtMs: t0 + e.start_s * 1000,
+		distanceM: e.distance_m,
+		durationS: e.duration_s,
+	});
+	for (const c of cases) {
+		assert.equal(isOtherUpload(effort(c.candidate), c.held.map(effort)), c.other_upload, c.name);
+	}
 });
 
 test('repeats of a track session, one after another, are each their own run', async () => {

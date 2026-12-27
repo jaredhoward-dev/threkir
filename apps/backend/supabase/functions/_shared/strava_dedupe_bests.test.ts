@@ -50,9 +50,9 @@ Deno.test('isCrossProviderDuplicate — a warm-up and the race that followed it 
 	assertEquals(isCrossProviderDuplicate({ startedAtMs: T0 + 60_000, distanceM: 10000 }, [warmUp]), false);
 });
 
-Deno.test('isCrossProviderDuplicate — two distance-less rows at the same start are the same effort', () => {
+Deno.test('isCrossProviderDuplicate — a row with no distance is nobody\'s copy (decisions § 3433)', () => {
 	const manual: RunIdentity = { startedAtMs: T0, distanceM: 0 };
-	assertEquals(isCrossProviderDuplicate({ startedAtMs: T0 + 30_000, distanceM: 0 }, [manual]), true);
+	assertEquals(isCrossProviderDuplicate({ startedAtMs: T0 + 30_000, distanceM: 0 }, [manual]), false);
 	assertEquals(
 		isCrossProviderDuplicate({ startedAtMs: T0, distanceM: 5000 }, [manual]),
 		false,

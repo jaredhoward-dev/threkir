@@ -22,10 +22,14 @@
 --   6. The announcement rides the existing rail: the fan-out enqueued a
 --      `notification_email` job for the row, exactly as it does for every
 --      other kind.
+--   7. The failed notice shares the stamp. An export announced as failed
+--      and then rebuilt is announced as ready only because the worker's
+--      `ready` write clears it (decisions § 3321), and each notice still
+--      goes out once.
 
 begin;
 
-select plan(14);
+select plan(22);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -172,7 +176,90 @@ select is(
   'an export id that is not there announces nothing'
 );
 
--- ─────────────── 6. service_role only ───────────────
+-- ─────────────── 6. failed, rebuilt, ready ───────────────
+
+-- The three writes are the worker's own: FinishDataExportJob (failed),
+-- MarkDataExportRunning, FinishDataExportJob (ready).
+insert into data_export_jobs (id, user_id, format, status, error_code, finished_at)
+values (
+  '00000000-0000-0000-0000-0000000000a3',
+  '00000000-0000-0000-0000-00000000f002',
+  'backup', 'failed', 'build_failed', now()
+);
+
+select is(
+  notify_data_export_failed('00000000-0000-0000-0000-0000000000a3'),
+  true,
+  'the first failure of an export is announced'
+);
+
+update data_export_jobs
+set status = 'running', started_at = now(), error_code = null
+where id = '00000000-0000-0000-0000-0000000000a3';
+
+update data_export_jobs
+set status = 'ready', finished_at = now(),
+    object_path = '00000000-0000-0000-0000-00000000f002/2026-12-27T10-00-00.000Z.zip'
+where id = '00000000-0000-0000-0000-0000000000a3';
+
+select is(
+  notify_data_export_ready('00000000-0000-0000-0000-0000000000a3'),
+  false,
+  'the failed notice''s stamp alone would silence the ready one'
+);
+
+update data_export_jobs
+set notified_at = null
+where id = '00000000-0000-0000-0000-0000000000a3';
+
+select is(
+  notify_data_export_ready('00000000-0000-0000-0000-0000000000a3'),
+  true,
+  'a rebuild whose ready write cleared the stamp is announced'
+);
+
+select isnt(
+  (select notified_at from data_export_jobs
+   where id = '00000000-0000-0000-0000-0000000000a3'),
+  null,
+  'and stamped again'
+);
+
+select is(
+  notify_data_export_ready('00000000-0000-0000-0000-0000000000a3'),
+  false,
+  'a redelivery after the rebuild announces nothing'
+);
+
+select is(
+  notify_data_export_failed('00000000-0000-0000-0000-0000000000a3'),
+  false,
+  'nor does a late failed notice for the export that is now ready'
+);
+
+select results_eq(
+  $$ select kind, count(*)::int from notifications
+      where user_id = '00000000-0000-0000-0000-00000000f002'
+      group by kind order by kind $$,
+  $$ values ('data_export_failed', 1), ('data_export_ready', 1) $$,
+  'its owner was told once that it failed and once that it is ready'
+);
+
+-- A rebuild that fails again leaves the stamp, so it is not announced twice.
+insert into data_export_jobs (id, user_id, format, status, error_code, finished_at, notified_at)
+values (
+  '00000000-0000-0000-0000-0000000000a4',
+  '00000000-0000-0000-0000-00000000f001',
+  'backup', 'failed', 'upload_failed', now(), now()
+);
+
+select is(
+  notify_data_export_failed('00000000-0000-0000-0000-0000000000a4'),
+  false,
+  'a second failure of an export already announced as failed is not announced'
+);
+
+-- ─────────────── 7. service_role only ───────────────
 
 select ok(
   not has_function_privilege('anon', 'public.notify_data_export_ready(uuid)', 'EXECUTE')

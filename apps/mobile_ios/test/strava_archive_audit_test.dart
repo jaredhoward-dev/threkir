@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/cross_source_dedup.dart';
 import '../lib/import_failures.dart';
 import '../lib/imported_run_id.dart';
 import '../lib/local_run_store.dart';
@@ -235,6 +236,30 @@ void main() {
         writeStravaZip('${dir.path}/strava.zip', {
           'activities.csv': utf8.encode(fullStravaCsv(rows)),
         });
+
+    test('are told apart by the case table every copy of the rule replays',
+        () {
+      final cases = (jsonDecode(
+              File('../../fixtures/strava_other_upload_cases.json')
+                  .readAsStringSync()) as Map<String, dynamic>)['cases'] as List;
+      expect(cases.length, greaterThanOrEqualTo(18));
+      TimedEffort effort(dynamic e) => (
+            startedAt: DateTime.utc(2026, 4, 15, 7)
+                .add(Duration(seconds: e['start_s'] as int)),
+            distanceMetres: (e['distance_m'] as num).toDouble(),
+            duration: Duration(seconds: e['duration_s'] as int),
+          );
+      for (final c in cases) {
+        final known = KnownEfforts(const [],
+            sameSource: (c['held'] as List).map(effort));
+        final candidate = effort(c['candidate']);
+        expect(
+            known.contains(candidate.startedAt, candidate.distanceMetres,
+                duration: candidate.duration),
+            c['other_upload'],
+            reason: c['name'] as String);
+      }
+    });
 
     test('repeats of a track session, one after another, are all added',
         () async {

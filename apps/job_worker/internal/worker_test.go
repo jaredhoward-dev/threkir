@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -110,6 +112,7 @@ type fakeBackend struct {
 	exportRunningMarks   []string
 	exportFinishes       []exportFinishCall
 	getExportJobErr      error
+	latestExportJobErr   error
 	markExportRunningErr error
 	finishExportJobErr   error
 	// Stand in for a sweep that closes the row between the handler's read
@@ -779,6 +782,22 @@ func (f *fakeBackend) GetDataExportJob(_ context.Context, exportJobID string) (*
 	}
 	copied := *row
 	return &copied, nil
+}
+
+func (f *fakeBackend) LatestDataExportJob(_ context.Context, userID string) (*ExportJobRow, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.latestExportJobErr != nil {
+		return nil, f.latestExportJobErr
+	}
+	var newest *ExportJobRow
+	for _, row := range f.exportJobs {
+		if row.UserID == userID && (newest == nil || row.CreatedAt > newest.CreatedAt) {
+			copied := *row
+			newest = &copied
+		}
+	}
+	return newest, nil
 }
 
 func (f *fakeBackend) MarkDataExportRunning(_ context.Context, exportJobID, startedAt string) (bool, error) {
@@ -2300,6 +2319,45 @@ func TestTokenRefresh_SkipsRowWithoutVaultToken(t *testing.T) {
 	}
 	if got := len(be.setTokenCalls); got != 0 {
 		t.Errorf("set calls=%d, want 0", got)
+	}
+}
+
+// Strava never answered for one row: that says nothing about its grant, so the
+// row keeps its link and the rows around it are still refreshed.
+func TestTokenRefresh_ADroppedConnectionOnOneRowSkipsOnlyThatRow(t *testing.T) {
+	be := newFakeBackend()
+	be.expiring = []IntegrationRow{{UserID: "alice"}, {UserID: "bob"}, {UserID: "carol"}}
+	be.tokensByUser = map[string]TokenPair{
+		"alice": {RefreshToken: "rt-alice"},
+		"bob":   {RefreshToken: "rt-bob"},
+		"carol": {RefreshToken: "rt-carol"},
+	}
+	expiresAt := time.Now().Add(6 * time.Hour).Unix()
+	st := &fakeStrava{
+		byToken: map[string]StravaTokenResponse{
+			"rt-alice": {AccessToken: "new-alice", RefreshToken: "rt-alice2", ExpiresAt: expiresAt},
+			"rt-carol": {AccessToken: "new-carol", RefreshToken: "rt-carol2", ExpiresAt: expiresAt},
+		},
+		errsByToken: map[string]error{
+			"rt-bob": &url.Error{Op: "Post", URL: "https://www.strava.com/oauth/token", Err: errors.New("connection reset by peer")},
+		},
+	}
+	if err := newTokenRefreshWorker(be, st).handleTokenRefresh(context.Background(), &Job{ID: 5, Kind: "token_refresh"}); err != nil {
+		t.Fatalf("one dropped connection failed the sweep: %v", err)
+	}
+	if len(st.calls) != 3 {
+		t.Errorf("Strava was asked %d times, want 3", len(st.calls))
+	}
+	var rotated []string
+	for _, c := range be.setTokenCalls {
+		rotated = append(rotated, c.UserID)
+	}
+	slices.Sort(rotated)
+	if want := []string{"alice", "carol"}; !slices.Equal(rotated, want) {
+		t.Errorf("rotated %v, want %v", rotated, want)
+	}
+	if len(be.refusalCalls) != 0 || len(be.endedLinks()) != 0 {
+		t.Errorf("a dropped connection was recorded as a refusal: %v, ended %v", be.refusalCalls, be.endedLinks())
 	}
 }
 

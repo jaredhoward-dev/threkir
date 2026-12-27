@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:core_models/core_models.dart';
 import 'package:test/test.dart';
 
@@ -21,6 +24,24 @@ void main() {
   test('a run with no distance matches nothing', () {
     expect(same(Duration.zero, 0, held: 0), isFalse);
     expect(same(Duration.zero, 5000, held: 0), isFalse);
+  });
+
+  test('answers the case table web and the servers replay', () {
+    final cases = (jsonDecode(
+            File('../../fixtures/strava_other_upload_cases.json')
+                .readAsStringSync())
+        as Map<String, dynamic>)['cross_provider_cases'] as List;
+    expect(cases.length, greaterThanOrEqualTo(14));
+    DateTime at(dynamic r) => seven.add(Duration(seconds: r['start_s'] as int));
+    double metres(dynamic r) => (r['distance_m'] as num).toDouble();
+    for (final c in cases) {
+      final candidate = c['candidate'];
+      expect(
+          (c['held'] as List).any((h) =>
+              isSameEffort(at(h), metres(h), at(candidate), metres(candidate))),
+          c['same_run'],
+          reason: c['name'] as String);
+    }
   });
 
   test('a start in another zone is the same instant', () {
