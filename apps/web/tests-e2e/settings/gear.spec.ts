@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 import { readCount, readMaybeRow, readRows } from '../fixtures/db-read';
+import { readsSettled } from '../fixtures/reads';
 
 /**
  * /settings/gear — current-gear (is_default) star toggle.
@@ -570,12 +571,9 @@ test.describe('/settings/gear — wear log', () => {
 			await expect(wearLog).toContainText('No wear observations yet.');
 			await noteField.fill('typing for the second');
 
-			const saved = page.waitForResponse(
-				(r) => r.url().includes('/rest/v1/gear_wear_logs') && r.request().method() === 'POST'
-			);
+			await expect(wearLog).toHaveAttribute('data-reads-out', '1');
 			release();
-			await (await saved).finished();
-			await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50))));
+			await readsSettled(wearLog);
 			await expect(wearLog.locator('.wear-item')).toHaveCount(0);
 			await expect(noteField).toHaveValue('typing for the second');
 

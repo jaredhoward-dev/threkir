@@ -1050,7 +1050,7 @@
 		</label>
 
 		{#if editingId}
-			<section class="wear-log" data-testid="wear-log">
+			<section class="wear-log" data-testid="wear-log" data-reads-out={wearAddsOut.length}>
 				<h4>{t('settingsGear.wearLogHeading')}</h4>
 				<p class="wear-hint">{t('settingsGear.wearLogHint')}</p>
 

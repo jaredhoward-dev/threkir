@@ -45,8 +45,8 @@ const STUBS: [RegExp, string][] = [
 	[/stores\/auth\.svelte\.ts$/, "export const auth = { user: { id: 'me' }, loggedIn: true, ready: async () => {} };"],
 	[/stores\/toast\.svelte\.ts$/, 'export const showToast = (text) => void globalThis.toasts.push(text);'],
 	[/stores\/undo\.svelte\.ts$/, 'export const deferDestructive = () => {};'],
-	[/format\/units\.svelte\.ts$/, "export const getUnit = () => 'km';"],
-	[/(?:PageHeader|UnsavedChangesGuard)\.svelte$/, 'export default () => {};'],
+	[/format\/units\.svelte\.ts$/, "export const getUnit = () => 'km'; export const formatDistance = String;"],
+	[/(?:PageHeader|UnsavedChangesGuard|EmptyState)\.svelte$/, 'export default () => {};'],
 ];
 
 type Answer = (...args: never[]) => unknown;
