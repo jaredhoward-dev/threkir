@@ -88,6 +88,7 @@ type Backend interface {
 	// functions of the same names document (migration 20280628140200).
 	TakeStravaEdit(ctx context.Context, userID string, activityID int64, edit StravaEdit) (string, error)
 	RemoveRunDeletedOnStrava(ctx context.Context, userID string, activityID, deletedAt int64, confirmed bool) (string, error)
+	ReportStravaDeletion(ctx context.Context, athleteID, activityID, eventTime int64) error
 	// Webhook dedupe — bound to the `webhook_events` table. Returned
 	// `inserted == false` means the row already existed (Strava-side
 	// retry); the caller treats that as "ack 200, skip ingest".

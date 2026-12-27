@@ -201,7 +201,12 @@ func TestStravaDelete_ARefusedReadIsAskedAgainWithTheNextToken(t *testing.T) {
 		{"a token whose end is not known", time.Minute, nil, 6 * time.Hour},
 		{"an end further off than a token lasts", time.Minute, in(30 * time.Hour), 6 * time.Hour},
 		{"the next token still comes inside 48 hours", 45 * time.Hour, in(2 * time.Hour), 2 * time.Hour},
-		{"the next token would come after 48 hours", 47 * time.Hour, in(2 * time.Hour), 0},
+		{"an hour old, a full token", time.Hour, in(6 * time.Hour), 6 * time.Hour},
+		{"the token outlasts the 48 hours: one read just before", 43 * time.Hour, in(6 * time.Hour), 5*time.Hour - stravaLastReadBefore},
+		{"that last read refused", 48*time.Hour - stravaLastReadBefore, in(time.Hour), 0},
+		{"that last read refused, made a little early", 48*time.Hour - stravaLastReadBefore - 30*time.Second, in(time.Hour), 0},
+		{"47 hours 59 minutes", 48*time.Hour - time.Minute, in(6 * time.Hour), 0},
+		{"48 hours", 48 * time.Hour, in(6 * time.Hour), 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			be, st := connectedStrava(nil)
@@ -235,6 +240,68 @@ func TestStravaDelete_ARefusedReadIsAskedAgainWithTheNextToken(t *testing.T) {
 				t.Errorf("deletion calls = %v, want %v", held.asked, want)
 			}
 		})
+	}
+}
+
+func TestStravaDelete_ATokenAlreadyRunOutIsWaitedOnForAMinute(t *testing.T) {
+	be, st := connectedStrava(nil)
+	past := time.Now().Add(-time.Hour)
+	var later *RetryAfterError
+	err := newStravaWorker(be, st).askAgainAboutStravaDeletion(
+		&StravaEventPayload{ObjectID: 100, OwnerID: 200, EventTime: time.Now().Add(-time.Hour).Unix()}, &past)
+	if !errors.As(err, &later) || later.After != time.Minute {
+		t.Errorf("err = %v, later = %v, want a retry in a minute", err, later)
+	}
+}
+
+// Outages count against the job's attempts too, so a refusal can come on the
+// last one with the 48 hours not up. A retry would only end the job as failed.
+func TestStravaDelete_ARefusalOnTheLastAttemptIsHandedToTheSweep(t *testing.T) {
+	at := time.Now().Add(-30 * time.Hour)
+	refusedOn := func(attempt int16, age time.Duration, reportErr error) (*fakeBackend, error) {
+		be, st := connectedStrava(nil)
+		goneActivity(st, false)
+		be.stravaFollowed[followedKey] = &followedActivity{removal: "removed"}
+		be.reportDeletionErr = reportErr
+		job := stravaDeleteJob(t, time.Now().Add(-age))
+		job.Attempts = attempt
+		return be, newStravaWorker(be, st).handleStravaEvent(context.Background(), job)
+	}
+	be, err := refusedOn(StravaEventMaxAttempts, 30*time.Hour, nil)
+	if err != nil {
+		t.Fatalf("err = %v, want the job ended", err)
+	}
+	if len(be.reportedDeletions) != 1 || be.reportedDeletions[0][0] != 200 || be.reportedDeletions[0][1] != 100 ||
+		be.reportedDeletions[0][2]-at.Unix() > 2 {
+		t.Errorf("reported %v, want the athlete, the activity and the event's own time", be.reportedDeletions)
+	}
+	var later *RetryAfterError
+	if be, err = refusedOn(StravaEventMaxAttempts-1, 30*time.Hour, nil); !errors.As(err, &later) || len(be.reportedDeletions) != 0 {
+		t.Errorf("one attempt left: err = %v, reported %v, want a plain retry", err, be.reportedDeletions)
+	}
+	if be, err = refusedOn(StravaEventMaxAttempts, 48*time.Hour, nil); err != nil || len(be.reportedDeletions) != 0 {
+		t.Errorf("48 hours up: err = %v, reported %v, want it ended", err, be.reportedDeletions)
+	}
+	if _, err = refusedOn(StravaEventMaxAttempts, 30*time.Hour, &HTTPError{StatusCode: 503}); err == nil {
+		t.Error("a deletion that could not be handed on ended quietly")
+	}
+}
+
+func TestReportStravaDeletion_CallsTheRpc(t *testing.T) {
+	var path string
+	var body map[string]int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	if err := NewSupabaseClient(srv.URL, "service-key").ReportStravaDeletion(context.Background(), 200, 100, 1700000000); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int64{"p_athlete_id": 200, "p_activity_id": 100, "p_event_time": 1700000000}
+	if path != "/rest/v1/rpc/report_strava_deletion" || !reflect.DeepEqual(body, want) {
+		t.Errorf("called %s with %v, want %v", path, body, want)
 	}
 }
 

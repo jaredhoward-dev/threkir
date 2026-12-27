@@ -66,20 +66,28 @@ const stravaDeletionDue = 48 * time.Hour
 // stravaTokenLife is how long Strava's access tokens last.
 const stravaTokenLife = 6 * time.Hour
 
+// stravaLastReadBefore is how long before stravaDeletionDue the last read is
+// made. A read refused later than that, or within the minute before it, was
+// the last.
+const stravaLastReadBefore = 10 * time.Minute
+
 // askAgainAboutStravaDeletion ends an attempt whose read was refused on a grant
 // that still refreshes (decisions § 3433). The same access token would get the
 // same answer, so the next attempt waits until that token has run out, when the
 // sweep or the attempt itself has a new one. If the grant turns out to be dead
-// by then, the deletion is handled as one with nobody to ask.
+// by then, the deletion is handled as one with nobody to ask. A token that
+// outlasts the 48 hours gets one read just before they are up.
 func (w *Worker) askAgainAboutStravaDeletion(p *StravaEventPayload, accessTokenEnds *time.Time) error {
 	wait := stravaTokenLife
 	if accessTokenEnds != nil {
 		wait = min(max(time.Until(*accessTokenEnds), time.Minute), stravaTokenLife)
 	}
-	if time.Since(time.Unix(p.EventTime, 0))+wait > stravaDeletionDue {
+	untilLast := time.Until(time.Unix(p.EventTime, 0).Add(stravaDeletionDue - stravaLastReadBefore))
+	if untilLast <= time.Minute {
 		w.Log.Error("strava_event: deletion never confirmed, Strava refused every read; run kept", "activity_id", p.ObjectID)
 		return nil
 	}
+	wait = min(wait, untilLast)
 	w.Log.Warn("strava_event: deletion not confirmed, the read was refused; asked again with the next token",
 		"activity_id", p.ObjectID, "wait", wait)
 	return &RetryAfterError{
@@ -253,6 +261,14 @@ func (c *SupabaseClient) RemoveRunDeletedOnStrava(ctx context.Context, userID st
 		"p_confirmed":   confirmed,
 	}, &outcome)
 	return outcome, err
+}
+
+// ReportStravaDeletion leaves the deletion for the hourly sweep, which queues
+// it as a new job an hour or more later.
+func (c *SupabaseClient) ReportStravaDeletion(ctx context.Context, athleteID, activityID, eventTime int64) error {
+	return c.rpc(ctx, "report_strava_deletion", map[string]any{
+		"p_athlete_id": athleteID, "p_activity_id": activityID, "p_event_time": eventTime,
+	}, nil)
 }
 
 func (c *SupabaseClient) StravaLinksOfAthlete(ctx context.Context, athleteID int64) ([]StravaLink, error) {

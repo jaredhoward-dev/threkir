@@ -75,7 +75,16 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	}
 	var paced *RetryAfterError
 	if errors.As(err, &paced) {
-		return err
+		if job.Attempts < StravaEventMaxAttempts {
+			return err
+		}
+		// Outages can use up the attempts while the deletion is still worth
+		// asking about; a new job carries on with the same event time.
+		if reportErr := w.Backend.ReportStravaDeletion(ctx, p.OwnerID, p.ObjectID, p.EventTime); reportErr != nil {
+			return fmt.Errorf("strava_event: deletion not handed on: %w", reportErr)
+		}
+		w.Log.Warn("strava_event: attempts used up; deletion left for the hourly sweep", "activity_id", p.ObjectID)
+		return nil
 	}
 	throttled := false
 	var hErr *HTTPError
