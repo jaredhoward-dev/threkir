@@ -214,7 +214,11 @@ class _FinishedElsewhereApi extends _FakeGymApi {
 
 /// Records the bound the older sets were asked up to.
 class _OlderSetsApi extends ApiClient {
+  _OlderSetsApi([this.workouts = const []]);
+
+  final List<String> workouts;
   DateTime? upTo;
+  Completer<void>? hold;
 
   @override
   String? get userId => 'test-user';
@@ -222,7 +226,17 @@ class _OlderSetsApi extends ApiClient {
   @override
   Future<List<Map<String, dynamic>>> fetchGymSetsUpTo(DateTime at) async {
     upTo = at;
-    return const [];
+    await hold?.future;
+    return [
+      for (final id in workouts)
+        {
+          'workout_id': id,
+          'exercise_name': 'Bench',
+          'reps': 5,
+          'weight_kg': 200,
+          'gym_workouts': {'started_at': '2024-03-01T08:00:00+00:00'},
+        },
+    ];
   }
 }
 
@@ -1370,8 +1384,8 @@ void main() {
       });
     }
 
-    test('known gap: a store that has only pushed its own workouts reads '
-        'complete until a restart (followups, decisions § 3334)', () async {
+    test('a store that has only pushed its own workouts may hide older ones, '
+        'before a restart as after it', () async {
       await store.createLocal(
           title: 'Offline', startedAt: DateTime.utc(2026, 6, 1));
       final loaded = await restarted();
@@ -1379,8 +1393,21 @@ void main() {
       expect(loaded.pendingCount, 0);
       expect(mark().existsSync(), isFalse);
 
-      expect(loaded.olderSetsMissing, isFalse);
+      expect(loaded.olderSetsMissing, isTrue);
       expect((await restarted()).olderSetsMissing, isTrue);
+
+      await loaded.replaceFromServer(_page(1), fetchLimit: kGymFetchLimit);
+      expect(loaded.olderSetsMissing, isFalse);
+    });
+
+    test('so may one the next account pushes its first workout from', () async {
+      await store.replaceFromServer(_page(2), fetchLimit: kGymFetchLimit);
+      await store.clear();
+      await store.createLocal(
+          title: 'Next account', startedAt: DateTime.utc(2026, 6, 1));
+      await store.syncWithServer(_FakeGymApi());
+
+      expect(store.olderSetsMissing, isTrue);
     });
 
     test('a wipe removes the mark, from another store over the same files too',
@@ -1478,6 +1505,142 @@ void main() {
       expect(other.olderSetsMissing, isTrue);
     });
 
+    test('older sets go when the bound moves, and stay when it does not',
+        () async {
+      await fullPage(store);
+      final api = _OlderSetsApi(['gone-elsewhere']);
+      await store.ensureOlderSets(api);
+      expect(store.olderSets, hasLength(1));
+
+      await fullPage(store);
+      expect(store.olderSets, hasLength(1));
+      expect(store.olderSetsMissing, isFalse);
+
+      await store.replaceFromServer(
+          _page(3, newest: DateTime.utc(2026, 7, 1)),
+          fetchLimit: 3);
+      expect(store.olderSets, isEmpty);
+      expect(store.olderSetsMissing, isTrue);
+      await store.ensureOlderSets(_OlderSetsApi());
+      expect(store.olderSetsMissing, isFalse);
+      expect(store.olderSets, isEmpty);
+    });
+
+    test('older sets go when a short page proves the phone holds everything',
+        () async {
+      await fullPage(store);
+      await store.ensureOlderSets(_OlderSetsApi(['gone-elsewhere']));
+      expect(store.olderSets, hasLength(1));
+
+      await shortPage(store);
+      expect(store.olderSets, isEmpty);
+      expect(store.olderSetsMissing, isFalse);
+    });
+
+    test('whoever waits for older sets gets those of the bound that replaced '
+        'theirs', () async {
+      await fullPage(store);
+      final api = _OlderSetsApi(['old'])..hold = Completer<void>();
+      final read = store.ensureOlderSets(api);
+      await store.replaceFromServer(
+          _page(3, newest: DateTime.utc(2026, 7, 1)),
+          fetchLimit: 3);
+      api.hold!.complete();
+      await read;
+
+      expect(store.olderSetsMissing, isFalse);
+      expect(api.upTo, DateTime.utc(2026, 6, 29));
+    });
+
+    test('a refresh that arrives while another writes its rows', () async {
+      final first = store.replaceFromServer(_page(40), fetchLimit: 100);
+      final firstRow = File('${dir.path}/w0.json');
+      while (!firstRow.existsSync()) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(File('${dir.path}/w39.json').existsSync(), isFalse);
+      final second = store.replaceFromServer(_page(3), fetchLimit: 100);
+      await Future.wait([first, second]);
+
+      expect(store.rowsById, hasLength(3));
+      expect(store.olderSetsMissing, isFalse);
+      final reloaded = await restarted();
+      expect(reloaded.rowsById, hasLength(3));
+      expect(reloaded.olderSetsMissing, isFalse);
+    });
+
+    test('a load queued ahead of a refresh does not undo it', () async {
+      await fullPage(store);
+      final load = store.loadAll();
+      final refresh = store.replaceFromServer([_serverWorkout('new')],
+          fetchLimit: 3);
+      await Future.wait([load, refresh]);
+
+      expect(store.rowsById.keys, ['new']);
+      expect(store.olderSetsMissing, isFalse);
+      expect((await restarted()).rowsById.keys, ['new']);
+    });
+
+    test('a short page whose rewrite threw takes the old "everything" with it',
+        () async {
+      await shortPage(store);
+      expect(mark().existsSync(), isTrue);
+      // Written to but not listed, so the prune throws with every row stored.
+      await Process.run('chmod', ['300', dir.path]);
+      addTearDown(() => Process.run('chmod', ['700', dir.path]));
+
+      await expectLater(shortPage(store), throwsA(isA<FileSystemException>()));
+
+      expect(mark().existsSync(), isFalse);
+      await Process.run('chmod', ['700', dir.path]);
+      expect((await restarted()).olderSetsMissing, isTrue);
+    });
+
+    test('a page whose rows cannot be read changes nothing', () async {
+      await fullPage(store);
+      await expectLater(
+        store.replaceFromServer(
+          [
+            (workout: const <String, dynamic>{'id': null}, sets: const []),
+          ],
+          fetchLimit: 3,
+        ),
+        throwsA(isA<TypeError>()),
+      );
+
+      expect(store.rowsById, hasLength(3));
+      expect(store.olderSetsMissing, isTrue);
+    });
+
+    test('another open store over the same files takes the refresh too',
+        () async {
+      await fullPage(store);
+      final other = await restarted();
+      expect(other.olderSetsMissing, isTrue);
+
+      await store.replaceFromServer([_serverWorkout('new')], fetchLimit: 3);
+      expect(other.rowsById.keys, ['new']);
+      expect(other.olderSetsMissing, isFalse);
+
+      await fullPage(store);
+      expect(other.rowsById, hasLength(3));
+      expect(other.olderSetsMissing, isTrue);
+    });
+
+    test('one with unsent work keeps it, and reads as possibly partial',
+        () async {
+      await shortPage(store);
+      final other = await restarted();
+      final mine = await other.createLocal(
+          title: 'Unsent', startedAt: DateTime.utc(2026, 6, 3));
+      expect(other.olderSetsMissing, isFalse);
+
+      await store.replaceFromServer([_serverWorkout('new')], fetchLimit: 3);
+
+      expect(other.byId(mine.id), isNotNull);
+      expect(other.olderSetsMissing, isTrue);
+    });
+
     for (final (name, damage) in <(String, void Function(File))>[
       ('missing', (f) => f.deleteSync()),
       ('corrupt', (f) => f.writeAsStringSync('{"_v":1,"older_bo')),
@@ -1508,6 +1671,49 @@ void main() {
         expect((await restarted()).olderSetsMissing, isFalse);
       });
     }
+  });
+
+  group('a fetch that was out when sign-out wiped the store', () {
+    for (final (name, count) in [('full', 3), ('short', 2)]) {
+      test('writes nothing of the departed account: a $name page', () async {
+        final answer = Completer<void>();
+        final refresh = store.refreshFromServer(
+          () async {
+            await answer.future;
+            return _page(count);
+          },
+          fetchLimit: 3,
+        );
+        // Through another instance: it empties every open store.
+        final wiper = LocalGymStore();
+        await wiper.init(overrideDirectory: dir);
+        await wiper.clear();
+        answer.complete();
+
+        expect(await refresh, isNull);
+        expect(store.rowsById, isEmpty);
+        expect(dir.listSync(), isEmpty);
+      });
+    }
+
+    test('and one with no sign-out is taken and answered', () async {
+      final page =
+          await store.refreshFromServer(() async => _page(2), fetchLimit: 3);
+      expect(page, hasLength(2));
+      expect(store.rowsById, hasLength(2));
+    });
+
+    test('nor does a restored workout behind a queued wipe', () async {
+      final wipe = store.clear();
+      final install = store.installRestored(StoredGymWorkout(
+        row: _serverWorkout('w0').workout,
+        sets: const [],
+        syncState: GymSyncState.synced,
+      ));
+      await Future.wait([wipe, install]);
+      expect(store.rowsById, isEmpty);
+      expect(dir.listSync(), isEmpty);
+    });
   });
 
   group('clear (sign-out wipe)', () {

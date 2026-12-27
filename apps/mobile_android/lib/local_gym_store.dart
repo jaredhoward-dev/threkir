@@ -4,7 +4,8 @@ import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
-import 'package:flutter/foundation.dart' show debugPrint, listEquals;
+import 'package:flutter/foundation.dart'
+    show debugPrint, listEquals, visibleForTesting;
 
 import 'deleted_items.dart';
 import 'exercise_records.dart' show DatedGymSet;
@@ -283,9 +284,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   int _olderWipes = 0;
   DateTime? _olderBound;
 
-  /// Loaded over workouts the server sent with no readable mark beside them:
-  /// nothing says they are the whole history.
-  bool _olderUnread = false;
+  /// No mark has been read or decided yet, so nothing says the workouts the
+  /// server has seen are the whole history. Judged against the rows when asked:
+  /// a store that is empty at load can hold one a moment later.
+  bool _olderUnread = true;
+
+  /// How far back from the read behind [_olderSets] was asked.
+  DateTime? _olderReadTo;
 
   // Not `.json`: the store reads every such file here as a workout, and prunes
   // the ones it does not hold.
@@ -306,6 +311,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     _olderSets = null;
     _olderFailed = false;
     _olderRead = null;
+    _olderReadTo = null;
     _olderToken = Object();
     _goneDuringRead.clear();
   }
@@ -315,8 +321,26 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     if (_olderWipes == wipes) return;
     _olderWipes = wipes;
     _olderBound = null;
-    _olderUnread = false;
+    _olderUnread = true;
     _forgetOlder();
+  }
+
+  /// [bound] is known: the oldest workout of a full page, or null when the
+  /// phone holds everything. Sets read up to another bound go, since they no
+  /// longer meet the workouts held here, or have nothing left to add.
+  void _takeOlderBound(DateTime? bound) {
+    _olderBound = bound;
+    _olderUnread = false;
+    if (bound == null || bound != _olderReadTo) _forgetOlder();
+  }
+
+  /// This store's rows are older than the files, so any workout up to now may
+  /// be missing from them. In memory only: the mark on disk is right.
+  @override
+  void onFellBehind() {
+    _dropDepartedOlder();
+    _takeOlderBound(DateTime.now().toUtc());
+    notifyListeners();
   }
 
   bool get _holdsSent =>
@@ -340,7 +364,6 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       _dropDepartedOlder();
       _readOlderMark();
       await super.loadAll();
-      if (!_holdsSent) _olderUnread = false;
     });
   }
 
@@ -358,46 +381,38 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       final stored = json[_olderBoundKey];
       final bound = parseServerTimestamp(stored);
       if (stored != null && bound == null) return;
-      _olderBound = bound;
-      _olderUnread = false;
+      _takeOlderBound(bound);
     } catch (e) {
       debugPrint('$debugLabel: unreadable older-history mark: $e');
     }
   }
 
-  /// Queue the mark as it stands now. Never throws, and never waits before
-  /// queueing: refreshes that overlap must land in the order they were called.
+  /// Write the mark as it stands now, from inside a refresh's turn of the write
+  /// chain. Never throws.
   ///
-  /// [afterRows] is for the mark that says the rows just queued are the whole
+  /// [afterRows] is for the mark that says the rows just written are the whole
   /// history, which is false of the disk if one of them was not written. Then,
   /// and when the mark itself cannot be written, the file is removed: a missing
   /// mark reads as possibly partial, a stale one could say everything is here.
-  Future<void> _saveOlderMark({bool afterRows = false}) {
+  Future<void> _saveOlderMark({bool afterRows = false}) async {
     final encoded = jsonEncode(<String, dynamic>{
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       _olderBoundKey: _olderBound?.toIso8601String(),
     });
     final file = File('${dir!.path}/$_olderMarkFilename');
-    final wipesBefore = wipes;
-    return serialiseStoreWrite(dir!.path, () async {
-      // Signed out while this waited: the mark is the departed account's.
-      if (wipesBefore != wipes) return;
-      if (afterRows && !lastRewriteLanded) {
-        debugPrint('$debugLabel: a workout was not written, so the history is '
-            'not marked complete');
-        _removeOlderMark(file);
-        return;
-      }
-      try {
-        // Read here, not before queueing: writes ahead of this one, from this
-        // store or another over the same files, may change it.
-        if (file.existsSync() && file.readAsStringSync() == encoded) return;
-        await writeStringAtomic(file, encoded);
-      } catch (e) {
-        debugPrint('$debugLabel: older-history mark write failed: $e');
-        _removeOlderMark(file);
-      }
-    });
+    if (afterRows && !lastRewriteLanded) {
+      debugPrint('$debugLabel: a workout was not written, so the history is '
+          'not marked complete');
+      _removeOlderMark(file);
+      return;
+    }
+    try {
+      if (file.existsSync() && file.readAsStringSync() == encoded) return;
+      await writeStringAtomic(file, encoded);
+    } catch (e) {
+      debugPrint('$debugLabel: older-history mark write failed: $e');
+      _removeOlderMark(file);
+    }
   }
 
   void _removeOlderMark(File file) {
@@ -448,7 +463,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     final bound = _olderBound ??
         workouts.take(kGymFetchLimit).lastOrNull?.startedAt ??
         DateTime.now();
-    return _olderRead ??= _readOlderSets(api, bound);
+    return _olderRead ??= _readOlderSets(api, _olderReadTo = bound);
   }
 
   /// [ensureOlderSets] from a Retry button: the notice goes away while it
@@ -490,8 +505,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       debugPrint('$debugLabel: older sets read failed: $e');
     }
     _dropDepartedOlder();
-    // Discarded, or signed out, while it ran: the answer is not wanted.
-    if (!identical(mine, _olderToken)) return;
+    // Discarded, or signed out, while it ran: the answer is not wanted. Whoever
+    // waited for it still waits for the one that replaces it, if one is needed.
+    if (!identical(mine, _olderToken)) return ensureOlderSets(api);
     _olderRead = null;
     _olderSets = read
         ?.where((s) =>
@@ -741,6 +757,28 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     _dropOlderSetsOf(id);
   }
 
+  /// Read the account's workouts with [fetch] and take them as
+  /// [replaceFromServer] does. Answers the page, or null when the store was
+  /// emptied by a sign-out meanwhile and nothing was taken.
+  Future<
+      List<
+          ({
+            Map<String, dynamic> workout,
+            List<Map<String, dynamic>> sets,
+          })>?> refreshFromServer(
+    Future<
+                List<
+                    ({
+                      Map<String, dynamic> workout,
+                      List<Map<String, dynamic>> sets,
+                    })>>
+            Function()
+        fetch, {
+    int? fetchLimit,
+  }) =>
+      refreshWith(
+          fetch, (page) => replaceFromServer(page, fetchLimit: fetchLimit));
+
   /// Replace the in-memory state from a fresh server fetch (workout rows
   /// each paired with their sets). Pending-* workouts are preserved as-is
   /// — only `synced` rows are overwritten so an offline edit isn't
@@ -755,6 +793,12 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// screen can't silently wipe synced history beyond the newest [fetchLimit].
   /// With no [fetchLimit] / window this is a full replace — correct only when
   /// the caller fetched the COMPLETE set.
+  ///
+  /// Rows, mark and files change in one turn of the write chain, so nothing
+  /// queued before or after can land between them (decisions § 3430). The app
+  /// goes through [refreshFromServer], which also covers a sign-out while the
+  /// fetch was out.
+  @visibleForTesting
   Future<void> replaceFromServer(
     List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>
         serverWorkouts, {
@@ -763,32 +807,32 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     int? fetchLimit,
   }) async {
     requireInitialised('replaceFromServer');
-    Future<void>? marked;
+    final wipesBefore = wipes;
+    await serialiseStoreWrite(dir!.path, () async {
+      if (wipesBefore != wipes) return;
+      await _takePage(
+          serverWorkouts, windowStart, windowEnd, fetchLimit);
+      notifyListeners();
+      await rereadPeers();
+    });
+  }
+
+  Future<void> _takePage(
+    List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>
+        serverWorkouts,
+    DateTime? windowStart,
+    DateTime? windowEnd,
+    int? fetchLimit,
+  ) async {
     final fullPage = fetchLimit != null && serverWorkouts.length >= fetchLimit;
     final everything = windowStart == null && windowEnd == null && !fullPage;
+    DateTime? oldest;
     if (windowStart == null && fullPage) {
-      DateTime? oldest;
       for (final w in serverWorkouts) {
         final ts = parseServerTimestamp(w.workout['started_at']);
         if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
       }
       windowStart = oldest;
-      // A full page: there may be more behind it. This page's bound, not the
-      // first one seen: workouts added elsewhere since can lie between the two
-      // and in neither page.
-      _dropDepartedOlder();
-      if (oldest != null) {
-        _olderBound = oldest;
-        _olderUnread = false;
-        // Not awaited here: a wipe already queued must find the rows below
-        // in memory to empty, not have them arrive after it. The chain still
-        // writes the mark ahead of the rows.
-        marked = _saveOlderMark();
-      }
-    } else if (everything) {
-      _dropDepartedOlder();
-      _olderBound = null;
-      _olderUnread = false;
     }
     final preserved = <String, StoredGymWorkout>{};
     final syncedLocal = <String, StoredGymWorkout>{};
@@ -802,11 +846,11 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         syncedLocal[entry.key] = entry.value;
       }
     }
-    rowsById.clear();
+    final next = <String, StoredGymWorkout>{};
     for (final w in serverWorkouts) {
       final id = w.workout['id'] as String;
       if (preserved.containsKey(id)) {
-        rowsById[id] = preserved.remove(id)!;
+        next[id] = preserved.remove(id)!;
         continue;
       }
       // Newer-wins: keep the local synced copy when its modification clock
@@ -818,12 +862,12 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       if (local != null &&
           serverTs != null &&
           local.lastModifiedAt.isAfter(serverTs)) {
-        rowsById[id] = local;
+        next[id] = local;
       } else {
         // Build the synced row's clock from the server's last_modified_at
         // (not wall-clock now) so the next refresh's newer-wins compares
         // like-for-like.
-        rowsById[id] = StoredGymWorkout(
+        next[id] = StoredGymWorkout(
           row: w.workout,
           sets: w.sets.map((s) => Map<String, dynamic>.from(s)).toList(),
           syncState: SyncState.synced,
@@ -832,15 +876,27 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         );
       }
     }
-    rowsById.addAll(preserved);
-    final rewritten = rewriteAll();
-    // "This is everything" goes down only behind the rows it is true of, and
-    // is queued with them: after an await, a full page that arrived meanwhile
-    // would be overwritten by this older answer.
-    if (everything) marked = _saveOlderMark(afterRows: true);
-    await rewritten;
-    await marked;
-    notifyListeners();
+    rowsById
+      ..clear()
+      ..addAll(next)
+      ..addAll(preserved);
+    _dropDepartedOlder();
+    // A full page: there may be more behind it. This page's bound, not the
+    // first one seen: workouts added elsewhere since can lie between the two
+    // and in neither page. On disk ahead of the rows, so a crash in between
+    // leaves the cautious answer.
+    if (oldest != null) {
+      _takeOlderBound(oldest);
+      await _saveOlderMark();
+    }
+    if (everything) _takeOlderBound(null);
+    try {
+      await rewriteAll();
+    } finally {
+      // Goes down only behind the rows it is true of. After a rewrite that
+      // threw too, to take away an older one.
+      if (everything) await _saveOlderMark(afterRows: true);
+    }
   }
 
   /// Read workout [id] from the server and make this phone's copy match: shown

@@ -5375,6 +5375,7 @@ void main() {
           final before = src.substring(0, at).trimRight();
           if (before.endsWith('.') ||
               before.endsWith('`') ||
+              before.endsWith('=>') ||
               before.endsWith('await')) {
             continue;
           }

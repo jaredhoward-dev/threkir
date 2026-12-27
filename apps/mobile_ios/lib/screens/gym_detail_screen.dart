@@ -137,8 +137,10 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     }
     if (widget.store.byId(widget.workoutId) != null) return;
     try {
-      final fresh = await api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit);
-      await widget.store.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
+      await widget.store.refreshFromServer(
+        () => api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit),
+        fetchLimit: kGymFetchLimit,
+      );
     } catch (e) {
       _isOnline = false;
       debugPrint('gym_detail_screen: load failed: $e');

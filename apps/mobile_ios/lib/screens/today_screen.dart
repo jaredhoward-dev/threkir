@@ -490,10 +490,12 @@ class _TodayScreenState extends State<TodayScreen>
     var answered = false;
     var modalityFailed = false;
     try {
-      final fresh = await api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit);
-      await widget.gymStore.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
-      hasHistory = hasHistory || fresh.isNotEmpty;
-      answered = true;
+      final fresh = await widget.gymStore.refreshFromServer(
+        () => api.fetchGymWorkoutsWithSets(limit: kGymFetchLimit),
+        fetchLimit: kGymFetchLimit,
+      );
+      hasHistory = hasHistory || (fresh?.isNotEmpty ?? false);
+      answered = fresh != null;
     } catch (e) {
       debugPrint('dashboard gym hydrate failed: $e');
       // Switched off, gym still counts in the readiness line.

@@ -51,7 +51,14 @@ class _Api extends ApiClient {
 
   @override
   Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
-      fetchGymWorkoutsWithSets({int limit = 50}) async => _page(limit);
+      fetchGymWorkoutsWithSets({int limit = 50}) async {
+    pageReads++;
+    await holdPage?.future;
+    return _page(limit);
+  }
+
+  int pageReads = 0;
+  Completer<void>? holdPage;
 
   /// How far the older read had got at each read of the routine.
   final routineReads = <int>[];
@@ -194,6 +201,33 @@ void main() {
     expect(store.olderSets, isEmpty);
     expect(store.olderSetsMissing, isFalse);
   });
+
+  for (final (name, screen) in <(String, Widget Function())>[
+    ('the gym log', () => GymScreen(api: api, store: store)),
+    (
+      'a workout',
+      () => GymDetailScreen(api: api, store: store, workoutId: 'elsewhere')
+    ),
+  ]) {
+    testWidgets('sign-out while $name reads the account: its answer is not '
+        'written for the next one', (tester) async {
+      await seed(tester, count: 3);
+      api.holdPage = Completer();
+      await show(tester, screen());
+      await pumpUntil(tester, () => api.pageReads > 0, describe: 'the read');
+      await tester.runAsync(() => store.clear());
+      expect(store.rowsById, isEmpty);
+
+      api.holdPage!.complete();
+      await tester.pump();
+      await pumpUntilStoreWritesSettle(tester);
+      expect(store.rowsById, isEmpty);
+      expect(
+        dir.listSync().where((f) => !f.path.endsWith('index.json')),
+        isEmpty,
+      );
+    });
+  }
 
   testWidgets('a badge is judged against the older record', (tester) async {
     await seed(tester);

@@ -217,8 +217,8 @@ class _GearRotationsScreenState extends State<GearRotationsScreen> {
     try {
       await widget.api
           .setDefaultGear(gear['id'] as String, gear['kind'] as String);
-      final fresh = await widget.api.fetchMyGearWithDistance();
-      await widget.gearStore.replaceFromServer(fresh);
+      await widget.gearStore.refreshWith(widget.api.fetchMyGearWithDistance,
+          widget.gearStore.replaceFromServer);
     } catch (e) {
       debugPrint('gear make current failed: $e');
       if (mounted) {

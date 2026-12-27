@@ -336,7 +336,7 @@ class _RunsScreenState extends State<RunsScreen>
   /// dashboard + gym / nutrition screens hydrate these too, but History is a
   /// first-class consumer now and can't assume it was reached through one of
   /// them (that assumption was the bug behind "no Lifts tab"). Each hop is
-  /// wrapped independently (layered resilience); on success `replaceFromServer`
+  /// wrapped independently (layered resilience); on success the store
   /// notifies, which repaints the timeline + reveals the chips. Skipped on the
   /// run-only / pushed run-list mount (no gym store) and when signed out.
   Future<void> _hydrateModalities() async {
@@ -345,10 +345,12 @@ class _RunsScreenState extends State<RunsScreen>
     if (api == null || api.userId == null || gymStore == null) return;
     var failed = false;
     try {
-      final fresh = await api
-          .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
-          .timeout(kBackendLoadTimeout);
-      await gymStore.replaceFromServer(fresh, fetchLimit: kGymFetchLimit);
+      await gymStore.refreshFromServer(
+        () => api
+            .fetchGymWorkoutsWithSets(limit: kGymFetchLimit)
+            .timeout(kBackendLoadTimeout),
+        fetchLimit: kGymFetchLimit,
+      );
     } catch (e) {
       failed = true;
       debugPrint('History gym hydrate failed: $e');

@@ -338,13 +338,16 @@ class _RoutinePublicPreviewScreenState
   /// Adopt path in club_detail_screen).
   Future<void> _hydrate(ApiClient api, String newId) async {
     await widget.store.syncWithServer(api);
-    final detail = await api.fetchGymRoutineDetail(newId);
-    if (detail != null) {
-      await widget.store.upsertFromServer(
-        detail.routine.toJson(),
-        StoredRoutineExercise.fromDetail(detail.exercises),
-      );
-    }
+    await widget.store.refreshWith(
+      () => api.fetchGymRoutineDetail(newId),
+      (detail) async {
+        if (detail == null) return;
+        await widget.store.upsertFromServer(
+          detail.routine.toJson(),
+          StoredRoutineExercise.fromDetail(detail.exercises),
+        );
+      },
+    );
   }
 
   String _repLabel(GymRoutineSetRow s) {

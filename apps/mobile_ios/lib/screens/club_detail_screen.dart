@@ -1598,13 +1598,16 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       final store = LocalRoutineStore();
       await store.init();
       await store.syncWithServer(api);
-      final detail = await api.fetchGymRoutineDetail(newId);
-      if (detail != null) {
-        await store.upsertFromServer(
-          detail.routine.toJson(),
-          StoredRoutineExercise.fromDetail(detail.exercises),
-        );
-      }
+      await store.refreshWith(
+        () => api.fetchGymRoutineDetail(newId),
+        (detail) async {
+          if (detail == null) return;
+          await store.upsertFromServer(
+            detail.routine.toJson(),
+            StoredRoutineExercise.fromDetail(detail.exercises),
+          );
+        },
+      );
       if (!mounted) return;
       final gymStore = LocalGymStore();
       await gymStore.init();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,9 +9,12 @@ import 'package:core_models/core_models.dart';
 import '../lib/account_erasure_markers.dart';
 import '../lib/gym_compose_draft.dart';
 import '../lib/last_browse_fix.dart';
+import '../lib/local_food_store.dart';
+import '../lib/local_gear_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/map_view_memory.dart';
 import '../lib/offline_store_wipe.dart';
+import '../lib/offline_sync_store.dart';
 import '../lib/orphaned_recording.dart';
 import '../lib/push_token_debt.dart';
 import '../lib/screens/roadbook_screen.dart';
@@ -441,4 +445,58 @@ void main() {
     });
   });
 
+
+  group('an answer from before a sign-out', () {
+    for (final store in <OfflineSyncStore>[
+      ...buildScreenOwnedOfflineStores(),
+      LocalGearStore(),
+      LocalFoodStore(),
+    ]) {
+      test('is not taken by ${store.debugLabel}', () async {
+        final dir = Directory.systemTemp.createTempSync('wipe_answer_test');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        await store.init(overrideDirectory: dir);
+        final answer = Completer<int>();
+        var taken = 0;
+        final refresh =
+            store.refreshWith(() => answer.future, (n) async => taken = n);
+        await store.clear();
+        answer.complete(1);
+        expect(await refresh, isNull);
+        expect(taken, 0);
+
+        expect(await store.refreshWith(() async => 2, (n) async => taken = n),
+            2);
+        expect(taken, 2);
+      });
+    }
+
+    test('cannot reach a store past refreshWith', () {
+      // Its reads carry their own account and generation check, made right
+      // before the store changes.
+      const ownCheck = {'lib/nutrition_day_range.dart'};
+      final fills = RegExp(r'\.(replaceFromServer|upsertFromServer)\b');
+      final offenders = <String>[];
+      var found = 0;
+      for (final f in Directory('lib').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        final code = f
+            .readAsLinesSync()
+            .where((l) => !l.trimLeft().startsWith('//'))
+            .join('\n');
+        final calls = fills.allMatches(code).length;
+        if (calls == 0) continue;
+        found++;
+        if (ownCheck.contains(f.path)) continue;
+        if ('.refreshWith('.allMatches(code).length < calls) {
+          offenders.add(f.path);
+        }
+      }
+      expect(found, greaterThanOrEqualTo(6));
+      expect(offenders, isEmpty,
+          reason: 'read inside refreshWith (or the gym store\'s '
+              'refreshFromServer), or a sign-out while the request is out '
+              'leaves the departed account\'s rows for the next one');
+    });
+  });
 }
