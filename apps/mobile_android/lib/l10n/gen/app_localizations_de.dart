@@ -2974,7 +2974,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runWorkoutPacesUnread =>
-      'Die Paces deines Plans konnten nicht geladen werden. Einige Schritte nutzen deshalb eine Standard-Pace.';
+      'Die Paces deines Plans konnten nicht geladen werden. Einige Schritte haben deshalb kein Zieltempo.';
 
   @override
   String runWorkoutLoaded(int count) {

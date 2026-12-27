@@ -4529,10 +4529,10 @@ abstract class AppLocalizations {
   /// **'Your plan has changed. Check today\'s workout, then start again.'**
   String get runWorkoutPlanChanged;
 
-  /// Banner in place of 'Workout loaded' when the plan a workout belongs to could not be read, so its easy, tempo and similar steps run to a stand-in pace
+  /// Banner in place of 'Workout loaded' when the plan a workout belongs to could not be read, so its easy, tempo and similar steps have no pace to run to
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t load your plan\'s paces, so some steps use a standard pace.'**
+  /// **'Couldn\'t load your plan\'s paces, so some steps have no target pace.'**
   String get runWorkoutPacesUnread;
 
   /// Banner shown when a structured workout is loaded on the recorder, before its run starts (the centre button's Start, or the countdown a Start on the workout already began)

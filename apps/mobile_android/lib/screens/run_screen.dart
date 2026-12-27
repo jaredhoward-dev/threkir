@@ -2400,7 +2400,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (wo == null) return;
     final paces = await _planPacesFor(wo);
     if (!mounted) return;
-    final steps = expandPlanWorkoutSteps(wo, paces: paces ?? const {});
+    final steps = expandPlanWorkoutSteps(wo, paces: paces);
     if (steps.isEmpty) return;
     final runner = WorkoutRunner(steps: steps);
     _workoutEventsSub = runner.events.listen(_onWorkoutEvent);
@@ -6367,7 +6367,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final paces = await planRead;
     if (!mounted) return false;
     if (_state != _ScreenState.idle) return true;
-    final steps = expandPlanWorkoutSteps(wo, paces: paces ?? const {});
+    final steps = expandPlanWorkoutSteps(wo, paces: paces);
     if (steps.isEmpty) {
       if (mounted) {
         showTopBanner(context, _l10n.runWorkoutNoStructure);

@@ -749,7 +749,7 @@
   "runRecoveryDiscardedBanner": "Unvollendete Aufzeichnung aus einer früheren Sitzung verworfen ({distance}, {duration}).",
   "runWorkoutNoStructure": "Dieses Workout hat keine lauffähige Struktur.",
   "runWorkoutPlanChanged": "Dein Plan hat sich geändert. Sieh dir das heutige Training an und starte dann erneut.",
-  "runWorkoutPacesUnread": "Die Paces deines Plans konnten nicht geladen werden. Einige Schritte nutzen deshalb eine Standard-Pace.",
+  "runWorkoutPacesUnread": "Die Paces deines Plans konnten nicht geladen werden. Einige Schritte haben deshalb kein Zieltempo.",
   "runWorkoutLoaded": "Workout geladen · {count, plural, one{{count} Schritt} other{{count} Schritte}}",
   "runWorkoutLoadedTitle": "Workout geladen: {title}",
   "runUnloadWorkoutTooltip": "Workout entfernen",

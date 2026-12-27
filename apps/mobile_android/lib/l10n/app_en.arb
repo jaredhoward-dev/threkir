@@ -3690,9 +3690,9 @@
   "@runWorkoutPlanChanged": {
     "description": "Banner when Start on today's workout finds it was moved, skipped, finished or removed elsewhere since the phone last read the plan; nothing starts"
   },
-  "runWorkoutPacesUnread": "Couldn't load your plan's paces, so some steps use a standard pace.",
+  "runWorkoutPacesUnread": "Couldn't load your plan's paces, so some steps have no target pace.",
   "@runWorkoutPacesUnread": {
-    "description": "Banner in place of 'Workout loaded' when the plan a workout belongs to could not be read, so its easy, tempo and similar steps run to a stand-in pace"
+    "description": "Banner in place of 'Workout loaded' when the plan a workout belongs to could not be read, so its easy, tempo and similar steps have no pace to run to"
   },
   "runWorkoutLoaded": "Workout loaded · {count, plural, one{{count} step} other{{count} steps}}",
   "@runWorkoutLoaded": {

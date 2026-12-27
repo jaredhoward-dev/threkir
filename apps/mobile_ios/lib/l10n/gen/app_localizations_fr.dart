@@ -2979,7 +2979,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runWorkoutPacesUnread =>
-      'Impossible de charger les allures de votre plan : certaines étapes utilisent une allure standard.';
+      'Impossible de charger les allures de votre plan : certaines étapes n\'ont pas d\'allure cible.';
 
   @override
   String runWorkoutLoaded(int count) {

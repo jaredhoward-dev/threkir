@@ -2772,7 +2772,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runWorkoutPacesUnread =>
-      'プランのペースを読み込めなかったため、一部のステップは標準ペースになっています。';
+      'プランのペースを読み込めなかったため、一部のステップには目標ペースがありません。';
 
   @override
   String runWorkoutLoaded(int count) {

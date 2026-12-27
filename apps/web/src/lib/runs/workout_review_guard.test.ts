@@ -71,6 +71,19 @@ test('pace adherence is graded against the workout\'s own tolerance', () => {
 	);
 });
 
+test('a step saved with no target pace is not graded', () => {
+	assert.match(recorder, /if \(!step\.paceUnread\)\s+'target_pace_sec_per_km'/);
+	for (const name of ['paceDeltaLabel', 'paceDeltaClass']) {
+		const start = page.indexOf(`function ${name}(`);
+		assert.ok(start >= 0, `${name} moved`);
+		assert.match(
+			page.slice(start, page.indexOf('\n\t}', start)),
+			/s\.target_pace_sec_per_km == null\) return/,
+			name,
+		);
+	}
+});
+
 test('every step kind the recorder can emit has a label on this page', () => {
 	// `WorkoutStepKind.walk` is what the recorder stamps for the rest step of a
 	// walk-run -- the preset the onboarding wizard seeds for a beginner goal --

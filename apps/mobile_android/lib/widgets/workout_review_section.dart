@@ -201,7 +201,7 @@ class WorkoutStepReview {
   // plan + actual columns instead of km.
   final int? targetDurationSec;
   final int durationSeconds;
-  final int targetPaceSecPerKm;
+  final int? targetPaceSecPerKm;
   final int? actualPaceSecPerKm;
   final int toleranceSecPerKm;
   final String status;
@@ -293,7 +293,7 @@ class WorkoutStepReview {
       targetDurationSec: (raw['target_duration_s'] as num?)?.toInt(),
       durationSeconds: (raw['duration_s'] as num?)?.toInt() ?? 0,
       targetPaceSecPerKm:
-          (raw['target_pace_sec_per_km'] as num?)?.toInt() ?? 0,
+          (raw['target_pace_sec_per_km'] as num?)?.toInt(),
       actualPaceSecPerKm: (raw['actual_pace_sec_per_km'] as num?)?.toInt(),
       toleranceSecPerKm:
           (raw['tolerance_sec_per_km'] as num?)?.toInt() ?? 10,
@@ -339,10 +339,11 @@ class PaceDelta {
 /// The label follows the runner's unit, as the pace column beside it does;
 /// the tone stays on canonical s/km, the workout's own tolerance.
 PaceDelta paceDeltaOf(WorkoutStepReview s, AppLocalizations l10n) {
-  if (s.actualPaceSecPerKm == null || s.isOpen) {
+  final target = s.targetPaceSecPerKm;
+  if (s.actualPaceSecPerKm == null || target == null || s.isOpen) {
     return const PaceDelta('—', PaceDeltaTone.neutral, null);
   }
-  final diff = s.actualPaceSecPerKm! - s.targetPaceSecPerKm;
+  final diff = s.actualPaceSecPerKm! - target;
   if (diff.abs() < 1) {
     return PaceDelta(
         l10n.runDetailStrategyOnPace, PaceDeltaTone.on, PaceAdherence.onPace);
