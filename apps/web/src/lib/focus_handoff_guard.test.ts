@@ -67,7 +67,12 @@ const TOGGLES =
 const SAVES = '\\w*(?:save|saving|send|sending|post|posting|submit|submitting|update|updating|sync|syncing|signIn|signingIn|signUp|signingUp)\\w*';
 const ANSWERS = '\\w*(?:approve|approving|decline|reject|withdraw|apply|attach|attaching)\\w*';
 const BUTTON = /<button\b[\s\S]*?<\/button\s*>/g;
-const ITS_OWN_REQUEST = /busy|\w+ing\b|loading|saving|canSave|canSubmit/i;
+/// A word that ends in "ing" counts wherever it stands in the name, so
+/// `creatingRotation` is a request like `creating` is (decisions § 3453).
+const REQUEST_FLAG = /[bB]usy|ing(?![a-z])|can(?:Save|Submit)/;
+/// What the viewer is typing, reading or picking: no request.
+const NOT_A_FLAG = /\bexisting\b|\beditingDraft\b|\b(?:viewing|resting)[A-Z]\w*|\bpending(?:From|To)\b/g;
+const ITS_OWN_REQUEST = { test: (condition: string) => REQUEST_FLAG.test(condition.replace(NOT_A_FLAG, '')) };
 const WORKS_IN_PLACE = 'retry|tryAgain|load(?:More|Earlier|Older)|refresh|check(?:Now|Again)';
 
 export function unhandedButtons(source: string): string[] {
@@ -344,7 +349,7 @@ export function selfDisablingFields(source: string): string[] {
 		.map(([field]) => field)
 		.filter((field) => {
 			const disabled = /\sdisabled=\{([^}]*)\}/.exec(field)?.[1];
-			if (disabled !== undefined && ITS_OWN_REQUEST.test(disabled.replace(/\bexisting\b/g, ''))) return true;
+			if (disabled !== undefined && ITS_OWN_REQUEST.test(disabled)) return true;
 			return /\saria-disabled=/.test(field) && !/\bonclick=[\s\S]*preventDefault\(\)/.test(field);
 		})
 		.map((field) => field.replace(/\s+/g, ' ').slice(0, 140));
@@ -427,7 +432,6 @@ const NOT_ITS_REQUEST: Record<string, { count: number; why: string }> = {
 	'routes/plans/[id]/+page.svelte': { count: 11, why: OPENS_CHECK },
 	'routes/routes/[id]/+page.svelte': { count: 1, why: 'it waits for the marker editor to close' },
 	'routes/routes/new/+page.svelte': { count: 3, why: OTHER_STARTS_IT },
-	'routes/settings/account/deleted/+page.svelte': { count: 1, why: 'its handler moves focus once the row is back' },
 };
 
 /// Openers not moved yet. A count may only go down.
@@ -791,6 +795,12 @@ test('selfDisablingAnswers: an approve or attach button is held to its own reque
 
 test('otherSelfDisabling: any label is held to its own request, an opener, a Cancel and a judged label are not', () => {
 	const button = (key: string, attrs: string, press = 'go') => `<button onclick={${press}} ${attrs}>{m('${key}')}</button>`;
+	for (const flag of ['creatingRotation', 'adoptingSession === s.id', 'linkingProvider !== null', 'busy !== null || loadingMore']) {
+		assert.equal(otherSelfDisabling(button('segments.create', `disabled={${flag}}`)).length, 1, flag);
+	}
+	for (const missing of ['!stringsReady', '!editingDraft.trim()', 'restingHrOutOfRange', 'pendingFrom === null']) {
+		assert.deepEqual(otherSelfDisabling(button('segments.create', `disabled={${missing}}`)), [], missing);
+	}
 	for (const key of ['eventDetail.armRace', 'clubHome.joinClub', 'segments.create', 'photos.upload']) {
 		assert.equal(otherSelfDisabling(button(key, 'disabled={busy}')).length, 1, key);
 		assert.deepEqual(otherSelfDisabling(button(key, 'aria-disabled={busy}')), [], key);

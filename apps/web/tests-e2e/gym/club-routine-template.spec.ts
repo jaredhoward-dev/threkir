@@ -56,7 +56,8 @@ test.describe('/gym/routines — club gym-routine templates', () => {
 	});
 
 	test('publish a routine to a club, then adopt it from the club Templates tab', async ({
-		page
+		page,
+		mockRoute
 	}) => {
 		const admin = getAdminClient();
 
@@ -83,7 +84,20 @@ test.describe('/gym/routines — club gym-routine templates', () => {
 		await page.goto('/clubs/richmond-run-club?tab=templates');
 		const adoptBtn = page.getByTestId('gym-routine-template-adopt').first();
 		await expect(adoptBtn).toBeVisible({ timeout: 10_000 });
-		await adoptBtn.click();
+		let clones = 0;
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		await mockRoute(page, '**/rest/v1/rpc/clone_gym_routine_template*', async (route) => {
+			clones++;
+			await held;
+			await route.continue();
+		});
+		await adoptBtn.focus();
+		await page.keyboard.press('Enter');
+		await expect.poll(() => clones).toBe(1);
+		await expect(adoptBtn).toBeFocused();
+		await page.keyboard.press('Enter');
+		answer();
 
 		// Adopt navigates to the new personal clone's detail page.
 		await page.waitForURL(/\/gym\/routines\/[0-9a-f-]+$/, { timeout: 10_000 });
@@ -98,6 +112,7 @@ test.describe('/gym/routines — club gym-routine templates', () => {
 		);
 		// The original source + the adopted clone are both personal + club-less.
 		expect(personalClones.length).toBeGreaterThanOrEqual(2);
+		expect(clones).toBe(1);
 
 		// Regression: the back control on the adopted clone must return to the
 		// CLUB it was adopted from (the page we soft-navigated from), not the

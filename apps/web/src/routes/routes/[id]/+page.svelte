@@ -510,7 +510,7 @@
 	let detailsError = $state<string | null>(null);
 
 	function startEditDetails() {
-		if (!route || !isOwner) return;
+		if (!route || !isOwner || editingDetails) return;
 		nameDraft = route.name;
 		descriptionDraft = route.description ?? '';
 		officialDraft = officialDistanceInputValue(route.official_distance_m, unitM);
@@ -1046,7 +1046,7 @@
 								aria-label={m('routeDetail.editDetailsAria')}
 								aria-expanded={editingDetails}
 								onclick={startEditDetails}
-								disabled={editingDetails}
+								aria-disabled={editingDetails}
 								data-testid="route-edit-details"
 							>
 								<span class="material-symbols">edit</span>
@@ -1867,7 +1867,7 @@
 	}
 
 	.star-btn:hover,
-	.edit-details-btn:hover:not(:disabled) {
+	.edit-details-btn:hover:not([aria-disabled='true']) {
 		background: var(--color-bg-tertiary);
 	}
 
@@ -1875,7 +1875,7 @@
 		color: var(--color-crown);
 	}
 
-	.edit-details-btn:disabled {
+	.edit-details-btn[aria-disabled='true'] {
 		opacity: 0.5;
 		cursor: default;
 	}

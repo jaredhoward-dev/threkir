@@ -789,6 +789,7 @@
 	}
 
 	async function linkProvider(provider: LinkableProvider) {
+		if (linkingProvider !== null) return;
 		linkingProvider = provider;
 		linkRefusal = null;
 		setLinkMarker(provider);
@@ -818,6 +819,7 @@
 	let pendingUnlink = $state<Identity | null>(null);
 
 	function unlinkProvider(identity: Identity) {
+		if (unlinkingProvider !== null) return;
 		if (identities.length <= 1) {
 			identityError = m('settingsAccount.needOneMethod');
 			return;
@@ -830,7 +832,7 @@
 		const identity = pendingUnlink;
 		showUnlinkConfirm = false;
 		pendingUnlink = null;
-		if (!identity) return;
+		if (!identity || unlinkingProvider !== null) return;
 		const label = PROVIDER_LABEL[identity.provider] ?? identity.provider;
 		unlinkingProvider = identity.provider;
 		identityError = null;
@@ -859,10 +861,11 @@
 
 	async function handleSignOutEverywhere() {
 		showSignOutEverywhere = false;
+		if (signingOutEverywhere) return;
 		signingOutEverywhere = true;
 		try {
 			await auth.logoutEverywhere();
-			goto('/login');
+			await goto('/login');
 		} catch (e) {
 			// Fail closed: the local session is still live because the global
 			// revocation didn't land, so keep the user here with an error to
@@ -1199,7 +1202,8 @@
 						<button
 							class="btn btn-outline btn-sm"
 							onclick={() => unlinkProvider(id)}
-							disabled={unlinkingProvider === id.provider || identities.length <= 1}
+							disabled={identities.length <= 1}
+							aria-disabled={unlinkingProvider !== null}
 							title={identities.length <= 1
 								? m('settingsAccount.unlinkBlockedTitle')
 								: ''}
@@ -1218,7 +1222,7 @@
 						<button
 							class="btn btn-provider btn-{provider}"
 							onclick={() => linkProvider(provider)}
-							disabled={linkingProvider !== null}
+							aria-disabled={linkingProvider !== null}
 						>
 							{#if provider === 'google'}
 								<svg class="oauth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -1418,8 +1422,8 @@
 		<p class="section-desc">{m('settingsAccount.signoutEverywhereDesc')}</p>
 		<button
 			class="btn btn-outline"
-			onclick={() => (showSignOutEverywhere = true)}
-			disabled={signingOutEverywhere}
+			onclick={() => (signingOutEverywhere ? undefined : (showSignOutEverywhere = true))}
+			aria-disabled={signingOutEverywhere}
 			data-testid="signout-everywhere-btn"
 		>
 			<span class="material-symbols" aria-hidden="true">logout</span>
@@ -1595,12 +1599,11 @@
 		border: 1.5px solid var(--color-border);
 		font-weight: 600;
 	}
-	.btn-provider:disabled { opacity: 0.6; cursor: not-allowed; }
 	.btn-google {
 		background: var(--color-surface);
 		color: var(--color-text);
 	}
-	.btn-google:hover:not(:disabled) {
+	.btn-google:hover:not([aria-disabled='true']) {
 		border-color: var(--color-text-secondary);
 		box-shadow: var(--shadow-sm);
 	}
@@ -1609,7 +1612,7 @@
 		border-color: #000;
 		color: #FFF;
 	}
-	.btn-apple:hover:not(:disabled) { background: #1a1a1a; }
+	.btn-apple:hover:not([aria-disabled='true']) { background: #1a1a1a; }
 	.oauth-icon { flex-shrink: 0; display: block; }
 	.provider-icon {
 		display: inline-flex;
