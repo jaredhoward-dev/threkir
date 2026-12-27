@@ -49,24 +49,42 @@
 	let hasQuery = $derived(query.trim().length > 0);
 	let visible = $derived(hasQuery ? results : suggestions);
 
+	// Neither list is drawn as "nobody" when its read failed (decisions § 3426).
+	let suggestionsFailed = $state(false);
+	let nearbyFailed = $state(false);
+
+	async function loadSuggestions() {
+		try {
+			suggestions = await fetchSuggestedPeople(12);
+			suggestionsFailed = false;
+		} catch (e) {
+			console.warn('suggested people read failed', e);
+			suggestionsFailed = true;
+		} finally {
+			loadingSuggestions = false;
+		}
+	}
+
+	async function loadNearby() {
+		try {
+			nearby = await fetchNearbyRunners();
+			nearbyFailed = false;
+		} catch (e) {
+			console.warn('nearby runners read failed', e);
+			nearbyFailed = true;
+		} finally {
+			loadingNearby = false;
+		}
+	}
+
 	onMount(async () => {
 		for (let i = 0; i < 20 && (auth.loading || !auth.user); i++) {
 			await new Promise((r) => setTimeout(r, 50));
 		}
-		try {
-			suggestions = await fetchSuggestedPeople(12);
-		} finally {
-			loadingSuggestions = false;
-		}
+		await loadSuggestions();
 		// Opt-in "runners nearby" — only when the surface flag is on (default
 		// off pending owner + CISO/counsel sign-off). Inert otherwise.
-		if (NEARBY_RUNNERS_ENABLED) {
-			try {
-				nearby = await fetchNearbyRunners();
-			} finally {
-				loadingNearby = false;
-			}
-		}
+		if (NEARBY_RUNNERS_ENABLED) await loadNearby();
 	});
 
 	function onSearchInput() {
@@ -142,6 +160,16 @@
 
 </script>
 
+{#snippet listFailed(retry: () => Promise<void>, testid: string)}
+	<EmptyState icon="cloud_off" tone="danger" headingLevel={3} title={m('profile.sectionLoadError')} role="alert" data-testid={testid}>
+		{#snippet actions()}
+			<button class="btn btn-primary" type="button" onclick={handsFocus(retry, `[data-testid="${testid}"] button`)}>
+				{m('clubHome.retry')}
+			</button>
+		{/snippet}
+	</EmptyState>
+{/snippet}
+
 <div class="people">
 	<div class="search-wrap">
 		<AppSearchField
@@ -197,6 +225,8 @@
 				{/each}
 			</div>
 			<p class="visually-hidden" role="status">{m('socialPeople.loadingSuggestions')}</p>
+		{:else if suggestionsFailed}
+			{@render listFailed(loadSuggestions, 'people-suggestions-error')}
 		{:else if suggestions.length === 0}
 			<EmptyState
 				icon="groups"
@@ -269,6 +299,8 @@
 			<p class="muted nearby-subtitle">{m('socialNearby.subtitle')}</p>
 			{#if loadingNearby}
 				<p class="muted" role="status">{m('socialNearby.loading')}</p>
+			{:else if nearbyFailed}
+				{@render listFailed(loadNearby, 'people-nearby-error')}
 			{:else if nearby.length === 0}
 				<EmptyState
 					icon="near_me"

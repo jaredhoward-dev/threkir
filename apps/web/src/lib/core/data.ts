@@ -4090,7 +4090,8 @@ export async function fetchRaceResultForRun(runId: string): Promise<RaceResultFo
 		.select('metadata, race_listing_id')
 		.eq('id', runId)
 		.maybeSingle();
-	if (error || !data) return null;
+	if (error) throw dbError(error);
+	if (!data) return null;
 	const meta = (data.metadata as Record<string, unknown> | null) ?? {};
 	let listing: RaceListingDetail | null = null;
 	if (data.race_listing_id) {
@@ -8878,15 +8879,16 @@ export async function fetchSuggestedPeople(limit = 12): Promise<PeopleSuggestion
 	const sharedClubs = new Map<string, number>();
 	// A host club (a posted group run's container) has its host as its only
 	// member, so it is never a club two runners share.
-	const { data: myMemberRows } = await supabase
+	const { data: myMemberRows, error } = await supabase
 		.from(TABLES.club_members)
 		.select('club_id, clubs!inner(kind)')
 		.eq('user_id', viewerId)
 		.eq('status', 'active')
 		.eq('clubs.kind', 'club');
+	if (error) throw dbError(error);
 	const myClubIds = (myMemberRows ?? []).map((r) => r.club_id as string);
 	if (myClubIds.length > 0) {
-		const { data: coMemberRows } = await queryChunked(myClubIds, (part) =>
+		const { data: coMemberRows, error: coMemberErr } = await queryChunked(myClubIds, (part) =>
 			supabase
 				.from(TABLES.club_members)
 				.select('user_id, club_id')
@@ -8894,6 +8896,7 @@ export async function fetchSuggestedPeople(limit = 12): Promise<PeopleSuggestion
 				.eq('status', 'active')
 				.neq('user_id', viewerId)
 		);
+		if (coMemberErr) throw dbError(coMemberErr);
 		for (const row of coMemberRows ?? []) {
 			const uid = row.user_id as string;
 			sharedClubs.set(uid, (sharedClubs.get(uid) ?? 0) + 1);
@@ -8905,14 +8908,15 @@ export async function fetchSuggestedPeople(limit = 12): Promise<PeopleSuggestion
 	// event_attendees only exposes co-attendees of events the viewer can see
 	// (public-club or member events), so this stays a plain invoker read.
 	const sharedEvents = new Map<string, number>();
-	const { data: myRsvpRows } = await supabase
+	const { data: myRsvpRows, error: rsvpErr } = await supabase
 		.from(TABLES.event_attendees)
 		.select('event_id')
 		.eq('user_id', viewerId)
 		.eq('status', 'going');
+	if (rsvpErr) throw dbError(rsvpErr);
 	const myEventIds = (myRsvpRows ?? []).map((r) => r.event_id as string);
 	if (myEventIds.length > 0) {
-		const { data: coAttendeeRows } = await queryChunked(myEventIds, (part) =>
+		const { data: coAttendeeRows, error: coAttendeeErr } = await queryChunked(myEventIds, (part) =>
 			supabase
 				.from(TABLES.event_attendees)
 				.select('user_id, event_id')
@@ -8920,6 +8924,7 @@ export async function fetchSuggestedPeople(limit = 12): Promise<PeopleSuggestion
 				.eq('status', 'going')
 				.neq('user_id', viewerId)
 		);
+		if (coAttendeeErr) throw dbError(coAttendeeErr);
 		for (const row of coAttendeeRows ?? []) {
 			const uid = row.user_id as string;
 			sharedEvents.set(uid, (sharedEvents.get(uid) ?? 0) + 1);
@@ -8929,13 +8934,14 @@ export async function fetchSuggestedPeople(limit = 12): Promise<PeopleSuggestion
 	const candidateIds = new Set<string>([...sharedClubs.keys(), ...sharedEvents.keys()]);
 	if (candidateIds.size === 0) return [];
 
-	const { data: followedRows } = await queryChunked([...candidateIds], (part) =>
+	const { data: followedRows, error: followErr } = await queryChunked([...candidateIds], (part) =>
 		supabase
 			.from('user_follows')
 			.select('followee_id')
 			.eq('follower_id', viewerId)
 			.in('followee_id', part)
 	);
+	if (followErr) throw dbError(followErr);
 	for (const r of followedRows ?? []) {
 		candidateIds.delete(r.followee_id as string);
 	}
@@ -8988,8 +8994,8 @@ export async function fetchNearbyRunners(radiusM = 25000): Promise<NearbyRunner[
 	const { data, error } = await supabase.rpc('discoverable_runners_near', {
 		p_radius_m: radiusM,
 	}, { get: true });
-	if (error || !data) return [];
-	const rows = data as Array<{
+	if (error) throw dbError(error);
+	const rows = (data ?? []) as Array<{
 		id: string;
 		display_name: string | null;
 		avatar_url: string | null;
@@ -8998,13 +9004,14 @@ export async function fetchNearbyRunners(radiusM = 25000): Promise<NearbyRunner[
 	if (rows.length === 0) return [];
 
 	const ids = rows.map((r) => r.id);
-	const { data: followedRows } = await queryChunked(ids, (part) =>
+	const { data: followedRows, error: followErr } = await queryChunked(ids, (part) =>
 		supabase
 			.from('user_follows')
 			.select('followee_id')
 			.eq('follower_id', viewerId)
 			.in('followee_id', part)
 	);
+	if (followErr) throw dbError(followErr);
 	const following = new Set((followedRows ?? []).map((r) => r.followee_id as string));
 
 	return rows.map((r) => ({
@@ -9044,7 +9051,7 @@ export async function clearDiscoverableArea(): Promise<void> {
 /// UI. Null when no area is set.
 export async function fetchMyDiscoverableArea(): Promise<string | null> {
 	const { data, error } = await supabase.rpc('my_discoverable_area', undefined, { get: true });
-	if (error) return null;
+	if (error) throw dbError(error);
 	return (data as string | null) ?? null;
 }
 
@@ -12698,12 +12705,14 @@ export async function fetchGlobalEffortsForRun(
 		.from(TABLES.global_segment_efforts)
 		.select('*')
 		.eq('run_id', runId);
-	if (error || !efforts || efforts.length === 0) return [];
+	if (error) throw dbError(error);
+	if (!efforts || efforts.length === 0) return [];
 
 	const segmentIds = Array.from(new Set(efforts.map((e) => e.global_segment_id)));
-	const { data: segments } = await queryChunked(segmentIds, (part) =>
+	const { data: segments, error: segmentErr } = await queryChunked(segmentIds, (part) =>
 		supabase.from(TABLES.global_segments).select('*').in('id', part)
 	);
+	if (segmentErr) throw dbError(segmentErr);
 	const bySeg = new Map<string, GlobalSegment>();
 	for (const s of segments ?? []) bySeg.set(s.id, asGlobalSegment(s));
 

@@ -51,6 +51,11 @@ const THROWING = [
 	'fetchMyGear',
 	'fetchRunGear',
 	'fetchGearWearLogs',
+	'fetchSuggestedPeople',
+	'fetchNearbyRunners',
+	'fetchMyDiscoverableArea',
+	'fetchGlobalEffortsForRun',
+	'fetchRaceResultForRun',
 ];
 
 for (const name of THROWING) {
@@ -229,4 +234,17 @@ test('a run whose gear could not be read has no editor, since saving replaces th
 
 test("the Coach's plan edit is not graded on runs that could not be read", () => {
 	assert.match(read('lib/components/CoachPlanEditCard.svelte'), /fetchRuns\(\{ limit: 50, throwOnError: true \}\)/);
+});
+
+test('people lists and the run race card say a read failed', () => {
+	const people = read('lib/components/SocialPeople.svelte');
+	before(people, '{:else if suggestionsFailed}', '{:else if suggestions.length === 0}');
+	before(people, '{:else if nearbyFailed}', '{:else if nearby.length === 0}');
+	for (const name of ['myMemberRows, error', 'coMemberErr', 'rsvpErr', 'coAttendeeErr', 'followErr']) {
+		assert.ok(body('fetchSuggestedPeople').includes(name), name);
+	}
+	// A run whose result was not read may already have one, so no match is offered.
+	const race = read('lib/components/RunRaceResult.svelte');
+	assert.match(race, /if \(!hasResult && !resultFailed && isOwner\)/);
+	before(race, '{:else if isOwner && resultFailed}', '{:else if isOwner && candidate}');
 });

@@ -84,7 +84,7 @@ test('dashboard: every additive read in the batch is individually guarded', () =
 	assert.match(batch![1], /loadSettings\(uid\)\.catch\(/);
 	assert.match(SRC, /async function loadGym\(\)[\s\S]*?\n\t\t\} catch \(e\) \{/);
 	assert.match(SRC, /async function fetchDashboardProfile\(\)[\s\S]*?catch \(_\) \{\s*return null;/);
-	assert.match(SRC, /async function loadCard\([\s\S]*?catch \(e\) \{[^}]*cardFailed\[card\] = true;/);
+	assert.match(SRC, /async function loadCard\([\s\S]*?catch \(e\) \{[\s\S]{0,90}cardFailed\[card\] = true;/);
 });
 
 test('dashboard: the runs-dependent work stays downstream of the batch', () => {
