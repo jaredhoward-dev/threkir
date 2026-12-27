@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { geocoderFindsNothing } from '../fixtures/geocoder';
 import { getAdminClient, resetRateLimit } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
@@ -75,13 +76,7 @@ test.describe('Your Strava clubs — unconfigured build', () => {
 			(route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }),
 			{ neverFires: 'an unconfigured build must not try to link the new club to Strava' },
 		);
-		await page.route('**/api.maptiler.com/geocoding/**', (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({ type: 'FeatureCollection', features: [] }),
-			}),
-		);
+		await geocoderFindsNothing(page);
 		const name = `Strava Only Striders ${Date.now()}`;
 		const params = new URLSearchParams({ name, location: 'Leeds, United Kingdom', strava_club: '101' });
 		await page.goto(`/clubs/new?${params.toString()}`);

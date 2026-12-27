@@ -10,6 +10,8 @@
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import { TEXT_LIMITS } from '#lib/core/text_limits.ts';
 	import { clubNameNamesSomething } from '#lib/social/club_slug.ts';
+	import { clubPointFrom } from '#lib/social/club_place.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 
 	interface Props {
@@ -36,6 +38,9 @@
 	let stravaUrl = $state(untrack(() => existing?.strava_url ?? ''));
 	let facebookUrl = $state(untrack(() => existing?.facebook_url ?? ''));
 	let busy = $state(false);
+	// The location could not be looked up, so the organiser is asked whether to
+	// try again or create the club off the map.
+	let placeOutage = $state(false);
 
 	const dirty = trackDirty(() => ({
 		name,
@@ -61,8 +66,10 @@
 		}
 	});
 
-	async function submit(e: Event) {
-		e.preventDefault();
+	const AFTER_PLACE = ['[data-testid="club-place-retry"]', '.editor-form button[type="submit"]'];
+
+	async function submit(e?: Event, withoutPlace = false) {
+		e?.preventDefault();
 		if (!name.trim() || busy) return;
 		// A name has to name something. Without this a club called `!!!` was
 		// creatable here and refused on the phone, and it landed under the
@@ -74,6 +81,7 @@
 			return;
 		}
 		busy = true;
+		placeOutage = false;
 		try {
 			if (existing) {
 				await updateClub(existing.id, {
@@ -92,15 +100,17 @@
 			}
 			// Geocode the location string so the new club is searchable
 			// by region (see `searchClubs` + migration 20260905_001).
-			// No place is fine — the club still appears via the ILIKE branch
-			// and the column can be filled by a later edit.
+			// No such place is fine: the club still appears via the ILIKE
+			// branch. A lookup that failed is the organiser's to decide on,
+			// because nothing looks the place up again later.
 			let locationPointWkt: string | undefined;
-			if (location.trim()) {
-				const outcome = await geocodePlace(location.trim());
-				const place = outcome.status === 'ok' ? outcome.place : null;
-				if (place) {
-					locationPointWkt = `SRID=4326;POINT(${place.center.lng} ${place.center.lat})`;
+			if (location.trim() && !withoutPlace) {
+				const point = clubPointFrom(await geocodePlace(location.trim()));
+				if (point === 'unavailable') {
+					placeOutage = true;
+					return;
 				}
+				locationPointWkt = point;
 			}
 			const club = await createClub({
 				name: name.trim(),
@@ -164,6 +174,7 @@
 			<input
 				type="text"
 				bind:value={location}
+				oninput={() => (placeOutage = false)}
 				placeholder={m('clubEditor.locationPlaceholder')}
 				maxlength={TEXT_LIMITS.clubLocationLabel}
 				aria-describedby="club-location-hint"
@@ -293,6 +304,20 @@
 		</label>
 	{/if}
 
+	{#if placeOutage}
+		<div class="place-outage" role="alert" data-testid="club-place-outage">
+			<p>{m('clubEditor.placeUnavailable')}</p>
+			<div class="place-outage-actions">
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => submit(), AFTER_PLACE)} data-testid="club-place-retry">
+					{m('placeSearch.retry')}
+				</button>
+				<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => submit(undefined, true), AFTER_PLACE)} data-testid="club-place-skip">
+					{m('clubEditor.createAnyway')}
+				</button>
+			</div>
+		</div>
+	{/if}
+
 	<div class="actions">
 		{#if oncancel}
 			<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>{m('clubEditor.cancel')}</button>
@@ -307,3 +332,20 @@
 	</div>
 </form>
 
+<style>
+	.place-outage {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		font-size: 0.85rem;
+	}
+	.place-outage p {
+		margin: 0;
+		color: var(--color-danger-text);
+	}
+	.place-outage-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+	}
+</style>

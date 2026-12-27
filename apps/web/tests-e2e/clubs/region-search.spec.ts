@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { geocoderFindsNothing, geocoderIsDown } from '../fixtures/geocoder';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
@@ -134,13 +135,7 @@ test.describe('clubs Browse — geocoded region search', () => {
 		// MapTiler returns an empty feature collection — geocoding
 		// returns null → searchClubs calls the RPC with no centre →
 		// only the ILIKE branch can match.
-		await page.route('**/api.maptiler.com/geocoding/**', (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({ type: 'FeatureCollection', features: [] }),
-			}),
-		);
+		await geocoderFindsNothing(page);
 
 		await page.goto('/social?tab=clubs&clubs-sub=browse');
 
@@ -153,5 +148,23 @@ test.describe('clubs Browse — geocoded region search', () => {
 		await expect(page.getByRole('heading', { name })).toBeVisible({
 			timeout: 10_000,
 		});
+	});
+
+	test('an outage says the area half is missing, and Try again brings it back', async ({ page }) => {
+		const tried = await geocoderIsDown(page);
+		await page.goto('/social?tab=clubs&clubs-sub=browse');
+		await expect(page.getByRole('heading', { name: 'Richmond Run Club' })).toBeVisible({ timeout: 10_000 });
+
+		await page.getByPlaceholder(/Search by name/).fill('Richmond');
+		const note = page.getByTestId('clubs-area-search-lost');
+		await expect(note).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByRole('heading', { name: 'Richmond Run Club' })).toBeVisible();
+		expect(tried()).toBeGreaterThan(0);
+
+		await geocoderFindsNothing(page);
+		await page.getByTestId('clubs-area-retry').click();
+		await expect(note).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.getByRole('heading', { name: 'Richmond Run Club' })).toBeVisible();
+		await expect(page.getByTestId('clubs-search')).toBeFocused();
 	});
 });
