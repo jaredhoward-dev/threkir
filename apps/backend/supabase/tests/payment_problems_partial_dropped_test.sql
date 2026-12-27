@@ -9,7 +9,7 @@
 
 begin;
 
-select plan(33);
+select plan(45);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab48a000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -26,7 +26,7 @@ $$;
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select pg_temp.person(n), 'authenticated', 'authenticated', 'd' || n || '@dropped.local', '', now(), now()
-  from generate_series(1, 9) n;
+  from generate_series(1, 13) n;
 insert into clubs (id, owner_id, name, slug, is_public) values
   ('ab48c000-0000-0000-0000-000000000001', pg_temp.person(1), 'Dropped', 'dropped-club', true);
 -- Saturdays, and Sundays since 2020.
@@ -48,6 +48,10 @@ select pg_temp.ord(v.n), pg_temp.ev(v.e), v.at::timestamptz, pg_temp.person(v.wh
     (6, 1, 7, '2031-03-01 10:00+00', 'partially_refunded'),
     (7, 1, 8, '2031-03-22 10:00+00', 'paid'),
     (9, 1, 4, '2031-03-08 10:00+00', 'partially_refunded'),
+    (10, 1, 10, '2031-03-22 10:00+00', 'partially_refunded'),
+    (11, 1, 11, '2031-03-22 10:00+00', 'partially_refunded'),
+    (12, 1, 12, '2031-03-22 10:00+00', 'partially_refunded'),
+    (13, 1, 13, '2031-03-01 10:00+00', 'refund_failed'),
     (8, 2, 2, '2020-03-08 10:00+00', 'paid')) as v(n, e, who, at, status);
 
 -- ── A date the event dropped ────────────────────────────────────────────────
@@ -114,6 +118,22 @@ insert into payment_refunds (stripe_refund_id, event_order_id, amount_cents, sta
 values ('re_dr_9', pg_temp.ord(9), 500, 'failed', now() + interval '1 minute');
 select is(pg_temp.problem(9), 'part_refund_returned 500', 'a part that fails after the rest was returned by hand is a new debt');
 
+-- Both at once, on orders 10 to 12.
+insert into payment_refunds (stripe_refund_id, event_order_id, amount_cents, status, failed_at)
+select 're_dr_' || n, pg_temp.ord(n), 500, 'failed', now() - interval '1 hour' from generate_series(10, 12) n;
+select is(pg_temp.problem(10), 'date_dropped 2000,part_refund_returned 500', 'a dropped date and a part sent back are two entries');
+select settle_payment_problem(pg_temp.ord(10), 'date_dropped', 'moved to the next class');
+select is(pg_temp.problem(10), 'part_refund_returned 500', 'settling the date leaves the part owed');
+select settle_payment_problem(pg_temp.ord(11), 'part_refund_returned', 'bank transfer');
+select is(pg_temp.problem(11), 'date_dropped 2000', 'and returning the part leaves the date open');
+
+update event_orders set refunded_at = now() - interval '1 day' where id = pg_temp.ord(13);
+select is(pg_temp.problem(13), 'refund_returned 2000', 'a returned refund with no record of its own is the whole payment');
+insert into payment_refunds (stripe_refund_id, event_order_id, amount_cents, status, failed_at) values
+  ('re_dr_13a', pg_temp.ord(13), 900, 'failed', now() - interval '2 days'),
+  ('re_dr_13b', pg_temp.ord(13), 500, 'failed', now());
+select is(pg_temp.problem(13), 'part_refund_returned 500', 'one of two refunds that made it whole is only that much');
+
 insert into runs (id, user_id, started_at, duration_s, distance_m, source)
 values (pg_temp.ord(60), pg_temp.person(9), now(), 600, 2000, 'app');
 insert into instructor_payout_accounts (user_id, stripe_connect_account_id, charges_enabled, payouts_enabled, details_submitted)
@@ -129,33 +149,45 @@ select is(pg_temp.problem(61), 'part_refund_returned 1000', 'a donation is liste
 -- ── What an erasure leaves ──────────────────────────────────────────────────
 
 select lives_ok(
-  $$ delete from auth.users where id in (select pg_temp.person(n) from unnest(array[2, 3, 4, 6, 7, 8, 9]) n) $$,
+  $$ delete from auth.users where id in (select pg_temp.person(n) from unnest(array[2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]) n) $$,
   'the buyers and the page''s owner can be erased');
 select results_eq(
   $$ select stripe_payment_intent_id, state, amount_cents from unmatched_payments
-      where stripe_payment_intent_id like 'pi_dr_%' order by 1 $$,
-  $$ values ('pi_dr_1'::text, 'needs_person'::text, 2000), ('pi_dr_3', 'refund_due', 2000), ('pi_dr_5', 'refund_failed', 300),
-            ('pi_dr_6', 'refunded', null), ('pi_dr_61', 'refund_failed', 1000), ('pi_dr_7', 'needs_person', 2000),
-            ('pi_dr_9', 'refund_failed', 500) $$,
+      where stripe_payment_intent_id like 'pi_dr_%' order by id $$,
+  $$ values ('pi_dr_1'::text, 'needs_person'::text, 2000), ('pi_dr_3', 'refund_due', 2000), ('pi_dr_5', 'refunded', 2000),
+            ('pi_dr_6', 'refunded', 2000), ('pi_dr_7', 'needs_person', 2000),
+            ('pi_dr_9', 'refund_due', 2000), ('pi_dr_10', 'refunded', 2000), ('pi_dr_11', 'needs_person', 2000),
+            ('pi_dr_12', 'needs_person', 2000), ('pi_dr_13', 'refunded', 2000),
+            ('pi_dr_61', 'refunded', 5000) $$,
   'a dropped date, a part sent back and a part that still can be are kept; a seat that was had is not');
 select is(pg_temp.problem(1), 'date_dropped 2000', 'the dropped date stays on the list by that name');
-select is(pg_temp.problem(5), 'refund_returned 300', 'so does the part still owed');
+select is(pg_temp.problem(5), 'part_refund_returned 300', 'so does the part still owed, and not the one settled before');
+select is(pg_temp.problem(61), 'part_refund_returned 1000', 'and a donation''s');
+select is(pg_temp.problem(9), 'part_refund_returned 500', 'and one that failed after the rest was returned by hand');
+select is(pg_temp.problem(10), 'part_refund_returned 500', 'and one whose dropped date was settled');
+select is(pg_temp.problem(11), 'date_dropped 2000', 'a returned part does not come back with the erasure');
+select is(pg_temp.problem(12), 'date_dropped 2000,part_refund_returned 500', 'with neither settled, both are kept');
+select settle_payment_problem(pg_temp.ord(12), 'date_dropped', 'agreed');
+select is(pg_temp.problem(12), 'part_refund_returned 500', 'and after the erasure too the date does not settle the part');
+select is(pg_temp.problem(13), 'part_refund_returned 500', 'a half that came back is kept as that half');
 select is(pg_temp.problem(6), null, 'a part that arrived is not listed');
 select results_eq(
-  format('select failed_refund_ids, failed_refund_at from unmatched_payments where id = %L', pg_temp.ord(5)),
-  $$ values ('{re_dr_5a,re_dr_5b}'::text[], array[now() - interval '2 days', now()]) $$,
-  'each failure is kept with its time');
+  format('select failed_refund_ids, failed_refund_at, failed_refund_cents from unmatched_payments where id = %L', pg_temp.ord(5)),
+  $$ values ('{re_dr_5a,re_dr_5b}'::text[], array[now() - interval '2 days', now()], array[500, 300]) $$,
+  'each failure is kept with its time and amount');
 select settle_payment_problem(pg_temp.ord(7), 'date_dropped', 'refunded by hand');
 select is(pg_temp.problem(7), null, 'a dropped date can be settled after the erasure');
-update payment_problem_settlements set settled_at = now() - interval '181 days' where problem_id = pg_temp.ord(7);
-select is(purge_finished_unmatched_payments(), 1, 'and is purged once it has been settled long enough');
+update payment_problem_settlements set settled_at = now() - interval '181 days' where problem_id in (pg_temp.ord(7), pg_temp.ord(12));
+update unmatched_payments set state_changed_at = now() - interval '181 days' where id = pg_temp.ord(10);
+select is(purge_finished_unmatched_payments(), 1, 'and is purged once it has been settled long enough, but nothing with a part still owed is');
 
 -- ── Who can reach any of it ─────────────────────────────────────────────────
 
 select is(
   (select count(*)::int
      from unnest(array['anon', 'authenticated', 'service_role']) r,
-          unnest(array['returned_refund_cents(uuid)', 'stamp_order_date_dropped()', 'stamp_orders_of_dropped_dates()']) f
+          unnest(array['returned_refund_cents(uuid)', 'returned_refunds_settled_at(uuid)', 'unmatched_returned_parts(uuid)',
+                       'failed_refund_cents(uuid,integer,timestamptz)', 'only_parts_returned(uuid,integer,timestamptz)', 'stamp_order_date_dropped()', 'stamp_orders_of_dropped_dates()']) f
     where has_function_privilege(r, 'private.' || f, 'execute')),
   0, 'no role calls the new private functions directly');
 select is(
