@@ -349,6 +349,11 @@ jobs:
             echo "Reproduce with: node --test scripts/check_ci_diagnostics.test.mjs (stdlib only, no install needed)."
             exit 1
           fi
+          if ! node --test scripts/run_ci_guards.test.mjs; then
+            echo "::error::The local guard runner no longer reads this workflow's guard steps. No guard failed: scripts/run_ci_guards.mjs lists them for a run before a push, and either the form of a step changed or a guard it leaves out was renamed."
+            echo "Reproduce with: node --test scripts/run_ci_guards.test.mjs (stdlib only, no install needed)."
+            exit 1
+          fi
       # .github/scripts/issue_progress.mjs ticks issue checklists from a PR's
       # Issues section when it merges (issue-progress.yml). It runs on
       # pull_request_target from the base branch, so a defect only shows after
