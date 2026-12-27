@@ -8696,7 +8696,7 @@ export const messages = {
 	"deleteAccount.s4AuditLabel": "最小限の削除記録",
 	"deleteAccount.s4AuditBody": "：一方向にハッシュ化した識別子と削除件数で、削除が行われたことを証明するために保管します。これであなたを特定したり、データを復元したりすることはできません。",
 	"deleteAccount.s4PaymentsLabel": "決済の取引記録",
-	"deleteAccount.s4PaymentsBody": "：決済事業者（Stripe、各アプリストア）が自社の法的義務に基づき保持します。当社はカード情報を一切保持していません。",
+	"deleteAccount.s4PaymentsBody": "：決済事業者（Stripe、各アプリストア）が自社の法的義務に基づき保持します。当社はカード情報を一切保持していません。イベントの支払いまたは寄付については、銀行から返金が差し戻される場合に備え、決済IDと金額のみを（お名前やアカウント情報なしで）削除または最後の返金から180日間保持します。それより長く保持するのは、お返しすべき金額が残っている間だけです。",
 	"deleteAccount.s4MessagesLabel": "他の人があなたに送ったメッセージ",
 	"deleteAccount.s4MessagesBody": "：送信者側の会話に、あなたのアカウントを削除済みと表示した状態で残り、ダイレクトメッセージの保存期間の上限である2年を過ぎると削除されます。あなたが送信したメッセージは、アカウントとともに削除されます。",
 	"deleteAccount.s4ReportsLabel": "報告",

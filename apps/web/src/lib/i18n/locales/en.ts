@@ -8732,7 +8732,7 @@ export const en = {
 	"deleteAccount.s4AuditLabel": "A minimal deletion audit record",
 	"deleteAccount.s4AuditBody": ": a one-way hashed identifier and outcome counts, kept so we can prove the deletion happened. It cannot be used to identify you or recover any data.",
 	"deleteAccount.s4PaymentsLabel": "Payment transaction records",
-	"deleteAccount.s4PaymentsBody": ": retained by the payment processors (Stripe, the app stores) under their own legal obligations; we hold no card details ourselves.",
+	"deleteAccount.s4PaymentsBody": ": retained by the payment processors (Stripe, the app stores) under their own legal obligations; we hold no card details ourselves. For a payment for an event or a donation we keep its ID and amount, without your name or account, for 180 days after the deletion or its last refund, in case your bank sends a refund back, and longer only while you are owed money.",
 	"deleteAccount.s4MessagesLabel": "Messages other people sent you",
 	"deleteAccount.s4MessagesBody": ": stay in the sender's conversation, with your account shown as deleted, until our two-year limit on direct messages removes them. The messages you sent are deleted with your account.",
 	"deleteAccount.s4ReportsLabel": "Reports",
