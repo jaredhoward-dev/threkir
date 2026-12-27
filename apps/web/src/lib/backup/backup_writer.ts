@@ -193,7 +193,13 @@ export async function buildBackupZip(
 			food_log: opts.foodLogOut?.length ?? 0
 		},
 		complete: incomplete.length === 0,
-		incomplete
+		incomplete,
+		// Said only when known (decisions § 3454): undefined writes no key.
+		gym_history_complete:
+			(opts.incompleteSections &&
+				!incomplete.includes('gym_workouts') &&
+				!incomplete.includes('gym_sets')) ||
+			undefined
 	};
 	await zipWriter.add('manifest.json', new TextReader(JSON.stringify(manifest, null, 2)));
 

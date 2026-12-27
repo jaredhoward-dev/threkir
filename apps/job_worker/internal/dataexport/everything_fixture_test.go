@@ -89,11 +89,13 @@ func buildEverythingFixture(t *testing.T) []byte {
 			Waypoints: []map[string]float64{{"lat": 38.03, "lng": -78.48}, {"lat": 38.05, "lng": -78.47}},
 		}}),
 		ExtraTables: tableSource(map[string][]map[string]interface{}{
-			"gym_workouts.json": {{"id": workout, "user_id": fixtureOwner, "title": "Legs", "started_at": "2026-06-01T18:00:00+00:00"}},
-			"gym_sets.json": {
-				{"id": "55555555-5555-4555-8555-000000000001", "workout_id": workout, "set_index": 0, "exercise_name": "Squat", "reps": 5, "weight_kg": 100},
-				{"id": "55555555-5555-4555-8555-000000000002", "workout_id": workout, "set_index": 1, "exercise_name": "Squat", "reps": 5, "weight_kg": 105},
-			},
+			"gym_workouts.json": {{
+				"id": workout, "user_id": fixtureOwner, "title": "Legs", "started_at": "2026-06-01T18:00:00+00:00",
+				"sets": []interface{}{
+					map[string]interface{}{"id": "55555555-5555-4555-8555-000000000002", "workout_id": workout, "set_index": 1, "exercise_name": "Squat", "reps": 5, "weight_kg": 105},
+					map[string]interface{}{"id": "55555555-5555-4555-8555-000000000001", "workout_id": workout, "set_index": 0, "exercise_name": "Squat", "reps": 5, "weight_kg": 100},
+				},
+			}},
 			"food_log.json": {{"id": "66666666-6666-4666-8666-000000000001", "user_id": fixtureOwner, "item_name": "Oats", "started_at": "2026-06-01T07:30:00+00:00"}},
 		}),
 		Profile:       map[string]interface{}{"id": fixtureOwner, "display_name": "Alice", "preferred_unit": "km", "subscription_tier": "pro"},
