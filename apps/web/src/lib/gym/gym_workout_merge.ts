@@ -306,7 +306,43 @@ export function sentGymBase(
 	const best = reads.reduce((a, b) => (b.shown > a.shown ? b : a));
 	const untouched = reads.every((r) => r.missing > 0) && identicalGymSets(from.sets, held.sets);
 
-	const row = { ...from.row, metadata: { ...from.row.metadata } };
+	return {
+		base: { row: sentRow(from.row, sent, held), sets: untouched ? from.sets : best.sets },
+		unsure: !untouched && best.unsure,
+	};
+}
+
+/** A first save, stamped `at` as its `last_modified_at`. */
+export type GymCreateSent = GymWorkoutCopy & { at: string };
+
+export function landedGymCreate(
+	sent: readonly GymCreateSent[],
+	held: GymWorkoutCopy,
+	heldAt: string,
+): { base: GymWorkoutCopy; unsure: boolean } {
+	const [last, ...older] = [...sent].reverse();
+	const at = Date.parse(heldAt);
+	const sure = sent.find((c) => Date.parse(c.at) === at) ?? (older.length ? null : last);
+	if (sure) return { base: sure, unsure: false };
+	const left = [...held.sets];
+	const sets = last.sets.filter((s) => {
+		const i = left.findIndex((l) => sameGymSet(l, s));
+		if (i >= 0) left.splice(i, 1);
+		return i >= 0;
+	});
+	return {
+		base: { row: sentRow(last.row, sent, held), sets },
+		unsure: older.some((c) => c.sets.some((s) => left.some((l) => sameGymSet(l, s)))),
+	};
+}
+
+/** `from`, with each column and metadata key that `held` has from one of `sent`. */
+function sentRow(
+	from: GymWorkoutCopy['row'],
+	sent: readonly GymWorkoutCopy[],
+	held: GymWorkoutCopy,
+): GymWorkoutCopy['row'] {
+	const row = { ...from, metadata: { ...from.metadata } };
 	for (const c of sent) {
 		for (const f of COLUMNS) {
 			if (sameValue(c.row[f], held.row[f])) Object.assign(row, { [f]: held.row[f] });
@@ -320,8 +356,5 @@ export function sentGymBase(
 			else delete row.metadata[k];
 		}
 	}
-	return {
-		base: { row, sets: untouched ? from.sets : best.sets },
-		unsure: !untouched && best.unsure,
-	};
+	return row;
 }

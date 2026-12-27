@@ -2,7 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 
 import 'deleted_items.dart';
 import 'exercise_records.dart' show DatedGymSet;
@@ -56,6 +56,7 @@ class StoredGymWorkout implements SyncEntry {
     this.editedSinceSent = false,
     this.base,
     this.sent = const [],
+    this.creates = const [],
     this.notice,
     DateTime? lastModifiedAt,
   }) : lastModifiedAt = lastModifiedAt ?? DateTime.now().toUtc();
@@ -75,6 +76,10 @@ class StoredGymWorkout implements SyncEntry {
   /// This edit as it was sent over [base], oldest first, for as long as no
   /// answer came: any one of them may be on the account.
   final List<GymWorkoutCopy> sent;
+
+  /// Every first save of this workout sent, oldest first, while none was
+  /// answered: any one of them may be what the account made it from.
+  final List<GymWorkoutCopy> creates;
 
   /// Shown on the workout until the runner puts it away.
   final GymWorkoutNotice? notice;
@@ -105,6 +110,7 @@ class StoredGymWorkout implements SyncEntry {
     Map<String, dynamic>? row,
     GymWorkoutCopy? base,
     List<GymWorkoutCopy>? sent,
+    List<GymWorkoutCopy>? creates,
     required GymWorkoutNotice? notice,
   }) =>
       StoredGymWorkout(
@@ -114,6 +120,7 @@ class StoredGymWorkout implements SyncEntry {
         editedSinceSent: editedSinceSent,
         base: base ?? this.base,
         sent: sent ?? this.sent,
+        creates: creates ?? this.creates,
         notice: notice,
         lastModifiedAt: lastModifiedAt,
       );
@@ -127,6 +134,8 @@ class StoredGymWorkout implements SyncEntry {
         if (editedSinceSent) 'edited_since_sent': true,
         'base': ?base?.toJson(),
         if (sent.isNotEmpty) 'sent': [for (final c in sent) c.toJson()],
+        if (creates.isNotEmpty)
+          'creates': [for (final c in creates) c.toJson()],
         'notice': ?notice?.wire,
         'last_modified_at': lastModifiedAt.toIso8601String(),
       };
@@ -140,14 +149,17 @@ class StoredGymWorkout implements SyncEntry {
         syncState: syncStateFromWire(json['sync_state'] as String?),
         editedSinceSent: json['edited_since_sent'] == true,
         base: GymWorkoutCopy.fromJson(json['base']),
-        sent: [
-          if (json['sent'] case final List sent)
-            for (final c in sent) ?GymWorkoutCopy.fromJson(c),
-        ],
+        sent: _copies(json['sent']),
+        creates: _copies(json['creates']),
         notice: GymWorkoutNotice.fromWire(json['notice']),
         lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
       );
 }
+
+List<GymWorkoutCopy> _copies(Object? json) => [
+      if (json is List)
+        for (final c in json) ?GymWorkoutCopy.fromJson(c),
+    ];
 
 /// Disk-backed store for the user's gym workouts. Mirrors
 /// [LocalGearStore] (decisions §73 + §122): one JSON file per workout under
@@ -220,6 +232,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             entry.editedSinceSent || entry.syncState == SyncState.pendingUpdate,
         base: entry.base,
         sent: entry.sent,
+        creates: entry.creates,
         notice: entry.notice,
         lastModifiedAt: entry.lastModifiedAt,
       );
@@ -545,6 +558,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
             existing.syncState == SyncState.pendingCreate && !isOnlyHere(id),
         base: existing.base ?? (known ? existing.copy : null),
         sent: existing.sent,
+        creates: existing.creates,
         notice: notice,
         lastModifiedAt: now,
       );
@@ -587,12 +601,19 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     for (final w in rowsById.values.toList()) {
       final row = stripped(w.row);
       final base = strippedCopy(w.base);
-      final sent = [for (final c in w.sent) strippedCopy(c)];
-      if (row == null && base == null && sent.every((c) => c == null)) continue;
+      final sent = [for (final c in w.sent) strippedCopy(c) ?? c];
+      final creates = [for (final c in w.creates) strippedCopy(c) ?? c];
+      if (row == null &&
+          base == null &&
+          listEquals(sent, w.sent) &&
+          listEquals(creates, w.creates)) {
+        continue;
+      }
       await persist(w._with(
         row: row,
         base: base,
-        sent: [for (final (i, c) in sent.indexed) c ?? w.sent[i]],
+        sent: sent,
+        creates: creates,
         notice: w.notice,
       ));
     }
@@ -734,7 +755,57 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// too. An edit made here since exists nowhere else, so that one is restored
   /// and given the edit (decisions § 3408).
   @override
-  Future<void> pushCreate(ApiClient api, StoredGymWorkout stored) async {
+  Future<void> pushCreate(ApiClient api, StoredGymWorkout first) async {
+    final earlier = first.creates;
+    // Sent before as it stands, or by an app version that kept no record of
+    // what it sent, where this one alone would be taken for the one stored.
+    if (earlier.any((c) => c.version == _stampOf(first)) ||
+        (earlier.isEmpty && (first.editedSinceSent || first.base != null))) {
+      return _pushCreate(api, first, earlier);
+    }
+    // One sent before has no answer: with no signal this read fails, so no
+    // other is noted as sent.
+    if (earlier.isNotEmpty) {
+      final held = (await api.saveGymWorkoutEdit(first.id, seen: null)).copy;
+      if (held != null) return _pushEdit(api, first, first.notice);
+    }
+    final noted = await _noteCreate(first);
+    if (noted == null) return;
+    await _pushCreate(api, noted, earlier);
+    await markSynced(noted);
+  }
+
+  /// Stores that [mine] is about to go as a first save. An edit made here
+  /// meanwhile stays; null when it was deleted here or the account left.
+  Future<StoredGymWorkout?> _noteCreate(StoredGymWorkout mine) async {
+    final creates = [
+      ...mine.creates,
+      GymWorkoutCopy(
+        row: mine.row,
+        sets: mine.sets,
+        version: _stampOf(mine),
+      ),
+    ];
+    final asSent = mine._with(creates: creates, notice: mine.notice);
+    final stored = await changeRow(mine.id, (existing) {
+      if (existing == null || existing.isTombstone) return null;
+      return identical(existing, mine)
+          ? asSent
+          : existing._with(creates: creates, notice: existing.notice);
+    });
+    return stored == null ? null : asSent;
+  }
+
+  static String _stampOf(StoredGymWorkout w) =>
+      w.lastModifiedAt.toIso8601String();
+
+  /// [earlier] are the first saves sent before this one. This one is not among
+  /// what the account may have: its answer says whether it was taken.
+  Future<void> _pushCreate(
+    ApiClient api,
+    StoredGymWorkout stored,
+    List<GymWorkoutCopy> earlier,
+  ) async {
     final GymWorkoutRow landed;
     try {
       landed = await _create(api, stored);
@@ -749,7 +820,8 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         return dropIfUnchanged(stored);
       }
       if (!await api.restoreTrashedGymWorkout(stored.id)) rethrow;
-      return _pushEdit(api, stored, GymWorkoutNotice.broughtBack);
+      return _pushEdit(api, stored, GymWorkoutNotice.broughtBack,
+          creates: earlier);
     }
     final version = landed.lastModifiedAt;
     if (version.isAtSameMomentAs(stored.lastModifiedAt)) return;
@@ -758,7 +830,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     final asMade = parseServerTimestamp(stored.row['created_at']);
     if (stored.editedSinceSent ||
         (asMade != null && version.isAtSameMomentAs(asMade))) {
-      return pushUpdate(api, stored);
+      return _pushEdit(api, stored, stored.notice, creates: earlier);
     }
     await _takeAccountCopy(api, stored);
   }
@@ -821,13 +893,16 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   Future<void> _pushEdit(
     ApiClient api,
     StoredGymWorkout stored,
-    GymWorkoutNotice? notice,
-  ) async {
+    GymWorkoutNotice? notice, {
+    List<GymWorkoutCopy>? creates,
+  }) async {
     var mine = stored;
+    var made = creates ?? stored.creates;
     final start = stored.base;
     // Also read first when this edit takes a set away: were its answer lost, a
     // set another device logs like it could not be told from the one taken.
     var held = start == null ||
+            made.isNotEmpty ||
             stored.sent.isNotEmpty ||
             takesFromGymSets(start.sets, stored.sets)
         ? null
@@ -858,18 +933,28 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       final base = mine.base;
       var next = mine.copy;
       var sent = mine.sent;
-      if (base == null || !_sameVersion(base, held)) {
-        final before = base == null
-            ? null
-            : sentGymBase(from: base, sent: sent, held: held);
+      // Nothing stored since the last one went out: it may still arrive.
+      final awaited = sent.isNotEmpty && base?.version == held.version;
+      if (base == null ||
+          made.isNotEmpty ||
+          !_sameVersion(base, held)) {
+        final before = made.isNotEmpty
+            ? landedGymCreate(sent: made, held: held)
+            : base == null
+                ? null
+                : sentGymBase(from: base, sent: sent, held: held);
         final merged = _over(before?.base, mine, held);
         if (merged.keptBoth || (before?.unsure ?? false)) {
           notice = GymWorkoutNotice.keptBoth;
         }
         next = merged.copy;
-        sent = const [];
+        sent = made = const [];
       }
-      if (identicalGymWorkout(held, next)) return _settle(mine, held, notice);
+      // One still on its way would undo this, so the version is moved past it
+      // even when the account already matches.
+      if (!awaited && identicalGymWorkout(held, next)) {
+        return _settle(mine, held, notice);
+      }
       final noted = await _noteSending(mine, next, held, sent, notice);
       if (noted == null) return;
       mine = noted;

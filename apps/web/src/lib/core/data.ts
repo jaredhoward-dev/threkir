@@ -15189,6 +15189,8 @@ export async function createGymWorkout(input: {
 	is_public?: boolean;
 	sets?: GymSetInput[];
 	metadata?: JsonObject | null;
+	/** its version, for a caller that may have to tell which of its saves landed. */
+	last_modified_at?: string;
 }): Promise<GymWorkout> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not signed in');
@@ -15208,7 +15210,7 @@ export async function createGymWorkout(input: {
 			// Sending an explicit null bypasses the default and trips a 23502,
 			// so coalesce to an empty bag when the caller omits it.
 			metadata: input.metadata ?? {},
-			last_modified_at: nowIso,
+			last_modified_at: input.last_modified_at ?? nowIso,
 		})
 		.select('*')
 		.single();
@@ -15322,7 +15324,7 @@ export async function closeGymDraft(draft: GymWorkout): Promise<void> {
 		from: { row: draft, sets: [] },
 		local: { row: { ...draft, metadata: stripSessionDraft(draft.metadata) }, sets: [] },
 		seen: null,
-		trail: { out: null },
+		trail: { out: null, created: [] },
 		startedAt: draft.started_at,
 		bringBack: () => false,
 	});

@@ -76,9 +76,11 @@
 			create: async (id, fields) => {
 				// A create sent again may find the first one stored: what was logged
 				// since is then still to be laid over it.
-				firstSent ??= lastWritten = asCopy(fields);
+				const at = new Date().toISOString();
+				const made = { ...asCopy(fields), at };
+				if (trail.created.push(made) === 1) lastWritten = made;
 				try {
-					await createGymWorkout({ id, title: routine.title, started_at: startedAt, ...fields });
+					await createGymWorkout({ id, title: routine.title, started_at: startedAt, last_modified_at: at, ...fields });
 				} catch (e) {
 					// No row came back: an earlier save landed and was deleted
 					// elsewhere. The update that follows brings it back.
@@ -119,6 +121,7 @@
 		if (!saved) return;
 		seen = saved.stored;
 		lastWritten = local;
+		if (saved.keptBoth) showToast(t('gym.keptBoth'));
 		if (hasSessionDraft(fields.metadata) && !hasSessionDraft(saved.stored.row.metadata)) {
 			finishedElsewhere = !finishedWrite;
 		}
@@ -145,9 +148,8 @@
 	// Another device can have added to the row since this session last wrote
 	// it: only what changed here is laid over it (decisions § 3420).
 	let lastWritten = untrack(() => asCopy(draft ? { ...draft, sets: buildSets() } : null));
-	let firstSent: GymWorkoutCopy | null = null;
 	let seen: StoredGymWorkout | null = null;
-	const trail: GymTrail = { out: null };
+	const trail: GymTrail = { out: null, created: [] };
 	let finishedElsewhere = $state(false);
 
 	const currentStep = $derived(steps[currentIndex] as RoutineStep | undefined);

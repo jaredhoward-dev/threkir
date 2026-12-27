@@ -29,6 +29,11 @@ class _Account extends ApiClient {
   /// One of those turns up as the next is on its way.
   bool delayed = false;
   void Function()? _late;
+  void Function()? takeLate() {
+    final late = _late;
+    _late = null;
+    return late;
+  }
   Completer<void>? hold;
   final sent = Completer<void>();
 
@@ -120,9 +125,44 @@ class _Account extends ApiClient {
     List<GymSetInput> sets = const [],
   }) async {
     _reach();
-    put(id!, LocalGymStore.gymSetMaps(sets),
-        row: {'title': title, 'metadata': metadata ?? <String, dynamic>{}});
+    void land() {
+      if (rows.containsKey(id)) return;
+      put(id!, LocalGymStore.gymSetMaps(sets),
+          row: {'title': title, 'metadata': metadata ?? <String, dynamic>{}});
+      if (lastModifiedAt != null) {
+        rows[id]!['last_modified_at'] = lastModifiedAt.toIso8601String();
+      }
+    }
+
+    if (drop) {
+      if (delayed) _late = land;
+      throw const SocketException('never arrived');
+    }
+    land();
+    if (loseAnswer) throw const SocketException('answer lost');
     return GymWorkoutRow.fromJson(rows[id]!);
+  }
+
+  @override
+  Future<({GymWorkoutRow workout, List<GymSetRow> sets})?>
+      fetchGymWorkoutWithSets(String id) async {
+    _reach();
+    final row = rows[id];
+    if (row == null) return null;
+    return (
+      workout: GymWorkoutRow.fromJson(row),
+      sets: [
+        for (final (i, s) in sets[id]!.indexed)
+          GymSetRow.fromJson({
+            'id': '$id-$i',
+            'workout_id': id,
+            'set_index': i,
+            'exercise_key': 'k',
+            'created_at': '2026-06-01T10:00:00.000Z',
+            ...s,
+          }),
+      ],
+    );
   }
 
   @override
@@ -368,15 +408,71 @@ void main() {
     settledOn(['Squat 5x100.0', 'Row 10x50.0', 'Curl 1x1.0']);
   });
 
+  for (final landed in [0, 1, 2]) {
+    test('of several first saves, the one stored is what the next is an edit '
+        'of (stored: $landed)', () async {
+      account.deleteForGood('w');
+      await phone.dropGone('w');
+      final reps = [[5], [5, 6], [5, 7]];
+      final made = await phone.createLocal(
+          startedAt: DateTime.utc(2026, 6, 1), sets: [_in('Squat', 5, 100)]);
+      for (var i = 0; i <= landed; i++) {
+        if (i > 0) {
+          await phone.updateLocal(made.id,
+              sets: [for (final r in reps[i]) _in('Squat', r, 100)]);
+        }
+        account
+          ..drop = i != landed
+          ..loseAnswer = true;
+        await phone.syncWithServer(account);
+      }
+      expect(repsOf(account.sets[made.id]!), reps[landed]);
+      account.loseAnswer = false;
+      phone = await open();
+      await phone.updateLocal(made.id,
+          sets: [_in('Squat', 5, 100), _in('Squat', 8, 100)]);
+      await phone.syncWithServer(account);
+      expect(repsOf(account.sets[made.id]!), [5, 8]);
+      expect(phone.byId(made.id)!.notice, isNull);
+      expect(phone.hasPending, isFalse);
+    });
+  }
+
+  test('a save taken back before its answer came does not return', () async {
+    account.put('w', squats([5]));
+    await refresh();
+    await edit([5, 9]);
+    account.drop = account.delayed = true;
+    await phone.syncWithServer(account);
+    account.drop = false;
+    final late = account.takeLate()!;
+    await edit([5]);
+    await phone.syncWithServer(account);
+    late();
+    expect(repsOf(account.sets['w']!), [5]);
+    expect(phone.hasPending, isFalse);
+  });
+
   test('no set is lost and none multiplies, whatever answers are', () async {
     final rand = Random(11);
     for (var round = 0; round < 300; round++) {
       final start = List.filled(1 + rand.nextInt(3), 5);
-      account.put('w', squats(start));
+      account
+        ..takeLate()
+        ..deleteForGood('w');
       await phone.dropGone('w');
-      await refresh();
+      if (rand.nextBool()) {
+        account.put('w', squats(start));
+        await refresh();
+      } else {
+        await phone.createLocal(
+            id: 'w',
+            startedAt: DateTime.utc(2026, 6, 1),
+            sets: [for (final r in start) _in('Squat', r, 100)]);
+      }
       var fives = start.length, most = start.length, fresh = 100;
-      final alive = <int>{};
+      final alive = <int>{}, gone = <int>{};
+      var noticed = false;
       final said = <String>['$start'];
       List<int> change(String who, List<int> sets) {
         final at = rand.nextInt(sets.length + 1);
@@ -388,7 +484,10 @@ void main() {
         if (kind > 0) next.removeAt(at);
         if (kind < 3) next.insert(at, reps);
         if (next.isEmpty) return sets;
-        if (kind > 0) was == 5 ? fives-- : alive.remove(was);
+        if (kind > 0) {
+          was == 5 ? fives-- : alive.remove(was);
+          if (was != 5 && who == 'here') gone.add(was!);
+        }
         if (kind < 3) {
           most++;
           reps == 5 ? fives++ : alive.add(reps);
@@ -401,7 +500,7 @@ void main() {
         if (rand.nextInt(3) > 0) {
           await edit(change('here', repsOf(phone.byId('w')!.sets)));
         }
-        if (rand.nextBool()) {
+        if (account.rows.containsKey('w') && rand.nextBool()) {
           account.put('w', squats(change('there', repsOf(account.sets['w']!))));
         }
         final fate = rand.nextInt(4);
@@ -411,21 +510,27 @@ void main() {
           ..delayed = fate == 3;
         said.add(['answer lost', 'never arrived', 'saved', 'late'][fate]);
         await phone.syncWithServer(account);
-        said.add('account ${repsOf(account.sets['w']!)}');
+        said.add('account ${repsOf(account.sets['w'] ?? const [])}');
+        noticed |= phone.byId('w')!.notice != null;
         if (rand.nextInt(4) == 0) {
           phone.dispose();
           phone = await open();
         }
       }
       account.loseAnswer = account.drop = false;
+      final late = rand.nextBool() ? account.takeLate() : null;
       await phone.syncWithServer(account);
+      late?.call();
+      noticed |= phone.byId('w')!.notice != null;
       final reps = repsOf(account.sets['w']!);
       final why = '$round: ${said.join(' | ')} gave $reps';
       expect(reps.toSet().containsAll(alive), isTrue, reason: 'lost, $why');
       expect(reps.where((r) => r == 5).length, greaterThanOrEqualTo(fives),
           reason: 'a five lost, $why');
       expect(reps.length, lessThanOrEqualTo(most), reason: 'too many, $why');
-      expect(phone.hasPending, isFalse);
+      expect(noticed || reps.toSet().intersection(gone).isEmpty, isTrue,
+          reason: 'came back unsaid, $why');
+      expect(phone.hasPending, isFalse, reason: why);
     }
   }, timeout: const Timeout(Duration(minutes: 2)));
 

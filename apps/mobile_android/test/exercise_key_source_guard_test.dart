@@ -78,6 +78,21 @@ const List<String> _broadModules = <String>[
 /// closed in this change.
 const Map<String, String> _pending = <String, String>{};
 
+/// The two comparisons that are about the spelling itself: they decide whether
+/// a corrected name is worth saving and whose spelling a merged set takes,
+/// after the sets were matched on the key (decisions § 3420). Each excuses that
+/// one line, once; the test below fails when it is gone.
+const List<(String, String)> _spellingIsThePoint = <(String, String)>[
+  (
+    '../../packages/core_models/lib/src/gym_workout_merge.dart',
+    "a['exercise_name']?.trim() == b['exercise_name']?.trim() &&",
+  ),
+  (
+    '../../packages/core_models/lib/src/gym_workout_merge.dart',
+    "was['exercise_name']?.trim() == here['exercise_name']?.trim() ? there : here;",
+  ),
+];
+
 class _Hit {
   final String path;
   final int line;
@@ -728,7 +743,13 @@ void main() {
   });
 
   test('no mobile surface compares two exercise spellings raw', () {
-    final offenders = _scanTree(rawNameComparisonHits);
+    final excused = [..._spellingIsThePoint];
+    final offenders = _scanTree(rawNameComparisonHits)
+        .where((h) => !excused.remove((h.path, h.text)))
+        .toList();
+    expect(excused, isEmpty,
+        reason: 'no longer compares spellings: delete its _spellingIsThePoint '
+            'entry');
     expect(
       offenders,
       isEmpty,

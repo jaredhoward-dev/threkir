@@ -1,4 +1,5 @@
 import 'exercise_key.dart';
+import 'iso_parse.dart';
 import 'metadata_keys.dart';
 
 /// One workout edited on two devices (decisions § 3420). Twin of web's
@@ -105,10 +106,8 @@ bool sameGymSets(List<Map<String, dynamic>> a, List<Map<String, dynamic>> b) {
 
 /// Written alike too: the name's spelling and the exercise it is bound to.
 bool _sameSpelling(Map<String, dynamic> a, Map<String, dynamic> b) =>
-    _name(a) == _name(b) && a['exercise_id'] == b['exercise_id'];
-
-String? _name(Map<String, dynamic> s) =>
-    (s['exercise_name'] as String?)?.trim();
+    a['exercise_name']?.trim() == b['exercise_name']?.trim() &&
+    a['exercise_id'] == b['exercise_id'];
 
 /// Whether there is nothing to save between two set lists.
 bool identicalGymSets(
@@ -285,15 +284,16 @@ Map<String, dynamic> _spelled(
   Map<String, dynamic> here,
   Map<String, dynamic> there,
   Map<String, dynamic> out,
-) =>
-    {
-      ...out,
-      'exercise_name':
-          (_name(was) == _name(here) ? there : here)['exercise_name'],
-      'exercise_id': (was['exercise_id'] == here['exercise_id']
-          ? there
-          : here)['exercise_id'],
-    };
+) {
+  final name =
+      was['exercise_name']?.trim() == here['exercise_name']?.trim() ? there : here;
+  final bound = was['exercise_id'] == here['exercise_id'] ? there : here;
+  return {
+    ...out,
+    'exercise_name': name['exercise_name'],
+    'exercise_id': bound['exercise_id'],
+  };
+}
 
 /// Both sides' changes to one set, or null when they touch the same thing.
 /// Reps, weight and time are one thing: half of each side's would be a set
@@ -465,6 +465,58 @@ bool takesFromGymSets(
   final untouched = reads.every((r) => r.missing > 0) &&
       identicalGymSets(from.sets, held.sets);
 
+  return (
+    base: GymWorkoutCopy(
+      row: _sentRow(from, sent, held),
+      sets: untouched ? from.sets : best.sets,
+    ),
+    unsure: !untouched && best.unsure,
+  );
+}
+
+/// Which of the first saves [sent] (oldest first, `version` the stamp each
+/// carried) the account made [held] from, for the next edit to start from.
+///
+/// The one whose stamp [held] still has is certain, and so is an only one.
+/// Otherwise another device wrote on top of one of them: the last one's sets
+/// that [held] shows are taken as stored, and a set only an older one had is
+/// left there with `unsure`, since another device may have logged it.
+({GymWorkoutCopy base, bool unsure}) landedGymCreate({
+  required List<GymWorkoutCopy> sent,
+  required GymWorkoutCopy held,
+}) {
+  final last = sent.last;
+  final at = parseIsoStrictValue(held.version);
+  for (final c in sent) {
+    final its = parseIsoStrictValue(c.version);
+    if (sent.length == 1 ||
+        (at != null && its != null && at.isAtSameMomentAs(its))) {
+      return (base: c, unsure: false);
+    }
+  }
+  final left = [...held.sets];
+  final sets = <Map<String, dynamic>>[];
+  for (final s in last.sets) {
+    final i = left.indexWhere((l) => sameGymSet(l, s));
+    if (i < 0) continue;
+    left.removeAt(i);
+    sets.add(s);
+  }
+  return (
+    base: GymWorkoutCopy(row: _sentRow(last, sent, held), sets: sets),
+    unsure: sent.any((c) =>
+        !identical(c, last) &&
+        c.sets.any((s) => left.any((l) => sameGymSet(l, s)))),
+  );
+}
+
+/// [from]'s row, with each column and metadata key that [held] has from one of
+/// [sent].
+Map<String, dynamic> _sentRow(
+  GymWorkoutCopy from,
+  List<GymWorkoutCopy> sent,
+  GymWorkoutCopy held,
+) {
   final row = {...from.row};
   final bag = {...from.metadata};
   final there = held.metadata;
@@ -483,11 +535,5 @@ bool takesFromGymSets(
       }
     }
   }
-  return (
-    base: GymWorkoutCopy(
-      row: {...row, 'metadata': bag},
-      sets: untouched ? from.sets : best.sets,
-    ),
-    unsure: !untouched && best.unsure,
-  );
+  return {...row, 'metadata': bag};
 }

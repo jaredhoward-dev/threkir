@@ -9,9 +9,11 @@ import {
 	gymWorkoutPatch,
 	identicalGymSets,
 	identicalGymWorkout,
+	landedGymCreate,
 	mergeGymWorkout,
 	sentGymBase,
 	takesFromGymSets,
+	type GymCreateSent,
 	type GymWorkoutCopy,
 	type MergeSet,
 } from './gym_workout_merge.ts';
@@ -39,6 +41,7 @@ export interface GymEditServer {
 
 export interface GymEdit {
 	/// What the form or the session last read or wrote, in its own rounding.
+	/// Unused after a first save, which `trail.created` holds.
 	from: GymWorkoutCopy;
 	local: GymWorkoutCopy;
 	/// The account's version last seen, to save a read.
@@ -59,6 +62,9 @@ export interface GymTrail {
 		sent: GymWorkoutCopy[];
 		keptBoth: boolean;
 	} | null;
+	/// Every first save sent, oldest first: any one of them may be the one the
+	/// account made the workout from.
+	created: GymCreateSent[];
 }
 
 /// Null: it was deleted elsewhere and stays deleted.
@@ -97,15 +103,22 @@ export async function saveGymEdit(
 				continue;
 			}
 		}
-		if (!base || !next) next = over(from, local, held);
-		else if (!sameVersion(base, held)) {
+		// Nothing stored since the last one went out: it may still arrive.
+		const awaited = sent.length > 0 && base?.row.last_modified_at === held.row.last_modified_at;
+		if (!base || !next) {
+			const made = trail.created.length ? landedGymCreate(trail.created, held, held.row.last_modified_at) : null;
+			next = over(made?.base ?? from, local, held);
+			keptBoth ||= made?.unsure ?? false;
+		} else if (!sameVersion(base, held)) {
 			const before = sentGymBase(base, sent, held);
 			next = over(before.base, next, held);
 			keptBoth ||= before.unsure;
 			sent = [];
 		}
 		base = held;
-		if (identicalGymWorkout(held, next)) {
+		// One still on its way would undo this, so the version is moved past it
+		// even when the account already matches.
+		if (!awaited && identicalGymWorkout(held, next)) {
 			trail.out = null;
 			return { stored: held, keptBoth, broughtBack };
 		}

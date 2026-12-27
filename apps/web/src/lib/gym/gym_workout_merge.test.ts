@@ -5,6 +5,7 @@ import type { JsonObject } from '../types';
 import {
 	gymWorkoutPatch,
 	identicalGymSets,
+	landedGymCreate,
 	mergeGymSets,
 	mergeGymWorkout,
 	sameGymSet,
@@ -297,3 +298,21 @@ test('a column a save sent before stored is where the next edit starts', () => {
 	);
 	assert.deepEqual(base.row, { ...base.row, title: 'B', notes: 'n', metadata: { x: 1, mine: 3 } });
 });
+
+const creates: [string, MergeSet[][], MergeSet[], number, string[], boolean?][] = [
+	['the only one, whatever the account shows', [[bench, row]], [bench], 9, ['Bench 5x60', 'Row 8x50']],
+	['the one whose stamp the account has', [[bench], [bench, row], [bench, squat]], [bench, row], 1, ['Bench 5x60', 'Row 8x50']],
+	['a set of an older one is left to the runner once more was logged', [[bench, row], [bench, squat]], [bench, row], 9, ['Bench 5x60'], true],
+	['a set the account does not show was not stored', [[bench], [bench, row]], [bench, squat], 9, ['Bench 5x60']],
+];
+for (const [name, sent, held, by, want, unsure = false] of creates) {
+	test(`which first save is stored: ${name}`, () => {
+		const made = landedGymCreate(
+			sent.map((x, i) => ({ ...copy(x), at: `2026-12-26T10:00:0${i}.000Z` })),
+			copy(held),
+			`2026-12-26T10:00:0${by}+00:00`,
+		);
+		assert.deepEqual(show(made.base.sets), want);
+		assert.equal(made.unsure, unsure);
+	});
+}

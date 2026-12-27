@@ -39,8 +39,9 @@ class Account implements GymEditServer {
 	offline = 0;
 	#clock = 0;
 
-	put(c: GymWorkoutCopy): StoredGymWorkout {
-		const row = { ...c.row, started_at: 's', last_modified_at: `v${++this.#clock}` };
+	stamp = () => new Date(++this.#clock).toISOString();
+	put(c: GymWorkoutCopy, at = this.stamp()): StoredGymWorkout {
+		const row = { ...c.row, started_at: 's', last_modified_at: at };
 		return (this.held = { row, sets: c.sets });
 	}
 	async save(_id: string, seen: StoredGymWorkout | null, patch: JsonObject, sets: readonly MergeSet[] | null) {
@@ -70,6 +71,18 @@ class Account implements GymEditServer {
 		if (this.loseAnswer) throw new Error('answer lost');
 		return { status: 'saved' as const, copy: stored };
 	}
+	/// What `createGymWorkout` does: an id that is taken is left as it is.
+	create(c: GymWorkoutCopy, at: string) {
+		const land = () => {
+			if (!this.held) this.put(c, at);
+		};
+		if (this.drop) {
+			if (this.delayed) this.late = land;
+			throw new Error('never arrived');
+		}
+		land();
+		if (this.loseAnswer) throw new Error('answer lost');
+	}
 	startedAt = '';
 	async bringBack(_id: string, was: GymWorkoutCopy['row'] & { started_at: string }) {
 		this.startedAt = was.started_at;
@@ -83,7 +96,7 @@ const edit = (from: GymWorkoutCopy, local: GymWorkoutCopy, seen: StoredGymWorkou
 	seen,
 	startedAt: 'when it began',
 	bringBack: () => true,
-	trail: { out: null },
+	trail: { out: null, created: [] },
 });
 
 test('an edit alone sends what it changed, over the version it was made on', async () => {
@@ -248,6 +261,50 @@ test('a name whose capitals alone were corrected is saved', async () => {
 	assert.deepEqual(show(account.held!.sets), ['Squat 5']);
 });
 
+/// A first save as the runner and the editor send it: made, then written over
+/// if an earlier try may be stored.
+async function firstSave(account: Account, e: GymEdit) {
+	const again = e.trail.created.length > 0;
+	if (!again) e.from = e.local;
+	const at = account.stamp();
+	e.trail.created.push({ ...e.local, at });
+	account.create(e.local, at);
+	return again ? saveGymEdit(account, 'w', e) : null;
+}
+
+test('of several first saves, the one stored is what the next is an edit of', async () => {
+	for (const landed of [0, 1, 2]) {
+		const account = new Account();
+		const e = edit(copy([]), copy([]), null);
+		for (const [i, reps] of [[5], [5, 6], [5, 7]].entries()) {
+			e.local = copy(squats(...reps));
+			account.drop = i !== landed;
+			account.loseAnswer = true;
+			await assert.rejects(firstSave(account, e));
+			if (i === landed) break;
+		}
+		account.drop = account.loseAnswer = false;
+		e.local = copy(squats(5, 8));
+		const saved = await firstSave(account, e);
+		assert.deepEqual(show(account.held!.sets), ['Squat 5', 'Squat 8'], `${landed}`);
+		assert.equal(saved!.keptBoth, false);
+	}
+});
+
+test('a save taken back before its answer came does not return', async () => {
+	const account = new Account();
+	const from = copy(squats(5));
+	const e = edit(from, copy(squats(5, 9)), account.put(from));
+	account.drop = account.delayed = true;
+	await assert.rejects(saveGymEdit(account, 'w', e));
+	account.drop = false;
+	const { late } = account;
+	account.late = null;
+	await saveGymEdit(account, 'w', { ...e, local: from });
+	late!();
+	assert.deepEqual(show(account.held!.sets), ['Squat 5']);
+});
+
 test('no set is lost and none multiplies, whatever answers are', async () => {
 	let seed = 11;
 	const rand = (n: number) => {
@@ -261,6 +318,7 @@ test('no set is lost and none multiplies, whatever answers are', async () => {
 		let most = fives;
 		let fresh = 100;
 		const alive = new Set<number>();
+		const gone = new Set<number>();
 		const said: string[] = [];
 		const change = (who: string, sets: readonly MergeSet[]): MergeSet[] => {
 			const at = rand(sets.length + 1);
@@ -273,7 +331,10 @@ test('no set is lost and none multiplies, whatever answers are', async () => {
 			if (next.length === 0) return [...sets];
 			if (kind) {
 				if (was === 5) fives--;
-				else alive.delete(was!);
+				else {
+					alive.delete(was!);
+					if (who === 'here') gone.add(was!);
+				}
 			}
 			if (kind < 3) {
 				most++;
@@ -283,25 +344,37 @@ test('no set is lost and none multiplies, whatever answers are', async () => {
 			said.push(`${who} ${next.map((s) => s.reps)}`);
 			return next;
 		};
-		const e = edit(from, from, account.put(from));
+		const e = edit(from, from, rand(2) ? account.put(from) : null);
+		let made = e.seen !== null;
+		let noticed = false;
+		const save = async () => {
+			const first = !made;
+			const saved = first ? await firstSave(account, e) : await saveGymEdit(account, 'w', e);
+			made = true;
+			noticed ||= saved?.keptBoth ?? false;
+			Object.assign(e, { from: e.local, seen: saved?.stored ?? null });
+		};
 		for (let i = 1 + rand(5); i > 0; i--) {
 			if (rand(3)) e.local = copy(change('here', e.local.sets));
-			if (rand(2)) account.put({ ...account.held!, sets: change('there', account.held!.sets) });
+			if (account.held && rand(2)) account.put({ ...account.held!, sets: change('there', account.held!.sets) });
 			const fate = rand(4);
 			account.loseAnswer = account.loseRefusal = fate === 0;
 			account.drop = fate === 1 || fate === 3;
 			account.delayed = fate === 3;
 			said.push(['answer lost', 'never arrived', 'saved', 'late'][fate]);
-			const saved = await saveGymEdit(account, 'w', e).catch(() => null);
-			if (saved) Object.assign(e, { from: e.local, seen: saved.stored });
-			said.push(`account ${account.held!.sets.map((s) => s.reps)}`);
+			await save().catch(() => {});
+			said.push(`account ${account.held?.sets.map((s) => s.reps)}`);
 		}
 		account.loseAnswer = account.loseRefusal = account.drop = false;
-		await saveGymEdit(account, 'w', e);
+		const { late } = account;
+		if (rand(2)) account.late = null;
+		await save();
+		late?.();
 		const reps = account.held!.sets.map((s) => s.reps!);
 		const why = `${round}: ${said.join(' | ')} gave ${reps}`;
 		for (const r of alive) assert.ok(reps.includes(r), `${r} lost, ${why}`);
 		assert.ok(reps.filter((r) => r === 5).length >= fives, `a five lost, ${why}`);
 		assert.ok(reps.length <= most, `too many, ${why}`);
+		for (const r of gone) assert.ok(noticed || !reps.includes(r), `${r} came back unsaid, ${why}`);
 	}
 });
