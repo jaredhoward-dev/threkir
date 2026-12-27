@@ -368,6 +368,23 @@ void main() {
     expect(storedIds(), isEmpty);
   });
 
+  test('a week that answers after newer reads of the store is still filled',
+      () async {
+    api.food = [_food('oats', DateTime(2026, 8, 13, 8))];
+    api.hold = Completer();
+    final reading = range.show(_week);
+    await store.refreshWith(() async => [_food('soup', now).toJson()],
+        (rows) => store.replaceFromServer(rows, fetchLimit: 1));
+    await store.refreshWith(
+        () async => [_food('old', DateTime(2026, 5, 1)).toJson()],
+        (rows) => store.replaceFromServer(rows,
+            windowStart: DateTime(2026, 5, 1), windowEnd: DateTime(2026, 5, 2)),
+        partial: true);
+    api.hold!.complete();
+    await reading;
+    expect(storedIds(), ['oats', 'old', 'soup']);
+  });
+
   test('a load queued ahead of the answer does not undo it', () async {
     api.food = [_food('oats', DateTime(2026, 8, 13, 8))];
     final gate = Completer<void>();
