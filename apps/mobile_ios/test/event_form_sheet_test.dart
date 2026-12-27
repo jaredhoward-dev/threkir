@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,7 @@ class _CapturingSocialService extends SocialService {
   int athleticDataReads = 0;
   bool failPlans = false;
   bool failPayout = false;
+  Completer<void>? holdPayout;
   bool failRoutines = false;
   int optionReads = 0;
   int contentWrites = 0;
@@ -95,6 +97,7 @@ class _CapturingSocialService extends SocialService {
   @override
   Future<({bool chargesEnabled, String? defaultCurrency})?>
       fetchPayoutCapability() async {
+    await holdPayout?.future;
     if (failPayout) throw Exception('down');
     return (chargesEnabled: chargesEnabled, defaultCurrency: 'eur');
   }
@@ -644,6 +647,23 @@ void main() {
           findsOneWidget);
       expect(find.byKey(const Key('event-form-price')), findsNothing);
       expect(find.byKey(const Key('event-form-payout-error')), findsNothing);
+    });
+
+    testWidgets('nothing is said about payouts until the account has answered, '
+        'and one that never does is an error', (tester) async {
+      final fake = _CapturingSocialService(chargesEnabled: true)
+        ..holdPayout = Completer<void>();
+      await _openSheet(tester, social: fake);
+      Finder inCharge(String text) => find.descendant(
+          of: find.byKey(const Key('event-form-charge')),
+          matching: find.text(text));
+      expect(inCharge('Set up payouts on the web to charge for events.'),
+          findsNothing);
+      expect(inCharge('Loading…'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump();
+      expect(find.byKey(const Key('event-form-payout-error')), findsOneWidget);
+      expect(inCharge('Loading…'), findsNothing);
     });
 
     testWidgets('a payout account that could not be read is not "set up '
