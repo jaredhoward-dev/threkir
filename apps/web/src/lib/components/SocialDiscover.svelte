@@ -199,13 +199,13 @@
 					: '';
 	}
 
-	function retryNearPlace() {
+	async function retryNearPlace() {
 		clearTimeout(placeTimer);
 		const term = nearPlace.trim();
 		if (!term) return;
 		nearLookupFailed = false;
 		geoError = '';
-		void lookUpNearPlace(term);
+		await lookUpNearPlace(term);
 	}
 
 	function useMyLocation() {
@@ -291,7 +291,7 @@
 	<p class="near-error" role="status" data-testid={testid}>
 		<span>{geoError}</span>
 		{#if nearLookupFailed}
-			<button type="button" class="btn btn-secondary btn-sm" onclick={retryNearPlace} data-testid="discover-near-retry">
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(retryNearPlace, ['[data-testid="discover-near-retry"]', '[data-testid="discover-near"]', '[data-testid="discover-near-clear"]'])} data-testid="discover-near-retry">
 				{m('placeSearch.retry')}
 			</button>
 		{/if}

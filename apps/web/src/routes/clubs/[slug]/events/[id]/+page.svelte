@@ -723,6 +723,7 @@
 	let registerFills = $derived(
 		!isPast &&
 			!!pricing &&
+			pricingKnown &&
 			activeException === null &&
 			registerButtonDrawn({ signedIn: auth.user != null, state: regState, offer: offerState.kind })
 	);

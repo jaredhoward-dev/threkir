@@ -488,6 +488,7 @@
 	}
 
 	async function retryExercise() {
+		if (exerciseRetrying) return;
 		exerciseRetrying = true;
 		try {
 			await load({ quiet: true });
@@ -1164,8 +1165,8 @@
 					<button
 						class="btn btn-outline btn-sm"
 						type="button"
-						disabled={exerciseRetrying}
-						onclick={retryExercise}
+						aria-disabled={exerciseRetrying}
+						onclick={handsFocus(retryExercise, ['[data-testid="exercise-retry"]', '#main-content h1'])}
 						data-testid="exercise-retry"
 					>{m('nutrition.retry')}</button>
 				</div>

@@ -74,7 +74,7 @@ function runsQuery() {
 }
 
 (globalThis as Record<string, unknown>).__garminBundle = {
-	supabase: { from: () => runsQuery() },
+	supabase: { from: () => runsQuery(), rpc: async () => ({ data: [], error: null }) },
 	auth: {
 		get user() {
 			return account.user;
@@ -82,7 +82,7 @@ function runsQuery() {
 	},
 	saveRun: async (input: SavedRun) => {
 		account.saved.push(input);
-		return { id: `run-${account.saved.length}`, heartRateDropped: false };
+		return { id: `run-${account.saved.length}`, trackUploaded: (input.track?.length ?? 0) >= 2, heartRateDropped: false };
 	},
 };
 
@@ -107,6 +107,9 @@ registerHooks({
 				export const supabase = seam.supabase;
 				export const auth = seam.auth;
 				export const saveRun = (input) => seam.saveRun(input);
+				export const attachRunTrack = async () => {
+					throw new Error('no run here was imported without its map');
+				};
 				export const browser = false;
 			`,
 		};

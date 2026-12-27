@@ -181,7 +181,7 @@
 				<button
 					class="btn btn-outline"
 					type="button"
-					onclick={() => void load()}
+					onclick={handsFocus(load, ['[data-testid="exercise-retry"]', '[data-testid="targets-load-error"] button', '#main-content h1'])}
 					data-testid="exercise-retry"
 				>{m('nutrition.retry')}</button>
 			</div>

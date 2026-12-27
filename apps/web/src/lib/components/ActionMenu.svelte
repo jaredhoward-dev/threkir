@@ -43,11 +43,8 @@
 	let asButtons = $derived(!iconOnly && !menuOnly && fitsAsButtons(items));
 	let ordered = $derived(menuOrder(items));
 
-	function pick(e: MouseEvent, item: ActionMenuItem) {
-		if (item.disabled) {
-			e.preventDefault();
-			return;
-		}
+	function pick(item: ActionMenuItem) {
+		if (item.disabled) return;
 		menu.open = false;
 		// The row is about to unmount, and a dialog it opens returns focus to
 		// whatever held it.
@@ -55,8 +52,9 @@
 		selectItem(item);
 	}
 
-	function press(e: MouseEvent, item: ActionMenuItem) {
-		if (!selectItem(item)) e.preventDefault();
+	function press(item: ActionMenuItem) {
+		if (item.disabled) return;
+		selectItem(item);
 	}
 
 	onMount(() => menu.listen());
@@ -71,11 +69,11 @@
 					href={item.disabled ? undefined : item.href}
 					role={item.disabled ? 'link' : undefined}
 					tabindex={item.disabled ? 0 : undefined}
-					aria-disabled={item.disabled ? 'true' : undefined}
+					aria-disabled={item.disabled}
 					target={item.external ? '_blank' : undefined}
 					rel={item.external ? 'noopener noreferrer' : undefined}
 					data-testid={item.testid}
-					onclick={(e) => press(e, item)}
+					onclick={() => press(item)}
 				>
 					<span class="material-symbols" aria-hidden="true">{item.icon}</span>{item.label}
 				</a>
@@ -83,9 +81,9 @@
 				<button
 					type="button"
 					class={buttonClass}
-					aria-disabled={item.disabled ? 'true' : undefined}
+					aria-disabled={item.disabled}
 					data-testid={item.testid}
-					onclick={(e) => press(e, item)}
+					onclick={() => press(item)}
 				>
 					<span class="material-symbols" aria-hidden="true">{item.icon}</span>{item.label}
 				</button>
@@ -145,13 +143,13 @@
 							role="menuitem"
 							href={item.disabled ? undefined : item.href}
 							tabindex={item.disabled ? -1 : undefined}
-							aria-disabled={item.disabled ? 'true' : undefined}
+							aria-disabled={item.disabled}
 							target={item.external ? '_blank' : undefined}
 							rel={item.external ? 'noopener noreferrer' : undefined}
 							aria-labelledby="{uid}-{item.id}-label"
 							aria-describedby={item.description ? `${uid}-${item.id}-desc` : undefined}
 							data-testid={item.testid}
-							onclick={(e) => pick(e, item)}
+							onclick={() => pick(item)}
 						>
 							{@render row()}
 						</a>
@@ -161,11 +159,11 @@
 							class="action-menu-item"
 							class:danger={item.destructive}
 							role="menuitem"
-							aria-disabled={item.disabled ? 'true' : undefined}
+							aria-disabled={item.disabled}
 							aria-labelledby="{uid}-{item.id}-label"
 							aria-describedby={item.description ? `${uid}-${item.id}-desc` : undefined}
 							data-testid={item.testid}
-							onclick={(e) => pick(e, item)}
+							onclick={() => pick(item)}
 						>
 							{@render row()}
 						</button>

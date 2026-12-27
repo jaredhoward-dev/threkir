@@ -647,13 +647,13 @@
 					: '';
 	}
 
-	function retryNearPlace() {
+	async function retryNearPlace() {
 		clearTimeout(placeTimer);
 		const term = nearPlace.trim();
 		if (!term) return;
 		nearLookupFailed = false;
 		geoError = '';
-		void lookUpNearPlace(term, ++placeSeq);
+		await lookUpNearPlace(term, ++placeSeq);
 	}
 
 	// A fix can take up to the 15 s timeout; until it answers the button is
@@ -721,7 +721,7 @@
 	<p class="near-error" role="status">
 		<span>{geoError}</span>
 		{#if nearLookupFailed}
-			<button type="button" class="btn btn-secondary btn-sm" onclick={retryNearPlace} data-testid="races-near-retry">
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(retryNearPlace, ['[data-testid="races-near-retry"]', '[data-testid="races-near"]', '[data-testid="races-near-clear"]'])} data-testid="races-near-retry">
 				{m('placeSearch.retry')}
 			</button>
 		{/if}
