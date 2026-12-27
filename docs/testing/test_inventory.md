@@ -459,7 +459,7 @@ Covers the `_trySync` loop on `SyncService` via the new `@visibleForTesting debu
 
 **start / stop (2 tests):** `start()` registers as a binding observer, fires the startup `_trySync`, and routes subsequent lifecycle events through the observer. `stop()` removes the observer so further binding-level resume events don't fire syncs.
 
-### `apps/mobile_android/test/foreign_row_cleanup_test.dart` — 20 tests
+### `apps/mobile_android/test/foreign_row_cleanup_test.dart` — 25 tests
 
 The one-time foreign-row reconcile ([decisions § 1938](../architecture/decisions.md)). `planForeignRows` as a pure function: an owned row is kept synced or not; a synced row the owned set lacks is dropped unless bookmarked or pinned; an unsynced row is never dropped for being absent from the server, is dropped when the server names another owner, and keeps its row but loses its push when kept; a failed owned read or no account plans nothing. `ForeignRowCleanup` against real run and route stores in a temp dir and a fake server: foreign synced rows go durably while owned, bookmarked, pinned and offline-built rows stay; a starred club route is no longer pushed (and refused) by the `SyncService` cycle that runs it; a failed read deletes nothing and is not marked; a failure retries on the next launch, not on every sync; the marker stops a second run and is per account; signed out it reads and marks nothing.
 
