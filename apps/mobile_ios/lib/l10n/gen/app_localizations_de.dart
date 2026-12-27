@@ -18333,6 +18333,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get raceCourseUnlinked => 'Strecke entfernt.';
 
   @override
+  String get raceCourseOwnSuggestionLoadFailed =>
+      'Es konnte nicht geprüft werden, ob du schon eine Strecke vorgeschlagen hast.';
+
+  @override
+  String get raceCourseQueueLoadFailed =>
+      'Die Streckenvorschläge konnten nicht geladen werden.';
+
+  @override
   String get raceCourseReviewHeading => 'Streckenvorschläge';
 
   @override

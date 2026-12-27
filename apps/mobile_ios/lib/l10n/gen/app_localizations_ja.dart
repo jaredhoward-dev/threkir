@@ -16973,6 +16973,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get raceCourseUnlinked => 'コースを外しました。';
 
   @override
+  String get raceCourseOwnSuggestionLoadFailed => 'コースを提案済みかどうかを確認できませんでした。';
+
+  @override
+  String get raceCourseQueueLoadFailed => 'コースの提案を読み込めませんでした。';
+
+  @override
   String get raceCourseReviewHeading => 'コースの提案';
 
   @override

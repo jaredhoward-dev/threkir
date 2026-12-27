@@ -122,6 +122,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
 
   String? _parkCollectionId;
   List<ParkCollection> _collections = const [];
+  bool _collectionsFailed = false;
 
   String? _titleError;
   String? _goalError;
@@ -145,14 +146,19 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     _loadCollections();
   }
 
-  /// L4 auxiliary, like the clubs: a failed read leaves the picker absent.
+  /// L4 auxiliary, like the clubs: a failed read is said in the picker's place
+  /// and blocks nothing.
   Future<void> _loadCollections() async {
+    if (_collectionsFailed) setState(() => _collectionsFailed = false);
     try {
-      final rows = await (widget.api ?? ApiClient()).fetchParkCollections();
+      final rows = await (widget.api ?? ApiClient())
+          .fetchParkCollections()
+          .timeout(kBackendLoadTimeout);
       if (!mounted) return;
       setState(() => _collections = rows);
     } catch (e) {
       debugPrint('challenge form: collection load failed: $e');
+      if (mounted) setState(() => _collectionsFailed = true);
     }
   }
 
@@ -459,7 +465,12 @@ class _ChallengeFormState extends State<_ChallengeForm> {
               ],
               onChanged: (v) => setState(() => _parkCollectionId = v),
             ),
-          ],
+          ] else if (isParkChallengeMetric(_metric) && _collectionsFailed)
+            AppErrorState.inline(
+              key: const Key('challenge-collections-error'),
+              message: l10n.collectionsFailed,
+              onRetry: _loadCollections,
+            ),
           if (_scope != 'club_vs_club' && _adminClubs.isNotEmpty) ...[
             DropdownButtonFormField<String?>(
               isExpanded: true,

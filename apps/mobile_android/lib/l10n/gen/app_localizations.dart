@@ -27954,6 +27954,18 @@ abstract class AppLocalizations {
   /// **'Course removed.'**
   String get raceCourseUnlinked;
 
+  /// Race detail race-course tools: the runner's own pending course suggestion could not be read, so Suggest a course is off; shown with Retry (decisions § 3466).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether you already suggested a course.'**
+  String get raceCourseOwnSuggestionLoadFailed;
+
+  /// Race detail race-course tools: an organiser's queue of suggested courses could not be read; shown with Retry (decisions § 3466). Web key raceCourse.queueLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the course suggestions.'**
+  String get raceCourseQueueLoadFailed;
+
   /// Race detail race-course tools, review and remove (decisions § 2381, § 2396).
   ///
   /// In en, this message translates to:

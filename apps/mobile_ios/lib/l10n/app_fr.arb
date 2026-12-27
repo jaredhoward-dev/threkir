@@ -4851,6 +4851,8 @@
   "raceCourseSuggestPending": "Vous avez suggéré un parcours. Il attend d'être examiné.",
   "raceCourseUnlink": "Retirer le parcours",
   "raceCourseUnlinked": "Parcours retiré.",
+  "raceCourseOwnSuggestionLoadFailed": "Impossible de vérifier si vous avez déjà suggéré un parcours.",
+  "raceCourseQueueLoadFailed": "Impossible de charger les suggestions de parcours.",
   "raceCourseReviewHeading": "Suggestions de parcours",
   "raceCourseReviewClaimFirst": "Revendiquez cette épreuve pour accepter ou refuser une suggestion.",
   "raceCourseReviewApprove": "Accepter",

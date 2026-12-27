@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -9,6 +10,7 @@ import '../lib/preferences.dart';
 import '../lib/widgets/workout_execution_band.dart';
 import 'package:run_recorder/run_recorder.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSemanticColors, AppTheme;
+import 'hold_key.dart';
 
 WorkoutStep _step({
   WorkoutStepKind kind = WorkoutStepKind.rep,
@@ -205,6 +207,41 @@ void main() {
       await tester.tap(find.byTooltip('Rewind'));
       await tester.pump();
       expect(rewinds, 1);
+    });
+
+    testWidgets('a held Enter presses Skip and Rewind once each, and arrows '
+        'still move between them (decisions § 3466)', (tester) async {
+      var skips = 0;
+      var rewinds = 0;
+      await _pumpBand(
+        tester,
+        state: WorkoutBandState(
+          step: _step(),
+          totalSteps: 6,
+          currentIndex: 3,
+          progress: 0.1,
+          remainingMetres: 360,
+          actualPaceSecPerKm: 240,
+          adherence: PaceAdherence.onPace,
+          complete: false,
+          abandoned: false,
+        ),
+        onSkip: () => skips++,
+        onRewind: () => rewinds++,
+      );
+      Future<void> hold() => holdKey(tester, LogicalKeyboardKey.enter,
+          between: () => tester.pump(const Duration(milliseconds: 320)));
+
+      await focusButton(tester, find.byIcon(Icons.skip_previous));
+      await hold();
+      expect((rewinds, skips), (1, 0));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await hold();
+      expect((rewinds, skips), (1, 1));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect((rewinds, skips), (1, 2));
     });
 
     testWidgets('renders the workout-complete shell when step is null + complete',

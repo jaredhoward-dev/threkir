@@ -125,9 +125,20 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
   // Fail-closed: the AI action stays hidden until the deploy says the
   // assistant is live.
   bool _aiPlan = false;
-  List<OrganiserClub> _myClubs = const [];
+  /// Null until a read has answered: the claim and course controls rest on it.
+  List<OrganiserClub>? _myClubs;
+  bool _clubsFailed = false;
+  int _clubsSeq = 0;
   String? _mySuggestionRouteId;
+
+  /// Sending a suggestion replaces the one still waiting, so none is offered
+  /// before this read has said whether there is one.
+  bool _mySuggestionRead = false;
+  bool _mySuggestionFailed = false;
+  int _mySuggestionSeq = 0;
   List<RaceCourseSuggestion> _suggestions = const [];
+  bool _suggestionsFailed = false;
+  int _suggestionsSeq = 0;
   bool _busy = false;
 
   late final TrainingService _training = widget.training ?? TrainingService();
@@ -193,33 +204,70 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     }
   }
 
-  // Auxiliary: a failed read hides the course tools, never breaks the screen.
+  // Auxiliary: none of these breaks the screen, and each failure is said in
+  // the course tools with its own Retry (decisions § 3466).
   Future<void> _loadCourseContext() async {
     if (!widget.service.isSignedIn) return;
-    try {
-      final clubs = await widget.service.fetchMyOrganiserClubs();
-      if (mounted) setState(() => _myClubs = clubs);
-    } catch (e) {
-      debugPrint('RaceDetailScreen: organiser clubs read failed: $e');
-    }
-    try {
-      final routeId =
-          await widget.service.fetchMyRaceCourseSuggestionRouteId(widget.listingId);
-      if (mounted) setState(() => _mySuggestionRouteId = routeId);
-    } catch (e) {
-      debugPrint('RaceDetailScreen: own suggestion read failed: $e');
-    }
-    await _loadSuggestions();
+    await Future.wait([_loadClubs(), _loadMySuggestion(), _loadSuggestions()]);
   }
 
-  // Auxiliary: empty for anyone who is not a reviewer, and on a failed read.
+  Future<void> _loadClubs() async {
+    final seq = ++_clubsSeq;
+    if (_clubsFailed) setState(() => _clubsFailed = false);
+    try {
+      final clubs = await widget.service
+          .fetchMyOrganiserClubs()
+          .timeout(kBackendLoadTimeout);
+      if (!mounted || seq != _clubsSeq) return;
+      setState(() => _myClubs = clubs);
+    } catch (e) {
+      debugPrint('RaceDetailScreen: organiser clubs read failed: $e');
+      if (!mounted || seq != _clubsSeq) return;
+      setState(() => _clubsFailed = true);
+    }
+  }
+
+  // The queue's own error waits for the clubs, which say whether the runner
+  // reviews this race at all, so one Retry asks for both.
+  Future<void> _retryClubs() => Future.wait([
+        _loadClubs(),
+        if (_suggestionsFailed) _loadSuggestions(),
+      ]);
+
+  Future<void> _loadMySuggestion() async {
+    final seq = ++_mySuggestionSeq;
+    if (_mySuggestionFailed) setState(() => _mySuggestionFailed = false);
+    try {
+      final routeId = await widget.service
+          .fetchMyRaceCourseSuggestionRouteId(widget.listingId)
+          .timeout(kBackendLoadTimeout);
+      if (!mounted || seq != _mySuggestionSeq) return;
+      setState(() {
+        _mySuggestionRouteId = routeId;
+        _mySuggestionRead = true;
+      });
+    } catch (e) {
+      debugPrint('RaceDetailScreen: own suggestion read failed: $e');
+      if (!mounted || seq != _mySuggestionSeq) return;
+      setState(() => _mySuggestionFailed = true);
+    }
+  }
+
+  // Empty for anyone who is not a reviewer. A queue already shown stands when
+  // a later read of it fails.
   Future<void> _loadSuggestions() async {
+    final seq = ++_suggestionsSeq;
+    if (_suggestionsFailed) setState(() => _suggestionsFailed = false);
     try {
       final rows = await widget.service
-          .fetchRaceCourseSuggestionsForReview(widget.listingId);
-      if (mounted) setState(() => _suggestions = rows);
+          .fetchRaceCourseSuggestionsForReview(widget.listingId)
+          .timeout(kBackendLoadTimeout);
+      if (!mounted || seq != _suggestionsSeq) return;
+      setState(() => _suggestions = rows);
     } catch (e) {
       debugPrint('RaceDetailScreen: suggestion queue read failed: $e');
+      if (!mounted || seq != _suggestionsSeq) return;
+      setState(() => _suggestionsFailed = true);
     }
   }
 
@@ -253,7 +301,9 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
 
   Future<void> _claim(RaceListingView race) async {
     final l = AppLocalizations.of(context);
-    var clubId = _myClubs.first.id;
+    final clubs = _myClubs;
+    if (clubs == null || clubs.isEmpty) return;
+    var clubId = clubs.first.id;
     final picked = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -272,7 +322,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
                 isExpanded: true,
                 decoration: InputDecoration(labelText: l.raceCourseClaimClub),
                 items: [
-                  for (final c in _myClubs)
+                  for (final c in clubs)
                     DropdownMenuItem(
                         value: c.id,
                         child: Text(c.name, overflow: TextOverflow.ellipsis)),
@@ -538,7 +588,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
     final access = raceCourseAccess(
       signedIn: widget.service.isSignedIn,
       organiserClubId: race.organiserClubId,
-      myOrganiserClubs: _myClubs,
+      myOrganiserClubs: _myClubs ?? const [],
     );
     if (!access.canClaim &&
         !access.canManage &&
@@ -582,11 +632,31 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
             if (access.canSuggest)
               OutlinedButton(
                 key: const Key('race-course-suggest'),
-                onPressed: _busy ? null : () => _courseFlight.openOnce(() => _suggest(race)),
+                onPressed: _busy || !_mySuggestionRead
+                    ? null
+                    : () => _courseFlight.openOnce(() => _suggest(race)),
                 child: Text(l.raceCourseSuggest),
               ),
           ],
         ),
+        if (_clubsFailed)
+          AppErrorState.inline(
+            key: const Key('race-course-clubs-error'),
+            message: l.routeDetailClubsLoadFailed,
+            onRetry: _retryClubs,
+          ),
+        if (access.canSuggest && _mySuggestionFailed)
+          AppErrorState.inline(
+            key: const Key('race-course-own-suggestion-error'),
+            message: l.raceCourseOwnSuggestionLoadFailed,
+            onRetry: _loadMySuggestion,
+          ),
+        if ((access.canClaim || access.canManage) && _suggestionsFailed)
+          AppErrorState.inline(
+            key: const Key('race-course-queue-error'),
+            message: l.raceCourseQueueLoadFailed,
+            onRetry: _loadSuggestions,
+          ),
         if (access.canSuggest && _mySuggestionRouteId != null)
           Padding(
             key: const Key('race-course-suggest-pending'),
@@ -597,7 +667,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
         if (_suggestions.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(l.raceCourseReviewHeading, style: theme.textTheme.titleSmall),
-          if (!access.canManage)
+          if (_myClubs != null && !access.canManage)
             Padding(
               key: const Key('race-course-review-claim-first'),
               padding: const EdgeInsets.only(top: 4),

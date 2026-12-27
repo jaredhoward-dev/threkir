@@ -23321,6 +23321,14 @@
   "@raceCourseUnlinked": {
     "description": "Race detail race-course tools, review and remove (decisions § 2381, § 2396)."
   },
+  "raceCourseOwnSuggestionLoadFailed": "Couldn't check whether you already suggested a course.",
+  "@raceCourseOwnSuggestionLoadFailed": {
+    "description": "Race detail race-course tools: the runner's own pending course suggestion could not be read, so Suggest a course is off; shown with Retry (decisions § 3466)."
+  },
+  "raceCourseQueueLoadFailed": "Couldn't load the course suggestions.",
+  "@raceCourseQueueLoadFailed": {
+    "description": "Race detail race-course tools: an organiser's queue of suggested courses could not be read; shown with Retry (decisions § 3466). Web key raceCourse.queueLoadFailed."
+  },
   "raceCourseReviewHeading": "Course suggestions",
   "@raceCourseReviewHeading": {
     "description": "Race detail race-course tools, review and remove (decisions § 2381, § 2396)."

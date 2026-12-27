@@ -18151,6 +18151,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get raceCourseUnlinked => 'Course removed.';
 
   @override
+  String get raceCourseOwnSuggestionLoadFailed =>
+      'Couldn\'t check whether you already suggested a course.';
+
+  @override
+  String get raceCourseQueueLoadFailed =>
+      'Couldn\'t load the course suggestions.';
+
+  @override
   String get raceCourseReviewHeading => 'Course suggestions';
 
   @override

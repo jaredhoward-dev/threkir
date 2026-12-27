@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
@@ -15,6 +16,7 @@ import '../lib/screens/gym_session_screen.dart';
 import '../lib/widgets/gym_execution_band.dart';
 import '../lib/widgets/gym_notice_card.dart';
 import 'editor_layout.dart';
+import 'hold_key.dart';
 import 'pump_until.dart';
 
 /// No-op so the session screen's `WakelockPlus.enable()` / `.disable()` don't
@@ -502,6 +504,40 @@ void main() {
       expect(onStep('Row'), findsOneWidget);
       semantics.dispose();
     });
+  });
+
+  group('a held key (decisions § 3466)', () {
+    Finder onStep(String name) => find.descendant(
+        of: find.byType(GymExecutionBand), matching: find.text(name));
+
+    Future<void> open(WidgetTester tester) async {
+      final g = await _gymStore(tester);
+      addTearDown(() => g.dir.deleteSync(recursive: true));
+      await tester.pumpWidget(_screen(g.store, _tripleRoutine()));
+      await tester.pump();
+      expect(onStep('Bench'), findsOneWidget);
+    }
+
+    for (final label in ['Complete set', 'Skip set']) {
+      for (final key in [
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.space,
+        LogicalKeyboardKey.select,
+      ]) {
+        testWidgets('${key.keyLabel} on $label counts once', (tester) async {
+          await open(tester);
+          await focusButton(tester, find.text(label));
+          await holdKey(tester, key, between: () => tester.pump(_betweenSets));
+          expect(onStep('Squat'), findsOneWidget);
+
+          await tester.pump(_betweenSets);
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+          expect(onStep('Row'), findsOneWidget,
+              reason: 'the next press is a press of its own');
+        });
+      }
+    }
   });
 
   testWidgets('Complete on the last step finishes the session', (tester) async {

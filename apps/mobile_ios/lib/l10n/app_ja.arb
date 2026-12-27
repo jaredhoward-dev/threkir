@@ -4851,6 +4851,8 @@
   "raceCourseSuggestPending": "コースを提案しました。確認待ちです。",
   "raceCourseUnlink": "コースを外す",
   "raceCourseUnlinked": "コースを外しました。",
+  "raceCourseOwnSuggestionLoadFailed": "コースを提案済みかどうかを確認できませんでした。",
+  "raceCourseQueueLoadFailed": "コースの提案を読み込めませんでした。",
   "raceCourseReviewHeading": "コースの提案",
   "raceCourseReviewClaimFirst": "提案を承認または却下するには、この大会を申請してください。",
   "raceCourseReviewApprove": "承認",
