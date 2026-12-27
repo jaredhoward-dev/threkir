@@ -28,6 +28,7 @@ import '../session_step_label.dart';
 import '../session_steps.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
+import '../widgets/held_key_guard.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/pinned_action_bar.dart';
 import '../widgets/session_checkin_picker.dart';
@@ -2098,12 +2099,14 @@ class _PlayerControls extends StatelessWidget {
     // Ending a rest and skipping it are the same thing.
     final skip = rest
         ? null
-        : OutlinedButton(
-            key: const Key('session-skip'),
-            onPressed: onSkip,
-            style: OutlinedButton.styleFrom(
-                minimumSize: Size(0, stacked ? 48 : 58)),
-            child: Text(l10n.sessionRunSkip),
+        : HeldKeyGuard(
+            child: OutlinedButton(
+              key: const Key('session-skip'),
+              onPressed: onSkip,
+              style: OutlinedButton.styleFrom(
+                  minimumSize: Size(0, stacked ? 48 : 58)),
+              child: Text(l10n.sessionRunSkip),
+            ),
           );
     return SafeArea(
       top: false,
