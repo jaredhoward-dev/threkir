@@ -17876,11 +17876,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get fundraiserLoadFailed =>
-      'No se pudo cargar esta recaudación. Revisa tu conexión e inténtalo de nuevo.';
+      'No se pudo cargar esta campaña. Comprueba tu conexión e inténtalo de nuevo.';
 
   @override
-  String get fundraiserTotalsFailed =>
-      'No se pudo cargar lo recaudado. Este no es el total de la campaña.';
+  String get fundraiserTotalsFailed => 'No se pudo cargar lo recaudado.';
 
   @override
   String get fundraiserFeedFailed =>
@@ -28023,7 +28022,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventGoingCheckFailed =>
-      'No se pudo comprobar si vas a esta carrera.';
+      'No se pudo comprobar si vas a esta salida.';
 
   @override
   String get eventCoursePickerLabel => 'Se corre en un recorrido de parque';

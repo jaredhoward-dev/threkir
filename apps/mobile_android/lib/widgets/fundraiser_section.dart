@@ -1,3 +1,5 @@
+import 'dart:async' show TimeoutException;
+
 import 'package:api_client/api_client.dart' show safeErrorLabel;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
@@ -74,10 +76,12 @@ class _FundraiserSectionState extends State<FundraiserSection> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        // A run opens from the phone's own copy, so with no connection this
-        // line would stand under every run of someone who has no fundraiser.
-        _loadFailed =
-            widget.runId == null || classifyAuthError(e) != AuthErrorKind.offline;
+        // A run opens from the phone's own copy, so with no connection, or one
+        // too weak to answer, this line would stand under every run of someone
+        // who has no fundraiser.
+        _loadFailed = widget.runId == null ||
+            (e is! TimeoutException &&
+                classifyAuthError(e) != AuthErrorKind.offline);
       });
       return;
     }

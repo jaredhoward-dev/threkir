@@ -4750,7 +4750,7 @@
   "challengesTeamNoClub": "Sans club",
   "challengesTeamPrivateClub": "Club privé",
   "fundraiserLoadFailed": "Impossible de charger cette collecte. Vérifiez votre connexion et réessayez.",
-  "fundraiserTotalsFailed": "Impossible de charger le montant collecté. Ce n'est pas le total de la collecte.",
+  "fundraiserTotalsFailed": "Impossible de charger le montant collecté.",
   "fundraiserFeedFailed": "Impossible de charger la liste des soutiens.",
   "fundraiserRaisedOfGoal": "{raised} sur {goal} collectés",
   "fundraiserDonorCount": "{count, plural, one{{count} soutien} other{{count} soutiens}}",

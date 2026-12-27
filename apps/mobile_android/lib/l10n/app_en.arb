@@ -22680,7 +22680,7 @@
   "@fundraiserLoadFailed": {
     "description": "On a run or event whose fundraiser could not be read; Retry sits beside it. Same text as web fundraiser.loadFailed"
   },
-  "fundraiserTotalsFailed": "Couldn’t load the amount raised. This isn’t the campaign’s total.",
+  "fundraiserTotalsFailed": "Couldn’t load the amount raised.",
   "@fundraiserTotalsFailed": {
     "description": "In place of the raised amount when it could not be read; Retry sits beside it. Same text as web fundraiser.totalsFailed"
   },

@@ -17888,7 +17888,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fundraiserTotalsFailed =>
-      'Der gesammelte Betrag konnte nicht geladen werden. Das ist nicht die Summe der Aktion.';
+      'Der gesammelte Betrag konnte nicht geladen werden.';
 
   @override
   String get fundraiserFeedFailed =>

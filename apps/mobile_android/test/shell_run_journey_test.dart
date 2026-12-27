@@ -503,7 +503,7 @@ void main() {
       await tester.tap(find.byType(FloatingActionButton), warnIfMissed: false);
       await tester.pump();
 
-      training.planRead.complete(null);
+      training.planRead.complete(training.overview.plan);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();

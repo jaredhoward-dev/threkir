@@ -16556,7 +16556,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fundraiserLoadFailed => 'この募金を読み込めませんでした。接続を確認してもう一度お試しください。';
 
   @override
-  String get fundraiserTotalsFailed => '集まった金額を読み込めませんでした。これはこの募金の合計ではありません。';
+  String get fundraiserTotalsFailed => '集まった金額を読み込めませんでした。';
 
   @override
   String get fundraiserFeedFailed => '支援者の一覧を読み込めませんでした。';

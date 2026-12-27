@@ -3318,6 +3318,7 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
   String? _clubId;
   late List<RouteClubChoice> _clubs = widget.clubChoices;
   bool _clubsFailed = false;
+  late bool _clubsLoading = widget.loadClubs != null;
 
   @override
   void initState() {
@@ -3327,17 +3328,28 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
   }
 
   Future<void> _loadClubs() async {
-    if (_clubsFailed) setState(() => _clubsFailed = false);
+    if (_clubsFailed) {
+      setState(() {
+        _clubsFailed = false;
+        _clubsLoading = true;
+      });
+    }
     try {
       final clubs = await widget.loadClubs!();
       if (!mounted) return;
       setState(() {
         _clubs = clubs;
+        _clubsLoading = false;
         _seedClub();
       });
     } catch (e) {
       debugPrint('SaveRouteDialog: club read failed: $e');
-      if (mounted) setState(() => _clubsFailed = true);
+      if (mounted) {
+        setState(() {
+          _clubsLoading = false;
+          _clubsFailed = true;
+        });
+      }
     }
   }
 
@@ -3411,7 +3423,15 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
                   ],
                   onChanged: (v) => setState(() => _clubId = v),
                 ),
-              ] else if (_clubsFailed)
+              ] else if (_clubsLoading)
+                InputDecorator(
+                  key: const Key('save-route-dialog-clubs-loading'),
+                  decoration: InputDecoration(
+                    labelText: l10n.routeBuilderSaveToLabel,
+                  ),
+                  child: Text(l10n.commonLoading),
+                )
+              else if (_clubsFailed)
                 AppErrorState.inline(
                   key: const Key('save-route-dialog-clubs-error'),
                   message: l10n.routeDetailClubsLoadFailed,
@@ -3435,17 +3455,20 @@ class _SaveRouteDialogState extends State<SaveRouteDialog> {
           child: Text(l10n.routeBuilderCancel),
         ),
         FilledButton(
-          onPressed: () {
-            final trimmed = _name.text.trim();
-            if (trimmed.isEmpty) return;
-            final desc = _description.text.trim();
-            Navigator.of(context).pop(SaveDialogResult(
-              name: trimmed,
-              isPublic: _isPublic,
-              description: desc.isEmpty ? null : desc,
-              clubId: _clubId,
-            ));
-          },
+          // A route meant for a club would be saved as a personal one.
+          onPressed: _clubsLoading && widget.initialClubId != null
+              ? null
+              : () {
+                  final trimmed = _name.text.trim();
+                  if (trimmed.isEmpty) return;
+                  final desc = _description.text.trim();
+                  Navigator.of(context).pop(SaveDialogResult(
+                    name: trimmed,
+                    isPublic: _isPublic,
+                    description: desc.isEmpty ? null : desc,
+                    clubId: _clubId,
+                  ));
+                },
           child: Text(l10n.routeBuilderSave),
         ),
       ],

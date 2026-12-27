@@ -17705,8 +17705,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn’t load this fundraiser. Check your connection and try again.';
 
   @override
-  String get fundraiserTotalsFailed =>
-      'Couldn’t load the amount raised. This isn’t the campaign’s total.';
+  String get fundraiserTotalsFailed => 'Couldn’t load the amount raised.';
 
   @override
   String get fundraiserFeedFailed => 'Couldn’t load the supporters list.';

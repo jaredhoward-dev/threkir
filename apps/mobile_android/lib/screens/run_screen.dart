@@ -2416,17 +2416,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// The paces of [wo]'s plan, or null when they could not be read. A failed
-  /// read is answered from the plan this phone already holds when that plan has
-  /// the workout. Bounded by [_startCheckWait], because a Start waits on it:
-  /// the paces are a hint on the run, never a reason to hold it back
-  /// (decisions § 3452).
+  /// The paces of [wo]'s plan, or null when they could not be read, which a
+  /// plan the server has no row for counts as. Then the plan this phone already
+  /// holds answers, when it has the workout. Both reads together end within
+  /// [_startCheckWait], because a Start waits on them: the paces are a hint on
+  /// the run, never a reason to hold it back (decisions § 3452).
   Future<Map<String, int>?> _planPacesFor(PlanWorkoutRow wo) async {
     try {
-      return planPaceBag(await widget.training
+      final plan = await widget.training
           .fetchPlanForWorkout(wo)
           .timeout(kBackendLoadTimeout)
-          .timeout(_startCheckWait));
+          .timeout(_startCheckWait - _savedPlanWait);
+      if (plan != null) return planPaceBag(plan);
+      debugPrint('no plan found for ${wo.id}');
     } catch (e) {
       debugPrint('fetchPlanForWorkout failed for ${wo.id}: $e');
     }
@@ -2434,7 +2436,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     try {
       held ??= await widget.training
           .savedActiveOverview()
-          .timeout(const Duration(seconds: 1));
+          .timeout(_savedPlanWait);
     } catch (e) {
       debugPrint('saved plan read failed: $e');
     }
@@ -6346,6 +6348,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   /// How long a Start waits to hear whether its workout still stands.
   static const _startCheckWait = Duration(seconds: 4);
+
+  /// The part of it kept for the plan saved on the phone.
+  static const _savedPlanWait = Duration(seconds: 1);
 
   /// Resolves false when the plan changed under the runner and nothing should
   /// start.

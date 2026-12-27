@@ -4750,7 +4750,7 @@
   "challengesTeamNoClub": "Sem clube",
   "challengesTeamPrivateClub": "Clube privado",
   "fundraiserLoadFailed": "Não foi possível carregar esta arrecadação. Verifique sua conexão e tente de novo.",
-  "fundraiserTotalsFailed": "Não foi possível carregar o valor arrecadado. Este não é o total da campanha.",
+  "fundraiserTotalsFailed": "Não foi possível carregar o valor arrecadado.",
   "fundraiserFeedFailed": "Não foi possível carregar a lista de apoiadores.",
   "fundraiserRaisedOfGoal": "{raised} de {goal} arrecadados",
   "fundraiserDonorCount": "{count, plural, =0{{count} apoiadores} one{{count} apoiador} other{{count} apoiadores}}",

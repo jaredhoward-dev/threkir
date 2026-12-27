@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -98,7 +99,8 @@ class _CancelSocial extends SocialService {
   @override
   Future<List<AttendeeView>> fetchAttendees(
           String eventId, DateTime instance) async =>
-      attendees;
+      attendeesFail ? throw Exception('offline') : attendees;
+  bool attendeesFail = false;
   @override
   Future<List<EventResultView>> fetchEventResults(
           String eventId, DateTime instance) async =>
@@ -140,6 +142,7 @@ class _CancelSocial extends SocialService {
     String? reason,
   }) async {
     seriesCancels++;
+    if (cancelFails case final err?) throw err;
     if (refuseWith != null) throw EventCancelRefused(refuseWith!);
     return refunds ??
         const OccurrenceRefundSummary(
@@ -454,6 +457,64 @@ void main() {
       await yes(tester);
       expect(find.textContaining('may have gone through'), findsOneWidget);
       expect(find.byKey(const Key('cancel-occurrence')), findsOneWidget);
+      await clearBanners(tester);
+    });
+
+    for (final series in [false, true]) {
+      realtimeWidgetTest(
+          'a connection that drops during a ${series ? 'series' : 'date'} '
+          'cancel may have delivered it', (tester) async {
+        final social = _CancelSocial(
+            startsAt: aheadBy(7), freq: series ? 'weekly' : null)
+          ..cancelFails = ClientException(
+              'Connection closed before full header was received');
+        await pump(tester, social);
+        await press(tester, series ? 'cancel-series' : 'cancel-occurrence');
+        await yes(tester);
+        expect(find.textContaining('may have gone through'), findsOneWidget);
+        await clearBanners(tester);
+
+        social.cancelFails =
+            ClientException('SocketException: Failed host lookup');
+        await press(tester, series ? 'cancel-series' : 'cancel-occurrence');
+        await yes(tester);
+        expect(
+            find.text(lookupAppLocalizations(const Locale('en'))
+                .eventCancelFailed),
+            findsOneWidget);
+        await clearBanners(tester);
+      });
+    }
+
+    realtimeWidgetTest('a date that cannot be read waits for an incomplete '
+        'refund to be read', (tester) async {
+      final social = _CancelSocial(
+        startsAt: aheadBy(7),
+        freq: 'weekly',
+        refunds: const OccurrenceRefundSummary(
+          complete: false,
+          initiated: 1,
+          alreadyRefunded: 0,
+          released: 0,
+          failed: 2,
+          failedOrderIds: ['o1', 'o2'],
+        ),
+      );
+      await pump(tester, social);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await press(tester, 'cancel-occurrence');
+      await yes(tester);
+      expect(find.text(l10n.eventCancelRefundsIncomplete(2)), findsOneWidget);
+      social.attendeesFail = true;
+      await tester.ensureVisible(find.byType(ChoiceChip).at(1));
+      await tester.tap(find.byType(ChoiceChip).at(1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(l10n.eventCancelRefundsIncomplete(2)), findsOneWidget);
+      expect(find.text(l10n.eventLoadError), findsNothing);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(l10n.eventLoadError), findsOneWidget);
       await clearBanners(tester);
     });
 
