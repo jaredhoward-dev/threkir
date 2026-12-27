@@ -221,6 +221,7 @@
 		runs = null;
 		photos = [];
 		photosError = null;
+		importing = null;
 		ownPlans = [];
 		recentEffort = null;
 		courseRoute = null;
