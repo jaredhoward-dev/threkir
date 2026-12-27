@@ -27,6 +27,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../import_queue_drain.dart';
 import '../widgets/grisnir_moments.dart';
 import '../adaptive_width.dart';
+import '../auth_change_aware.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../catalogue_browse.dart' show fold;
@@ -196,7 +197,7 @@ bool shouldShowRunsLoadMore({
 }
 
 class _RunsScreenState extends State<RunsScreen>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, AuthChangeAware {
   /// The Fitness hub mounts this screen inside a `TabBarView`, which is a
   /// `PageView` with no cache extent: without this the tab is torn down the
   /// moment the user taps a sibling, re-running the whole network fan-out and
@@ -422,6 +423,37 @@ class _RunsScreenState extends State<RunsScreen>
     super.dispose();
   }
 
+  @override
+  ApiClient? get authApi => widget.apiClient;
+
+  int _filtersReset = 0;
+
+  /// The search, filters and selection are the last account's; so is what they
+  /// leave in the preferences, which the sign-out removes. The filters are not
+  /// written back here (decisions § 3435).
+  @override
+  void onAccountLeft() {
+    _filtersReset++;
+    _searchCtl.clear();
+    setState(() {
+      _query = '';
+      _sort = _RunsSort.newest;
+      _range = _RunsRange.week;
+      _activityFilter = null;
+      _sourceFilter = null;
+      _customFrom = null;
+      _customTo = null;
+      _kind = _HistoryKind.all;
+      _selecting = false;
+      _selected.clear();
+      _resetPaging();
+      _recompute();
+    });
+  }
+
+  @override
+  void onAuthUserChanged(String? userId) {}
+
   void _onStoreChanged() {
     if (!mounted) return;
     // Detect added runs against the FULL index, not the resident window — a
@@ -450,8 +482,9 @@ class _RunsScreenState extends State<RunsScreen>
         _resetPaging();
         _recompute();
         // Defer the persist so we don't fight an in-flight setState.
+        final reset = _filtersReset;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _persistFilters();
+          if (mounted && reset == _filtersReset) _persistFilters();
         });
       }
     });
@@ -497,10 +530,11 @@ class _RunsScreenState extends State<RunsScreen>
   /// in-memory defaults stand. Mirrors the web app's `runs_filters_v1`
   /// localStorage shape.
   Future<void> _hydrateFilters() async {
+    final reset = _filtersReset;
     try {
       final p = await SharedPreferences.getInstance();
       final raw = p.getString(_kRunsFiltersKey);
-      if (raw == null || !mounted) return;
+      if (raw == null || !mounted || reset != _filtersReset) return;
       final j = jsonDecode(raw) as Map<String, dynamic>;
       final rangeName = j['range'] as String?;
       final sortName = j['sort'] as String?;
