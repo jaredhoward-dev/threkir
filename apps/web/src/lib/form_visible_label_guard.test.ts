@@ -13,6 +13,9 @@
 //    other branch of an `{#if}` is the same one control);
 //  - its `id` is the target of a `<label for>` with content, or of a
 //    `MetricLabel`'s `labelFor`;
+//  - its `aria-labelledby` names an element with content and a fixed id,
+//    such as one heading over a column of controls (decisions § 3444). The name
+//    of the control's own row is not enough;
 //  - it is a cell of a set grid: it carries an `aria-label`, sits inside a
 //    GRID_ROW, and the file has a caption row (GRID_HEAD holding GRID_CAP).
 //    The guard checks that the caption row exists, not which cell it is over.
@@ -87,6 +90,7 @@ const FORMS = [
 	'routes/admin/reports/+page.svelte',
 	'routes/auth/confirm-age/+page.svelte',
 	'routes/clubs/[slug]/events/[id]/board/+page.svelte',
+	'routes/clubs/[slug]/+page.svelte',
 	'routes/clubs/join/[token]/+page.svelte',
 	'routes/coaching/athletes/[id]/+page.svelte',
 	'routes/fundraisers/[id]/+page.svelte',
@@ -284,6 +288,12 @@ export function unlabelledControls(source: string): string[] {
 		);
 	const groupOf = (el: El): El | undefined =>
 		[...el.ancestors].reverse().find((a) => a.name === 'fieldset' || attr(a, 'role') === 'group');
+	const seenIds = new Set(
+		els
+			.filter((el) => !el.ancestors.some(hidden) && hasContent(el, src, els))
+			.map((el) => attr(el, 'id'))
+			.filter((name) => name !== null && !name.includes('{'))
+	);
 	const failures: string[] = [];
 	for (const el of els) {
 		if (!CONTROLS.has(el.name)) continue;
@@ -306,6 +316,7 @@ export function unlabelledControls(source: string): string[] {
 		}
 		const id = attr(el, 'id');
 		if (id && labelFor.has(id)) continue;
+		if ((attr(el, 'aria-labelledby') ?? '').split(/\s+/).some((name) => name !== '' && seenIds.has(name))) continue;
 		if (
 			hasCaptionRow &&
 			attr(el, 'aria-label') &&
@@ -475,6 +486,15 @@ test('the scanner passes a wrapped field, a for/id pair and a captioned grid cel
 	assert.deepEqual(unlabelledControls(`<input type="file" accept="image/*" hidden onchange={pick} />`), []);
 	assert.equal(unlabelledControls(`<input class="hidden-until" aria-hidden="false" placeholder="a" />`).length, 1);
 	assert.deepEqual(unlabelledControls('<script>const a = "<input />";</script><p>hi</p>'), []);
+});
+
+test('a control under a visible heading that names it passes, a hidden or missing heading does not', () => {
+	const page = (heading: string) =>
+		unlabelledControls(`${heading}{#each rows as r}<b id="n-{r.id}">{r.name}</b><select aria-labelledby="roles n-{r.id}"></select>{/each}`).length;
+	assert.equal(page(`<p id="roles">{t('a')}</p>`), 0);
+	assert.equal(page(`<p id="roles" class="sr-only">{t('a')}</p>`), 1);
+	assert.equal(page(`<div class="sr-only"><p id="roles">{t('a')}</p></div>`), 1);
+	assert.equal(page(`<p id="other">{t('a')}</p>`), 1);
 });
 
 test('every toolbar filter awaiting the owner is on a registered form', () => {
