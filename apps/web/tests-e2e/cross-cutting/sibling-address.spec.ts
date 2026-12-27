@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
-import { browserDate } from '../fixtures/dates';
+import { browserDate, browserDayStart } from '../fixtures/dates';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { openRouteActions } from '../fixtures/route-actions';
 import {
@@ -20,7 +20,8 @@ import { pressStep } from '../fixtures/gym_runner';
  * keeps the page component mounted when only its parameter changes, so a page
  * that loads on mount showed the previous item under the new address. Here
  * that would mean another run's details, sets logged on another routine, or a
- * donor's message sent to another cause (§ 3443).
+ * donor's message sent to another cause (§ 3443), or a shared page whose view is
+ * never counted (§ 3455).
  */
 
 /// Follows a link inside the app without passing another route, as the bell
@@ -382,5 +383,81 @@ test.describe('two fundraisers', () => {
 			for (const id of runIds) await deleteRun(id);
 			await admin.from('instructor_payout_accounts').delete().eq('user_id', USER_A.id);
 		}
+	});
+});
+
+test.describe('two pages of one kind, read by somebody else', () => {
+	test.use({ storageState: USER_B.storageStatePath });
+
+	test('each shared challenge is one view, and a failed join stays with its own', async ({
+		page,
+		mockRoute,
+	}) => {
+		const admin = getAdminClient();
+		const stamp = Date.now();
+		const ids = [crypto.randomUUID(), crypto.randomUUID()];
+		const titles = [`E2E Sibling Challenge A ${stamp}`, `E2E Sibling Challenge B ${stamp}`];
+		const heading = (title: string) => page.getByRole('heading', { name: title, level: 1 });
+		const failed = page.getByTestId('share-challenge').getByRole('alert');
+		const counted: string[] = [];
+		page.on('request', (r) => {
+			if (r.method() === 'POST' && r.url().includes('/rest/v1/rpc/record_share_visit')) {
+				counted.push(r.postDataJSON().p_id);
+			}
+		});
+		try {
+			const { error } = await admin.from('challenges').insert(
+				ids.map((id, i) => ({
+					id,
+					creator_id: USER_A.id,
+					title: titles[i],
+					metric: 'distance',
+					scope: 'individual',
+					goal_value: 50_000,
+					starts_at: browserDayStart(-1),
+					ends_at: browserDayStart(29),
+					is_public: true,
+				})),
+			);
+			if (error) throw error;
+			await mockRoute(page, '**/rest/v1/challenge_participants*', (route) =>
+				route.request().method() === 'POST'
+					? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+					: route.fallback(),
+			);
+
+			await page.goto(`/share/challenge/${ids[0]}`);
+			await expect(heading(titles[0])).toBeVisible({ timeout: 15_000 });
+			await expect.poll(() => counted).toEqual([ids[0]]);
+			await page.getByTestId('share-challenge-join').click();
+			await expect(failed).toBeVisible({ timeout: 10_000 });
+
+			await followLink(page, `/share/challenge/${ids[1]}`);
+			await expect(heading(titles[1])).toBeVisible({ timeout: 15_000 });
+			await expect(failed).toHaveCount(0);
+			await expect.poll(() => counted).toEqual(ids);
+
+			await page.goBack();
+			await expect(heading(titles[0])).toBeVisible({ timeout: 15_000 });
+			await expect(failed).toHaveCount(0);
+			expect(counted).toEqual(ids);
+		} finally {
+			await admin.from('challenges').delete().in('id', ids);
+		}
+	});
+
+	test('the next runner opens on Runs, and Back returns to the list that was left', async ({ page }) => {
+		const tab = (name: RegExp) => page.getByTestId('profile-tabs').getByRole('tab', { name });
+		await page.goto(`/u/${USER_A.id}`);
+		await tab(/^Followers/).click();
+		await expect(tab(/^Followers/)).toHaveAttribute('aria-selected', 'true');
+
+		await followLink(page, `/u/${USER_C_PRO.id}`);
+		await expect(page).toHaveURL(new RegExp(`/u/${USER_C_PRO.id}$`));
+		await expect(tab(/^Runs/)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+
+		await page.goBack();
+		await expect(page).toHaveURL(new RegExp(`/u/${USER_A.id}$`));
+		await expect(tab(/^Followers/)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
 	});
 });

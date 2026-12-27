@@ -26,8 +26,6 @@ import { stripComments } from './core/strip_comments.ts';
 
 const ROUTES = resolve(dirname(fileURLToPath(import.meta.url)), '../routes');
 
-const SHARED =
-	'everything it shows follows the address; the onMount only counts the view, so a second one reached in the app goes uncounted';
 const INVITE = 'an invite is opened from outside the app or through sign-in, never from another invite';
 
 const ONCE: Record<string, string> = {
@@ -37,13 +35,6 @@ const ONCE: Record<string, string> = {
 	'live/[id]': 'its one link in the app is on /share/run, which is itself only opened from outside',
 	'recap/[year]': 'the app links to the current year only',
 	'recap/[year]/[month]': 'nothing in the app links to a month; the phone opens it in the browser',
-	'share/challenge/[id]':
-		'as SHARED, except that a failed Join would stay on screen; the app links to one only from its own challenge and Your shares',
-	'share/plan/[id]': SHARED,
-	'share/profile/[id]': SHARED,
-	'share/route/[id]': 'nothing in the app links to a /share address, so a second one is always a fresh page load',
-	'share/session/[id]': SHARED,
-	'share/workout/[id]': SHARED,
 };
 
 const OWED: Record<string, string> = {};
@@ -234,15 +225,24 @@ test('the pages that need the keyed layout have it', () => {
 		'live/event/[id]/[instance]',
 		'nutrition/[date]/[slot]',
 		'nutrition/plans/[id]',
+		'plans/[id]',
 		'plans/[id]/workouts/[wid]',
 		'plans/library/[id]',
 		'routes/[id]',
 		'runs/[id]',
 		'sessions/[id]',
+		'share/challenge/[id]',
 		'share/event/[id]/results',
+		'share/plan/[id]',
+		'share/profile/[id]',
+		'share/route/[id]',
+		'share/session/[id]',
+		'share/workout/[id]',
+		'u/[id]',
 	];
 	assert.deepEqual(KEYED.filter((route) => !keyedAbove(route)), []);
-	assert.deepEqual(KEYED.filter((route) => !pageLoadsOnce(route) && route !== 'events/[id]'), []);
+	const FOLLOWS = ['events/[id]', 'u/[id]'];
+	assert.deepEqual(KEYED.filter((route) => !pageLoadsOnce(route) && !FOLLOWS.includes(route)), []);
 });
 
 test('the scan tells a page that loads once from one that follows', () => {
@@ -289,6 +289,7 @@ test('a request the old page left out does not move the new one', () => {
 		['plans/[id]', 'doRestartPlan', /goto\(/],
 		['plans/library/[id]', 'clone', /goto\(/],
 		['gym/routines/library/[id]', 'adopt', /goto\(/],
+		['share/challenge/[id]', 'join', /goto\(/],
 	];
 	for (const [route, fn, move] of MOVES) {
 		const source = stripComments(readFileSync(resolve(ROUTES, route, '+page.svelte'), 'utf-8'));

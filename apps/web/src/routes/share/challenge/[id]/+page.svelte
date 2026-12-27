@@ -5,6 +5,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import { joinChallenge } from '#lib/core/data.ts';
 	import {
 		challengeWindowLabel,
@@ -22,6 +23,8 @@
 	import { attributeShareStart, recordShareView } from '#lib/share/share_attribution.ts';
 
 	let { data } = $props();
+
+	const lifetime = componentLifetime();
 
 	let title = $derived(buildChallengeShareTitle(data.challenge));
 	let description = $derived(buildChallengeShareDescription(data.challenge));
@@ -56,10 +59,12 @@
 		if (busy || !data.challenge) return;
 		busy = true;
 		joinFailed = false;
+		const { id } = data.challenge;
+		const ref = arrivedRef;
 		try {
-			await joinChallenge(data.challenge.id);
-			if (arrivedRef) await attributeShareStart('challenge', data.challenge.id, arrivedRef);
-			goto(appHref);
+			await joinChallenge(id);
+			if (ref) await attributeShareStart('challenge', id, ref);
+			if (!lifetime.aborted) goto(appHref);
 		} catch (e) {
 			console.error('share challenge join failed', e);
 			joinFailed = true;

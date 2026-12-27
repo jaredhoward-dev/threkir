@@ -34,6 +34,7 @@
 	} from '#lib/core/data.ts';
 	import BadgeGrid from '#lib/components/BadgeGrid.svelte';
 	import type { Achievement } from '#lib/types.ts';
+	import type { Snapshot } from './$types';
 	
 	import { formatDistance, formatPace } from '#lib/format/units.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -113,13 +114,8 @@
 	// rows for a non-owner; the query is identical either way. Hydrates
 	// lazily when the viewer first lands on the Achievements tab.
 	let badges = $state<Achievement[]>([]);
-	// The profile these badges belong to — NOT a plain loaded flag. `/u/[id]` is
-	// one component reused across profiles (the followers list links are
-	// same-route client navs), so a bare `badgesLoaded` early-return kept the
-	// FIRST profile's badges and rendered them under the second profile's name.
-	// Viewing your own achievements and then opening a follower's showed YOUR
-	// badges as theirs — including `is_public = false` ones, since
-	// fetchUserBadges returns every row for self.
+	// The profile these badges belong to, not a plain loaded flag: your own
+	// badges include private ones, which must never show under another name.
 	let badgesFor = $state<string | null>(null);
 	// A load *failure* is kept distinct from the genuinely-no-badges state so a
 	// broken fetch surfaces an error + retry instead of rendering the same empty
@@ -518,6 +514,15 @@
 			location.href = '/dashboard';
 		}
 	}
+
+	// A followers list opens the next profile; Back returns to that list
+	// (decisions § 3455).
+	export const snapshot: Snapshot<typeof tab> = {
+		capture: () => tab,
+		restore: (t) => {
+			if (t !== 'notifications' || isSelf) tab = t;
+		},
+	};
 
 	function setTab(t: typeof tab) {
 		tab = t;

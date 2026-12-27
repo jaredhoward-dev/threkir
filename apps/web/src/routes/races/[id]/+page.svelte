@@ -226,6 +226,7 @@
 		runs = null;
 		photos = [];
 		photosError = null;
+		importing = null;
 		ownPlans = [];
 		plansRead = 'reading';
 		recentEffort = null;
