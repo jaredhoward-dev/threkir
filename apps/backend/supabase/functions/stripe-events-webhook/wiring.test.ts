@@ -320,6 +320,7 @@ Deno.test('a reversed refund never touches a seat', () => {
   // someone who has been told they are in. The buyer cancelled and wants their
   // money; the answer is a payout by another route, which is a human action.
   const src = reversalHandlers();
+  assertEquals([...src.matchAll(/\.update\(\{ status: nextStatus \}\)/g)].length, 2, 'each ledger writes its status and nothing else');
   assert(
     !src.includes(".from('event_attendees')"),
     'the refund-reversal arm must not write event_attendees — re-seating is a ' +
