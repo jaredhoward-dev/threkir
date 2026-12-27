@@ -8,9 +8,11 @@
 ///
 /// The handlers are the real ones. The database here is a model: the delete
 /// trigger, the capacity trigger and the two worklists are written again from
-/// 20280629150000, whose own test (payments_accounted_for_test.sql) pins them. One
-/// order is not modelled: a bank's `refund.failed` before the first delivery of
-/// the payment's own completion, which is days older.
+/// 20280629150000, whose own test (payments_accounted_for_test.sql) pins them. Two
+/// orders are not modelled: a bank's `refund.failed` before the first delivery of
+/// the payment's own completion, which is days older; and a much later event about
+/// a failed refund before the first one, with another refund made in between. That
+/// one lists a payment that is back already, and whoever looks finds it so.
 ///
 /// Run with `cd apps/backend && deno test --allow-read
 /// supabase/functions/stripe-events-webhook/payment_life.test.ts`. A failure
@@ -167,7 +169,9 @@ class Ledger {
       state_changed_at: (state === 'refund_failed' ? this.lastFailure() ?? old.refunded_at : state === 'refunded' && old.refunded_at) ||
         new Date().toISOString(),
       refunded_at: state === 'refunded' ? old.refunded_at : null,
-      failed_refund_ids: state === 'refund_failed' ? this.t.payment_refunds.map((x) => x.stripe_refund_id) : [],
+      failed_refund_ids: this.t.payment_refunds
+        .filter((x) => state !== 'refunded' || (x.failed_at as string) < (old.refunded_at as string))
+        .map((x) => x.stripe_refund_id),
     });
   }
 
@@ -401,17 +405,23 @@ async function life(seed: number): Promise<string> {
     const refund = p.refunds.find((x) => !x.bounced)!;
     refund.bounced = true;
     say(`bounce ${refund.id}`);
-    // refund.failed, then refund.updated and charge.refund.updated for as long as
-    // Stripe has something to add.
-    for (let i = r.pick([1, 2, 3]); i > 0; i--) {
-      events.push({ type: 'failed', payment: p, refund: refund.id, at: now(), done: false });
-      clock += r.pick([0, 0, 40 * HOUR]);
+    // refund.failed and charge.refund.updated, together.
+    for (let i = 0; i < 2; i++) events.push({ type: 'failed', payment: p, refund: refund.id, at: now(), done: false });
+  };
+  const heard = (x: { id: string }) => events.some((e) => e.type === 'failed' && e.refund === x.id && e.done);
+  // refund.updated and charge.refund.updated, for as long as Stripe has
+  // something to add about a refund that failed.
+  const echo = () => {
+    for (const p of payments) {
+      for (const x of p.refunds.filter((y) => y.bounced && heard(y))) {
+        if (calm || r.chance(0.5)) events.push({ type: 'failed', payment: p, refund: x.id, at: now(), done: false });
+      }
     }
   };
 
   for (let step = 0; step < 14; step++) {
     clock += HOUR;
-    const what = r.pick(['deliver', 'deliver', 'deliver', 'deliver', 'replay', 'erase', 'cancel', 'leave', 'sweep', 'settle', 'bounce'] as const);
+    const what = r.pick(['deliver', 'deliver', 'deliver', 'deliver', 'replay', 'erase', 'cancel', 'leave', 'sweep', 'settle', 'settle', 'bounce', 'echo'] as const);
     if (what === 'deliver') {
       const open = events.filter((e) => !e.done);
       if (open.length > 0) await deliver(r.pick(open));
@@ -426,6 +436,7 @@ async function life(seed: number): Promise<string> {
     else if (what === 'sweep') await quietly('sweep', sweep);
     else if (what === 'settle' && r.chance(0.5)) person();
     else if (what === 'bounce' && r.chance(0.5)) bounce();
+    else if (what === 'echo') echo();
   }
 
   // Everything still on its way arrives, and the sweep has all the time it needs.
@@ -438,6 +449,8 @@ async function life(seed: number): Promise<string> {
       assert(++tries < 40, `seed ${seed}: a delivery never succeeds\n${log.join('\n')}`);
     }
     await quietly('sweep', sweep);
+    if (round < 3 && r.chance(0.5)) person();
+    if (round < 2) echo();
   }
   if (db.seat()) hadSeat = true;
 

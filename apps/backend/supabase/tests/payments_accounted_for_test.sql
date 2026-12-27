@@ -194,7 +194,9 @@ values ('re_mt_35', pg_temp.ord(35), 2000, 'failed');
 
 -- The bank's second word on a refund, weeks after the first.
 insert into payment_refunds (stripe_refund_id, event_order_id, amount_cents, status, failed_at)
-values ('re_mt_32', pg_temp.ord(32), 2000, 'failed', now() - interval '3 days');
+values ('re_mt_32', pg_temp.ord(32), 2000, 'failed', now() - interval '3 days'),
+       ('re_mt_30_old', pg_temp.ord(30), 2000, 'failed', now() - interval '7 days'),
+       ('re_mt_30_new', pg_temp.ord(30), 2000, 'failed', now() - interval '4 days');
 update payment_refunds set failed_at = now() + interval '1 day' where stripe_refund_id = 're_mt_32';
 update payment_refunds set failed_at = null where stripe_refund_id = 're_mt_32';
 select is(
@@ -218,9 +220,9 @@ select is(pg_temp.problem(pg_temp.ord(32)), null, 'a returned refund settled bef
 select results_eq(
   $$ select stripe_payment_intent_id, failed_refund_ids, state_changed_at from unmatched_payments
       where stripe_payment_intent_id in ('pi_mt_30', 'pi_mt_32') order by 1 $$,
-  $$ values ('pi_mt_30'::text, '{}'::text[], now() - interval '5 days'),
+  $$ values ('pi_mt_30'::text, '{re_mt_30_old}'::text[], now() - interval '5 days'),
             ('pi_mt_32', '{re_mt_32}', now() - interval '3 days') $$,
-  'the record knows which refund failed, and when');
+  'the record knows which refund failed, and when; a failure nobody has acted on is still to come');
 update unmatched_payments set created_at = now() - interval '4 days' where id = pg_temp.ord(33);
 select is(pg_temp.problem(pg_temp.ord(33)), null, 'so does a stuck one');
 select results_eq(

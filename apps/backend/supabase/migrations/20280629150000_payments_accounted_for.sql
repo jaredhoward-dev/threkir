@@ -538,11 +538,12 @@ begin
             else coalesce(private.last_refund_failure(old.id), old.refunded_at, now())
           end,
           case when v_state = 'refunded' then old.refunded_at end,
-          -- A failure known but not acted on is still news to a `refunded` row.
-          case when v_state = 'refund_failed' then array(
+          -- A failure after the refund of a `refunded` row has been recorded and not
+          -- acted on yet, so it is still news.
+          array(
             select r.stripe_refund_id from public.payment_refunds r
-             where old.id in (r.event_order_id, r.donation_id) and r.status in ('failed', 'canceled'))
-          else '{}' end)
+             where old.id in (r.event_order_id, r.donation_id) and r.status in ('failed', 'canceled')
+               and (v_state <> 'refunded' or coalesce(r.failed_at, r.updated_at) < old.refunded_at)))
   on conflict (stripe_payment_intent_id) do nothing;
 
   -- Somebody whose date was called off, or who cancelled, knows already.
