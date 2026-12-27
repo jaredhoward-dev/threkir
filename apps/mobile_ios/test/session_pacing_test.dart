@@ -140,6 +140,22 @@ void main() {
     expect(s.outcomes[1], const PacingOutcome(PacingStatus.skipped, 0));
   });
 
+  test('a double-tapped Skip skips one step, and quick deliberate Skips all count',
+      () {
+    final steps = [
+      for (final id in ['a', 'b', 'c'])
+        _step(kind: SessionItemKind.reps, durationS: null, itemId: id),
+    ];
+    var s =
+        tapPacing(startPacing(steps, 0, _auto), steps, PacingTap.skip, 100, _auto);
+    expect(s.index, 1);
+    s = tapPacing(s, steps, PacingTap.skip, 399, _auto);
+    expect(s.index, 1);
+    expect(s.outcomes[1], isNull);
+    s = tapPacing(s, steps, PacingTap.skip, 400, _auto);
+    expect(s.index, 2);
+  });
+
   test('a Done just after a step ends on its own lands on nothing', () {
     final cfg = _auto.copyWith(leadInS: 0);
     final steps = [_step(durationS: 5), _step(itemId: 'b')];

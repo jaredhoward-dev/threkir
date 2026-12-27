@@ -34,8 +34,10 @@
 ///    that noticed it, so a late tick never shortens the next phase.
 ///  - a Start, Pause/Resume, Back or Restart within doubleTapMs of the last
 ///    accepted tap is ignored, so a double tap can't start and then pause, or
-///    land a Done's second tap on the next step's Pause. Skip is not guarded:
-///    it acts on the step it was pressed on.
+///    land a Done's second tap on the next step's Pause.
+///  - a Skip within skipDoubleTapMs of the last accepted tap is ignored, so a
+///    double-tapped Skip can't skip the next step too. The window is short
+///    because skipping several steps in a row on purpose is ordinary.
 ///  - a Done within doubleTapMs of the current step becoming current is
 ///    ignored, so a double-tapped Done can't record the next step completed.
 ///  - Back restarts the current step when it has run at least
@@ -99,6 +101,7 @@ class PacingConfig {
     this.leadInS = 3,
     this.switchS = sessionSwitchS,
     this.doubleTapMs = 700,
+    this.skipDoubleTapMs = 300,
     this.backRestartThresholdMs = 2000,
   });
 
@@ -106,6 +109,7 @@ class PacingConfig {
   final int leadInS;
   final int switchS;
   final int doubleTapMs;
+  final int skipDoubleTapMs;
   final int backRestartThresholdMs;
 
   PacingConfig copyWith({bool? waitBetweenSteps, int? leadInS, int? switchS}) =>
@@ -114,6 +118,7 @@ class PacingConfig {
         leadInS: leadInS ?? this.leadInS,
         switchS: switchS ?? this.switchS,
         doubleTapMs: doubleTapMs,
+        skipDoubleTapMs: skipDoubleTapMs,
         backRestartThresholdMs: backRestartThresholdMs,
       );
 }
@@ -395,6 +400,11 @@ PacingState tapPacing(
   if (_guardedTaps.contains(tap) &&
       s.lastTapMs != null &&
       nowMs - s.lastTapMs! < config.doubleTapMs) {
+    return s;
+  }
+  if (tap == PacingTap.skip &&
+      s.lastTapMs != null &&
+      nowMs - s.lastTapMs! < config.skipDoubleTapMs) {
     return s;
   }
   if (tap == PacingTap.done && nowMs - s.stepStartMs < config.doubleTapMs) {

@@ -182,6 +182,8 @@ Transition cues stall the halfway / last-50 m tracking on the previous step — 
 
 All three are idempotent and safe during any `isComplete` state.
 
+On the run screen Skip and Rewind share one clock, and a press within 300 ms of the last one that counted is refused ([decisions § 3447](../architecture/decisions.md)): the second half of a double tap would skip a step the runner never saw, or go back one step too many and lose what that step measured.
+
 ## Persistence
 
 Three new `runs.metadata` keys — register in [metadata.md](../backend/metadata.md) in the same turn as shipping the code:
