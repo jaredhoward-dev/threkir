@@ -263,15 +263,34 @@ test('the session Discard is sent once', async () => {
 test('a double click or a held Enter on Complete logs one set', async () => {
 	await open('GymSessionRunner', runner([step(0), step(1), step(2)]), {});
 	const complete = find(testid('gym-step-complete'));
-	for (const detail of [1, 2]) complete.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
-	await settle();
+	const pressAt = async (id: string, at: number, detail: number) => {
+		const click = new MouseEvent('click', { bubbles: true, detail });
+		Object.defineProperty(click, 'timeStamp', { value: at });
+		find(testid(id)).dispatchEvent(click);
+		await settle();
+	};
+	const t0 = performance.now() - 5_000;
+	await pressAt('gym-step-complete', t0, 1);
+	await pressAt('gym-step-complete', t0 + 150, 2);
 	assert.match(find('.set-count').textContent ?? '', /"set":2/);
 	assert.equal((find(testid('gym-set-reps')) as HTMLInputElement).value, '5');
 	const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
 	complete.dispatchEvent(held);
 	assert.ok(held.defaultPrevented, 'the repeat presses nothing');
-	await press(testid('gym-step-complete'));
-	assert.match(find('.set-count').textContent ?? '', /"set":3/, 'the next press logs the next set');
+	await pressAt('gym-step-complete', t0 + 400, 3);
+	assert.match(find('.set-count').textContent ?? '', /"set":3/, 'a quick second set is logged, whatever the click count');
+});
+
+test('a double click on Skip skips one set', async () => {
+	await open('GymSessionRunner', runner([step(0), step(1), step(2)]), {});
+	const t0 = performance.now() - 5_000;
+	for (const [at, detail] of [[t0, 1], [t0 + 150, 2]]) {
+		const click = new MouseEvent('click', { bubbles: true, detail });
+		Object.defineProperty(click, 'timeStamp', { value: at });
+		find(testid('gym-step-skip')).dispatchEvent(click);
+		await settle();
+	}
+	assert.match(find('.set-count').textContent ?? '', /"set":2/);
 });
 
 test('creating an exercise keeps the button and its focus, and is sent once', async () => {

@@ -31,6 +31,21 @@
 	}
 
 	let { step, index, total, entered, onComplete, onSkip, onRewind, onAbandon, demoLibrary = null }: Props = $props();
+
+	// The button stays in place for the next set, so the second half of a
+	// double tap would log or skip that one too. Timed, not `detail`: the
+	// click count keeps climbing through sets ticked off quickly on purpose,
+	// and not every phone reports it.
+	const DOUBLE_TAP_MS = 300;
+	let lastPress = -Infinity;
+	function pressOnce(e: MouseEvent, act: () => void) {
+		if (e.timeStamp - lastPress < DOUBLE_TAP_MS) return;
+		lastPress = e.timeStamp;
+		act();
+	}
+	function refuseHeldEnter(e: KeyboardEvent) {
+		if (e.repeat && e.key === 'Enter') e.preventDefault();
+	}
 	const uid = $props.id();
 
 	let repsStr = $state('');
@@ -310,7 +325,7 @@
 			<span class="material-symbols" aria-hidden="true">arrow_back</span>
 			{t('gym.session.rewind')}
 		</button>
-		<button type="button" class="btn btn-secondary btn-sm" onclick={onSkip} data-testid="gym-step-skip">
+		<button type="button" class="btn btn-secondary btn-sm" onclick={(e) => pressOnce(e, onSkip)} onkeydown={refuseHeldEnter} data-testid="gym-step-skip">
 			{t('gym.session.skipSet')}
 		</button>
 		<button type="button" class="btn btn-danger btn-sm" onclick={onAbandon} data-testid="gym-session-discard">
@@ -319,13 +334,8 @@
 		<button
 			type="button"
 			class="btn btn-primary btn-sm complete"
-			onclick={(e) => {
-				if (e.detail > 1) return;
-				onComplete(currentEntered());
-			}}
-			onkeydown={(e) => {
-				if (e.repeat && e.key === 'Enter') e.preventDefault();
-			}}
+			onclick={(e) => pressOnce(e, () => onComplete(currentEntered()))}
+			onkeydown={refuseHeldEnter}
 			data-testid="gym-step-complete"
 		>
 			<span class="material-symbols" aria-hidden="true">check</span>
