@@ -907,10 +907,10 @@
 	}
 
 	function regenerateInvite() {
-		if (!club) return;
+		if (!club || inviteBusy) return;
 		// Only replacing a live link breaks anything; minting the first one does not.
 		if (club.invite_token) showRegenConfirm = true;
-		else void writeInviteToken();
+		else return writeInviteToken();
 	}
 
 	function confirmRegenerate() {
@@ -1235,8 +1235,8 @@
 					{/if}
 					<button
 						class="btn-primary"
-						onclick={join}
-						disabled={joinBusy || (club.requires_activity_waiver && !waiverAck)}
+						onclick={handsFocus(join, '#main-content h1')}
+						aria-disabled={joinBusy || (club.requires_activity_waiver && !waiverAck)}
 					>
 						{#if joinBusy}
 							{club.join_policy === 'request' ? tr('clubHome.requesting') : tr('clubHome.joining')}
@@ -1306,13 +1306,13 @@
 							<span class="material-symbols" aria-hidden="true">share</span>
 							{tr('clubHome.share')}
 						</button>
-						<button class="btn-ghost" onclick={regenerateInvite} disabled={inviteBusy}>
+						<button class="btn-ghost" onclick={regenerateInvite} aria-disabled={inviteBusy}>
 							<span class="material-symbols" aria-hidden="true">refresh</span>
 							{tr('clubHome.rotate')}
 						</button>
 					</div>
 				{:else}
-					<button class="btn-secondary" onclick={regenerateInvite} disabled={inviteBusy}>
+					<button class="btn-secondary" onclick={handsFocus(regenerateInvite, '.invite-row button')} aria-disabled={inviteBusy}>
 						{tr('clubHome.generateInviteLink')}
 					</button>
 				{/if}
@@ -1594,16 +1594,17 @@
 												sendReply(post.id);
 											}}
 										>
+											<label for="club-reply-{post.id}">{tr('clubHome.replyAriaLabel')}</label>
 											<input
+												id="club-reply-{post.id}"
 												type="text"
 												placeholder={tr('clubHome.replyPlaceholder')}
-												aria-label={tr('clubHome.replyAriaLabel')}
 												bind:value={replyDrafts[post.id]}
 											/>
 											<button
 												class="btn-primary btn-sm"
 												type="submit"
-												disabled={!replyDrafts[post.id]?.trim() || replyBusyId === post.id}
+												aria-disabled={!replyDrafts[post.id]?.trim() || replyBusyId === post.id}
 											>
 												{tr('clubHome.reply')}
 											</button>
@@ -2515,12 +2516,20 @@
 
 	.reply-form {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.4rem;
 		margin-top: 0.3rem;
 	}
 
+	.reply-form label {
+		flex-basis: 100%;
+		font-size: 0.8rem;
+		color: var(--color-text-secondary);
+	}
+
 	.reply-form input {
 		flex: 1;
+		min-width: 0;
 		background: var(--color-bg-secondary);
 		border: 1px solid var(--color-border);
 		padding: 0.4rem 0.6rem;
