@@ -3,12 +3,15 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../lib/backend_timeout.dart';
 import '../lib/club_place.dart';
 import '../lib/geocoding.dart';
 import '../lib/social_service.dart';
@@ -23,6 +26,12 @@ const _found = PlaceLookup.found(GeocodedPlace(
 const _noMatch = PlaceLookup.noMatch();
 const _outage = PlaceLookup.unavailable();
 const _point = 'SRID=4326;POINT(-77.43 37.54)';
+
+class _SilentHttp extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      Completer<http.StreamedResponse>().future;
+}
 
 Future<({ClubPlaceAnswer answer, List<String> lookups})> _placeFields(
   String typed,
@@ -110,6 +119,28 @@ void main() {
           await _placeFields('Richmond', 'Richmond', lookup, lacksPoint: true);
       expect(r.answer, isA<ClubPlaceKept>());
     }
+  });
+
+  test('a point check that never answers does not hold up the save', () async {
+    final client = SupabaseClient('http://127.0.0.1:1', 'eyJ.local.test',
+        httpClient: _SilentHttp());
+    addTearDown(client.dispose);
+    final social = SocialService.withClient(client);
+    // The read's own time limit runs out at once.
+    final answer = await runZoned(
+      () => clubPlaceFields(
+        typed: 'Leeds',
+        saved: 'Leeds',
+        withoutPlace: false,
+        lacksPoint: () => social.clubLacksPoint('c1', 'Leeds'),
+        lookup: (_) async => _found,
+      ),
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, d, f) => parent.createTimer(
+            zone, d == kBackendLoadTimeout ? Duration.zero : d, f),
+      ),
+    ).timeout(const Duration(seconds: 5));
+    expect(answer, isA<ClubPlaceKept>());
   });
 
   group('what the phone sends', () {

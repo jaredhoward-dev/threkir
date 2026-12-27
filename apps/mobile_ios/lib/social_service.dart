@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'challenge_list.dart';
 import 'challenge_progress.dart';
+import 'backend_timeout.dart';
 import 'club_place.dart' show ClubPlace;
 import 'course_gates.dart' show CourseGate, GateWhich, courseGate;
 import 'course_group_runs.dart';
@@ -1335,7 +1336,8 @@ class SocialService extends ChangeNotifier {
           .eq('id', id)
           .eq('location_label', label)
           .isFilter('location_point', null)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(kBackendLoadTimeout);
       return row != null;
     } catch (e) {
       debugPrint('SocialService.clubLacksPoint failed: ${safeErrorLabel(e)}');
