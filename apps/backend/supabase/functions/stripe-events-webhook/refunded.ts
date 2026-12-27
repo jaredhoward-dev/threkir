@@ -66,7 +66,10 @@ export async function handleOrderRefunded(
     return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
   }
   // Recorded already, but that delivery can have died before the seat went.
-  if (bounced && order.status === 'refund_failed') return await releaseSeat(service, order.id);
+  if (bounced && order.status === 'refund_failed') {
+    return await stampLaterRefund(service, 'event_orders', order, refundedAt) ??
+      await releaseSeat(service, order.id);
+  }
   const now = new Date().toISOString();
   const { data: updated, error: updErr } = await service
     .from('event_orders')
@@ -123,8 +126,10 @@ export async function refundAlreadyBounced(
   }
   return (data ?? []).some((r) =>
     (r.status === 'failed' || r.status === 'canceled') &&
-    r.amount_cents >= row.amount_cents &&
-    (refundedAt === null || Date.parse(r.failed_at ?? r.updated_at) >= refundedAt.getTime())
+    // A part that came back after the full refund is missing from it too.
+    (refundedAt === null
+      ? r.amount_cents >= row.amount_cents
+      : Date.parse(r.failed_at ?? r.updated_at) >= refundedAt.getTime())
   );
 }
 
@@ -152,13 +157,49 @@ export async function refundReplaced(
   return at !== undefined && at < Date.parse(refundedAt);
 }
 
+/// Whether a payment listed as sent back is back after all. Stripe can send a later
+/// event about a failed refund before the first one, and a refund made in between
+/// then looks older than the failure. The first event corrects the time in the
+/// refund's record, so ask again: a full refund made after everything that failed
+/// stands (decisions § 3431).
+export async function closeReplacedFailure(
+  service: DbClient,
+  table: 'event_orders' | 'donations',
+  row: { id: string; status: string; refunded_at: string | null },
+): Promise<Response | null> {
+  if (row.status !== 'refund_failed' || row.refunded_at === null) return null;
+  const refundedAt = Date.parse(row.refunded_at);
+  const { data, error } = await service
+    .from('payment_refunds')
+    .select('status, failed_at, updated_at')
+    .eq(table === 'donations' ? 'donation_id' : 'event_order_id', row.id);
+  if (error) {
+    console.error('refund record read failed (code):', error?.code ?? 'unknown');
+    return Response.json({ ok: false, error: 'refund_read_failed' }, { status: 500 });
+  }
+  const failures = (data ?? []).filter((r) => r.status === 'failed' || r.status === 'canceled');
+  if (failures.length === 0 || failures.some((r) => Date.parse(r.failed_at ?? r.updated_at) >= refundedAt)) return null;
+  const { data: updated, error: updErr } = await service
+    .from(table)
+    .update({ status: 'refunded' })
+    .eq('id', row.id)
+    .eq('status', 'refund_failed')
+    .eq('refunded_at', row.refunded_at)
+    .select('id')
+    .maybeSingle();
+  if (!updErr && updated) return Response.json({ ok: true, skipped: 'refund_replaced' });
+  console.error('replaced refund failure update failed (code):', updErr?.code ?? 'moved');
+  return Response.json({ ok: false, error: 'refund_update_failed' }, { status: 500 });
+}
+
 /// A second full refund of one payment: the first came back, and we hear of that
-/// last. The row is `refunded` already and only the time moves, so that
-/// `refundReplaced` can tell the old failure from a new one. Null to carry on.
+/// last. The status is right already and only the time moves, so that
+/// `refundReplaced` and `closeReplacedFailure` can tell the old failure from a new
+/// one. Null to carry on.
 export async function stampLaterRefund(
   service: DbClient,
   table: 'event_orders' | 'donations',
-  row: { id: string; refunded_at: string | null },
+  row: { id: string; status: string; refunded_at: string | null },
   refundedAt: Date | null,
 ): Promise<Response | null> {
   if (refundedAt === null || row.refunded_at === null || refundedAt.getTime() <= Date.parse(row.refunded_at)) return null;
@@ -166,7 +207,7 @@ export async function stampLaterRefund(
     .from(table)
     .update({ refunded_at: refundedAt.toISOString() })
     .eq('id', row.id)
-    .eq('status', 'refunded')
+    .eq('status', row.status)
     .select('id')
     .maybeSingle();
   if (!error && data) return null;
@@ -272,10 +313,12 @@ export async function handleOrderRefundReversed(
 
   const nextStatus = orderStatusTransition(order.status, STRIPE_EVENT.refundFailed);
   if (nextStatus === null) {
+    const closed = await closeReplacedFailure(service, 'event_orders', order);
+    if (closed) return closed;
     // A failed PARTIAL refund lands here. `partially_refunded` still backs the
     // seat and still lets the buyer cancel (20270522_001), and this failure
-    // cost them neither — so the status stays and the money discrepancy is a
-    // reconciliation item.
+    // cost them neither — so the status stays, and payment_problems lists the
+    // refund's own row as `part_refund_returned` (decisions § 3431).
     console.error(
       'refund reversal on an order that is not fully refunded; reconcile by hand. order:',
       order.id,

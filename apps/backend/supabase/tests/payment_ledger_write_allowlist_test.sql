@@ -117,6 +117,7 @@ insert into event_order_probe (col, assignment) values
   ('refund_attempt',             $$ refund_attempt = 9 $$),
   ('unseated_reason',            $$ unseated_reason = 'full' $$),
   ('seated_at',                  $$ seated_at = now() $$),
+  ('date_dropped_at',            $$ date_dropped_at = now() $$),
   ('reserved_until',             $$ reserved_until = now() $$);
 
 -- (2) Coverage. The defect was an enumeration that went stale, so the probe

@@ -1818,6 +1818,7 @@ export type Database = {
           buyer_user_id: string
           created_at: string
           currency: string
+          date_dropped_at: string | null
           event_id: string
           host_user_id: string | null
           id: string
@@ -1840,6 +1841,7 @@ export type Database = {
           buyer_user_id: string
           created_at?: string
           currency?: string
+          date_dropped_at?: string | null
           event_id: string
           host_user_id?: string | null
           id?: string
@@ -1862,6 +1864,7 @@ export type Database = {
           buyer_user_id?: string
           created_at?: string
           currency?: string
+          date_dropped_at?: string | null
           event_id?: string
           host_user_id?: string | null
           id?: string
@@ -7591,6 +7594,7 @@ export type Database = {
           amount_cents: number | null
           created_at: string
           currency: string | null
+          failed_refund_at: string[]
           failed_refund_ids: string[]
           id: string
           reason: string
@@ -7604,6 +7608,7 @@ export type Database = {
           amount_cents?: number | null
           created_at?: string
           currency?: string | null
+          failed_refund_at?: string[]
           failed_refund_ids?: string[]
           id?: string
           reason: string
@@ -7617,6 +7622,7 @@ export type Database = {
           amount_cents?: number | null
           created_at?: string
           currency?: string | null
+          failed_refund_at?: string[]
           failed_refund_ids?: string[]
           id?: string
           reason?: string
