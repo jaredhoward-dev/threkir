@@ -272,9 +272,7 @@
 	}
 
 	const newId = crypto.randomUUID();
-	/// The first create sent, which may be stored though no answer came.
-	let sent: GymWorkoutCopy | null = null;
-	const trail: GymTrail = { out: null };
+	const trail: GymTrail = { out: null, created: [] };
 	// What this form saves untouched: a weight shown in pounds comes back a
 	// little off the stored kilos, which is not an edit.
 	const opened = untrack(edited);
@@ -313,33 +311,36 @@
 				dirty.rebaseline();
 				onupdated?.();
 			} else {
-				const before = sent;
 				const local = edited();
-				sent ??= local;
+				const at = new Date().toISOString();
+				const again = trail.created.push({ ...local, at }) > 1;
+				let keptBoth = false;
 				try {
 					await createGymWorkout({
 						id: newId,
 						title: title.trim() || null,
 						is_public: isPublic,
 						sets,
+						last_modified_at: at,
 					});
 				} catch (e) {
 					// An earlier try landed and was deleted on another device.
-					if (!before || (e as { code?: unknown }).code !== 'PGRST116') throw e;
+					if (!again || (e as { code?: unknown }).code !== 'PGRST116') throw e;
 				}
-				if (before) {
+				if (again) {
 					const { saveGymEdit } = await import('#lib/gym/gym_workout_save.ts');
-					await saveGymEdit(gymEditServer, newId, {
-						from: before,
+					const saved = await saveGymEdit(gymEditServer, newId, {
+						from: local,
 						local,
 						seen: null,
 						trail,
 						startedAt: new Date().toISOString(),
 						bringBack: () => true,
 					});
+					keptBoth = saved?.keptBoth ?? false;
 				}
 				noteModalityData('gym');
-				showToast(t('gym.created'));
+				showToast(t(keptBoth ? 'gym.keptBoth' : 'gym.created'));
 				dirty.rebaseline();
 				oncreated?.();
 			}

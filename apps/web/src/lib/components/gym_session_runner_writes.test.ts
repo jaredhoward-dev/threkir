@@ -36,8 +36,8 @@ test('every save goes to the row whose id was chosen up front', () => {
 	assert.equal(src.match(/createGymWorkout\(\{/g)?.length, 1, 'a second create is a second row');
 	const create = src.slice(src.indexOf('create: async (id, fields)'), src.indexOf('update: writeOver'));
 	assert.match(create, /await createGymWorkout\(\{ id, /);
-	const first = create.indexOf('firstSent ??= lastWritten = asCopy(fields)');
-	assert.ok(first >= 0 && first < create.indexOf('await '), 'a set logged after an unanswered first save is still sent');
+	const noted = create.indexOf('trail.created.push(');
+	assert.ok(noted >= 0 && noted < create.indexOf('await '), 'each first save is noted before it leaves: any may be the one stored');
 	assert.match(src, /update: writeOver,/);
 	assert.match(body('writeOver'), /saveGymEdit\(gymEditServer, id, \{/, 'over the version read, never by id alone');
 });
@@ -82,6 +82,14 @@ test('a session finished on another device is said, and its sets still saved', (
 	);
 	assert.match(src, /\{#if finishedElsewhere\}\s*<p[^>]*role="status"/);
 	assert.match(src, /\{#if !finishedElsewhere\}\s*<button[^>]*?class="btn btn-danger"/, 'nothing offers to discard it');
+});
+
+test('sets kept from both devices are said, in the runner and in the editor', () => {
+	assert.match(body('writeOver'), /if \(saved\.keptBoth\) showToast\(t\('gym\.keptBoth'\)\);/);
+	const editor = readFileSync(new URL('./GymEditor.svelte', import.meta.url), 'utf8');
+	assert.match(editor, /keptBoth = saved\?\.keptBoth \?\? false;/);
+	assert.match(editor, /keptBoth \? 'gym\.keptBoth' : 'gym\.created'/);
+	assert.match(editor, /saved\?\.keptBoth \? 'gym\.keptBoth' : /);
 });
 
 test('a discard reads the workout first and leaves one finished elsewhere', () => {
