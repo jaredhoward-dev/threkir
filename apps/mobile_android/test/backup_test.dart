@@ -27,6 +27,11 @@ Future<void> _ensureSupabase() async {
   _supabaseReady = true;
 }
 
+class _SignedInApi extends ApiClient {
+  @override
+  String? get userId => 'u1';
+}
+
 class _OfflineApi extends ApiClient {
   @override
   String? get userId => null;
@@ -1338,7 +1343,7 @@ void main() {
       expect(dstFood.hasPending, isTrue);
     });
 
-    group('the older-history mark after a restore (decisions § 3438)', () {
+    group('the gym history after a restore (decisions § 3454)', () {
       File mark() => File('${tempDir.path}/dst_gym/older_history.mark');
 
       Future<File> archiveOf(int workouts, {Object? complete}) async {
@@ -1362,15 +1367,20 @@ void main() {
           ..writeAsBytesSync(ZipEncoder().encode(archive));
       }
 
-      Future<void> restore(File zip, {bool generateNewIds = false}) =>
-          BackupService(api: _OfflineApi()).restore(
-              zipFile: zip, gymStore: dstGym, generateNewIds: generateNewIds);
+      Future<void> restore(File zip) => BackupService(api: _OfflineApi())
+          .restore(zipFile: zip, gymStore: dstGym);
 
-      test('a complete history on a fresh install is marked', () async {
-        await restore(await archiveOf(3, complete: true));
-        expect(dstGym.workouts, hasLength(3));
-        expect(jsonDecode(mark().readAsStringSync()),
-            containsPair('older_bound', null));
+      test('a restore never marks the phone as holding everything, whatever '
+          'the archive says', () async {
+        for (final said in [true, null, false, 'true', 1]) {
+          await restore(await archiveOf(3, complete: said));
+          expect(dstGym.workouts, hasLength(3), reason: '$said');
+          expect(mark().existsSync(), isFalse, reason: '$said');
+          expect(dstGym.olderSetsMissing, isFalse, reason: 'signed out');
+          dstGym.noteSignIn(_SignedInApi());
+          expect(dstGym.olderSetsMissing, isTrue, reason: '$said');
+          await dstGym.clear();
+        }
       });
 
       test('a backup says so only when it is known', () async {
@@ -1394,22 +1404,6 @@ void main() {
               .content as List<int>)) as Map<String, dynamic>;
           expect(manifest['gym_history_complete'], known ? true : null);
         }
-      });
-
-      test('an archive that does not say so leaves none', () async {
-        await restore(await archiveOf(3));
-        await restore(await archiveOf(3, complete: false));
-        expect(mark().existsSync(), isFalse);
-      });
-
-      test('nor does a restore under new ids, or one short of a workout',
-          () async {
-        await restore(await archiveOf(3, complete: true), generateNewIds: true);
-        expect(mark().existsSync(), isFalse);
-        Directory('${tempDir.path}/dst_gym/w1.json').createSync();
-        await restore(await archiveOf(3, complete: true));
-        expect(dstGym.byId('w1'), isNull);
-        expect(mark().existsSync(), isFalse);
       });
     });
 

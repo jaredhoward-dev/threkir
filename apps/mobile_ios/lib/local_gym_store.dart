@@ -289,6 +289,11 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// a store that is empty at load can hold one a moment later.
   bool _olderUnread = true;
 
+  /// Someone was signed in when a screen last asked, so the account may hold
+  /// workouts this phone has not seen, even while it has sent none of its own
+  /// (decisions § 3454).
+  bool _signedIn = false;
+
   /// How far back from the read behind [_olderSets] was asked.
   DateTime? _olderReadTo;
 
@@ -322,7 +327,15 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     _olderWipes = wipes;
     _olderBound = null;
     _olderUnread = true;
+    _signedIn = false;
     _forgetOlder();
+  }
+
+  /// For whoever is about to draw an all-time figure: says whether [api] has
+  /// an account behind it.
+  void noteSignIn(ApiClient? api) {
+    _dropDepartedOlder();
+    _signedIn = api?.userId != null;
   }
 
   /// [bound] is known: the oldest workout of a full page, or null when the
@@ -346,12 +359,14 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   bool get _holdsSent =>
       rowsById.values.any((w) => w.syncState != SyncState.pendingCreate);
 
-  /// A page came back full, the mark of one could not be read, or the store
-  /// holds one: there may be more behind it. Workouts never sent do not count,
-  /// being this phone's alone.
+  /// A page came back full, no mark says otherwise, or the store holds a page:
+  /// there may be more than what is here. Signed out, workouts never sent do
+  /// not count, being this phone's alone; a restored backup's are the same
+  /// until someone signs in.
   bool get _mayHaveOlder =>
       _olderBound != null ||
-      ((_olderUnread || rowsById.length >= kGymFetchLimit) && _holdsSent);
+      (_olderUnread && rowsById.isNotEmpty && (_signedIn || _holdsSent)) ||
+      (rowsById.length >= kGymFetchLimit && _holdsSent);
 
   /// The mark is read in the same turn of the write chain as the rows, so a
   /// refresh queued ahead of this cannot leave its rows beside the mark from
@@ -415,19 +430,6 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     }
   }
 
-  /// The backup just restored said it holds every workout, [ids], and they are
-  /// all here: mark this phone as holding the whole history (decisions § 3438).
-  /// Only once each of them is stored, and only while nothing here has been
-  /// sent, since the server may then have more. Never throws.
-  Future<void> markRestoredHistoryComplete(Set<String> ids) =>
-      serialiseStoreWrite(dir!.path, () async {
-        _dropDepartedOlder();
-        if (_holdsSent || !ids.every(rowsById.containsKey)) return;
-        _takeOlderBound(null);
-        await _saveOlderMark(afterRows: true);
-        notifyListeners();
-      });
-
   void _removeOlderMark(File file) {
     try {
       if (file.existsSync()) file.deleteSync();
@@ -457,6 +459,7 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// refresh elsewhere can fill the page while it is up. Not after a failure,
   /// which waits for its Retry.
   void keepOlderSets(ApiClient? api) {
+    noteSignIn(api);
     if (olderSetsMissing && !_olderFailed) unawaited(ensureOlderSets(api));
   }
 
@@ -466,16 +469,20 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// Read the older sets unless they are in hand. Does nothing when the store
   /// holds everything. Never throws: [olderSetsFailed] says it did not work.
   Future<void> ensureOlderSets(ApiClient? api) {
+    noteSignIn(api);
     if (!olderSetsMissing) return Future.value();
     if (api == null || api.userId == null) {
       _olderFailed = true;
       return Future.value();
     }
     // Not the oldest one held: a workout logged against a past date can sit
-    // far behind the rest, with a gap in front of it.
+    // far behind the rest, with a gap in front of it. With no mark nothing says
+    // the newest ones are here either, so everything is asked for.
     final bound = _olderBound ??
-        workouts.take(kGymFetchLimit).lastOrNull?.startedAt ??
-        DateTime.now();
+        (_olderUnread
+            ? null
+            : workouts.take(kGymFetchLimit).lastOrNull?.startedAt) ??
+        DateTime.now().toUtc();
     return _olderRead ??= _readOlderSets(api, _olderReadTo = bound);
   }
 

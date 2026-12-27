@@ -506,8 +506,9 @@ void main() {
       await seedUnmarked(tester);
       await show(tester, GymRecordsScreen(api: api, store: store));
       expect(api.reads, 1);
-      expect(api.upTo,
-          DateTime.utc(2026, 6, 1).subtract(const Duration(days: 2)));
+      // Up to now: with no mark, workouts newer than the ones here may be
+      // missing too.
+      expect(api.upTo!.isAfter(DateTime.utc(2026, 6, 1)), isTrue);
       expect(find.text(_failed), findsNothing);
       expect(find.byType(ListSkeleton), findsNothing);
       expect(find.textContaining('140'), findsWidgets);
@@ -520,6 +521,52 @@ void main() {
         await next.init(overrideDirectory: dir);
       });
       expect(next.olderSetsMissing, isTrue);
+    });
+  });
+
+  group('a backup restored signed out (decisions § 3454)', () {
+    Future<void> restored(WidgetTester tester) => tester.runAsync(() async {
+          dir = Directory.systemTemp.createTempSync('gym_restored_');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          store = LocalGymStore();
+          api = _Api();
+          await store.init(overrideDirectory: dir);
+          await store.restoreFromBackup([
+            for (final w in _page(3)) {'row': w.workout, 'sets': w.sets},
+          ]);
+        });
+
+    testWidgets('its records are shown for as long as nobody signs in',
+        (tester) async {
+      await restored(tester);
+      await show(tester, GymRecordsScreen(api: null, store: store));
+      expect(find.textContaining('110'), findsWidgets);
+      expect(find.text(_failed), findsNothing);
+    });
+
+    testWidgets('signed in with no connection, records say they could not be '
+        'checked, and Retry brings them', (tester) async {
+      await restored(tester);
+      api.fail = true;
+      await show(tester, GymRecordsScreen(api: api, store: store));
+      expect(find.text(_failed), findsOneWidget);
+      expect(find.textContaining('110'), findsNothing);
+      api.fail = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text(_failed), findsNothing);
+      expect(find.textContaining('140'), findsWidgets);
+    });
+
+    testWidgets('an exercise still lists its restored sessions meanwhile',
+        (tester) async {
+      await restored(tester);
+      api.fail = true;
+      await show(tester,
+          GymExerciseScreen(api: api, store: store, exerciseName: 'Bench'));
+      expect(find.text(_failed), findsOneWidget);
+      expect(find.textContaining('× 5'), findsWidgets);
+      expect(find.text('Heaviest'), findsNothing);
     });
   });
 
