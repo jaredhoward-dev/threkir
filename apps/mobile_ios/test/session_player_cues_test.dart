@@ -634,7 +634,7 @@ void main() {
     await player.seconds(5);
   });
 
-  for (final button in ['Skip', 'Done']) {
+  for (final button in ['Skip', 'Finish move']) {
     testWidgets('a held Enter on $button moves one step (decisions § 3466)',
         (tester) async {
       SessionPlanItemRow reps(int i, String name) => SessionPlanItemRow(
