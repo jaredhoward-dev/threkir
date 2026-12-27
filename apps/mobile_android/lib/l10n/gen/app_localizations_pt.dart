@@ -27600,7 +27600,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get groupRunPlaceUnavailable =>
-      'A pesquisa de locais não está a funcionar neste momento. Tente novamente ou toque no mapa para colocar o marcador.';
+      'A pesquisa de lugares não está a funcionar neste momento. Tente novamente ou toque no mapa para colocar o marcador.';
 
   @override
   String get groupRunPinHint =>

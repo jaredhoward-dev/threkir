@@ -449,7 +449,7 @@ export const messages = {
 	"dash.trendGroupVolume": "Volume",
 	"dash.trendGroupVolumeHint": "Ce que vous avez couru, semaine après semaine",
 	"dash.trendGroupFitness": "Condition et forme",
-	"dash.fitnessTrendLoadFailed": "Impossible de charger l'évolution de votre condition.",
+	"dash.fitnessTrendLoadFailed": "Impossible de charger l'évolution de votre forme.",
 	"dash.trendGroupFitnessHint": "Forme du jour, condition physique et charge d'entraînement",
 	"dash.trendGroupPerformance": "Performances",
 	"dash.trendGroupPerformanceHint": "Records personnels et temps prévus en compétition",

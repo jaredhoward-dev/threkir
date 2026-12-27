@@ -21326,7 +21326,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo cargar la rutina de la clase.';
 
   @override
-  String get clubEventAttachedUnnamed => 'El que está adjunto ahora';
+  String get clubEventAttachedUnnamed => 'Lo que está adjunto ahora';
 
   @override
   String clubEventGymRoutineSets(int count) {

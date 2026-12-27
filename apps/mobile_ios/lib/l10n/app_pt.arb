@@ -7280,7 +7280,7 @@
   "groupRunPlacePlaceholder": "Fonte à entrada do parque",
   "groupRunPlaceFind": "Procurar no mapa",
   "groupRunPlaceNotFound": "Não foi possível encontrar esse local. Toque no mapa para colocar o marcador.",
-  "groupRunPlaceUnavailable": "A pesquisa de locais não está a funcionar neste momento. Tente novamente ou toque no mapa para colocar o marcador.",
+  "groupRunPlaceUnavailable": "A pesquisa de lugares não está a funcionar neste momento. Tente novamente ou toque no mapa para colocar o marcador.",
   "groupRunPinHint": "Toque no mapa onde o grupo se encontra para colocar o marcador e arraste-o para o ajustar.",
   "groupRunMeetPublicHint": "Qualquer pessoa pode ver este ponto de encontro, com ou sem sessão iniciada.",
   "groupRunPublicPlaceAck": "É um local público, não uma casa",

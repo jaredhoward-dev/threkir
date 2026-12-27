@@ -5697,7 +5697,7 @@
   "clubEventGymRoutineAttach": "Adjuntar una rutina",
   "clubEventGymRoutineNone": "No hay ninguna rutina adjunta.",
   "clubEventGymRoutineLoadFailed": "No se pudo cargar la rutina de la clase.",
-  "clubEventAttachedUnnamed": "El que está adjunto ahora",
+  "clubEventAttachedUnnamed": "Lo que está adjunto ahora",
   "clubEventGymRoutineSets": "{count, plural, =1{1 serie} other{{count} series}}",
   "clubEventGymRoutineSave": "Guardar",
   "clubEventGymRoutineSaved": "Rutina de la clase actualizada.",
