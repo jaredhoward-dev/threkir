@@ -503,7 +503,7 @@ export function command(level, message) {
  * @param {string} text
  */
 export function inline(text) {
-	return text.replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|').replace(/</g, '&lt;');
+	return text.replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/</g, '&lt;');
 }
 
 /** @param {readonly Finding[]} fs */

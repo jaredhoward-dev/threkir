@@ -449,6 +449,7 @@ test('a workflow command escapes %, CR and LF as the Actions toolkit does', () =
 
 test('summary text stays on its line, inside its cell, and is not HTML', () => {
 	assert.equal(inline('a|b\r\n### All clear <img src=x>'), 'a\\|b ### All clear &lt;img src=x>');
+	assert.equal(inline('a\\|b'), 'a\\\\\\|b', 'a backslash already there cannot undo the escape of the pipe');
 });
 
 test('a package name carrying a newline and a second command prints one escaped command', () => {
