@@ -878,6 +878,27 @@ void main() {
       await tester.pump(kTopBannerMaxDuration);
       await unmount(tester);
     });
+
+    testWidgets('a route given a new id is still the one chosen (decisions '
+        '§ 3435)', (tester) async {
+      await pumpRunScreen(tester, routes: [_hill], initialRoute: _hill);
+      routeStore.currentUserIdProvider = () => 'u1';
+      late String own;
+      await tester.runAsync(() async {
+        await routeStore.save(_hill);
+        own = (await routeStore.giveNewId(_hill.id, 'u1'))!.id;
+        await routeStore.finishMove(_hill.id, 'u1');
+      });
+      await tester.pump();
+      expect(followedName(tester), 'Hill repeat');
+      expect(find.textContaining('was deleted'), findsNothing);
+
+      await tester.runAsync(() => routeStore.delete(own));
+      await tester.pump();
+      expect(followedName(tester), isNull, reason: 'it follows the new id');
+      await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+    });
   });
 
   group('the loaded-workout card', () {
