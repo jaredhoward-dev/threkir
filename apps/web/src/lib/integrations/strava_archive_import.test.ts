@@ -128,7 +128,7 @@ class Account implements StravaArchiveStore {
 			heartRateDropped: false,
 		};
 	};
-	attachTrack = async (runId: string) => {
+	attachTrack: StravaArchiveStore['attachTrack'] = async (runId) => {
 		if (!this.online) throw new Error('Failed to fetch');
 		this.run(runId).track = true;
 	};
@@ -952,6 +952,7 @@ test('a run imported before without a map gets its track from a FIT with no sess
 			source: 'strava',
 			started_at: '2019-03-10T01:15:00+00:00',
 			distance_m: 4800,
+			duration_s: 1800,
 			stravaId: '1',
 			hasTrack: false,
 			pendingPhotos: [],
