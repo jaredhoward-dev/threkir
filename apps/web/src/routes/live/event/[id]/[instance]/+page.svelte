@@ -50,6 +50,7 @@
 	import { runnerHandle, shouldRevealDisplayName } from '#lib/social/runner_handle.ts';
 	import { freshnessFor, type Freshness } from '#lib/runs/live_freshness.ts';
 	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
+	import { LIVE_BOARD_POLL_CAP_MS, LIVE_BOARD_POLL_MS, startRacePoll } from '#lib/runs/race_poll.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { handsFocus, handsFocusToMap } from '#lib/util/focus_handoff.ts';
@@ -101,6 +102,13 @@
 	let pingsFailed = $state(false);
 
 	let channel: RealtimeChannel | null = null;
+	let listening = $state(false);
+	let retries = $state(0);
+	let boardReadAt = 0;
+	// The channel joined or dropped: rows written around it never arrive, so
+	// the next beat asks even over a board a ping has just refreshed.
+	let missedRows = false;
+	let raceTurn = 0;
 
 	// Coalesces the per-ping leaderboard refetch. The INSERT subscription
 	// below fires once per ping from EVERY runner (~N/5s for an N-runner
@@ -205,6 +213,7 @@
 			recentPings = trails;
 			pingsFailed = board === null;
 			if (board) leaderPings = board.value;
+			if (board) boardReadAt = Date.now();
 			resultsFailed = rr === null;
 			if (rr) results = rr.value;
 			// Each failure is told beside what did load; only when nothing did is
@@ -241,12 +250,16 @@
 	}
 
 	async function readRace() {
+		const turn = ++raceTurn;
 		const missed = raceFailed;
 		try {
-			race = await fetchRaceSession(eventId, instance);
+			const row = await fetchRaceSession(eventId, instance);
+			if (turn !== raceTurn) return;
+			race = row;
 			raceFailed = false;
 			if (missed) await readCourseLines();
 		} catch (e) {
+			if (turn !== raceTurn) return;
 			console.warn('live/event: race session read failed', e);
 			raceFailed = true;
 		}
@@ -279,6 +292,7 @@
 	// In place: the page, and the map on it, stay up. The board goes through
 	// its refetcher, so an older answer cannot land over a newer one.
 	async function retryFailed() {
+		retries++;
 		await Promise.all([
 			eventFailed ? readEvent() : null,
 			raceFailed ? readRace() : null,
@@ -390,6 +404,8 @@
 
 	function subscribe() {
 		pingRefetcher = new CoalescingRefetcher({
+			// Every spectator hears the same ping at the same moment.
+			debounceMs: 5000 + Math.random() * 2500,
 			fetch: async () => {
 				// A runner who RSVPs after the page loaded joins their course
 				// board on their first ping, not on a reload.
@@ -411,6 +427,7 @@
 				courseByUser = v.byUser;
 				profiles = v.profiles;
 				pingsFailed = false;
+				boardReadAt = Date.now();
 				// The first load brought nothing and the board now answers.
 				if (loadError !== null && !loading) void load();
 			},
@@ -447,6 +464,10 @@
 		// in-zone ping never carries a precise point, only a coarsened
 		// `coarse = true` last-seen cell. Mirrors the trust contract in
 		// /live/[id].
+		//
+		// Realtime does not split a filter on `&`: it reads the rest as part of
+		// the id and refuses the subscription, so these match on the event
+		// alone and the reads narrow to the occurrence.
 		channel = supabase
 			.channel(`live-event-${eventId}-${instance}`)
 			.on(
@@ -455,7 +476,7 @@
 					event: 'INSERT',
 					schema: 'public',
 					table: 'race_pings',
-					filter: `event_id=eq.${eventId}&instance_start=eq.${instance}`
+					filter: `event_id=eq.${eventId}`
 				},
 				() => pingRefetcher?.trigger()
 			)
@@ -465,7 +486,7 @@
 					event: '*',
 					schema: 'public',
 					table: 'race_sessions',
-					filter: `event_id=eq.${eventId}&instance_start=eq.${instance}`
+					filter: `event_id=eq.${eventId}`
 				},
 				() => void readRace()
 			)
@@ -479,8 +500,39 @@
 				},
 				() => resultsRefetcher?.trigger()
 			)
-			.subscribe();
+			.subscribe(() => (missedRows = true));
+		listening = true;
 	}
+
+	// Results after the board: each builds the names from the other's rows.
+	async function askAll() {
+		if (loading) return;
+		missedRows = false;
+		await Promise.all([
+			eventFailed ? readEvent() : null,
+			readRace(),
+			pingRefetcher?.runNow().then(() => resultsRefetcher?.runNow())
+		]);
+		if (eventFailed || raceFailed || pingsFailed || resultsFailed) throw new Error('a read failed');
+	}
+
+	let raceOver = $derived(raceStatus === 'finished' || raceStatus === 'cancelled');
+	$effect(() => {
+		void retries;
+		if (!listening || raceOver) return;
+		return startRacePoll({
+			baseMs: LIVE_BOARD_POLL_MS,
+			capMs: LIVE_BOARD_POLL_CAP_MS,
+			freshAt: () => (missedRows ? 0 : boardReadAt),
+			ask: askAll,
+			apply: () => {},
+			onFail: (_, err) => {
+				console.warn('live/event: board poll failed', err);
+				missedRows = true;
+				if (Date.now() - boardReadAt >= LIVE_BOARD_POLL_MS) pingsFailed = true;
+			}
+		});
+	});
 
 	const lifetime = componentLifetime();
 	onMount(async () => {

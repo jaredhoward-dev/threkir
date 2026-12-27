@@ -11,7 +11,8 @@
 ///
 /// This wraps the fetch behind three guards so a burst of pings costs one
 /// refetch pair and can never regress the applied state:
-///   - a trailing-edge debounce coalesces a burst into ONE fetch;
+///   - a window opened by the first trigger coalesces a burst into ONE fetch,
+///     and a stream that never pauses still gets one fetch per window;
 ///   - an in-flight guard never stacks a second concurrent fetch — a trigger
 ///     that arrives mid-fetch marks a single owed re-run instead;
 ///   - a monotonic sequence number gates `apply`, so a slower earlier fetch
@@ -64,10 +65,10 @@ export class CoalescingRefetcher<T> {
 		this.#clearTimeout = opts.clearTimeoutFn ?? ((h) => clearTimeout(h));
 	}
 
-	/// Schedule a trailing-edge coalesced refetch. Any number of calls inside
-	/// one debounce window collapse to a single fetch.
+	/// Schedule a coalesced refetch. Any number of calls inside one window
+	/// collapse to a single fetch at its end; a later call never moves it.
 	trigger(): void {
-		if (this.#timer !== null) this.#clearTimeout(this.#timer);
+		if (this.#timer !== null) return;
 		this.#timer = this.#setTimeout(() => {
 			this.#timer = null;
 			void this.#flush();
@@ -80,10 +81,6 @@ export class CoalescingRefetcher<T> {
 			return;
 		}
 		await this.runNow();
-		if (this.#pending) {
-			this.#pending = false;
-			await this.#flush();
-		}
 	}
 
 	/// Run the fetch now, bypassing the debounce. Tags the run with a
@@ -103,6 +100,10 @@ export class CoalescingRefetcher<T> {
 			// Only the newest in-flight fetch clears the latch, so an earlier
 			// out-of-order resolution can't reopen it under a newer one.
 			if (seq === this.#latestSeq) this.#running = false;
+		}
+		if (!this.#running && this.#pending) {
+			this.#pending = false;
+			await this.runNow();
 		}
 	}
 

@@ -12,6 +12,12 @@
 	import EventMeetPoint from '#lib/components/EventMeetPoint.svelte';
 	import { initial, hashHue } from '#lib/format/avatar.ts';
 	import { runnerHandle } from '#lib/social/runner_handle.ts';
+	import {
+		RACE_ROW_POLL_CAP_MS,
+		RACE_ROW_POLL_MS,
+		RACE_ROW_TELL_AFTER,
+		startRacePoll
+	} from '#lib/runs/race_poll.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -920,6 +926,7 @@
 		if (session) {
 			raceSession = session.value;
 			raceFor = instance;
+			raceStale = false;
 		} else if (raceFor !== instance) {
 			raceSession = null;
 		}
@@ -1759,7 +1766,7 @@
 		await auth.ready();
 		await load();
 		// Destroyed while loading: onDestroy has already run, so a channel or
-		// heartbeat started now would outlive the page.
+		// poll started now would outlive the page.
 		if (lifetime.aborted) return;
 		// Returned from Stripe Checkout: reconcile the order (?paid=1).
 		if (page.url.searchParams.get('paid') === '1') {
@@ -1769,24 +1776,20 @@
 		// `.on('postgres_changes', ...) after subscribe()` bug that
 		// bites when Supabase's RealtimeClient returns a cached
 		// already-subscribed channel from a prior page lifecycle),
-		// the heartbeat must still start — otherwise dropped realtime
+		// the race poll must still start — otherwise dropped realtime
 		// events strand the spectator on stale state.
 		try {
 			subscribeRealtime();
 		} catch (e) {
 			console.warn('subscribeRealtime failed; falling back to poll', e);
 		}
-		startRaceSessionHeartbeat();
+		racePolling = true;
 	});
 
 	onDestroy(() => {
 		if (pingRetryTimer) {
 			clearTimeout(pingRetryTimer);
 			pingRetryTimer = null;
-		}
-		if (raceHeartbeat) {
-			clearInterval(raceHeartbeat);
-			raceHeartbeat = null;
 		}
 		if (channel) {
 			supabase.removeChannel(channel);
@@ -1796,53 +1799,48 @@
 	});
 
 	/**
-	 * Heartbeat that re-fetches just the race session row. Realtime
-	 * is best-effort: a dropped broadcast (CI load, transient WS
-	 * hiccup, channel-cold-start filter-wiring lag) leaves the page
-	 * stale and the spectator has no way to know. This is the
-	 * cheap belt-and-suspenders — single small row, always
-	 * reassigned (Svelte 5's $state proxy occasionally misses
-	 * transitions when the previous and next values shallow-compare
-	 * equal but the page hasn't reconciled). Stops once the race
-	 * is in a terminal state (finished / cancelled) so a long-lived
-	 * page on a finished event doesn't keep polling.
-	 *
-	 * Interval: 2 s. Originally 5 s, but `event-race-control.spec.ts`
-	 * (CI run 26337440523) caught a real failure mode where the
-	 * member's channel cold-start wiring missed the admin's `armed`
-	 * broadcast AND postgres_changes row, and the next 5 s heartbeat
-	 * fired AFTER the test's 15 s `.race-banner` wait had already
-	 * expired (the test's clock budget includes auth + page mount +
-	 * `.realtime-ready` settle, leaving ~10 s for the banner). 2 s
-	 * fits ~5 polls inside the wait, restoring the contract that a
-	 * spectator can't lose a race-state transition silently. Backend
-	 * cost is 1 small SELECT every 2 s while the event page is open
-	 * — well under the rate limit any single open tab can drive.
+	 * Re-reads just the race row behind realtime, which is best-effort: a
+	 * dropped broadcast would leave a spectator on an old state. It stops once
+	 * the race is over and starts again for another date or a re-armed race.
+	 * Two seconds, because five let `event-race-control.spec.ts` miss the
+	 * armed banner on a cold channel.
 	 */
-	let raceHeartbeat: ReturnType<typeof setInterval> | null = null;
-	function startRaceSessionHeartbeat() {
-		if (raceHeartbeat) return;
-		raceHeartbeat = setInterval(async () => {
-			if (!event || !activeInstance) return;
-			if (raceSession?.status === 'finished' || raceSession?.status === 'cancelled') {
-				if (raceHeartbeat) {
-					clearInterval(raceHeartbeat);
-					raceHeartbeat = null;
-				}
-				return;
-			}
-			const instance = activeInstance;
-			try {
-				const fresh = await fetchRaceSession(event.id, instance);
-				if (activeInstance !== instance) return;
+	let racePolling = $state(false);
+	// The poll has failed for a while: the race drawn may be old.
+	let raceStale = $state(false);
+	let racePollFor = $derived(
+		racePolling &&
+			event &&
+			!(raceKnown && (raceSession?.status === 'finished' || raceSession?.status === 'cancelled'))
+			? event.id
+			: null
+	);
+	$effect(() => {
+		const id = racePollFor;
+		const instance = activeInstance;
+		raceStale = false;
+		if (!id || !instance) return;
+		return startRacePoll({
+			baseMs: RACE_ROW_POLL_MS,
+			capMs: RACE_ROW_POLL_CAP_MS,
+			ask: async () => {
+				const held = raceSession;
+				return { held, fresh: await fetchRaceSession(id, instance) };
+			},
+			apply: ({ held, fresh }) => {
+				raceStale = false;
+				// An action or a reload wrote the race while this was out.
+				if (raceSession !== held) return;
 				raceSession = fresh;
 				raceFor = instance;
-			} catch (e) {
+			},
+			onFail: (failures, e) => {
 				// The race last read stays; the next beat asks again.
 				console.warn('race session poll failed', e);
+				if (failures >= RACE_ROW_TELL_AFTER) raceStale = true;
 			}
-		}, 2000);
-	}
+		});
+	});
 
 	/**
 	 * Event page realtime: watch attendee rows for this event so the "going"
@@ -3140,6 +3138,12 @@
 		{/if}
 
 		{#if isAthletic}
+		{#if raceStale && raceKnown && (raceSession || isRaceDirector || raceMode !== 'host_go')}
+			<div class="error-banner" role="alert" data-testid="race-stale">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div>{m('clubEvent.instanceLoadError')}</div>
+			</div>
+		{/if}
 		{#if !raceKnown}
 			<!-- Not read for this date; the banner at the top says so. -->
 		{:else if raceMode !== 'host_go' && activeInstance}

@@ -29,7 +29,8 @@ const NOTIFICATION_STORE = readFileSync(
 function handlerFor(source: string, table: string): string {
 	const start = source.indexOf('function subscribe()');
 	assert.notEqual(start, -1, 'the page must build its subscriptions in subscribe()');
-	const end = source.indexOf('.subscribe();', start);
+	const end = source.indexOf('.subscribe(', start);
+	assert.notEqual(end, -1, 'the page must open its channel in subscribe()');
 	const blocks = source
 		.slice(start, end)
 		.split('.on(')
@@ -64,6 +65,20 @@ test('live/event: the ping subscription coalesces too', () => {
 		/pingRefetcher\?\.trigger\(\)/,
 		'the race_pings handler must trigger the coalescing refetcher',
 	);
+});
+
+// Realtime splits a filter on commas only. With `&` the rest is read as part of
+// the uuid, the cast fails and the channel delivers nothing (decisions § 3450).
+test('no realtime filter joins two conditions with an ampersand', () => {
+	for (const table of ['race_pings', 'race_sessions', 'event_results']) {
+		assert.match(handlerFor(LIVE_EVENT, table), /filter: `event_id=eq\.\$\{eventId\}`/);
+	}
+});
+
+test('live/event: a poll stands behind the channel until the race is over', () => {
+	assert.match(LIVE_EVENT, /if \(!listening \|\| raceOver\) return;\s*return startRacePoll\(\{/);
+	assert.match(LIVE_EVENT, /\.subscribe\(\(\) => \(missedRows = true\)\)/);
+	assert.match(LIVE_EVENT, /if \(turn !== raceTurn\) return;\s*race = row;/);
 });
 
 test('live/event: both refetchers are disposed on destroy', () => {
