@@ -468,6 +468,7 @@ class _ImportScreenState extends State<ImportScreen> {
         await widget.runStore.yieldToStored(stored,
             owner: userId,
             holdsMore: outcome.holdsMore,
+            addsHeartRate: outcome.addsHeartRate,
             inTrash: outcome.inTrash);
         widget.runStore.noteLeftOut(filled, outcome.inTrash, owner: userId);
         bool parked(String id) => widget.runStore.blockedReason(id) != null;
@@ -663,6 +664,7 @@ class _ImportScreenState extends State<ImportScreen> {
           await widget.runStore.yieldToStored(outcome.alreadyStored,
               owner: userId,
               holdsMore: outcome.holdsMore,
+              addsHeartRate: outcome.addsHeartRate,
               inTrash: outcome.inTrash);
           parkedCount = stored
               .where((id) => widget.runStore.blockedReason(id) != null)

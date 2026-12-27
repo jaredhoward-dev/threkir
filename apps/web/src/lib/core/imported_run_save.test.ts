@@ -76,3 +76,13 @@ test('of several runs that could be it, the closest start and then the closest d
 		assert.deepEqual(await saveImportedRow(RUN, NEAR_RUN_RULE, server({ data }).ask), { alreadyHere: 'lap-2b' });
 	}
 });
+
+test('a lap another source brought does not take the next lap, and one that does not say how long it lasted does', async () => {
+	const lap = { ...RUN, started_at: '2026-05-11T10:02:30Z', distance_m: 400, duration_s: 80 };
+	const first = near('lap-1', { started_at: '2026-05-11T10:00:00Z', distance_m: 400, duration_s: 80 });
+	assert.equal(await saveImportedRow(lap, NEAR_RUN_RULE, server({ data: [first] }, { data: [saved] }).ask), 'new');
+	for (const source of ['strava', 'garmin']) {
+		const unknown = server({ data: [{ ...first, duration_s: 0, source }] });
+		assert.deepEqual(await saveImportedRow(lap, NEAR_RUN_RULE, unknown.ask), { alreadyHere: 'lap-1' });
+	}
+});

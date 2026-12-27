@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -62,6 +63,87 @@ void main() {
     final reopened = LocalRunStore();
     await reopened.init(overrideDirectory: dir);
     expectParked(reopened);
+  });
+
+  group('heart rate along the trace', () {
+    final handed = Uri.file('import_heart_rate/user-1/server-id.hr.json.gz');
+    File file() => File('${dir.path}/${handed.toFilePath()}');
+    Run beating([int bpm = 140]) => Run(
+          id: 'r',
+          startedAt: DateTime.utc(2026, 4, 10, 8),
+          duration: const Duration(minutes: 25),
+          distanceMetres: 5000,
+          track: [
+            Waypoint(lat: 1, lng: 2, bpm: bpm,
+                timestamp: DateTime.utc(2026, 4, 10, 8)),
+            const Waypoint(lat: 1, lng: 2.1),
+            const Waypoint(lat: 1, lng: 2.2, bpm: 150),
+          ],
+          source: RunSource.garmin,
+          externalId: 'garmin:r',
+        );
+    Future<Set<String>> hand() => store.yieldToStored({'r': 'server-id'},
+        owner: 'user-1', addsHeartRate: const {'r'});
+
+    test('goes to the account\'s run as a series that waits', () async {
+      await store.save(beating());
+      expect(await hand(), isEmpty);
+      expect(store.hasRun('r'), isFalse);
+      expect(store.blockedCount, 0);
+      expect(jsonDecode(utf8.decode(gzip.decode(file().readAsBytesSync()))), [
+        {'bpm': 140, 'ts': '2026-04-10T08:00:00.000Z'},
+        {'bpm': 150},
+      ]);
+      expect(await store.importedHeartRateToSend(), ['server-id']);
+    });
+
+    test('is left alone unless asked for', () async {
+      await store.save(beating());
+      await yieldRun();
+      expect(store.hasRun('r'), isFalse);
+      expect(file().existsSync(), isFalse);
+    });
+
+    test('another series waiting for that run is not written over', () async {
+      await store.save(beating());
+      await hand();
+      final first = file().readAsBytesSync();
+      await store.save(beating(160));
+      await hand();
+      expect(file().readAsBytesSync(), first);
+      expectParked(store);
+    });
+
+    test('the same one again, after a stop part-way, is no obstacle', () async {
+      await store.save(beating());
+      await hand();
+      await store.save(beating());
+      expect(await hand(), isEmpty);
+      expect(store.hasRun('r'), isFalse);
+      expect(store.blockedCount, 0);
+    });
+
+    test('a copy whose series cannot be written is tried again', () async {
+      await store.save(beating());
+      File('${dir.path}/import_heart_rate').writeAsStringSync('');
+      expect(await hand(), {'r'});
+      expect(store.hasRun('r'), isTrue);
+      expect(store.blockedCount, 0);
+    });
+
+    test('every push passes on what the account said of it', () {
+      for (final path in [
+        'background_sync.dart',
+        'import_queue_drain.dart',
+        'sync_service.dart',
+        'screens/import_screen.dart',
+        'screens/runs_screen.dart',
+      ]) {
+        final source = File('lib/$path').readAsStringSync();
+        expect('addsHeartRate: outcome.addsHeartRate'.allMatches(source).length,
+            'yieldToStored('.allMatches(source).length, reason: path);
+      }
+    });
   });
 
   test('one edited here is parked with the edit, which is never sent as a mark',

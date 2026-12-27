@@ -38,7 +38,6 @@ export const NEAR_RUN_RULE: NearRunRule = {
 			startedAtMs: Date.parse(r.started_at),
 			distanceM: r.distance_m,
 			durationS: r.duration_s,
-			source: r.source,
 		}));
 		return isStoredCopy(a, [b]);
 	},

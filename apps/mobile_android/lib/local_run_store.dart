@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'deleted_items.dart' show DeletePromise;
+import 'heart_rate_series.dart';
 import 'imported_run_id.dart';
 import 'legacy_route_id.dart';
 import 'row_file.dart';
@@ -2555,7 +2556,9 @@ class LocalRunStore extends ChangeNotifier {
   /// Drop the phone's copies of imported runs the server already holds under
   /// another id: [storedAs] is this phone's id to the server's, for the
   /// account [owner]. A waiting heart-rate series goes to the server's run
-  /// instead of with the copy, which may have none.
+  /// instead of with the copy, which may have none, and so do the readings
+  /// along the trace of one in [addsHeartRate]. The next drain sends them,
+  /// unless that run has a series by then.
   ///
   /// A copy gives way only when nothing on it would be lost. One in
   /// [holdsMore], one edited here or one that cannot be read is parked as
@@ -2573,6 +2576,7 @@ class LocalRunStore extends ChangeNotifier {
     Map<String, String> storedAs, {
     required String owner,
     Set<String> holdsMore = const {},
+    Set<String> addsHeartRate = const {},
     Set<String> inTrash = const {},
     Future<List<Run>> Function(Iterable<String> ids)? readStored,
   }) async {
@@ -2621,11 +2625,20 @@ class LocalRunStore extends ChangeNotifier {
         }
         try {
           final file = _importedHeartRateFile(id);
-          if (!file.existsSync()) continue;
-          final dir = Directory('${_importedHeartRateDir.path}/$owner');
-          await dir.create();
-          await file
-              .rename('${dir.path}/$storedId$_importedHeartRateSuffix');
+          final series = file.existsSync()
+              ? await file.readAsBytes()
+              : addsHeartRate.contains(id)
+                  ? encodeHeartRateSeries([
+                      for (final p in copy.track)
+                        if (p.bpm case final bpm?)
+                          (bpm: bpm, timestamp: p.timestamp),
+                    ])
+                  : null;
+          if (series == null) continue;
+          if (!await _handOverHeartRate(owner, storedId, series)) {
+            parked[id] = RunPushBlockReason.alreadyInAccount;
+            continue;
+          }
           _forgetHeartRateRefusals([storedId]);
         } catch (e) {
           debugPrint('Failed to hand over the heart rate of $id: $e');
@@ -2642,6 +2655,20 @@ class LocalRunStore extends ChangeNotifier {
       }
       return kept;
     });
+  }
+
+  /// Leave [series] waiting for the account's run [storedId]. False when another
+  /// one already is: only one can go up, and neither is written over.
+  Future<bool> _handOverHeartRate(
+      String owner, String storedId, Uint8List series) async {
+    final dir = Directory('${_importedHeartRateDir.path}/$owner');
+    final to = File('${dir.path}/$storedId$_importedHeartRateSuffix');
+    if (to.existsSync()) return listEquals(await to.readAsBytes(), series);
+    await dir.create(recursive: true);
+    final tmp = File('${to.path}.tmp');
+    await tmp.writeAsBytes(series, flush: true);
+    await tmp.rename(to.path);
+    return true;
   }
 
   /// Take [rows], the account's own copies of runs waiting here, in place of

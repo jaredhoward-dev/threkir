@@ -21,6 +21,16 @@ export interface AlreadyHere {
 
 type Answer = NearRun & { id: string; outcome: string };
 
+type Measured = { started_at: string; distance_m: number | null };
+
+/// The one of [copies] that is [run]: the closest start, then the closest
+/// distance. The first of them can be another lap of the same session.
+export function closestRun<T extends Measured>(run: Measured, copies: T[]): T | undefined {
+	const off = (r: T) => Math.abs(Date.parse(r.started_at) - Date.parse(run.started_at));
+	const far = (r: T) => Math.abs((r.distance_m ?? 0) - (run.distance_m ?? 0));
+	return copies.sort((a, b) => off(a) - off(b) || far(a) - far(b))[0];
+}
+
 /// Save an imported run unless the account already has it (decisions § 3448):
 /// its id, or the id of the run it already is, or null when the database kept
 /// no row, or `undefined` from a database older than `save_imported_runs`. `ask` calls that function with
@@ -41,14 +51,10 @@ export async function saveImportedRow(
 		const [first] = data ?? [];
 		if (!first) return null;
 		if (first.outcome === 'saved') return first.id;
-		// The first copy can be another lap of the same session: the closest
-		// start is it, then the closest distance.
-		const off = (near: Answer) => Math.abs(Date.parse(near.started_at) - Date.parse(run.started_at));
-		const far = (near: Answer) => Math.abs(near.distance_m - run.distance_m);
 		const it =
 			first.outcome === 'held'
 				? first
-				: data!.filter((near) => rule.isCopy(run, near)).sort((a, b) => off(a) - off(b) || far(a) - far(b))[0];
+				: closestRun(run, data!.filter((near) => rule.isCopy(run, near)));
 		if (it) return { alreadyHere: it.id };
 		seen.push(...data!.map((near) => near.id));
 	}

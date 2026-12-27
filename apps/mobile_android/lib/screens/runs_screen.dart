@@ -936,6 +936,7 @@ class _RunsScreenState extends State<RunsScreen>
       await widget.runStore.yieldToStored(stored,
           owner: userId,
           holdsMore: outcome.holdsMore,
+          addsHeartRate: outcome.addsHeartRate,
           inTrash: outcome.inTrash,
           readStored: api.getRunsByIds);
       final settled = stored.keys.where(widget.runStore.isSynced).length;

@@ -296,7 +296,7 @@ test('a run the account got while the import ran is given the map of the file (d
 	assert.deepEqual([out.skipped, out.filledMaps, out.tooLargeMaps.items.length], [1, 0, 1]);
 });
 
-test('a repeat of a track session from the same source is a run of its own', async () => {
+test('a repeat of a track session is a run of its own, whichever source brought the other', async () => {
 	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
 	await importGarminBundle(file);
 	const first = { ...account.runs[0], id: 'lap-1', duration_s: 80 };
@@ -304,7 +304,9 @@ test('a repeat of a track session from the same source is a run of its own', asy
 	for (const [run, expected] of [
 		[{ ...first, started_at: at(-120_000) }, [1, 0, 0, 0]],
 		[{ ...first, started_at: at(-60_000) }, [0, 1, 0, 0]],
-		[{ ...first, started_at: at(-120_000), source: 'strava' }, [0, 1, 0, 0]],
+		[{ ...first, started_at: at(-120_000), source: 'strava' }, [1, 0, 0, 0]],
+		[{ ...first, started_at: at(-60_000), source: 'strava' }, [0, 1, 0, 0]],
+		[{ ...first, started_at: at(-120_000), duration_s: 0 }, [0, 1, 0, 0]],
 	] as const) {
 		account.runs = [run];
 		assert.deepEqual(tally(await importGarminBundle(file)), expected);

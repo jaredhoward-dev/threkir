@@ -43,10 +43,9 @@ export interface RunIdentity {
 	distanceM: number;
 }
 
-/// A run an import is compared with, and where it came from.
+/// A run an import is compared with. No duration, or 0, is unknown.
 export interface ImportedEffort extends RunIdentity {
 	durationS?: number;
-	source?: string | null;
 }
 
 /// Max start-time gap (seconds) for two rows to be the same effort.
@@ -73,18 +72,16 @@ export function isCrossProviderDuplicate(
 	return false;
 }
 
-/// Whether [candidate] is one of [existing], which may come from its own source:
-/// then it must also have been under way at the same moment. Each repeat of a
-/// track session is a file of its own, two 400 m repeats start within the window
-/// and measure the same, and nobody is on two runs at once. Dart twin:
-/// `_isStoredCopy` (`api_client.dart`).
+/// Whether [candidate] is one of [existing]: about the same start and distance,
+/// and under way at the same moment. Each repeat of a track session is a file of
+/// its own, two 400 m repeats start within the window and measure the same, and
+/// nobody is on two runs at once. A run that does not say how long it lasted is
+/// judged by the first two alone. Dart twin: `_isStoredCopy` (`api_client.dart`).
 export function isStoredCopy(candidate: ImportedEffort, existing: readonly ImportedEffort[]): boolean {
 	return existing.some((held) => {
 		const [first, second] = candidate.startedAtMs < held.startedAtMs ? [candidate, held] : [held, candidate];
 		return (
-			(!candidate.source ||
-				candidate.source !== held.source ||
-				second.startedAtMs < first.startedAtMs + (first.durationS ?? 0) * 1000) &&
+			(!first.durationS || second.startedAtMs < first.startedAtMs + first.durationS * 1000) &&
 			isCrossProviderDuplicate(candidate, [held])
 		);
 	});
@@ -123,7 +120,7 @@ export function isImportDuplicate(
 	distancesM: readonly number[],
 	seenComposite: ReadonlySet<string>,
 	existing: readonly ImportedEffort[],
-	file: Pick<ImportedEffort, 'durationS' | 'source'> = {},
+	durationS?: number,
 ): boolean {
 	const startedAtMs = Date.parse(startedAt);
 	for (const distanceM of distancesM) {
@@ -131,7 +128,7 @@ export function isImportDuplicate(
 		if (seenComposite.has(compositeKey(startedAt, distanceM))) return true;
 		if (
 			Number.isFinite(startedAtMs) &&
-			isStoredCopy({ ...file, startedAtMs, distanceM: Math.round(distanceM) }, existing)
+			isStoredCopy({ durationS, startedAtMs, distanceM: Math.round(distanceM) }, existing)
 		) {
 			return true;
 		}
@@ -146,7 +143,6 @@ export interface RawRunRow {
 	started_at: string | null;
 	distance_m: number | null;
 	duration_s?: number | null;
-	source?: string | null;
 }
 
 /// The order both ZIP importers walk the existing runs in: newest first, `id`
@@ -190,7 +186,6 @@ export async function collectRunIdentities(
 			startedAtMs: ms,
 			distanceM: Number(r.distance_m ?? 0),
 			durationS: Number(r.duration_s ?? 0),
-			source: r.source,
 		});
 	}
 	return out;
