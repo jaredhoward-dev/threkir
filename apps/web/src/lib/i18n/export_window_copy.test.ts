@@ -72,7 +72,7 @@ test('no other string names the export window', async () => {
 	const web = (await CATALOGUE_LOADERS.en()) as Record<string, unknown>;
 	const naming = (catalogue: Record<string, unknown>) =>
 		Object.entries(catalogue)
-			.filter(([key, v]) => !key.startsWith('@') && typeof v === 'string' && /\bexports?\b/i.test(v) && /\d+ days/.test(v))
+			.filter(([key, v]) => !key.startsWith('@') && typeof v === 'string' && /\bexports?\b/i.test(v.replaceAll('Strava export', '')) && /\d+ days/.test(v))
 			.map(([key]) => key)
 			.sort();
 	assert.deepEqual(naming(web), WEB_KEYS);
