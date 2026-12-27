@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'challenge_list.dart';
 import 'challenge_progress.dart';
+import 'club_place.dart' show ClubPlace;
 import 'course_gates.dart' show CourseGate, GateWhich, courseGate;
 import 'course_group_runs.dart';
 import 'event_category.dart';
