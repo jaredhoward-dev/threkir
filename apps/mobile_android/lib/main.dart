@@ -637,6 +637,7 @@ void main() async {
         // 'signin' also bypasses the backoff window — a fresh auth
         // session invalidates any prior auth-rejection backoff that
         // would otherwise stall the drain for up to 30 min.
+        gymStore.onSignIn(apiNonNull);
         syncService.triggerSync('signin').catchError((Object e) {
           debugPrint('Sync on signedIn failed: $e');
         });

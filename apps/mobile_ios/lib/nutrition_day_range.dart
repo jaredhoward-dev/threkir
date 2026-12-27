@@ -245,7 +245,7 @@ class NutritionDayRange extends ChangeNotifier {
             windowStart: answer.window.start,
             windowEnd: answer.window.end,
           );
-        });
+        }, partial: true);
         if (stale()) return;
         if (taken == null) {
           throw StateError('the store was emptied before the answer was taken');

@@ -315,14 +315,20 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// answer is then the departed account's, and nothing is written (decisions
   /// § 3430). The one way a screen fills this store, because a check left to
   /// each caller is one a caller forgets. Answers what was read, or null when
-  /// it was not taken.
+  /// a sign-out came first.
+  ///
+  /// An answer whose read began before the last one taken changes nothing, or
+  /// the older of two would undo the newer (decisions § 3449). Pass [partial]
+  /// for a read of some of the rows, one day or one event: it is taken
+  /// whatever landed meanwhile, short of undoing the rows a newer one brought.
   Future<T?> refreshWith<T>(
     Future<T> Function() read,
-    Future<void> Function(T answer) take,
-  ) async {
+    Future<void> Function(T answer) take, {
+    bool partial = false,
+  }) async {
     requireInitialised('refreshWith');
     final before = _wipes;
-    final meanwhile = _Meanwhile<S>();
+    final meanwhile = _Meanwhile<S>(++_readsBegun, partial: partial);
     _readsOut.add(meanwhile);
     try {
       final answer = await read();
@@ -346,6 +352,19 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     }
   }
 
+  static int _readsBegun = 0;
+
+  /// Whether this store has already taken an answer read after the one it is
+  /// being given, which it then leaves alone.
+  @protected
+  bool get answerOvertaken => _taking?.overtaken ?? false;
+
+  /// Whether any open store over these files has taken an answer read after the
+  /// one being taken, so what this one says of the whole account is out of
+  /// date.
+  @protected
+  bool get answerOutdated => _taking?.outdated ?? false;
+
   /// One for each read out, told of every row that lands on the server or
   /// leaves it through any open store over these files.
   final Set<_Meanwhile<S>> _readsOut = {};
@@ -362,14 +381,22 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// Makes this store's rows [taken], from an answer, and [kept], which it does
   /// not speak for, brought up to what the phone did while the answer was being
   /// read: a row sent since is on the account though the answer lacks it, and
-  /// one deleted since is gone though the answer holds it (decisions § 3449).
+  /// one deleted since is gone though the answer holds it. An answer read
+  /// later, taken while this one was out, counts the same way (decisions
+  /// § 3449).
   @protected
   void installAnswer(Map<String, S> taken, Map<String, S> kept) {
     final next = {...taken, ...kept};
-    if (_taking case final read?) {
+    final read = _taking;
+    if (read != null) {
       next.removeWhere((id, row) =>
           row.syncState == SyncState.synced && read.gone.contains(id));
       for (final MapEntry(key: id, value: sent) in read.sent.entries) {
+        final merged = next.containsKey(id) ? null : mergedInto(next, sent);
+        if (merged != null) {
+          next[merged.id] = merged;
+          continue;
+        }
         final row = next[id] ?? rowsById[id];
         next[id] = row == null ||
                 row.syncState == SyncState.synced && supersedes(sent, row)
@@ -377,16 +404,47 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
             : row;
       }
     }
+    if (read != null) {
+      final pruned = [
+        for (final row in rowsById.values)
+          if (row.syncState == SyncState.synced && !next.containsKey(row.id))
+            row.id,
+      ];
+      _noteMeanwhile((older) {
+        if (older.began >= read.began) return;
+        older.outdated = true;
+        if (!read.partial && !older.partial && _readsOut.contains(older)) {
+          older.overtaken = true;
+        }
+        for (final id in taken.keys) {
+          final row = next[id];
+          if (row == null || row.syncState != SyncState.synced) continue;
+          older.gone.remove(id);
+          older.sent[id] = row;
+        }
+        for (final id in pruned) {
+          older.sent.remove(id);
+          older.gone.add(id);
+        }
+      });
+    }
     rowsById
       ..clear()
       ..addAll(next);
   }
 
-  /// Whether [sent], a row this phone sent while an answer was being read, is
-  /// later than [answered], the version in that answer.
+  /// [sent] put together with the row of [answered] that is the same thing
+  /// under an id of the server's own, or null when there is none.
+  @protected
+  S? mergedInto(Map<String, S> answered, S sent) => null;
+
+  /// Whether [sent], a row written here while an answer was being read, stands
+  /// over [answered], the version in that answer. On equal clocks it does: a
+  /// change that moves none, a routine made private, is still later than an
+  /// answer read before it.
   @protected
   bool supersedes(S sent, S answered) =>
-      sent.lastModifiedAt.isAfter(answered.lastModifiedAt);
+      !answered.lastModifiedAt.isAfter(sent.lastModifiedAt);
 
   /// Runs [change], which puts a server answer in this store, in one turn of
   /// the write chain, so a load queued ahead of it cannot undo it in memory.
@@ -396,7 +454,12 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> takeAnswer(Future<void> Function() change) async {
     final before = _wipes;
     await _serialised(() async {
-      if (before == _wipes) await change();
+      if (before != _wipes) return;
+      if (answerOvertaken) {
+        debugPrint('$debugLabel: an answer older than the last was dropped');
+        return;
+      }
+      await change();
     });
   }
 
@@ -1237,9 +1300,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     }
     if (stored.isTombstone) {
       _noteMeanwhile((read) => read.sent.remove(stored.id));
-    } else if (stored.syncState == SyncState.synced &&
-        (previous?.syncState != SyncState.synced ||
-            previous!.lastModifiedAt != stored.lastModifiedAt)) {
+    } else if (stored.syncState == SyncState.synced) {
       _noteMeanwhile((read) => read
         ..gone.remove(stored.id)
         ..sent[stored.id] = stored);
@@ -1642,9 +1703,17 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
 /// What the phone did while one read was out.
 class _Meanwhile<S extends SyncEntry> {
-  /// Rows the server came to hold, as it was given them.
+  _Meanwhile(this.began, {required this.partial});
+
+  /// Counts up over every read, so a lower one began earlier.
+  final int began;
+  final bool partial;
+  bool overtaken = false;
+  bool outdated = false;
+
+  /// Rows the server came to hold, or a later answer brought, as they are now.
   final Map<String, S> sent = {};
 
-  /// Rows deleted here.
+  /// Rows deleted here, or that a later answer no longer had.
   final Set<String> gone = {};
 }
