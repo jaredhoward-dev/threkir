@@ -46,6 +46,9 @@ class _FakeServer extends http.BaseClient {
           ? _json({'statusCode': '403', 'message': 'refused'}, 400, request)
           : _json({'Key': path, 'Id': '1'}, 200, request);
     }
+    if (path.endsWith('/rpc/save_imported_runs')) {
+      return _json(const {'code': 'PGRST202', 'message': 'no such function'}, 404, request);
+    }
     if (path.contains('/rpc/')) {
       asked.add(name);
       if (trashDown) return _json(const {'message': 'down'}, 500, request);
