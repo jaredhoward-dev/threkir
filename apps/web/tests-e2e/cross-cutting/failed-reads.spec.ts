@@ -2,8 +2,10 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 
-import { deleteEvent, insertEvent } from '../fixtures/simulate';
-import { USER_A } from '../fixtures/users';
+import { browserDate } from '../fixtures/dates';
+import { getAdminClient } from '../fixtures/local-supabase';
+import { deleteEvent, deleteRaceListing, insertEvent, insertRaceListing } from '../fixtures/simulate';
+import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
 
 /**
  * A failed read says so and offers Retry; it is never drawn as "there is
@@ -334,5 +336,132 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		release();
 		await page.getByTestId('club-event-instance-retry').click();
 		await expect(page.getByTestId('race-arm')).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('a race offers no plan while the plans could not be read', async ({ page, mockRoute }) => {
+		const id = await insertRaceListing({
+			provider: 'runsignup',
+			name: `e2e-failed-read race ${Date.now()}`,
+			race_date: browserDate(70),
+			distance_m: 21_097
+		});
+		try {
+			const release = await failUntilReleased(mockRoute, page, 'training_plans', 'is_template=eq.false');
+			await page.goto(`/races/${id}`);
+			const error = page.getByTestId('race-detail-plans-error');
+			await expect(error).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByTestId('race-detail-train')).toHaveCount(0);
+
+			release();
+			await error.getByRole('button', { name: 'Retry' }).click();
+			await expect(page.getByTestId('race-detail-train')).toBeVisible({ timeout: 10_000 });
+			await expect(error).toHaveCount(0);
+		} finally {
+			await deleteRaceListing(id).catch(() => {});
+		}
+	});
+
+	test('the bell does not say "Nothing yet" when the list could not be read', async ({ page, mockRoute }) => {
+		await page.goto('/dashboard');
+		const release = await failUntilReleased(mockRoute, page, 'notifications', 'limit=15');
+		await page.getByRole('button', { name: /^Notifications/ }).click();
+		const error = page.getByTestId('notif-popover-error');
+		await expect(error).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText(/^Nothing yet/)).toHaveCount(0);
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
+	});
+
+	test('the run form does not say "no saved routes" when they could not be read', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'saved_routes');
+		await page.goto('/runs/new');
+		const error = page.getByTestId('run-editor-routes-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('run-editor-build-route')).toHaveCount(0);
+
+		release();
+		await page.locator('#run-route-hint').getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
+	});
+
+	test('a workout that could not be read is not "not found"', async ({ page, mockRoute }) => {
+		const id = 'c1111111-0000-0000-0000-00000000dead';
+		const release = await failUntilReleased(mockRoute, page, 'gym_workouts', `id=eq.${id}`);
+		await page.goto(`/gym/${id}`);
+		const error = page.getByTestId('gym-detail-load-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText('Workout not found.')).toHaveCount(0);
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByText('Workout not found.')).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('a segment that could not be read is not "not found"', async ({ page, mockRoute }) => {
+		const id = 'c1111111-0000-0000-0000-00000000dead';
+		const release = await failUntilReleased(mockRoute, page, 'global_segments', `id=eq.${id}`);
+		await page.goto(`/segments/${id}`);
+		const error = page.getByTestId('segment-load-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText('Segment not found')).toHaveCount(0);
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.getByText('Segment not found')).toBeVisible({ timeout: 10_000 });
+	});
+
+	test('a recipe whose ingredients could not be read is not logged', async ({ page, mockRoute }) => {
+		const admin = getAdminClient();
+		const name = `e2e-failed-read recipe ${Date.now()}`;
+		const { data: recipe, error } = await admin
+			.from('recipes')
+			.insert({ user_id: USER_A.id, name, servings: 1, ingredient_count: 1 })
+			.select('id')
+			.single();
+		if (error) throw error;
+		try {
+			await failUntilReleased(mockRoute, page, 'recipe_ingredients');
+			await page.goto('/nutrition');
+			const row = page.getByTestId('recipes').locator('li', { hasText: name });
+			await row.getByTestId('log-recipe').click();
+			await expect(page.getByText(/^Couldn't log the recipe/)).toBeVisible({ timeout: 10_000 });
+		} finally {
+			await admin.from('recipes').delete().eq('id', recipe.id);
+		}
+	});
+});
+
+test.describe('a coach whose plans could not be read', () => {
+	test.use({ storageState: USER_B.storageStatePath });
+
+	async function clean(): Promise<void> {
+		const admin = getAdminClient();
+		await admin.from('coach_athletes').delete().eq('coach_id', USER_B.id);
+		await admin.from('coach_athletes').delete().eq('athlete_id', USER_C_PRO.id);
+	}
+	test.beforeEach(clean);
+	test.afterEach(clean);
+
+	test('is not told they have none to assign', async ({ page, mockRoute }) => {
+		const { error: linkError } = await getAdminClient().from('coach_athletes').insert({
+			coach_id: USER_B.id,
+			athlete_id: USER_C_PRO.id,
+			status: 'active',
+			invite_token: 'e2efailedreadcoachplanstoken0001',
+			accepted_at: new Date().toISOString()
+		});
+		if (linkError) throw linkError;
+		const release = await failUntilReleased(mockRoute, page, 'training_plans', `user_id=eq.${USER_B.id}`);
+		await page.goto(`/coaching/athletes/${USER_C_PRO.id}`);
+		const error = page.getByTestId('assign-plans-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText(/^You have no plans to assign yet/)).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'Recent runs' })).toBeVisible();
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
 	});
 });

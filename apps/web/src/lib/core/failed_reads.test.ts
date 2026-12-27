@@ -327,7 +327,74 @@ test('Settings names no detail level until the runs were counted', () => {
 test('the Coach opens no conversation until the plans that name it are read (§ 3442)', () => {
 	const page = read('routes/messages/coach/+page.svelte');
 	assert.match(page, /plansFailed = !!read\.error;\s*if \(read\.error \|\| !read\.plans\) return;/);
-	assert.doesNotMatch(page, /fetchMyPlans\(|fetchActivePlanOverview/, 'each answers "no plan" for a failed read');
+	assert.doesNotMatch(page, /fetchActivePlanOverview/, 'it answers "no plan" for a failed read');
 	const failed = page.indexOf('{:else if plansFailed}');
 	assert.ok(failed > 0 && failed < page.indexOf('<CoachChat'), 'the chat is not drawn beside the failure');
+});
+
+// The last silent readers whose page then said something untrue (decisions § 3451).
+
+test('no reader hands a failed list of plans, routes, notifications or activities back as an empty one', () => {
+	for (const name of ['fetchMyPlans', 'fetchRoutes', 'fetchNotifications', 'fetchActivities']) {
+		assert.doesNotMatch(source, new RegExp(`export async function ${name}\\(`), name);
+	}
+});
+
+test('a coach whose plans could not be read is not told they have none', () => {
+	const page = read('routes/coaching/athletes/[id]/+page.svelte');
+	const readPlans = fnOf(page, 'loadMyPlans');
+	assert.match(readPlans, /plansFailed = read\.error !== null;\s*if \(!read\.error\) myPlans = read\.plans;/);
+	before(page, '{#if plansFailed}', '{:else if myPlans.length > 0}');
+	before(page, '{#if plansFailed}', "m('coachingAthlete.assignNoPlans')");
+	assert.match(page, /handsFocus\(loadMyPlans,/, 'Retry reads the plans alone, not the athlete again');
+});
+
+test('a race offers no plan until the runner\'s own plans were read', () => {
+	const page = read('routes/races/[id]/+page.svelte');
+	const readPlans = fnOf(page, 'loadPlans');
+	const failed = readPlans.indexOf("plansRead = 'failed'");
+	assert.ok(failed > 0 && failed < readPlans.indexOf('ownPlans ='));
+	assert.match(readPlans, /if \(race\?\.id !== id\) return;/, 'an answer for a race the reader left is dropped');
+	assert.match(page, /const planHref = \$derived\(plansRead === 'known' \? buildHref : null\);/);
+	assert.match(page, /\{#if plansRead === 'failed' && buildHref\}/, 'a race no plan fits has nothing to retry');
+	assert.doesNotMatch(page, /href=\{buildHref\}/);
+});
+
+test('a saved meal or recipe whose food could not be read is not logged as empty', () => {
+	for (const [name, parent, items] of [
+		['fetchMealTemplateDetail', 'tErr', 'iErr'],
+		['fetchRecipeDetail', 'rErr', 'iErr'],
+	] as const) {
+		const fn = body(name);
+		assert.match(fn, new RegExp(`if \\(${parent}\\) throw dbError\\(${parent}\\);`), name);
+		assert.match(fn, new RegExp(`if \\(${items}\\) throw dbError\\(${items}\\);`), name);
+	}
+});
+
+test('a workout or segment that could not be read is not "not found"', () => {
+	const workout = body('fetchGymWorkoutWithSets');
+	assert.match(workout, /if \(wErr\) throw dbError\(wErr\);/);
+	const segment = body('fetchGlobalSegment');
+	assert.match(segment, /if \(error\) throw dbError\(error\);/);
+	// An id that is not a uuid is refused by Postgres: that one is not found.
+	for (const fn of [workout, segment]) assert.match(fn, /if \(!isEntityId\(id\)\) return null;/);
+});
+
+test('History keeps its feed when the re-read after a log fails', () => {
+	const reload = fnOf(read('routes/history/+page.svelte'), 'reloadActivities');
+	assert.match(reload, /if \(gen === fetchGen && !read\.error\) \{\s*activityFeed = read\.activities;/);
+});
+
+test('the bell, the run form and the club route picker say a read failed', () => {
+	const bell = read('lib/components/NotificationBell.svelte');
+	before(bell, '{:else if listError !== null}', "m('notificationBell.empty')");
+	assert.match(fnOf(bell, 'refreshList'), /items = read\.notifications;\s*listError = read\.error \? /);
+
+	const form = read('lib/components/RunEditor.svelte');
+	before(form, '{#if routesFailed}', "m('runEditor.noSavedRoutes')");
+	assert.match(form, /handsFocus\(loadRoutes,/);
+
+	const transfer = fnOf(read('routes/clubs/[slug]/+page.svelte'), 'openTransferModal');
+	const refused = transfer.search(/if \(read\.error\) \{[^}]*return;/);
+	assert.ok(refused > 0 && refused < transfer.indexOf('showTransferModal = true'));
 });

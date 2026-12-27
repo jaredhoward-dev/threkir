@@ -36,7 +36,7 @@
 		fetchPostReplies,
 		fetchPendingRequests,
 		fetchClubRoutesWithError,
-		fetchRoutes,
+		fetchRoutesWithError,
 		setRouteClubId,
 		fetchClubTemplatesWithError,
 		setPlanIsTemplate,
@@ -531,9 +531,14 @@
 	}
 
 	async function openTransferModal() {
-		const mine = await fetchRoutes();
+		const read = await fetchRoutesWithError();
+		if (read.error) {
+			console.error('club page: own routes read failed', read.error);
+			showToast(tr('routesPage.loadError'), 'error');
+			return;
+		}
 		// Only routes that don't already belong to a club are transferable.
-		transferableRoutes = mine.filter((r) => r.club_id == null);
+		transferableRoutes = read.routes.filter((r) => r.club_id == null);
 		transferRouteId = '';
 		showTransferModal = true;
 	}

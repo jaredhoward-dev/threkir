@@ -2550,15 +2550,8 @@ export async function setRouteStar(routeId: string, starred: boolean): Promise<v
 	if (error) throw dbError(error);
 }
 
-export async function fetchRoutes(): Promise<RouteListItem[]> {
-	const result = await fetchRoutesWithError();
-	return result.routes;
-}
-
-/// Same as `fetchRoutes` but returns the failure alongside the
-/// rows. Callers that want to surface a failure to the user (rather
-/// than silently rendering an empty state — which is indistinguishable
-/// from "user has no routes") use this variant.
+/// The viewer's routes, with the failure alongside the rows: an empty list
+/// on its own reads as "you have no routes".
 ///
 /// `error` is the failure itself, put through `dbError`, never its text: the
 /// screen shows it with `errorCopy`, which classifies it by code and keeps
@@ -7124,10 +7117,9 @@ export async function deleteClubPost(id: string): Promise<void> {
 
 // --- Training plans ---
 
-/// Same as `fetchMyPlans` but surfaces the error alongside the rows, so
-/// a caller can show a "couldn't load — retry" state instead of an empty
-/// list that's indistinguishable from "user has no plans". Mirrors the
-/// `fetchRoutesWithError` convention.
+/// The viewer's own plans, newest first. The error comes back beside the rows
+/// so a page can say "couldn't load — retry": an empty list on its own reads
+/// as "you have no plans".
 export async function fetchMyPlansWithError(
 	limit = 100
 ): Promise<{ plans: TrainingPlan[]; error: Error | null }> {
@@ -7144,10 +7136,6 @@ export async function fetchMyPlansWithError(
 		.order('created_at', { ascending: false })
 		.limit(limit);
 	return { plans: (data ?? []) as TrainingPlan[], error: error ? dbError(error) : null };
-}
-
-export async function fetchMyPlans(limit = 100): Promise<TrainingPlan[]> {
-	return (await fetchMyPlansWithError(limit)).plans;
 }
 
 /// Plan templates owned by `clubId`. Visible to club members; admins
@@ -12210,16 +12198,14 @@ export async function fetchGlobalSegmentSummaries(): Promise<GlobalSegmentSummar
 }
 
 export async function fetchGlobalSegment(id: string): Promise<GlobalSegment | null> {
+	if (!isEntityId(id)) return null;
 	const { data, error } = await supabase
 		.from(TABLES.global_segments)
 		.select('*')
 		.eq('id', id)
 		.eq('is_active', true)
 		.maybeSingle();
-	if (error) {
-		console.error('fetchGlobalSegment failed', error);
-		return null;
-	}
+	if (error) throw dbError(error);
 	return data ? asGlobalSegment(data) : null;
 }
 
@@ -12780,15 +12766,6 @@ export interface NotificationView {
  * profiles + small run/comment metadata so the UI can render
  * "Alice commented on your 8 km run" without follow-up queries.
  */
-export async function fetchNotifications(limit = 50): Promise<NotificationView[]> {
-	return (await fetchNotificationsWithError(limit)).notifications;
-}
-
-/// Same as `fetchNotifications` but surfaces the load error instead of
-/// swallowing it to `[]` — so the inbox can render a distinct error state
-/// rather than looking byte-for-byte like a genuinely empty inbox (a
-/// broken inbox must not show "You have no notifications / Find people").
-/// Mirrors the `fetchRoutesWithError` convention.
 export async function fetchNotificationsWithError(
 	limit = 50,
 ): Promise<{ notifications: NotificationView[]; error: Error | null }> {
@@ -14809,12 +14786,14 @@ export async function fetchGymHasWeightedSets(): Promise<boolean> {
 export async function fetchGymWorkoutWithSets(
 	id: string,
 ): Promise<GymWorkoutWithSets | null> {
+	if (!isEntityId(id)) return null;
 	const { data: workout, error: wErr } = await supabase
 		.from(TABLES.gym_workouts)
 		.select('*')
 		.eq('id', id)
 		.maybeSingle();
-	if (wErr || !workout) return null;
+	if (wErr) throw dbError(wErr);
+	if (!workout) return null;
 	const { data: sets, error: sErr } = await supabase
 		.from(TABLES.gym_sets)
 		.select('*')
@@ -16053,20 +16032,22 @@ export async function fetchMealTemplates(limit = 100): Promise<MealTemplateSumma
 }
 
 /// A single template with its items ordered by `position`. Returns null when
-/// the id doesn't resolve (RLS hides others').
+/// the id doesn't resolve (RLS hides others'). A failed read throws: without
+/// its items a template logs nothing and says it was logged.
 export async function fetchMealTemplateDetail(id: string): Promise<MealTemplateDetail | null> {
 	const { data: template, error: tErr } = await supabase
 		.from(TABLES.meal_templates)
 		.select('id, user_id, name, meal_slot, item_count, last_modified_at, created_at')
 		.eq('id', id)
 		.maybeSingle();
-	if (tErr || !template) return null;
+	if (tErr) throw dbError(tErr);
+	if (!template) return null;
 	const { data: itemRows, error: iErr } = await supabase
 		.from(TABLES.meal_template_items)
 		.select('position, item_name, meal_slot, calories, protein_g, carbs_g, fat_g, external_id')
 		.eq('template_id', id)
 		.order('position', { ascending: true });
-	if (iErr) console.error('fetchMealTemplateDetail items failed', iErr);
+	if (iErr) throw dbError(iErr);
 	return {
 		template: template as MealTemplateSummary,
 		items: (itemRows ?? []) as MealTemplateItemRow[],
@@ -16283,20 +16264,22 @@ export async function fetchRecipes(limit = 100): Promise<RecipeSummary[]> {
 }
 
 /// A single recipe with its ingredients ordered by `position`. Returns null
-/// when the id doesn't resolve (RLS hides others').
+/// when the id doesn't resolve (RLS hides others'). A failed read throws, as
+/// in `fetchMealTemplateDetail`.
 export async function fetchRecipeDetail(id: string): Promise<RecipeDetail | null> {
 	const { data: recipe, error: rErr } = await supabase
 		.from(TABLES.recipes)
 		.select('id, user_id, name, servings, meal_slot, ingredient_count, last_modified_at, created_at')
 		.eq('id', id)
 		.maybeSingle();
-	if (rErr || !recipe) return null;
+	if (rErr) throw dbError(rErr);
+	if (!recipe) return null;
 	const { data: ingredientRows, error: iErr } = await supabase
 		.from(TABLES.recipe_ingredients)
 		.select('position, item_name, quantity, calories, protein_g, carbs_g, fat_g, external_id')
 		.eq('recipe_id', id)
 		.order('position', { ascending: true });
-	if (iErr) console.error('fetchRecipeDetail ingredients failed', iErr);
+	if (iErr) throw dbError(iErr);
 	return {
 		recipe: recipe as RecipeSummary,
 		ingredients: (ingredientRows ?? []) as RecipeIngredientRow[],
@@ -16662,17 +16645,9 @@ export interface ActivityRow {
 /// the caller. Always bounded — the timeline paginates like /runs rather
 /// than pulling an unbounded history (multi_modal.md § "activities view
 /// at scale").
-export async function fetchActivities(limit = 100): Promise<ActivityRow[]> {
-	return (await fetchActivitiesWithError(limit)).activities;
-}
-
-/// Same window as `fetchActivities` but surfaces a hard fetch failure
-/// instead of swallowing it into an empty feed. A network / DB error and a
-/// genuinely-empty history both used to collapse to `[]`, so a transient
-/// failure rendered as the "nothing logged yet" empty state on /history with
-/// no retry. This sibling distinguishes the two: `error` is non-null only on
-/// a real failure. Mirrors the `fetchFoodLogWithError` convention. A
-/// signed-out caller is empty, not an error.
+///
+/// `error` is non-null only on a real failure, so /history can tell one from
+/// an empty history. A signed-out caller is empty, not an error.
 export async function fetchActivitiesWithError(
 	limit = 100,
 ): Promise<{ activities: ActivityRow[]; error: Error | null }> {

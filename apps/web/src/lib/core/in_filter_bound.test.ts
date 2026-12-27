@@ -201,7 +201,6 @@ test('no caller passes one of those functions a limit past the bound', () => {
 		'fetchFollowingFeed',
 		'fetchFollowingActivityFeed',
 		'fetchEventPhotos',
-		'fetchNotifications',
 		'fetchNotificationsWithError',
 	];
 	for (const root of ROOTS) {

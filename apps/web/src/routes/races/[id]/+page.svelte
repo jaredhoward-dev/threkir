@@ -24,7 +24,7 @@
 		fetchRaceListing,
 		fetchMyRunsAtRace,
 		fetchRaceListingPhotos,
-		fetchMyPlans,
+		fetchMyPlansWithError,
 		fetchRuns,
 		fetchPublicRoute,
 		fetchRouteMarkers,
@@ -66,6 +66,7 @@
 	let photosError = $state<string | null>(null);
 	let importing = $state<RaceListingDetail | null>(null);
 	let ownPlans = $state<RacePlanOwnPlan[]>([]);
+	let plansRead = $state<'reading' | 'failed' | 'known'>('reading');
 	let recentEffort = $state<RacePlanEffort | null>(null);
 	let courseRoute = $state<Route | null>(null);
 	let courseMarkers = $state<RouteMarker[]>([]);
@@ -97,7 +98,8 @@
 		if (race) {
 			void loadRuns(id);
 			void loadPhotos(id);
-			void loadPlanContext(id);
+			void loadPlans(id);
+			if (showAiPlan) void loadRecentEffort(id);
 			const routeId = race.course?.routeId;
 			if (routeId) void loadCourse(id, routeId);
 		}
@@ -177,24 +179,27 @@
 		}
 	}
 
-	// Auxiliary to the race-to-plan actions: a failed read leaves the plain
-	// "Build a plan" link, never an error on the race page.
-	async function loadPlanContext(id: string) {
-		try {
-			const plans = await fetchMyPlans();
-			if (race?.id !== id) return;
-			ownPlans = plans.map((p) => ({
-				id: p.id,
-				name: p.name,
-				status: p.status,
-				endDateIso: p.end_date,
-				goalDistanceM: p.goal_distance_m,
-				goalTimeSeconds: p.goal_time_seconds,
-			}));
-		} catch (e) {
-			console.error('race page plan read failed', e);
+	async function loadPlans(id: string) {
+		const read = await fetchMyPlansWithError().catch((error: unknown) => ({ plans: [], error }));
+		if (race?.id !== id) return;
+		if (read.error) {
+			console.error('race page plan read failed', read.error);
+			plansRead = 'failed';
+			return;
 		}
-		if (!showAiPlan) return;
+		ownPlans = read.plans.map((p) => ({
+			id: p.id,
+			name: p.name,
+			status: p.status,
+			endDateIso: p.end_date,
+			goalDistanceM: p.goal_distance_m,
+			goalTimeSeconds: p.goal_time_seconds,
+		}));
+		plansRead = 'known';
+	}
+
+	// Auxiliary to the AI action: without it the description names no effort.
+	async function loadRecentEffort(id: string) {
 		try {
 			const now = Date.now();
 			const rows = await fetchRuns({
@@ -222,6 +227,7 @@
 		photos = [];
 		photosError = null;
 		ownPlans = [];
+		plansRead = 'reading';
 		recentEffort = null;
 		courseRoute = null;
 		courseMarkers = [];
@@ -236,7 +242,7 @@
 		race ? { name: race.name, raceDateIso: race.race_date, distanceM: race.distance_m } : null,
 	);
 
-	let planHref = $derived.by(() => {
+	const buildHref = $derived.by(() => {
 		if (!planRace) return null;
 		const preset = racePlanPreset({
 			raceDateIso: planRace.raceDateIso,
@@ -245,6 +251,10 @@
 		});
 		return preset.ok ? racePlanHref({ race: planRace, listingId: race?.id }) : null;
 	});
+
+	// Which plan action fits depends on the plans the runner already has, so
+	// none is offered until they have been read (decisions § 3451).
+	const planHref = $derived(plansRead === 'known' ? buildHref : null);
 
 	// A plan ending before this race: the new plan queues behind it rather
 	// than replacing or trimming it (decisions § 2008, § 2154).
@@ -463,6 +473,18 @@
 				</button>
 			{/if}
 		</div>
+		{#if plansRead === 'failed' && buildHref}
+			<div class="state load-error" role="alert" data-testid="race-detail-plans-error">
+				<span>{m('plansPage.loadError')}</span>
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={handsFocus(() => race && loadPlans(race.id), ['[data-testid="race-detail-plans-error"] button', '[data-testid="race-detail-add-to-season"]', '[data-testid="race-detail-train"]'])}
+				>
+					{m('races.retry')}
+				</button>
+			</div>
+		{/if}
 		{#if chain}
 			<p class="hint" data-testid="race-detail-season-hint">
 				{m('races.addToSeasonHint', {
