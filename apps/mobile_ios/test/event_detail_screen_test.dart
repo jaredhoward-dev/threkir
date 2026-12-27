@@ -66,6 +66,11 @@ class _RsvpFailSocial extends SocialService {
   @override
   String? get currentUserId => 'u-viewer';
   @override
+  Future<ReturnedPayment?> fetchMyReturnedPayment(
+    String eventId,
+    DateTime instance,
+  ) async => null;
+  @override
   Future<ClubView?> fetchClubBySlug(String slug) async => null;
   @override
   Future<EventView?> fetchEventById(String eventId) async => EventView(
@@ -107,7 +112,7 @@ class _RsvpFailSocial extends SocialService {
   Future<Set<DateTime>> fetchCancelledInstances(String eventId) async =>
       const {};
   @override
-  Future<void> rsvpEvent(
+  Future<String?> rsvpEvent(
     String eventId,
     String status,
     DateTime instance, {
@@ -128,7 +133,7 @@ class _EventSocial extends SocialService {
   /// The screen gates on the viewer id, so a fake must declare who is
   /// looking rather than falling through to a real Supabase read.
   @override
-  String? get currentUserId => 'u-viewer';
+  String? get currentUserId => viewer;
 
   _EventSocial({
     this.club,
@@ -184,6 +189,67 @@ class _EventSocial extends SocialService {
   String? raceStatus;
   bool raceReadFails = false;
   bool coursesReadFails = false;
+  int coursesReads = 0;
+
+  /// The returned payment, whether its read fails, and who is looking.
+  ReturnedPayment? returned;
+  bool returnedFails = false;
+  String viewer = 'u-viewer';
+
+  @override
+  Future<ReturnedPayment?> fetchMyReturnedPayment(
+    String eventId,
+    DateTime instance,
+  ) async =>
+      returnedFails ? throw const SocketException('offline') : returned;
+
+  /// Every write waits here, having reached the server.
+  Completer<void>? holdWrites;
+  final writes = <String>[];
+
+  /// What the server stores for a `going`.
+  String? storedStatus;
+
+  Future<void> _write(String name) async {
+    writes.add(name);
+    await holdWrites?.future;
+  }
+
+  @override
+  Future<void> markAttendance(String eventId, String userId, DateTime instance,
+          String? attendance) =>
+      _write('attendance $attendance');
+
+  @override
+  Future<void> removeEventResult(String eventId, DateTime instance) =>
+      _write('remove');
+
+  @override
+  Future<void> approveEventResult({
+    required String eventId,
+    required DateTime instance,
+    required String userId,
+    required bool approve,
+  }) =>
+      _write('approve $approve');
+
+  @override
+  Future<void> submitEventResult({
+    required String eventId,
+    required DateTime instance,
+    required int durationS,
+    required double distanceM,
+    String? runId,
+    String finisherStatus = 'finished',
+    double? ageGradePct,
+    String? note,
+    String? courseId,
+    int? gunTimeS,
+    int? chipTimeS,
+    String? finishMethod,
+    RaceCrossings crossings = RaceCrossings.none,
+  }) =>
+      _write('submit');
 
   /// Every read the page opens with fails.
   bool offline = false;
@@ -307,7 +373,8 @@ class _EventSocial extends SocialService {
   Future<List<EventResultView>> fetchEventResults(
     String eventId,
     DateTime instance,
-  ) async => const [];
+  ) async => results;
+  List<EventResultView> results = const [];
   @override
   Future<RaceSessionRow?> fetchRaceSession(
     String eventId,
@@ -407,7 +474,7 @@ class _EventSocial extends SocialService {
     String eventId,
   ) async => null;
   @override
-  Future<void> rsvpEvent(
+  Future<String?> rsvpEvent(
     String eventId,
     String status,
     DateTime instance, {
@@ -419,10 +486,13 @@ class _EventSocial extends SocialService {
     if (refusal != null) throw refusal;
     lastRsvpStatus = status;
     lastRsvpCourseId = courseId;
+    await _write('rsvp $status');
+    return storedStatus ?? status;
   }
 
   @override
   Future<List<EventCourseView>> fetchEventCourses(String eventId) async {
+    coursesReads++;
     await holdCourses?.future;
     return coursesReadFails ? throw const SocketException('offline') : courses;
   }
@@ -430,6 +500,7 @@ class _EventSocial extends SocialService {
   @override
   Future<void> clearRsvp(String eventId, DateTime instance) async {
     clearCalls++;
+    await _write('clear');
   }
 
   @override
@@ -711,6 +782,17 @@ class _RoutineApi extends ApiClient {
     );
   }
 }
+
+EventCourseView _testCourse(String id, String name) => EventCourseView(
+      id: id,
+      eventId: 'e1',
+      routeId: null,
+      name: name,
+      distanceM: 10000,
+      sortOrder: 0,
+      finishLat: null,
+      finishLng: null,
+    );
 
 bool _supabaseReady = false;
 
@@ -2129,6 +2211,18 @@ void main() {
       expect(social.goingStartedAsked, hasLength(1));
       expect(run, findsNothing);
       expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+
+      // It says so, and Retry brings the run back (decisions § 3456).
+      final failed = find.byKey(const Key('going-started-error'));
+      expect(failed, findsOneWidget);
+      social.goingStartedFails = false;
+      await tester.ensureVisible(failed);
+      await tester
+          .tap(find.descendant(of: failed, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(failed, findsNothing);
+      expect(run, findsOneWidget);
     });
 
     _tallTest('does not offer the run once the window after the start has '
@@ -3677,6 +3771,274 @@ void main() {
       expect(social.armCalls, 0);
       expect(tester.widget<ButtonStyleButton>(arm).onPressed, isNotNull);
       await clearBanner(tester);
+    });
+
+    _tallTest('an RSVP that landed is ticked though the reload after it fails',
+        (tester) async {
+      final social = _EventSocial(club: _club('member'));
+      await pumpEvent(tester, social);
+      social.offline = true;
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.writes, ['rsvp going']);
+      expect(find.descendant(
+          of: find.byKey(const Key('event-rsvp-going')),
+          matching: find.byIcon(Icons.check_circle)), findsOneWidget);
+      expect(find.text(l10n.eventAttendees(1)), findsOneWidget);
+      await clearBanner(tester);
+
+      await tester.tap(find.byKey(const Key('event-rsvp-going')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.writes, ['rsvp going', 'clear']);
+      expect(find.descendant(
+          of: find.byKey(const Key('event-rsvp-going')),
+          matching: find.byIcon(Icons.check_circle)), findsNothing);
+      await clearBanner(tester);
+    });
+
+    _tallTest('a full event that stored a waitlist place does not say going',
+        (tester) async {
+      final social = _EventSocial(club: _club('member'))
+        ..storedStatus = 'waitlisted';
+      await pumpEvent(tester, social);
+      social.offline = true;
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(l10n.eventRsvpWaitlisted), findsWidgets);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+      await clearBanner(tester);
+    });
+
+    _tallTest('a reload that began before the RSVP does not undo it',
+        (tester) async {
+      final social = _EventSocial(club: _club('member'));
+      await pumpEvent(tester, social);
+      final older = Completer<void>();
+      social.holdLoad = older;
+      await reread(tester, social);
+      social.offline = true;
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      social.offline = false;
+      older.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.descendant(
+          of: find.byKey(const Key('event-rsvp-going')),
+          matching: find.byIcon(Icons.check_circle)), findsOneWidget);
+      await clearBanner(tester);
+    });
+
+    _tallTest('an RSVP nobody answers says it may have gone through, and the '
+        'page checks', (tester) async {
+      final social = _EventSocial(club: _club('member'))
+        ..holdWrites = Completer<void>();
+      await pumpEvent(tester, social);
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
+      await tester.pump();
+      social.viewerRsvp = 'going';
+      await tester.pump(kBackendLoadTimeout);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('may have gone through'), findsOneWidget);
+      expect(find.textContaining('Something went wrong'), findsNothing);
+      expect(find.text(l10n.errorStateRetry), findsNothing);
+      expect(find.descendant(
+          of: find.byKey(const Key('event-rsvp-going')),
+          matching: find.byIcon(Icons.check_circle)), findsOneWidget);
+      await clearBanner(tester);
+    });
+
+    _tallTest('a check that fails is said after the outcome, not over it',
+        (tester) async {
+      final social = _EventSocial(club: _club('member'))
+        ..holdWrites = Completer<void>();
+      await pumpEvent(tester, social);
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
+      await tester.pump();
+      social.offline = true;
+      await tester.pump(kBackendLoadTimeout);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('may have gone through'), findsOneWidget);
+      expect(find.text(l10n.eventLoadError), findsNothing);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(l10n.eventLoadError), findsOneWidget);
+      await clearBanner(tester);
+    });
+
+    _tallTest('Retry repeats the answer pressed, on the date it was pressed on',
+        (tester) async {
+      final social = series('member')
+        ..rsvpRefusal = const SocketException('offline');
+      await pumpEvent(tester, social);
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      social
+        ..rsvpRefusal = null
+        ..viewerRsvp = 'going';
+      await reread(tester, social);
+      await tester.tap(find.byType(ChoiceChip).at(1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text(l10n.errorStateRetry));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.clearCalls, 0);
+      expect(social.rsvpInstances, [social.startsAt, social.startsAt]);
+      await clearBanner(tester);
+    });
+
+    _tallTest('attendance nobody answers says so and can be pressed again',
+        (tester) async {
+      final social = _EventSocial(
+        club: _club('owner'),
+        category: 'class',
+        attendees: const [
+          AttendeeView(userId: 'u1', status: 'going', displayName: 'Ana'),
+        ],
+      )..holdWrites = Completer<void>();
+      await pumpEvent(tester, social);
+      final mark = find.ancestor(
+          of: find.byIcon(Icons.check_circle_outline),
+          matching: find.byType(IconButton));
+      await tester.tap(mark);
+      await tester.pump(kBackendLoadTimeout);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('may have gone through'), findsOneWidget);
+      expect(tester.widget<IconButton>(mark).onPressed, isNotNull);
+      expect(social.writes, ['attendance attended']);
+      await clearBanner(tester);
+    });
+
+    _tallTest('a result nobody answers says so and can be sent again',
+        (tester) async {
+      final social = _EventSocial(club: _club('member'))
+        ..results = [
+          EventResultView(
+            id: 'r1',
+            userId: 'u-viewer',
+            displayName: 'Ana',
+            runId: null,
+            rank: 1,
+            ageGradePct: null,
+            note: null,
+            createdAt: DateTime.utc(2026, 6, 20),
+            durationS: 1500,
+            distanceM: 5000,
+            finisherStatus: 'finished',
+            organiserApproved: false,
+          ),
+        ]
+        ..holdWrites = Completer<void>();
+      await pumpEvent(tester, social);
+      final results = find.byType(EventResultsSection);
+      tester.widget<EventResultsSection>(results).onRemove!();
+      await tester.pump();
+      expect(tester.widget<EventResultsSection>(results).submitting, isTrue);
+      await tester.pump(kBackendLoadTimeout);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.writes, ['remove']);
+      expect(find.textContaining('may have gone through'), findsOneWidget);
+      expect(tester.widget<EventResultsSection>(results).submitting, isFalse);
+      await clearBanner(tester);
+    });
+
+    _tallTest('an End nobody answers says it may have landed, and shows that '
+        'it did', (tester) async {
+      final social = _EventSocial(club: _club('owner'), raceStatus: 'running')
+        ..holdEnd = Completer<void>();
+      await pumpEvent(tester, social);
+      await endRace(tester);
+      social.raceStatus = 'finished';
+      await tester.pump(kBackendLoadTimeout);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('may have gone through'), findsOneWidget);
+      expect(find.textContaining('Race control failed'), findsNothing);
+      expect(find.text(l10n.eventRaceFinished), findsOneWidget);
+      await clearBanner(tester);
+    });
+
+    _tallTest('a scheduled race that cannot be read says so in 15 seconds',
+        (tester) async {
+      final social = _EventSocial(club: _club('owner'), startMode: 'scheduled')
+        ..holdEnsure = Completer<bool>()
+        ..raceHolds[DateTime.utc(2026, 6, 20, 8)] = Completer<void>();
+      await pumpEvent(tester, social);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(l10n.eventTimeoutError), findsOneWidget);
+    });
+
+    _tallTest("I'm in is not sent while the race's courses cannot be read",
+        (tester) async {
+      final social = _EventSocial(club: _club('member'))
+        ..coursesReadFails = true;
+      await pumpEvent(tester, social);
+      expect(find.byKey(const Key('event-courses-error')), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.rsvpCalls, 0);
+      expect(find.textContaining("Couldn't update your RSVP"), findsOneWidget);
+      await clearBanner(tester);
+
+      social
+        ..coursesReadFails = false
+        ..courses = [_testCourse('c-half', 'Half'), _testCourse('c-10k', '10K')];
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('course-option-c-10k')), findsOneWidget);
+      expect(social.rsvpCalls, 0);
+      await tester.tap(find.byKey(const Key('course-option-c-10k')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.lastRsvpCourseId, 'c-10k');
+      expect(find.byKey(const Key('event-courses-error')), findsNothing);
+      await clearBanner(tester);
+    });
+
+    _tallTest('a decline needs no course list', (tester) async {
+      final social = _EventSocial(club: _club('member'))
+        ..coursesReadFails = true;
+      await pumpEvent(tester, social);
+      await tester.tap(find.text(l10n.eventRsvpDeclined));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.lastRsvpStatus, 'declined');
+      await clearBanner(tester);
+    });
+
+    _tallTest('a returned payment stays up when its re-read fails, but not for '
+        'another account', (tester) async {
+      final note = find.byKey(const Key('returned-payment'));
+      final failed = find.byKey(const Key('returned-payment-error'));
+      final social = _EventSocial(club: _club('member'))
+        ..returned = (reason: 'full', amountCents: 2200, currency: 'usd');
+      await pumpEvent(tester, social);
+      expect(note, findsOneWidget);
+      social.returnedFails = true;
+      await reread(tester, social);
+      expect(note, findsOneWidget);
+      social.viewer = 'u-other';
+      await reread(tester, social);
+      expect(note, findsNothing);
+      expect(failed, findsOneWidget);
+      social
+        ..returnedFails = false
+        ..returned = null;
+      await tester.tap(
+          find.descendant(of: failed, matching: find.text(l10n.errorStateRetry)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(failed, findsNothing);
+      expect(note, findsNothing);
     });
 
     _tallTest('a scheduled race whose session is never created still opens',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +58,10 @@ class _CancelSocial extends SocialService {
   final OccurrenceRefundSummary? refunds;
   final String? refuseWith;
   final ReturnedPayment? returned;
+  bool offline = false;
+  Object? cancelFails;
+  Completer<void>? holdReinstate;
+  Completer<void>? holdFunction;
 
   final List<DateTime> occurrenceCancels = [];
   int seriesCancels = 0;
@@ -64,7 +70,8 @@ class _CancelSocial extends SocialService {
   @override
   String? get currentUserId => 'u-viewer';
   @override
-  Future<ClubView?> fetchClubBySlug(String slug) async => _club(role);
+  Future<ClubView?> fetchClubBySlug(String slug) async =>
+      offline ? throw Exception('offline') : _club(role);
   @override
   Future<EventView?> fetchEventById(String eventId) async => EventView(
         row: EventRow(
@@ -120,6 +127,8 @@ class _CancelSocial extends SocialService {
     String? reason,
   }) async {
     occurrenceCancels.add(instance);
+    await holdFunction?.future;
+    if (cancelFails case final err?) throw err;
     if (refuseWith != null) throw EventCancelRefused(refuseWith!);
     cancelled = {...cancelled, instance.toUtc()};
     return refunds;
@@ -147,6 +156,7 @@ class _CancelSocial extends SocialService {
   Future<void> reinstateEventOccurrence(
       String eventId, DateTime instance) async {
     reinstates.add(instance);
+    await holdReinstate?.future;
     cancelled = {...cancelled}..remove(instance.toUtc());
   }
 }
@@ -343,6 +353,128 @@ void main() {
         ),
       );
       expect(find.byKey(const Key('reinstate-occurrence')), findsNothing);
+    });
+  });
+
+  group('EventDetailScreen — a write whose answer or reload is lost '
+      '(decisions § 3456)', () {
+    Future<void> press(WidgetTester tester, String key) async {
+      await reveal(tester, find.byKey(Key(key)));
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> yes(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('cancel-confirm')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> clearBanners(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+    }
+
+    for (final series in [false, true]) {
+      realtimeWidgetTest(
+          'refunds left incomplete stay readable, and the cancel stays drawn, '
+          'when the reload fails (series: $series)', (tester) async {
+        final social = _CancelSocial(
+          startsAt: aheadBy(7),
+          freq: series ? 'weekly' : null,
+          refunds: const OccurrenceRefundSummary(
+            complete: false,
+            initiated: 1,
+            alreadyRefunded: 0,
+            released: 0,
+            failed: 2,
+            failedOrderIds: ['o1', 'o2'],
+          ),
+        );
+        await pump(tester, social);
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await press(tester, series ? 'cancel-series' : 'cancel-occurrence');
+        social.offline = true;
+        await yes(tester);
+        expect(find.text(l10n.eventCancelRefundsIncomplete(2)), findsOneWidget);
+        expect(find.text(l10n.eventLoadError), findsNothing);
+        expect(find.byKey(const Key('cancel-occurrence')), findsNothing);
+        expect(find.byKey(const Key('cancel-series')), findsNothing);
+        expect(find.byKey(const Key('event-rsvp-going')), findsNothing);
+        expect(find.byKey(const Key('reinstate-occurrence')),
+            series ? findsNothing : findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        expect(find.text(l10n.eventCancelRefundsIncomplete(2)), findsOneWidget);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text(l10n.eventLoadError), findsOneWidget);
+        await clearBanners(tester);
+      });
+    }
+
+    realtimeWidgetTest('a reinstate that landed is drawn when the reload fails',
+        (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(startsAt: start, cancelled: {start});
+      await pump(tester, social);
+      social.offline = true;
+      await press(tester, 'reinstate-occurrence');
+      expect(find.text('This event was cancelled.'), findsNothing);
+      expect(find.byKey(const Key('event-rsvp-going')), findsOneWidget);
+      await clearBanners(tester);
+    });
+
+    realtimeWidgetTest('a reinstate nobody answers can be pressed again',
+        (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(startsAt: start, cancelled: {start})
+        ..holdReinstate = Completer<void>();
+      await pump(tester, social);
+      await press(tester, 'reinstate-occurrence');
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('may have gone through'), findsOneWidget);
+      expect(
+          tester
+              .widget<ButtonStyleButton>(
+                  find.byKey(const Key('reinstate-occurrence')))
+              .onPressed,
+          isNotNull);
+      await clearBanners(tester);
+    });
+
+    realtimeWidgetTest('a cancel nobody answers says it may have gone through',
+        (tester) async {
+      final social = _CancelSocial(startsAt: aheadBy(7))
+        ..cancelFails = TimeoutException('no answer');
+      await pump(tester, social);
+      await press(tester, 'cancel-occurrence');
+      await yes(tester);
+      expect(find.textContaining('may have gone through'), findsOneWidget);
+      expect(find.byKey(const Key('cancel-occurrence')), findsOneWidget);
+      await clearBanners(tester);
+    });
+
+    realtimeWidgetTest('a cancel that refunds is waited for', (tester) async {
+      final social = _CancelSocial(startsAt: aheadBy(7))
+        ..holdFunction = Completer<void>();
+      await pump(tester, social);
+      await press(tester, 'cancel-occurrence');
+      await yes(tester);
+      await tester.pump(const Duration(seconds: 40));
+      expect(find.textContaining('may have gone through'), findsNothing);
+      expect(
+          tester
+              .widget<ButtonStyleButton>(
+                  find.byKey(const Key('cancel-occurrence')))
+              .onPressed,
+          isNull);
+      social.holdFunction!.complete();
+      await tester.pump();
+      await clearBanners(tester);
+      expect(find.text('This event was cancelled.'), findsOneWidget);
     });
   });
 

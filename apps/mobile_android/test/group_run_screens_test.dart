@@ -98,11 +98,12 @@ class _Social extends SocialService {
       calledOffAtPress ?? (throw StateError('cancellations unreadable'));
 
   @override
-  Future<void> rsvpEvent(String eventId, String status, DateTime instance,
+  Future<String?> rsvpEvent(String eventId, String status, DateTime instance,
       {String? courseId}) async {
     final refusal = rsvpRefusal;
     if (refusal != null) throw refusal;
     going.add(instance);
+    return status;
   }
 
   @override

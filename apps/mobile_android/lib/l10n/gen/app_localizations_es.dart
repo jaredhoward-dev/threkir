@@ -7284,6 +7284,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventAttendanceNoShow => 'Ausente';
 
   @override
+  String get eventWriteNoAnswer =>
+      'No hubo respuesta a tiempo. Puede que se haya completado, así que la página lo está comprobando.';
+
+  @override
+  String get eventPaymentCheckFailed =>
+      'No se pudo comprobar si se te devolvió algún pago.';
+
+  @override
   String get eventAttendanceFailed =>
       'No se pudo actualizar la asistencia. Inténtalo de nuevo.';
 
@@ -20857,6 +20865,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventCoursesTitle => 'Recorridos';
 
   @override
+  String get eventCoursesLoadFailed =>
+      'No se pudieron cargar los recorridos de este evento.';
+
+  @override
   String get eventCoursePickTitle => 'Elige tu recorrido';
 
   @override
@@ -27989,6 +28001,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get eventCourseTimesFailed =>
       'No se pudieron cargar los tiempos del recorrido.';
+
+  @override
+  String get eventGoingCheckFailed =>
+      'No se pudo comprobar si vas a esta carrera.';
 
   @override
   String get eventCoursePickerLabel => 'Se corre en un recorrido de parque';

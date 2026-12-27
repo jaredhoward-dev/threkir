@@ -2344,12 +2344,13 @@ class SocialService extends ChangeNotifier {
   List<Weekday>? _parseByday(dynamic raw) => parseBydayCodes(raw);
 
   /// [courseId] is the racer's course on a multi-course race; omitted, the
-  /// upsert leaves whatever course the row already carries.
-  Future<void> rsvpEvent(String eventId, String status, DateTime instance,
+  /// upsert leaves whatever course the row already carries. Answers the status
+  /// stored, which is waitlisted for a `going` to a full event.
+  Future<String?> rsvpEvent(String eventId, String status, DateTime instance,
       {String? courseId}) async {
     final uid = _uid;
     if (uid == null) throw Exception('Not authenticated');
-    await _c.from('event_attendees').upsert(
+    final row = await _c.from('event_attendees').upsert(
       rsvpRow(
         eventId: eventId,
         userId: uid,
@@ -2358,8 +2359,9 @@ class SocialService extends ChangeNotifier {
         courseId: courseId,
       ),
       onConflict: 'event_id,user_id,instance_start',
-    );
+    ).select('status').maybeSingle();
     notifyListeners();
+    return row?['status'] as String?;
   }
 
   /// The `event_attendees` row an RSVP upserts. [courseId] is sent only when
@@ -2664,7 +2666,9 @@ class SocialService extends ChangeNotifier {
   /// function, which cancels and refunds every registrant in one request.
   /// Returns that function's refund summary, or null when no money was
   /// involved. Throws [EventCancelRefused] with the function's machine code on
-  /// a refusal.
+  /// a refusal, and a TimeoutException when the insert gets no answer: sending
+  /// it again writes nothing new. The function has no limit, because its answer
+  /// is the only word of a refund that failed (decisions § 3456).
   Future<OccurrenceRefundSummary?> cancelEventOccurrence(
     String eventId,
     DateTime instance, {
@@ -2683,7 +2687,7 @@ class SocialService extends ChangeNotifier {
         },
         onConflict: 'event_id,instance_start',
         ignoreDuplicates: true,
-      );
+      ).timeout(kBackendLoadTimeout);
       return null;
     } on PostgrestException catch (e) {
       if (e.message != paidOccurrenceRefusal) rethrow;

@@ -9307,6 +9307,14 @@
   "@eventAttendanceNoShow": {
     "description": "Read-only attendance badge — did not attend"
   },
+  "eventWriteNoAnswer": "No answer in time. This may have gone through, so the page is checking.",
+  "@eventWriteNoAnswer": {
+    "description": "Club event page (decisions § 3456): banner when a write (RSVP, attendance, a result, race control, calling a date off) got no answer within the time limit and the page reads the event again to find out"
+  },
+  "eventPaymentCheckFailed": "Couldn't check whether a payment of yours was returned.",
+  "@eventPaymentCheckFailed": {
+    "description": "Club event page (decisions § 3456): in place of the returned-payment note when it could not be read; Retry follows"
+  },
   "eventAttendanceFailed": "Could not update attendance. Please try again.",
   "@eventAttendanceFailed": {
     "description": "Error banner when marking attendance fails"
@@ -26330,6 +26338,10 @@
   "@eventCoursesTitle": {
     "description": "Section label above the list of courses a race event offers"
   },
+  "eventCoursesLoadFailed": "Couldn't load this event's courses.",
+  "@eventCoursesLoadFailed": {
+    "description": "Club event page (decisions § 3456): in place of the course list when it could not be read, with Retry; also the reason inside eventRsvpFailed when I'm in was not sent because of it"
+  },
   "eventCoursePickTitle": "Pick your course",
   "@eventCoursePickTitle": {
     "description": "Title of the course picker shown when RSVPing to a race with more than one course, and the button that opens it"
@@ -35861,6 +35873,10 @@
   "eventCourseTimesFailed": "Couldn't load the course times.",
   "@eventCourseTimesFailed": {
     "description": "Club event detail (issue #1627): the course times could not be read. The first sentence of web key eventCourse.page.timesFailed; the phone has no page to reload."
+  },
+  "eventGoingCheckFailed": "Couldn't check whether you're going to this run.",
+  "@eventGoingCheckFailed": {
+    "description": "Club event page (decisions § 3456): beside the park course, in place of Run this course, when the runner's own answer for the occurrence that has started could not be read; Retry follows"
   },
   "eventCoursePickerLabel": "Runs a park course",
   "@eventCoursePickerLabel": {

@@ -6697,6 +6697,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventAttendanceNoShow => '欠席';
 
   @override
+  String get eventWriteNoAnswer =>
+      '時間内に応答がありませんでした。完了している可能性があるため、ページで確認しています。';
+
+  @override
+  String get eventPaymentCheckFailed => 'お支払いが返金されたかどうかを確認できませんでした。';
+
+  @override
   String get eventAttendanceFailed => '出席を更新できませんでした。もう一度お試しください。';
 
   @override
@@ -19322,6 +19329,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventCoursesTitle => 'コース';
 
   @override
+  String get eventCoursesLoadFailed => 'このイベントのコースを読み込めませんでした。';
+
+  @override
   String get eventCoursePickTitle => 'コースを選択';
 
   @override
@@ -25986,6 +25996,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventCourseTimesFailed => 'コースタイムを読み込めませんでした。';
+
+  @override
+  String get eventGoingCheckFailed => 'このランに参加予定かどうかを確認できませんでした。';
 
   @override
   String get eventCoursePickerLabel => '公園コースを走る';
