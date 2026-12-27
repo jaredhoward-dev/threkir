@@ -3361,6 +3361,56 @@ void main() {
       expect(find.text(l10n.eventRaceFinished), findsOneWidget);
     });
 
+    _tallTest('a date picked during a reload does not lose what it says of the '
+        'event', (tester) async {
+      final social = series('owner');
+      await pumpEvent(tester, social);
+      final n = tester.widgetList(find.byType(ChoiceChip)).length;
+      social.cancelled = {second().toUtc()};
+      final hold = Completer<void>();
+      social.holdLoad = hold;
+      await reread(tester, social);
+      await tester.tap(find.byType(ChoiceChip).at(2));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.widgetList(find.byType(ChoiceChip)).length, n - 1);
+    });
+
+    for (final fails in [false, true]) {
+      _tallTest('an older read does not undo an End that landed (it fails: $fails)', (tester) async {
+        final social = _EventSocial(club: _club('owner'), raceStatus: 'running');
+        await pumpEvent(tester, social);
+        final hold = Completer<void>();
+        social.raceHolds[DateTime.utc(2026, 6, 20, 8)] = hold;
+        await reread(tester, social);
+        await endRace(tester);
+        expect(find.text(l10n.eventRaceFinished), findsOneWidget);
+        social.raceReadFails = fails;
+        hold.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text(l10n.eventRaceFinished), findsOneWidget);
+      });
+    }
+
+    _tallTest('a failed reload says nothing over a page opened on top',
+        (tester) async {
+      final social = _EventSocial(club: _club('owner'), raceStatus: 'running');
+      await pumpEvent(tester, social);
+      unawaited(Navigator.of(tester.element(find.byType(EventDetailScreen)))
+          .push(MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('CHECKIN')))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      social.offline = true;
+      await reread(tester, social);
+      expect(find.text('CHECKIN'), findsOneWidget);
+      expect(find.text(l10n.eventLoadError), findsNothing);
+    });
+
     _tallTest('an End nobody answers can be pressed again', (tester) async {
       final social = _EventSocial(club: _club('owner'), raceStatus: 'running')
         ..holdEnd = Completer<void>();
