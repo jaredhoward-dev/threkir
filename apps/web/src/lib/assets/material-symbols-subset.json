@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 75884,
-		"sha256": "8ede6833155717933dd9e53e76280fc43fd11a95099fbbff80220aa52564ee22",
-		"glyphs": 347,
-		"ligatures": 466
+		"bytes": 76132,
+		"sha256": "ef393a61d64e5941911c826e00e820f6c16221cf17ad3588dac1066f3ebfc79c",
+		"glyphs": 348,
+		"ligatures": 467
 	},
 	"icons": [
 		"10k",
@@ -214,6 +214,7 @@
 		"menu_open",
 		"message",
 		"military_tech",
+		"money",
 		"monitor_heart",
 		"monitoring",
 		"more",

@@ -878,7 +878,7 @@ class SocialService extends ChangeNotifier {
       'my_returned_payment',
       params: {
         'p_event_id': eventId,
-        'p_instance_start': instanceStart.toUtc().toIso8601String(),
+        'p_instance_start': instanceStartKey(instanceStart),
       },
       get: true,
     );
