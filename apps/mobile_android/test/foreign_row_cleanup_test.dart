@@ -9,6 +9,7 @@ import '../lib/background_sync.dart';
 import '../lib/foreign_row_cleanup.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/offline_tile_pack.dart';
 import '../lib/preferences.dart';
 import '../lib/server_route_reconcile.dart';
 import '../lib/sync_service.dart';
@@ -212,7 +213,7 @@ void main() {
         runStore: runs,
         routeStore: routes,
         foreignRowCleanup: cleanup(),
-      );
+      )..tilePacks = OfflineTilePackStore(root: () async => routeDir);
 
       await sync.debugTrySync('manual');
 
