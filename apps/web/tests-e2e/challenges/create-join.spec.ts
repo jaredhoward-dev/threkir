@@ -156,6 +156,7 @@ test.describe('/challenges — create + join', () => {
 
 		// Joining shows the reader's own park count against the goal in the same unit.
 		await page.getByRole('button', { name: /^Join$/ }).click();
+		await expect(page.locator('.cta-row button').first()).toBeFocused({ timeout: 10_000 });
 		await expect(page.getByRole('button', { name: /^Leave$/ })).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('challenge-parks-line')).toContainText('0 of 3 parks');
 	});

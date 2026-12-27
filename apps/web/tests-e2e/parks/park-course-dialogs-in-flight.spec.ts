@@ -134,6 +134,7 @@ test('Report a problem stays open while it sends, and shows a failure that lands
 
 	held.release();
 	await expect(dialog.getByTestId('park-course-report-error')).toBeVisible();
+	await expect(dialog.getByTestId('park-course-report-submit')).toBeFocused();
 	await expect(dialog.getByTestId('park-course-report-notes')).toHaveValue('A tree is down across the trail.');
 });
 
