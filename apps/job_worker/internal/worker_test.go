@@ -110,6 +110,7 @@ type fakeBackend struct {
 	exportRunningMarks   []string
 	exportFinishes       []exportFinishCall
 	getExportJobErr      error
+	latestExportJobErr   error
 	markExportRunningErr error
 	finishExportJobErr   error
 	// Stand in for a sweep that closes the row between the handler's read
@@ -779,6 +780,22 @@ func (f *fakeBackend) GetDataExportJob(_ context.Context, exportJobID string) (*
 	}
 	copied := *row
 	return &copied, nil
+}
+
+func (f *fakeBackend) LatestDataExportJob(_ context.Context, userID string) (*ExportJobRow, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.latestExportJobErr != nil {
+		return nil, f.latestExportJobErr
+	}
+	var newest *ExportJobRow
+	for _, row := range f.exportJobs {
+		if row.UserID == userID && (newest == nil || row.CreatedAt > newest.CreatedAt) {
+			copied := *row
+			newest = &copied
+		}
+	}
+	return newest, nil
 }
 
 func (f *fakeBackend) MarkDataExportRunning(_ context.Context, exportJobID, startedAt string) (bool, error) {

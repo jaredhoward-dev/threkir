@@ -157,6 +157,21 @@ func (w *Worker) handleDataExport(ctx context.Context, job *Job) error {
 		return nil
 	}
 
+	// Any other closed row is rebuilt only while it is its owner's newest.
+	// They have asked again since, and the status endpoint shows that request
+	// alone, so this one would end as a second archive and a second notice
+	// about an export nobody can see (decisions § 3433).
+	if row.Status != "queued" && row.Status != "running" {
+		newest, err := w.Backend.LatestDataExportJob(ctx, row.UserID)
+		if err != nil {
+			return err
+		}
+		if newest != nil && newest.ID != row.ID {
+			logger.Info("data export replaced by a newer request; dropping job", "newest", newest.ID)
+			return nil
+		}
+	}
+
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	started, err := w.Backend.MarkDataExportRunning(ctx, p.ExportJobID, now)
 	if err != nil {

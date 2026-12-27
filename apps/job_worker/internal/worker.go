@@ -211,6 +211,7 @@ type Backend interface {
 	// GetDataExportJob returns ErrExportJobGone when the row has
 	// cascaded away with a deleted account.
 	GetDataExportJob(ctx context.Context, exportJobID string) (*ExportJobRow, error)
+	LatestDataExportJob(ctx context.Context, userID string) (*ExportJobRow, error)
 	// Both writes are conditional and report whether a row matched:
 	// false means the row was closed under the attempt (stalled,
 	// expired, or built by another delivery) and must stay closed.
