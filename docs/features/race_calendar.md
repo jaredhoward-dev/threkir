@@ -257,7 +257,7 @@ Web `apps/web/src/lib/i18n/locales/{en,de,es,fr,ja,pt-BR}.ts`; mobile `apps/mobi
 
 ## Runners' photos on the race page (shipped 2026-10-15)
 
-Issue #1150 item 4, [decisions § 1961](../architecture/decisions.md). The public `/share/race/[id]` page shows a **Runners' photos** grid, hidden when empty. A photo is on it only when all of these hold, checked at read time by `race_listing_photos(p_listing_id, p_limit default 24, capped at 60)`:
+Issue #1150 item 4, [decisions § 1961](../architecture/decisions.md). The public `/share/race/[id]` page shows a **Runners' photos** grid, hidden when empty; a failed read is told there with Retry, on this page and on `/races/[id]` (decisions § 3441). A photo is on it only when all of these hold, checked at read time by `race_listing_photos(p_listing_id, p_limit default 24, capped at 60)`:
 
 - its owner ticked **Show on race page** on that photo (`run_photos.race_gallery`, written only through `set_run_photo_race_gallery`; never at upload, never on a run-less host photo);
 - its run is public and `runs.race_listing_id` is this listing;

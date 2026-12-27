@@ -3,6 +3,7 @@
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import { formatDate, formatDuration } from '#lib/format/time.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { racePlanPreset } from '#lib/training/race_plan_preset.ts';
 	import {
@@ -62,6 +63,7 @@
 	let runs = $state<RaceListingRun[] | null>(null);
 	let runsFailed = $state(false);
 	let photos = $state<RaceListingPhoto[]>([]);
+	let photosError = $state<string | null>(null);
 	let importing = $state<RaceListingDetail | null>(null);
 	let ownPlans = $state<RacePlanOwnPlan[]>([]);
 	let recentEffort = $state<RacePlanEffort | null>(null);
@@ -94,13 +96,21 @@
 		loading = false;
 		if (race) {
 			void loadRuns(id);
-			// Auxiliary: an empty gallery is hidden, never shown as an error.
-			void fetchRaceListingPhotos(id).then((p) => {
-				if (race?.id === id) photos = p;
-			});
+			void loadPhotos(id);
 			void loadPlanContext(id);
 			const routeId = race.course?.routeId;
 			if (routeId) void loadCourse(id, routeId);
+		}
+	}
+
+	async function loadPhotos(id: string) {
+		try {
+			const read = await fetchRaceListingPhotos(id);
+			if (race?.id !== id) return;
+			photos = read;
+			photosError = null;
+		} catch (e) {
+			if (race?.id === id) photosError = errorCopy(e, m, 'races/[id]: photos');
 		}
 	}
 
@@ -210,6 +220,7 @@
 		race = null;
 		runs = null;
 		photos = [];
+		photosError = null;
 		ownPlans = [];
 		recentEffort = null;
 		courseRoute = null;
@@ -578,9 +589,21 @@
 			{/if}
 		</section>
 
-		{#if photos.length > 0}
+		{#if photosError !== null || photos.length > 0}
 			<section class="section" aria-labelledby="race-photos-heading" data-testid="race-detail-photos">
 				<h2 id="race-photos-heading">{m('shareRace.photosHeading')}</h2>
+				{#if photosError !== null}
+					<div class="state load-error" role="alert" data-testid="race-detail-photos-error">
+						<span>{m('clubEvent.photosLoadFailed', { error: photosError })}</span>
+						<button
+							type="button"
+							class="btn btn-outline"
+							onclick={handsFocus(() => race && loadPhotos(race.id), ['[data-testid="race-detail-photos-error"] button', '#race-photos-heading', '#main-content h1'])}
+						>
+							{m('races.retry')}
+						</button>
+					</div>
+				{/if}
 				<div class="photo-grid">
 					{#each photos as p (p.id)}
 						<figure class="photo">

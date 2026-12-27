@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { fetchRaceListingPhotos, type RaceListingPhoto } from '#lib/core/data.ts';
 	import { safeImageSrc } from '#lib/util/safe_image_src.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -31,17 +33,22 @@
 	// lookup to bake the <head>, and runners' photos must not reach an unfurl
 	// card or the server-rendered HTML (decisions § 1961).
 	let photos = $state<RaceListingPhoto[]>([]);
+	let photosError = $state<string | null>(null);
+	async function loadPhotos(id: string) {
+		try {
+			const read = await fetchRaceListingPhotos(id);
+			if (data.race?.id !== id) return;
+			photos = read;
+			photosError = null;
+		} catch (e) {
+			if (data.race?.id === id) photosError = errorCopy(e, m, 'share/race/[id]: photos');
+		}
+	}
 	$effect(() => {
 		const id = data.race?.id;
 		photos = [];
-		if (!id) return;
-		let live = true;
-		void fetchRaceListingPhotos(id).then((p) => {
-			if (live) photos = p;
-		});
-		return () => {
-			live = false;
-		};
+		photosError = null;
+		if (id) void loadPhotos(id);
 	});
 </script>
 
@@ -89,9 +96,15 @@
 				<a class="btn btn-outline" href="/races">{m('shareRace.calendar')}</a>
 			</div>
 		</main>
-		{#if photos.length > 0}
+		{#if photosError !== null || photos.length > 0}
 			<section class="photos" aria-labelledby="race-photos-heading" data-testid="race-photos">
 				<h2 id="race-photos-heading">{m('shareRace.photosHeading')}</h2>
+				{#if photosError !== null}
+					<p role="alert" data-testid="race-photos-error">
+						{m('clubEvent.photosLoadFailed', { error: photosError })}
+						<button type="button" class="btn btn-outline" onclick={handsFocus(() => data.race && loadPhotos(data.race.id), ['[data-testid="race-photos-error"] button', '#main-content h1'])}>{m('races.retry')}</button>
+					</p>
+				{/if}
 				<div class="photo-grid">
 					{#each photos as p (p.id)}
 						<figure class="photo">

@@ -1043,18 +1043,25 @@
 		void loadMilestone();
 	}
 
-	/// L4: the milestone is decoration; a failed read shows none.
+	/// L4: the milestone is decoration. Runs that could not be counted leave
+	/// out the two that need a count; any other failed read shows none.
 	async function loadMilestone() {
 		if (!run) return;
 		const runId = run.id;
 		const distanceM = run.distance_m ?? 0;
 		try {
-			const [stats, badgeEarned] = await Promise.all([fetchRunAllTimeStats(), fetchRunEarnedBadge(runId)]);
+			const [stats, badgeEarned] = await Promise.all([
+				fetchRunAllTimeStats().catch((e) => {
+					console.warn('run count read failed', e);
+					return null;
+				}),
+				fetchRunEarnedBadge(runId),
+			]);
 			if (run?.id !== runId) return;
 			milestone = pickMilestone({
-				totalRuns: stats.totalRuns,
+				totalRuns: stats?.totalRuns ?? 0,
 				runDistanceM: distanceM,
-				longestRunM: stats.longestRunM,
+				longestRunM: stats?.longestRunM ?? 0,
 				records: runRecords,
 				badgeEarned,
 			});

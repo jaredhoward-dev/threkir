@@ -47,11 +47,9 @@ test('dashboard: loadSettings is called once per mount', () => {
 	);
 });
 
-test('dashboard: loadTodaysNutrition is handed the settings + profile, not left to re-read them', () => {
-	assert.match(
-		SRC,
-		/async function loadTodaysNutrition\(\s*settings:\s*LoadedSettings\s*\|\s*null,\s*profile:\s*DashboardProfile\s*\|\s*null,?\s*\)/,
-	);
+test('dashboard: loadTodaysNutrition is handed the settings and takes the profile already read', () => {
+	assert.match(SRC, /async function loadTodaysNutrition\(settings: LoadedSettings \| null\)/);
+	assert.match(SRC, /heightCm: viewerProfile\?\.height_cm/);
 });
 
 test('dashboard: the reads with no dependency all share one batch', () => {
@@ -62,14 +60,14 @@ test('dashboard: the reads with no dependency all share one batch', () => {
 	assert.ok(batch, 'the mount must open with one Promise.all batch');
 	for (const call of [
 		'fetchRunsForDashboard(',
-		'fetchRunAllTimeStats(',
+		"loadCard('totals'",
 		'fetchActivePlanOverview(',
 		'loadSettings(',
 		'loadGym(',
 		"loadCard('records'",
 		"loadCard('event'",
 		"loadCard('trend'",
-		'fetchDashboardProfile(',
+		"loadCard('profile'",
 	]) {
 		assert.ok(batch![1].includes(call), `${call}) belongs in the opening batch`);
 	}
@@ -83,14 +81,13 @@ test('dashboard: every additive read in the batch is individually guarded', () =
 	const batch = SRC.match(/\]\s*=\s*await Promise\.all\(\[([\s\S]*?)\n\t\t\]\);/);
 	assert.match(batch![1], /loadSettings\(uid\)\.catch\(/);
 	assert.match(SRC, /async function loadGym\(\)[\s\S]*?\n\t\t\} catch \(e\) \{/);
-	assert.match(SRC, /async function fetchDashboardProfile\(\)[\s\S]*?catch \(_\) \{\s*return null;/);
 	assert.match(SRC, /async function loadCard\([\s\S]*?catch \(e\) \{[\s\S]{0,90}cardFailed\[card\] = true;/);
 });
 
 test('dashboard: the runs-dependent work stays downstream of the batch', () => {
 	const batchEnd = SRC.indexOf('] = await Promise.all([');
 	assert.ok(batchEnd > 0);
-	const nutrition = SRC.indexOf('loadTodaysNutrition(settingsRead, profileRead)');
+	const nutrition = SRC.indexOf('loadTodaysNutrition(settingsRead)');
 	const snapshot = SRC.indexOf('insertFitnessSnapshot(computeSnapshot(runs))');
 	const runsAssign = SRC.indexOf('runs = runsRead.runs');
 	assert.ok(runsAssign > batchEnd, 'runs is assigned from the batch');
@@ -155,7 +152,21 @@ test('dashboard: a failed gym or food read is said on screen, not drawn as nothi
 });
 
 test('dashboard: a failed run count does not turn a runner with runs into a new account', () => {
-	// `fetchRunAllTimeStats` answers 0 for a failed count (decisions § 3436).
-	assert.match(SRC, /let hasRuns = \$derived\(Math\.max\(allTimeStats\.totalRuns, runs\.length\) > 0\)/);
-	assert.match(SRC, /let isNewAccount = \$derived\(!hasRuns && /);
+	// A runner whose runs are all older than the loaded window has only the
+	// count to say they exist (decisions § 3441).
+	assert.match(SRC, /let runsAtLeast = \$derived\(Math\.max\(allTimeStats\?\.totalRuns \?\? 0, runs\.length\)\);/);
+	assert.match(SRC, /let hasRuns = \$derived\(runsAtLeast > 0\);/);
+	assert.match(SRC, /let isNewAccount = \$derived\(!hasRuns && allTimeStats !== null && /);
+	assert.equal(count(/\{@render readFailed\(m\('runs\.loadFailed'\), \(\) => loadCard\('totals'\)/), 2, 'Today and Progress');
+	const cards = SRC.slice(SRC.indexOf('<div class="stat-grid">'));
+	assert.match(cards, /^<div class="stat-grid">\s*\{#if allTimeStats\}/, 'no total is drawn before one is read');
+});
+
+test('dashboard: a failed profile read is told under the food rings, and Retry reads it again', () => {
+	assert.match(SRC, /rpc\('get_my_profile'[^;]*;\s*if \(error\) throw error;/);
+	assert.match(SRC, /if \(cardFailed\.profile\) \{\s*nutritionTargets = null;\s*return;/);
+	assert.match(
+		SRC,
+		/async function retryBody\(\)[^{]*\{\s*if \(cardFailed\.profile\) await loadCard\('profile'\);\s*await loadTodaysNutrition\(/,
+	);
 });

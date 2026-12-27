@@ -40,7 +40,7 @@ test('Dashboard streak sub-label is served by the all-time RPC, not the window',
 test('fetchRunStreaks fails closed with null, never a zeroed all-time claim', () => {
 	// Reason: a zeroed streak is indistinguishable from a truthful one, so
 	// a failed RPC must return null (the card then suppresses the all-time
-	// claim) rather than degrade to zeros like fetchRunAllTimeStats does.
+	// claim) rather than degrade to zeros.
 	const source = read('src/lib/core/data.ts');
 	const start = source.indexOf('export async function fetchRunStreaks');
 	assert.ok(start >= 0, 'Could not locate fetchRunStreaks — rename?');

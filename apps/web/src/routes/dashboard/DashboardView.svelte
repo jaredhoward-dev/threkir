@@ -169,10 +169,8 @@
 	// All-time run count + longest run, served by a cheap aggregate so the
 	// "all sources" / "all time" stat cards stay exact for a deep history
 	// even though `runs` above is windowed. See fetchRunAllTimeStats.
-	let allTimeStats = $state<{ totalRuns: number; longestRunM: number }>({
-		totalRuns: 0,
-		longestRunM: 0,
-	});
+	// Null until read (decisions § 3441).
+	let allTimeStats = $state<{ totalRuns: number; longestRunM: number } | null>(null);
 	let personalRecords = $state<{ key: string; distance: string; time_s: number; date: string }[]>([]);
 	// Distance keys the runner has chosen to hide (comeback persona #28). Stored
 	// in the universal `hidden_prs` settings bag, so it roams across devices.
@@ -207,8 +205,12 @@
 		height_cm?: number | null;
 		gender?: string | null;
 	}
-	let viewerDobIso = $state<string | null>(null);
-	let viewerGender = $state<string | null>(null);
+	/// The self-read the age-grade column and the nutrition targets both need.
+	/// `gender` is deny-by-default for direct SELECTs, so it comes through the
+	/// get_my_profile RPC.
+	let viewerProfile = $state<DashboardProfile | null>(null);
+	let viewerDobIso = $derived(healthUseDob(viewerProfile));
+	let viewerGender = $derived(viewerProfile?.gender ?? null);
 
 	// PR distance keys map to the canonical standard-distance metres age grading
 	// is defined at. Any key not here (or a profile missing DOB/sex) yields no
@@ -269,9 +271,17 @@
 	/// (decisions § 2285). Mobile Home's `kHomeEventWindow` is the twin.
 	const HOME_EVENT_WINDOW_HOURS = 7 * 24;
 	let fitnessHistory = $state<FitnessSnapshotRow[]>([]);
-	/// Three reads that each draw one card. One that fails is said in that
-	/// card's place, never drawn as none (decisions § 3436).
+	/// Reads that each draw their own cards. One that fails is said in those
+	/// cards' place, never drawn as none (decisions § 3436, § 3441).
 	const cardReads = {
+		totals: async () => {
+			allTimeStats = await fetchRunAllTimeStats();
+		},
+		profile: async () => {
+			const { data, error } = await supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle();
+			if (error) throw error;
+			viewerProfile = data as DashboardProfile | null;
+		},
 		records: async () => {
 			personalRecords = await fetchPersonalRecords();
 		},
@@ -282,7 +292,7 @@
 			fitnessHistory = await fetchFitnessSnapshots(60);
 		},
 	};
-	let cardFailed = $state({ records: false, event: false, trend: false });
+	let cardFailed = $state({ totals: false, profile: false, records: false, event: false, trend: false });
 	async function loadCard(card: keyof typeof cardReads): Promise<void> {
 		try {
 			await cardReads[card]();
@@ -316,9 +326,9 @@
 	/// and a session has no exercise count. Either way the page says so.
 	let gymWorkoutsFailed = $state(false);
 	let gymSetsFailed = $state(false);
-	// Floored on the window for the reason § 1658 gives: the all-time count
-	// degrades to zero on a failed read.
-	let hasRuns = $derived(Math.max(allTimeStats.totalRuns, runs.length) > 0);
+	// Floored on the window, which is there when the all-time count is not.
+	let runsAtLeast = $derived(Math.max(allTimeStats?.totalRuns ?? 0, runs.length));
+	let hasRuns = $derived(runsAtLeast > 0);
 	// A brand-new account — no run ever logged (all-time, not the dashboard's
 	// 90-day window) and no gym session. Every card below this point derives
 	// from one or the other, so without this branch the first screen after
@@ -327,7 +337,7 @@
 	// Deliberately not gated on nutrition: `todaysFood` only ever holds the
 	// current calendar day, so it cannot answer "has this account done
 	// anything yet".
-	let isNewAccount = $derived(!hasRuns && gymWorkouts.length === 0 && !gymWorkoutsFailed);
+	let isNewAccount = $derived(!hasRuns && allTimeStats !== null && gymWorkouts.length === 0 && !gymWorkoutsFailed);
 	let lifts = $derived(liftsFromSetHistory(gymHistory));
 	// Today's nutrition — the "today's modality" rings card (multi_modal.md §
 	// Home), mirroring the mobile NutritionRingsCard + the today's-lift card
@@ -339,7 +349,7 @@
 	let foodFailed = $state(false);
 	let weightFailed = $state(false);
 	/// What the mount read, kept for a retry of today's food.
-	let nutritionInputs: [LoadedSettings | null, DashboardProfile | null] = [null, null];
+	let nutritionSettings: LoadedSettings | null = null;
 	// The runner's show_gym / show_nutrition switches, over and above each
 	// card's own data check: an explicit Off hides a card even when data exists.
 	let gymShown = $derived(modalityVisible('gym'));
@@ -481,14 +491,13 @@
 	let primaryGoal = $state<string | null>(null);
 	let trainingLoadExpanded = $state(false);
 	/// How much this page opens up before the runner asks for more (#905).
-	/// `allTimeStats` degrades to zeros on a failed count read, which would
-	/// read as a brand-new account and fold a veteran's numbers away; the
-	/// loaded window is a lower bound on the history, so take the larger.
+	/// A failed count must not fold a veteran's numbers away, and the loaded
+	/// window is a lower bound on the history, so it takes the larger.
 	let disclosure = $derived(
 		resolveDisclosureLevel(
 			storedDisclosure,
 			primaryGoal,
-			Math.max(allTimeStats.totalRuns, runs.length),
+			runsAtLeast,
 		),
 	);
 
@@ -762,23 +771,17 @@
 		let runsRead: { runs: DashboardRun[]; error: Error | null };
 		let planRead: PlanOverviewRead;
 		let settingsRead: LoadedSettings | null;
-		let profileRead: DashboardProfile | null;
 		[
 			runsRead,
-			allTimeStats,
 			planRead,
 			settingsRead,
-			profileRead,
 		] = await Promise.all([
 			fetchRunsForDashboard(),
-			fetchRunAllTimeStats(),
 			fetchActivePlanOverview(),
 			uid ? loadSettings(uid).catch(() => null) : Promise.resolve(null),
-			// Viewer DOB + sex for age-grading the PR table, and height for the
-			// nutrition targets. Self-read via get_my_profile (gender is
-			// deny-by-default for direct SELECTs).
-			fetchDashboardProfile(),
 			loadGym(),
+			loadCard('totals'),
+			loadCard('profile'),
 			loadCard('records'),
 			loadCard('event'),
 			loadCard('trend'),
@@ -798,14 +801,6 @@
 			const stamp = effective<unknown>(settingsRead, PLAN_SUGGESTION_DISMISSED_KEY);
 			recent5kDismissedAt = typeof stamp === 'string' ? stamp : null;
 		}
-		viewerDobIso = healthUseDob(profileRead);
-		if (
-			profileRead?.gender === 'male' ||
-			profileRead?.gender === 'female' ||
-			profileRead?.gender === 'prefer_not_to_say'
-		) {
-			viewerGender = profileRead.gender;
-		}
 		await Promise.all([
 			// Compute a fresh snapshot from today's runs and persist it so
 			// the trend chart accumulates history over time. Best-effort —
@@ -820,9 +815,9 @@
 			// agree across surfaces, and inherits its Art 9 health-consent gate
 			// (targets stay null without body metrics — the rings then render
 			// unfilled, exactly as /nutrition does).
-			loadTodaysNutrition(settingsRead, profileRead),
+			loadTodaysNutrition(settingsRead),
 		]);
-		nutritionInputs = [settingsRead, profileRead];
+		nutritionSettings = settingsRead;
 		loading = false;
 	});
 
@@ -853,7 +848,14 @@
 	/// Today's food target counts today's lifts, so it is worked out again.
 	async function retryGym(): Promise<void> {
 		await loadGym();
-		await loadTodaysNutrition(...nutritionInputs);
+		await loadTodaysNutrition(nutritionSettings);
+	}
+
+	/// The food target rests on the weight and the profile; reads whichever
+	/// failed again.
+	async function retryBody(): Promise<void> {
+		if (cardFailed.profile) await loadCard('profile');
+		await loadTodaysNutrition(nutritionSettings);
 	}
 
 	async function reloadPlanOverview(): Promise<void> {
@@ -863,26 +865,11 @@
 		pausedPlan = read.paused ?? null;
 	}
 
-	/// The self-read the age-grade column and the nutrition targets both need.
-	/// `gender` is deny-by-default for direct SELECTs, so it comes through the
-	/// get_my_profile RPC. Degrades to null — both consumers are additive.
-	async function fetchDashboardProfile(): Promise<DashboardProfile | null> {
-		try {
-			const { data } = await supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle();
-			return (data as DashboardProfile | null) ?? null;
-		} catch (_) {
-			return null;
-		}
-	}
-
-	/// `settings` and `profile` are the ones onMount already loaded — this used
-	/// to re-read both, duplicating three round trips behind two more serial
-	/// stages. Null means that read failed; the targets then fall back to the
-	/// same defaults a missing value gives.
-	async function loadTodaysNutrition(
-		settings: LoadedSettings | null,
-		profile: DashboardProfile | null,
-	) {
+	/// `settings` is the one onMount already loaded, and the profile is
+	/// `viewerProfile` — this used to re-read both, duplicating three round
+	/// trips behind two more serial stages. Null settings means that read
+	/// failed; the targets then use the cached bag.
+	async function loadTodaysNutrition(settings: LoadedSettings | null) {
 		const uid = auth.user?.id;
 		if (!uid) return;
 		try {
@@ -913,6 +900,10 @@
 				nutritionTargets = null;
 				return;
 			}
+			if (cardFailed.profile) {
+				nutritionTargets = null;
+				return;
+			}
 			// Filtered in the browser rather than windowed at the fetch because
 			// `runs` and `gymWorkouts` are the shared batch reads a dozen other
 			// cards on this page consume. The membership test is over INSTANTS:
@@ -929,9 +920,9 @@
 			});
 			nutritionTargets = computeNutritionTargets({
 				weightKg: weight,
-				heightCm: profile?.height_cm ?? null,
-				ageYears: ageFromDob(healthUseDob(profile), Date.now()),
-				sex: profile?.gender ?? null,
+				heightCm: viewerProfile?.height_cm ?? null,
+				ageYears: ageFromDob(viewerDobIso, Date.now()),
+				sex: viewerGender,
 				activityLevel:
 					effective<ActivityLevel>(prefs, 'nutrition_activity_level', 'moderate') ?? 'moderate',
 				goal: effective<WeightGoal>(prefs, 'nutrition_goal', 'maintain') ?? 'maintain',
@@ -1209,8 +1200,6 @@
 	// window), so the "all sources" / "all time" cards stay exact for a
 	// deep-history runner. Unlike the recency cards these are not scoped to
 	// the source filter — the sub-labels say "all sources" / "all time".
-	let totalRuns = $derived(allTimeStats.totalRuns);
-	let longestRun = $derived(allTimeStats.longestRunM);
 
 	/// Current + best run streak. Daily granularity; Strava's grace
 	/// rule means a missing today doesn't break the streak if
@@ -1782,11 +1771,11 @@
 			     no food never sees it). Targets stay null without body metrics
 			     (Art 9 health-consent gate), so the rings render unfilled. -->
 			{#if foodFailed && nutritionShown}
-				{@render readFailed(m('nutrition.loadFailed'), () => loadTodaysNutrition(...nutritionInputs), 'dash-food-load-error')}
+				{@render readFailed(m('nutrition.loadFailed'), () => loadTodaysNutrition(nutritionSettings), 'dash-food-load-error')}
 			{:else if todaysFood.length > 0 && nutritionShown}
 				<NutritionRingsCard consumed={nutritionConsumed} targets={nutritionTargets} />
-				{#if weightFailed}
-					{@render readFailed(m('nutrition.bodyLoadFailed'), () => loadTodaysNutrition(...nutritionInputs), 'dash-weight-load-error')}
+				{#if weightFailed || cardFailed.profile}
+					{@render readFailed(m('nutrition.bodyLoadFailed'), retryBody, 'dash-weight-load-error')}
 				{/if}
 			{/if}
 
@@ -1799,6 +1788,9 @@
 					<DashboardFirstRun hasPlan={planOverview != null} />
 				{/if}
 			{:else}
+			{#if cardFailed.totals && !hasRuns}
+				{@render readFailed(m('runs.loadFailed'), () => loadCard('totals'), 'dash-totals-load-error')}
+			{/if}
 			{#if hasRuns && heroState !== 'ran_today' && runs.length > 0}
 				{@const last = runs[0]}
 				<!-- The last run, as on mobile's Today: "how did that go, and did it
@@ -1947,21 +1939,26 @@
 			<!-- This week lives on the week lead above, and its day strip, climb
 			     and pace in the weekly summary the lead opens (decisions § 2283):
 			     the grid keeps the all-time figures. -->
+			{#if cardFailed.totals}
+				{@render readFailed(m('runs.loadFailed'), () => loadCard('totals'), 'dash-totals-load-error')}
+			{/if}
 			<div class="stat-grid">
-				<div class="stat-card">
-					<span class="stat-label">{m('dash.statTotalRuns')}</span>
-					<span class="stat-value" data-testid="dash-total-runs">{totalRuns}</span>
-					<span class="stat-sub">{m('dash.allSources')}</span>
-				</div>
-				<button
-					type="button"
-					class="stat-card stat-card-button"
-					onclick={() => (periodModal = { type: 'all', date: new Date() })}
-				>
-					<span class="stat-label">{m('dash.statLongestRun')}</span>
-					<span class="stat-value">{formatDistance(longestRun)}</span>
-					<span class="stat-sub">{m('dash.allTime')}</span>
-				</button>
+				{#if allTimeStats}
+					<div class="stat-card">
+						<span class="stat-label">{m('dash.statTotalRuns')}</span>
+						<span class="stat-value" data-testid="dash-total-runs">{allTimeStats.totalRuns}</span>
+						<span class="stat-sub">{m('dash.allSources')}</span>
+					</div>
+					<button
+						type="button"
+						class="stat-card stat-card-button"
+						onclick={() => (periodModal = { type: 'all', date: new Date() })}
+					>
+						<span class="stat-label">{m('dash.statLongestRun')}</span>
+						<span class="stat-value">{formatDistance(allTimeStats.longestRunM)}</span>
+						<span class="stat-sub">{m('dash.allTime')}</span>
+					</button>
+				{/if}
 				<div class="stat-card" class:streak-active={streakCard.current > 0}>
 					<span class="stat-label">{m('dash.statStreak')}</span>
 					<span class="stat-value">

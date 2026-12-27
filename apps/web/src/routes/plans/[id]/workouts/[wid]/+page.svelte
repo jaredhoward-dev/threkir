@@ -85,7 +85,15 @@
 	async function load() {
 		loading = true;
 		loadError = false;
-		const [res, owner] = await Promise.all([fetchWorkout(wid), fetchPlanOwnerId(planId)]);
+		const [res, owner] = await Promise.all([
+			fetchWorkout(wid),
+			// Decides only the "updated by your coach" line, so a failed read
+			// keeps the answer already held.
+			fetchPlanOwnerId(planId).catch((e) => {
+				console.warn('fetchPlanOwnerId failed', e);
+				return ownerId;
+			}),
+		]);
 		workout = res.workout;
 		ownerId = owner;
 		loadError = res.error !== null;

@@ -56,6 +56,14 @@ const THROWING = [
 	'fetchMyDiscoverableArea',
 	'fetchGlobalEffortsForRun',
 	'fetchRaceResultForRun',
+	'fetchRecentRunsForPicker',
+	'fetchRaceListingPhotos',
+	'fetchRaceSession',
+	'fetchRecentRacePings',
+	'fetchLatestRacePings',
+	'fetchPlanOwnerId',
+	'fetchEventMeetPoint',
+	'fetchRunAllTimeStats',
 ];
 
 for (const name of THROWING) {
@@ -173,7 +181,7 @@ test('a failed weight read never asks for a weight already given', () => {
 	before(read('routes/nutrition/fuel/+page.svelte'), '{#if weightFailed}', "m('fuelPlan.weightUnavailable')");
 	assert.match(
 		read('routes/dashboard/DashboardView.svelte'),
-		/\{#if weightFailed\}\s*\{@render readFailed\(m\('nutrition\.bodyLoadFailed'\)/,
+		/\{#if weightFailed \|\| cardFailed\.profile\}\s*\{@render readFailed\(m\('nutrition\.bodyLoadFailed'\), retryBody,/,
 	);
 });
 
@@ -232,4 +240,77 @@ test('people lists and the run race card say a read failed', () => {
 	const race = read('lib/components/RunRaceResult.svelte');
 	assert.match(race, /if \(!hasResult && !resultFailed && isOwner\)/);
 	before(race, '{:else if isOwner && resultFailed}', '{:else if isOwner && candidate}');
+});
+
+// The smaller reads (decisions § 3441).
+
+const LIVE = 'routes/live/event/[id]/[instance]/+page.svelte';
+
+function fnOf(page: string, name: string): string {
+	const start = page.indexOf(`async function ${name}(`);
+	assert.ok(start > 0, `no ${name}`);
+	return page.slice(start, page.indexOf('\n\t}\n', start));
+}
+
+test('a failed poll of the live board keeps the last positions and says they are old', () => {
+	const page = read(LIVE);
+	const refetch = page.slice(page.indexOf('pingRefetcher = new CoalescingRefetcher('), page.indexOf('resultsRefetcher = new'));
+	const onError = refetch.slice(refetch.indexOf('onError:'));
+	assert.match(onError, /pingsFailed = true;/);
+	assert.doesNotMatch(onError, /leaderPings|recentPings/);
+	assert.match(refetch.slice(refetch.indexOf('apply:'), refetch.indexOf('onError:')), /pingsFailed = false;/);
+	assert.match(page, /pingsFailed && pings\.length > 0 \? m\('checkpoint\.refreshFailed'\)/);
+	// A failed first read is not "no live data yet".
+	assert.match(page, /\{#if !pingsFailed\}\s*<div class="empty-inline">/);
+	assert.match(fnOf(page, 'load'), /if \(board\) leaderPings = board\.value;/);
+});
+
+test('one failed read on the live race page leaves the others up, and Retry reads in place', () => {
+	const page = read(LIVE);
+	assert.match(fnOf(page, 'load'), /if \(!held && pingsFailed && resultsFailed && eventFailed && raceFailed\) throw reads\.failure;/);
+	assert.match(page, /\{#if race \|\| !raceFailed\}\s*<div class="status-row">/, 'an unread race is not "Pre-race"');
+	const retry = fnOf(page, 'retryFailed');
+	assert.match(retry, /pingRefetcher\?\.runNow\(\)/);
+	assert.doesNotMatch(retry, /loading/, 'a reload would take the map down');
+	assert.equal(page.split('handsFocus(load,').length - 1, 1, 'only the whole-page error reloads the page');
+});
+
+test('no race control is drawn for a date whose race was not read', () => {
+	const page = read(EVENT_PAGE);
+	assert.match(page, /let raceKnown = \$derived\(raceFor !== null && raceFor === activeInstance\);/);
+	before(page, '{#if !raceKnown}', 'data-testid="race-arm"');
+	assert.match(page, /isRaceDirector: isRaceDirector && raceKnown,/);
+	assert.match(page, /details\.read\(fetchRaceSession\(ev\.id, instance\)\)/);
+	// The poll keeps the race it holds; a time sent asks whether it is a race.
+	assert.match(page, /const fresh = await fetchRaceSession\(event\.id, instance\);[\s\S]{0,160}\} catch \(e\) \{\s*console\.warn/);
+	assert.match(page, /const session = raceKnown \? raceSession : await fetchRaceSession\(event\.id, instance\);/);
+});
+
+test('the run picker, the meeting point and the race photos say a read failed', () => {
+	const page = read(EVENT_PAGE);
+	before(page, '{#if runOptionsError !== null}', "m('clubEvent.noRecentRuns')");
+	assert.match(page, /details\.read\(fetchEventMeetPoint\(ev\.id\)\)/);
+	const run = read('routes/events/[id]/GroupRunView.svelte');
+	assert.match(run, /\{#if meetFailed\}/);
+	assert.match(run, /\{#if isHost && !meetFailed\}\s*<button[^>]*onclick=\{\(\) => \(showEdit = true\)\}/, 'an edit would carry no pin');
+	for (const path of ['routes/races/[id]/+page.svelte', 'routes/share/race/[id]/+page.svelte']) {
+		assert.match(read(path), /\{#if photosError !== null \|\| photos\.length > 0\}/, path);
+	}
+});
+
+test('a failed plan owner read keeps the answer held, and only a line depends on it', () => {
+	const page = read('routes/plans/[id]/workouts/[wid]/+page.svelte');
+	assert.match(page, /fetchPlanOwnerId\(planId\)\.catch\(\(e\) => \{[^}]*return ownerId;/);
+	assert.equal([...page.matchAll(/\bownerId\b/g)].length, 4, 'a new use must say what a failed read does to it');
+});
+
+test('the roadbook says the weight could not be read before asking for one', () => {
+	const page = read('routes/routes/[id]/roadbook/+page.svelte');
+	before(page, '{#if weightFailed}', "m('fuelPlan.weightUnavailable')");
+	assert.match(page, /if \(profileRes\.error\) throw dbError\(profileRes\.error\);/);
+	assert.match(page, /handsFocus\(loadFuelPrefs,/);
+});
+
+test('Settings names no detail level until the runs were counted', () => {
+	assert.match(read('routes/settings/display/+page.svelte'), /runCount === null \? null : disclosureLevel\(/);
 });
