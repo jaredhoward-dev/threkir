@@ -593,7 +593,6 @@
 		}
 	}
 
-	let canSave = $derived(routed && routeName.trim().length > 0);
 
 	function handleOutAndBack() {
 		if (builderBusy) return;
@@ -1656,7 +1655,7 @@
 			<button
 				type="submit"
 				class="btn btn-primary"
-				disabled={!canSave}
+				disabled={!routed || !routeName.trim()}
 				aria-disabled={saving}
 			>
 				{#if saving}
