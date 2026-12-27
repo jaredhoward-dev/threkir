@@ -3696,6 +3696,31 @@ void main() {
       expect(mark().onPressed, isNotNull);
     });
 
+    _tallTest("a write that lands on the old date leaves the new date's race "
+        'to be drawn when it answers', (tester) async {
+      final hold = Completer<void>();
+      final social = series('owner', raceStatus: 'running')
+        ..holdEnd = Completer<void>()
+        ..raceHolds[second()] = hold;
+      await pumpEvent(tester, social);
+      await endRace(tester);
+      expect(social.ended, [social.startsAt]);
+      await tester.tap(find.byType(ChoiceChip).at(1));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('race-session-loading')), findsOneWidget);
+      social.holdEnd!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      hold.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('race-session-loading')), findsNothing);
+      expect(find.text(l10n.eventRaceEnd), findsOneWidget);
+      await clearBanner(tester);
+    });
+
     _tallTest('an End that answers after the date was changed is not drawn as '
         "the new date's race", (tester) async {
       final social = series('owner', raceStatus: 'running')
