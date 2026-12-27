@@ -4,15 +4,14 @@ import assert from 'node:assert/strict';
 import { RaceSessionAsks } from './race_session_ask.ts';
 
 function server() {
-	const s = {
-		code: null as string | null,
-		asks: 0,
-		asked: new RaceSessionAsks(async () => {
-			s.asks++;
-			return s.code === null ? { data: true, error: null } : { data: null, error: { code: s.code, message: 'refused' } };
-		})
-	};
-	return s;
+	const state: { code: string | null; asks: number } = { code: null, asks: 0 };
+	const asked = new RaceSessionAsks(async () => {
+		state.asks++;
+		return state.code === null
+			? { data: true, error: null }
+			: { data: null, error: { code: state.code, message: 'refused' } };
+	});
+	return Object.assign(state, { asked });
 }
 
 test('an ask the server did not answer is a failure, and so is the next one a rowless read makes', async () => {
