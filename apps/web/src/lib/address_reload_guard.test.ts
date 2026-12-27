@@ -67,7 +67,7 @@ function walk(node: unknown, visit: (n: Node) => void): void {
 	for (const value of Object.values(node)) if (typeof value === 'object') walk(value, visit);
 }
 
-function isCall(node: unknown, name: string): node is Node {
+function isCall(node: unknown, name: string): boolean {
 	if (!isNode(node) || node.type !== 'CallExpression') return false;
 	const callee = node.callee as Node;
 	if (callee.type === 'Identifier') return callee.name === name;
@@ -135,7 +135,7 @@ export function loadsOnce(source: string, loadReadsParams: boolean): boolean {
 				}
 			}
 		} else if (statement.type === 'ExpressionStatement') {
-			const call = statement.expression;
+			const call = statement.expression as Node;
 			if (isCall(call, 'onMount')) mounts.push(call);
 			else if (isCall(call, '$effect')) effects.push(call);
 		}
