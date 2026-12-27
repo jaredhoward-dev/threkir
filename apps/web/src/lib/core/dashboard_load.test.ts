@@ -63,12 +63,12 @@ test('dashboard: the reads with no dependency all share one batch', () => {
 	for (const call of [
 		'fetchRunsForDashboard(',
 		'fetchRunAllTimeStats(',
-		'fetchPersonalRecords(',
 		'fetchActivePlanOverview(',
-		'fetchNextRsvpedEvent(',
-		'fetchFitnessSnapshots(',
 		'loadSettings(',
 		'loadGym(',
+		"loadCard('records'",
+		"loadCard('event'",
+		"loadCard('trend'",
 		'fetchDashboardProfile(',
 	]) {
 		assert.ok(batch![1].includes(call), `${call}) belongs in the opening batch`);
@@ -84,6 +84,7 @@ test('dashboard: every additive read in the batch is individually guarded', () =
 	assert.match(batch![1], /loadSettings\(uid\)\.catch\(/);
 	assert.match(SRC, /async function loadGym\(\)[\s\S]*?\n\t\t\} catch \(e\) \{/);
 	assert.match(SRC, /async function fetchDashboardProfile\(\)[\s\S]*?catch \(_\) \{\s*return null;/);
+	assert.match(SRC, /async function loadCard\([\s\S]*?catch \(e\) \{[\s\S]{0,90}cardFailed\[card\] = true;/);
 });
 
 test('dashboard: the runs-dependent work stays downstream of the batch', () => {
@@ -151,4 +152,10 @@ test('dashboard: a failed gym or food read is said on screen, not drawn as nothi
 	assert.match(SRC, /let isNewAccount = \$derived\([^;]*!gymWorkoutsFailed\)/);
 	// An exercise count needs the sets.
 	assert.equal(count(/\{#if !gymSetsFailed\}/), 2);
+});
+
+test('dashboard: a failed run count does not turn a runner with runs into a new account', () => {
+	// `fetchRunAllTimeStats` answers 0 for a failed count (decisions § 3426).
+	assert.match(SRC, /let hasRuns = \$derived\(Math\.max\(allTimeStats\.totalRuns, runs\.length\) > 0\)/);
+	assert.match(SRC, /let isNewAccount = \$derived\(!hasRuns && /);
 });

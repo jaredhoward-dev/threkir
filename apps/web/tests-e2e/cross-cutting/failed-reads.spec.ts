@@ -229,4 +229,66 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await error.getByRole('button', { name: 'Retry' }).click();
 		await expect(page.locator('.person-row', { hasText: 'Alex Chen' })).toBeVisible({ timeout: 10_000 });
 	});
+
+	test('nutrition asks for no body metrics when the weight could not be read', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'body_metrics');
+		await page.goto('/nutrition');
+		const error = page.getByTestId('body-load-failed');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('macro-rings')).toBeVisible();
+		await expect(page.getByTestId('no-targets')).toHaveCount(0);
+		await expect(page.getByTestId('water-budget')).toHaveCount(0);
+
+		release();
+		await page.getByTestId('body-retry').click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
+		await expect(page.getByTestId('water-budget')).toBeVisible();
+	});
+
+	test('the body page shows no empty form when the weight could not be read', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'body_metrics');
+		await page.goto('/settings/body');
+		await expect(page.getByTestId('prefs-load-error')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('weight')).toHaveCount(0);
+
+		release();
+		await page.getByTestId('prefs-load-retry').click();
+		await expect(page.getByTestId('weight')).not.toHaveValue('', { timeout: 10_000 });
+	});
+
+	test('gear that could not be read is not "No shoes yet"', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'gear_with_distance');
+		await page.goto('/settings/gear');
+		const error = page.getByTestId('gear-load-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('gear-empty')).toHaveCount(0);
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
+	});
+
+	test('coaching says which list could not be read', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'coach_athletes', 'athlete_id=eq.');
+		await page.goto('/coaching');
+		const error = page.getByTestId('coaching-coaches-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText("You're not linked to any coach yet.")).toHaveCount(0);
+		await expect(page.getByTestId('coaching-load-error')).toHaveCount(0);
+
+		release();
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
+	});
+
+	test('Home says the next event could not be read', async ({ page, mockRoute }) => {
+		const release = await failUntilReleased(mockRoute, page, 'event_attendees', 'instance_start=lte.');
+		await page.goto('/dashboard');
+		const error = page.getByTestId('dash-event-load-error');
+		await expect(error).toBeVisible({ timeout: 15_000 });
+
+		release();
+		await page.getByTestId('dash-event-load-error-retry').click();
+		await expect(error).toHaveCount(0, { timeout: 10_000 });
+	});
 });

@@ -152,6 +152,9 @@
 	const waterMl = $derived(waterByDay[viewDate]?.ml ?? null);
 	const waterFailed = $derived(waterByDay[viewDate]?.failed ?? false);
 	let weightKg = $state<number | null>(null);
+	// The weight or the profile could not be read: the goals worked out from
+	// them are left out, and nobody is asked to add what they already gave.
+	let bodyUnknown = $state(false);
 	let exerciseMinutes = $state(0);
 	// The viewed day's runs or lifts could not be read: the goals on screen
 	// leave exercise out and say so, never as a day with none.
@@ -384,7 +387,10 @@
 			// viewed day's runs + gym sessions for the "base + exercise" goal.
 			const [settings, weight, profileRes, dayRuns, dayGym] = await Promise.all([
 				loadSettings(auth.user.id),
-				fetchLatestWeightKg(),
+				fetchLatestWeightKg().then(
+					(kg) => ({ kg, error: null }),
+					(error: unknown) => ({ kg: null, error }),
+				),
 				supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
 				fetchRunsWithError({
 					startedAtFrom: dayWindow.startIso,
@@ -396,10 +402,13 @@
 				}),
 			]);
 			if (!current()) return;
-			weightKg = weight;
+			const bodyError = weight.error ?? profileRes.error;
+			if (bodyError) console.warn('nutrition: body metrics read failed', bodyError);
+			bodyUnknown = bodyError !== null;
+			weightKg = bodyUnknown ? null : weight.kg;
 			// The diary stays usable when the day's exercise cannot be read, so
 			// this is its own state with its own retry, not the page's error.
-			const exercise = dayExercise({ runs: dayRuns, gym: dayGym, weightKg: weight });
+			const exercise = dayExercise({ runs: dayRuns, gym: dayGym, weightKg });
 			if (!exercise.known) console.warn('nutrition: day exercise read failed', exercise.error);
 			exerciseUnknown = !exercise.known;
 			isTrainingDay = exercise.known && exercise.trainingDay;
@@ -419,7 +428,7 @@
 				activityLevel: effective<ActivityLevel>(settings, 'nutrition_activity_level', 'moderate') ?? 'moderate',
 				goal: effective<WeightGoal>(settings, 'nutrition_goal', 'maintain') ?? 'maintain',
 			};
-			bodyInput = body;
+			bodyInput = bodyUnknown ? null : body;
 			targets = computeNutritionTargets({ ...body, exerciseKcal });
 
 			// The plan governing this day replaces the computed target, so a
@@ -1203,7 +1212,19 @@
 					</button>
 				</p>
 			{/if}
-			{#if !dayTargets}
+			{#if bodyUnknown}
+				<div class="exercise-unknown" role="alert" data-testid="body-load-failed">
+					<span class="material-symbols" aria-hidden="true">error</span>
+					<span>{m('nutrition.bodyLoadFailed')}</span>
+					<button
+						class="btn btn-outline btn-sm"
+						type="button"
+						aria-disabled={exerciseRetrying}
+						onclick={handsFocus(retryExercise, ['[data-testid="body-retry"]', '#main-content h1'])}
+						data-testid="body-retry"
+					>{m('nutrition.retry')}</button>
+				</div>
+			{:else if !dayTargets}
 				<div class="no-targets" data-testid="no-targets">
 					<p class="section-hint">
 						<span class="material-symbols hint-icon" aria-hidden="true">info</span>
@@ -1426,10 +1447,10 @@
 				{#snippet trailing()}
 					<div class="budget-head" aria-live="polite">
 						{#if waterMl !== null}
-							<span class="water-amount">{litres(waterMl)} / {litres(waterTargetMl)} L</span>
-							{#if waterBudget.reached}
+							<span class="water-amount">{litres(waterMl)}{#if !bodyUnknown}{' '}/ {litres(waterTargetMl)}{/if} L</span>
+							{#if !bodyUnknown && waterBudget.reached}
 								<span class="budget-chip budget-on" data-testid="water-budget">{m('nutrition.waterGoalReached')}</span>
-							{:else}
+							{:else if !bodyUnknown}
 								<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterRemaining', { n: litres(waterBudget.remainingMl) })}</span>
 							{/if}
 						{/if}
@@ -1445,7 +1466,7 @@
 			{:else}
 				<div class="water-controls">
 					<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} disabled={waterMl === null} aria-label={m('nutrition.waterRemove')}>−</button>
-					<div class="water-pips" class:water-pips-reached={waterBudget.reached} aria-hidden="true">
+					<div class="water-pips" class:water-pips-reached={!bodyUnknown && waterBudget.reached} aria-hidden="true">
 						{#each Array(pipCount) as _, i (i)}
 							<span class="water-pip" class:filled={i < drunkPips}></span>
 						{/each}

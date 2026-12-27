@@ -102,6 +102,8 @@
 		if (!auth.user) return;
 		try {
 			const settings = await loadSettings(auth.user.id);
+			carbsPrefG = effective<number>(settings, 'carbs_per_hour', DEFAULT_CARBS_PER_HOUR_G) ?? DEFAULT_CARBS_PER_HOUR_G;
+			fluidPrefMl = effective<number>(settings, 'fluid_per_hour', DEFAULT_FLUID_PER_HOUR_ML) ?? DEFAULT_FLUID_PER_HOUR_ML;
 			if (weightFluid) {
 				const [weight, profileRes] = await Promise.all([
 					fetchLatestWeightKg(),
@@ -109,8 +111,6 @@
 				]);
 				consentedWeightKg = healthUseWeightKg(profileRes.data, weight);
 			}
-			carbsPrefG = effective<number>(settings, 'carbs_per_hour', DEFAULT_CARBS_PER_HOUR_G) ?? DEFAULT_CARBS_PER_HOUR_G;
-			fluidPrefMl = effective<number>(settings, 'fluid_per_hour', DEFAULT_FLUID_PER_HOUR_ML) ?? DEFAULT_FLUID_PER_HOUR_ML;
 		} catch {
 			// Keep the defaults — fueling figures are an auxiliary overlay.
 		}

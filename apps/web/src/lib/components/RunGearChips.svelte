@@ -6,6 +6,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
 		runId: string;
@@ -22,14 +23,31 @@
 
 	const canManage = $derived(auth.user?.id === runOwnerId);
 
-	onMount(async () => {
-		assigned = await fetchRunGear(runId);
+	// Until the run's own gear is read there is nothing to edit: saving the
+	// picker replaces the whole set, so an unread one would be wiped.
+	let failed = $state(false);
+
+	async function loadAssigned() {
+		try {
+			assigned = await fetchRunGear(runId);
+			failed = false;
+		} catch (e) {
+			console.error('run gear read failed', e);
+			failed = true;
+		}
 		loading = false;
-	});
+	}
+	onMount(loadAssigned);
 
 	async function openEditor() {
 		if (myGear.length === 0) {
-			myGear = await fetchMyGear();
+			try {
+				myGear = await fetchMyGear();
+			} catch (e) {
+				console.error('gear read failed', e);
+				showToast(m('settingsGear.loadFailed'), 'error');
+				return;
+			}
 		}
 		selected = new Set(assigned.map((g) => g.id));
 		editing = true;
@@ -39,7 +57,8 @@
 		saving = true;
 		try {
 			await setRunGear(runId, Array.from(selected));
-			assigned = await fetchRunGear(runId);
+			// Saved: what was picked is what the run carries, read back or not.
+			assigned = await fetchRunGear(runId).catch(() => myGear.filter((g) => selected.has(g.id)));
 			editing = false;
 		} catch (e) {
 			showToast(m('runGearChips.saveFailed', { error: errorCopy(e, m, 'runGearChips.saveFailed') }), 'error');
@@ -58,6 +77,13 @@
 
 {#if loading}
 	<!-- silent — gear is decorative -->
+{:else if failed}
+	{#if canManage}
+		<div class="gear-strip" role="alert" data-testid="run-gear-load-error">
+			<span class="muted">{m('settingsGear.loadFailed')}</span>
+			<button class="edit-btn" onclick={handsFocus(loadAssigned, '.gear-strip .edit-btn')}>{m('settingsGear.rotationsRetry')}</button>
+		</div>
+	{/if}
 {:else if assigned.length > 0 || canManage}
 	<div class="gear-strip">
 		{#each assigned as g (g.id)}

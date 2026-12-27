@@ -12,6 +12,8 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { loadSettings, effective } from '#lib/settings/settings.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { fetchLatestWeightKg } from '#lib/core/data.ts';
 	import { healthUseWeightKg } from '#lib/core/health_consent.ts';
 	import { coachFuelEnabled } from '#lib/nutrition/coach_fuel_flag.ts';
@@ -42,6 +44,7 @@
 	// A weight the Art 9 gate lets the fluid rate use, or null (decisions
 	// § 1976). Read only for the signed-in runner's own record.
 	let consentedWeightKg = $state<number | null>(null);
+	let weightFailed = $state(false);
 
 	$effect(() => {
 		if (enabled) void loadPrefs();
@@ -59,12 +62,15 @@
 					fetchLatestWeightKg(),
 					supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
 				]);
+				if (profileRes.error) throw dbError(profileRes.error);
 				consentedWeightKg = healthUseWeightKg(profileRes.data, weight);
+				weightFailed = false;
 			}
 		} catch (e) {
 			// The defaults still give a plan; the source label says which rate
 			// the totals used, so a failed read is visible rather than silent.
 			console.error('fuel page: settings load failed', e);
+			weightFailed = weightFluid;
 		}
 	}
 
@@ -206,7 +212,10 @@
 					{m('fuelPlan.weightToggle')}
 				</label>
 				<p class="section-hint" id="fuel-weight-hint" data-testid="fuel-weight-hint">
-					{#if consentedWeightKg == null}
+					{#if weightFailed}
+						<span role="alert">{m('nutrition.bodyLoadFailed')}</span>
+						<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(loadPrefs, ['[data-testid="fuel-weight-retry"]', '[data-testid="fuel-weight"]:enabled', '#main-content h1'])} data-testid="fuel-weight-retry">{m('nutrition.retry')}</button>
+					{:else if consentedWeightKg == null}
 						{m('fuelPlan.weightUnavailable')}
 						<a href="/settings/body#body-metrics">{m('settingsLayout.tabBody')}</a>
 					{:else}

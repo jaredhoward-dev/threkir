@@ -41,6 +41,7 @@
 	let result = $state<RaceResultForRun | null>(null);
 	let candidate = $state<RaceMatchCandidate | null>(null);
 	let loading = $state(true);
+	let resultFailed = $state(false);
 
 	// RunSignUp requires a bib to scope the pull to this runner's own result
 	// (issue #360 — an unscoped fetch would enrich the run with a stranger's
@@ -67,13 +68,15 @@
 		loading = true;
 		try {
 			result = await fetchRaceResultForRun(runId);
-		} catch {
-			result = null;
+			resultFailed = false;
+		} catch (e) {
+			console.warn('race result read failed', e);
+			resultFailed = true;
 		}
 		onlisting?.(result?.race_listing?.id ?? null);
 		// Auto-match seam: only offer a candidate when no official result is
-		// already stamped. Best-effort — a failure here must never break the page.
-		if (!hasResult && isOwner) {
+		// already stamped, which a failed read cannot tell. Best-effort — a failure here must never break the page.
+		if (!hasResult && !resultFailed && isOwner) {
 			try {
 				const fixes = raceMatchFixes(track);
 				const start = fixes.length > 0 ? { lat: fixes[0].lat, lng: fixes[0].lng } : null;
@@ -198,6 +201,11 @@
 					{m('races.viewResults')}
 				</a>
 			{/if}
+		</section>
+	{:else if isOwner && resultFailed}
+		<section class="section" role="alert" data-testid="race-result-error">
+			<p class="match-text">{m('raceRetime.loadFailed')}</p>
+			<button class="btn btn-outline btn-sm" type="button" onclick={handsFocus(load, ['[data-testid="race-result-error"] button', '[data-testid="race-result"] h2', '[data-testid="race-match-prompt"] button'])}>{m('runs.retry')}</button>
 		</section>
 	{:else if isOwner && candidate}
 		<section class="section race-match" data-testid="race-match-prompt">

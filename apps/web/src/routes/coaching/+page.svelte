@@ -50,6 +50,8 @@
 	let athletes = $state<CoachAthleteLink[]>([]);
 	let pending = $state<PendingCoachInvite[]>([]);
 	let coaches = $state<CoachAthleteLink[]>([]);
+	let pendingFailed = $state(false);
+	let coachesFailed = $state(false);
 	let roster = $state<CoachRosterRow[]>([]);
 	let rosterError = $state<string | null>(null);
 	let loading = $state(true);
@@ -63,6 +65,27 @@
 	let confirmAction = $state<PendingConfirm | null>(null);
 	let acting = $state(false);
 
+	// Each fails beside the page, not as it (decisions § 3426).
+	async function loadPending() {
+		try {
+			pending = await fetchPendingCoachInvites();
+			pendingFailed = false;
+		} catch (e) {
+			console.warn('coaching: pending invites read failed', e);
+			pendingFailed = true;
+		}
+	}
+
+	async function loadCoaches() {
+		try {
+			coaches = await fetchMyCoaches();
+			coachesFailed = false;
+		} catch (e) {
+			console.warn('coaching: coaches read failed', e);
+			coachesFailed = true;
+		}
+	}
+
 	async function load() {
 		loading = true;
 		loadError = null;
@@ -71,15 +94,13 @@
 		// (or under CI load) onMount can fire before fetchUser resolves,
 		// leaving an empty roster that never refills.
 		await auth.ready();
-		const [athletesResult, p, c, rosterResult] = await Promise.all([
+		const [athletesResult, rosterResult] = await Promise.all([
 			fetchMyAthletesWithError(),
-			fetchPendingCoachInvites(),
-			fetchMyCoaches(),
-			fetchCoachRosterSummaryWithError()
+			fetchCoachRosterSummaryWithError(),
+			loadPending(),
+			loadCoaches()
 		]);
 		athletes = athletesResult.athletes;
-		pending = p;
-		coaches = c;
 		roster = rosterResult.rows;
 		rosterError = rosterResult.error ? errorCopy(rosterResult.error, m, 'coaching: rosterError') : null;
 		loadError = athletesResult.error ? errorCopy(athletesResult.error, m, 'coaching: loadError') : null;
@@ -158,7 +179,7 @@
 		try {
 			const token = await createCoachInvite();
 			await copyLink(token);
-			pending = await fetchPendingCoachInvites();
+			await loadPending();
 		} catch (e: unknown) {
 			showToast(errorCopy(e, m, 'coaching.createInviteFailed', 'coaching.createInviteFailed'), 'error');
 		} finally {
@@ -256,6 +277,13 @@
 			<button class="btn btn-outline" onclick={handsFocus(load, ['[data-testid="coaching-load-error"] button', '#main-content h1'])}>{m('coaching.retry')}</button>
 		</div>
 	{:else}
+		{#snippet sectionFailed(title: string, retry: () => Promise<void>, testid: string, heading: string)}
+			<div class="error-banner" role="alert" data-testid={testid}>
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div><strong>{title}</strong></div>
+				<button class="btn btn-outline" onclick={handsFocus(retry, [`[data-testid="${testid}"] button`, heading])}>{m('coaching.retry')}</button>
+			</div>
+		{/snippet}
 		{#if roster.length > 0 || rosterError}
 			<section class="card" data-testid="roster-section">
 				<div class="card-head">
@@ -376,7 +404,7 @@
 		<section class="card">
 			<div class="card-head">
 				<div>
-					<h2>{m('coaching.myAthletes')}</h2>
+					<h2 id="coaching-athletes-heading">{m('coaching.myAthletes')}</h2>
 					<p class="muted">{m('coaching.myAthletesSub')}</p>
 				</div>
 				<button class="btn btn-primary" onclick={mintInvite} disabled={minting}>
@@ -384,6 +412,9 @@
 				</button>
 			</div>
 
+			{#if pendingFailed}
+				{@render sectionFailed(m('coaching.invitesLoadFailed'), loadPending, 'coaching-invites-error', '#coaching-athletes-heading')}
+			{/if}
 			{#if pending.length > 0}
 				<ul class="link-list pending-list">
 					{#each pending as inv (inv.id)}
@@ -438,11 +469,13 @@
 		<section class="card">
 			<div class="card-head">
 				<div>
-					<h2>{m('coaching.myCoaches')}</h2>
+					<h2 id="coaching-coaches-heading">{m('coaching.myCoaches')}</h2>
 					<p class="muted">{m('coaching.myCoachesSub')}</p>
 				</div>
 			</div>
-			{#if coaches.length === 0}
+			{#if coachesFailed}
+				{@render sectionFailed(m('coaching.coachesLoadFailed'), loadCoaches, 'coaching-coaches-error', '#coaching-coaches-heading')}
+			{:else if coaches.length === 0}
 				<p class="empty">{m('coaching.noCoaches')}</p>
 			{:else}
 				<ul class="link-list">
