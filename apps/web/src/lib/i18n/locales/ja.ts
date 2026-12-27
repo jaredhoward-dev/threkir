@@ -5274,6 +5274,7 @@ export const messages = {
 	"races.trainForThis": "このレースに向けてトレーニング",
 	"races.buildPlan": "このレースのプランを作成",
 	"races.tailorWithAi": "AIで調整する",
+	"races.tailorRunsFailed": "最近のランを読み込めなかったため、「AIで調整する」には最近の記録が含まれません。",
 	"racePlan.describeRace": "レース：{name}（{date}）。",
 	"racePlan.describeDistance": "距離：{distance}。",
 	"racePlan.describeGoal": "目標タイム：{time}。",

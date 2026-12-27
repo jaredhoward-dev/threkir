@@ -108,6 +108,64 @@ test.describe('/races/[id] — build a plan from a race', () => {
 		expect(describe).not.toMatch(/volume|longest/i);
 	});
 
+	test('with the recent runs unread, the page says the AI description lacks them, and Retry adds them', async ({
+		page,
+		mockRoute,
+	}) => {
+		const id = await insertRaceListing({
+			provider: 'runsignup',
+			name: `E2E Race Plan Unread ${Date.now()}`,
+			race_date: browserDate(70),
+			distance_m: 42_195,
+		});
+		listings.push(id);
+
+		let fail = true;
+		await mockRoute(
+			page,
+			(url) =>
+				url.pathname.endsWith('/rest/v1/runs') &&
+				url.searchParams.has('started_at') &&
+				(url.searchParams.get('select') ?? '').includes('duration_s') &&
+				!url.searchParams.has('race_listing_id'),
+			async (route) => {
+				if (fail) {
+					await route.fulfill({ status: 400, contentType: 'application/json', body: '{"message":"boom"}' });
+					return;
+				}
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify([
+						{
+							id: crypto.randomUUID(),
+							started_at: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+							distance_m: 10_000,
+							duration_s: 3000,
+							activity_type: 'run',
+							metadata: {},
+							source: 'app',
+						},
+					]),
+				});
+			},
+		);
+
+		await page.goto(`/races/${id}`);
+		const error = page.getByTestId('race-detail-effort-error');
+		await expect(error).toContainText("Couldn't load your recent runs", { timeout: 15_000 });
+		const ai = page.getByTestId('race-detail-tailor-ai');
+		const describe = async () =>
+			new URL((await ai.getAttribute('href'))!, 'https://example.test').searchParams.get('describe') ?? '';
+		expect(await describe()).not.toContain('Recent effort');
+
+		fail = false;
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(error).toHaveCount(0, { timeout: 15_000 });
+		expect(await describe()).toContain('Recent effort');
+		await expect(ai).toBeFocused();
+	});
+
 	test('an active plan ending before the race offers "Add to my season", which starts after it', async ({ page }) => {
 		const planEnd = browserDate(400);
 		const { error } = await getAdminClient().from('training_plans').insert({

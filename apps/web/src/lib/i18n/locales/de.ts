@@ -5279,6 +5279,7 @@ export const messages = {
 	"races.trainForThis": "Für dieses Rennen trainieren",
 	"races.buildPlan": "Plan für dieses Rennen erstellen",
 	"races.tailorWithAi": "Mit KI anpassen",
+	"races.tailorRunsFailed": "Deine letzten Läufe konnten nicht geladen werden, daher fehlt bei „Mit KI anpassen“ deine letzte Leistung.",
 	"racePlan.describeRace": "Rennen: {name} am {date}.",
 	"racePlan.describeDistance": "Distanz: {distance}.",
 	"racePlan.describeGoal": "Zielzeit: {time}.",
