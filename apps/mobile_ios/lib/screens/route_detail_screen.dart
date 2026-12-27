@@ -203,12 +203,14 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// The route, under the id it has now: a sync can give one that is not on
   /// the server yet another id while its page is open (decisions § 3435).
   /// Nothing else here reads the widget's own, so no call can name the old id.
+  /// It stays under the new one when that is removed elsewhere: the server can
+  /// hold another account's route under the old (decisions § 3438).
   cm.Route get _route {
     final given = widget.route;
     if (!widget.isOwner) return given;
     final id = widget.routeStore.currentRouteId(given.id);
-    if (id == given.id) return given;
     final held = _renamed;
+    if (id == given.id) return held ?? given;
     return held?.id == id
         ? held!
         : _renamed = widget.routeStore.currentRoute(given);
