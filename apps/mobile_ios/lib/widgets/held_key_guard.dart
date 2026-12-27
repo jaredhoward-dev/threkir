@@ -20,13 +20,13 @@ class HeldKeyGuard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        includeSemantics: false,
-        onKeyEvent: (_, event) => event is KeyRepeatEvent &&
-                _activationKeys.contains(event.logicalKey)
-            ? KeyEventResult.handled
-            : KeyEventResult.ignored,
-        child: child,
-      );
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onKeyEvent: (_, event) =>
+        event is KeyRepeatEvent && _activationKeys.contains(event.logicalKey)
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored,
+    child: child,
+  );
 }
