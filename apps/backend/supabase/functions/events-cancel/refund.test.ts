@@ -7,7 +7,7 @@
 /// Run with `cd apps/backend && deno test --no-check --allow-read
 /// supabase/functions/events-cancel/refund.test.ts`.
 
-import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals, assertRejects } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
 import {
   buildRefundParams,
@@ -26,6 +26,7 @@ import {
   type StripeRefunds,
   PaymentElsewhereError,
   stripeRestRefunds,
+  stripeRefundCheck,
 } from './refund.ts';
 
 type Row = Record<string, unknown>;
@@ -421,4 +422,25 @@ Deno.test('refundOrder — an order that moved since it was read says where it w
   const { stripe, keys } = fakeStripe();
   const gone = await refundOrder(stripe, orderDb({ id: 'another' }).client, ORDER);
   assertEquals([gone.code, keys.length], ['order_gone', 0]);
+});
+
+Deno.test('stripeRefundCheck says yes only when refunds that have not failed cover the payment', async () => {
+  const ask = (charge: unknown, metadata = {}, status = 200) =>
+    stripeRefundCheck('sk', ['here.supabase.co'], (url) => {
+      assert(String(url).endsWith('/pi_1?expand[]=latest_charge.refunds'));
+      return Promise.resolve(Response.json({ latest_charge: charge, metadata }, { status }));
+    })('pi_1');
+  const paid = (refunds: unknown[], over = {}) => ({ amount: 2000, refunded: true, refunds: { data: refunds, has_more: false }, ...over });
+  const r = (status: string, amount = 2000) => ({ status, amount });
+  assertEquals(await ask(paid([r('failed'), r('pending')])), true);
+  assertEquals(await ask(paid([r('succeeded', 500), r('succeeded', 1500)])), true);
+  assertEquals(await ask(paid([r('failed')])), false, 'the charge can say refunded for longer than it is');
+  assertEquals(await ask(paid([r('failed', 500), r('succeeded', 1500)])), false);
+  assertEquals(await ask(paid([r('requires_action')])), false);
+  assertEquals(await ask(paid([r('succeeded')], { refunded: false })), false);
+  assertEquals(await ask(paid([r('succeeded')], { refunds: { data: [r('succeeded')], has_more: true } })), false);
+  await assertRejects(() => ask({ amount: 2000, refunded: true }));
+  await assertRejects(() => ask(null));
+  await assertRejects(() => ask(paid([r('succeeded')]), {}, 500));
+  await assertRejects(() => ask(paid([r('succeeded')]), { env: 'other.supabase.co' }), PaymentElsewhereError);
 });

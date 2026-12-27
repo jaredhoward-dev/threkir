@@ -154,12 +154,12 @@ select lives_ok(
 select results_eq(
   $$ select stripe_payment_intent_id, state, amount_cents from unmatched_payments
       where stripe_payment_intent_id like 'pi_dr_%' order by id $$,
-  $$ values ('pi_dr_1'::text, 'needs_person'::text, 2000), ('pi_dr_3', 'refund_due', 2000), ('pi_dr_5', 'refunded', 2000),
-            ('pi_dr_6', 'refunded', 2000), ('pi_dr_7', 'needs_person', 2000),
+  $$ values ('pi_dr_1'::text, 'needs_person'::text, 2000), ('pi_dr_2', 'refunded', 2000), ('pi_dr_3', 'refund_due', 2000), ('pi_dr_5', 'refunded', 2000),
+            ('pi_dr_6', 'refunded', 2000), ('pi_dr_7', 'needs_person', 2000), ('pi_dr_8', 'refunded', 2000),
             ('pi_dr_9', 'refund_due', 2000), ('pi_dr_10', 'refunded', 2000), ('pi_dr_11', 'needs_person', 2000),
             ('pi_dr_12', 'needs_person', 2000), ('pi_dr_13', 'refunded', 2000),
             ('pi_dr_61', 'refunded', 5000) $$,
-  'a dropped date, a part sent back and a part that still can be are kept; a seat that was had is not');
+  'a dropped date, a part sent back and a part that still can be are kept, and so is a payment that stands (§ 3440)');
 select is(pg_temp.problem(1), 'date_dropped 2000', 'the dropped date stays on the list by that name');
 select is(pg_temp.problem(5), 'part_refund_returned 300', 'so does the part still owed, and not the one settled before');
 select is(pg_temp.problem(61), 'part_refund_returned 1000', 'and a donation''s');

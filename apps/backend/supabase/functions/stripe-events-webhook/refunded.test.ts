@@ -196,6 +196,7 @@ function paidBack(ledger: 'event_orders' | 'donations', failedAt: string, failur
         delete: () => b,
         update: (v: Record<string, unknown>) => (set = v, b),
         eq: () => b,
+        lte: () => b,
         is: () => b,
         maybeSingle: () => Promise.resolve(answer()),
         then: (ok: (v: unknown) => unknown) =>
@@ -263,5 +264,35 @@ Deno.test('a full refund heard while the payment is listed is still timed, so th
     const at = new Date('2026-12-26T12:00:00Z');
     await refund(client, charge(), at);
     assertEquals([row.status, row.refunded_at], ['refund_failed', at.toISOString()], ledger);
+  }
+});
+
+Deno.test('on either ledger a tie goes to what stands at Stripe', async () => {
+  const at = '2026-12-26T10:00:00.000Z';
+  const failed = readRefund({ id: 're_1', payment_intent: 'pi_1', status: 'failed', amount: 2000 });
+  const record = { status: 'failed', amount_cents: 2000, failed_at: at, updated_at: at };
+  const answers = [[() => Promise.resolve(true), 200, 'refunded'], [() => Promise.resolve(false), 200, 'refund_failed'],
+    [() => Promise.reject(new Error('down')), 500, 'refund_failed'], [null, 200, 'refund_failed']] as const;
+  for (
+    const [ledger, refund, reverse] of [
+      ['event_orders', handleOrderRefunded, handleOrderRefundReversed],
+      ['donations', handleDonationRefunded, handleDonationRefundReversed],
+    ] as const
+  ) {
+    for (const [check, status, want] of answers) {
+      for (const before of ['paid', 'refund_failed']) {
+        const { row, client } = paidBack(ledger, at, [record]);
+        row.status = before;
+        assertEquals((await refund(client, charge(), new Date(at), check))!.status, status, `${ledger} ${before}`);
+        assertEquals(row.status, want, `${ledger} ${before}`);
+      }
+      const { row, client } = paidBack(ledger, at, [record]);
+      assertEquals((await reverse(client, failed, new Date(at), check))!.status, status, ledger);
+      assertEquals(row.status, want, ledger);
+      // A later event about the same failure asks again while it is listed.
+      await reverse(client, failed, new Date(at), () => Promise.resolve(true));
+      assertEquals(row.status, 'refunded', ledger);
+      assertEquals(Date.parse(row.refunded_at as string) > Date.parse(at), true, `${ledger}: kept as later than the failure, for an erasure to read`);
+    }
   }
 });

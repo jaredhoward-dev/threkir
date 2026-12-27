@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-26';
+	const lastUpdated = '2026-12-27';
 
 	let { data } = $props();
 </script>
@@ -694,6 +694,7 @@
 		<li><strong>Notifications</strong>: 90 days from creation.</li>
 		<li><strong>Push tokens (FCM / APNs)</strong>: 60 days of inactivity.</li>
 		<li><strong>Payout account link (event hosts / fundraiser owners)</strong>: until account deletion, at which point we also close the connected Stripe account (Stripe retains transaction records under its own legal obligations).</li>
+		<li><strong>A payment for an event, or a donation, after its record is deleted with an account</strong>: 180 days from the deletion or from its last refund, or for as long as money is owed back. We keep only the payment's ID, the ID of the deleted record, the amount, and which refunds failed, with no name or account, so that a refund a bank sends back can still be returned.</li>
 		<li><strong>Background-job records</strong>: 30 days after completion.</li>
 		<li><strong>Rate-limit counters</strong>: 24 hours from the window start.</li>
 		<li><strong>Sentry events</strong>: 90 days (Sentry's default).</li>

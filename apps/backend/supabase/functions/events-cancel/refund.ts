@@ -373,6 +373,42 @@ export function stripeRestRefunds(
   };
 }
 
+/// Whether refunds that have not failed cover the whole payment right now. Throws
+/// when Stripe does not say.
+export type RefundCheck = (paymentIntentId: string) => Promise<boolean>;
+
+/// Reads each refund's own status, not only the charge's `refunded` (decisions
+/// § 3440). A list Stripe did not send in full proves nothing.
+export function stripeRefundCheck(
+  secretKey: string,
+  environments: readonly string[],
+  fetchImpl: typeof fetch = fetch,
+): RefundCheck {
+  return async (paymentIntentId) => {
+    const res = await fetchImpl(
+      `${STRIPE_PAYMENT_INTENTS_URL}/${encodeURIComponent(paymentIntentId)}?expand[]=latest_charge.refunds`,
+      { headers: { 'Authorization': `Bearer ${secretKey}`, 'Stripe-Version': STRIPE_READ_VERSION } },
+    );
+    if (!res.ok) throw await stripeError(res, 'paymentIntents.retrieve');
+    const { latest_charge: charge, metadata } = await res.json() as {
+      latest_charge?: {
+        amount?: unknown;
+        refunded?: unknown;
+        refunds?: { data?: Array<{ amount?: unknown; status?: unknown }>; has_more?: unknown } | null;
+      } | null;
+      metadata?: Record<string, string> | null;
+    };
+    if (paymentOrigin(metadata ?? {}, environments) === 'other') throw new PaymentElsewhereError();
+    if (typeof charge?.amount !== 'number' || !Array.isArray(charge.refunds?.data)) {
+      throw new Error('payment has no readable refunds');
+    }
+    const standing = charge.refunds.data
+      .filter((r) => r.status === 'succeeded' || r.status === 'pending')
+      .reduce((sum, r) => sum + (typeof r.amount === 'number' ? r.amount : 0), 0);
+    return charge.refunded === true && charge.refunds.has_more !== true && charge.amount > 0 && standing >= charge.amount;
+  };
+}
+
 async function stripeError(res: Response, call: string): Promise<StripeRefundError> {
   let error: { code?: unknown; message?: unknown } | undefined;
   try {
