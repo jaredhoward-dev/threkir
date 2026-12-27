@@ -15,7 +15,10 @@
 --
 -- The lock is the one mcp_log_manual_run and its undo take
 -- (20280625100000), so a run logged by hand through a connected app and the
--- same run arriving from Strava take turns too.
+-- same run arriving from Strava take turns too. The second lock is the one
+-- the triggers on runs hold for every other writer; mcp's undo takes the two in
+-- this order. A phone or web import that compared before this run was saved, and
+-- writes after, is not covered: it does not ask this function.
 --
 -- Rows: one with inserted = true is the saved run; rows with inserted = false
 -- are the runs not compared yet; no row means the database kept none (the run
@@ -66,6 +69,10 @@ begin
 
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('mcp_log_manual_run:' || v_run.user_id, 0));
+  -- And the one every write to runs takes in runs_lock_owner, so an import a
+  -- phone or the web is saving right now is waited for and seen.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtext('achievements:' || v_run.user_id::text));
 
   -- A statement of its own after the lock, so it sees what the last holder
   -- committed.

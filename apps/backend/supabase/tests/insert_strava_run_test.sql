@@ -4,7 +4,7 @@
 -- copy is the caller's to say, so nothing here is about distance.
 
 begin;
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -45,6 +45,16 @@ select is(
       and ((classid::bigint << 32) | objid::bigint)
           = hashtextextended('mcp_log_manual_run:' || '6e000000-0000-4000-8000-0000000000a1', 0)),
   1, 'the runner''s lock is held, the one a hand-logged run takes');
+select is(
+  (select count(*)::int from pg_locks
+    where locktype = 'advisory' and pid = pg_backend_pid() and granted
+      and objid::bigint = (hashtext('achievements:' || '6e000000-0000-4000-8000-0000000000a1')::bigint & 4294967295)
+      and objsubid = 1),
+  1, 'and the one every write to runs holds, though nothing was inserted');
+select ok(
+  (select strpos(prosrc, '''achievements:''') between 1 and strpos(prosrc, 'from public.runs r')
+     from pg_proc where oid = 'public.insert_strava_run(jsonb, integer, uuid[])'::regprocedure),
+  'both locks are taken before the runs are read');
 
 select results_eq(
   $$ select inserted, source
