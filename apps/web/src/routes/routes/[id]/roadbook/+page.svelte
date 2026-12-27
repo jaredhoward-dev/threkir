@@ -231,10 +231,11 @@
 		savingTargets = true;
 		try {
 			const used = new Set<string>();
+			const own = markers;
 			let saved = 0;
 			for (const leg of roadbook.legs) {
 				if (typeof leg.checkpoint !== 'object') continue;
-				const mk = markers.find(
+				const mk = own.find(
 					(m) =>
 						!used.has(m.id) &&
 						m.position_m != null &&
