@@ -233,3 +233,11 @@ test('people lists and the run race card say a read failed', () => {
 	assert.match(race, /if \(!hasResult && !resultFailed && isOwner\)/);
 	before(race, '{:else if isOwner && resultFailed}', '{:else if isOwner && candidate}');
 });
+
+test('the Coach opens no conversation until the plans that name it are read (§ 3442)', () => {
+	const page = read('routes/messages/coach/+page.svelte');
+	assert.match(page, /plansFailed = !!read\.error;\s*if \(read\.error \|\| !read\.plans\) return;/);
+	assert.doesNotMatch(page, /fetchMyPlans\(|fetchActivePlanOverview/, 'each answers "no plan" for a failed read');
+	const failed = page.indexOf('{:else if plansFailed}');
+	assert.ok(failed > 0 && failed < page.indexOf('<CoachChat'), 'the chat is not drawn beside the failure');
+});

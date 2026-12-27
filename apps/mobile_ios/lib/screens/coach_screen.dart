@@ -334,6 +334,12 @@ class _CoachScreenState extends State<CoachScreen> {
   int _threadGen = 0;
 
   List<TrainingPlanRow> _plans = const [];
+
+  /// The plans name the conversation, so until they are read none is opened
+  /// and nothing is sent (decisions § 3442).
+  bool _plansRead = false;
+  bool _plansFailed = false;
+  int _plansGen = 0;
   String? _planId;
   // `plan`, `season` or `none`; see [coachRequestBody].
   String _planScope = 'plan';
@@ -487,6 +493,7 @@ class _CoachScreenState extends State<CoachScreen> {
   }
 
   Future<void> _bootstrap() async {
+    _plansRead = false;
     // Resolve the consent state BEFORE anything that could fan out to
     // /api/coach (which forwards health-adjacent data to Anthropic).
     // _reloadAll + _subscribeRealtime can run regardless — they hit
@@ -503,9 +510,31 @@ class _CoachScreenState extends State<CoachScreen> {
     }
     // setState even when the memo already opened the chat: the fresh record
     // may have withdrawn what the memo granted.
-    if (mounted) setState(() => _consentChecked = true);
+    if (!mounted) return;
+    setState(() => _consentChecked = true);
+    await _loadPlans();
+  }
+
+  Future<void> _loadPlans() async {
+    final gen = ++_plansGen;
+    setState(() {
+      _plansRead = false;
+      _plansFailed = false;
+    });
+    List<TrainingPlanRow>? plans;
     try {
-      _plans = await widget.training.fetchMyPlans();
+      plans = await widget.training.fetchMyPlans().timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('coach_screen: plans load failed: $e');
+    }
+    if (!mounted || gen != _plansGen) return;
+    if (plans == null) {
+      setState(() => _plansFailed = true);
+      return;
+    }
+    setState(() {
+      _plans = plans!;
+      _plansRead = true;
       if (_planId != null && !_plans.any((p) => p.id == _planId)) {
         _planId = null;
       }
@@ -516,11 +545,9 @@ class _CoachScreenState extends State<CoachScreen> {
               [for (final p in _plans) if (p.status == 'active') p],
               toIsoDate(DateTime.now()))
           ?.id;
-    } catch (e) {
-      debugPrint('coach_screen: initial plans load failed: $e');
-    }
+    });
     await _reloadAll();
-    _subscribeRealtime();
+    if (mounted) _subscribeRealtime();
   }
 
   Future<void> _acceptCoachConsent() async {
@@ -756,7 +783,7 @@ class _CoachScreenState extends State<CoachScreen> {
 
   Future<void> _send() async {
     final t = _draftCtrl.text.trim();
-    if (t.isEmpty || _busy) return;
+    if (t.isEmpty || _busy || !_plansRead) return;
     _draftCtrl.clear();
     await _runTurn(mode: 'send', userText: t);
   }
@@ -941,7 +968,7 @@ class _CoachScreenState extends State<CoachScreen> {
   /// the optimistic messages, so re-running the turn with the same
   /// arguments reproduces the original request for all three modes.
   void _retryTurn({required String mode, String? userText, String? anchorId}) {
-    if (_busy) return;
+    if (_busy || !_plansRead) return;
     // [_rollback] put the question back in the box; what was typed after it
     // stays there.
     if (mode == 'send' && userText != null) {
@@ -1390,31 +1417,34 @@ class _CoachScreenState extends State<CoachScreen> {
                   label: l10n.coachNewChatTooltip,
                   onPressed: _busy ? null : _archiveCurrent,
                 ),
-              ..._peerActions(
-                  l10n, onHistory: () => Scaffold.of(ctx).openDrawer()),
+              ..._peerActions(l10n,
+                  onHistory:
+                      _plansRead ? () => Scaffold.of(ctx).openDrawer() : null),
             ],
           ),
         ),
       ],
-      drawer: _buildArchivesDrawer(theme, l10n),
+      drawer: _plansRead ? _buildArchivesDrawer(theme, l10n) : null,
       header: _viewingArchiveAt != null
           ? _buildArchiveBanner(theme, l10n)
           : null,
-      body: _threadLoaded
-          ? _buildScroll(theme, l10n, hasPlan)
-          : ListSkeleton(
-              label: l10n.commonLoading,
-              rows: 4,
-              rowHeight: 72,
-              hasLeading: false,
-            ),
+      body: _plansFailed
+          ? AppErrorState(message: l10n.plansLoadError, onRetry: _loadPlans)
+          : _threadLoaded
+              ? _buildScroll(theme, l10n, hasPlan)
+              : ListSkeleton(
+                  label: l10n.commonLoading,
+                  rows: 4,
+                  rowHeight: 72,
+                  hasLeading: false,
+                ),
       // What the Coach reads sits above the composer and what is left today
       // under it, as on web, so nothing but the bar stands above the
       // messages (decisions § 2726, § 2996). The allowance is outside the
       // context row's height cap: in the header that cap scrolled the
       // exhausted banner and its See Pro link out of sight on a 360 x 800
       // phone (issue #1374 finding 11).
-      footer: _viewingArchiveAt == null
+      footer: _viewingArchiveAt == null && !_plansFailed
           ? Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1438,17 +1468,18 @@ class _CoachScreenState extends State<CoachScreen> {
   /// The chat's bar menu: chat history, then the two surfaces the signed-out
   /// and consent states show as peers, each going where its peer goes.
   List<AppBarAction> _peerActions(AppLocalizations l10n,
-      {required VoidCallback onHistory}) {
+      {required VoidCallback? onHistory}) {
     final prefs = activePreferences;
     return [
-      AppBarAction(
-        key: const Key('coach-menu-history'),
-        icon: const Icon(Icons.history),
-        label: l10n.coachHistoryTooltip,
-        description: l10n.coachHistoryDescription,
-        onPressed: onHistory,
-        menuOnly: true,
-      ),
+      if (onHistory != null)
+        AppBarAction(
+          key: const Key('coach-menu-history'),
+          icon: const Icon(Icons.history),
+          label: l10n.coachHistoryTooltip,
+          description: l10n.coachHistoryDescription,
+          onPressed: onHistory,
+          menuOnly: true,
+        ),
       AppBarAction(
         key: const Key('coach-menu-guided-runs'),
         icon: const Icon(Icons.headset_mic_outlined),
@@ -2334,8 +2365,8 @@ class _CoachScreenState extends State<CoachScreen> {
             ? l10n.coachComposerHintLimit
             : l10n.coachComposerHint,
         enabled: !_busy && !_limitReached,
-        busy: _busy,
-        showBusy: true,
+        busy: _busy || !_plansRead,
+        showBusy: _busy,
         onSend: _send,
       );
 }

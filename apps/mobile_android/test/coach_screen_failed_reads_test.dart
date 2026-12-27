@@ -1,6 +1,8 @@
 // The Coach's reads that fail: each says so with Retry, and none is drawn as
 // an empty conversation, no history, 0 used or the free tier (decisions
 // § 3427).
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/screens/coach_screen.dart';
 import '../lib/training_service.dart';
 import '../lib/widgets/chat_composer.dart';
+import '../lib/widgets/error_state.dart';
 import 'pump_until.dart';
 import 'realtime_drain.dart';
 import 'supabase_test_init.dart';
@@ -25,6 +28,7 @@ class _Api extends ApiClient {
   final Set<_Read> down;
   final int used;
   final bool pro;
+  final threadsRead = <String?>[];
 
   Future<T> _answer<T>(_Read read, T value) async =>
       down.contains(read) ? throw Exception('down') : value;
@@ -39,16 +43,18 @@ class _Api extends ApiClient {
       };
 
   @override
-  Future<List<CoachMessageRow>> fetchCoachMessages({String? planId}) =>
-      _answer(_Read.thread, [
-        CoachMessageRow(
-          id: 'm1',
-          userId: 'u1',
-          role: 'user',
-          content: 'How should I pace Sunday?',
-          createdAt: DateTime.utc(2026, 6, 1, 8),
-        ),
-      ]);
+  Future<List<CoachMessageRow>> fetchCoachMessages({String? planId}) {
+    threadsRead.add(planId);
+    return _answer(_Read.thread, [
+      CoachMessageRow(
+        id: 'm1',
+        userId: 'u1',
+        role: 'user',
+        content: 'How should I pace Sunday?',
+        createdAt: DateTime.utc(2026, 6, 1, 8),
+      ),
+    ]);
+  }
 
   @override
   Future<List<DateTime>> listCoachArchives({String? planId}) =>
@@ -70,13 +76,47 @@ class _Api extends ApiClient {
 }
 
 class _Training extends TrainingService {
+  _Training({this.failing = false, this.plans = const [], this.hold});
+  bool failing;
+  final List<TrainingPlanRow> plans;
+  final Completer<void>? hold;
+
   @override
-  Future<List<TrainingPlanRow>> fetchMyPlans() async => const [];
+  Future<List<TrainingPlanRow>> fetchMyPlans() async {
+    await hold?.future;
+    if (failing) throw Exception('down');
+    return plans;
+  }
+
+  @override
+  Future<
+      ({
+        TrainingPlanRow? plan,
+        List<PlanWeekRow> weeks,
+        List<PlanWorkoutRow> workouts,
+      })> fetchPlan(String id) async =>
+      (plan: null, weeks: const <PlanWeekRow>[], workouts: const <PlanWorkoutRow>[]);
 }
 
-Widget _screen(_Api api) => CoachScreen(
+TrainingPlanRow _plan(String id) => TrainingPlanRow(
+      id: id,
+      userId: 'u1',
+      name: 'Richmond build',
+      goalEvent: 'marathon',
+      goalDistanceM: 42195,
+      startDate: DateTime.now().subtract(const Duration(days: 7)),
+      endDate: DateTime.now().add(const Duration(days: 60)),
+      daysPerWeek: 4,
+      status: 'active',
+      source: 'generated',
+      isTemplate: false,
+      isPublicTemplate: false,
+    );
+
+Widget _screen(_Api api, {_Training? training, String? planId}) => CoachScreen(
       api: api,
-      training: _Training(),
+      training: training ?? _Training(),
+      initialPlanId: planId,
       loadAiPlanAvailable: () async => false,
     );
 
@@ -197,6 +237,89 @@ void main() {
       (tester) async {
     await _pump(tester, _Api({_Read.runs}));
     expect(find.text(_en.coachContextNoRuns), findsNothing);
+    await drainRealtimeTimers(tester);
+  });
+
+  Future<void> pumpPlans(
+      WidgetTester tester, _Api api, _Training training, Finder until,
+      {String? planId}) async {
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: _screen(api, training: training, planId: planId),
+    ));
+    await pumpUntil(tester, () => until.evaluate().isNotEmpty,
+        describe: 'the Coach with its plans answered');
+  }
+
+  testWidgets('plans that could not be read open no conversation, and Retry '
+      "opens the plan's (decisions § 3442)", (tester) async {
+    final api = _Api({});
+    final training = _Training(failing: true, plans: [_plan('p1')]);
+    await pumpPlans(tester, api, training, find.text(_en.plansLoadError));
+    expect(api.threadsRead, isEmpty);
+    expect(find.text(_en.coachContextNoPlan), findsNothing);
+    expect(find.byType(ChatComposer), findsNothing,
+        reason: 'nothing can be sent into a conversation nobody picked');
+    expect(tester.state<ScaffoldState>(find.byType(Scaffold).first).hasDrawer,
+        isFalse);
+
+    training.failing = false;
+    await tester.tap(find.text(_en.errorStateRetry));
+    await pumpUntil(tester, () => _runsChip.evaluate().isNotEmpty,
+        describe: "the plan's conversation");
+    expect(api.threadsRead, ['p1']);
+    expect(find.text('Richmond build'), findsOneWidget);
+    await drainRealtimeTimers(tester);
+  });
+
+  testWidgets('the plan the Coach was opened on survives a failed read',
+      (tester) async {
+    final api = _Api({});
+    final training =
+        _Training(failing: true, plans: [_plan('p1'), _plan('p2')]);
+    await pumpPlans(tester, api, training, find.text(_en.plansLoadError),
+        planId: 'p2');
+    training.failing = false;
+    await tester.tap(find.text(_en.errorStateRetry));
+    await pumpUntil(tester, () => _runsChip.evaluate().isNotEmpty,
+        describe: "the plan's conversation");
+    expect(api.threadsRead, ['p2']);
+    await drainRealtimeTimers(tester);
+  });
+
+  testWidgets('nothing is sent while the plans are still being read, and what '
+      'was typed is kept', (tester) async {
+    final api = _Api({});
+    final hold = Completer<void>();
+    final training = _Training(plans: [_plan('p1')], hold: hold);
+    await pumpPlans(tester, api, training, find.byType(ChatComposer));
+    await tester.enterText(find.byType(TextField), 'Should I rest?');
+    await tester.pump();
+    expect(_composer(tester).busy, isTrue);
+    _composer(tester).onSend();
+    await tester.pump();
+    expect(find.text('Should I rest?'), findsOneWidget);
+    expect(_composer(tester).controller.text, 'Should I rest?');
+
+    hold.complete();
+    await pumpUntil(tester, () => _runsChip.evaluate().isNotEmpty,
+        describe: "the plan's conversation");
+    expect(_composer(tester).busy, isFalse);
+    expect(_composer(tester).controller.text, 'Should I rest?');
+    expect(api.threadsRead, ['p1']);
+    await drainRealtimeTimers(tester);
+  });
+
+  worstCaseTestWidgets('the Coach with its plans unread',
+      (tester, locale) async {
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: _screen(_Api({}), training: _Training(failing: true)),
+    ));
+    await pumpUntil(tester, () => find.byType(ErrorState).evaluate().isNotEmpty,
+        describe: 'the plans error');
+    expectNoOverflow(tester, 'the Coach with its plans unread');
     await drainRealtimeTimers(tester);
   });
 
