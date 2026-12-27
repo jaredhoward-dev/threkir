@@ -327,12 +327,14 @@ void main() {
       syncState: GymSyncState.pendingUpdate,
       base: copy,
       sent: const [copy, copy],
+      creates: const [copy],
     ));
     await store.stripSessionCheckins();
     final reopened = LocalGymStore();
     await reopened.init(overrideDirectory: dir);
     final after = reopened.byId('w-1')!;
     expect(after.sent, hasLength(2));
+    expect(after.creates, hasLength(1));
     expect(jsonEncode(after.toJson()), isNot(contains('session_checkin')));
   });
 
