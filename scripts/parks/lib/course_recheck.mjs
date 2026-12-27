@@ -178,7 +178,8 @@ export function selectLiveParks(builtParks, waits, { maxParks, week }) {
  * confirming it writes nothing). They have a cap of their own and take no
  * place from the windows. Past the cap they rotate by the week like the
  * windows do. A recorded park with no manifest any more cannot be rebuilt
- * and is handed back as `missing`. `maxParks` may be 0, which takes none.
+ * and is handed back as `missing`, for `mergeLiveFailures` to drop its
+ * entries. `maxParks` may be 0, which takes none.
  *
  * @param {LiveFailure[]} failures the committed record
  * @param {ParkRef[]} builtParks every park with a manifest
@@ -324,16 +325,20 @@ export function updatedWaitsText(text, outcome, today) {
  * rechecked parks' entries are replaced by what this run found, and a park
  * the run did not reach (or could not fetch) keeps its entries. A failure
  * already recorded on the same checks keeps its entry byte for byte, so a
- * course that fails week after week is one change, not one a week.
+ * course that fails week after week is one change, not one a week. A park
+ * with no catalogue folder any more has no course left to fail, so its
+ * entries are dropped.
  *
  * @param {LiveFailure[]} existing
  * @param {ParkOutcome[]} outcomes one per park this run rebuilt
  * @param {string} today YYYY-MM-DD
+ * @param {ParkRef[]} [missing] the recorded parks `selectRecordedParks` found no manifest for
  * @returns {{ failures: LiveFailure[], cleared: RecheckReport['live_failures_cleared'] }}
  */
-export function mergeLiveFailures(existing, outcomes, today) {
+export function mergeLiveFailures(existing, outcomes, today, missing = []) {
 	const rechecked = new Set(outcomes.map(key));
-	const failures = existing.filter((f) => !rechecked.has(key(f)));
+	const gone = new Set(missing.map(key));
+	const failures = existing.filter((f) => !rechecked.has(key(f)) && !gone.has(key(f)));
 	/** @type {RecheckReport['live_failures_cleared']} */
 	const cleared = [];
 	const found = outcomes.flatMap((o) => o.live_now_fails);
@@ -528,7 +533,7 @@ function runLines(report) {
 	/** @type {[ParkRef[], string][]} */
 	const skipped = [
 		[lists.recorded.waiting, 'with a live failure on record, past this run\'s cap; a later run takes them'],
-		[report.recorded_missing, `named in \`${LIVE_FAILURES_FILE}\` with no catalogue folder to rebuild; remove their entries by hand`],
+		[report.recorded_missing, `named in \`${LIVE_FAILURES_FILE}\` with no catalogue folder to rebuild; this run removes their entries`],
 		[lists.held.waiting, 'with a held course, past this run\'s cap; a later run takes them'],
 		[lists.live.waiting, 'with no held course, past this run\'s cap; a later run takes them'],
 	];

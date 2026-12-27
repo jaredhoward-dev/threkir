@@ -201,6 +201,9 @@ class StravaArchive {
 
   /// Opens [zipFile] at [startRow]. Rows whose external id is in [knownIds],
   /// or that match one of [efforts], are counted and their track is not read.
+  /// [stravaEfforts] are the runs already here from Strava: a row matches one
+  /// only when the two were also under way at the same moment, so a repeat of
+  /// a track session is not taken for the repeat before it.
   ///
   /// Throws [ImportRefused] when it is not a Strava archive.
   ///
@@ -215,6 +218,7 @@ class StravaArchive {
     Set<String> knownIds = const {},
     Set<String> withoutMap = const {},
     List<RunEffort> efforts = const [],
+    List<TimedEffort> stravaEfforts = const [],
   }) async {
     final port = ReceivePort();
     final replies = StreamIterator<Object?>(port);
@@ -228,6 +232,7 @@ class StravaArchive {
         knownIds: knownIds,
         withoutMap: withoutMap,
         efforts: efforts,
+        stravaEfforts: stravaEfforts,
       ),
       onError: port.sendPort,
       onExit: port.sendPort,
@@ -285,6 +290,7 @@ typedef _ArchiveRequest = ({
   Set<String> knownIds,
   Set<String> withoutMap,
   List<RunEffort> efforts,
+  List<TimedEffort> stravaEfforts,
 });
 
 Future<void> _serveArchive(_ArchiveRequest request) async {
@@ -297,6 +303,7 @@ Future<void> _serveArchive(_ArchiveRequest request) async {
       knownIds: request.knownIds,
       withoutMap: request.withoutMap,
       efforts: request.efforts,
+      stravaEfforts: request.stravaEfforts,
     );
   } catch (e) {
     request.reply.send(_Refusal(
@@ -320,9 +327,10 @@ class StravaArchiveReader {
     Set<String> knownIds = const {},
     Set<String> withoutMap = const {},
     List<RunEffort> efforts = const [],
+    List<TimedEffort> stravaEfforts = const [],
   })  : _userId = userId,
         _known = {...knownIds},
-        _efforts = KnownEfforts(efforts),
+        _efforts = KnownEfforts(efforts, sameSource: stravaEfforts),
         _nextRow = startRow {
     _withoutMap.addAll(withoutMap);
     final input = InputFileStream(path);
@@ -470,7 +478,8 @@ class StravaArchiveReader {
         if (row.id.isEmpty) {
           throw const FormatException('Malformed export: no Activity ID');
         }
-        if (_efforts.contains(startedAt, row.distanceM ?? 0)) {
+        if (_efforts.contains(startedAt, row.distanceM ?? 0,
+            duration: Duration(seconds: (row.durationS ?? 0).round()))) {
           alreadyHere++;
           continue;
         }
@@ -495,8 +504,11 @@ class StravaArchiveReader {
               StravaRunExtras(runId: run.id, gear: row.gear, photos: kept));
         }
         _known.add(externalId);
-        _efforts.add(
-            (startedAt: startedAt, distanceMetres: run.distanceMetres));
+        _efforts.addFromSameSource((
+          startedAt: startedAt,
+          distanceMetres: run.distanceMetres,
+          duration: run.duration,
+        ));
         if (unreadable != null) {
           recordImportFailure(
             unreadableMaps,

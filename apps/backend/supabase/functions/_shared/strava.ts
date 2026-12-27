@@ -383,6 +383,9 @@ export type StravaRefreshFailureReason = 'invalid_grant';
 /// the link (decisions § 3357). A 5xx, a throttle (429) or a timeout
 /// (408, 425) is transient and says nothing about the grant: no callback, the
 /// caller retries next tick. Mirrors the Go worker's isRetryableUpstreamStatus.
+/// No answer at all (the connection failed, or dropped before the tokens were
+/// read) is the same: null, no callback, and nothing thrown, so every caller
+/// reads it as failed for now.
 export async function refreshStravaToken(
 	supabase: DbClient,
 	userId: string,
@@ -396,16 +399,29 @@ export async function refreshStravaToken(
 		console.error('refreshStravaToken: STRAVA_CLIENT_ID or STRAVA_CLIENT_SECRET is not set; nothing was sent');
 		return null;
 	}
-	const resp = await fetch('https://www.strava.com/oauth/token', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			client_id: client.id,
-			client_secret: client.secret,
-			refresh_token: refreshToken,
-			grant_type: 'refresh_token',
-		}),
-	});
+	// Only the error's name is logged: its message is not ours to vouch for.
+	const noAnswer = (err: unknown): null => {
+		console.warn('refreshStravaToken: no answer from Strava', {
+			userId,
+			error: err instanceof Error ? err.name : 'unknown',
+		});
+		return null;
+	};
+	let resp: Response;
+	try {
+		resp = await fetch('https://www.strava.com/oauth/token', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				client_id: client.id,
+				client_secret: client.secret,
+				refresh_token: refreshToken,
+				grant_type: 'refresh_token',
+			}),
+		});
+	} catch (err) {
+		return noAnswer(err);
+	}
 	if (!resp.ok) {
 		const forNow = resp.status === 408 || resp.status === 425 || resp.status === 429;
 		if (resp.status >= 400 && resp.status < 500 && !forNow) {
@@ -425,7 +441,12 @@ export async function refreshStravaToken(
 		}
 		return null;
 	}
-	const tokens = (await resp.json()) as StravaTokens;
+	let tokens: StravaTokens;
+	try {
+		tokens = (await resp.json()) as StravaTokens;
+	} catch (err) {
+		return noAnswer(err);
+	}
 	// audit/strava May 2026 High #3 — CAS write so a concurrent
 	// refresh (cron + on-demand + webhook race) doesn't overwrite
 	// the winner's new vault row with a stale-old refresh token.
@@ -721,7 +742,7 @@ export async function ingestActivity(
 			user_id: userId,
 			started_at: act.start_date,
 			distance_m: Math.round(act.distance),
-			duration_s: act.moving_time || act.elapsed_time,
+			duration_s: storedStravaDurationS(act),
 			source: 'strava',
 			// activity_type is a real column now (F3 / 20261207_001), no
 			// longer a metadata key. is_dnf defaults to false at the DB.
@@ -1059,6 +1080,37 @@ export function isCrossProviderDuplicate(
 		if (larger === 0 || diff <= larger * CROSS_PROVIDER_DISTANCE_FRACTION) return true;
 	}
 	return false;
+}
+
+/// The duration a Strava activity is stored with, which is what a later
+/// upload of the same run is compared with.
+export function storedStravaDurationS(act: Pick<StravaActivity, 'moving_time' | 'elapsed_time'>): number {
+	return act.moving_time || act.elapsed_time;
+}
+
+/// A run from Strava: its start, distance and the duration it is stored with
+/// (0 when it has none).
+export interface StravaEffort extends RunIdentity {
+	durationS: number;
+}
+
+/// Whether `candidate` is one of `held` uploaded to Strava a second time (a
+/// watch and a phone): the same start and distance, and under way at the same
+/// moment. Start and distance alone are not enough inside one account: each
+/// repeat of a track session is its own activity, two 400 m repeats start
+/// within the window and measure the same, and nobody is on two runs at once
+/// (decisions § 3315). The same answers as the worker's `IsOtherStravaUpload`
+/// and the archive importers, pinned by
+/// `fixtures/strava_other_upload_cases.json`.
+export function isOtherStravaUpload(candidate: StravaEffort, held: readonly StravaEffort[]): boolean {
+	if (!Number.isFinite(candidate.startedAtMs) || candidate.distanceM <= 0) return false;
+	return held.some((h) => {
+		const [first, second] = candidate.startedAtMs < h.startedAtMs ? [candidate, h] : [h, candidate];
+		return (
+			second.startedAtMs < first.startedAtMs + first.durationS * 1000 &&
+			isCrossProviderDuplicate(candidate, [h])
+		);
+	});
 }
 
 /// A raw `{ id, started_at, distance_m }` row as PostgREST returns it; `id`

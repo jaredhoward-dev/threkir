@@ -1250,7 +1250,7 @@ class _Message extends StatelessWidget {
           ],
           if (action != null) ...[
             const SizedBox(height: AppSpace.md),
-            FilledButton(onPressed: onAction, child: Text(action!)),
+            FilledButton.tonal(onPressed: onAction, child: Text(action!)),
           ],
         ],
       ),

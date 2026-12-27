@@ -10,7 +10,7 @@ bool isRowId(String id) =>
     id != '..' &&
     !id.contains('/') &&
     !id.contains(r'\') &&
-    !id.contains('\u0000');
+    !id.codeUnits.any((c) => c < 0x20 || c == 0x7f);
 
 /// [id] was refused: it is not a plain file name, or it is one the store keeps
 /// for itself.
@@ -29,17 +29,18 @@ class RowFiles {
   final Directory dir;
   final Set<String> taken;
 
-  bool _usable(String id) =>
+  /// Whether [id]'s row can have a file here.
+  bool names(String id) =>
       isRowId(id) && !taken.contains('$id.json'.toLowerCase());
 
   /// Throws [UnusableRowId].
-  File of(String id) => _usable(id)
+  File of(String id) => names(id)
       ? File('${dir.path}/$id.json')
       : throw const UnusableRowId();
 
   /// [of], or null when there is no such file or can be none.
   File? existing(String id) {
-    if (!_usable(id)) return null;
+    if (!names(id)) return null;
     final file = of(id);
     return file.existsSync() ? file : null;
   }

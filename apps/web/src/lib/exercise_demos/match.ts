@@ -89,3 +89,18 @@ export function matchExerciseDemo(library: DemoLibrary, movementName: string): E
 	if (!movement || !demoDrawable(movement)) return null;
 	return { howto, movement };
 }
+
+/**
+ * The demonstration a surface offers for [movementName], or null while the
+ * library is null (the gate is off or the library has not arrived) or the
+ * name matches no drawing. A library that cannot be read is no match.
+ */
+export function exerciseDemoFor(library: DemoLibrary | null, movementName: string): ExerciseDemoMatch | null {
+	if (!library) return null;
+	try {
+		return matchExerciseDemo(library, movementName);
+	} catch (e) {
+		console.warn('exercise demo match failed', e);
+		return null;
+	}
+}

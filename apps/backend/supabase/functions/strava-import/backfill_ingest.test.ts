@@ -154,9 +154,11 @@ const DAY_MS = 86400_000;
 const BASE_MS = Date.now() - 30 * DAY_MS;
 const iso = (offsetMs: number) => new Date(BASE_MS + offsetMs).toISOString();
 
+// Ten minutes apart by id: two half-hour runs that start a minute apart from
+// one account are one run uploaded twice, and only one of them is added.
 const activity = (over: Partial<FakeActivity> & { id: number }): FakeActivity => ({
   sport_type: 'Run',
-  start_date: iso(over.id * 60_000),
+  start_date: iso(over.id * 600_000),
   distance: 5000,
   moving_time: 1800,
   elapsed_time: 1900,
@@ -289,6 +291,90 @@ Deno.test('a different effort at a similar time is still imported', async () => 
     assertEquals(r.imported, 1);
     assertEquals(r.skipped, 0);
   });
+});
+
+Deno.test('a run that is on Strava twice is added once by the sync that first sees both', async () => {
+  // A watch and a phone each uploaded it: two ids, neither here yet. The
+  // second is compared with what this sync has just added.
+  const stub = dbStub();
+  const uploads = [
+    activity({ id: 1, start_date: iso(0), distance: 5000, moving_time: 1800 }),
+    activity({ id: 2, start_date: iso(20_000), distance: 5040, moving_time: 1790 }),
+  ];
+  await walk(stub, uploads, (r) => {
+    assertEquals(r.imported, 1);
+    assertEquals(r.skipped, 1);
+  });
+  assertEquals(stub.inserted.map((row) => row.external_id), ['strava:1']);
+});
+
+Deno.test('a run already here from Strava under another id is not added again', async () => {
+  const stub = dbStub({
+    existingRuns: [{ id: 'held', started_at: iso(0), distance_m: 5000, duration_s: 1800, source: 'strava' }],
+  });
+  await walk(stub, [activity({ id: 2, start_date: iso(20_000), distance: 5040, moving_time: 1790 })], (r) => {
+    assertEquals(r.imported, 0);
+    assertEquals(r.skipped, 1);
+  });
+});
+
+Deno.test('back-to-back repeats of a track session are all added', async () => {
+  // Each repeat is its own activity: 400 m, 90 s, a minute's rest. They start
+  // within the 180 s window and measure the same, and none is under way while
+  // another is.
+  const rep = (id: number, startS: number) =>
+    activity({ id, start_date: iso(startS * 1000), distance: 400, moving_time: 90, elapsed_time: 90 });
+  const stub = dbStub();
+  await walk(stub, [rep(1, 0), rep(2, 150), rep(3, 300)], (r) => {
+    assertEquals(r.imported, 3);
+    assertEquals(r.skipped, 0);
+  });
+});
+
+Deno.test('a repeat is added when the one before it came in on an earlier sync', async () => {
+  const stub = dbStub({
+    existingRuns: [{ id: 'rep-1', started_at: iso(0), distance_m: 400, duration_s: 90, source: 'strava' }],
+  });
+  const next = activity({ id: 2, start_date: iso(150_000), distance: 400, moving_time: 90, elapsed_time: 90 });
+  await walk(stub, [next], (r) => {
+    assertEquals(r.imported, 1);
+    assertEquals(r.skipped, 0);
+  });
+});
+
+Deno.test('a repeat that starts the second the one before it ended is its own run', async () => {
+  const rep = (id: number, startS: number) =>
+    activity({ id, start_date: iso(startS * 1000), distance: 400, moving_time: 90, elapsed_time: 90 });
+  const stub = dbStub();
+  await walk(stub, [rep(1, 0), rep(2, 90)], (r) => assertEquals(r.imported, 2));
+});
+
+Deno.test('a run from another provider still needs only the same start and distance', async () => {
+  // The overlap condition is for two Strava activities. A Garmin copy has no
+  // repeat-per-activity habit to guard against, so the older rule stands.
+  const stub = dbStub({
+    existingRuns: [{ id: 'garmin', started_at: iso(0), distance_m: 400, duration_s: 90, source: 'garmin' }],
+  });
+  const next = activity({ id: 2, start_date: iso(150_000), distance: 400, moving_time: 90, elapsed_time: 90 });
+  await walk(stub, [next], (r) => {
+    assertEquals(r.imported, 0);
+    assertEquals(r.skipped, 1);
+  });
+});
+
+Deno.test('an activity the database kept no run for is not held against the next one', async () => {
+  // A run in the trash takes no row, so its other upload has nothing here to
+  // be a copy of; the database answers for that one too.
+  const stub = dbStub({ notKept: (row) => row.external_id === 'strava:1' });
+  const uploads = [
+    activity({ id: 1, start_date: iso(0), distance: 5000, moving_time: 1800 }),
+    activity({ id: 2, start_date: iso(20_000), distance: 5040, moving_time: 1790 }),
+  ];
+  await walk(stub, uploads, (r) => {
+    assertEquals(r.imported, 1);
+    assertEquals(r.skipped, 1);
+  });
+  assertEquals(stub.inserted.length, 2);
 });
 
 Deno.test('the run-family filter decides the activity_type, and a ride reaches nothing', async () => {

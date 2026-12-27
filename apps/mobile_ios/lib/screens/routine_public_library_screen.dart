@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../backend_timeout.dart';
+import '../exercise_demonstration.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
@@ -438,11 +439,19 @@ class _RoutinePublicPreviewScreenState
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            namesAnExercise(ex.exercise.exerciseName)
-                                ? ex.exercise.exerciseName
-                                : '—',
-                            style: theme.textTheme.titleSmall,
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            children: [
+                              Text(
+                                namesAnExercise(ex.exercise.exerciseName)
+                                    ? ex.exercise.exerciseName
+                                    : '—',
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              ExerciseHowToEntry(
+                                  name: ex.exercise.exerciseName),
+                            ],
                           ),
                           const SizedBox(height: 4),
                           for (final s in ex.sets)

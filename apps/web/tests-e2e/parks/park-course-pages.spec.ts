@@ -52,6 +52,20 @@ type Box = { x: number; y: number; width: number; height: number };
  * moving: the boards load after the course, and a box read before they land
  * sits where a later one will not.
  */
+/** The test ids in the order the document holds them, which is the order a
+ *  keyboard and a screen reader follow. */
+async function documentOrder(page: Page, ids: string[]): Promise<string[]> {
+	return page.evaluate(
+		(testids) =>
+			[...testids].sort((a, b) => {
+				const first = document.querySelector(`[data-testid="${a}"]`)!;
+				const second = document.querySelector(`[data-testid="${b}"]`)!;
+				return first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+			}),
+		ids,
+	);
+}
+
 async function settledBoxes(page: Page, ids: string[]): Promise<Box[]> {
 	for (const id of ids) await expect(page.getByTestId(id)).toBeVisible({ timeout: 15_000 });
 	const read = () =>
@@ -374,6 +388,7 @@ test.describe('park course pages', () => {
 		for (let i = 1; i < ids.length; i++) {
 			expect(boxes[i].y, `${ids[i]} starts below ${ids[i - 1]}`).toBeGreaterThan(boxes[i - 1].y);
 		}
+		expect(await documentOrder(page, ids), 'the document reads in the order the screen shows').toEqual(ids);
 	});
 
 	test('on a wide screen Getting there sits beside the map, under the facts', async ({ page }) => {
@@ -393,6 +408,8 @@ test.describe('park course pages', () => {
 		expect(ends.y, 'Getting there is beside the map, not under it').toBeLessThan(legend.y);
 		expect(board.y, 'the board is under the map').toBeGreaterThan(legend.y);
 		await expect(page.getByTestId('park-course-board-card'), 'the board is in sight, so no card points at it').toBeHidden();
+		const columns = ['park-course-legend', 'park-board-section', 'park-course-stats', 'park-course-ends'];
+		expect(await documentOrder(page, columns), 'the document reads the map column, then the side column').toEqual(columns);
 	});
 
 	test('the course page gives its start and finish to copy and get directions to; one box gives one point', async ({

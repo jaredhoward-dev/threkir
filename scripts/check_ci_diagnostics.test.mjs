@@ -600,6 +600,10 @@ const NOT_A_GUARD = new Map([
 			+ 'browser_baseline_guard.test.ts — it resolves the declaration, it does not '
 			+ 'enforce anything, and the guard that does is the suite (decisions § 1670)',
 	],
+	[
+		'scripts/run_ci_guards.mjs',
+		'the local runner of the guards ci.yml names; CI runs each of them in its own step',
+	],
 	['scripts/comment_strip.mjs', 'a lexer, consumed by four guards'],
 	['scripts/hcl_lex.mjs', 'a lexer, consumed by three guards'],
 	['scripts/markdown_lines.mjs', 'a lexer, consumed by three guards'],

@@ -711,6 +711,32 @@ void main() {
       expect(items, ['Generate loop', 'Route points', 'Clear']);
     });
 
+    testWidgets('nothing on the page is filled, and the one labelled button '
+        'outside the panel is Save in the bar', (tester) async {
+      await pumpPhone(tester, 1.3);
+      expect(find.byType(FilledButton), findsNothing,
+          reason: 'the dialogs fill their own confirm; the page fills none');
+      expect(find.byType(FloatingActionButton), findsNothing);
+      final labelled = find.byWidgetPredicate((w) =>
+          w is OutlinedButton || w is TextButton || w is ElevatedButton);
+      final inPanel = find
+          .descendant(
+              of: find.byKey(const ValueKey('map-first-panel')),
+              matching: labelled)
+          .evaluate()
+          .toSet();
+      final outside = [
+        for (final e in labelled.evaluate())
+          if (!inPanel.contains(e)) e,
+      ];
+      expect(outside, hasLength(1));
+      expect(
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Save')),
+          findsOneWidget);
+      expect(outside.single.findAncestorWidgetOfExactType<AppBar>(), isNotNull);
+    });
+
     testWidgets('the stack takes the one seat: the gutter in from the end '
         'edge, the small gap above the mode row, the credit on the status '
         'panel, which is under the map and clear of the bar, and no '

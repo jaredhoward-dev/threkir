@@ -372,6 +372,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Isto não é uma cópia de segurança criada por esta app.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'Este zip é uma transferência GPX para outras apps de corrida e não pode ser restaurado aqui. Utilize uma transferência de Tudo ou uma cópia de segurança completa.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'Esta cópia de segurança foi criada por uma versão mais recente da app. Atualize a app e depois restaure-a.';
 
@@ -1014,6 +1018,19 @@ class AppLocalizationsPt extends AppLocalizations {
       other: 'Mapas adicionados a $count atividades.',
       one: 'Mapa adicionado a $count atividade.',
       zero: 'Nenhum mapa pôde ser adicionado.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estavam duas vezes em $label e foram adicionadas uma vez.',
+      one:
+          '$count corrida estava duas vezes em $label e foi adicionada uma vez.',
     );
     return '$_temp0';
   }
@@ -13719,6 +13736,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get shareCardExport => 'Exportar';
 
   @override
+  String get shareCardExportGpxNote =>
+      'Volta a ser importado como rota, não como corrida';
+
+  @override
   String get shareCardShareLink => 'Partilhar link';
 
   @override
@@ -17997,6 +18018,9 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get racesAnyTimeNoFilterMatch =>
       'Nenhum percurso de parque corresponde a estes filtros.';
+
+  @override
+  String get racesClearFilters => 'Limpar filtros';
 
   @override
   String get racesClearCourseFilters => 'Limpar filtros de percurso';
@@ -26612,6 +26636,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runCourseInStartBox => 'Na caixa de partida';
 
   @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
+
+  @override
   String get runCourseTimingHint =>
       'A cronometragem começa quando sair da caixa de partida.';
 
@@ -29542,6 +29571,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Isto não é um backup feito por este app.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'Este zip é um download GPX para outros apps de corrida e não pode ser restaurado aqui. Use um download de Tudo ou um backup completo.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'Este backup foi feito por uma versão mais recente do app. Atualize o app e depois restaure-o.';
 
@@ -30183,6 +30216,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       other: 'Mapas adicionados a $count atividades.',
       one: 'Mapa adicionado a $count atividade.',
       zero: 'Nenhum mapa pôde ser adicionado.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas estavam duas vezes em $label e foram adicionadas uma vez.',
+      one:
+          '$count corrida estava duas vezes em $label e foi adicionada uma vez.',
     );
     return '$_temp0';
   }
@@ -42877,6 +42923,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get shareCardExport => 'Exportar';
 
   @override
+  String get shareCardExportGpxNote =>
+      'Volta a ser importado como rota, não como corrida';
+
+  @override
   String get shareCardShareLink => 'Compartilhar link';
 
   @override
@@ -47153,6 +47203,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get racesAnyTimeNoFilterMatch =>
       'Nenhum percurso de parque corresponde a estes filtros.';
+
+  @override
+  String get racesClearFilters => 'Limpar filtros';
 
   @override
   String get racesClearCourseFilters => 'Limpar filtros de percurso';
@@ -55762,6 +55815,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runCourseInStartBox => 'Na caixa de largada';
+
+  @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
 
   @override
   String get runCourseTimingHint =>

@@ -11,6 +11,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../auth_change_aware.dart';
 import '../gym_compose_draft.dart';
 import '../gym_prs.dart';
+import '../exercise_demonstration.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'entry_field_grid.dart';
 import '../local_gym_store.dart';
@@ -784,6 +785,10 @@ class _GymComposeSheetState extends State<GymComposeSheet>
             Row(
               children: [
                 Expanded(child: _nameField(ex, l10n)),
+                ListenableBuilder(
+                  listenable: ex.name,
+                  builder: (_, _) => ExerciseHowToEntry(name: ex.name.text),
+                ),
                 if (_catalogue.isNotEmpty || _catalogueUnavailable)
                   IconButton(
                     tooltip: l10n.gymCatalogueBrowse,

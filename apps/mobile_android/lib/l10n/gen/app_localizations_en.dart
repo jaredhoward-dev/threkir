@@ -363,6 +363,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importRefusedNotBackup => 'This isn\'t a backup made by this app.';
 
   @override
+  String get importRefusedGpxDownload =>
+      'This zip is a GPX download for other running apps, which cannot be restored here. Use an Everything download or a full backup instead.';
+
+  @override
   String get importRefusedBackupTooNew =>
       'This backup was made by a newer version of the app. Update the app, then restore it.';
 
@@ -996,6 +1000,17 @@ class AppLocalizationsEn extends AppLocalizations {
       other: 'Added maps to $count activities.',
       one: 'Added a map to 1 activity.',
       zero: 'No maps could be added.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importHealthCopiesAddedOnce(int count, String label) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs were in $label twice and were added once.',
+      one: '$count run was in $label twice and was added once.',
     );
     return '$_temp0';
   }
@@ -13571,6 +13586,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareCardExport => 'Export';
 
   @override
+  String get shareCardExportGpxNote => 'Comes back in as a route, not as a run';
+
+  @override
   String get shareCardShareLink => 'Share link';
 
   @override
@@ -17798,6 +17816,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get racesAnyTimeNoFilterMatch =>
       'No park courses match these filters.';
+
+  @override
+  String get racesClearFilters => 'Clear filters';
 
   @override
   String get racesClearCourseFilters => 'Clear course filters';
@@ -26306,6 +26327,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runCourseInStartBox => 'In the start box';
+
+  @override
+  String runCourseChipName(String name) {
+    return '$name ·';
+  }
 
   @override
   String get runCourseTimingHint =>

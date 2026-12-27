@@ -117,9 +117,11 @@ type fakeBackend struct {
 	beforeMarkExportRunning func(*ExportJobRow)
 	beforeFinishExportJob   func(*ExportJobRow)
 	// exportNotifies records every announcement attempt; the fake mirrors
-	// the RPC's own `notified_at` stamp so a redelivery is a no-op here too.
+	// the RPCs' one shared `notified_at` stamp, which a ready write clears,
+	// so a redelivery is a no-op here too.
 	exportNotifies  []string
 	exportNotified  map[string]bool
+	exportAnnounced []string
 	notifyExportErr error
 
 	// distance_recompute state; nil fails every call. Methods live in
@@ -257,9 +259,11 @@ type fakeBackend struct {
 	stravaLinksErr       error
 	stravaFollowed       map[importedKey]*followedActivity
 	isAlreadyImportedErr error
-	// nearIdentities feeds FetchRunIdentitiesNear — the cross-provider
-	// dedupe guard's view of existing runs near a candidate's start.
+	// nearIdentities and nearStrava feed FetchRunsNear: the near-duplicate
+	// guard's view of existing runs near a candidate's start, from another
+	// provider and from Strava.
 	nearIdentities     []RunIdentity
+	nearStrava         []StravaEffort
 	nearIdentitiesErr  error
 	insertStravaRunErr error
 	webhookEvents      map[string]bool
@@ -799,6 +803,7 @@ func (f *fakeBackend) MarkDataExportRunning(_ context.Context, exportJobID, star
 	}
 	row.Status = "running"
 	row.StartedAt = startedAt
+	row.ErrorCode = ""
 	return true, nil
 }
 
@@ -817,6 +822,9 @@ func (f *fakeBackend) FinishDataExportJob(_ context.Context, exportJobID string,
 		return false, nil
 	}
 	row.Status = res.Status
+	if res.Status == "ready" {
+		delete(f.exportNotified, exportJobID)
+	}
 	if res.ObjectPath != nil {
 		row.ObjectPath = *res.ObjectPath
 	}
@@ -833,7 +841,18 @@ func (f *fakeBackend) NotifyDataExportFailed(ctx context.Context, exportJobID st
 		return false, err
 	}
 	f.exportFailNotifies = append(f.exportFailNotifies, exportJobID)
-	return true, f.notifyExportErr
+	if f.notifyExportErr != nil {
+		return false, f.notifyExportErr
+	}
+	if f.exportNotified == nil {
+		f.exportNotified = map[string]bool{}
+	}
+	if f.exportNotified[exportJobID] {
+		return false, nil
+	}
+	f.exportNotified[exportJobID] = true
+	f.exportAnnounced = append(f.exportAnnounced, "failed:"+exportJobID)
+	return true, nil
 }
 
 func (f *fakeBackend) NotifyDataExportReady(_ context.Context, exportJobID string) (bool, error) {
@@ -850,6 +869,7 @@ func (f *fakeBackend) NotifyDataExportReady(_ context.Context, exportJobID strin
 		return false, nil
 	}
 	f.exportNotified[exportJobID] = true
+	f.exportAnnounced = append(f.exportAnnounced, "ready:"+exportJobID)
 	return true, nil
 }
 
@@ -1191,15 +1211,15 @@ func (f *fakeBackend) FindStravaRun(_ context.Context, userID string, activityID
 	return &read, nil
 }
 
-func (f *fakeBackend) FetchRunIdentitiesNear(_ context.Context, _ string, _ int64, _ int) ([]RunIdentity, error) {
+func (f *fakeBackend) FetchRunsNear(_ context.Context, _ string, _ int64, _ int) (HeldRuns, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.nearIdentitiesErr != nil {
 		err := f.nearIdentitiesErr
 		f.nearIdentitiesErr = nil
-		return nil, err
+		return HeldRuns{}, err
 	}
-	return f.nearIdentities, nil
+	return HeldRuns{FromElsewhere: f.nearIdentities, FromStrava: f.nearStrava}, nil
 }
 
 func (f *fakeBackend) InsertStravaRun(_ context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error) {

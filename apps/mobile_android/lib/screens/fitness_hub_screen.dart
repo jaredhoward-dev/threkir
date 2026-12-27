@@ -48,8 +48,10 @@ import 'runs_screen.dart';
 /// over the strip, which collapses into a compact bar as a tab scrolls (or
 /// as soon as Explore's map shows, which never scrolls it): every tab body is a ui_kit `HubTabBody`, which inside the hub's
 /// [HubTabScope] draws no app bar or title of its own, puts its
-/// filters in its control row and hands its actions to the hub's ⋮ at the end
-/// of the title row. No tab has a FAB: Log workout, Log food, New plan and
+/// filters in its control row and hands its actions to the end of the hub's
+/// title row: occasional ones to the ⋮, and the few that are a button (the
+/// run list's cloud slot, Races & courses' help) to the seats before it
+/// (decisions § 3337). No tab has a FAB: Log workout, Log food, New plan and
 /// Build are menu rows like Runs' Add past run, so every tab offers what it
 /// can do in the same place (decisions § 2959, § 3162). One strip in
 /// every configuration: gym and food join the same row rather than stacking a
@@ -321,8 +323,13 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
       actions: [
         ValueListenableBuilder<FitnessTab>(
           valueListenable: _tab,
-          builder: (_, tab, _) =>
+          builder: (_, tab, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HubTitleActions(actions: _actions, tab: tab),
               HubMenu(actions: _actions, tab: tab, tooltip: l10n.commonMore),
+            ],
+          ),
         ),
       ],
       children: [
@@ -333,7 +340,7 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
   }
 
   /// The cloud slot (unsynced badge, Sync all, parked-run badge) lives on one
-  /// run list only, so two side-by-side tabs don't duplicate it. Pinning it to
+  /// run list only, in the title row's last seat before the ⋮. Pinning it to
   /// History by name left a runner with no History tab — neither modality
   /// shown — without any sign that a run hadn't uploaded, so it goes to
   /// whichever run list leads the strip.

@@ -3,7 +3,8 @@
 // the panel offers and whether the reason can be sent, so the button and the
 // RPC refuse the same things.
 import type { MessageKey } from '#lib/i18n/messages.ts';
-import type { SegmentEffortDecision, SegmentEffortState } from '#lib/types.ts';
+import type { ReadSegmentEffortState } from '#lib/segments/effort_state.ts';
+import type { SegmentEffortDecision } from '#lib/types.ts';
 
 /** `private.set_segment_effort_state`'s bound on the reason, after trimming. */
 export const EFFORT_REASON_MAX = 500;
@@ -21,20 +22,33 @@ const ACTIONS: Record<SegmentEffortDecision, EffortAction> = {
 	ok: { state: 'ok', labelKey: 'admin.reports.effort.restore', destructive: false },
 };
 
-export const EFFORT_STATE_LABELS: Record<SegmentEffortState, MessageKey> = {
+export const EFFORT_STATE_LABELS: Record<ReadSegmentEffortState, MessageKey> = {
 	ok: 'admin.reports.effort.stateOk',
 	excluded: 'admin.reports.effort.stateExcluded',
 	under_review: 'admin.reports.effort.stateUnderReview',
 	unclaimed: 'courseClaim.adminState',
+	unknown: 'admin.reports.effort.stateUnknown',
+};
+
+const NO_DECISION_NOTES: Partial<Record<ReadSegmentEffortState, MessageKey>> = {
+	unclaimed: 'courseClaim.adminNote',
+	unknown: 'admin.reports.effort.unknownNote',
 };
 
 /**
- * Every state but the current one: a decision always changes the state. An
- * `unclaimed` time has none: it is on no board, and putting it on one is its
- * runner's choice alone (decisions § 3095).
+ * The sentence shown in place of the reason box and every action, appeal
+ * answers included, for a time there is nothing to decide about: an
+ * `unclaimed` time is on no board, and putting it on one is its runner's
+ * choice alone (decisions § 3095); a state this build cannot name is not
+ * acted on blind. Null when the panel takes decisions.
  */
-export function effortActions(current: SegmentEffortState): EffortAction[] {
-	if (current === 'unclaimed') return [];
+export function effortNoDecisionNote(current: ReadSegmentEffortState): MessageKey | null {
+	return NO_DECISION_NOTES[current] ?? null;
+}
+
+/** Every state but the current one: a decision always changes the state. */
+export function effortActions(current: ReadSegmentEffortState): EffortAction[] {
+	if (effortNoDecisionNote(current) !== null) return [];
 	return (['excluded', 'under_review', 'ok'] as const).filter((s) => s !== current).map((s) => ACTIONS[s]);
 }
 

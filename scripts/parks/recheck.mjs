@@ -12,7 +12,8 @@
 // It writes the catalogue only when something changed: a park whose held
 // course now passes gets its rebuilt files and the wait's `cleared_at`, and a
 // live course that would now fail is recorded in `recheck_live_failures.json`
-// with the park's files left alone. The report is written every time, to the
+// with the park's files left alone, and an entry there for a park whose
+// folder is gone is removed. The report is written every time, to the
 // paths given, which belong outside the repository.
 //
 // THIS SCRIPT CALLS PUBLIC SERVICES (the OSM API, Overpass, USGS 3DEP). The
@@ -144,7 +145,7 @@ async function main(argv) {
 		}
 	}
 
-	const { failures, cleared } = mergeLiveFailures(recordedFailures, outcomes, today);
+	const { failures, cleared } = mergeLiveFailures(recordedFailures, outcomes, today, recorded.missing);
 	const after = liveFailuresText(failures);
 	if (after !== before) {
 		if (after === null) fs.rmSync(liveFailuresPath);

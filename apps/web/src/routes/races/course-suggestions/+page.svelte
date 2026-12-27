@@ -102,6 +102,7 @@
 						{race}
 						signedIn={true}
 						allowSuggest={false}
+						placement="queue"
 						organiserClubs={clubs}
 						onchanged={() => void load(false)}
 					/>

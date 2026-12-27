@@ -36,7 +36,7 @@ Terms used below:
 | Leave | Any member, at any time, one action, **confirmed** (it cannot be undone from the app: rejoining needs a new invite; [conventions.md § Destructive actions](../architecture/conventions.md)). | Undo bar (rejected: leaving takes effect on the server at once, as it must for the read path). |
 | Size cap | **32 members** including pending invites, as a CHECK-like guard in the invite RPC (`c_group_max_members`), recorded as a default the owner can raise. A running group is 6 to 15 people (the `runner-social-group` persona). | 256 or more (rejected for v1: notification fan-out and per-member state grow with it, and a group that large is a club, which has its own channel). |
 | Creation limits | `create_group_conversation` and `invite_to_group` get their own rate-limit buckets (default 10 groups a day, 50 invites a day) on top of the send buckets. | — |
-| Title | Required, 1 to 60 characters after trim, editable by owner and admins; a rename is a system line in the thread. No group avatar in v1. | — |
+| Title | Required, 1 to 60 characters after trim, editable by owner and admins; a rename is a system line in the thread. No group avatar in v1. The 60 are code points, as Postgres `char_length` counts them, so a joined emoji (a family, a flag, a letter with a combining mark) is several. Both clients decide with `normalizeGroupTitle` and neither title field sets a platform length limit (web `maxlength` counts UTF-16 units, Flutter `maxLength` counts what the screen shows); a title over the limit turns the button off and shows "A group name is 1 to 60 characters." under the field. | — |
 
 ## 3. RLS for N participants
 

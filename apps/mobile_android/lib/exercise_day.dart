@@ -10,8 +10,8 @@ import 'exercise_calories.dart';
 ///
 /// Mobile-only glue, and deliberately not a parity pair: web resolves the same
 /// day by pushing the window down to PostgREST as `fetchRuns` /
-/// `fetchGymWorkouts` bounds and feeding the two results straight into
-/// `exerciseCaloriesForDay`. This bucketing exists only because mobile reads
+/// `fetchGymWorkouts` bounds and reducing the two results in `dayExercise`
+/// (`nutrition/day_exercise.ts`), which answers unread when either failed. This bucketing exists only because mobile reads
 /// the day from one merged view (`fetchActivitiesBetween`) and splits it by
 /// kind client-side, so there is no TS twin for it to drift from.
 ///

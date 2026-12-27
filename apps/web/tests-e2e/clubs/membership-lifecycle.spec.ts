@@ -143,7 +143,8 @@ test.describe('/clubs/[slug] — request-policy membership lifecycle', () => {
 			).toBeVisible({ timeout: 10_000 });
 
 			// ── Morgan: leave → confirm → Request CTA returns ──
-			await morgan.getByRole('button', { name: 'Leave' }).click();
+			await morgan.getByTestId('club-actions-trigger').click();
+			await morgan.getByRole('menuitem', { name: 'Leave' }).click();
 			const dialog = morgan.locator('.modal', { hasText: 'Leave club' });
 			await expect(dialog).toBeVisible({ timeout: 5_000 });
 			await dialog.getByRole('button', { name: 'Leave', exact: true }).click();

@@ -563,6 +563,21 @@ export async function loadFitParser() {
 }
 
 export async function parseFitBuffer(buf: ArrayBuffer): Promise<ParsedFitRun | null> {
+	return (await parseFitActivity(buf)).run;
+}
+
+/// What a FIT's `record` messages hold, whether or not a session follows them.
+export type FitRecordSeries = Pick<ParsedFitRun, 'track' | 'distance_stream' | 'hr_series'>;
+
+/// `parseFitBuffer`, plus the records of a file it answers null for: a watch
+/// that died mid-run wrote its records and never the session that closes
+/// them. The Strava archive import reads these, since its csv row carries the
+/// summary a session would; the Garmin import has no other source for one and
+/// stays on `parseFitBuffer`. The Dart twin's `FitParser.parseActivity`
+/// returns the route of a session-less file the same way.
+export async function parseFitActivity(
+	buf: ArrayBuffer,
+): Promise<{ run: ParsedFitRun | null; records: FitRecordSeries }> {
 	const FitParser = await loadFitParser();
 	const parser = new FitParser({
 		// Match the rest of the codebase: metres + m/s + °C + Pa.
@@ -578,9 +593,6 @@ export async function parseFitBuffer(buf: ArrayBuffer): Promise<ParsedFitRun | n
 	});
 
 	const data = await parser.parseAsync(buf);
-
-	const session = data.sessions?.[0];
-	if (!session || !session.start_time) return null;
 
 	const records = data.records ?? [];
 
@@ -633,6 +645,14 @@ export async function parseFitBuffer(buf: ArrayBuffer): Promise<ParsedFitRun | n
 		}
 	}
 
+	const series: FitRecordSeries = {
+		track: withDeviceDistances(track, anyDistance ? distanceStream : null),
+		distance_stream: anyDistance ? distanceStream : null,
+		hr_series: hrSeries,
+	};
+	const session = data.sessions?.[0];
+	if (!session || !session.start_time) return { run: null, records: series };
+
 	const sport = normalizeSportToken(session.sport) ?? '';
 	const rawSubSport = (session as { sub_sport?: unknown }).sub_sport;
 	const subSport = normalizeSportToken(rawSubSport) ?? '';
@@ -681,7 +701,7 @@ export async function parseFitBuffer(buf: ArrayBuffer): Promise<ParsedFitRun | n
 	// is imported rather than deduped away.
 	const garminFileId = timeKey !== null && serial !== null ? `${timeKey}-${serial}` : null;
 
-	return {
+	const run: ParsedFitRun = {
 		startedAt: new Date(session.start_time).toISOString(),
 		distance_m: Math.round(
 			importedDistanceMetres(
@@ -717,8 +737,7 @@ export async function parseFitBuffer(buf: ArrayBuffer): Promise<ParsedFitRun | n
 		hr_zones: buildHrZonesFromFit(
 			(data as { hr_zone?: { high_bpm?: unknown }[] }).hr_zone,
 		),
-		track: withDeviceDistances(track, anyDistance ? distanceStream : null),
-		distance_stream: anyDistance ? distanceStream : null,
-		hr_series: hrSeries,
+		...series,
 	};
+	return { run, records: series };
 }

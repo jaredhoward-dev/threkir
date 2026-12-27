@@ -536,6 +536,7 @@ test('a run already here whose file the archive cannot give is not told to choos
 		source: 'strava',
 		started_at: '2019-03-10T01:15:00+00:00',
 		distance_m: 5000,
+		duration_s: 1800,
 		stravaId: id,
 		hasTrack: false,
 		pendingPhotos: [],

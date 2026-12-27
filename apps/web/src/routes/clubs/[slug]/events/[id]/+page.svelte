@@ -135,9 +135,11 @@
 		resolveRefundEligibility,
 		holdsPlace,
 		type OccurrenceRefunds,
-		type OccurrenceRefundSummary
+		type OccurrenceRefundSummary,
+		type RegistrationState
 	} from '#lib/social/paid_registration.ts';
 	import { waitlistOfferState } from '#lib/social/event_waitlist_offer.ts';
+	import { raceDirectorPrimary, registerButtonDrawn } from '#lib/social/event_primary.ts';
 	import { sendRsvp } from '#lib/social/rsvp_send.ts';
 	import { buildEventIcs, buildEventSeriesIcs, icsFilename } from '#lib/social/event_ics.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
@@ -684,7 +686,7 @@
 	);
 
 	// Registration state for a priced event (free events keep the RSVP tri).
-	let regState = $derived.by(() => {
+	let regState = $derived.by((): RegistrationState | 'unknown' | null => {
 		if (!pricing || !event || !activeInstance) return null;
 		// With the RSVP read failed, `viewerHasPaidSlot` is false because we
 		// could not find out, not because the viewer has no slot — offering
@@ -703,6 +705,27 @@
 			viewerHasPaidSlot
 		);
 	});
+
+	// One filled button on the page (conventions § Every screen): the race
+	// director's next control around the start, else the paid Register, else
+	// a class's Log as workout.
+	let racePrimary = $derived(
+		raceDirectorPrimary({
+			isRaceDirector,
+			athletic: !!event && isAthletic,
+			startMode: raceMode,
+			status: raceSession?.status ?? null,
+			instanceStart: activeInstance,
+			calledOff: activeException !== null,
+			nowMs: nowTick
+		})
+	);
+	let registerFills = $derived(
+		!isPast &&
+			!!pricing &&
+			activeException === null &&
+			registerButtonDrawn({ signedIn: auth.user != null, state: regState, offer: offerState.kind })
+	);
 
 	// A refund the buyer already initiated but Stripe's charge.refunded webhook
 	// hasn't confirmed yet (the order is still `paid` with refund_initiated_at
@@ -2619,7 +2642,7 @@
 							</p>
 						{/if}
 						{#if !auth.user}
-							<a class="btn btn-primary register-cta" href={`/login?next=${encodeURIComponent(page.url.pathname)}`}>
+							<a class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta" href={`/login?next=${encodeURIComponent(page.url.pathname)}`}>
 								{m('clubEvent.registerSignInFirst')}
 							</a>
 						{:else if regState === 'unknown'}
@@ -2663,7 +2686,7 @@
 							</div>
 							<button
 								type="button"
-								class="btn btn-primary register-cta"
+								class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta"
 								onclick={register}
 								disabled={registering}
 								data-testid="claim-cta"
@@ -2710,7 +2733,7 @@
 						{:else}
 							<button
 								type="button"
-								class="btn btn-primary register-cta"
+								class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta"
 								onclick={register}
 								disabled={registering}
 								data-testid="register-cta"
@@ -2970,7 +2993,7 @@
 							{:else if row.state.owed > 0}
 								<button
 									type="button"
-									class="btn btn-primary btn-sm"
+									class="btn btn-outline btn-sm"
 									onclick={() => retryOccurrenceRefunds(row.instanceStart)}
 									aria-disabled={retryingRefundsFor !== null}
 									data-testid="occurrence-refunds-retry"
@@ -3028,7 +3051,7 @@
 						rows="3"
 						maxlength={lengthLimit('club_posts.body')}
 					></textarea>
-					<button class="btn-primary" type="submit" disabled={!draftPost.trim() || busy}>
+					<button class="btn btn-secondary" type="submit" disabled={!draftPost.trim() || busy} data-testid="event-post-submit">
 						{m('clubEvent.postUpdateButton')}
 					</button>
 				</form>
@@ -3099,7 +3122,7 @@
 						<input type="checkbox" bind:checked={autoApproveOnArm} />
 						<span>{m('clubEvent.autoApproveResults')}</span>
 					</label>
-					<button type="button" class="btn btn-primary-sm" onclick={() => handleArm()} disabled={raceBusy}>
+					<button type="button" class="btn {racePrimary === 'arm' ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick={() => handleArm()} disabled={raceBusy} data-testid="race-arm">
 						{m('clubEvent.armRace')}
 					</button>
 				{:else if raceSession.status === 'armed'}
@@ -3108,7 +3131,7 @@
 						<strong>{m('clubEvent.armedLabel')}</strong> {m('clubEvent.armedHint')}
 					</p>
 					<div class="race-actions">
-						<button type="button" class="btn btn-primary-sm big" onclick={handleStart} disabled={raceBusy}>
+						<button type="button" class="btn {racePrimary === 'go' ? 'btn-primary' : 'btn-outline'} btn-sm race-go" onclick={handleStart} disabled={raceBusy} data-testid="race-go">
 							{m('clubEvent.go')}
 						</button>
 						<button type="button" class="btn-link" onclick={() => handleEnd('cancelled')} disabled={raceBusy}>
@@ -3146,7 +3169,7 @@
 						<p class="sub">{m('checkpoint.boardSub')}</p>
 					</div>
 					<a
-						class="btn btn-primary-sm"
+						class="btn btn-outline btn-sm"
 						href={`/clubs/${slug}/events/${event.id}/board?instance=${encodeURIComponent(activeInstance ?? event.starts_at)}`}
 						data-testid="open-board"
 					>
@@ -3170,7 +3193,7 @@
 						{#if hasMyResult}
 							<button type="button" class="btn-link" onclick={() => (showRemoveResultConfirm = true)} disabled={submitting}>{m('clubEvent.removeMine')}</button>
 						{:else}
-							<button type="button" class="btn btn-primary-sm" onclick={openResultPicker} disabled={submitting}>
+							<button type="button" class="btn btn-outline btn-sm" onclick={openResultPicker} disabled={submitting} data-testid="event-submit-my-time">
 								{submitting ? m('clubEvent.submitting') : m('clubEvent.submitMyTime')}
 							</button>
 						{/if}
@@ -3283,7 +3306,7 @@
 					</div>
 					{#if editError}<p class="course-error" role="alert">{editError}</p>{/if}
 					<div class="picker-actions">
-						<button type="button" class="btn btn-primary-sm" onclick={saveEditResult} disabled={editBusy} data-testid="edit-result-save">
+						<button type="button" class="btn btn-secondary btn-sm" onclick={saveEditResult} disabled={editBusy} data-testid="edit-result-save">
 							{editBusy ? m('clubEvent.submitting') : m('clubEvent.editResultSave')}
 						</button>
 						<button type="button" class="btn-link" onclick={handsFocus(() => (editingResult = null), `[data-result="${editingResult.id}"] .edit-result`)} disabled={editBusy}>{m('clubEvent.cancel')}</button>
@@ -3380,8 +3403,9 @@
 					<div class="picker-actions">
 						<button
 							type="button"
-							class="btn btn-primary-sm"
+							class="btn btn-secondary btn-sm"
 							onclick={confirmImport}
+							data-testid="import-results-confirm"
 							disabled={importBusy || importPreview.length === 0}
 						>
 							{importBusy
@@ -3400,7 +3424,7 @@
 				<div class="log-workout">
 					<button
 						type="button"
-						class="btn btn-primary"
+						class="btn {registerFills ? 'btn-outline' : 'btn-primary'}"
 						data-testid="log-as-workout"
 						onclick={() => (showLogWorkout = true)}
 					>
@@ -4642,7 +4666,7 @@
 		resize: vertical;
 	}
 
-	.post-form .btn-primary {
+	.post-form .btn {
 		align-self: flex-end;
 	}
 
@@ -4942,16 +4966,6 @@
 		gap: var(--space-sm) var(--space-md);
 		margin-bottom: var(--space-sm);
 	}
-	.btn-primary-sm {
-		padding: 0.35rem 0.75rem;
-		font-size: 0.85rem;
-		border-radius: var(--radius-md);
-		background: var(--color-primary);
-		color: white;
-		border: none;
-		font-weight: 600;
-	}
-	.btn-primary-sm:disabled { opacity: 0.6; }
 	.btn-link {
 		background: none;
 		border: none;
@@ -5195,7 +5209,7 @@
 		gap: var(--space-md);
 		margin-top: var(--space-sm);
 	}
-	.btn-primary-sm.big {
+	.race-go {
 		font-size: 1.4rem;
 		padding: 0.6rem 2rem;
 		letter-spacing: 0.1em;

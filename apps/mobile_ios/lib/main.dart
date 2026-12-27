@@ -715,6 +715,8 @@ void main() async {
         wipes.add(wipeInProgressRecording(store));
         wipes.add(wipeMapPositions());
         wipes.add(wipeListFilters());
+        // Race plans and the watch's sent-route ids name no account.
+        wipes.add(wipeRouteLeftovers());
         // A finished backup holds the account's whole history and waits in
         // memory to be shared; its screen only drops it while it is open.
         FullBackupJob.instance.clear();

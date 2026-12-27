@@ -1001,7 +1001,7 @@ void main() {
           isEmpty);
     });
 
-    test('a ready photo is signed for ten minutes', () async {
+    test('a ready photo is signed for two minutes', () async {
       await _signIn(client);
       fake.bodyByPath[imagesPath] = {
         'status': 'ready',
@@ -1019,7 +1019,7 @@ void main() {
       expect(view.width, 1200);
       expect(view.url, contains('token=t'));
       final sign = fake.to(signPath).single as http.Request;
-      expect((jsonDecode(sign.body) as Map)['expiresIn'], 600);
+      expect((jsonDecode(sign.body) as Map)['expiresIn'], 120);
     });
 
     test('a photo the viewer cannot see is null', () async {

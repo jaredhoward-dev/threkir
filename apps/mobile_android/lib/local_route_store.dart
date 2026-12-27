@@ -558,8 +558,8 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> saveImported(Route route, List<PendingRouteMarker> markers) =>
       _serialised(() async {
         final kept = _withCanonicalId(route);
+        _filesIn(await _ensureDir()).of(kept.id);
         if (markers.isNotEmpty) {
-          await _ensureDir();
           _pendingMarkers[kept.id] = List.unmodifiable(markers);
           _pendingMarkersCleared.remove(kept.id);
           await _persistPendingMarkers();
@@ -738,15 +738,21 @@ class LocalRouteStore extends ChangeNotifier {
     // copy with the edited columns laid back on top, as runs do (decisions
     // § 2147), so a star waiting to sync does not stop everything else the
     // web changed. The non-markSynced path is a local save and is unaffected.
+    final dir = await _ensureDir();
+    final storable = routes.where((r) => _filesIn(dir).names(r.id)).toList();
+    if (storable.length < routes.length) {
+      debugPrint('local_route_store: skipped '
+          '${routes.length - storable.length} route(s) whose id cannot name '
+          'a file');
+    }
     final list = [
-      for (final r in routes)
+      for (final r in storable)
         if (!markSynced)
           r.asSaved
         else if (!_neverPushed(r.id))
           _withPendingEdit(r.asSaved),
     ];
     if (list.isEmpty) return;
-    final dir = await _ensureDir();
     await Future.wait(list.map((route) {
       final file = _filesIn(dir).of(route.id);
       return writeJsonAtomic(file, _routeRecord(route));
@@ -1319,6 +1325,11 @@ class LocalRouteStore extends ChangeNotifier {
             'local_route_store: ${file.path} has _v=$version (> $kLocalStoreSchemaVersion); reading known fields only');
       }
       final id = data['id'];
+      if (id is String && !_filesIn(file.parent).names(canonicalRouteId(id))) {
+        debugPrint('local_route_store: ${file.path} holds an id that cannot '
+            'name a file; not loaded');
+        return null;
+      }
       return Route.fromJson(
           id is String ? {...data, 'id': canonicalRouteId(id)} : data);
     } catch (e) {

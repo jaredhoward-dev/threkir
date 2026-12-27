@@ -18,6 +18,8 @@ void main() {
           l10n.importRefusedColumnsMissing,
       const ImportRefused(ImportRefusalKind.notBackup, english):
           l10n.importRefusedNotBackup,
+      const ImportRefused(ImportRefusalKind.gpxDownload, english):
+          l10n.importRefusedGpxDownload,
       const ImportRefused(ImportRefusalKind.backupTooNew, english):
           l10n.importRefusedBackupTooNew,
     };

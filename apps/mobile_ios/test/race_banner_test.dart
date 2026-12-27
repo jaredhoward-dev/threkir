@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
 import '../lib/course_gates.dart' show SessionStartMode;
 import '../lib/l10n/gen/app_localizations.dart';
@@ -10,6 +11,7 @@ import '../lib/race_controller.dart';
 import '../lib/screens/help_screen.dart' show GuideScreen;
 import '../lib/social_service.dart';
 import '../lib/widgets/race_banner.dart';
+import 'screen_rules.dart';
 
 /// The idle run screen's race banner (#1306): a scheduled GO's countdown and
 /// its voice marks on the server clock, the Self-timed attempt switch, and
@@ -35,8 +37,10 @@ Future<void> _pump(
   required DateTime Function() now,
   void Function(int)? onCue,
   Stream<Position> Function()? fixes,
+  ThemeData? theme,
 }) async {
   await tester.pumpWidget(MaterialApp(
+    theme: theme,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
@@ -156,6 +160,43 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
   });
+
+  // Issue #1631 rule 6: the banner rides the idle Run page, whose one filled
+  // button is Start.
+  for (final theme in [AppTheme.light, AppTheme.dark]) {
+    testWidgets(
+        'the attempt switch is not a second filled button beside Start '
+        '(${theme.brightness.name})', (tester) async {
+      final controller = RaceController(SocialService());
+      final race = ActiveRace(
+        eventId: 'tt',
+        instanceStart: t0,
+        status: 'running',
+        startedAt: t0,
+        eventTitle: 'Park trial',
+        startMode: SessionStartMode.selfTimed,
+        windowOpensAt: t0,
+        windowClosesAt: DateTime.now().toUtc().add(const Duration(days: 1)),
+      );
+      controller.setActiveForTest(race);
+      await _pump(tester,
+          race: race, controller: controller, now: DateTime.now, theme: theme);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('race-attempt')), findsOneWidget);
+      expect(filledPrimaries(tester), isEmpty);
+      expect(find.byWidgetPredicate(labelledButton),
+          findsNWidgets(2),
+          reason: 'rule 4: the attempt switch and the guide link');
+
+      await tester.tap(find.byKey(const ValueKey('race-attempt')));
+      await tester.pump();
+      expect(filledPrimaries(tester), isEmpty);
+      expect(find.byWidgetPredicate(labelledButton),
+          findsNWidgets(2));
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    });
+  }
 
   testWidgets('a self-timed banner links the self-timed race guide', (tester) async {
     final controller = RaceController(SocialService());

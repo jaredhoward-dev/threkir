@@ -10,7 +10,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Wie jemand beitritt, hängt von der Beitrittsregel des Clubs ab, die du beim Erstellen gewählt hast und im Web mit **Club bearbeiten** ändern kannst.',
+					text: 'Wie jemand beitritt, hängt von der Beitrittsregel des Clubs ab, die du beim Erstellen gewählt hast und im Web mit **Club bearbeiten** unter **Club-Aktionen** ändern kannst.',
 				},
 				{
 					type: 'list',
@@ -49,7 +49,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Ein öffentlicher Club hat außerdem eine Schaltfläche **Club teilen**, die alle nutzen können. Sie teilt die öffentliche Seite des Clubs, die zeigt, worum es im Club geht, ohne jemanden hereinzulassen, sodass man weiterhin auf dem üblichen Weg beitritt. Private Clubs haben keine öffentliche Seite, teile dort stattdessen den Einladungslink.',
+					text: 'Ein öffentlicher Club hat außerdem **Club teilen**, das alle nutzen können; wenn du angemeldet bist, steht es unter **Club-Aktionen**. Es teilt die öffentliche Seite des Clubs, die zeigt, worum es im Club geht, ohne jemanden hereinzulassen, sodass man weiterhin auf dem üblichen Weg beitritt. Private Clubs haben keine öffentliche Seite, teile dort stattdessen den Einladungslink.',
 				},
 			],
 		},
@@ -105,7 +105,7 @@ export const translation: GuideTranslation = {
 		title: '7a795179c19e9ede',
 		summary: '6bd8f063f9b47e9c',
 		's0.heading': 'a0b11759509dec45',
-		's0.b0': '6373b2a85a1609f6',
+		's0.b0': '2277cf315516d7e0',
 		's0.b1.i0': 'ee27e4b5847787d3',
 		's0.b1.i1': 'b3ca923e10bea1a6',
 		's0.b1.i2': '43f232607a69a9eb',
@@ -116,7 +116,7 @@ export const translation: GuideTranslation = {
 		's1.b1': '71a8c58fdf04e4c7',
 		's1.b2': 'ac04b52b16128c47',
 		's1.b3': '95001612b9e89408',
-		's1.b4': 'fe0f03aad3f43baa',
+		's1.b4': '0a3c8b52135f6fc1',
 		's2.heading': 'ac0d31b6960aec87',
 		's2.b0': '5e020c1365ade658',
 		's2.b1.i0': '001fdb020367ef82',

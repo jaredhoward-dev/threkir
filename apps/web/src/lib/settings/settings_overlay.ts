@@ -1,4 +1,6 @@
 import type { JsonObject } from '../types';
+import { defaultWeightUnitForDistanceUnit } from '../format/weight';
+import type { MapStyle } from '../routes/map-style-url';
 /// Pure overlay-lookup helper for the universal + per-device prefs
 /// bags. Lives in its own module so tests can import it without
 /// dragging in `./supabase` (which transitively pulls in the
@@ -59,4 +61,19 @@ export function effectivePreferredUnit(
 ): 'km' | 'mi' {
 	const resolved = effective<string>(settings, 'preferred_unit', columnFallback ?? undefined);
 	return resolved === 'mi' ? 'mi' : 'km';
+}
+
+/// What the app-wide signals take from the two bags: the distance unit, the
+/// weight unit (unset, it follows the distance unit, issue #488), the map
+/// style and the undo window. The root layout applies it at sign-in and
+/// Waiting for you applies it again after a setting an app asked for is
+/// approved or undone, both through `applyShellSettings`.
+export function shellSettings(settings: LoadedSettings, columnUnit?: string | null) {
+	const distanceUnit = effectivePreferredUnit(settings, columnUnit);
+	return {
+		distanceUnit,
+		weightUnit: effective<string>(settings, 'weight_unit') ?? defaultWeightUnitForDistanceUnit(distanceUnit),
+		mapStyle: effective<MapStyle>(settings, 'map_style'),
+		undoWindowS: effective<number>(settings, 'undo_window_s'),
+	};
 }

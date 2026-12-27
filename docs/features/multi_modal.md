@@ -1072,6 +1072,16 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   that the calorie and water goals leave them out, with Retry. The phone's
   own run and gym stores are not used instead: they do not hold a workout
   logged elsewhere and not pulled yet, so their sum could be short too.
+  On web the two day reads go through `fetchRunsWithError` and
+  `fetchGymWorkoutsWithError`, and `dayExercise` (`day_exercise.ts`) answers
+  `known: false` when either failed. `/nutrition` keeps the diary and puts the
+  same message with Retry under the rings, with no `Goal <base> + <exercise>`
+  line; `/nutrition/targets` shows it above the derivation, with the
+  workouts row and the eat-to total reading Unknown beside the base
+  (decisions § 3322). Under a followed plan, an unread day has no target for
+  a quantity the plan sets differently on a training day (calories, carbs):
+  no ring target, no remaining chip and no adherence panel; protein and fat
+  keep theirs.
 
 ```
   Nutrition                              Wed 4 Jun
@@ -1617,6 +1627,13 @@ reading the **stored** `set_count` + `volume_kg` columns on
       strip); a tab body is ui_kit's `HubTabBody` and hands the hub its actions
       for the ⋮ (decisions § 2486, § 3162). Mobile only; web's run-surface strip
       has no per-tab toolbar to remove.
+- [ ] Every Fitness tab's page-level actions are at the end of the title row,
+      level with the title: the run list's cloud slot and Races & courses'
+      help as buttons (`HubTabBody.titleActions`), then the ⋮. No tab draws a
+      page action in a row of its own under the strip; a tab's own row holds
+      only controls on its list (search, filters, the Runs date range)
+      (decisions § 3337). On web the same rule is
+      `PageHeader`'s `actions` snippet, History's Log included.
 - [ ] A list's search and filters are one `FilterBar`: one search with clear,
       one line of chips that filter and never wrap, the rest behind a counted
       Filters sheet (decisions § 2487).

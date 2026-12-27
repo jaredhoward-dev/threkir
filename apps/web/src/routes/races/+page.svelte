@@ -127,6 +127,8 @@
 	let nearLabel = $state('');
 	const nearChipLabel = $derived(m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }));
 	let geoError = $state('');
+	// The place lookup itself failed, so the message offers another go.
+	let nearLookupFailed = $state(false);
 
 	let results = $state<RaceListingResult[]>([]);
 	let loading = $state(true);
@@ -606,6 +608,7 @@
 		clearTimeout(placeTimer);
 		const seq = ++placeSeq;
 		nearPlace = value;
+		nearLookupFailed = false;
 		const term = value.trim();
 		if (!term) {
 			center = null;
@@ -614,25 +617,43 @@
 			geoError = '';
 			return;
 		}
-		placeTimer = setTimeout(async () => {
-			const { geocodePlace } = await import('#lib/routes/geocoding.ts');
-			// Ranked nearer the courses, never held to their countries: the race
-			// calendar is not limited to where the parks are.
-			const proximity = coursePlaceBias([], coursePoints).proximity;
-			const place = await geocodePlace(term, undefined, proximity ? { proximity } : undefined);
-			if (seq !== placeSeq) return;
-			if (place) {
-				center = place.center;
-				radiusM = place.radiusM;
-				nearLabel = term;
-				geoError = '';
-			} else {
-				center = null;
-				radiusM = undefined;
-				nearLabel = '';
-				geoError = m('discover.nearNoMatch');
-			}
-		}, 350);
+		placeTimer = setTimeout(() => void lookUpNearPlace(term, seq), 350);
+	}
+
+	async function lookUpNearPlace(term: string, seq: number) {
+		const { geocodePlace } = await import('#lib/routes/geocoding.ts');
+		// Ranked nearer the courses, never held to their countries: the race
+		// calendar is not limited to where the parks are.
+		const proximity = coursePlaceBias([], coursePoints).proximity;
+		const outcome = await geocodePlace(term, undefined, proximity ? { proximity } : undefined);
+		if (seq !== placeSeq || outcome.status === 'aborted') return;
+		const place = outcome.status === 'ok' ? outcome.place : null;
+		if (place) {
+			center = place.center;
+			radiusM = place.radiusM;
+			nearLabel = term;
+			geoError = '';
+			return;
+		}
+		center = null;
+		radiusM = undefined;
+		nearLabel = '';
+		nearLookupFailed = outcome.status === 'unavailable';
+		geoError =
+			outcome.status === 'unavailable'
+				? m('discover.nearUnavailable')
+				: outcome.status === 'ok'
+					? m('discover.nearNoMatch')
+					: '';
+	}
+
+	function retryNearPlace() {
+		clearTimeout(placeTimer);
+		const term = nearPlace.trim();
+		if (!term) return;
+		nearLookupFailed = false;
+		geoError = '';
+		void lookUpNearPlace(term, ++placeSeq);
 	}
 
 	// A fix can take up to the 15 s timeout; until it answers the button is
@@ -642,6 +663,7 @@
 	function useMyLocation() {
 		if (locating) return;
 		geoError = '';
+		nearLookupFailed = false;
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
 			geoError = m('discover.geoNeedsHttps');
 			return;
@@ -694,6 +716,17 @@
 </script>
 
 <svelte:head><title>{m('races.pageTitle')}</title></svelte:head>
+
+{#snippet nearError()}
+	<p class="near-error" role="status">
+		<span>{geoError}</span>
+		{#if nearLookupFailed}
+			<button type="button" class="btn btn-secondary btn-sm" onclick={retryNearPlace} data-testid="races-near-retry">
+				{m('placeSearch.retry')}
+			</button>
+		{/if}
+	</p>
+{/snippet}
 
 {#snippet nearChip()}
 	<button
@@ -755,7 +788,7 @@
 		</div>
 		<p class="filter-hint" id="races-near-hint">{m('races.nearPlaceHint')}</p>
 		{#if geoError}
-			<p class="near-error" role="status">{geoError}</p>
+			{@render nearError()}
 		{/if}
 	</section>
 
@@ -951,7 +984,7 @@
 			bind:filtersOpen
 		/>
 		{#if geoError && !filtersOpen && show !== 'courses'}
-			<p class="near-error" role="status">{geoError}</p>
+			{@render nearError()}
 		{/if}
 		{#if suggestionsToReview > 0}
 			<a class="review-link" href="/races/course-suggestions" data-testid="race-course-queue-link">
@@ -1051,7 +1084,7 @@
 						</button>
 					</div>
 					{#if geoError}
-						<p class="near-error" role="status">{geoError}</p>
+						{@render nearError()}
 					{/if}
 				</div>
 				<p class="visually-hidden" role="status" data-testid="races-course-search-status">{courseSearchStatus}</p>
@@ -1431,6 +1464,10 @@
 		color: var(--color-danger-text);
 		font-size: 0.85rem;
 		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
 	}
 	.chip-row {
 		display: flex;

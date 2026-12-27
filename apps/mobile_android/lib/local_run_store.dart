@@ -498,6 +498,55 @@ class LocalRunStore extends ChangeNotifier {
     return loaded?.run;
   }
 
+  /// The runs among [ids] whose file holds no track, read in full.
+  ///
+  /// A run the index knows to have a track is not opened. A row whose index
+  /// does not say (written before the index carried it) is opened as before,
+  /// and what the file showed is kept in the index so the next call does not
+  /// open it again. Keeping it is its own effect: when it fails the runs are
+  /// still returned.
+  Future<List<Run>> tracklessRuns(Iterable<String> ids) async {
+    final wanted = ids.toSet();
+    final known = {
+      for (final s in _summaries)
+        if (wanted.contains(s.id)) s.id: s.hasTrack,
+    };
+    final out = <Run>[];
+    final learned = <String, bool>{};
+    final tracklessWritesBefore = _tracklessWrites;
+    for (final id in ids) {
+      if (known[id] == true) continue;
+      final run = await runById(id);
+      if (run == null) continue;
+      if (known[id] == null && known.containsKey(id)) {
+        learned[id] = finiteWaypoints(run.track).isNotEmpty;
+      }
+      if (run.track.isEmpty) out.add(run);
+    }
+    if (learned.isNotEmpty) {
+      try {
+        // Inside the write chain, so no run file is part-way written, and a
+        // track seen in a file that has since been written without one is
+        // not kept.
+        await _serialised(() async {
+          if (_tracklessWrites != tracklessWritesBefore) {
+            learned.removeWhere((_, has) => has);
+          }
+          for (var i = 0; i < _summaries.length; i++) {
+            final has = learned[_summaries[i].id];
+            if (has != null && _summaries[i].hasTrack == null) {
+              _summaries[i] = _summaries[i].withHasTrack(has);
+            }
+          }
+          if (learned.isNotEmpty) await _persistIndex();
+        });
+      } catch (e) {
+        debugPrint('local_run_store: could not note which runs have a track: $e');
+      }
+    }
+    return out;
+  }
+
   /// Hydrate the next [count] oldest not-yet-resident runs (by index order)
   /// into [_runs] from disk, returning how many were added. The run-list's
   /// "load more" calls this to extend the window before falling back to a cloud
@@ -679,7 +728,7 @@ class LocalRunStore extends ChangeNotifier {
     // the calling isolate, so crash-safety + the save-before-clearInProgress
     // ordering are unchanged.
     final encoded = await compute(_encodeJson, data);
-    await writeStringAtomic(file, encoded);
+    await _writeRunFiles([stamped], () => writeStringAtomic(file, encoded));
     _runs.removeWhere((r) => r.id == stamped.id);
     _runs.insert(0, stamped);
     // Re-saving a known id (a backup restore, a re-import) is a local edit and
@@ -904,7 +953,7 @@ class LocalRunStore extends ChangeNotifier {
         _clearedQueued.removeAll(queued);
         await _persistImportQueue(unwritten: queued);
       }
-      await _writeRunFiles(adopted);
+      await _writeEncodedRuns(adopted);
     } catch (e) {
       debugPrint('Failed to take up ${adopted.length} imports: $e');
       return;
@@ -950,14 +999,16 @@ class LocalRunStore extends ChangeNotifier {
 
   /// Writes in groups of [kRemoteWriteBatch]: a phone lets an app hold only so
   /// many files open, and an import can bring a thousand runs.
-  Future<void> _writeRunFiles(List<Run> runs) async {
+  Future<void> _writeEncodedRuns(List<Run> runs) async {
     final encoded = await compute(_encodeRunFiles, runs);
-    for (var i = 0; i < runs.length; i += kRemoteWriteBatch) {
-      await Future.wait([
-        for (var j = i; j < i + kRemoteWriteBatch && j < runs.length; j++)
-          writeStringAtomic(File('${_dir.path}/${runs[j].id}.json'), encoded[j]),
-      ]);
-    }
+    await _writeRunFiles(runs, () async {
+      for (var i = 0; i < runs.length; i += kRemoteWriteBatch) {
+        await Future.wait([
+          for (var j = i; j < i + kRemoteWriteBatch && j < runs.length; j++)
+            writeStringAtomic(_files.of(runs[j].id), encoded[j]),
+        ]);
+      }
+    });
   }
 
   static bool _isEdited(Run run) =>
@@ -1066,7 +1117,7 @@ class LocalRunStore extends ChangeNotifier {
       'synced': true,
       _ownerKey: ?_indexOwners[merged.id],
     };
-    await writeJsonAtomic(file, data);
+    await _writeRunFiles([merged], () => writeJsonAtomic(file, data));
     _runs.removeWhere((r) => r.id == merged.id);
     _runs.insert(0, merged);
     _runs.sort((a, b) => b.startedAt.compareTo(a.startedAt));
@@ -1223,16 +1274,18 @@ class LocalRunStore extends ChangeNotifier {
     if (rebased) await _persistPendingEdits();
     if (toWrite.isEmpty) return false;
     _unbury(toWrite.map((r) => r.id));
-    await Future.wait(toWrite.map((merged) {
-      final file = _files.of(merged.id);
-      final data = {
-        kLocalStoreVersionKey: kLocalStoreSchemaVersion,
-        'run': merged.toJson(),
-        'synced': true,
-        _ownerKey: ?_indexOwners[merged.id],
-      };
-      return writeJsonAtomic(file, data);
-    }));
+    await _writeRunFiles(
+        toWrite,
+        () => Future.wait(toWrite.map((merged) {
+              final file = _files.of(merged.id);
+              final data = {
+                kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+                'run': merged.toJson(),
+                'synced': true,
+                _ownerKey: ?_indexOwners[merged.id],
+              };
+              return writeJsonAtomic(file, data);
+            })));
     for (final merged in toWrite) {
       if (!windowedOut.contains(merged.id)) {
         _runs.removeWhere((r) => r.id == merged.id);
@@ -1314,7 +1367,7 @@ class LocalRunStore extends ChangeNotifier {
       'synced': asFieldEdit,
       _ownerKey: ?_indexOwners[stored.id],
     };
-    await writeJsonAtomic(file, data);
+    await _writeRunFiles([stored], () => writeJsonAtomic(file, data));
 
     final idx = _runs.indexWhere((r) => r.id == stored.id);
     if (idx >= 0) {
@@ -1565,12 +1618,14 @@ class LocalRunStore extends ChangeNotifier {
           : server;
     }
     final merged = _withLastModified(adopted, DateTime.now());
-    await writeJsonAtomic(_files.of(id), {
-      kLocalStoreVersionKey: kLocalStoreSchemaVersion,
-      'run': merged.toJson(),
-      'synced': true,
-      _ownerKey: ?_indexOwners[id],
-    });
+    await _writeRunFiles(
+        [merged],
+        () => writeJsonAtomic(_files.of(id), {
+              kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+              'run': merged.toJson(),
+              'synced': true,
+              _ownerKey: ?_indexOwners[id],
+            }));
     final idx = _runs.indexWhere((r) => r.id == id);
     if (idx >= 0) _runs[idx] = merged;
     _syncedIds.add(id);
@@ -1898,12 +1953,14 @@ class LocalRunStore extends ChangeNotifier {
     // Parked before it is unsynced: a crash between the two leaves a parked
     // run, never an unsynced one the next cycle would push.
     await _markBlocked({runId: RunPushBlockReason.deletedElsewhere});
-    await writeJsonAtomic(_files.of(runId), {
-      kLocalStoreVersionKey: kLocalStoreSchemaVersion,
-      'run': run.toJson(),
-      'synced': false,
-      _ownerKey: ?_indexOwners[runId],
-    });
+    await _writeRunFiles(
+        [run],
+        () => writeJsonAtomic(_files.of(runId), {
+              kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+              'run': run.toJson(),
+              'synced': false,
+              _ownerKey: ?_indexOwners[runId],
+            }));
     _syncedIds.remove(runId);
     _upsertSummary(run, synced: false);
     await _persistSyncedIds();
@@ -2186,7 +2243,7 @@ class LocalRunStore extends ChangeNotifier {
         await _writeImportedHeartRate(id, series);
       }
     }
-    await _writeRunFiles(stamped);
+    await _writeEncodedRuns(stamped);
     for (final run in stamped) {
       _upsertSummary(run, synced: false);
     }
@@ -3037,6 +3094,65 @@ class LocalRunStore extends ChangeNotifier {
       debugPrint('Failed to read blocked_runs sidecar: $e');
       return null;
     }
+  }
+
+  /// Test-only: called once a run file is on disk and before anything else
+  /// of that write is stored, so a test can stop there as a kill would.
+  @visibleForTesting
+  void Function()? debugAfterRunFileWrite;
+
+  /// Moves whenever a run is written without a track: once before its file
+  /// and once after. [tracklessRuns] reads files outside the write chain, and
+  /// drops a "has a track" it learned from a read this moved under.
+  int _tracklessWrites = 0;
+
+  /// The one way a run file is written.
+  ///
+  /// The index may say a run's track is unknown, or absent, when the file has
+  /// one: that costs a file read. It must never say a run has a track when
+  /// its file has none, because [tracklessRuns] then skips the run for good
+  /// and the cold load compares ids only, so nothing would put it right. So a
+  /// "has a track" the stored index holds for a run about to be written
+  /// without one is taken back first, and when that fails the file is not
+  /// written. A kill after it, or a failed [_persistIndex], leaves "unknown".
+  Future<void> _writeRunFiles(
+      Iterable<Run> runs, Future<void> Function() write) async {
+    final trackless = {
+      for (final r in runs)
+        if (finiteWaypoints(r.track).isEmpty) r.id,
+    };
+    if (trackless.isEmpty) {
+      await write();
+    } else {
+      _tracklessWrites++;
+      try {
+        await _forgetTracks(trackless);
+        await write();
+      } finally {
+        _tracklessWrites++;
+      }
+    }
+    debugAfterRunFileWrite?.call();
+  }
+
+  /// Have neither the summaries nor the stored index say the runs [ids] have
+  /// a track. Throws when the index cannot be written.
+  Future<void> _forgetTracks(Set<String> ids) async {
+    bool claims(RunSummary s) => s.hasTrack == true && ids.contains(s.id);
+    for (var i = 0; i < _summaries.length; i++) {
+      if (claims(_summaries[i])) {
+        _summaries[i] = _summaries[i].withHasTrack(null);
+      }
+    }
+    final stored = await _readIndex();
+    if (stored == null || !stored.any(claims)) return;
+    await writeJsonAtomic(_indexFile, {
+      kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+      'summaries': [
+        for (final s in stored)
+          (claims(s) ? s.withHasTrack(null) : s).toIndexJson(),
+      ],
+    });
   }
 
   /// Insert or replace [run]'s summary, keeping `_summaries` in lockstep with

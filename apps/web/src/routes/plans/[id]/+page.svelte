@@ -2626,8 +2626,8 @@
 			>
 				{#if adminClubs.length > 0}
 					<div class="publish-row">
-						<span class="publish-label">{m('planDetail.publishLabel')}</span>
-						<select bind:value={publishingTo} aria-label={m('planDetail.clubToPublishAria')}>
+						<label class="publish-label" for="plan-publish-club">{m('planDetail.publishLabel')}</label>
+						<select id="plan-publish-club" bind:value={publishingTo}>
 							<option value="">{m('planDetail.pickAClub')}</option>
 							{#each adminClubs as c (c.id)}
 								<option value={c.id}>{c.name}</option>
@@ -2708,12 +2708,13 @@
 		<p class="adjust-intro">{m('planDetail.adjustPlanIntro')}</p>
 		<ul class="adjust-options">
 			<li class="adjust-option">
+				<label class="adjust-field-label" for="adjust-shift-days">{m('planDetail.shiftDaysAria')}</label>
 				<div class="shift-control">
 					<input
+						id="adjust-shift-days"
 						type="number"
 						bind:value={shiftDays}
 						step="1"
-						aria-label={m('planDetail.shiftDaysAria')}
 						disabled={bulkBusy}
 					/>
 					<span class="shift-unit">{m('planDetail.days')}</span>
@@ -2732,13 +2733,14 @@
 			</li>
 			{#if raceDateOffer}
 				<li class="adjust-option">
+					<label class="adjust-field-label" for="adjust-race-date">{m('planDetail.raceDateAria')}</label>
 					<div class="shift-control">
 						<input
+							id="adjust-race-date"
 							type="date"
 							class="race-date-input"
 							bind:value={raceDateInput}
 							min={shiftIsoDate(today, 1)}
-							aria-label={m('planDetail.raceDateAria')}
 							data-testid="race-date-input"
 							readonly={bulkBusy}
 						/>
@@ -3524,6 +3526,10 @@
 		margin: 0;
 		font-size: 0.85rem;
 		line-height: 1.45;
+		color: var(--color-text-secondary);
+	}
+	.adjust-field-label {
+		font-size: 0.85rem;
 		color: var(--color-text-secondary);
 	}
 	.shift-control {

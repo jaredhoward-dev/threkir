@@ -6,6 +6,9 @@ import { supabase } from '../core/supabase';
 import { DbError, dbError } from '../core/supabase_error';
 import { SNAPSHOT_LISTS, markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
+import { parsePreferredUnit } from '../types';
+import { loadSettings } from './settings';
+import { applyShellSettings } from './shell_settings';
 
 type Reply = { data: unknown; error: { code: string; message: string } | null };
 
@@ -50,4 +53,23 @@ export function sendAnswer(id: string, approve: boolean): Promise<unknown> {
 export function sendUndo(id: string): Promise<unknown> {
 	markListsStale(...SNAPSHOT_LISTS);
 	return dataOf(supabase.rpc('undo_change_request', { p_id: id }));
+}
+
+/// Reads the settings again and puts them on the app-wide signals, after a
+/// setting an app asked for was approved or undone: the root layout loads
+/// them only at sign-in. The profile's unit column is read too, because an
+/// undo can hand the distance unit back to it. Throws when the settings could
+/// not be read; the answer is saved either way, and the caller only logs it.
+export async function showChangedSettings(): Promise<void> {
+	const uid = auth.user?.id;
+	if (!uid) return;
+	const [settings, profile] = await Promise.all([
+		loadSettings(uid),
+		supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
+	]);
+	if (auth.user?.id !== uid) return;
+	if (settings.fromCache) throw new Error('settings not read from the server');
+	if (profile.error) console.warn('waiting for you: profile unit not read', profile.error);
+	else if (profile.data) auth.notePreferredUnit(parsePreferredUnit(profile.data.preferred_unit));
+	applyShellSettings(settings, auth.user?.preferred_unit);
 }

@@ -294,35 +294,60 @@ List<double>? _usableBbox(Object? raw) {
   return [west, south, east, north];
 }
 
-/// Geocode a free-text place query via MapTiler. Returns null when
-/// the query is too short, MapTiler returns no features, or the key
-/// isn't configured. Callers treat null as "fall back to the
-/// text-only path", never as an error. Mirrors web's `geocodePlace`.
-Future<GeocodedPlace?> geocodePlace(
+/// What a single-place lookup answered. A place that does not exist and a
+/// lookup that could not be made read differently to the runner: the first
+/// asks for another spelling, the second for another try later.
+enum PlaceLookupStatus { found, noMatch, unavailable }
+
+class PlaceLookup {
+  final PlaceLookupStatus status;
+  final GeocodedPlace? place;
+  const PlaceLookup.found(GeocodedPlace this.place)
+      : status = PlaceLookupStatus.found;
+  const PlaceLookup.noMatch()
+      : status = PlaceLookupStatus.noMatch,
+        place = null;
+  const PlaceLookup.unavailable()
+      : status = PlaceLookupStatus.unavailable,
+        place = null;
+}
+
+/// Geocode a free-text place query via MapTiler, telling "no such place"
+/// (a query too short to look up, or an answer with no features) from
+/// "could not look" (no key, a network or HTTP failure, a timeout, or a
+/// malformed answer).
+Future<PlaceLookup> lookupPlace(
   String query, {
   required String apiKey,
   GeocodingFetcher? fetcher,
 }) async {
   final trimmed = query.trim();
-  if (trimmed.length < 2) return null;
-  if (apiKey.isEmpty) return null;
+  if (trimmed.length < 2) return const PlaceLookup.noMatch();
+  if (apiKey.isEmpty) return const PlaceLookup.unavailable();
   final encoded = Uri.encodeComponent(trimmed);
   final url = Uri.parse('$_kMapTilerBase/$encoded.json?key=$apiKey&limit=1');
   try {
     final body = await (fetcher ?? _defaultFetcher)(url).timeout(kGeocodingTimeout);
     final data = jsonDecode(body) as Map<String, dynamic>;
     final features = data['features'] as List?;
-    if (features == null || features.isEmpty) return null;
+    if (features == null) return const PlaceLookup.unavailable();
+    if (features.isEmpty) return const PlaceLookup.noMatch();
     final top = features.first;
-    if (top is! Map) return null;
+    if (top is! Map) return const PlaceLookup.unavailable();
     final centerRaw = top['center'];
-    if (centerRaw is! List || centerRaw.length < 2) return null;
+    if (centerRaw is! List || centerRaw.length < 2) {
+      return const PlaceLookup.unavailable();
+    }
     final lngRaw = centerRaw[0];
     final latRaw = centerRaw[1];
-    if (lngRaw is! num || latRaw is! num) return null;
+    if (lngRaw is! num || latRaw is! num) {
+      return const PlaceLookup.unavailable();
+    }
     final lng = lngRaw.toDouble();
     final lat = latRaw.toDouble();
-    if (!isUsableLongitude(lng) || !isUsableLatitude(lat)) return null;
+    if (!isUsableLongitude(lng) || !isUsableLatitude(lat)) {
+      return const PlaceLookup.unavailable();
+    }
     final bbox = _usableBbox(top['bbox']);
     // MapTiler occasionally returns features without a bbox (rare —
     // usually address-level POIs), and an unusable one is treated the
@@ -333,14 +358,25 @@ Future<GeocodedPlace?> geocodePlace(
     final placeType = (placeTypeRaw is List && placeTypeRaw.isNotEmpty)
         ? placeTypeRaw.first.toString()
         : null;
-    return GeocodedPlace(
+    return PlaceLookup.found(GeocodedPlace(
       name: (top['place_name'] ?? top['text'] ?? trimmed).toString(),
       lng: lng,
       lat: lat,
       radiusM: radiusM,
       placeType: placeType,
-    );
+    ));
   } catch (_) {
-    return null;
+    return const PlaceLookup.unavailable();
   }
 }
+
+/// [lookupPlace] for callers that only want the place. Returns null when
+/// the query is too short, MapTiler returns no features, or the key
+/// isn't configured. Callers treat null as "fall back to the
+/// text-only path", never as an error. Mirrors web's `geocodePlace`.
+Future<GeocodedPlace?> geocodePlace(
+  String query, {
+  required String apiKey,
+  GeocodingFetcher? fetcher,
+}) async =>
+    (await lookupPlace(query, apiKey: apiKey, fetcher: fetcher)).place;

@@ -8595,7 +8595,7 @@ class RunTopChip extends StatelessWidget {
                     spacing: 4,
                     children: [
                       Text(
-                        '$name \u00b7',
+                        AppLocalizations.of(context).runCourseChipName(name),
                         key: const ValueKey('run-top-chip-name'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

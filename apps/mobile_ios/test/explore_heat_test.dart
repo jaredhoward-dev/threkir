@@ -90,10 +90,14 @@ class _Api extends ApiClient {
       events;
 
   @override
-  Future<List<cm.Run>> getRunsWithTrack({required int limit}) async {
+  Future<List<({String id, String trackUrl})>> getRunsWithTrack(
+      {required int limit}) async {
     runReads++;
     if (failRuns) throw StateError('offline');
-    return runs;
+    return [
+      for (final r in runs)
+        (id: r.id, trackUrl: r.metadata!['track_url'] as String),
+    ];
   }
 
   @override

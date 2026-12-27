@@ -342,6 +342,13 @@ function createAuthStore() {
 		/// `for (i<N) await sleep(50)` poll that pages used to guard their
 		/// onMount fetch against the auth race. See auth_ready.ts.
 		ready: gate.ready,
+		/// The profile's distance unit was changed on the server by something
+		/// other than this page's own picker (an approved or undone setting
+		/// request). Only the copy here, written in place so nothing keyed on
+		/// the signed-in account runs again; the caller applies the signal.
+		notePreferredUnit(unit: 'km' | 'mi') {
+			if (user) user.preferred_unit = unit;
+		},
 		signInWithGoogle,
 		signInWithApple,
 		fetchUser,

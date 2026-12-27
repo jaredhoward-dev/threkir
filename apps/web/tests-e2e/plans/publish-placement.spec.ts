@@ -23,7 +23,7 @@ test.describe('/plans/[id] publish placement', () => {
 		const section = page.getByRole('region', { name: 'Share & publish' });
 		await section.locator('summary').click({ timeout: 10_000 });
 		await expect(
-			section.locator('.publish-row').filter({ has: page.getByLabel('Club to publish to') })
+			section.locator('.publish-row').filter({ has: page.getByLabel('Publish as a club template') })
 		).toBeVisible({ timeout: 10_000 });
 		await expect(
 			section.locator('.publish-row').filter({ hasText: 'Public plan library' })

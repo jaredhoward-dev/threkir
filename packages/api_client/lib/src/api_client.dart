@@ -2855,20 +2855,29 @@ class ApiClient {
     return data.map<Run>((row) => _runFromRow(row)).toList();
   }
 
-  /// The caller's newest runs that have a stored GPS track, newest first.
-  /// The server applies the filter, so runs without a track (a treadmill
-  /// session, most imports) do not use up [limit].
-  Future<List<Run>> getRunsWithTrack({required int limit}) async {
+  /// The id and track path of the caller's newest runs that have a stored GPS
+  /// track, newest first, `id` breaking a tie on the start instant. The server
+  /// applies the filter, so runs without a track (a treadmill session, most
+  /// imports) do not use up [limit].
+  Future<List<({String id, String trackUrl})>> getRunsWithTrack(
+      {required int limit}) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     final data = await _client
         .from(RunRow.table)
-        .select()
+        .select('${RunRow.colId}, ${RunRow.colTrackUrl}')
         .eq(RunRow.colUserId, userId)
         .not(RunRow.colTrackUrl, 'is', null)
         .order(RunRow.colStartedAt, ascending: false)
+        .order(RunRow.colId, ascending: false)
         .limit(limit);
-    return data.map<Run>((row) => _runFromRow(row)).toList();
+    return [
+      for (final row in data)
+        (
+          id: row[RunRow.colId] as String,
+          trackUrl: row[RunRow.colTrackUrl] as String,
+        ),
+    ];
   }
 
   /// How far behind its cursor [getRunsModifiedSince] re-reads. `updated_at`
@@ -10756,7 +10765,8 @@ class ApiClient {
 
   /// Session plans (session_planner.md P1) the caller can see: their own plans
   /// plus any plan owned by a club they belong to (RLS owns the authority).
-  /// Read-only on mobile in P1 — the editor lives on web first.
+  /// Read-only on mobile in P1 — the editor lives on web first. Throws on a
+  /// read error: an empty answer would tell the owner they have no plans.
   ///
   /// Each row carries `isOfficial` — the `is_official` computed field
   /// (migration 20271021000030), which the generated row type cannot hold.
@@ -10764,22 +10774,17 @@ class ApiClient {
       fetchSessionPlans() async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return const [];
-    try {
-      final data = await _client
-          .from(SessionPlanRow.table)
-          .select('*, is_official')
-          .order(SessionPlanRow.colUpdatedAt, ascending: false);
-      return (data as List).map((row) {
-        final m = row as Map<String, dynamic>;
-        return (
-          plan: SessionPlanRow.fromJson(m),
-          isOfficial: m['is_official'] == true,
-        );
-      }).toList();
-    } catch (e) {
-      debugPrint('fetchSessionPlans failed: $e');
-      return const [];
-    }
+    final data = await _client
+        .from(SessionPlanRow.table)
+        .select('*, is_official')
+        .order(SessionPlanRow.colUpdatedAt, ascending: false);
+    return (data as List).map((row) {
+      final m = row as Map<String, dynamic>;
+      return (
+        plan: SessionPlanRow.fromJson(m),
+        isOfficial: m['is_official'] == true,
+      );
+    }).toList();
   }
 
   /// A single session plan with its blocks + items, for the mobile read view.
@@ -14122,8 +14127,11 @@ class ApiClient {
 
   static const String _dmImagesBucket = 'dm-images';
 
-  /// How long a signed URL for a message photo lives, in seconds.
-  static const int dmImageSignedUrlSeconds = 600;
+  /// How long a signed URL for a message photo lives, in seconds. A URL
+  /// already handed out is not checked against the bucket's SELECT policy
+  /// again, so this is also how long a photo can still be fetched after an
+  /// unsend, block or removal. Web: `DM_IMAGE_SIGNED_URL_SECONDS`.
+  static const int dmImageSignedUrlSeconds = 120;
 
   /// The dm-images bucket's file_size_limit (migration 20271213121604).
   static const int dmImageMaxBytes = 5 * 1024 * 1024;

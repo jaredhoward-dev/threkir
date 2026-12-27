@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { demoDrawable, howtoReadable, howtoReviewed, matchExerciseDemo, type ExerciseHowto } from './match';
+import {
+	demoDrawable,
+	exerciseDemoFor,
+	howtoReadable,
+	howtoReviewed,
+	matchExerciseDemo,
+	type DemoLibrary,
+	type ExerciseHowto,
+} from './match';
 import { DEMO_SEGMENTS, type DemoMovement, type DemoSegment } from './pose';
 
 function standing(): Record<DemoSegment, number> {
@@ -84,6 +92,24 @@ test('two movements share one drawing and keep their own text', () => {
 	const b = matchExerciseDemo(LIBRARY, 'Slow squats');
 	assert.equal(a?.movement, b?.movement);
 	assert.notEqual(a?.howto.id, b?.howto.id);
+});
+
+test('a surface offers nothing while the library is null, and nothing for a name with no drawing', () => {
+	assert.equal(exerciseDemoFor(null, 'Squat'), null);
+	assert.equal(exerciseDemoFor(LIBRARY, 'Hip Thrust'), null);
+	assert.equal(exerciseDemoFor(LIBRARY, 'Bird dog'), null);
+	assert.equal(exerciseDemoFor(LIBRARY, ''), null);
+	assert.equal(exerciseDemoFor(LIBRARY, 'Squat')?.howto.id, 'squat');
+});
+
+test('a library that cannot be read is no match for a surface, not a throw', () => {
+	const warn = console.warn;
+	console.warn = () => {};
+	try {
+		assert.equal(exerciseDemoFor({ howtos: null, movements: [] } as unknown as DemoLibrary, 'Squat'), null);
+	} finally {
+		console.warn = warn;
+	}
 });
 
 test('an empty library matches nothing', () => {

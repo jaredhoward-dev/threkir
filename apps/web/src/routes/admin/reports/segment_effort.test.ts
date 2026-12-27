@@ -4,10 +4,12 @@ import {
 	EFFORT_REASON_MAX,
 	EFFORT_STATE_LABELS,
 	effortActions,
+	effortNoDecisionNote,
 	effortReasonValid,
 	trimEffortReason,
 	parseEffortId,
 } from './segment_effort.ts';
+import { parseSegmentEffortState } from '#lib/segments/effort_state.ts';
 
 test('effortActions: an ok effort can be excluded or held, not restored', () => {
 	assert.deepEqual(
@@ -66,7 +68,7 @@ test('parseEffortId: a uuid, trimmed and lowercased, or null', () => {
 
 test('EFFORT_STATE_LABELS: one label per state, all distinct', () => {
 	const keys = Object.values(EFFORT_STATE_LABELS);
-	assert.equal(new Set(keys).size, 4);
+	assert.equal(new Set(keys).size, 5);
 });
 
 test('effortActions: an unclaimed time offers no decision', () => {
@@ -75,4 +77,31 @@ test('effortActions: an unclaimed time offers no decision', () => {
 
 test('EFFORT_STATE_LABELS: an unclaimed time has its own label, not the ok one', () => {
 	assert.equal(EFFORT_STATE_LABELS.unclaimed, 'courseClaim.adminState');
+});
+
+test('effortNoDecisionNote: an unclaimed time shows its note in place of every action', () => {
+	assert.equal(effortNoDecisionNote('unclaimed'), 'courseClaim.adminNote');
+});
+
+test('effortNoDecisionNote: the three decided states take decisions', () => {
+	for (const state of ['ok', 'excluded', 'under_review'] as const) {
+		assert.equal(effortNoDecisionNote(state), null);
+		assert.equal(effortActions(state).length, 2);
+	}
+});
+
+test('an unknown state offers no decision and is not labelled as on the boards', () => {
+	assert.deepEqual(effortActions('unknown'), []);
+	assert.equal(effortNoDecisionNote('unknown'), 'admin.reports.effort.unknownNote');
+	assert.notEqual(EFFORT_STATE_LABELS.unknown, EFFORT_STATE_LABELS.ok);
+});
+
+test('the panel acts on what the parser answers: a state it cannot name gets no action', () => {
+	for (const raw of ['unclaimed', 'held_for_audit', '', null, undefined, 3]) {
+		assert.deepEqual(effortActions(parseSegmentEffortState(raw)), []);
+	}
+	assert.deepEqual(
+		effortActions(parseSegmentEffortState('ok')).map((a) => a.state),
+		['excluded', 'under_review'],
+	);
 });

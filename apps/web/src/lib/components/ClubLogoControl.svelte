@@ -6,21 +6,39 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import type { ClubLogoBusy } from '#lib/social/club_logo.ts';
 
+	/// The club logo's file picker, crop step and confirmed remove, with no
+	/// buttons of its own: the club page's action menu calls `pick` and
+	/// `askRemove`.
 	interface Props {
 		clubId: string;
-		hasLogo: boolean;
 		onchange: (url: string | null) => void;
+		/// What is running, so the menu can show its rows as unavailable.
+		onbusy?: (busy: ClubLogoBusy) => void;
 	}
 
-	let { clubId, hasLogo, onchange }: Props = $props();
+	let { clubId, onchange, onbusy }: Props = $props();
 
 	let fileInput = $state<HTMLInputElement | null>(null);
 	// The picked file waits here while the crop dialog is open; only the
 	// cropped, re-encoded square is uploaded.
 	let cropFile = $state<File | null>(null);
-	let busy = $state(false);
+	let busy = $state<ClubLogoBusy>(null);
 	let showRemoveConfirm = $state(false);
+
+	function setBusy(next: ClubLogoBusy) {
+		busy = next;
+		onbusy?.(next);
+	}
+
+	export function pick() {
+		if (!busy) fileInput?.click();
+	}
+
+	export function askRemove() {
+		if (!busy) showRemoveConfirm = true;
+	}
 
 	function handleSelect(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
@@ -36,21 +54,21 @@
 
 	async function handleCropped(cropped: File) {
 		cropFile = null;
-		busy = true;
+		setBusy('upload');
 		try {
 			onchange(await uploadClubLogo(clubId, cropped));
 			showToast(m('clubLogo.saved'), 'success');
 		} catch (err) {
 			showToast(m('clubLogo.failed', { error: errorCopy(err, m, 'clubLogo.failed') }), 'error');
 		} finally {
-			busy = false;
+			setBusy(null);
 		}
 	}
 
 	// The delete hits Storage and cannot be undone, so it confirms first.
 	async function handleRemove() {
 		showRemoveConfirm = false;
-		busy = true;
+		setBusy('remove');
 		try {
 			await removeClubLogo(clubId);
 			onchange(null);
@@ -58,42 +76,24 @@
 		} catch (err) {
 			showToast(m('clubLogo.failed', { error: errorCopy(err, m, 'clubLogo.failed') }), 'error');
 		} finally {
-			busy = false;
+			setBusy(null);
 		}
 	}
 </script>
 
-<div class="logo-actions" data-testid="club-logo-control">
-	<input
-		bind:this={fileInput}
-		type="file"
-		accept="image/jpeg,image/png,image/webp"
-		onchange={handleSelect}
-		hidden
-		data-testid="club-logo-file-input"
-	/>
-	<button
-		type="button"
-		class="btn btn-outline btn-sm"
-		onclick={() => fileInput?.click()}
-		disabled={busy}
-		data-testid="club-logo-change"
-	>
-		<span class="material-symbols" aria-hidden="true">photo_camera</span>
-		{busy ? m('clubLogo.uploading') : hasLogo ? m('clubLogo.change') : m('clubLogo.add')}
-	</button>
-	{#if hasLogo}
-		<button
-			type="button"
-			class="btn btn-outline btn-sm"
-			onclick={() => (showRemoveConfirm = true)}
-			disabled={busy}
-			data-testid="club-logo-remove"
-		>
-			{m('clubLogo.remove')}
-		</button>
-	{/if}
-</div>
+<input
+	bind:this={fileInput}
+	type="file"
+	accept="image/jpeg,image/png,image/webp"
+	onchange={handleSelect}
+	hidden
+	data-testid="club-logo-file-input"
+/>
+{#if busy}
+	<p class="logo-status" role="status" data-testid="club-logo-status">
+		{m(busy === 'upload' ? 'clubLogo.uploading' : 'clubLogo.removing')}
+	</p>
+{/if}
 
 <AvatarCropDialog
 	file={cropFile}
@@ -113,10 +113,9 @@
 />
 
 <style>
-	.logo-actions {
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 0.4rem;
+	.logo-status {
+		margin: 0;
+		font-size: 0.8rem;
+		color: var(--color-text-secondary);
 	}
 </style>

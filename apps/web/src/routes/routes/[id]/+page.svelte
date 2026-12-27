@@ -782,7 +782,7 @@
 	}
 
 
-	let disputeAction = $state<{ show: () => void } | null>(null);
+	let disputeAction = $state<{ open: () => void } | null>(null);
 	let canDispute = $state(false);
 
 	const audienceIcon = $derived(
@@ -885,7 +885,7 @@
 				label: m('organiserDispute.action'),
 				icon: 'report',
 				destructive: true,
-				onSelect: () => disputeAction?.show(),
+				onSelect: () => disputeAction?.open(),
 				testid: 'organiser-dispute-open',
 			});
 		}
@@ -1254,7 +1254,7 @@
 						<OrganiserDisputeAction
 							bind:this={disputeAction}
 							bind:available={canDispute}
-							trigger={false}
+							menuRow
 							targetKind="route"
 							targetId={route.id}
 							targetLabel={route.name ?? undefined}
@@ -1465,7 +1465,7 @@
 							class="review-textarea"
 							rows="2"
 						></textarea>
-						<button class="btn btn-primary btn-sm" onclick={submitReview} disabled={reviewSubmitting}>{m('routeDetail.submit')}</button>
+						<button class="btn {editingDetails ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick={submitReview} disabled={reviewSubmitting} data-testid="route-review-submit">{m('routeDetail.submit')}</button>
 					</div>
 				{/if}
 
