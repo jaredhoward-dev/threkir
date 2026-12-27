@@ -174,6 +174,8 @@ test.describe('/sessions/[id] — follow-along skip + pause', () => {
 		await page.keyboard.up('Space');
 		await expect(name).toHaveText('Tree');
 
+		// A press inside the window after a skip is a double tap and is ignored.
+		await page.waitForTimeout(400);
 		await page.keyboard.press('Enter');
 		await expect(name).toHaveText('Eagle', { timeout: 2_000 });
 	});
