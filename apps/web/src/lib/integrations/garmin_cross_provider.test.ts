@@ -5,6 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
 	CROSS_PROVIDER_DISTANCE_FRACTION,
@@ -65,4 +66,17 @@ test('isCrossProviderDuplicate — empty history + non-finite start never matche
 test('cross-provider tolerances match the Deno twin', () => {
 	assert.equal(CROSS_PROVIDER_START_TOLERANCE_S, 180);
 	assert.equal(CROSS_PROVIDER_DISTANCE_FRACTION, 0.05);
+});
+
+test('isCrossProviderDuplicate answers the case table the worker, the sync and the phone replay', () => {
+	type Held = { start_s: number; distance_m: number };
+	const { cross_provider_cases: cases } = JSON.parse(
+		readFileSync(new URL('../../../../../fixtures/strava_other_upload_cases.json', import.meta.url), 'utf8'),
+	) as { cross_provider_cases: { name: string; candidate: Held; held: Held[]; same_run: boolean }[] };
+	assert.ok(cases.length >= 14);
+	const t0 = ms('2026-04-15T07:00:00Z');
+	const identity = (r: Held): RunIdentity => ({ startedAtMs: t0 + r.start_s * 1000, distanceM: r.distance_m });
+	for (const c of cases) {
+		assert.equal(isCrossProviderDuplicate(identity(c.candidate), c.held.map(identity)), c.same_run, c.name);
+	}
 });

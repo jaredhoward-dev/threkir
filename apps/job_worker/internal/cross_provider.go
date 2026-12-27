@@ -40,7 +40,8 @@ const CrossProviderDistanceFraction = 0.05
 
 // IsCrossProviderDuplicate reports whether candidate is a near-duplicate of
 // any row in existing — start within the tolerance AND distance within the
-// fraction. Callers skip the import when this returns true so a run already
+// fraction. A run with no distance is never one: the start alone does not say
+// (decisions § 3433). Callers skip the import when this returns true so a run already
 // present under ANY source isn't re-inserted.
 func IsCrossProviderDuplicate(candidate RunIdentity, existing []RunIdentity) bool {
 	for _, row := range existing {
@@ -50,7 +51,7 @@ func IsCrossProviderDuplicate(candidate RunIdentity, existing []RunIdentity) boo
 		}
 		larger := math.Max(math.Abs(candidate.DistanceM), math.Abs(row.DistanceM))
 		diff := math.Abs(candidate.DistanceM - row.DistanceM)
-		if larger == 0 || diff <= larger*CrossProviderDistanceFraction {
+		if larger > 0 && diff <= larger*CrossProviderDistanceFraction {
 			return true
 		}
 	}

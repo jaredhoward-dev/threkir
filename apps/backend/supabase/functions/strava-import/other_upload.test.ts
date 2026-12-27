@@ -6,7 +6,12 @@
 /// supabase/functions/strava-import/other_upload.test.ts`.
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { isOtherStravaUpload, storedStravaDurationS, type StravaEffort } from '../_shared/strava.ts';
+import {
+	isCrossProviderDuplicate,
+	isOtherStravaUpload,
+	storedStravaDurationS,
+	type StravaEffort,
+} from '../_shared/strava.ts';
 
 interface CaseEffort {
 	start_s: number;
@@ -36,6 +41,26 @@ Deno.test('isOtherStravaUpload answers the shared case table', async () => {
 	assert(cases.some((c) => c.other_upload) && cases.some((c) => !c.other_upload));
 	for (const c of cases) {
 		assertEquals(isOtherStravaUpload(effort(c.candidate), c.held.map(effort)), c.other_upload, c.name);
+	}
+});
+
+Deno.test('isCrossProviderDuplicate answers the shared case table', async () => {
+	const raw = await Deno.readTextFile(
+		new URL('../../../../../fixtures/strava_other_upload_cases.json', import.meta.url),
+	);
+	const cases = JSON.parse(raw).cross_provider_cases as {
+		name: string;
+		candidate: { start_s: number; distance_m: number };
+		held: { start_s: number; distance_m: number }[];
+		same_run: boolean;
+	}[];
+	assert(cases.length >= 14);
+	const identity = (r: { start_s: number; distance_m: number }) => ({
+		startedAtMs: T0 + r.start_s * 1000,
+		distanceM: r.distance_m,
+	});
+	for (const c of cases) {
+		assertEquals(isCrossProviderDuplicate(identity(c.candidate), c.held.map(identity)), c.same_run, c.name);
 	}
 });
 
