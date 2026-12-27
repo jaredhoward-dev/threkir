@@ -61,6 +61,8 @@ function passes(row: Row, column: string, op: string, value: string): boolean {
 			return compare(v, value) > 0;
 		case 'lt':
 			return compare(v, value) < 0;
+		case 'in':
+			return value.slice(1, -1).split(',').includes(String(v));
 		case 'not':
 			assert.equal(value, 'is.null', `the fake does not speak not.${value}`);
 			return v !== null;
@@ -472,4 +474,22 @@ test('a page that totals, ranks or counts a run history is told when the read fa
 		assert.equal(calls.length, reads, `${file}: re-anchor this test`);
 		for (const [, args] of calls) assert.match(args!, /throwOnError:\s*true/, file);
 	}
+});
+
+test('fetchOccurrenceRefunds: a refund owed past the cap is still shown, and a failed page is an error', async () => {
+	const at = '2027-03-01T10:00:00+00:00';
+	const order = (i: number, status: string): Row => ({
+		id: `order-${pad(i)}`,
+		event_id: 'event-1',
+		instance_start: at,
+		status,
+		refund_owed_at: status === 'paid' ? at : null,
+		refund_initiated_at: null,
+	});
+	tables.event_orders = [...Array.from({ length: 1500 }, (_, i) => order(i, 'refunded')), order(1500, 'paid')];
+	const [shown] = await data.fetchOccurrenceRefunds('event-1', [at]);
+	assert.deepEqual([shown.state.done, shown.state.owed], [1500, 1]);
+	assert.equal(requests.length, 2);
+	failAt = 3;
+	await assert.rejects(data.fetchOccurrenceRefunds('event-1', [at]));
 });
