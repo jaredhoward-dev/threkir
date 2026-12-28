@@ -5861,6 +5861,7 @@ class PlanChangeRequestRow {
   static const String colCoachNote = 'coach_note';
   static const String colCreatedAt = 'created_at';
   static const String colDecidedAt = 'decided_at';
+  static const String colRace = 'race';
 
   final String id;
   final String planId;
@@ -5874,6 +5875,7 @@ class PlanChangeRequestRow {
   final String? coachNote;
   final DateTime createdAt;
   final DateTime? decidedAt;
+  final dynamic race;
 
   const PlanChangeRequestRow({
     required this.id,
@@ -5888,6 +5890,7 @@ class PlanChangeRequestRow {
     this.coachNote,
     required this.createdAt,
     this.decidedAt,
+    this.race,
   });
 
   factory PlanChangeRequestRow.fromJson(Map<String, dynamic> json) => PlanChangeRequestRow(
@@ -5903,6 +5906,7 @@ class PlanChangeRequestRow {
     coachNote: json['coach_note'] as String?,
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
     decidedAt: parseIsoStrictValue(json['decided_at']),
+    race: json['race'],
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5918,6 +5922,7 @@ class PlanChangeRequestRow {
     colCoachNote: coachNote,
     colCreatedAt: createdAt.toIso8601String(),
     colDecidedAt: decidedAt?.toIso8601String(),
+    colRace: race,
   };
 
   PlanChangeRequestRow copyWith({
@@ -5933,6 +5938,7 @@ class PlanChangeRequestRow {
     String? coachNote,
     DateTime? createdAt,
     DateTime? decidedAt,
+    dynamic race,
   }) => PlanChangeRequestRow(
     id: id ?? this.id,
     planId: planId ?? this.planId,
@@ -5946,6 +5952,7 @@ class PlanChangeRequestRow {
     coachNote: coachNote ?? this.coachNote,
     createdAt: createdAt ?? this.createdAt,
     decidedAt: decidedAt ?? this.decidedAt,
+    race: race ?? this.race,
   );
 }
 

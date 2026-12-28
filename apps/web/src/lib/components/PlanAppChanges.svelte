@@ -14,7 +14,6 @@
 	} from '#lib/core/plan_app_changes.ts';
 	import { AppError } from '#lib/core/app_error.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
-	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -22,13 +21,9 @@
 	import {
 		appNameFor,
 		planAppChangeLines,
-		type PlanAppChangeLine,
 		type PlanAppChangeLines,
-		type PlanAppGoalChange,
-		type PlanAppWorkoutState,
 	} from '#lib/training/plan_app_change.ts';
-	import { fmtHms, parseISO } from '#lib/training/training.ts';
-	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
+	import { planAppChangeLineTexts, planDayLabel } from '#lib/training/plan_app_change_text.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 
 	interface Props {
@@ -85,14 +80,6 @@
 		if (auth.user) void load(id);
 	});
 
-	function dayLabel(iso: string): string {
-		return parseISO(iso).toLocaleDateString(activeFormatLocale(), {
-			weekday: 'short',
-			day: 'numeric',
-			month: 'short',
-		});
-	}
-
 	function when(iso: string): string {
 		return new Date(iso).toLocaleString(activeFormatLocale(), {
 			day: 'numeric',
@@ -102,49 +89,11 @@
 		});
 	}
 
-	/// A race's time is its goal, so it is said beside the distance; any other
-	/// workout has one size.
-	function describe(s: PlanAppWorkoutState): string {
-		const parts: (string | null)[] = [dayLabel(s.scheduledDate), workoutKindLabel(s.kind)];
-		const distance = s.distanceM === null ? null : fmtKm(s.distanceM);
-		if (s.kind === 'race') {
-			parts.push(
-				s.raceName,
-				distance,
-				s.durationS === null ? null : m('planAppChange.raceGoal', { time: fmtHms(s.durationS) }),
-				s.racePriority === null ? null : m('planAppChange.racePriority', { priority: s.racePriority }),
-			);
-		} else {
-			parts.push(distance ?? (s.durationS === null ? null : m('planChange.minutes', { n: Math.round(s.durationS / 60) })));
-		}
-		return parts.filter((p) => p !== null).join(' · ');
-	}
-
-	function goalText(g: PlanAppGoalChange): string {
-		const time = (s: number | null) => (s === null ? m('planAppChange.goalNone') : fmtHms(s));
-		return m('planAppChange.lineGoal', { from: time(g.beforeS), to: time(g.afterS) });
-	}
-
-	function lineText(l: PlanAppChangeLine): string {
-		switch (l.kind) {
-			case 'added':
-				return m('planAppChange.lineAdded', { line: describe(l.after) });
-			case 'skipped':
-				return m('planAppChange.lineSkipped', { line: describe(l.after) });
-			case 'unskipped':
-				return m('planAppChange.lineUnskipped', { line: describe(l.after) });
-			case 'moved':
-				return m('planAppChange.lineMoved', { from: describe(l.before), to: dayLabel(l.after.scheduledDate) });
-			case 'changed':
-				return m('planAppChange.lineChanged', { from: describe(l.before), to: describe(l.after) });
-		}
-	}
-
 	/// The sentence for a refused undo, naming the day the database named.
 	function refusalText(e: unknown): string | null {
 		if (!(e instanceof AppError) || !e.key.startsWith('planAppChange.undoRefused')) return null;
 		const date = e.params?.date;
-		return m(e.key, { date: typeof date === 'string' ? dayLabel(date) : m('planAppChange.aDay') });
+		return m(e.key, { date: typeof date === 'string' ? planDayLabel(date) : m('planAppChange.aDay') });
 	}
 
 	async function act(card: Card): Promise<void> {
@@ -210,14 +159,8 @@
 					<time datetime={card.row.created_at}>{when(card.row.created_at)}</time>
 				</p>
 				<ul class="diff">
-					{#if card.lines.goal}
-						<li data-testid="plan-app-change-goal">{goalText(card.lines.goal)}</li>
-						{#if card.lines.goal.pacesFollow}
-							<li>{m('planAppChange.lineGoalPaces')}</li>
-						{/if}
-					{/if}
-					{#each card.lines.lines as l, i (i)}
-						<li>{lineText(l)}</li>
+					{#each planAppChangeLineTexts(card.lines) as text, i (i)}
+						<li data-testid={i === 0 && card.lines.goal ? 'plan-app-change-goal' : undefined}>{text}</li>
 					{/each}
 				</ul>
 				{#if card.lines.unreadable > 0}

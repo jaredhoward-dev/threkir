@@ -38,6 +38,9 @@ Deno.test('saving and undoing say the goal time too', () => {
   const goal = draft().goal;
   const saved = saveResult({ outcome: 'saved', change_id: DRAFT_ID, plan_id: PLAN_ID, repeated: false, undone: false, changes: [], goal, written_by: 'runner', coach_told: false });
   assertStringIncludes(saved.text, '50:00 becomes 45:00');
+  const sent = saveResult({ outcome: 'sent_to_coach', change_id: null, plan_id: PLAN_ID, repeated: false, undone: false, changes: [], goal, written_by: 'runner', coach_told: true });
+  assertStringIncludes(sent.text, 'Sent to the coach to approve. The plan has not changed yet');
+  assertEquals(sent.body.goal, goal);
   const undone = undoResult({ change_id: DRAFT_ID, plan_id: PLAN_ID, written_by: 'runner', changes: [], goal: { ...goal!, before_s: 2700, after_s: 3000 } });
   assertStringIncludes(undone.text, '45:00 becomes 50:00');
 });

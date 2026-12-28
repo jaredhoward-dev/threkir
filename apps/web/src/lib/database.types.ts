@@ -4792,6 +4792,7 @@ export type Database = {
           id: string
           include_following: boolean
           plan_id: string
+          race: Json | null
           status: string
           weeks: Json
           workouts: Json
@@ -4806,6 +4807,7 @@ export type Database = {
           id?: string
           include_following?: boolean
           plan_id: string
+          race?: Json | null
           status?: string
           weeks?: Json
           workouts?: Json
@@ -4820,6 +4822,7 @@ export type Database = {
           id?: string
           include_following?: boolean
           plan_id?: string
+          race?: Json | null
           status?: string
           weeks?: Json
           workouts?: Json
@@ -9320,6 +9323,10 @@ export type Database = {
         Returns: boolean
       }
       connector_age_state: { Args: never; Returns: string }
+      connector_request_app_level: {
+        Args: { p_authorization_id: string }
+        Returns: string
+      }
       connector_request_app_name: {
         Args: { p_authorization_id: string }
         Returns: string
@@ -9372,6 +9379,7 @@ export type Database = {
         Args: {
           p_approve: boolean
           p_note?: string
+          p_race?: boolean
           p_request_id: string
           p_today: string
           p_week_ids?: string[]

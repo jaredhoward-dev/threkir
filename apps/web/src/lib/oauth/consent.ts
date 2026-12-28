@@ -453,6 +453,24 @@ export async function readConnectorLevels(
 	});
 }
 
+/// How much the app behind a repeat request may change now, asked by the
+/// request itself because Auth's answer names no app (decisions § 3543). Null
+/// while levels are not switched on for this runner. Any other answer that is
+/// not a level is `unread`, never a level the page would then be guessing at.
+export async function requestAppLevel(
+	read: () => PromiseLike<{ data: string | null; error: unknown }>,
+): Promise<ConnectorLevel | 'unread' | null> {
+	try {
+		const { data, error } = await read();
+		if (!error && isLevel(data)) return data;
+		if ((error as { code?: unknown } | null)?.code === '0A000') return null;
+		console.error('oauth consent: app level not read', error);
+	} catch (e) {
+		console.error('oauth consent: app level not read', e);
+	}
+	return 'unread';
+}
+
 /// What the consent page selects before the runner touches it. 'edit' is never
 /// chosen for them, and an app they made read-only stays so.
 export function preselectedLevel(levels: readonly ConnectorGrantLevel[], clientId: string): ConnectorLevel {

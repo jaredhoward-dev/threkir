@@ -5984,6 +5984,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get planChangePlanChangedSince =>
+      '送信後にプランが変更されたため、反映できません。もう一度送信する必要があります。';
+
+  @override
   String get planChangeApprovedToast => '変更を承認し、プランに反映しました';
 
   @override

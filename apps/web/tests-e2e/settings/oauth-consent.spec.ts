@@ -249,12 +249,30 @@ test.describe('OAuth consent and connected apps', () => {
 			page.goto(`/oauth/consent?authorization_id=${await startAuthorization(client)}`);
 		for (const client of [first, other]) {
 			await open(client);
+			if (client === other) await page.getByRole('radio', { name: 'Read only' }).check();
 			await page.getByTestId('oauth-consent-approve').click();
 			await page.waitForURL(`${CALLBACK}**`);
 		}
 		expect(visits).toHaveLength(2);
 
+		// Each request shows its own app's level, and one that can't be read is
+		// said until a retry reads it.
+		const levelNow = page.getByTestId('oauth-consent-level-now');
+		const unread = page.getByTestId('oauth-consent-level-unread');
+		const LEVEL = '**/rest/v1/rpc/connector_request_app_level*';
+		await mockRoute(page, LEVEL, (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+		);
+		await open(other);
+		await expect(unread).toBeVisible();
+		await expect(levelNow).not.toContainText(/Read only|Add/);
+		await page.unroute(LEVEL);
+		await page.getByTestId('oauth-consent-level-retry').click();
+		await expect(levelNow).toContainText('Read only');
+		await expect(unread).toHaveCount(0);
+
 		await open(first);
+		await expect(levelNow).toContainText('Add new things');
 		await expect(page.getByRole('heading', { level: 1 })).toContainText('First tool');
 		await expect(page.getByTestId('oauth-consent-host')).toContainText('connector.example');
 		await expect(page.getByTestId('oauth-consent-unknown-app')).toHaveCount(0);

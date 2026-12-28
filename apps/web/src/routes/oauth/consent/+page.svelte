@@ -19,7 +19,6 @@
 		hostNotice,
 		TRAINING_READ,
 		answerConsentRequest,
-		appLevel,
 		checkBeforeLeaving,
 		connectAtLevel,
 		connectorAge,
@@ -29,6 +28,7 @@
 		preselectedLevel,
 		readConnectorLevels,
 		recordConsentPage,
+		requestAppLevel,
 		redirectHost,
 		retryable,
 		revokeConnectedApp,
@@ -57,10 +57,10 @@
 	// Auth answers the read of an approved request once, so a retry after a
 	// failed age check reuses it.
 	let loaded: ConsentRequest | null = null;
-	// Null while levels are not switched on for this runner. For an app approved
-	// before, the level every connected app is at, null when they differ: the
-	// page learns the asking app's name, which others may share, not its id.
+	// Null while levels are not switched on for this runner.
 	let level = $state<ConnectorLevel | null>(null);
+	// The level an app approved before is at now, which this page does not change.
+	let levelNow = $state<ConnectorLevel | 'unread' | null>(null);
 
 	function leave(url: string) {
 		const host = redirectHost(url);
@@ -70,6 +70,14 @@
 		}
 		view = { kind: 'leaving', host };
 		window.location.assign(url);
+	}
+
+	async function loadLevelNow() {
+		levelNow = await requestAppLevel(() =>
+			supabase
+				.rpc('connector_request_app_level', { p_authorization_id: authorizationId }, { get: true })
+				.abortSignal(AbortSignal.timeout(5_000)),
+		);
 	}
 
 	async function load() {
@@ -88,13 +96,11 @@
 			const age = await connectorAge(() =>
 				supabase.rpc('connector_age_state', undefined, { get: true }),
 			);
-			if (age === 'ok') {
+			if (age === 'ok' && request.kind === 'ask') {
 				const levels = await readConnectorLevels(() => supabase.rpc('list_connector_levels', undefined, { get: true }));
-				level =
-					levels &&
-					(request.kind === 'ask'
-						? preselectedLevel(levels, request.clientId)
-						: (appLevel(levels, levels.map((l) => l.clientId))?.level ?? null));
+				level = levels && preselectedLevel(levels, request.clientId);
+			} else if (age === 'ok') {
+				await loadLevelNow();
 			}
 			view = age === 'ok' ? { kind: 'ask', request } : { kind: 'ageBlocked', request, age };
 		} catch (e) {
@@ -253,19 +259,31 @@
 				<ConnectedAppAccess />
 			</div>
 
-			{#if level !== null}
-				{#if req.kind === 'ask'}
-					<div class="choice" data-testid="oauth-consent-level">
-						<ConnectorLevelPicker value={level} disabled={answering !== null} onpick={(l) => (level = l)} />
+			{#if req.kind === 'ask' && level !== null}
+				<div class="choice" data-testid="oauth-consent-level">
+					<ConnectorLevelPicker value={level} disabled={answering !== null} onpick={(l) => (level = l)} />
+					<p class="muted">{m('oauthConsent.levelChangeLater')}</p>
+				</div>
+			{:else if req.kind === 'confirm' && levelNow !== null}
+				<div class="choice" data-testid="oauth-consent-level-now">
+					<h2>{m('connectedApps.levelHeading')}</h2>
+					{#if levelNow === 'unread'}
+						<p class="error" role="alert" data-testid="oauth-consent-level-unread">{m('oauthConsent.levelUnread')}</p>
+						<div>
+							<button
+								type="button"
+								class="btn btn-outline btn-sm"
+								onclick={handsFocus(loadLevelNow, ['[data-testid="oauth-consent-level-retry"]', '[data-testid="oauth-consent-level-now"] h2'])}
+								data-testid="oauth-consent-level-retry"
+							>
+								{m('oauthConsent.retry')}
+							</button>
+						</div>
+					{:else}
+						<p>{m(LEVEL_COPY[levelNow].label)}</p>
 						<p class="muted">{m('oauthConsent.levelChangeLater')}</p>
-					</div>
-				{:else}
-					<div class="choice" data-testid="oauth-consent-level-now">
-						<h2>{m('connectedApps.levelHeading')}</h2>
-						<p>{m(LEVEL_COPY[level].label)}</p>
-						<p class="muted">{m('oauthConsent.levelChangeLater')}</p>
-					</div>
-				{/if}
+					{/if}
+				</div>
 			{/if}
 
 			<p class="muted">{m('oauthConsent.revokeNote')}</p>

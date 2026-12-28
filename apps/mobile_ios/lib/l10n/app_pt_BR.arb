@@ -1648,6 +1648,7 @@
   "planChangeWithdrawConfirmMessage": "Seu treinador não será mais solicitado a aprovar. Para sugerir de novo, peça novamente ao Coach para ajustar seu plano.",
   "planChangeKeep": "Manter",
   "planChangeFailed": "Não foi possível atualizar a mudança sugerida: {error}",
+  "planChangePlanChangedSince": "O plano mudou desde o envio, então não é possível aplicar esta mudança. Ela precisa ser enviada de novo.",
   "planChangeApprovedToast": "Mudança aprovada e aplicada ao plano",
   "planChangeDeclinedToast": "Mudança recusada",
   "planChangeWithdrawnToast": "Sugestão retirada",

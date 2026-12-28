@@ -440,6 +440,7 @@ Athlete (web)                     Supabase                              Coach (w
     Apply it myself    → apply_plan_change_myself → coach gets plan_ai_edit
 ```
 
+- **A race or goal time** comes from a connected app (`mcp_save_plan_change`), not from this screen, and is approved whole; the approval is refused (`55000`) when that part of the plan changed since (decisions § 3543).
 - **Fail-closed.** No active link, or no assigning coach, means no Send button. `propose_plan_change` refuses with `42501` all the same. A coach whose link has ended cannot decide.
 - **What an approval writes is what the card shows.** "Before" is read when the card renders, and the RPC re-checks every line against the rows as they stand when the coach acts. A plan that has moved on since the suggestion (a workout now in the past or done) refuses the whole approval rather than half-applying it.
 - **Nothing new goes to Anthropic.** The request holds plan ids and numbers. The only free text is the coach's own note to their athlete.

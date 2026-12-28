@@ -9655,6 +9655,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t update the suggested change: {error}'**
   String planChangeFailed(String error);
 
+  /// Suggested change to a race or goal time (decisions § 3543): refused because the plan changed after it was sent
+  ///
+  /// In en, this message translates to:
+  /// **'The plan has changed since this was sent, so it can\'t be applied. It has to be sent again.'**
+  String get planChangePlanChangedSince;
+
   /// Suggested change to a coach-assigned plan (decisions § 2382): approvedToast
   ///
   /// In en, this message translates to:

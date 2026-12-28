@@ -28,6 +28,7 @@ import {
 	preselectedLevel,
 	readConnectorLevels,
 	recordConsentPage,
+	requestAppLevel,
 	redirectHost,
 	retryable,
 	revokeConnectedApp,
@@ -662,6 +663,28 @@ test('levels read as off where they are not switched on or not there yet, and an
 	assert.deepEqual(await readLevels(levelRow('a', 'edit')), [
 		{ clientId: 'a', level: 'edit', pageVersion: CONSENT_PAGE_VERSION, pageIsCurrent: true },
 	]);
+});
+
+test('a repeat request shows the level the database gives for its own app, and never one it did not answer', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	for (const level of ['read', 'add', 'edit']) {
+		assert.equal(await requestAppLevel(async () => ({ data: level, error: null })), level);
+	}
+	assert.equal(await requestAppLevel(async () => ({ data: null, error: { code: '0A000' } })), null, 'levels are not switched on');
+	for (const [why, read] of [
+		['refused', async () => ({ data: null, error: { code: '42501' } })],
+		['a database without the function yet', async () => ({ data: null, error: { code: 'PGRST202' } })],
+		['no answer', async () => ({ data: null, error: null })],
+		['a level this page does not know', async () => ({ data: 'everything', error: null })],
+		['a level beside an error', async () => ({ data: 'read', error: { code: '500' } })],
+		['a failed request', async () => { throw new TypeError('Failed to fetch'); }],
+	] as const) {
+		assert.equal(await requestAppLevel(read), 'unread', why);
+	}
+	const page = readFileSync(new URL('../../routes/oauth/consent/+page.svelte', import.meta.url), 'utf-8');
+	assert.match(page, /requestAppLevel\(\(\) =>\s*supabase\s*\.rpc\('connector_request_app_level', \{ p_authorization_id: authorizationId \}/);
+	assert.match(page, /\{#if levelNow === 'unread'\}[\s\S]*oauthConsent\.levelUnread[\s\S]*\{:else\}\s*<p>\{m\(LEVEL_COPY\[levelNow\]\.label\)\}/);
+	assert.doesNotMatch(page, /\bappLevel\b/, 'the other connected apps say nothing about this one');
 });
 
 test('the consent page never selects editing and deleting for the runner, and keeps an app read-only', async () => {

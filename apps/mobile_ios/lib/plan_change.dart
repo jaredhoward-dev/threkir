@@ -7,8 +7,13 @@
 /// read from the plan rows as they are now, so the card describes what an
 /// approval would write rather than what the athlete's screen showed.
 ///
+/// A request that changes a race or the plan's goal time carries `race` instead
+/// (decisions § 3543), with its own before and after.
+///
 /// Web twin: `apps/web/src/lib/training/plan_change.ts`.
 library;
+
+import 'plan_app_change.dart';
 
 const List<String> planChangeStatuses = [
   'pending',
@@ -215,4 +220,17 @@ PlanChangeLines planChangeLines(
     weeks: weekLines,
     unreadable: unreadable,
   );
+}
+
+/// What a request's `race` column changes, or null when it holds none. One this
+/// version cannot read counts as unreadable, and is then not to be approved.
+PlanAppChangeLines? planChangeRaceLines(Object? race) {
+  if (race == null) return null;
+  final r = race is Map ? race : const <String, dynamic>{};
+  final read = planAppChangeLines(r['changes'], r['goal']);
+  final goalUnread = r['goal'] != null && read.goal == null;
+  final nothing = read.goal == null && read.lines.isEmpty;
+  return read.unreadable == 0 && (goalUnread || nothing)
+      ? PlanAppChangeLines(read.lines, 1, read.goal)
+      : read;
 }

@@ -6,6 +6,7 @@ import {
 	parsePlanChangeStatus,
 	planChangeIds,
 	planChangeLines,
+	planChangeRaceLines,
 	type PlanChangeWeekRow,
 	type PlanChangeWorkoutRow,
 } from './plan_change.ts';
@@ -111,4 +112,52 @@ test('week targets are listed by week, and unreadable rows are counted, not show
 		{ weekId: 'k1', weekIndex: 1, beforeM: 30000, afterM: 27000 },
 	]);
 	assert.equal(r.unreadable, 2);
+});
+
+const raceDay = {
+	scheduled_date: '2027-11-20',
+	kind: 'race',
+	target_distance_m: 5000,
+	target_duration_seconds: 1400,
+	race_name: 'Park 5K',
+	race_priority: 'B',
+	skipped_at: null,
+};
+
+test('a request with no race has no race lines', () => {
+	assert.equal(planChangeRaceLines(null), null);
+	assert.equal(planChangeRaceLines(undefined), null);
+});
+
+test('a goal time request reads as one goal change, its paces following', () => {
+	const r = planChangeRaceLines({
+		operation: { op: 'set_goal_time', goal_time_s: 2700 },
+		changes: [{ id: 'w1', before: raceDay, after: raceDay }],
+		goal: {
+			distance_m: 10000,
+			recent_5k: false,
+			before: { goal_time_seconds: 3000 },
+			after: { goal_time_seconds: 2700 },
+		},
+		fingerprint: 'x',
+	});
+	assert.deepEqual(r, { goal: { beforeS: 3000, afterS: 2700, pacesFollow: true }, lines: [], unreadable: 0 });
+});
+
+test('a race request reads as the race before and after, or added', () => {
+	const renamed = { ...raceDay, race_name: 'Harbour 5K', race_priority: 'C' };
+	const changed = planChangeRaceLines({ changes: [{ id: 'w1', before: raceDay, after: renamed }], goal: null });
+	assert.equal(changed?.unreadable, 0);
+	assert.equal(changed?.lines[0].kind, 'changed');
+	assert.equal(changed?.lines[0].after.raceName, 'Harbour 5K');
+	assert.equal(changed?.lines[0].after.racePriority, 'C');
+	const added = planChangeRaceLines({ changes: [{ id: 'new:1', before: null, after: raceDay }], goal: null });
+	assert.equal(added?.lines[0].kind, 'added');
+});
+
+test('a race request this version cannot read counts as unreadable', () => {
+	assert.equal(planChangeRaceLines({})?.unreadable, 1);
+	assert.equal(planChangeRaceLines('later')?.unreadable, 1);
+	assert.equal(planChangeRaceLines({ changes: [], goal: { to: 2700 } })?.unreadable, 1);
+	assert.equal(planChangeRaceLines({ changes: [{ id: 'w1', before: null, after: {} }], goal: null })?.unreadable, 1);
 });
