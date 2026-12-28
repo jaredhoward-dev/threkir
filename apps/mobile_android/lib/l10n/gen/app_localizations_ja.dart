@@ -2886,6 +2886,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'ランを保存しました。表示するには、開始したときのアカウントでサインインしてください。';
 
   @override
+  String get runNotKeptAccountDeleted => 'ランは保存されませんでした。開始したときのアカウントが削除されています。';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -4022,6 +4025,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get routeSavedForItsAccount =>
       'ルートを保存しました。表示するには、作成したときのアカウントでサインインしてください。';
+
+  @override
+  String get routeNotKeptAccountDeleted =>
+      'ルートは保存されませんでした。作成したときのアカウントが削除されています。';
 
   @override
   String runDetailMakePublicFailed(String error) {

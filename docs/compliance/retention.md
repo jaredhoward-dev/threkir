@@ -232,7 +232,7 @@ A phone that got no ticket (an older server, or no connection just before the re
 | Runs recorded signed out that never reached an account | Kept; whoever signs in next takes them on | Kept, the same |
 | Heart rate waiting to be sent (`runs/import_heart_rate`, and the folder per account inside it) | Kept | Removed with its run; the account's folder is removed |
 | Run deletes waiting to be sent (`runs/deletes`) | Kept | Removed. Each erased run leaves its id, with no owner, for 30 days, so the background task cannot upload it |
-| Crash recovery (`runs/in_progress*.json`) | Saved as a run of the account that started it, then kept and hidden like its other runs (decisions § 3476) | Removed |
+| Crash recovery (`runs/in_progress*.json`) | Saved as a run of the account that started it, then kept and hidden like its other runs (decisions § 3476) | Removed. A run still being recorded then is never written down again and is dropped at Stop (decisions § 3501); until that, an empty file with no id (`runs/in_progress_erased`) notes that there was one |
 | Routes, their owner tags, markers and edits, waiting route deletes | Kept, hidden | Those the account saved or owns are removed |
 | Offline map packs of those routes | Kept | Removed |
 | Race-plan settings (goal time, start time and pacing, `roadbook_plan.<route id>`) | Removed for every route: the setting names no account | Removed |

@@ -910,6 +910,23 @@ void main() {
     expect([for (final s in runs.summaries) s.id], ['pulled']);
   });
 
+  test('an erasure the app was closed in finds the checkpoint of a run still '
+      'being recorded', () async {
+    await runs.saveInProgress(_run('live', owner: _gone));
+    markers.write(_gone, endedBy: DateTime(2026, 1, 1));
+    api.user = _other;
+    await AccountErasureMarkers.sweepAtLaunch();
+    await open();
+    expect(await runs.loadInProgress(), isNotNull,
+        reason: 'written since the deletion, so the sweep by time leaves it');
+
+    await erasure().resume();
+    expect(await runs.loadInProgress(), isNull);
+    expect(runs.isErased(_gone), isTrue);
+    expect(runs.erasedRecordingLeft, isTrue);
+    expect(markers.pending, isEmpty);
+  });
+
   test('the app builds the erasure at launch and both isolates heed it', () {
     final main = File('lib/main.dart').readAsStringSync();
     final register = main.indexOf('registerActiveAccountErasure(erasure);');

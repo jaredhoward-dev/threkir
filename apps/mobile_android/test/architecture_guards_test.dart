@@ -5247,7 +5247,15 @@ void main() {
       // Another account's is put away before anything can offer it.
       final keep = src.indexOf('await keepPartialFor(store, partial!, owner);');
       expect(keep, isNonNegative);
-      expect(keep, lessThan(src.indexOf('evaluateInProgressPartial(partial)')));
+      final evaluate = src.indexOf(
+          'evaluateInProgressPartial(partial, ownerErased: ownerErased)');
+      expect(keep, lessThan(evaluate));
+      // A deleted account's is neither put away nor offered (§ 3501).
+      final erased = src.indexOf('store.isErased(owner)');
+      expect(erased, isNonNegative);
+      expect(erased, lessThan(keep));
+      expect(src.indexOf('store.erasedRecordingLeft'),
+          inExclusiveRange(0, evaluate));
     });
   });
 

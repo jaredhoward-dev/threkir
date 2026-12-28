@@ -198,6 +198,9 @@ class LocalRunStore extends ChangeNotifier {
 
   static const _inProgressFilename = 'in_progress.json';
   static const _inProgressRouteFilename = 'in_progress_route.json';
+  // Empty, and names nobody: left where the checkpoint of a deleted account's
+  // recording was, so the next launch can say why there is no run.
+  static const _erasedRecordingFilename = 'in_progress_erased';
   // Sidecar file listing the ids of runs that have synced to the cloud.
   // The per-run JSON used to carry a `synced` boolean and `markSynced`
   // read-decoded-re-encoded-rewrote the whole run file just to flip that
@@ -239,6 +242,8 @@ class LocalRunStore extends ChangeNotifier {
   File get _inProgressFile => File('${_dir.path}/$_inProgressFilename');
   File get _inProgressRouteFile =>
       File('${_dir.path}/$_inProgressRouteFilename');
+  File get _erasedRecordingFile =>
+      File('${_dir.path}/$_erasedRecordingFilename');
   File get _syncedIdsFile => File('${_dir.path}/$_syncedIdsFilename');
   File get _pendingRemoteDeletesFile =>
       File('${_dir.path}/$_pendingRemoteDeletesFilename');
@@ -695,34 +700,42 @@ class LocalRunStore extends ChangeNotifier {
 
   /// [save] for a recording, which stays [owner]'s: whoever was signed in when
   /// it started, not whoever is by the time it ends (decisions § 3476). With no
-  /// [owner], started signed out, or one whose account has since been deleted,
-  /// it is claimed as [save] claims any run.
+  /// [owner], started signed out, it is claimed as [save] claims any run.
+  ///
+  /// Null, with nothing saved, when [owner]'s account has been deleted: the run
+  /// is nobody else's (decisions § 3501).
   ///
   /// [unlessHeld] for a checkpoint: a copy already saved with no less in it is
   /// left as it is. Asked in turn, so a Stop still saving comes first.
-  Future<Run> saveRecording(Run run,
+  Future<Run?> saveRecording(Run run,
       {required String? owner, bool unlessHeld = false}) {
     if (owner == null || owner.isEmpty) return save(run);
     return _serialised(() async {
+      if (isErased(owner)) return null;
       if (unlessHeld &&
           _summaries.any((s) => s.id == run.id && s.duration >= run.duration)) {
         return run;
       }
-      final standing = standingOwner(owner);
-      return standing == null
-          ? _save(_withoutOwner(run))
-          : _save(run, owner: standing);
+      return _save(run, owner: owner);
     });
   }
 
   final Set<String> _erasedOwners = {};
 
-  /// [owner], or null once this phone has forgotten the account.
-  String? standingOwner(String? owner) =>
-      _erasedOwners.contains(owner) ? null : owner;
+  /// Whether [owner]'s account was deleted while this store was open.
+  bool isErased(String? owner) => _erasedOwners.contains(owner);
 
-  static Run _withoutOwner(Run run) => _withMetadata(run, const {},
-      without: MetadataKeys.createdByUserId);
+  /// Whether a deleted account's recording was still going, or unfinished,
+  /// when its checkpoint was last due. [clearInProgress] forgets it.
+  bool get erasedRecordingLeft => _erasedRecordingFile.existsSync();
+
+  void _noteErasedRecording() {
+    try {
+      _erasedRecordingFile.createSync();
+    } catch (e) {
+      debugPrint('Erased recording not noted: $e');
+    }
+  }
 
   /// [save] for a run an import read for the account [readFor], null for
   /// nobody. Throws [ImportAccountChanged], with nothing saved, once another
@@ -1917,11 +1930,39 @@ class LocalRunStore extends ChangeNotifier {
           noticesGone = false;
         }
         final heartRateGone = await _eraseHeartRateOf(userId);
+        final checkpointGone = await _eraseCheckpointOf(userId);
         return heartRateGone &&
+            checkpointGone &&
             noticesGone &&
             !_deletes.values.any(
                 (d) => d.state == RunDeleteState.done && _hasRunFile(d.id));
       });
+
+  /// Drop the checkpoint of a recording started under [userId]. Another
+  /// account's, and one that names nobody, stays. False when it could not be
+  /// read or removed.
+  Future<bool> _eraseCheckpointOf(String userId) async {
+    try {
+      // An append past its guard still writes the owner.
+      await _inFlightSave;
+      final file = _inProgressFile;
+      if (!file.existsSync()) return true;
+      // Not [loadInProgress]: it moves the cursor a live recording appends by.
+      final data = await compute(_readInProgress, file.path);
+      final header = data?['header'];
+      final metadata = header is Map ? header['metadata'] : null;
+      if (metadata is! Map ||
+          metadata[MetadataKeys.createdByUserId] != userId) {
+        return true;
+      }
+      await clearInProgress();
+      _noteErasedRecording();
+      return !file.existsSync();
+    } catch (e) {
+      debugPrint('Account erasure: checkpoint not removed: $e');
+      return false;
+    }
+  }
 
   /// Drop [userId]'s folder of handed-over series, and any series whose run
   /// is no longer on the phone. False when something could not be removed.
@@ -2108,6 +2149,9 @@ class LocalRunStore extends ChangeNotifier {
   /// uses the LAST valid header. A corrupt trailing line (mid-write
   /// crash) is skipped — earlier lines still reconstruct a valid
   /// partial run. Persona-hunt Round 3 finding Ultra #2.
+  ///
+  /// Writes nothing of a recording whose account has been deleted, only that
+  /// there was one ([erasedRecordingLeft]).
   Future<void> saveInProgress(Run run) async {
     // The driver is a fire-and-forget Timer.periodic, so a tick whose isolate
     // spawn outlasts the interval would otherwise overlap the next one: both
@@ -2119,7 +2163,10 @@ class LocalRunStore extends ChangeNotifier {
     final completer = Completer<void>();
     _inFlightSave = completer.future;
     try {
-      if (_erasedOwners.contains(recordingOwner(run))) run = _withoutOwner(run);
+      if (isErased(recordingOwner(run))) {
+        _noteErasedRecording();
+        return;
+      }
       final path = _inProgressFile.path;
       // Reset the cursor if the active run id changed OR the file is
       // gone (post-clearInProgress). A fresh write starts with the
@@ -2269,6 +2316,14 @@ class LocalRunStore extends ChangeNotifier {
         await route.delete();
       } catch (e) {
         debugPrint('Failed to delete the in-progress route: $e');
+      }
+    }
+    final erased = _erasedRecordingFile;
+    if (erased.existsSync()) {
+      try {
+        await erased.delete();
+      } catch (e) {
+        debugPrint('Failed to delete the erased recording note: $e');
       }
     }
   }

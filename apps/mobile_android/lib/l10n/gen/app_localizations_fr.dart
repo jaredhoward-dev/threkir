@@ -3103,6 +3103,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Course enregistrée. Connectez-vous au compte avec lequel elle a été lancée pour la voir.';
 
   @override
+  String get runNotKeptAccountDeleted =>
+      'Course non conservée. Le compte avec lequel elle a été lancée a été supprimé.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -4318,6 +4322,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get routeSavedForItsAccount =>
       'Itinéraire enregistré. Connectez-vous au compte avec lequel il a été créé pour le voir.';
+
+  @override
+  String get routeNotKeptAccountDeleted =>
+      'Itinéraire non enregistré. Le compte avec lequel il a été créé a été supprimé.';
 
   @override
   String runDetailMakePublicFailed(String error) {

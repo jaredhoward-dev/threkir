@@ -3847,6 +3847,10 @@
   "@runSavedForItsAccount": {
     "description": "Run screen: shown when a finished run belongs to an account that is not signed in, because the phone was signed out during the run"
   },
+  "runNotKeptAccountDeleted": "Run not kept. The account that started it has been deleted.",
+  "@runNotKeptAccountDeleted": {
+    "description": "Run screen and home banner: a recording was thrown away because the account that started it was deleted from this phone during it"
+  },
   "runSplitTick": "{distance} — {pace}",
   "@runSplitTick": {
     "description": "Banner shown at each split/distance tick during a run, showing total distance and current pace or speed",
@@ -5439,6 +5443,10 @@
   "routeSavedForItsAccount": "Route saved. Sign in to the account that made it to see it.",
   "@routeSavedForItsAccount": {
     "description": "Banner after a route is saved while the account that drew it, or whose run it came from, is not signed in"
+  },
+  "routeNotKeptAccountDeleted": "Route not saved. The account that made it has been deleted.",
+  "@routeNotKeptAccountDeleted": {
+    "description": "Banner when a route is not saved because the account that drew it, or whose run it came from, was deleted from this phone"
   },
   "runDetailMakePublicFailed": "Could not make run public: {error}",
   "@runDetailMakePublicFailed": {

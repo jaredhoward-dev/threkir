@@ -929,7 +929,10 @@ class _RunScreenState extends State<RunScreen>
   /// (decisions § 3476). Null when nobody was, as for a legacy checkpoint.
   String? _startedBy;
 
-  String? get _recordingOwner => widget.runStore.standingOwner(_startedBy);
+  /// The account that started this recording has been deleted. The recorder
+  /// goes on until Stop, but nothing more of the run is sent or written down,
+  /// and Stop drops it (decisions § 3501).
+  bool get _ownerErased => widget.runStore.isErased(_startedBy);
 
   String? _signedInAccount() {
     try {
@@ -944,11 +947,12 @@ class _RunScreenState extends State<RunScreen>
   /// The server connection while it may act on this recording: null once its
   /// owner is no longer the one signed in, so nothing of the run is sent as
   /// somebody else's. L4 only; the recording itself never asks.
-  ApiClient? get _recordingApi => _apiFor(_recordingOwner);
+  ApiClient? get _recordingApi => _apiFor(_startedBy);
 
   /// [_recordingApi] for a run whose summary may be closed by now, which
   /// leaves the screen with no recording and so no owner to ask about.
   ApiClient? _apiFor(String? owner) {
+    if (widget.runStore.isErased(owner)) return null;
     final api = widget.apiClient;
     return owner == null || api?.userId == owner ? api : null;
   }
@@ -1003,6 +1007,14 @@ class _RunScreenState extends State<RunScreen>
       await widget.runStore.clearInProgress();
     } catch (e) {
       debugPrint('Unfinished run not put away: $e');
+    }
+  }
+
+  Future<void> _dropForErasedOwner() async {
+    await widget.runStore.clearInProgress();
+    if (mounted) {
+      _showTopBanner(_l10n.runNotKeptAccountDeleted,
+          duration: const Duration(seconds: 8));
     }
   }
 
@@ -1522,6 +1534,7 @@ class _RunScreenState extends State<RunScreen>
   void _onRaceChange() {
     final rc = widget.raceController;
     if (rc == null || !mounted || _state != _ScreenState.recording) return;
+    if (_ownerErased) return;
     if (!_stopRequested) _attachToRunningRace();
     // A finish the detector found replaying fixes at GO, or when the course
     // arrived, rather than on a live fix.
@@ -4161,7 +4174,9 @@ class _RunScreenState extends State<RunScreen>
 
   Future<void> _askResume(cm.Run partial) async {
     if (!mounted || _state != _ScreenState.idle) return;
-    if (_replaced(recordingOwner(partial))) return _keepForItsOwner(partial);
+    final owner = recordingOwner(partial);
+    if (widget.runStore.isErased(owner)) return _dropForErasedOwner();
+    if (_replaced(owner)) return _keepForItsOwner(partial);
     final stats = inProgressStats(partial, _unit);
     final choice = await showDialog<_ResumeChoice>(
       context: context,
@@ -4188,8 +4203,9 @@ class _RunScreenState extends State<RunScreen>
       ),
     );
     if (!mounted) return;
-    // The account can change while the question is up.
-    if (_replaced(recordingOwner(partial))) return _keepForItsOwner(partial);
+    // The account can change, or be deleted, while the question is up.
+    if (widget.runStore.isErased(owner)) return _dropForErasedOwner();
+    if (_replaced(owner)) return _keepForItsOwner(partial);
     switch (choice) {
       case _ResumeChoice.resume:
         await _resumeInProgress(partial);
@@ -4197,10 +4213,19 @@ class _RunScreenState extends State<RunScreen>
         await _finalizeResumedPartial(partial);
       case _ResumeChoice.discard:
         await widget.runStore.clearInProgress();
-        if (mounted) {
-          _showTopBanner(_l10n.runResumeDiscardedBanner,
-              duration: const Duration(seconds: 3));
+        if (!mounted) return;
+        // A sign-out behind the question has saved it for its account, so
+        // there was no checkpoint left to discard.
+        if (widget.runStore.hasRun(partial.id)) {
+          final shown =
+              widget.runStore.runs.any((r) => r.id == partial.id);
+          _showTopBanner(
+              shown ? _l10n.runResumeSavedBanner : _l10n.runSavedForItsAccount,
+              duration: const Duration(seconds: 8));
+          return;
         }
+        _showTopBanner(_l10n.runResumeDiscardedBanner,
+            duration: const Duration(seconds: 3));
       case null:
         break;
     }
@@ -4414,8 +4439,9 @@ class _RunScreenState extends State<RunScreen>
     final run = finishedFromPartial(partial);
     bool saved = false;
     try {
-      await widget.runStore
+      final kept = await widget.runStore
           .saveRecording(run, owner: recordingOwner(partial));
+      if (kept == null) return _dropForErasedOwner();
       saved = true;
     } catch (e) {
       debugPrint('Finalize resumed partial save failed: $e');
@@ -4726,7 +4752,8 @@ class _RunScreenState extends State<RunScreen>
           freshWithin: _gpsLostThreshold,
           allowWeak: false,
         )?.point;
-        if (pos != null) {
+        // The controller names whoever is signed in on the ping.
+        if (pos != null && !_ownerErased && !_replaced(_startedBy)) {
           widget.raceController?.pushPing(
             lat: pos.lat,
             lng: pos.lng,
@@ -4750,6 +4777,7 @@ class _RunScreenState extends State<RunScreen>
         final pos = snapshot.currentPosition;
         if (rc != null &&
             rc.followsRecording &&
+            !_ownerErased &&
             pos != null &&
             fixedAt != null &&
             fixedAt != _raceFixOfferedAt &&
@@ -5252,6 +5280,7 @@ class _RunScreenState extends State<RunScreen>
     } catch (e) {
       debugPrint('Incremental save failed: $e');
     }
+    if (_ownerErased) return;
     // After the checkpoint, never ahead of it: the followed line is written
     // once a run and must not hold up the save that makes the run
     // recoverable.
@@ -5284,7 +5313,7 @@ class _RunScreenState extends State<RunScreen>
     final metadata = <String, dynamic>{
       cm.MetadataKeys.activityType: _activityType.name,
       cm.MetadataKeys.inProgressSavedAt: DateTime.now().toIso8601String(),
-      cm.MetadataKeys.createdByUserId: ?_recordingOwner,
+      cm.MetadataKeys.createdByUserId: ?_startedBy,
       if (indoorEstimate || _indoorArmed) cm.MetadataKeys.indoor: true,
       if (indoorEstimate) cm.MetadataKeys.indoorEstimated: true,
       if (indoorEstimate) cm.MetadataKeys.distanceSource: 'pedometer',
@@ -5731,6 +5760,7 @@ class _RunScreenState extends State<RunScreen>
         (!_indoorArmed ||
             raw.metadata?[cm.MetadataKeys.indoorSource] == 'treadmill');
     if (noDistance &&
+        !_ownerErased &&
         !_timeOnlyChosen &&
         !beltRun &&
         widget.raceController?.isHosting != true) {
@@ -5821,13 +5851,23 @@ class _RunScreenState extends State<RunScreen>
         _healthConsent == false && cm.runHasHeartRate(run);
     if (heartRateNotSaved) run = cm.runWithoutHeartRate(run);
 
-    final owner = _recordingOwner;
+    final owner = _startedBy;
     bool localSaved = false;
+    bool ownerErased = false;
     try {
-      await widget.runStore.saveRecording(run, owner: owner);
-      localSaved = true;
+      ownerErased =
+          await widget.runStore.saveRecording(run, owner: owner) == null;
+      localSaved = !ownerErased;
     } catch (e) {
       debugPrint('Run save failed: $e');
+    }
+    if (ownerErased) {
+      await widget.runStore.clearInProgress();
+      if (mounted) {
+        _closeRecording(
+            keepCheckpoint: false, message: _l10n.runNotKeptAccountDeleted);
+      }
+      return;
     }
     if (localSaved) {
       await widget.runStore.clearInProgress();
@@ -5971,7 +6011,9 @@ class _RunScreenState extends State<RunScreen>
       if (showing()) {
         setState(() => _syncError = owner == null
             ? _l10n.runSavedOffline
-            : _l10n.runSavedForItsAccount);
+            : widget.runStore.isErased(owner)
+                ? _l10n.runNotKeptAccountDeleted
+                : _l10n.runSavedForItsAccount);
       }
     }
 
@@ -6039,6 +6081,17 @@ class _RunScreenState extends State<RunScreen>
       debugPrint('race result not filed: $e');
     }
     if (!mounted) return;
+    _closeRecording(
+      keepCheckpoint: !saved,
+      message:
+          saved ? _l10n.runSavedForItsAccount : _l10n.runSaveFailedRelaunch,
+    );
+  }
+
+  /// Back to the start screen from a stopped recording, with [message] in
+  /// place of its summary.
+  void _closeRecording(
+      {required bool keepCheckpoint, required String message}) {
     _liveBroadcaster?.detach();
     _unloadWorkout();
     if (_selectedRoute != null) _setFollowedRoute(null);
@@ -6046,12 +6099,9 @@ class _RunScreenState extends State<RunScreen>
       _guidedRun = null;
       _pushGuidedRunToWatch('');
     }
-    _discard(keepCheckpoint: !saved);
+    _discard(keepCheckpoint: keepCheckpoint);
     _announceA11yState(_l10n.runA11yFinished);
-    _showTopBanner(
-      saved ? _l10n.runSavedForItsAccount : _l10n.runSaveFailedRelaunch,
-      duration: const Duration(seconds: 8),
-    );
+    _showTopBanner(message, duration: const Duration(seconds: 8));
   }
 
   /// Post-stop visibility resolution for a run that had a live broadcast

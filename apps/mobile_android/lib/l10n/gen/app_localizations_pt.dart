@@ -3102,6 +3102,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Corrida guardada. Inicie sessão na conta com que foi iniciada para a ver.';
 
   @override
+  String get runNotKeptAccountDeleted =>
+      'Corrida não guardada. A conta com que foi iniciada foi eliminada.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -4316,6 +4320,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get routeSavedForItsAccount =>
       'Rota guardada. Inicie sessão na conta com que foi criada para a ver.';
+
+  @override
+  String get routeNotKeptAccountDeleted =>
+      'Rota não guardada. A conta com que foi criada foi eliminada.';
 
   @override
   String runDetailMakePublicFailed(String error) {
@@ -32637,6 +32645,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Corrida salva. Faça login na conta em que ela foi iniciada para vê-la.';
 
   @override
+  String get runNotKeptAccountDeleted =>
+      'Corrida não salva. A conta em que ela foi iniciada foi excluída.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -33851,6 +33863,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get routeSavedForItsAccount =>
       'Rota salva. Faça login na conta em que ela foi criada para vê-la.';
+
+  @override
+  String get routeNotKeptAccountDeleted =>
+      'Rota não salva. A conta em que ela foi criada foi excluída.';
 
   @override
   String runDetailMakePublicFailed(String error) {

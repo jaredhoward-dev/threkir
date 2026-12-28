@@ -322,9 +322,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
   /// whoever is signed in at the save (decisions § 3490).
   late final String? _openedBy;
 
-  /// Null when nobody was, or the account is gone: then whoever saves it.
-  String? get _drawnBy =>
-      widget.routeStore.standingOwner(_openedBy) ?? widget.routeStore.account;
+  /// With nobody signed in when it opened, whoever saves it.
+  String? get _drawnBy => _openedBy ?? widget.routeStore.account;
 
   bool get _anotherSignedIn {
     final account = widget.routeStore.account;
@@ -1150,6 +1149,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
           context, AppLocalizations.of(context).routeBuilderSaveNeedTwo);
       return;
     }
+    if (widget.routeStore.isErased(_openedBy)) return _closeForItsOwner();
     final forOwner = _anotherSignedIn;
     final result = await showDialog<SaveDialogResult>(
       context: context,
@@ -1188,8 +1188,9 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     // init-failed state can never lose the route the user just spent
     // a few minutes building. SyncService drains unsynced routes on
     // the next connectivity flap / app foreground / manual Sync chip.
+    final bool kept;
     try {
-      await store.saveMade(route, owner: owner);
+      kept = await store.saveMade(route, owner: owner);
     } catch (e) {
       debugPrint('route builder: route not saved: $e');
       if (!mounted) return;
@@ -1200,7 +1201,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
       );
       return;
     }
-    if (store.account != owner) return _closeForItsOwner();
+    if (!kept || store.account != owner) return _closeForItsOwner();
 
     final cloudSave = widget.saveRouteFn ?? widget.apiClient.saveRoute;
     try {
@@ -1226,12 +1227,17 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen>
     }
   }
 
-  /// The route is saved for an account that is not signed in, so nothing is
+  /// The route is saved for an account that is not signed in, or not at all
+  /// because that account was deleted (decisions § 3501), so nothing is
   /// handed back: the page underneath would show it, or put it on a run.
   void _closeForItsOwner() {
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
     showTopBanner(
-        context, AppLocalizations.of(context).routeSavedForItsAccount);
+        context,
+        widget.routeStore.isErased(_openedBy)
+            ? l10n.routeNotKeptAccountDeleted
+            : l10n.routeSavedForItsAccount);
     Navigator.of(context).pop<cm.Route>();
   }
 

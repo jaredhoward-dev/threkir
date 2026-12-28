@@ -148,9 +148,17 @@ class _ThrowingRouteStore extends LocalRouteStore {
 class _MadeRouteStore extends LocalRouteStore {
   final List<(Route, String?)> made = [];
 
+  final Set<String> erased = {};
+
   @override
-  Future<void> saveMade(Route route, {required String? owner}) async =>
-      made.add((route, owner));
+  bool isErased(String? owner) => erased.contains(owner);
+
+  @override
+  Future<bool> saveMade(Route route, {required String? owner}) async {
+    if (isErased(owner)) return false;
+    made.add((route, owner));
+    return true;
+  }
 }
 
 /// Signed-in fake whose `makeRunPublic` blocks on a completer the test
@@ -1657,6 +1665,42 @@ void main() {
       await saveAsRoute(as: 'a');
       expect(store.made.last.$2, 'a');
       expect(find.textContaining('Saved "Morning Tempo"'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a route made of a run is not kept once the account that '
+        'opened the run is deleted (decisions § 3501)', (tester) async {
+      const notKept =
+          'Route not saved. The account that made it has been deleted.';
+      String? user = 'a';
+      final store = _MadeRouteStore()..currentUserIdProvider = () => user;
+      await _pump(tester, _run(title: 'Morning Tempo', withTrack: true),
+          routeStore: store);
+
+      Future<void> pickSaveAsRoute() async {
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Save as route').last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await pickSaveAsRoute();
+      store.erased.add('a');
+      user = 'b';
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(store.made, isEmpty);
+      expect(find.text(notKept), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+
+      await pickSaveAsRoute();
+      expect(find.widgetWithText(FilledButton, 'Save'), findsNothing,
+          reason: 'no name is asked for');
+      expect(find.text(notKept), findsOneWidget);
+      expect(store.made, isEmpty);
       await tester.pump(const Duration(seconds: 10));
     });
 

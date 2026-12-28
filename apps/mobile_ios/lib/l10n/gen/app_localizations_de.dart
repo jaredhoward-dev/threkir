@@ -3097,6 +3097,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Lauf gespeichert. Melde dich bei dem Konto an, mit dem er gestartet wurde, um ihn zu sehen.';
 
   @override
+  String get runNotKeptAccountDeleted =>
+      'Lauf nicht behalten. Das Konto, mit dem er gestartet wurde, wurde gelöscht.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -4310,6 +4314,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get routeSavedForItsAccount =>
       'Route gespeichert. Melde dich bei dem Konto an, mit dem sie erstellt wurde, um sie zu sehen.';
+
+  @override
+  String get routeNotKeptAccountDeleted =>
+      'Route nicht gespeichert. Das Konto, mit dem sie erstellt wurde, wurde gelöscht.';
 
   @override
   String runDetailMakePublicFailed(String error) {

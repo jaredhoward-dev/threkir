@@ -391,9 +391,8 @@ class LocalRouteStore extends ChangeNotifier {
 
   final Set<String> _erasedOwners = {};
 
-  /// [owner], or null once this phone has forgotten the account.
-  String? standingOwner(String? owner) =>
-      _erasedOwners.contains(owner) ? null : owner;
+  /// Whether [owner]'s account was deleted while this store was open.
+  bool isErased(String? owner) => _erasedOwners.contains(owner);
 
   /// Throws [ImportAccountChanged] once another account than [readFor], or
   /// none, is signed in. A null [readFor] was nobody, and allows anyone.
@@ -969,12 +968,20 @@ class LocalRouteStore extends ChangeNotifier {
 
   /// [save] for a route made on this phone by [owner]: it is theirs whoever is
   /// signed in by now, hidden from everyone else and pushed when they are back
-  /// (decisions § 3490). Null, or an account since forgotten, goes by [save].
-  Future<void> saveMade(Route route, {required String? owner}) {
-    final standing = standingOwner(owner);
-    if (standing == null) return save(route);
-    return _serialised(
-        () => _save(_withCanonicalId(route), false, owner: standing));
+  /// (decisions § 3490). A null [owner] goes by [save].
+  ///
+  /// False, with nothing saved, when [owner]'s account has been deleted: the
+  /// route is nobody else's (decisions § 3501).
+  Future<bool> saveMade(Route route, {required String? owner}) async {
+    if (owner == null) {
+      await save(route);
+      return true;
+    }
+    return _serialised(() async {
+      if (isErased(owner)) return false;
+      await _save(_withCanonicalId(route), false, owner: owner);
+      return true;
+    });
   }
 
   /// A backup made before the import ids changed still names the old ones.

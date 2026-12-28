@@ -3263,6 +3263,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       showTopBanner(context, l10n.runDetailNoTrackToSave);
       return;
     }
+    final store = widget.routeStore;
+    if (store.isErased(_openedBy)) {
+      showTopBanner(context, l10n.routeNotKeptAccountDeleted);
+      return;
+    }
 
     final nameCtl = TextEditingController(text: _title);
     final saved = await showDialog<bool>(
@@ -3307,8 +3312,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         simplifyTrack(runAltitude(run.track, run.source).track, epsilonMetres: 10);
     final gain = computeRunElevationGain(run.track, run.source);
 
-    final store = widget.routeStore;
-    final owner = store.standingOwner(_openedBy) ?? store.account;
+    final owner = _openedBy ?? store.account;
     final route = Route(
       id: const Uuid().v4(),
       userId: owner ?? widget.apiClient?.userId ?? '',
@@ -3318,8 +3322,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       elevationGainMetres: gain,
       createdAt: DateTime.now(),
     );
+    final bool kept;
     try {
-      await store.saveMade(route, owner: owner);
+      kept = await store.saveMade(route, owner: owner);
     } catch (e) {
       debugPrint('run_detail: save-as-route persist failed: $e');
       if (!mounted) return;
@@ -3328,6 +3333,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
 
     if (!mounted) return;
+    if (!kept) {
+      showTopBanner(context, l10n.routeNotKeptAccountDeleted);
+      return;
+    }
     if (store.account != owner) {
       showTopBanner(context, l10n.routeSavedForItsAccount);
       return;

@@ -1,5 +1,5 @@
 // A route belongs to whoever drew it, whoever is signed in when it is saved
-// (decisions § 3490).
+// (decisions § 3490), and nobody's once that account is deleted (§ 3501).
 
 import 'dart:convert';
 import 'dart:io';
@@ -22,6 +22,7 @@ import 'supabase_test_init.dart';
 
 const _signInAgain =
     'Route saved. Sign in to the account that made it to see it.';
+const _notKept = 'Route not saved. The account that made it has been deleted.';
 
 const _marker = PendingRouteMarker(
     id: 'm-1', kind: 'water', label: 'Tap', lat: 51.5, lng: -0.1);
@@ -47,7 +48,7 @@ class _Api extends ApiClient {
 /// A phone that cannot write.
 class _FullStore extends LocalRouteStore {
   @override
-  Future<void> saveMade(cm.Route route, {required String? owner}) async =>
+  Future<bool> saveMade(cm.Route route, {required String? owner}) async =>
       throw const FileSystemException('No space left on device');
 }
 
@@ -89,16 +90,40 @@ void main() {
       expect(reopened.unsyncedRoutes.single.id, 'drawn');
     });
 
-    test('with no maker, or one since forgotten, it is the saver\'s',
-        () async {
+    test('with no maker it is the saver\'s', () async {
       final store = await open();
-      await store.saveMade(_route('anon'), owner: null);
+      expect(await store.saveMade(_route('anon'), owner: null), isTrue);
       expect(store.ownerTag('anon'), 'a');
+    });
 
-      await store.eraseOwner('a');
+    for (final next in ['b', null]) {
+      test('keeps nothing made by a deleted account, with '
+          '${next ?? 'nobody'} signed in', () async {
+        final store = await open();
+        await store.eraseOwner('a');
+        user = next;
+        expect(await store.saveMade(_route('after', userId: 'a'), owner: 'a'),
+            isFalse);
+        expect(store.routes, isEmpty);
+        expect(store.unsyncedRoutes, isEmpty);
+        expect(store.ownerTag('after'), isEmpty);
+        expect(File('${dir.path}/after.json').existsSync(), isFalse);
+
+        final reopened = await open();
+        user = 'b';
+        expect(reopened.routes, isEmpty);
+      });
+    }
+
+    test('a save already queued goes with the account', () async {
+      final store = await open();
+      final saving = store.saveMade(_route('drawn'), owner: 'a');
+      final erasing = store.eraseOwner('a');
+      await saving;
+      expect(await erasing, isTrue);
       user = 'b';
-      await store.saveMade(_route('after'), owner: 'a');
-      expect(store.ownerTag('after'), 'b');
+      expect(store.routes, isEmpty);
+      expect(File('${dir.path}/drawn.json').existsSync(), isFalse);
     });
 
     test('writes no page read for an account that has gone', () async {
@@ -248,6 +273,46 @@ void main() {
       expect(kept.userId, 'a');
       expect(kept.isPublic, isFalse);
       expect(kept.clubId, isNull);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    for (final next in ['b', null]) {
+      storeWidgetTest('keeps nothing when the account is deleted before the '
+          'save, with ${next ?? 'nobody'} signed in', (tester) async {
+        final store = await open(tester);
+        await draw(tester);
+        await askToSave(tester);
+        await tester.runAsync(() => store.eraseOwner('a'));
+        api.user = next;
+        await confirm(tester);
+        await untilClosed(tester);
+
+        expect(popped, isNull);
+        expect(find.text(_notKept), findsOneWidget);
+        expect(find.text(_signInAgain), findsNothing);
+        expect(pushed, isEmpty);
+        for (final viewer in ['b', null, 'a']) {
+          api.user = viewer;
+          expect(store.routes, isEmpty);
+          expect(store.unsyncedRoutes, isEmpty);
+        }
+        await tester.pump(const Duration(seconds: 10));
+      });
+    }
+
+    storeWidgetTest('asks for no name once the account is deleted',
+        (tester) async {
+      final store = await open(tester);
+      await draw(tester);
+      await tester.runAsync(() => store.eraseOwner('a'));
+      api.user = 'b';
+      await tester.tap(find.widgetWithText(TextButton, 'Save'));
+      await untilClosed(tester);
+
+      expect(popped, isNull);
+      expect(find.byType(SaveRouteDialog), findsNothing);
+      expect(find.text(_notKept), findsOneWidget);
+      expect(store.routes, isEmpty);
       await tester.pump(const Duration(seconds: 10));
     });
 
