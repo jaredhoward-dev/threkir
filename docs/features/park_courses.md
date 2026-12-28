@@ -539,8 +539,9 @@ the same section (web `RunParkCourseAttempts.svelte`, Dart
   catalogue effort, park course or not, with its state ("Excluded" /
   "Under review") in place of the rank pill and the trimmed `state_reason`
   under the row; the effort read already carries both columns
-  (`select('*')`). An `ok` effort, a board row with no state, and a state the
-  build does not know keep the rank pill. The rule is pure on each side:
+  (`select('*')`). An `ok` effort and a board row with no state
+  keep the rank pill; a state the build does not know reads "Rank
+  unavailable" (decisions § 3498). The rule is pure on each side:
   `segments/effort_state.ts` (`effortStanding`) and `catalogueEffortHeld`.
 
 ### Fixing a time off the board
