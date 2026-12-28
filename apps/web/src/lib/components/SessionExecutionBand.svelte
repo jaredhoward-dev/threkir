@@ -1,6 +1,7 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { pressMeaning, refuseHeldEnter } from '#lib/util/held_enter.ts';
 	import type { PacingPhase } from '#lib/social/session_pacing.ts';
 	import type { SessionStep } from '#lib/social/session_steps.ts';
@@ -62,6 +63,17 @@
 		// Enter clicks at once, so a mouse press dragged off before it says nothing.
 		if (e.key === 'Enter' && !e.repeat) mainPress.forget();
 	}
+
+	let mainButton = $state<HTMLButtonElement | null>(null);
+	let skipButton = $state<HTMLButtonElement | null>(null);
+	let pauseButton = $state<HTMLButtonElement | null>(null);
+	// A rest has no Skip and a step that counts nothing no Pause, so the press
+	// or the clock that brings one takes the button away under the focus.
+	$effect.pre(() => {
+		void isRest;
+		void canPause;
+		untrack(() => void handsFocusOnLeave([skipButton, pauseButton], () => mainButton));
+	});
 
 	const nameOf = (s: SessionStep) => s.movementName || m('session.rest');
 	const sideOf = (s: SessionStep) =>
@@ -160,7 +172,7 @@
 		{#if step.tempo}<p class="cue">{step.tempo}</p>{/if}
 
 		{#if canPause}
-			<button type="button" class="btn btn-outline pause" onclick={onPause} onkeydown={refuseHeldEnter} data-testid="session-pause">
+			<button type="button" class="btn btn-outline pause" bind:this={pauseButton} onclick={onPause} onkeydown={refuseHeldEnter} data-testid="session-pause">
 				{paused ? m('session.run.resume') : m('session.run.pause')}
 			</button>
 		{/if}
@@ -174,6 +186,7 @@
 			<button
 				type="button"
 				class="btn btn-primary"
+				bind:this={mainButton}
 				onclick={() => {
 					if (mainPress.counts(mainMeaning)) (waiting ? onStart : onDone)();
 				}}
@@ -186,7 +199,7 @@
 				{waiting ? m('session.run.startStep') : doneLabel}
 			</button>
 			{#if !isRest}
-				<button type="button" class="btn btn-outline" onclick={onSkip} onkeydown={refuseHeldEnter} data-testid="session-skip">
+				<button type="button" class="btn btn-outline" bind:this={skipButton} onclick={onSkip} onkeydown={refuseHeldEnter} data-testid="session-skip">
 					{m('session.run.skip')}
 				</button>
 			{/if}

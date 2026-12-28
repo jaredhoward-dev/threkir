@@ -8377,6 +8377,8 @@ export const messages = {
 	"challenges.collectionHint": "このコレクションの公園のみが、そのコース規則で対象になります。",
 	"challenges.collectionsUnread": "公園コレクションを読み込めませんでした。今作成するチャレンジはすべての公園が対象になります。",
 	"challenges.collectionsUnreadKept": "公園コレクションを読み込めませんでした。このチャレンジのコレクションはそのまま残ります。",
+	"challenges.collectionRetired": "このチャレンジの公園コレクションは提供を終了しました。チャレンジのコレクションはそのまま残ります。",
+	"challenges.collectionNamesUnread": "公園コレクションを読み込めなかったため、コレクションを限定したチャレンジにその名前が表示されません。",
 	"challenges.parksProgress": "{m, plural, other {# 公園}}中 {n}",
 	"challenges.backToList": "チャレンジ一覧へ戻る",
 	"challenges.back": "戻る",

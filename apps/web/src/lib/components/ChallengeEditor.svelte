@@ -100,6 +100,7 @@
 		goalValue,
 		activityType,
 		clubId,
+		parkCollectionId,
 		startsAt,
 		endsAt,
 		isPublic,
@@ -180,6 +181,14 @@
 	// Create waits for the list or for the message that it could not be read.
 	const collectionsPending = $derived(
 		parkMetric && !existing && collections === null && !collectionsFailed
+	);
+	// Only active collections are readable, so one missing from a list that was
+	// read has been retired. The challenge still has it, and an edit never
+	// writes it.
+	const collectionRetired = $derived(
+		!!existing?.park_collection_id &&
+			collections !== null &&
+			!collections.some((c) => c.id === existing.park_collection_id)
 	);
 	let collectionsReading = false;
 	async function loadCollections() {
@@ -335,7 +344,11 @@
 		</div>
 	</div>
 
-	{#if parkMetric && collections && collections.length > 0}
+	{#if parkMetric && collectionRetired}
+		<p class="field-hint" data-testid="challenge-collection-retired">
+			{m('challenges.collectionRetired')}
+		</p>
+	{:else if parkMetric && collections && collections.length > 0}
 		<div class="field">
 			<label>
 				{m('challenges.collectionLabel')}
