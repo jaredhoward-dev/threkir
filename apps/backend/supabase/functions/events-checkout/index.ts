@@ -22,6 +22,8 @@
 ///   - the host has a charges-enabled payout account (else 409),
 ///   - capacity is not already full counting going + non-expired pending
 ///     + seats held for someone else by a waitlist offer (20270726000002).
+///     A caller already going on the date holds a place and is not counted
+///     out of it (decisions § 3470).
 ///     A waitlister who has been OFFERED a seat claims it here: their own
 ///     offer is the one hold the count leaves out.
 ///
