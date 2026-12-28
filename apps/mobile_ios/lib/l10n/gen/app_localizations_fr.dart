@@ -21380,6 +21380,21 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette date est de nouveau maintenue : rien n\'a été remboursé.';
 
   @override
+  String eventRefundsStopped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count remboursements n\'ont pas été envoyés',
+      one: '$count remboursement n\'a pas été envoyé',
+    );
+    return 'Cette date est de nouveau maintenue : $_temp0.';
+  }
+
+  @override
+  String get eventRefundsEventGone =>
+      'Cet événement a été supprimé ou vous ne pouvez plus le voir. Rien n\'a été remboursé.';
+
+  @override
   String get eventRefundsUnavailable =>
       'Les paiements ne sont pas disponibles pour le moment : rien n\'a été remboursé.';
 

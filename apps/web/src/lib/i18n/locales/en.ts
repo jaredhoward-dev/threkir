@@ -7320,6 +7320,8 @@ export const en = {
 	"clubEvent.refundNowNotOrganiser": "Only an organiser of this club can refund a date.",
 	"clubEvent.refundNowFailed": "We couldn't confirm that the refunds started. Try again: nobody is refunded twice.",
 	"clubEvent.refundNowDateBackOn": "This date is back on, so nothing was refunded.",
+	"clubEvent.refundNowStopped": "This date is back on, so {n, plural, one {# refund was} other {# refunds were}} not sent.",
+	"clubEvent.refundNowEventGone": "This event was deleted, or you can no longer see it. Nothing was refunded.",
 	"clubEvent.refundNowConfirmTitle": "Refund {n, plural, one {# person} other {# people}} who paid for {date}?",
 	"clubEvent.refundNowConfirmBody": "This can't be undone. If you want them to keep their place, put the date back instead.",
 	"clubEvent.occurrenceRefundsTitle": "Refunds",

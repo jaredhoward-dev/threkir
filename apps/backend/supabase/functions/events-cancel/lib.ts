@@ -284,6 +284,9 @@ export interface OccurrenceRefundSummary {
   released: number;
   failed: number;
   failed_order_ids: string[];
+  /// Present when the date was put back part-way: the `failed` ones were left
+  /// alone and are not owed.
+  date_back_on?: true;
 }
 
 /// Fold the per-order results into what the host is told. One `failed` makes
@@ -303,6 +306,7 @@ export function summarizeOccurrenceRefunds(
   for (const r of results) {
     summary[r.outcome] += 1;
     if (r.outcome === 'failed') summary.failed_order_ids.push(r.orderId);
+    if (r.code === 'date_still_on') summary.date_back_on = true;
   }
   if (summary.failed > 0) summary.outcome = 'incomplete';
   return summary;

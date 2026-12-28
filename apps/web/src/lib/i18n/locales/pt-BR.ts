@@ -7300,6 +7300,8 @@ export const messages = {
 	"clubEvent.refundNowNotOrganiser": "Somente um organizador deste clube pode reembolsar uma data.",
 	"clubEvent.refundNowFailed": "Não foi possível confirmar que os reembolsos foram iniciados. Tente novamente: ninguém é reembolsado duas vezes.",
 	"clubEvent.refundNowDateBackOn": "Esta data voltou a ser marcada, então nada foi reembolsado.",
+	"clubEvent.refundNowStopped": "Esta data voltou a ser marcada, então {n, plural, one {# reembolso não foi enviado} other {# reembolsos não foram enviados}}.",
+	"clubEvent.refundNowEventGone": "Este evento foi excluído ou você não pode mais vê-lo. Nada foi reembolsado.",
 	"clubEvent.refundNowConfirmTitle": "Reembolsar {n, plural, one {# pessoa que pagou} other {# pessoas que pagaram}} por {date}?",
 	"clubEvent.refundNowConfirmBody": "Esta ação não pode ser desfeita. Se quiser que elas mantenham a vaga, coloque a data de volta na agenda.",
 	"clubEvent.occurrenceRefundsTitle": "Reembolsos",

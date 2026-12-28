@@ -26846,6 +26846,19 @@
   "@eventRefundsDateBackOn": {
     "description": "Banner after Refund now when another organiser has put the date back"
   },
+  "eventRefundsStopped": "This date is back on, so {count, plural, one{{count} refund was} other{{count} refunds were}} not sent.",
+  "@eventRefundsStopped": {
+    "description": "Refund now on an event page: the date was put back while the refunds were going out, so the rest were not sent.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventRefundsEventGone": "This event was deleted, or you can no longer see it. Nothing was refunded.",
+  "@eventRefundsEventGone": {
+    "description": "Refund now on an event page whose event was deleted or hidden."
+  },
   "eventRefundsUnavailable": "Payments aren't available right now, so nothing was refunded.",
   "@eventRefundsUnavailable": {
     "description": "Error after Refund now when payments are unavailable"

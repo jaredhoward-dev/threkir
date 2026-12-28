@@ -821,6 +821,33 @@ void main() {
     });
 
     realtimeWidgetTest(
+        'a date put back while its refunds went out says so, and does not send '
+        'the host back to the button (decisions § 3468)', (tester) async {
+      final start = aheadBy(7);
+      final social = _CancelSocial(
+        startsAt: start,
+        cancelled: {start},
+        refunds: const OccurrenceRefundSummary(
+          complete: false,
+          initiated: 1,
+          alreadyRefunded: 0,
+          released: 0,
+          failed: 2,
+          failedOrderIds: ['b', 'c'],
+          dateBackOn: true,
+        ),
+      )..orders = [order(start, 'paid', owed: true)];
+      await pump(tester, social);
+      await reveal(tester, refundNow(start));
+      await tester.tap(refundNow(start));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(l10n.eventRefundsStopped(2)), findsOneWidget);
+      expect(find.text(l10n.eventRefundsIncomplete(2)), findsNothing);
+      await settle(tester);
+    });
+
+    realtimeWidgetTest(
         'Refund now goes off once the event is found to be gone '
         '(decisions § 3474)', (tester) async {
       final start = aheadBy(7);

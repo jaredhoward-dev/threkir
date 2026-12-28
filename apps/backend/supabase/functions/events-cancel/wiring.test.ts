@@ -185,9 +185,10 @@ Deno.test('occurrence cancel: authority, then the Stripe gate, then the cancel, 
 Deno.test('Refund now is its own path, over the one transport, and cannot write the date', async () => {
   const scope = await Deno.readTextFile(new URL('./refund_scope.ts', import.meta.url));
   assert(/results\.push\(await refundOrder\(stripe!\.refunds, service, order\)\)/.test(scope));
-  for (const write of ['.insert(', '.upsert(', '.update(', '.delete(', "from('event_exceptions')", "from('events')"]) {
+  for (const write of ['.insert(', '.upsert(', '.update(', '.delete(', "from('event_exceptions')"]) {
     assert(!scope.includes(write), `the refund scope has ${write}`);
   }
+  assertEquals(scope.match(/from\('events'\)\S*/g), ["from('events').select('id').eq('id',"], 'it only looks whether the event exists');
   const branch = SRC.slice(SRC.indexOf("if (scope === 'refund') {"), SRC.indexOf("if (scope === 'occurrence') {"));
   assert(/return await refundDate\(\{/.test(branch), 'the refund scope must return before the cancel path');
   assert(/refunds: stripeRestRefunds\(stripeSecretKey, ENVIRONMENTS\),/.test(branch));
@@ -198,7 +199,7 @@ Deno.test('a settled dropped date is read the same way by the function and by th
     new URL('../../migrations/20280708110000_refund_a_date_without_calling_it_off.sql', import.meta.url),
   );
   assert(/s\.reason not in \('no_outcome', 'date_dropped'\)/.test(sql));
-  assertEquals(sql.match(/and not private\.refund_settled_by_hand\(/g)?.length, 2, 'both worklists ask it');
+  assertEquals(sql.match(/and not private\.refund_settled_by_hand\([ou]\.id\)/g)?.length, 2, 'both worklists ask it');
   assert(/\.neq\('reason', 'no_outcome'\)/.test(REFUND) && /r !== 'date_dropped'/.test(REFUND));
 });
 

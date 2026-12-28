@@ -35,6 +35,7 @@ interface World {
   states: State[];
   orders: Row[];
   allowed?: boolean | 'error';
+  event?: 'gone' | 'error';
   stripe?: boolean;
   ordersFail?: boolean;
   refuseRefund?: string[];
@@ -49,6 +50,14 @@ async function press(world: World) {
   const from = (table: string) => {
     if (table === 'payment_problem_settlements') {
       const b: Row = { select: () => b, eq: () => b, neq: () => Promise.resolve({ data: [], error: null }) };
+      return b;
+    }
+    if (table === 'events') {
+      const b: Row = {
+        select: () => b,
+        eq: () => b,
+        maybeSingle: () => Promise.resolve(world.event === 'error' ? { data: null, error: { code: '57014' } } : { data: world.event ? null : { id: EVENT }, error: null }),
+      };
       return b;
     }
     let set: Row | null = null;
@@ -168,6 +177,13 @@ Deno.test('only an organiser of the club, and a failed check is not a yes', asyn
   }
 });
 
+Deno.test('an event that is gone is said to be gone, not that the caller is no organiser', async () => {
+  for (const [event, status, error] of [['gone', 404, 'event_not_found'], ['error', 500, 'refund_failed']] as const) {
+    const r = await press({ states: ['called_off'], orders: [order('a')], allowed: false, event });
+    assertEquals([r.status, r.body, r.refunded, r.writes], [status, { error }, [], []]);
+  }
+});
+
 Deno.test('a state that cannot be read, or is not one we know, refuses', async () => {
   for (const state of ['error', 'something new'] as State[]) {
     for (const states of [[state], ['called_off', state]] as State[][]) {
@@ -188,7 +204,7 @@ Deno.test('a date put back half way stops there and names who was not refunded',
   for (const state of ['on', 'error'] as State[]) {
     const r = await press({ states: ['called_off', 'called_off', state], orders: [order('a'), order('b'), order('c')] });
     assertEquals(r.status, 200);
-    assertEquals(r.body.refunds, summary({ outcome: 'incomplete', initiated: 1, failed: 2, failed_order_ids: ['b', 'c'] }));
+    assertEquals(r.body.refunds, summary({ outcome: 'incomplete', initiated: 1, failed: 2, failed_order_ids: ['b', 'c'], ...(state === 'on' ? { date_back_on: true } : {}) }));
     assertEquals(r.refunded, ['pi_a']);
   }
 });

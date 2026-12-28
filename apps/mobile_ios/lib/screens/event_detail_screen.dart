@@ -3227,7 +3227,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
       if (!refunds.complete) {
-        _sayOutcome(l10n.eventRefundsIncomplete(refunds.failed),
+        _sayOutcome(
+            refunds.dateBackOn
+                ? l10n.eventRefundsStopped(refunds.failed)
+                : l10n.eventRefundsIncomplete(refunds.failed),
             duration: const Duration(seconds: 6));
       } else if (refunds.refunded > 0) {
         _sayOutcome(l10n.eventRefundsStarted(refunds.refunded));
@@ -3435,6 +3438,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     return switch (err is EventCancelRefused ? err.code : null) {
       'stripe_not_configured' => l10n.eventRefundsUnavailable,
       'not_event_organiser' => l10n.eventRefundsNotOrganiser,
+      'event_not_found' => l10n.eventRefundsEventGone,
       _ => l10n.eventRefundsFailed,
     };
   }

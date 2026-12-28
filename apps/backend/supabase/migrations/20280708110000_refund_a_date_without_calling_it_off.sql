@@ -123,6 +123,13 @@ begin
     -- entry off, the other keeps every later refund off the payment.
     insert into public.payment_problem_settlements (problem_id, reason, note)
     values (p_problem_id, 'date_dropped', p_note), (p_problem_id, 'refund_returned', p_note);
+  elsif p_reason = 'refund_returned'
+    and exists (select 1 from public.payment_problem_settlements s
+                 where s.problem_id = p_problem_id and s.reason = 'date_dropped')
+    and not private.refund_settled_by_hand(p_problem_id) then
+    -- Settled as moved to another date first, then paid back in cash.
+    insert into public.payment_problem_settlements (problem_id, reason, note)
+    values (p_problem_id, 'refund_returned', p_note);
   else
     raise exception 'payment_problem_not_found' using errcode = 'P0002';
   end if;

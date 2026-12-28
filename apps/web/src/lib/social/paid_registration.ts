@@ -126,6 +126,8 @@ export interface OccurrenceRefundSummary {
 	released: number;
 	failed: number;
 	failed_order_ids: string[];
+	/** The date was put back part-way: the `failed` ones were left alone and are not owed. */
+	date_back_on?: true;
 }
 
 /// Read that summary off the wire, or null when it is not one. A body that
@@ -150,7 +152,8 @@ export function parseOccurrenceRefundSummary(raw: unknown): OccurrenceRefundSumm
 		already_refunded: r.already_refunded as number,
 		released: r.released as number,
 		failed: r.failed as number,
-		failed_order_ids: ids as string[]
+		failed_order_ids: ids as string[],
+		...(r.date_back_on === true ? { date_back_on: true as const } : {})
 	};
 }
 
@@ -221,12 +224,13 @@ export function canRefundNow(row: OccurrenceRefunds): boolean {
 /// What Refund now says when the server answered. Null when there was nothing to
 /// refund. None of these speak of cancelling: the date was off already.
 export function refundNowCopy(refunds: OccurrenceRefundSummary): {
-	key: 'clubEvent.refundNowStarted' | 'clubEvent.refundNowIncomplete';
+	key: 'clubEvent.refundNowStarted' | 'clubEvent.refundNowIncomplete' | 'clubEvent.refundNowStopped';
 	n: number;
 	ok: boolean;
 } | null {
 	if (refunds.outcome === 'incomplete') {
-		return { key: 'clubEvent.refundNowIncomplete', n: refunds.failed, ok: false };
+		const key = refunds.date_back_on ? 'clubEvent.refundNowStopped' : 'clubEvent.refundNowIncomplete';
+		return { key, n: refunds.failed, ok: false };
 	}
 	const n = refunds.initiated + refunds.already_refunded;
 	return n > 0 ? { key: 'clubEvent.refundNowStarted', n, ok: true } : null;
@@ -246,8 +250,10 @@ export function refundNowRefusalKey(
 	| 'clubEvent.refundNowNotConfigured'
 	| 'clubEvent.refundNowNotOrganiser'
 	| 'clubEvent.refundNowDateBackOn'
+	| 'clubEvent.refundNowEventGone'
 	| 'clubEvent.refundNowFailed' {
 	if (code === 'date_still_on') return 'clubEvent.refundNowDateBackOn';
+	if (code === 'event_not_found') return 'clubEvent.refundNowEventGone';
 	if (code === 'stripe_not_configured') return 'clubEvent.refundNowNotConfigured';
 	if (code === 'not_event_organiser') return 'clubEvent.refundNowNotOrganiser';
 	return 'clubEvent.refundNowFailed';

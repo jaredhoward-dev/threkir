@@ -10433,6 +10433,7 @@ export type Database = {
         Returns: {
           deleted_at: string
           distance_m: number
+          duration_s: number
           expires_at: string
           gone_on_strava: boolean
           item_date: string

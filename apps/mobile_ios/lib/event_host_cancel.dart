@@ -21,6 +21,10 @@ class OccurrenceRefundSummary {
   final int failed;
   final List<String> failedOrderIds;
 
+  /// The date was put back part-way: the failed ones were left alone and are
+  /// not owed.
+  final bool dateBackOn;
+
   const OccurrenceRefundSummary({
     required this.complete,
     required this.initiated,
@@ -28,6 +32,7 @@ class OccurrenceRefundSummary {
     required this.released,
     required this.failed,
     required this.failedOrderIds,
+    this.dateBackOn = false,
   });
 
   /// Registrants whose money is on its way back.
@@ -55,6 +60,7 @@ OccurrenceRefundSummary? parseOccurrenceRefundSummary(Object? raw) {
     released: counts['released']!,
     failed: counts['failed']!,
     failedOrderIds: ids.cast<String>(),
+    dateBackOn: raw['date_back_on'] == true,
   );
 }
 

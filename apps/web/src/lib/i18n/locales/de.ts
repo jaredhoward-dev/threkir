@@ -7301,6 +7301,8 @@ export const messages = {
 	"clubEvent.refundNowNotOrganiser": "Nur Eventorganisatoren dieses Clubs können einen Termin erstatten.",
 	"clubEvent.refundNowFailed": "Wir konnten nicht bestätigen, dass die Erstattungen gestartet wurden. Versuche es erneut: Niemand bekommt doppelt erstattet.",
 	"clubEvent.refundNowDateBackOn": "Dieser Termin findet wieder statt, deshalb wurde nichts erstattet.",
+	"clubEvent.refundNowStopped": "Dieser Termin findet wieder statt, deshalb {n, plural, one {wurde # Erstattung} other {wurden # Erstattungen}} nicht gesendet.",
+	"clubEvent.refundNowEventGone": "Dieses Event wurde gelöscht oder ist für dich nicht mehr sichtbar. Es wurde nichts erstattet.",
 	"clubEvent.refundNowConfirmTitle": "Allen, die für {date} bezahlt haben, das Geld erstatten ({n, plural, one {# Person} other {# Personen}})?",
 	"clubEvent.refundNowConfirmBody": "Das lässt sich nicht rückgängig machen. Sollen die Plätze bestehen bleiben, setze stattdessen den Termin wieder an.",
 	"clubEvent.occurrenceRefundsTitle": "Erstattungen",

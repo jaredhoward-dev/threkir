@@ -5674,6 +5674,8 @@
   "eventRefundsStarted": "{count, plural, one{{count} personne inscrite est remboursée} other{{count} personnes inscrites sont remboursées}} intégralement.",
   "eventRefundsIncomplete": "{count, plural, one{{count} remboursement n'a pas pu être lancé} other{{count} remboursements n'ont pas pu être lancés}}. Utilisez « Rembourser maintenant » pour réessayer.",
   "eventRefundsDateBackOn": "Cette date est de nouveau maintenue : rien n'a été remboursé.",
+  "eventRefundsStopped": "Cette date est de nouveau maintenue : {count, plural, one{{count} remboursement n'a pas été envoyé} other{{count} remboursements n'ont pas été envoyés}}.",
+  "eventRefundsEventGone": "Cet événement a été supprimé ou vous ne pouvez plus le voir. Rien n'a été remboursé.",
   "eventRefundsUnavailable": "Les paiements ne sont pas disponibles pour le moment : rien n'a été remboursé.",
   "eventRefundsNotOrganiser": "Seuls les organisateurs de ce club peuvent rembourser une date.",
   "eventRefundsFailed": "Impossible de lancer les remboursements : rien n'a été remboursé. Veuillez réessayer.",

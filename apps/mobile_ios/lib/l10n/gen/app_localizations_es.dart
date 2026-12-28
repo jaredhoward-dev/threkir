@@ -21312,6 +21312,21 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esta fecha vuelve a estar en pie, así que no se ha reembolsado nada.';
 
   @override
+  String eventRefundsStopped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'han enviado $count reembolsos',
+      one: 'ha enviado $count reembolso',
+    );
+    return 'Esta fecha vuelve a estar en pie, así que no se $_temp0.';
+  }
+
+  @override
+  String get eventRefundsEventGone =>
+      'Este evento se eliminó o ya no puedes verlo. No se ha reembolsado nada.';
+
+  @override
   String get eventRefundsUnavailable =>
       'Los pagos no están disponibles ahora mismo, así que no se ha reembolsado nada.';
 

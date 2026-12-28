@@ -5674,6 +5674,8 @@
   "eventRefundsStarted": "{count, plural, one{{count} pessoa inscrita está a ser reembolsada} other{{count} pessoas inscritas estão a ser reembolsadas}} na totalidade.",
   "eventRefundsIncomplete": "Não foi possível iniciar {count, plural, one{{count} reembolso} other{{count} reembolsos}}. Use «Reembolsar agora» para tentar novamente.",
   "eventRefundsDateBackOn": "Esta data voltou a estar marcada, por isso nada foi reembolsado.",
+  "eventRefundsStopped": "Esta data voltou a estar marcada, por isso {count, plural, one{{count} reembolso não foi enviado} other{{count} reembolsos não foram enviados}}.",
+  "eventRefundsEventGone": "Este evento foi eliminado ou já não o pode ver. Nada foi reembolsado.",
   "eventRefundsUnavailable": "Os pagamentos não estão disponíveis neste momento, por isso nada foi reembolsado.",
   "eventRefundsNotOrganiser": "Só um organizador deste clube pode reembolsar uma data.",
   "eventRefundsFailed": "Não foi possível iniciar os reembolsos, por isso nada foi reembolsado. Tente novamente.",

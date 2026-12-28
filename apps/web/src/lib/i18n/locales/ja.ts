@@ -7296,6 +7296,8 @@ export const messages = {
 	"clubEvent.refundNowNotOrganiser": "日程の返金ができるのは、このクラブの主催者だけです。",
 	"clubEvent.refundNowFailed": "返金が開始されたか確認できませんでした。もう一度お試しください。二重に返金されることはありません。",
 	"clubEvent.refundNowDateBackOn": "この日程は再び開催予定になったため、返金は行われていません。",
+	"clubEvent.refundNowStopped": "この日程は再び開催予定になったため、{n, plural, other {#件}}の返金は行われていません。",
+	"clubEvent.refundNowEventGone": "このイベントは削除されたか、表示する権限がなくなりました。返金は行われていません。",
 	"clubEvent.refundNowConfirmTitle": "{date}の料金を支払った{n, plural, other {#名}}に返金しますか？",
 	"clubEvent.refundNowConfirmBody": "この操作は元に戻せません。参加枠を残したい場合は、代わりに日程を元に戻してください。",
 	"clubEvent.occurrenceRefundsTitle": "返金",

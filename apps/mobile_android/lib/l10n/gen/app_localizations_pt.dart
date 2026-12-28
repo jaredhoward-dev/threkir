@@ -21347,6 +21347,21 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta data voltou a estar marcada, por isso nada foi reembolsado.';
 
   @override
+  String eventRefundsStopped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reembolsos não foram enviados',
+      one: '$count reembolso não foi enviado',
+    );
+    return 'Esta data voltou a estar marcada, por isso $_temp0.';
+  }
+
+  @override
+  String get eventRefundsEventGone =>
+      'Este evento foi eliminado ou já não o pode ver. Nada foi reembolsado.';
+
+  @override
   String get eventRefundsUnavailable =>
       'Os pagamentos não estão disponíveis neste momento, por isso nada foi reembolsado.';
 
@@ -50801,6 +50816,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get eventRefundsDateBackOn =>
       'Esta data voltou a ser marcada, então nada foi reembolsado.';
+
+  @override
+  String eventRefundsStopped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reembolsos não foram enviados',
+      one: '$count reembolso não foi enviado',
+    );
+    return 'Esta data voltou a ser marcada, então $_temp0.';
+  }
+
+  @override
+  String get eventRefundsEventGone =>
+      'Este evento foi excluído ou você não pode mais vê-lo. Nada foi reembolsado.';
 
   @override
   String get eventRefundsUnavailable =>

@@ -43,7 +43,14 @@ export async function refundDate(deps: RefundScopeDeps): Promise<Response> {
     console.error('organiser check failed (code):', authzErr?.code ?? 'unknown');
     return refuse('refund_failed', 500);
   }
-  if (allowed !== true) return refuse('not_event_organiser', 403);
+  if (allowed !== true) {
+    // The check also says no for an event that is gone, to someone who organises
+    // the club, so the two are told apart before either is said.
+    const { data: event, error: eventErr } = await service
+      .from('events').select('id').eq('id', eventId).maybeSingle();
+    if (eventErr) return refuse('refund_failed', 500);
+    return event ? refuse('not_event_organiser', 403) : refuse('event_not_found', 404);
+  }
 
   const state = await readDateState(service, eventId, instanceStart);
   if (state === null) return refuse('refund_failed', 500);

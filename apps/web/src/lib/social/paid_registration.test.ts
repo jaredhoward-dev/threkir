@@ -17,6 +17,7 @@ import {
 	type OccurrenceRefundState,
 	type RefundableOrder
 } from './paid_registration';
+import { SUPPORTED_LOCALES } from '../i18n/locale';
 import type { OrderStatus } from '../types';
 
 test('parseOccurrenceRefundSummary: reads the function body and refuses anything else', () => {
@@ -255,21 +256,27 @@ test('Refund now speaks of refunds and never of cancelling, in every language', 
 		n: 1,
 		ok: false
 	});
+	assert.deepEqual(refundNowCopy({ ...done, outcome: 'incomplete', failed: 1, failed_order_ids: ['a'], date_back_on: true }), {
+		key: 'clubEvent.refundNowStopped',
+		n: 1,
+		ok: false
+	});
 	assert.equal(refundNowCopy({ ...done, initiated: 0, already_refunded: 0, released: 1 }), null);
 
-	const refusals = ['date_still_on', 'stripe_not_configured', 'not_event_organiser', 'refund_failed', ''].map(refundNowRefusalKey);
+	const refusals = ['date_still_on', 'event_not_found', 'stripe_not_configured', 'not_event_organiser', 'refund_failed', ''].map(refundNowRefusalKey);
 	assert.deepEqual(refusals, [
 		'clubEvent.refundNowDateBackOn',
+		'clubEvent.refundNowEventGone',
 		'clubEvent.refundNowNotConfigured',
 		'clubEvent.refundNowNotOrganiser',
 		'clubEvent.refundNowFailed',
 		'clubEvent.refundNowFailed'
 	]);
 	const cancelling = /cancel|abgesagt|absagen|annul|キャンセル/i;
-	for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'pt-BR', 'pt-PT']) {
+	for (const locale of SUPPORTED_LOCALES) {
 		const source = readFileSync(new URL(`../i18n/locales/${locale}.ts`, import.meta.url), 'utf8');
 		const lines = source.split('\n').filter((l) => l.includes('"clubEvent.refundNow'));
-		assert.equal(lines.length, 8, locale);
+		assert.equal(lines.length, 10, locale);
 		for (const line of lines) assert.doesNotMatch(line, cancelling, locale);
 	}
 });

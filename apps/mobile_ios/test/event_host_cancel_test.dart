@@ -31,6 +31,14 @@ void main() {
     expect(s.complete, isFalse);
     expect(s.failed, 1);
     expect(s.failedOrderIds, ['o1']);
+    expect(s.dateBackOn, isFalse);
+    expect(
+        parseOccurrenceRefundSummary({
+          ..._summary(outcome: 'incomplete', failed: 1, ids: ['o1']),
+          'date_back_on': true,
+        })!
+            .dateBackOn,
+        isTrue);
   });
 
   test('a body that does not add up is refused, not read as success', () {

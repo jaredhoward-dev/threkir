@@ -32614,6 +32614,18 @@ abstract class AppLocalizations {
   /// **'This date is back on, so nothing was refunded.'**
   String get eventRefundsDateBackOn;
 
+  /// Refund now on an event page: the date was put back while the refunds were going out, so the rest were not sent.
+  ///
+  /// In en, this message translates to:
+  /// **'This date is back on, so {count, plural, one{{count} refund was} other{{count} refunds were}} not sent.'**
+  String eventRefundsStopped(int count);
+
+  /// Refund now on an event page whose event was deleted or hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'This event was deleted, or you can no longer see it. Nothing was refunded.'**
+  String get eventRefundsEventGone;
+
   /// Error after Refund now when payments are unavailable
   ///
   /// In en, this message translates to:

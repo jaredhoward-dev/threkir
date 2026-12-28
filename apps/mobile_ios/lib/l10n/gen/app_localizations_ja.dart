@@ -19743,6 +19743,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventRefundsDateBackOn => 'この日程は再び開催予定になったため、返金は行われていません。';
 
   @override
+  String eventRefundsStopped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件',
+    );
+    return 'この日程は再び開催予定になったため、$_temp0の返金は行われていません。';
+  }
+
+  @override
+  String get eventRefundsEventGone =>
+      'このイベントは削除されたか、表示する権限がなくなりました。返金は行われていません。';
+
+  @override
   String get eventRefundsUnavailable => '現在お支払いを処理できないため、返金は行われていません。';
 
   @override

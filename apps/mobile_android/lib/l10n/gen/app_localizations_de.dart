@@ -21316,6 +21316,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieser Termin findet wieder statt, deshalb wurde nichts erstattet.';
 
   @override
+  String eventRefundsStopped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'wurden $count Erstattungen',
+      one: 'wurde $count Erstattung',
+    );
+    return 'Dieser Termin findet wieder statt, deshalb $_temp0 nicht gesendet.';
+  }
+
+  @override
+  String get eventRefundsEventGone =>
+      'Dieses Event wurde gelöscht oder ist für dich nicht mehr sichtbar. Es wurde nichts erstattet.';
+
+  @override
   String get eventRefundsUnavailable =>
       'Zahlungen sind gerade nicht verfügbar, deshalb wurde nichts erstattet.';
 

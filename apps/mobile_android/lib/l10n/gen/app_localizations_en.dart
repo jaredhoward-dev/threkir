@@ -21099,6 +21099,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'This date is back on, so nothing was refunded.';
 
   @override
+  String eventRefundsStopped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count refunds were',
+      one: '$count refund was',
+    );
+    return 'This date is back on, so $_temp0 not sent.';
+  }
+
+  @override
+  String get eventRefundsEventGone =>
+      'This event was deleted, or you can no longer see it. Nothing was refunded.';
+
+  @override
   String get eventRefundsUnavailable =>
       'Payments aren\'t available right now, so nothing was refunded.';
 
