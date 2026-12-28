@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show ChoiceChipRow, PageHeading;
@@ -13,6 +14,7 @@ import '../lib/text_limits.dart';
 import '../lib/social_service.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/club_form_sheet.dart';
+import 'worst_case_layout.dart';
 
 /// Test double that bypasses Supabase entirely. Only `createClub` is
 /// overridden — every other method on `SocialService` is unreachable
@@ -183,6 +185,32 @@ class _LauncherState extends State<_Launcher> {
   }
 }
 
+/// Every [ChoiceChip] built shows all of its label and is 48 dp tall.
+void _expectChipsWhole(WidgetTester tester) {
+  final chips = find.byType(ChoiceChip, skipOffstage: false);
+  expect(chips, findsWidgets);
+  for (final chip in chips.evaluate()) {
+    final box = find.byElementPredicate((e) => identical(e, chip),
+        skipOffstage: false);
+    expect(tester.getSize(box).height, greaterThanOrEqualTo(48));
+    final label = tester.renderObject<RenderParagraph>(find
+        .descendant(
+            of: find.descendant(
+                of: box, matching: find.byType(Text), skipOffstage: false),
+            matching: find.byType(RichText),
+            skipOffstage: false)
+        .last);
+    final whole = TextPainter(
+      text: label.text,
+      textDirection: label.textDirection,
+      textScaler: label.textScaler,
+    )..layout(maxWidth: label.size.width);
+    expect(label.size.height, greaterThanOrEqualTo(whole.height - 0.5),
+        reason: label.text.toPlainText());
+    whole.dispose();
+  }
+}
+
 Future<void> _openSheet(WidgetTester tester, {SocialService? social}) async {
   // Bottom sheet content overflows the default 600x800 test viewport;
   // give it room so the chip row at the bottom of the form
@@ -200,6 +228,27 @@ Future<void> _openSheet(WidgetTester tester, {SocialService? social}) async {
 }
 
 void main() {
+  worstCaseTestWidgets('Club form chips', (tester, locale) async {
+    await tester.pumpWidget(worstCaseApp(
+        locale: locale, home: _Launcher(social: _CapturingSocialService())));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final l10n = l10nFor(locale);
+    final request = find.text(l10n.clubFormJoinRequest, skipOffstage: false);
+    _expectChipsWhole(tester);
+    await tester.ensureVisible(request);
+    await tester.pumpAndSettle();
+    await tester.tap(request);
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<ChoiceChip>(find.ancestor(
+                of: request, matching: find.byType(ChoiceChip)))
+            .selected,
+        isTrue);
+    _expectChipsWhole(tester);
+  });
+
   group('showClubFormSheet', () {
     testWidgets('renders the New club heading and Name / Description / Location fields',
         (tester) async {

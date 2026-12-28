@@ -810,9 +810,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(
         tester
-            .widget<ChoiceChip>(find.descendant(
-                of: find.byKey(const ValueKey('loop-preference-scenic')),
-                matching: find.byType(ChoiceChip)))
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('loop-preference-scenic')))
             .selected,
         isTrue,
       );
@@ -1167,13 +1166,7 @@ void main() {
           await tester.tap(chip);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
-          expect(
-            tester
-                .widget<ChoiceChip>(
-                    find.descendant(of: chip, matching: find.byType(ChoiceChip)))
-                .selected,
-            isTrue,
-          );
+          expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
           final name = tester.renderObject<RenderParagraph>(find.descendant(
             of: find.descendant(of: chip, matching: find.byType(Text)),
             matching: find.byType(RichText),

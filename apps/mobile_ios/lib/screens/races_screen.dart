@@ -550,13 +550,13 @@ class _RacesScreenState extends State<RacesScreen> {
           title: l.racesWhenGroup,
           hint: _recent ? l.racesWhenHint(recentWindowDays) : null,
           chips: [
-            ChoiceChip(
-              label: Text(l.racesWhenUpcoming),
+            wrappingChoiceChip(
+              label: l.racesWhenUpcoming,
               selected: !_recent,
               onSelected: (_) => apply(() => _setRecent(false)),
             ),
-            ChoiceChip(
-              label: Text(l.racesWhenRecent),
+            wrappingChoiceChip(
+              label: l.racesWhenRecent,
               selected: _recent,
               onSelected: (_) => apply(() => _setRecent(true)),
             ),
@@ -566,8 +566,8 @@ class _RacesScreenState extends State<RacesScreen> {
           title: l.racesDistanceGroup,
           chips: [
             for (final band in _distanceBands)
-              ChoiceChip(
-                label: Text(_bandLabel(l, band)),
+              wrappingChoiceChip(
+                label: _bandLabel(l, band),
                 selected: _distance == band,
                 onSelected: (_) => apply(() => _setDistance(band)),
               ),
@@ -584,9 +584,9 @@ class _RacesScreenState extends State<RacesScreen> {
         FilterSheetGroup(title: title, chips: chips, hint: hint);
     Widget choice(String key, String label, bool selected,
             CourseFilters Function() next) =>
-        ChoiceChip(
+        wrappingChoiceChip(
           key: Key(key),
-          label: Text(label),
+          label: label,
           selected: selected,
           onSelected: (_) => apply(() => _setCourseFilters(next())),
         );

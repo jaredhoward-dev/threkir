@@ -32,7 +32,8 @@ import 'package:ui_kit/ui_kit.dart'
         ReaderPlaceDot,
         ReportSize,
         SheetScaffold,
-        syncMotionLoop;
+        syncMotionLoop,
+        wrappingChoiceChip;
 import 'package:uuid/uuid.dart';
 
 import '../auth_error.dart';
@@ -2478,7 +2479,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
                 null,
                 ...LoopPreference.values,
               ])
-                _WrappingChoiceChip(
+                wrappingChoiceChip(
                   key: ValueKey('loop-preference-${option?.wire ?? 'none'}'),
                   label: switch (option) {
                     null => l10n.routeBuilderLoopPreferenceNone,
@@ -2491,7 +2492,7 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
                       l10n.routeBuilderLoopPreferenceQuietStrict,
                   },
                   selected: _preference == option,
-                  onSelected: () => setState(() => _preference = option),
+                  onSelected: (_) => setState(() => _preference = option),
                 ),
             ],
           ),
@@ -2554,51 +2555,6 @@ class _GenerateLoopDialogState extends State<_GenerateLoopDialog> {
       ],
     );
   }
-}
-
-/// A [ChoiceChip] whose label wraps when the dialog is narrower than its words.
-///
-/// Material sizes a chip from the label measured without the checkmark or the
-/// padding, so a label that only overflows once those are taken off fades out
-/// even with wrapping on. Here both are part of the label, which leaves the chip
-/// nothing to take off.
-class _WrappingChoiceChip extends StatelessWidget {
-  const _WrappingChoiceChip({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) => ChoiceChip(
-        padding: EdgeInsets.zero,
-        labelPadding: EdgeInsets.zero,
-        showCheckmark: false,
-        selected: selected,
-        onSelected: (_) => onSelected(),
-        label: Padding(
-          padding: EdgeInsets.fromLTRB(selected ? 8 : 16, 8, 16, 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (selected) ...[
-                Icon(
-                  Icons.check,
-                  size: 20,
-                  color: Theme.of(context).chipTheme.checkmarkColor,
-                ),
-                const SizedBox(width: 8),
-              ],
-              Flexible(child: Text(label, softWrap: true, maxLines: 5)),
-            ],
-          ),
-        ),
-      );
 }
 
 class _ModeToggle extends StatelessWidget {

@@ -2868,10 +2868,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                 runSpacing: 6,
                 children: [
                   for (final dt in _instances)
-                    ChoiceChip(
-                      showCheckmark: false,
-                      label: Text(formatDateShort(
-                          dt, localeToTag(Localizations.localeOf(context)))),
+                    wrappingChoiceChip(
+                      checkmark: false,
+                      label: formatDateShort(
+                          dt, localeToTag(Localizations.localeOf(context))),
                       selected: dt == _activeInstance,
                       onSelected: (_) => _pickInstance(dt),
                     ),

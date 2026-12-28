@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show FieldColumn;
+import 'package:ui_kit/ui_kit.dart' show FieldColumn, wrappingChoiceChip;
 
 import '../event_park_course_picker.dart' show isParkCourseNotLiveError;
 import '../auth_error.dart';
@@ -400,8 +400,8 @@ class _GroupRunFormState extends State<GroupRunForm> {
             spacing: 8,
             children: [
               for (final c in GroupRunCadence.values)
-                ChoiceChip(
-                  label: Text(_cadenceText(l10n, c)),
+                wrappingChoiceChip(
+                  label: _cadenceText(l10n, c),
                   selected: _cadence == c,
                   onSelected: (_) => setState(() => _cadence = c),
                 ),

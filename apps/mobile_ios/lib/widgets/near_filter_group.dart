@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' show Position;
-import 'package:ui_kit/ui_kit.dart' show FilterSheetGroup;
+import 'package:ui_kit/ui_kit.dart' show FilterSheetGroup, wrappingChoiceChip;
 
 import '../geocoding.dart' show GeocodedPlace, PlaceLookup, PlaceLookupStatus;
 import '../l10n/gen/app_localizations.dart';
@@ -219,15 +219,15 @@ class NearFilterGroup extends StatelessWidget {
           FilterSheetGroup(
             title: l10n.discoverNearLabel,
             chips: [
-              ChoiceChip(
+              wrappingChoiceChip(
                 key: Key('$keyPrefix-near-anywhere'),
-                label: Text(l10n.discoverNearAnywhere),
+                label: l10n.discoverNearAnywhere,
                 selected: filter.place == null,
                 onSelected: (_) => filter.anywhere(),
               ),
-              ChoiceChip(
+              wrappingChoiceChip(
                 key: Key('$keyPrefix-near-me'),
-                label: Text(l10n.discoverNearMe),
+                label: l10n.discoverNearMe,
                 selected: filter.isNearMe,
                 onSelected:
                     filter.locating ? null : (_) => unawaited(filter.nearMe()),

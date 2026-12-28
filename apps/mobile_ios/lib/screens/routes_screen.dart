@@ -22,7 +22,8 @@ import 'package:ui_kit/ui_kit.dart'
         ListSkeleton,
         ListSummary,
         SelectionHint,
-        showFilterSheet;
+        showFilterSheet,
+        wrappingChoiceChip;
 
 import '../widgets/grisnir_moments.dart';
 import '../map_browse.dart' show MapLayerId;
@@ -1194,8 +1195,8 @@ class RoutesScreenState extends State<RoutesScreen> with AuthChangeAware {
                       spacing: AppSpace.sm,
                       children: [
                         for (final v in values)
-                          ChoiceChip(
-                            label: Text(label(v)),
+                          wrappingChoiceChip(
+                            label: label(v),
                             selected: v == selected,
                             onSelected: (_) {
                               onPick(v);

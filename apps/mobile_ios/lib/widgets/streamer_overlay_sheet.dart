@@ -3,7 +3,8 @@ import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show ListSkeleton, SheetScaffold;
+import 'package:ui_kit/ui_kit.dart'
+    show ListSkeleton, SheetScaffold, wrappingChoiceChip;
 
 import '../l10n/gen/app_localizations.dart';
 import '../rate_limit_message.dart';
@@ -340,9 +341,9 @@ class _StreamerOverlaySheetState extends State<StreamerOverlaySheet> {
           runSpacing: 8,
           children: [
             for (final seconds in streamerOverlayDelayPresets)
-              ChoiceChip(
+              wrappingChoiceChip(
                 key: ValueKey('streamer-overlay-delay-$seconds'),
-                label: Text(_delayLabel(l10n, seconds)),
+                label: _delayLabel(l10n, seconds),
                 selected: overlay.delaySeconds == seconds,
                 onSelected: _busy || overlay.delaySeconds == seconds
                     ? null

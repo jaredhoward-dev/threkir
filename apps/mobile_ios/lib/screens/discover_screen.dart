@@ -7,7 +7,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:intl/intl.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show ActiveFilter, AppInsets, AppSearchField, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, ListCard, LoadingState, StatusPill, buildChoiceChip, showFilterSheet;
+    show ActiveFilter, AppInsets, AppSearchField, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, ListCard, LoadingState, StatusPill, buildChoiceChip, showFilterSheet, wrappingChoiceChip;
 
 import '../event_park_course.dart' show parseEventParkCourse;
 import '../event_nav.dart';
@@ -358,8 +358,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       spacing: AppSpace.sm,
                       children: [
                         for (final v in values)
-                          ChoiceChip(
-                            label: Text(label(v)),
+                          wrappingChoiceChip(
+                            label: label(v),
                             selected: v == selected,
                             onSelected: (_) {
                               onPick(v);

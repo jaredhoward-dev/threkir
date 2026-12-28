@@ -1,15 +1,13 @@
 import 'package:core_models/core_models.dart' show ActivityType;
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show SheetScaffold;
+import 'package:ui_kit/ui_kit.dart' show SheetScaffold, wrappingChoiceChip;
 
 import '../activity_type_labels.dart';
 import '../l10n/gen/app_localizations.dart';
 
 /// Run, ride, walk or hike, chosen before a recording and when adding a past
-/// one. The icon is the chip's avatar, so the chip lays the label out in the
-/// width it has; an icon and label in a Row as the label overflowed the chip
-/// by 27 dp at 2x on 320 dp (#1374 TO-6). Material's checkmark is off because
-/// it would be drawn over that icon.
+/// one. The icon keeps the chip's leading slot while selected, so no check
+/// takes its place.
 class ActivityChips extends StatelessWidget {
   const ActivityChips({
     super.key,
@@ -30,10 +28,9 @@ class ActivityChips extends StatelessWidget {
       alignment: alignment,
       children: [
         for (final t in ActivityType.values)
-          ChoiceChip(
-            showCheckmark: false,
-            avatar: Icon(t.icon, size: 16),
-            label: Text(activityTypeLabel(l10n, t)),
+          wrappingChoiceChip(
+            leading: Icon(t.icon, size: 16),
+            label: activityTypeLabel(l10n, t),
             selected: t == selected,
             onSelected: (_) => onChanged(t),
           ),

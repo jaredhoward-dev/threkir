@@ -22,7 +22,8 @@ import 'package:ui_kit/ui_kit.dart'
         SkeletonBlock,
         StatGrid,
         StatTile,
-        showFilterSheet;
+        showFilterSheet,
+        wrappingChoiceChip;
 
 import '../backend_timeout.dart';
 import '../catalogue_browse.dart';
@@ -282,8 +283,8 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
                       spacing: AppSpace.sm,
                       children: [
                         for (final (value, label) in options)
-                          ChoiceChip(
-                            label: Text(label),
+                          wrappingChoiceChip(
+                            label: label,
                             selected: value == selected,
                             onSelected: (_) {
                               setState(() => onPick(value));

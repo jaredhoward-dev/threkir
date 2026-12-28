@@ -270,8 +270,8 @@ class _ParkCourseBoardScreenState extends State<ParkCourseBoardScreen> {
         ) =>
             [
               for (final (value, label) in options)
-                ChoiceChip(
-                  label: Text(label),
+                wrappingChoiceChip(
+                  label: label,
                   selected: value == selected,
                   onSelected: (_) {
                     onPick(value);

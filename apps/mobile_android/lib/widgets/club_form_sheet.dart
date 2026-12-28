@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart'
-    show ChoiceChipOption, ChoiceChipRow, FieldColumn;
+    show ChoiceChipOption, ChoiceChipRow, FieldColumn, wrappingChoiceChip;
 
 import '../auth_error.dart';
 import '../club_place.dart';
@@ -463,21 +463,21 @@ class _ClubFormScreenState extends State<_ClubFormScreen> {
                   spacing: 8,
                   children: [
                     if (_isPublic) ...[
-                      ChoiceChip(
-                        label: Text(l10n.clubFormJoinOpen),
+                      wrappingChoiceChip(
+                        label: l10n.clubFormJoinOpen,
                         selected: _joinPolicy == 'open',
                         onSelected: (_) =>
                             setState(() => _joinPolicy = 'open'),
                       ),
-                      ChoiceChip(
-                        label: Text(l10n.clubFormJoinRequest),
+                      wrappingChoiceChip(
+                        label: l10n.clubFormJoinRequest,
                         selected: _joinPolicy == 'request',
                         onSelected: (_) =>
                             setState(() => _joinPolicy = 'request'),
                       ),
                     ] else
-                      ChoiceChip(
-                        label: Text(l10n.clubFormJoinInvite),
+                      wrappingChoiceChip(
+                        label: l10n.clubFormJoinInvite,
                         selected: _joinPolicy == 'invite',
                         onSelected: (_) =>
                             setState(() => _joinPolicy = 'invite'),
