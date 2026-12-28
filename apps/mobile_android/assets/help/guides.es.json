@@ -1826,7 +1826,7 @@
           },
           {
             "type": "p",
-            "text": "Si saliste del proceso de pago antes de pagar, el mismo botón cancela en su lugar la inscripción pendiente: tu plaza reservada se libera y no se cobra ningún pago."
+            "text": "Si saliste del proceso de pago antes de pagar, no se cobró nada y no hay nada que cancelar. Tu plaza queda reservada durante 15 minutos desde que empezaste y después se libera. Si al final quieres pagar, abre el evento y vuelve a inscribirte."
           }
         ]
       },

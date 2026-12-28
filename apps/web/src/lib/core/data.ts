@@ -5728,13 +5728,24 @@ export async function setEventPricing(
 /// Begin a Stripe Checkout for a paid registration. The events-checkout
 /// Edge Function validates the sales window + capacity, holds a soft
 /// reservation (a pending order), and returns a hosted destination-charge
-/// Checkout URL. The caller redirects the browser there.
+/// Checkout URL. The caller redirects the browser there. [shown] is the price
+/// row on the buyer's screen: the function refuses with `checkout_changed` when
+/// the host has changed it since.
 export async function startEventCheckout(
 	eventId: string,
-	instanceStart: string
+	instanceStart: string,
+	shown: Pick<EventPricing, 'price_cents' | 'currency' | 'refund_policy'>
 ): Promise<{ url: string }> {
 	const { data, error } = await supabase.functions.invoke('events-checkout', {
-		body: { event_id: eventId, instance_start: instanceStart }
+		body: {
+			event_id: eventId,
+			instance_start: instanceStart,
+			shown: {
+				price_cents: shown.price_cents,
+				currency: shown.currency,
+				refund_policy: shown.refund_policy
+			}
+		}
 	});
 	if (error) {
 		// supabase-js reports every non-2xx as a FunctionsHttpError whose

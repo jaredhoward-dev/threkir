@@ -1826,7 +1826,7 @@
           },
           {
             "type": "p",
-            "text": "If you left checkout before paying, the same button cancels the pending registration instead: your held spot is released and no payment is taken."
+            "text": "If you left checkout before paying, nothing was charged and there is nothing to cancel. Your spot is held for 15 minutes from when you started, then released. To pay after all, open the event and register again."
           }
         ]
       },

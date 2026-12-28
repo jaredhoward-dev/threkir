@@ -86,6 +86,22 @@ export async function gateAlreadyPaid(
   return data ? { status: 409, error: 'already_registered' } : null;
 }
 
+/// Null when the page the buyer pressed Register on showed the terms in force,
+/// or did not say: a client from before § 3517 sends nothing. Anything it does
+/// send has to match whole, so a part it left out counts as a difference.
+export function gateShownTerms(
+  shown: unknown,
+  now: { price_cents: number; currency: string; refund_policy: string },
+): { status: 409; error: 'checkout_changed' } | null {
+  if (shown === undefined) return null;
+  const seen = (shown ?? {}) as Record<string, unknown>;
+  return seen.price_cents === now.price_cents &&
+      seen.currency === now.currency &&
+      seen.refund_policy === now.refund_policy
+    ? null
+    : CHANGED;
+}
+
 /// Make a session unpayable. `paid` when the buyer got there first, `unknown`
 /// when Stripe would not say.
 export async function closeSession(

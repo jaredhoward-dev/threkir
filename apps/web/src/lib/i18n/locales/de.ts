@@ -7262,6 +7262,7 @@ export const messages = {
 	"clubEvent.registerFailed": "Kasse konnte nicht gestartet werden. Bitte versuche es erneut.",
 	"clubEvent.registerHostUnavailable": "Der Veranstalter kann für dieses Event derzeit keine Zahlungen annehmen. Versuche es später erneut oder wende dich an die Organisation.",
 	"clubEvent.registerSessionNotFound": "Dieser Termin steht nicht im Plan. Lade die Seite neu, um die aktuellen Termine zu sehen.",
+	"clubEvent.registerTermsChanged": "Während diese Seite geöffnet war, hat sich etwas geändert. Prüfe den Preis und die Erstattungsbedingungen und melde dich dann erneut an.",
 	"clubEvent.priceLabel": "Preis",
 	"clubEvent.refundPolicyFullUntilStart": "Kostenlose Stornierung bis zum Beginn des Events",
 	"clubEvent.refundPolicyFullUntil24h": "Kostenlose Stornierung bis 24 Stunden vor Beginn",

@@ -1826,7 +1826,7 @@
           },
           {
             "type": "p",
-            "text": "Hast du die Kasse vor dem Bezahlen verlassen, storniert derselbe Button stattdessen die ausstehende Anmeldung: Dein reservierter Platz wird freigegeben und es wird keine Zahlung eingezogen."
+            "text": "Hast du die Kasse vor dem Bezahlen verlassen, wurde nichts abgebucht und du musst nichts stornieren. Dein Platz bleibt ab dem Start des Bezahlvorgangs 15 Minuten lang reserviert und wird dann freigegeben. Möchtest du doch bezahlen, öffne das Event und melde dich erneut an."
           }
         ]
       },

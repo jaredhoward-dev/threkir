@@ -1826,7 +1826,7 @@
           },
           {
             "type": "p",
-            "text": "Si vous avez quitté le paiement avant de payer, le même bouton annule plutôt l'inscription en attente : votre place réservée est libérée et aucun paiement n'est prélevé."
+            "text": "Si vous avez quitté le paiement avant de payer, rien n'a été prélevé et il n'y a rien à annuler. Votre place est réservée pendant 15 minutes à partir du début du paiement, puis libérée. Pour payer finalement, ouvrez l'événement et inscrivez-vous à nouveau."
           }
         ]
       },
