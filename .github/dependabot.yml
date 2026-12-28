@@ -96,6 +96,14 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # html-to-image 2 adds 81 KB gzipped to the web client (2976 -> 3057 KB,
+      # ceiling 3024, CI build of PR #1738) for renderer, plugin and SVG
+      # features the app does not use: its one caller, the run share card,
+      # needs only toCanvas. Lift this if v1 stops rendering that card or a
+      # later v2 is close to v1's size.
+      - dependency-name: "html-to-image"
+        update-types: ["version-update:semver-major"]
 
   # ---------------------------------------------------------------------------
   # pub — Flutter (apps/mobile_android, the canonical target)
