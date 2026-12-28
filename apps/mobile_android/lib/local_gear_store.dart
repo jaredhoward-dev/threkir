@@ -107,6 +107,12 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
       .map((g) => g.row)
       .toList();
 
+  /// The live row [id], or null when it is not here or is being deleted.
+  StoredGear? byId(String id) {
+    final row = rowsById[id];
+    return row == null || row.isTombstone ? null : row;
+  }
+
   /// Mint a new UUID and persist a pending-create row. The local id
   /// becomes the server id once `syncWithServer` succeeds. Returns the
   /// stored shape so the caller can render it immediately.
@@ -151,16 +157,30 @@ class LocalGearStore extends OfflineSyncStore<StoredGear> {
   /// been pushed yet — the next sync replays the full insert with the
   /// merged values. Answers false, with nothing written, when the row is not
   /// here.
-  Future<bool> updateLocal(String id, Map<String, dynamic> changes) async {
+  ///
+  /// A form passes the [mark] it was opened under and the row as it was then,
+  /// [opened]: once that account is signed in again, a row the sign-out took
+  /// is put back with the edit in it. Throws while any other account, or none,
+  /// is signed in.
+  Future<bool> updateLocal(
+    String id,
+    Map<String, dynamic> changes, {
+    AccountMark? mark,
+    StoredGear? opened,
+  }) async {
     final changed = await changeRow(id, (existing) {
-      if (existing == null) return null;
+      if (mark != null) requireMark(mark);
+      // Gone with no sign-out since, it was deleted.
+      final putBack = existing == null && mark != null && !mark.stands;
+      final base = putBack ? opened : existing;
+      if (base == null) return null;
+      final unsent = base.syncState == SyncState.pendingCreate;
+      if (putBack && unsent) noteMayBeSent(id);
       return StoredGear(
-        row: {...existing.row, ...changes},
-        syncState: existing.syncState == SyncState.pendingCreate
-            ? SyncState.pendingCreate
-            : SyncState.pendingUpdate,
+        row: {...base.row, ...changes},
+        syncState: unsent ? SyncState.pendingCreate : SyncState.pendingUpdate,
       );
-    });
+    }, mark: mark);
     return changed != null;
   }
 

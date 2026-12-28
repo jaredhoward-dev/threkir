@@ -121,6 +121,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
   final _notes = TextEditingController();
   final _wearNote = TextEditingController();
   late final AccountMark _mark;
+  StoredGear? _opened;
   DateTime? _purchasedAt;
   bool _saving = false;
 
@@ -161,6 +162,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
         _target.text = (t.toDouble() / div).toStringAsFixed(0);
       }
       _gearId = e['id'] as String?;
+      if (_gearId case final id?) _opened = widget.store.byId(id);
       if (_gearId != null && widget.api != null) _loadWearLogs();
     }
     _initialSnapshot = _snapshot();
@@ -379,7 +381,7 @@ class _GearFormSheetState extends State<_GearFormSheet> {
               _purchasedAt?.toIso8601String().substring(0, 10),
           'target_distance_m': _parseTargetMetres(),
           'notes': notes.isEmpty ? null : notes,
-        });
+        }, mark: _mark, opened: _opened);
         if (!changed) throw StateError('the gear is no longer in the store');
       } else {
         final created = await widget.store.createLocal(
@@ -409,8 +411,12 @@ class _GearFormSheetState extends State<_GearFormSheet> {
       debugPrint('gear form save error: $e');
       if (!mounted) return;
       setState(() => _saving = false);
+      final l10n = AppLocalizations.of(context);
       showTopBanner(
-          context, AppLocalizations.of(context).gearFormSaveError(friendlyError(AppLocalizations.of(context), e)));
+          context,
+          l10n.gearFormSaveError(_mark.mayWrite
+              ? friendlyError(l10n, e)
+              : l10n.accountChangedNotSaved));
     }
   }
 

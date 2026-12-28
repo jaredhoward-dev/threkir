@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gear_store.dart';
+import '../lib/offline_sync_store.dart' show OfflineSyncStore;
 import '../lib/preferences.dart';
 import '../lib/widgets/gear_form_sheet.dart';
 import '../lib/widgets/undo_bar.dart';
@@ -244,6 +245,36 @@ void main() {
       await tester.pump(const Duration(seconds: 9));
       expect(find.text('resoled outsole'), findsNothing);
       expect(api.deleteCalls, 1);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  // decisions § 3524
+  testWidgets('an edit saved under another account says why, and keeps what '
+      'was typed', (tester) async {
+    final f = await _setup('account_changed');
+    var signedIn = 'a';
+    OfflineSyncStore.currentUserIdProvider = () => signedIn;
+    addTearDown(() => OfflineSyncStore.currentUserIdProvider = null);
+    try {
+      final made = (await tester.runAsync(() => f.store.createLocal(
+          mark: f.store.accountMark(), kind: 'shoe', name: 'Vaporfly')))!;
+      await _open(
+          tester, _opener(f.store, f.prefs, existing: made.row));
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Endorphin');
+      await tester.runAsync(f.store.clear);
+      signedIn = 'b';
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await pumpUntil(
+          tester,
+          () => tester.any(find.text('Save failed: The signed-in account '
+              'changed, so this was not saved.')),
+          describe: 'the refusal');
+      expect(find.text('Endorphin'), findsOneWidget);
+      expect(f.store.rowsById, isEmpty);
+      await tester.pump(const Duration(seconds: 7));
     } finally {
       f.dir.deleteSync(recursive: true);
     }
