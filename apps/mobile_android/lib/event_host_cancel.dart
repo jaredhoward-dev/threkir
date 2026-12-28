@@ -72,6 +72,7 @@ class EventCancelRefused implements Exception {
   static const _nothingChanged = {
     'stripe_not_configured',
     'rate_limit_unavailable',
+    'refund_failed',
   };
 
   /// Whether the date may be off, and refunds sent, all the same: the function

@@ -21263,6 +21263,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventRefundsRetrying => 'Reembolsando…';
 
   @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count personas que pagaron',
+      one: '$count persona que pagó',
+    );
+    return '¿Reembolsar a $_temp0 por el $date?';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'Esto no se puede deshacer. Si quieres que conserven su plaza, vuelve a poner la fecha.';
+
+  @override
   String eventRefundsStarted(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -21298,7 +21313,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventRefundsFailed =>
-      'No se pudieron enviar los reembolsos. Inténtalo de nuevo.';
+      'No se pudieron iniciar los reembolsos, así que no se ha reembolsado nada. Inténtalo de nuevo.';
 
   @override
   String get eventRefundsLoadFailed =>

@@ -50,6 +50,7 @@ void main() {
     for (final (code, status) in [
       ('stripe_not_configured', 503),
       ('rate_limit_unavailable', 503),
+      ('refund_failed', 500),
       ('rate_limit_exceeded', 429),
       ('not_event_organiser', 403),
       ('not_a_series', 400),

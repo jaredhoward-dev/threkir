@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../lib/event_host_cancel.dart';
+import '../lib/l10n/date_format.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/event_detail_screen.dart';
 import '../lib/social_service.dart';
@@ -607,6 +608,7 @@ void main() {
             refundOwed: owed,
             refundInitiated: sent,
             dateDropped: dropped);
+    final question = find.byType(AlertDialog);
     Finder refundNow(DateTime at) =>
         find.byKey(Key('event-refund-now-${at.toIso8601String()}'));
     bool enabled(WidgetTester tester, Finder button) =>
@@ -736,6 +738,7 @@ void main() {
       await reveal(tester, refundNow(start));
       await tester.tap(refundNow(start));
       await tester.pump();
+      expect(question, findsNothing);
       expect(find.text(l10n.eventRefundsRetrying), findsOneWidget);
       expect(enabled(tester, refundNow(start)), isFalse);
       expect(
@@ -782,6 +785,36 @@ void main() {
     }
 
     realtimeWidgetTest(
+        'a date off the schedule asks first, naming it and who paid, and '
+        'backing out sends nothing (decisions § 3468)', (tester) async {
+      final gone = aheadBy(9);
+      final social =
+          _CancelSocial(startsAt: aheadBy(7), freq: 'weekly', refunds: summary)
+            ..orders = [
+              order(gone, 'paid', dropped: true),
+              order(gone, 'paid', dropped: true),
+              order(gone, 'refunded', dropped: true),
+            ];
+      await pump(tester, social);
+      await reveal(tester, refundNow(gone));
+      await tester.tap(refundNow(gone));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: question,
+              matching: find.text(l10n.eventRefundsConfirmTitle(
+                  2, formatDowDateShort(gone, 'en')))),
+          findsOneWidget);
+      expect(find.text(l10n.eventRefundsConfirmBody), findsOneWidget);
+      await tester.tap(find.descendant(
+          of: question, matching: find.text(l10n.commonCancel)));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(social.refundRetries, isEmpty);
+      expect(enabled(tester, refundNow(gone)), isTrue);
+    });
+
+    realtimeWidgetTest(
         'refunding a date off the schedule does not draw it as cancelled',
         (tester) async {
       final gone = aheadBy(9);
@@ -801,7 +834,11 @@ void main() {
       await reveal(tester, refundNow(gone));
       social.offline = true;
       await tester.tap(refundNow(gone));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: question, matching: find.text(l10n.eventRefundsRetry)));
       await settle(tester);
+      expect(question, findsNothing);
       expect(social.refundRetries, [gone]);
       expect(find.text(l10n.eventRefundsDropped(1)), findsOneWidget);
       expect(find.text(l10n.eventRefundsOwed(1)), findsNothing);
@@ -858,6 +895,7 @@ void main() {
       ('stripe_not_configured', 503, l10n.eventRefundsUnavailable),
       ('not_event_organiser', 403, l10n.eventRefundsNotOrganiser),
       ('invalid_scope', 400, l10n.eventRefundsFailed),
+      ('refund_failed', 500, l10n.eventRefundsFailed),
       ('cancel_failed', 500, l10n.eventWriteNoAnswer),
     ]) {
       realtimeWidgetTest('a Refund now answered $code says so in its own words '

@@ -3007,9 +3007,34 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         failed: failed,
         onReload: datesUnread ? _load : _loadRefunds,
         refundingFor: _refundingFor,
-        onRefund: _cancelBusy ? null : (at) => _refundAgain(e, at),
+        onRefund: _cancelBusy
+            ? null
+            : (row) => _refundNow(e, row),
       ),
     ];
+  }
+
+  /// A cancelled date was confirmed when it was cancelled. A dropped one was
+  /// not, and its host may have agreed another date with the people who paid.
+  Future<void> _refundNow(EventView e, OccurrenceRefunds row) async {
+    if (!row.cancelled) {
+      final l10n = AppLocalizations.of(context);
+      var ok = false;
+      await _open.openOnce(() async {
+        ok = await confirmDestructive(
+          context,
+          title: l10n.eventRefundsConfirmTitle(
+            row.state.dropped + row.state.owed,
+            formatDowDateShort(row.instanceStart,
+                localeToTag(Localizations.localeOf(context))),
+          ),
+          body: l10n.eventRefundsConfirmBody,
+          confirmLabel: l10n.eventRefundsRetry,
+        );
+      });
+      if (!ok || !mounted) return;
+    }
+    await _refundAgain(e, row.instanceStart);
   }
 
   Future<void> _refundAgain(EventView e, DateTime at) async {

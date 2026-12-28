@@ -21267,6 +21267,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get eventRefundsRetrying => 'Wird erstattet…';
 
   @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Personen',
+      one: '$count Person',
+    );
+    return 'Allen, die für $date bezahlt haben, das Geld erstatten ($_temp0)?';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'Das lässt sich nicht rückgängig machen. Sollen die Plätze bestehen bleiben, setze stattdessen den Termin wieder an.';
+
+  @override
   String eventRefundsStarted(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -21302,7 +21317,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventRefundsFailed =>
-      'Die Erstattungen konnten nicht gesendet werden. Bitte versuche es erneut.';
+      'Die Erstattungen konnten nicht gestartet werden, deshalb wurde nichts erstattet. Bitte versuche es erneut.';
 
   @override
   String get eventRefundsLoadFailed =>

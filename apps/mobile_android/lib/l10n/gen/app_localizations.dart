@@ -32572,6 +32572,18 @@ abstract class AppLocalizations {
   /// **'Refunding…'**
   String get eventRefundsRetrying;
 
+  /// Title of the question before Refund now on a date dropped from the event. The button is Refund now
+  ///
+  /// In en, this message translates to:
+  /// **'Refund {count, plural, one{{count} person} other{{count} people}} who paid for {date}?'**
+  String eventRefundsConfirmTitle(int count, String date);
+
+  /// Body of the question before Refund now on a date dropped from the event
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone. If you want them to keep their place, put the date back instead.'**
+  String get eventRefundsConfirmBody;
+
   /// Banner after Refund now sent refunds. The date may be cancelled or off the schedule, so it says nothing about cancelling
   ///
   /// In en, this message translates to:
@@ -32605,7 +32617,7 @@ abstract class AppLocalizations {
   /// Generic Refund now failure
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send the refunds. Please try again.'**
+  /// **'Couldn\'t start the refunds, so nothing was refunded. Please try again.'**
   String get eventRefundsFailed;
 
   /// In place of the refunds list when it could not be read; Retry follows

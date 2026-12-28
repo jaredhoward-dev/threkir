@@ -26800,6 +26800,22 @@
   "@eventRefundsRetrying": {
     "description": "The same button while the refunds are being sent"
   },
+  "eventRefundsConfirmTitle": "Refund {count, plural, one{{count} person} other{{count} people}} who paid for {date}?",
+  "@eventRefundsConfirmTitle": {
+    "description": "Title of the question before Refund now on a date dropped from the event. The button is Refund now",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventRefundsConfirmBody": "This can't be undone. If you want them to keep their place, put the date back instead.",
+  "@eventRefundsConfirmBody": {
+    "description": "Body of the question before Refund now on a date dropped from the event"
+  },
   "eventRefundsStarted": "{count, plural, one{{count} registrant is} other{{count} registrants are}} being refunded in full.",
   "@eventRefundsStarted": {
     "description": "Banner after Refund now sent refunds. The date may be cancelled or off the schedule, so it says nothing about cancelling",
@@ -26830,7 +26846,7 @@
   "@eventRefundsNotOrganiser": {
     "description": "Error after Refund now when the viewer may not refund"
   },
-  "eventRefundsFailed": "Couldn't send the refunds. Please try again.",
+  "eventRefundsFailed": "Couldn't start the refunds, so nothing was refunded. Please try again.",
   "@eventRefundsFailed": {
     "description": "Generic Refund now failure"
   },

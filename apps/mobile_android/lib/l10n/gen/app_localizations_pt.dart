@@ -21298,6 +21298,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get eventRefundsRetrying => 'A reembolsar…';
 
   @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pessoas que pagaram',
+      one: '$count pessoa que pagou',
+    );
+    return 'Reembolsar $_temp0 por $date?';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'Esta ação não pode ser anulada. Se quiser que mantenham o lugar, reponha antes a data no calendário.';
+
+  @override
   String eventRefundsStarted(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -21333,7 +21348,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventRefundsFailed =>
-      'Não foi possível enviar os reembolsos. Tente novamente.';
+      'Não foi possível iniciar os reembolsos, por isso nada foi reembolsado. Tente novamente.';
 
   @override
   String get eventRefundsLoadFailed =>
@@ -50731,6 +50746,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get eventRefundsRetrying => 'Reembolsando…';
 
   @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pessoas que pagaram',
+      one: '$count pessoa que pagou',
+    );
+    return 'Reembolsar $_temp0 por $date?';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'Esta ação não pode ser desfeita. Se quiser que elas mantenham a vaga, coloque a data de volta na agenda.';
+
+  @override
   String eventRefundsStarted(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -50766,7 +50796,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventRefundsFailed =>
-      'Não foi possível enviar os reembolsos. Tente novamente.';
+      'Não foi possível iniciar os reembolsos, então nada foi reembolsado. Tente novamente.';
 
   @override
   String get eventRefundsLoadFailed =>

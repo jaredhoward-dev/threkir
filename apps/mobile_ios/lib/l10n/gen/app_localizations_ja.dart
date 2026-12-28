@@ -19698,6 +19698,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventRefundsRetrying => '返金中…';
 
   @override
+  String eventRefundsConfirmTitle(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count名',
+    );
+    return '$dateの料金を支払った$_temp0に返金しますか？';
+  }
+
+  @override
+  String get eventRefundsConfirmBody =>
+      'この操作は元に戻せません。参加枠を残したい場合は、代わりに日程を元に戻してください。';
+
+  @override
   String eventRefundsStarted(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -19727,7 +19741,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventRefundsNotOrganiser => '日程の返金ができるのは、このクラブの主催者だけです。';
 
   @override
-  String get eventRefundsFailed => '返金を送信できませんでした。もう一度お試しください。';
+  String get eventRefundsFailed => '返金を開始できなかったため、返金は行われていません。もう一度お試しください。';
 
   @override
   String get eventRefundsLoadFailed => 'このイベントの返金状況を確認できませんでした。';
