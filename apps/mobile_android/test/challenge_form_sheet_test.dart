@@ -105,6 +105,18 @@ class _ThrowingClubs extends _FakeSocial {
       fails ? throw Exception('offline') : clubs;
 }
 
+class _GatedClubs extends _FakeSocial {
+  Completer<void>? gate = Completer<void>();
+  bool fails = false;
+  _GatedClubs({super.clubs});
+  @override
+  Future<List<ClubView>> fetchMyClubs() async {
+    final fail = fails;
+    await gate?.future;
+    return fail ? throw Exception('offline') : clubs;
+  }
+}
+
 ClubView _club(String id, String name, {String role = 'owner'}) => ClubView(
       row: ClubRow(kind: 'club', 
         shadowHidden: false,
@@ -558,11 +570,13 @@ void main() {
         'brings the picker', (tester) async {
       final social = _ThrowingClubs(clubs: [_club('c1', 'Owned')]);
       await _open(tester, social);
-      expect(find.text("Couldn't load your clubs."), findsOneWidget);
+      final error = find.text("Couldn't load your clubs. A challenge created "
+          'now is open to anyone.');
+      expect(error, findsOneWidget);
 
       social.fails = false;
       await _tap(tester, find.text('Retry'));
-      expect(find.text("Couldn't load your clubs."), findsNothing);
+      expect(error, findsNothing);
       expect(find.text('Club'), findsOneWidget);
     });
 
@@ -575,6 +589,54 @@ void main() {
       await tester.tap(_submit);
       await _settle(tester);
       expect(social.calls, hasLength(1));
+    });
+
+    testWidgets('Create waits for the club list (decisions § 3494)',
+        (tester) async {
+      final social = _GatedClubs(clubs: [_club('c1', 'Owned')]);
+      await _open(tester, social);
+      await tester.enterText(_title, 'Club month');
+      await _settle(tester);
+      expect(find.text('Loading…'), findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+      await _tap(tester, _submit);
+      expect(social.calls, isEmpty);
+
+      social.gate!.complete();
+      await _settle(tester);
+      expect(find.text('Loading…'), findsNothing);
+      expect(find.text('Open (anyone)'), findsOneWidget);
+      await _tap(tester, _submit);
+      expect(social.calls, hasLength(1));
+    });
+
+    testWidgets('a challenge between clubs does not wait for them',
+        (tester) async {
+      final social = _GatedClubs();
+      await _open(tester, social);
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Club vs club'));
+      expect(find.text('Loading…'), findsNothing);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+      social.gate!.complete();
+      await _settle(tester);
+    });
+
+    testWidgets('a club list that never answers becomes the error, and Create '
+        'waits again while Retry is out', (tester) async {
+      final social = _GatedClubs(clubs: [_club('c1', 'Owned')]);
+      await _open(tester, social);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(find.byKey(const Key('challenge-clubs-error')), findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+
+      final gate = social.gate = Completer<void>();
+      await _tap(tester, find.text('Retry'));
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+      gate.complete();
+      await _settle(tester);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+      expect(find.text('Open (anyone)'), findsOneWidget);
     });
 
     testWidgets('club_vs_club drops the anchor, matching the scope CHECK',

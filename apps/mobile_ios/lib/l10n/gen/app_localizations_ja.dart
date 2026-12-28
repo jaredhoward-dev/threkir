@@ -13071,6 +13071,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gearWearLogEmpty => 'まだ摩耗の記録がありません。';
 
   @override
+  String get gearWearLogLoadFailed => 'この摩耗ログを読み込めませんでした。';
+
+  @override
   String get gearWearLogAddNote => '観察メモ';
 
   @override
@@ -16517,6 +16520,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '公園コレクションを読み込めませんでした。今作成するチャレンジはすべての公園が対象になります。';
 
   @override
+  String get challengesCollectionNamesUnread =>
+      '公園コレクションを読み込めなかったため、コレクションを限定したチャレンジにその名前が表示されません。';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -19023,6 +19030,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get challengesClubNone => '公開（誰でも）';
+
+  @override
+  String get challengesClubsUnread => 'クラブを読み込めませんでした。今作成するチャレンジは誰でも参加できます。';
 
   @override
   String get challengesStartLabel => '開始';

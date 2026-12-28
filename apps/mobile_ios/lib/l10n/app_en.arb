@@ -18173,6 +18173,10 @@
   "@gearWearLogEmpty": {
     "description": "Empty state for the wear log"
   },
+  "gearWearLogLoadFailed": "Couldn't load this wear log.",
+  "@gearWearLogLoadFailed": {
+    "description": "Gear form, above the wear log when it could not be read; Retry is beside it (settingsGear.wearLogLoadFailed)"
+  },
   "gearWearLogAddNote": "Observation",
   "@gearWearLogAddNote": {
     "description": "Label for the wear-observation note field"
@@ -22623,6 +22627,10 @@
   "@challengesCollectionsUnread": {
     "description": "Challenge form, in the collection picker's place when the list could not be read; Retry is beside it (challenges.collectionsUnread)"
   },
+  "challengesCollectionNamesUnread": "Couldn't load the park collections, so a challenge limited to one doesn't say which.",
+  "@challengesCollectionNamesUnread": {
+    "description": "Challenge list, when a listed challenge is limited to a park collection and the collections could not be read; Retry is beside it (challenges.collectionNamesUnread)"
+  },
   "challengesParksProgress": "{n} of {m, plural, one {{m} park} other {{m} parks}}",
   "@challengesParksProgress": {
     "description": "Parks challenge detail line: parks done of the goal (challenges.parksProgress)",
@@ -25886,6 +25894,10 @@
   "challengesClubNone": "Open (anyone)",
   "@challengesClubNone": {
     "description": "The unanchored option in the create-challenge club picker"
+  },
+  "challengesClubsUnread": "Couldn't load your clubs. A challenge created now is open to anyone.",
+  "@challengesClubsUnread": {
+    "description": "Challenge form, in the club picker's place when the clubs could not be read; Retry is beside it (challenges.clubsUnread)"
   },
   "challengesStartLabel": "Starts",
   "@challengesStartLabel": {

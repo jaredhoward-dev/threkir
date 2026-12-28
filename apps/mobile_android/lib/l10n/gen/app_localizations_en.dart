@@ -13932,6 +13932,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gearWearLogEmpty => 'No wear observations yet.';
 
   @override
+  String get gearWearLogLoadFailed => 'Couldn\'t load this wear log.';
+
+  @override
   String get gearWearLogAddNote => 'Observation';
 
   @override
@@ -17661,6 +17664,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t load the park collections. A challenge created now counts any park.';
 
   @override
+  String get challengesCollectionNamesUnread =>
+      'Couldn\'t load the park collections, so a challenge limited to one doesn\'t say which.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -20337,6 +20344,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get challengesClubNone => 'Open (anyone)';
+
+  @override
+  String get challengesClubsUnread =>
+      'Couldn\'t load your clubs. A challenge created now is open to anyone.';
 
   @override
   String get challengesStartLabel => 'Starts';

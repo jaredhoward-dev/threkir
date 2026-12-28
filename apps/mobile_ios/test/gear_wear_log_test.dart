@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -41,9 +42,19 @@ class _WearApi extends ApiClient {
   @override
   String? get userId => 'viewer-1';
 
+  bool readFails = false;
+  Completer<void>? readGate;
+  Completer<void>? addGate;
+
+  /// Answers with the rows there were when the read was sent.
   @override
-  Future<List<GearWearLogRow>> fetchGearWearLogs(String gearId) async =>
-      List.of(_rows);
+  Future<List<GearWearLogRow>> fetchGearWearLogs(String gearId) async {
+    final fails = readFails;
+    final rows = List.of(_rows);
+    await readGate?.future;
+    if (fails) throw Exception('offline');
+    return rows;
+  }
 
   bool deleteFails = false;
 
@@ -57,6 +68,7 @@ class _WearApi extends ApiClient {
     addCalls++;
     lastAddNote = note;
     lastAddArea = area;
+    await addGate?.future;
     final row = _log(id: 'new', note: note, area: area);
     _rows.insert(0, row);
     return row;
@@ -316,6 +328,110 @@ void main() {
     } finally {
       f.dir.deleteSync(recursive: true);
     }
+  });
+
+  Future<void> add(WidgetTester tester, String note) async {
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Observation'), note);
+    await tester.ensureVisible(find.text('Add observation'));
+    await tester.tap(find.text('Add observation'));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  // decisions § 3494
+  group('a wear log that could not be read', () {
+    const unread = "Couldn't load this wear log.";
+    const empty = 'No wear observations yet.';
+
+    testWidgets('is said, not shown as empty, and Retry reads it again',
+        (tester) async {
+      final f = await _setup('unread');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      final api = _WearApi(seed: [_log(note: 'lugs gone')])..readFails = true;
+      await _open(tester, _opener(f.store, f.prefs, api, _existing()));
+      expect(find.text(unread), findsOneWidget);
+      expect(find.text(empty), findsNothing);
+
+      api.readFails = false;
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(unread), findsNothing);
+      expect(find.text('lugs gone'), findsOneWidget);
+    });
+
+    testWidgets('is said when the read never answers', (tester) async {
+      final f = await _setup('hung');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      final api = _WearApi()..readGate = Completer<void>();
+      await _open(tester, _opener(f.store, f.prefs, api, _existing()));
+      expect(find.text(unread), findsNothing);
+      expect(find.text(empty), findsNothing);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(find.text(unread), findsOneWidget);
+    });
+
+    testWidgets('keeps an observation added since beside the message, and once '
+        'after Retry', (tester) async {
+      final f = await _setup('unread_add');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      final api = _WearApi(seed: [_log(note: 'lugs gone')])..readFails = true;
+      await _open(tester, _opener(f.store, f.prefs, api, _existing()));
+      await add(tester, 'midsole dead');
+      expect(find.text('midsole dead'), findsOneWidget);
+      expect(find.text(unread), findsOneWidget);
+
+      api.readFails = false;
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('midsole dead'), findsOneWidget);
+      expect(find.text('lugs gone'), findsOneWidget);
+    });
+  });
+
+  testWidgets('an observation added while the first read is out is kept when '
+      'the read answers without it (decisions § 3494)', (tester) async {
+    final f = await _setup('add_during_read');
+    addTearDown(() => f.dir.deleteSync(recursive: true));
+    final gate = Completer<void>();
+    final api = _WearApi(seed: [_log(note: 'lugs gone')])..readGate = gate;
+    await _open(tester, _opener(f.store, f.prefs, api, _existing()));
+    await add(tester, 'midsole dead');
+    expect(find.text('midsole dead'), findsOneWidget);
+    gate.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('lugs gone'), findsOneWidget);
+    expect(find.text('midsole dead'), findsOneWidget);
+  });
+
+  testWidgets('an observation that lands after its form was closed reaches '
+      'the form open now (decisions § 3494)', (tester) async {
+    final f = await _setup('add_reopen');
+    addTearDown(() => f.dir.deleteSync(recursive: true));
+    final gate = Completer<void>();
+    final api = _WearApi(seed: [_log(note: 'lugs gone')])..addGate = gate;
+    await _open(tester, _opener(f.store, f.prefs, api, _existing()));
+    await add(tester, 'midsole dead');
+    Navigator.of(tester.element(find.text('Wear log'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Wear log'), findsNothing);
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('lugs gone'), findsOneWidget);
+    expect(find.text('midsole dead'), findsNothing);
+    gate.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('midsole dead'), findsOneWidget);
   });
 
   testWidgets('adding an observation calls the api with the note',

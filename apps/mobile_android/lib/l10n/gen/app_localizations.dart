@@ -21362,6 +21362,12 @@ abstract class AppLocalizations {
   /// **'No wear observations yet.'**
   String get gearWearLogEmpty;
 
+  /// Gear form, above the wear log when it could not be read; Retry is beside it (settingsGear.wearLogLoadFailed)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this wear log.'**
+  String get gearWearLogLoadFailed;
+
   /// Label for the wear-observation note field
   ///
   /// In en, this message translates to:
@@ -27180,6 +27186,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load the park collections. A challenge created now counts any park.'**
   String get challengesCollectionsUnread;
 
+  /// Challenge list, when a listed challenge is limited to a park collection and the collections could not be read; Retry is beside it (challenges.collectionNamesUnread)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the park collections, so a challenge limited to one doesn\'t say which.'**
+  String get challengesCollectionNamesUnread;
+
   /// Parks challenge detail line: parks done of the goal (challenges.parksProgress)
   ///
   /// In en, this message translates to:
@@ -31473,6 +31485,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open (anyone)'**
   String get challengesClubNone;
+
+  /// Challenge form, in the club picker's place when the clubs could not be read; Retry is beside it (challenges.clubsUnread)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your clubs. A challenge created now is open to anyone.'**
+  String get challengesClubsUnread;
 
   /// Window-start row on the create-challenge form
   ///
