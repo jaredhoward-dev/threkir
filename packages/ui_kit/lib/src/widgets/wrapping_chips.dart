@@ -122,7 +122,7 @@ Chip wrappingChip(
     visualDensity: visualDensity,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     onDeleted: onDeleted,
-    deleteIcon: remove?.icon(Icons.cancel),
+    deleteIcon: remove?.icon(Icons.clear),
     deleteIconBoxConstraints: remove?.boxConstraints,
     label: remove == null ? words : remove.beside(words),
   );

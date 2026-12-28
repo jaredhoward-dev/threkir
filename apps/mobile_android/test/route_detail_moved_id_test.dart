@@ -178,7 +178,7 @@ void main() {
     testWidgets('changes its tags and star', (tester) async {
       await open(tester);
       await move(tester);
-      await tap(tester, find.byIcon(Icons.cancel));
+      await tap(tester, find.byIcon(Icons.clear));
       await pumpUntil(tester, () => store.routes.single.tags.isEmpty,
           describe: 'the tags to be stored');
       await tap(tester, find.byIcon(Icons.star_border));
@@ -191,7 +191,7 @@ void main() {
     testWidgets('keeps tags for the upload while it is not sent',
         (tester) async {
       await open(tester);
-      await tap(tester, find.byIcon(Icons.cancel));
+      await tap(tester, find.byIcon(Icons.clear));
       await pumpUntil(tester, () => find.text('hills').evaluate().isEmpty,
           describe: 'the tag to go once it is stored');
       expect(store.routes.single.tags, isEmpty);
