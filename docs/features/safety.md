@@ -229,6 +229,10 @@ clipping; the email only carries times + the link.
 - **With the `safety_audience` gate open (§1964)** the automatic share is
   never public: nobody but the runner can see the run until an escalation
   fires, and then only each confirmed contact, through their own link.
+- **When a contact's account goes, the runner is told** (`safety_contact_gone`,
+  decisions § 3508): the inbox, email and push say that a safety contact is no
+  longer available and open the list. They do not say who or why, because the
+  only thing the runner saved is the address of a person who asked to be erased.
 - Pre-prod deploy checklist (not a code gate): CISO/counsel review of the
   overdue email copy + this posture section. The feature is fail-closed
   (both prefs default off/null) so shipping the code does not expose anyone.
