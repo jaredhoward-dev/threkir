@@ -1544,6 +1544,88 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		await expect(outcome).toHaveText('');
 	});
 
+	test('the crossings of a quiet loop are marked on the map with the letters of the list, by mouse and by keyboard', async ({
+		page,
+		mockRoute
+	}) => {
+		const high = { lat: FIELD_START.lat + 0.002, lng: FIELD_START.lng + 0.002 };
+		const mill = { lat: FIELD_START.lat + 0.004, lng: FIELD_START.lng - 0.002 };
+		await page.unroute('**/api/routes/generate');
+		await mockRoute(page, '**/api/routes/generate', async (route: Route) => {
+			const body = route.request().postDataJSON() as {
+				start: { lat: number; lng: number };
+				targetDistanceM: number;
+			};
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					coordinates: loopPolyline(body.start, body.targetDistanceM),
+					distanceM: body.targetDistanceM,
+					preferenceApplied: 'quiet_strict',
+					crossings: [
+						{ point: [high.lng, high.lat], roadName: 'High Street', control: 'signal' },
+						{ point: [mill.lng, mill.lat], roadName: 'Mill Road', control: 'marked' },
+					],
+				}),
+			});
+		});
+		const centre = () =>
+			page.evaluate(() =>
+				(
+					window as unknown as {
+						__routeBuilder: { getMapCenter: () => { lat: number; lng: number } };
+					}
+				).__routeBuilder.getMapCenter(),
+			);
+
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		await setStartViaHook(page, FIELD_START);
+		await page.getByTestId('route-pref-quiet-strict').check();
+		await page.getByRole('button', { name: /Generate .* loop/i }).click();
+
+		const marks = page.getByTestId('route-crossing-marker');
+		await expect(marks).toHaveCount(2);
+		await expect(marks).toHaveText(['A', 'B']);
+		const markB = page.getByRole('button', { name: 'B. Mill Road: marked crossing' });
+		const list = page.getByTestId('route-crossings');
+		await expect(list).toHaveCSS('list-style-type', 'upper-alpha');
+		const rowA = list.getByRole('button', { name: 'High Street: traffic signal' });
+		const rowB = list.getByRole('button', { name: 'Mill Road: marked crossing' });
+
+		// A line takes the map to its mark.
+		await rowB.click();
+		await expect(rowB).toHaveAttribute('aria-current', 'true');
+		await expect.poll(async () => Math.abs((await centre()).lat - mill.lat)).toBeLessThan(0.0005);
+		await expect(markB).toHaveClass(/crossing-marker-selected/);
+
+		// A mark takes the reader to its line, and is not a new waypoint: that
+		// would withdraw the list.
+		await rowA.click();
+		await expect.poll(async () => Math.abs((await centre()).lat - high.lat)).toBeLessThan(0.0005);
+		await page.getByRole('button', { name: 'A. High Street: traffic signal' }).click();
+		await expect(rowA).toBeFocused();
+		await expect(list).toBeVisible();
+
+		// The same from the keyboard; a mark out of view comes into it.
+		await markB.focus();
+		await expect(markB).toBeInViewport();
+		await page.keyboard.press('Enter');
+		await expect(rowB).toBeFocused();
+		await expect(rowB).toHaveAttribute('aria-current', 'true');
+
+		// The marks go when the list does.
+		await page.evaluate((p) => {
+			(
+				window as unknown as {
+					__routeBuilder: { addWaypoint: (p: { lat: number; lng: number }) => void };
+				}
+			).__routeBuilder.addWaypoint(p);
+		}, { lat: FIELD_START.lat + 0.01, lng: FIELD_START.lng + 0.01 });
+		await expect(list).toHaveCount(0);
+		await expect(marks).toHaveCount(0);
+	});
+
 	test('editing the line withdraws the crossings list and the shorter-loop offer', async ({
 		page,
 		mockRoute
@@ -1868,6 +1950,8 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 			.fill('a 5k loop on quiet streets only, never on a busy road');
 		await page.getByRole('button', { name: /^Fill$/i }).click();
 		await expect(page.locator('.ai-request-applied')).toContainText('Quiet streets');
+		// "Quiet streets" and "Quiet roads" read alike, so it says what was chosen.
+		await expect(page.locator('.ai-request-applied')).toContainText('Never runs along a busy road.');
 		await expect(page.getByTestId('route-pref-quiet-strict')).toBeChecked();
 		await expect(page.getByTestId('route-allow-streets')).toBeVisible();
 

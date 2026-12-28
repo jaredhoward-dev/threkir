@@ -1481,6 +1481,7 @@ export const messages = {
 	"routeNew.allowStreetAdd": "Permitir",
 	"routeNew.allowStreetRemove": "Deixar de permitir {street}",
 	"routeNew.crossingsHeading": "Travessias de vias movimentadas",
+	"routeNew.crossingsOnMap": "Cada letra está assinalada no mapa. Escolha uma travessia para a ver lá.",
 	"routeNew.crossingsNone": "Este circuito não atravessa nenhuma via movimentada.",
 	"routeNew.crossingsUnknown": "Não foi possível indicar as travessias deste circuito.",
 	"routeNew.crossingItem": "{road}: {control}",

@@ -117,7 +117,10 @@
 		onpreferenceapplied = (_applied: RoutePreference | null) => {},
 		onstrictoutcome = (_outcome: StrictOutcome | null) => {},
 		onrequestclear = (): boolean => false,
-		initialView = null
+		initialView = null,
+		crossings = [],
+		selectedCrossing = null,
+		oncrossing = (_index: number) => {},
 	}: {
 		mode?: 'road' | 'trail';
 		/// Draw mode: a drag on the map draws a shape that is matched to
@@ -209,6 +212,12 @@
 		/** Where the map opens, when a page hands it a view (Explore's
 		 *  "Build a route here"); otherwise the reader's place, else the world. */
 		initialView?: { lat: number; lng: number; zoom: number } | null;
+		/** The busy-road crossings of the loop on the map, each with the letter
+		 *  and the words the page's list gives it. */
+		crossings?: { point: [number, number]; letter: string; line: string }[];
+		selectedCrossing?: number | null;
+		/** A crossing's mark was pressed. */
+		oncrossing?: (index: number) => void;
 	} = $props();
 
 	let mapContainer: HTMLDivElement;
@@ -2487,6 +2496,62 @@
 		document.addEventListener('keydown', keyHandler);
 	});
 
+	let crossingMarkers: maplibregl.Marker[] = [];
+
+	function createCrossingMarker(index: number): maplibregl.Marker {
+		const { point, letter, line } = crossings[index];
+		const el = document.createElement('button');
+		el.type = 'button';
+		el.className = 'crossing-marker';
+		el.dataset.testid = 'route-crossing-marker';
+		el.setAttribute('aria-label', `${letter}. ${line}`);
+		el.title = line;
+		const badge = document.createElement('span');
+		badge.className = 'crossing-marker-badge';
+		badge.textContent = letter;
+		el.appendChild(badge);
+		el.addEventListener('click', (e) => {
+			// The map would take the press for a new waypoint.
+			e.stopPropagation();
+			// A pointer press in Draw mode is a stroke, not a press on the mark.
+			if (drawing && e.detail > 0) return;
+			if (onmapclick({ lng: point[0], lat: point[1] })) return;
+			oncrossing(index);
+		});
+		el.addEventListener('focus', () => {
+			if (!map.getBounds().contains(point)) recentreMap(point, map.getZoom());
+		});
+		// A loop can cross at one spot twice; side by side, both stay in reach.
+		const before = crossings
+			.slice(0, index)
+			.filter((c) => c.point[0] === point[0] && c.point[1] === point[1]).length;
+		return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [before * 32, 0] })
+			.setLngLat(point)
+			.addTo(map);
+	}
+
+	$effect(() => {
+		if (!map) return;
+		const made = crossings.map((_, i) => createCrossingMarker(i));
+		crossingMarkers = made;
+		return () => made.forEach((marker) => marker.remove());
+	});
+	$effect(() => {
+		void crossings;
+		const selected = selectedCrossing;
+		crossingMarkers.forEach((marker, i) =>
+			marker.getElement().classList.toggle('crossing-marker-selected', i === selected),
+		);
+	});
+
+	/** Bring a crossing into view, no farther out than the map already is. */
+	export function showCrossing(index: number) {
+		const crossing = crossings[index];
+		if (!crossing || !map) return;
+		mapContainer.scrollIntoView({ block: 'nearest' });
+		recentreMap(crossing.point, Math.max(map.getZoom(), 17));
+	}
+
 	let locating = $state(false);
 
 	async function goToMyLocation() {
@@ -2863,6 +2928,50 @@
 			system-ui,
 			-apple-system,
 			sans-serif;
+	}
+
+	/* A busy-road crossing: square, so it never reads as a waypoint pin. One
+	   dark-on-amber face with a white ring inside a dark one, so it stands out
+	   on the light, dark and satellite maps without a colour for each. It
+	   stands on its point, which leaves a pin there in reach. */
+	:global(.crossing-marker) {
+		padding: 0 0 4px;
+		border: none;
+		background: none;
+		cursor: pointer;
+	}
+	:global(.crossing-marker-badge) {
+		display: grid;
+		place-items: center;
+		box-sizing: border-box;
+		min-width: 28px;
+		height: 28px;
+		border: 2px solid #fff;
+		border-radius: 4px;
+		background: var(--color-warning);
+		color: #111;
+		font-size: 14px;
+		font-weight: 700;
+		line-height: 1;
+		font-family:
+			system-ui,
+			-apple-system,
+			sans-serif;
+		box-shadow: 0 0 0 1.5px #111;
+	}
+	:global(.crossing-marker-selected .crossing-marker-badge) {
+		background: #111;
+		color: #fff;
+	}
+	:global(.crossing-marker:focus-visible) {
+		outline: none;
+	}
+	:global(.crossing-marker:focus-visible .crossing-marker-badge) {
+		outline: 3px solid #fff;
+		outline-offset: 1.5px;
+		box-shadow:
+			0 0 0 1.5px #111,
+			0 0 0 7px #111;
 	}
 
 	/* Search: the bar is MapSearchBar's; the dropdown opens inside it. */

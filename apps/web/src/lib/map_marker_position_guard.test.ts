@@ -28,8 +28,10 @@ const SRC = resolve(new URL('.', import.meta.url).pathname, '..');
 /// carries none; its inline styles are checked below.
 const MARKER_ELEMENTS: Record<string, { markers: number; classes: string[] }> = {
 	'lib/components/RouteBuilder.svelte': {
-		markers: 4,
+		markers: 5,
 		classes: [
+			'crossing-marker',
+			'crossing-marker-selected',
 			'waypoint-marker',
 			'waypoint-marker-implicated',
 			'km-marker',

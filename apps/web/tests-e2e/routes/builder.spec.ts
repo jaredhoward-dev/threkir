@@ -1501,6 +1501,61 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(start).toContainText('40.7128, -74.0060');
 	});
 
+	test('Use my location reads busy while it waits, asks once, and a later choice drops its answer', async ({ page }) => {
+		await page.addInitScript(() => {
+			const w = window as unknown as { __fixes: PositionCallback[] };
+			w.__fixes = [];
+			navigator.permissions.query = async () => ({ state: 'prompt' }) as PermissionStatus;
+			navigator.geolocation.getCurrentPosition = (ok) => void w.__fixes.push(ok);
+			navigator.geolocation.watchPosition = () => 0;
+		});
+		const asked = () => page.evaluate(() => (window as unknown as { __fixes: unknown[] }).__fixes.length);
+		const land = (index: number) =>
+			page.evaluate(async (i) => {
+				(window as unknown as { __fixes: PositionCallback[] }).__fixes[i]({
+					coords: { latitude: 48.8566, longitude: 2.3522, accuracy: 10 },
+					timestamp: Date.now(),
+				} as GeolocationPosition);
+				await new Promise((resolve) => setTimeout(resolve, 0));
+			}, index);
+		await page.goto('/routes/new');
+		await waitForRouteBuilder(page);
+		await page.getByRole('button', { name: /Generate a route by distance/ }).click();
+		const start = page.getByRole('button', { name: 'Use my location for start' });
+		const end = page.getByRole('button', { name: 'Use my location for end' });
+
+		await start.click();
+		await expect(start).toHaveAttribute('aria-busy', 'true');
+		await expect(end).toHaveAttribute('aria-busy', 'false');
+		await expect.poll(asked).toBe(1);
+		// A click event, because Playwright waits for an aria-disabled button.
+		await start.dispatchEvent('click');
+		await end.click();
+		await expect(end).toHaveAttribute('aria-busy', 'true');
+		await expect.poll(asked).toBe(2);
+
+		// Typed, then cleared: the start is unset by choice, and stays so.
+		await page.getByLabel('Start latitude').fill('40.7128');
+		await page.getByLabel('Start longitude').fill('-74.0060');
+		await page.getByRole('button', { name: 'Set start', exact: true }).click();
+		await expect(start).toHaveAttribute('aria-busy', 'false');
+		await page.getByRole('button', { name: 'Clear start' }).click();
+		await land(0);
+		const rows = page.locator('.point-row');
+		await expect(rows.nth(0).locator('.point-unset')).toBeVisible();
+
+		// The end was left alone, so its answer is used.
+		await land(1);
+		await expect(rows.nth(1).locator('.point-set')).toHaveText('My location');
+		await expect(end).toHaveAttribute('aria-busy', 'false');
+
+		// Free to ask again.
+		await start.click();
+		await expect.poll(asked).toBe(3);
+		await land(2);
+		await expect(rows.nth(0).locator('.point-set')).toHaveText('My location');
+	});
+
 	test('opening the builder never asks for location; the locate button does', async ({ page }) => {
 		await page.addInitScript(() => {
 			const w = window as unknown as { __geoAsks: string[] };

@@ -67,6 +67,19 @@ function paddingAsSent<T extends StrictLoopDetail>(loop: T, raw: unknown): T {
 /// notice. The phone's notice uses the same figure.
 export const MIN_RUN_TWICE_SHOWN_M = 100;
 
+/// The letter of the crossing at [index], as CSS `upper-alpha` counts: A to Z,
+/// then AA. Letters because the pins beside them on the map are numbered.
+export function crossingLetter(index: number): string {
+	let left = index + 1;
+	let out = '';
+	while (left > 0) {
+		left--;
+		out = String.fromCharCode(65 + (left % 26)) + out;
+		left = Math.floor(left / 26);
+	}
+	return out;
+}
+
 function repeatedStreet(
 	loop: StrictLoopDetail,
 	distanceM: unknown,

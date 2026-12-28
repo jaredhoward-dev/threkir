@@ -68,6 +68,7 @@ test.describe('/routes/new — AI route request', () => {
 		// the client casts the response without re-validating it, so the page's
 		// fallback is what has to name the preference here.
 		await expect(page.locator('.ai-request-applied')).toContainText(/Quiet roads/i);
+		await expect(page.locator('.ai-request-applied')).toContainText('Bias the generated loop onto residential streets');
 		await expect(page.getByTestId('route-pref-quiet')).toBeChecked();
 		expect(called).toBe(true);
 	});

@@ -1477,6 +1477,7 @@ export const messages = {
 	"routeNew.allowStreetAdd": "許可",
 	"routeNew.allowStreetRemove": "{street}の許可を取り消す",
 	"routeNew.crossingsHeading": "交通量の多い道路の横断",
+	"routeNew.crossingsOnMap": "各文字は地図上にも表示されます。横断箇所を選ぶと、地図でその場所を確認できます。",
 	"routeNew.crossingsNone": "このループは交通量の多い道路を横断しません。",
 	"routeNew.crossingsUnknown": "このループの横断箇所を一覧にできませんでした。",
 	"routeNew.crossingItem": "{road}：{control}",

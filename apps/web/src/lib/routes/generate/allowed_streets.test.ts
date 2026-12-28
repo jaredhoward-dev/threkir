@@ -9,7 +9,7 @@ import {
 } from './graph_cycle';
 import type { Fetcher } from './graphhopper';
 import { handleGenerate, parseGenerateRequest, type GenerateConfig } from './handler';
-import { outcomeOfShorterLoop, parseStrictOutcome, STRICT_UNAVAILABLE } from './strict_outcome';
+import { crossingLetter, outcomeOfShorterLoop, parseStrictOutcome, STRICT_UNAVAILABLE } from './strict_outcome';
 
 const GC = 'http://gc.local';
 const AUTH = 'Bearer test-token';
@@ -433,4 +433,8 @@ test('parseStrictOutcome never reads a loop as strict on anything but the body n
 		{ targetDistanceM: TARGET },
 	);
 	assert.deepEqual(out, { served: false, reason: 'distance' });
+});
+
+test('crossingLetter counts as the list on the page does, A to Z and then AA', () => {
+	assert.deepEqual([0, 1, 25, 26, 27, 52].map(crossingLetter), ['A', 'B', 'Z', 'AA', 'AB', 'BA']);
 });

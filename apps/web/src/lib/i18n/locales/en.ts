@@ -1498,6 +1498,7 @@ export const en = {
 	"routeNew.allowStreetAdd": "Allow",
 	"routeNew.allowStreetRemove": "Stop allowing {street}",
 	"routeNew.crossingsHeading": "Busy-road crossings",
+	"routeNew.crossingsOnMap": "Each letter is marked on the map. Choose a crossing to see it there.",
 	"routeNew.crossingsNone": "This loop does not cross a busy road.",
 	"routeNew.crossingsUnknown": "The crossings on this loop could not be listed.",
 	"routeNew.crossingItem": "{road}: {control}",
