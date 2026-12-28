@@ -9,7 +9,7 @@
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { locateReader, type LocateNote } from '#lib/explore/map_browse.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { handsFocusToMap } from '#lib/util/focus_handoff.ts';
 
@@ -51,7 +51,7 @@
 	let stopResizeWatch: (() => void) | null = null;
 	let mapConsented = $state(hasAcceptedConsent());
 	let geoBusy = $state(false);
-	let geoError = $state<string | null>(null);
+	let geoNote = $state<LocateNote | null>(null);
 
 	const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
 	// The pin is drawn over the basemap, not the OS theme (§ 526).
@@ -106,6 +106,7 @@
 	}
 
 	function setPoint(nextLat: number, nextLng: number) {
+		geoNote = null;
 		lat = nextLat;
 		lng = nextLng;
 		drawMarker(nextLat, nextLng);
@@ -131,26 +132,19 @@
 	});
 
 	async function useCurrentLocation() {
-		if (!navigator.geolocation) {
-			geoError = m('privacyZonePicker.geoUnavailable');
+		const before = { lat, lng };
+		geoBusy = true;
+		geoNote = null;
+		const found = await locateReader(navigator);
+		geoBusy = false;
+		// A point set while the position was on its way is the later choice.
+		if (lat !== before.lat || lng !== before.lng) return;
+		if (!found.at) {
+			geoNote = found.note;
 			return;
 		}
-		geoBusy = true;
-		geoError = null;
-		try {
-			const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-				navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 10000 });
-			});
-			setPoint(pos.coords.latitude, pos.coords.longitude);
-			map?.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 15 });
-		} catch (e) {
-			geoError =
-				e instanceof GeolocationPositionError
-					? m('privacyZonePicker.geoDenied')
-					: m('privacyZonePicker.geoError', { error: errorCopy(e, m, 'privacyZonePicker.geoError') });
-		} finally {
-			geoBusy = false;
-		}
+		setPoint(found.at.lat, found.at.lng);
+		map?.flyTo({ center: [found.at.lng, found.at.lat], zoom: 15 });
 	}
 </script>
 
@@ -177,8 +171,8 @@
 		</div>
 	</div>
 {/if}
-{#if geoError}
-	<p class="error">{geoError}</p>
+{#if geoNote}
+	<p class="error" role="alert" data-testid="{idPrefix}-locate-failed">{m(geoNote)}</p>
 {/if}
 
 <style>

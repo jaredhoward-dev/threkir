@@ -145,6 +145,30 @@ test.describe('/settings/privacy — PrivacyZonePicker (MapLibre modal)', () => 
 		expect(cleared.length).toBe(0);
 	});
 
+	test('a failed locate says which it was: no position, or location blocked', async ({ page }) => {
+		await page.addInitScript(() => {
+			const w = window as unknown as { __geoCode: number };
+			w.__geoCode = 2;
+			navigator.permissions.query = async () => ({ state: 'prompt' }) as PermissionStatus;
+			navigator.geolocation.getCurrentPosition = (_ok, fail) =>
+				fail?.({ code: w.__geoCode, message: 'no' } as GeolocationPositionError);
+		});
+		await page.goto('/settings/privacy');
+		await page.getByRole('button', { name: /Add a zone/ }).click();
+		const modal = page.locator('.modal', { hasText: 'Add a privacy zone' });
+		const note = modal.getByTestId('privacy-zone-locate-failed');
+
+		await modal.getByTestId('privacy-zone-locate').click();
+		await expect(note).toHaveText("Couldn't find your location. Try again outdoors or in a moment.");
+
+		await page.evaluate(() => {
+			(window as unknown as { __geoCode: number }).__geoCode = 1;
+		});
+		await modal.getByTestId('privacy-zone-locate').click();
+		await expect(note).toContainText('Location is blocked for this site.');
+		await expect(modal.getByRole('button', { name: 'Add zone' })).toBeDisabled();
+	});
+
 	test('Radius slider drives the picker state (data-layer fallback for canvas-bridge flake)', async ({
 		page
 	}) => {
