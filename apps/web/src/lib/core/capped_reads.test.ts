@@ -31,14 +31,11 @@ const tables: Record<string, Row[]> = {};
 let requests: URL[] = [];
 /// The 0-based request to answer with a 500, or null for none.
 let failAt: number | null = null;
-/// What `race_board_changes` answers; null for a database without it.
-let boardChanges: unknown = null;
 
 afterEach(() => {
 	for (const name of Object.keys(tables)) delete tables[name];
 	requests = [];
 	failAt = null;
-	boardChanges = null;
 });
 
 /// `gym_workouts.started_at` reads through the embedded row, as PostgREST does.
@@ -112,11 +109,6 @@ function answer(url: URL): Response {
 		return Response.json({ message: 'canceling statement due to statement timeout', code: '57014' }, { status: 500 });
 	}
 	const table = url.pathname.split('/').pop() ?? '';
-	if (table === 'race_board_changes') {
-		return boardChanges === null
-			? Response.json({ message: 'no such function', code: 'PGRST202' }, { status: 404 })
-			: Response.json(boardChanges);
-	}
 	let rows = [...(tables[table] ?? [])];
 	if (table === 'latest_race_pings') {
 		// The function's own page, by user id (20280718100000).
@@ -579,20 +571,6 @@ test('fetchLatestRacePings: an ordinary field is one request, and a failed page 
 	requests = [];
 	failAt = 1;
 	await assert.rejects(data.fetchLatestRacePings(RACE.event_id, RACE.instance_start));
-});
-
-test('fetchRaceBoardChanges: an older database, a failure and an answer are three things', async () => {
-	const ask = (since: string | null) => data.fetchRaceBoardChanges(RACE.event_id, RACE.instance_start, since);
-	assert.equal(await ask(null), undefined);
-	assert.equal(requests[0].searchParams.has('p_since'), false);
-
-	boardChanges = { as_of: '2026-07-04T12:00:07+00:00', pings: racePings(1500) };
-	const got = await ask('2026-07-04T12:00:00.000Z');
-	assert.equal(got?.pings?.length, 1500, 'one object, which the row cap does not cut');
-	assert.equal(requests[1].searchParams.get('p_since'), '2026-07-04T12:00:00.000Z');
-
-	failAt = 2;
-	await assert.rejects(ask(null));
 });
 
 test('the live board and its trails ask for what they draw, and never a heart rate', async () => {
