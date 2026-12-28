@@ -24,6 +24,7 @@ import '../lib/screens/run_screen.dart';
 import '../lib/sign_out.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
+import '../lib/widgets/live_share_indicator.dart';
 import 'pump_until.dart';
 import 'run_idle_options.dart';
 import 'pre_run_dialogs.dart';
@@ -176,6 +177,11 @@ class _CapturingRunStore extends LocalRunStore {
 
   @override
   bool isErased(String? owner) => erased.contains(owner);
+
+  void eraseNow(String owner) {
+    erased.add(owner);
+    notifyListeners();
+  }
 
   @override
   bool hasRun(String id) => putAway.contains(id) || super.hasRun(id);
@@ -584,6 +590,45 @@ void main() {
         await drainAndUnmount(tester);
       });
     }
+  });
+
+  group('RunScreen — the live chip (decisions § 3522)', () {
+    final chip = find.byType(LiveShareIndicator);
+
+    testWidgets('goes out while its account is not signed in, and is back with '
+        'it', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      expect(chip, findsOneWidget);
+
+      s.api.become(null);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(chip, findsNothing);
+      s.api.become('user-b');
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(chip, findsNothing);
+
+      s.api.become('user-a');
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(chip, findsOneWidget);
+      await finishAndSettle(tester, () => s.runStore.captured.isNotEmpty);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('goes out when its account is deleted', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.runStore.eraseNow('user-a');
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(chip, findsNothing);
+      expect(find.text('START'), findsNothing,
+          reason: 'the recording goes on');
+      s.api.become(null);
+      await finishAndSettle(
+          tester, () => find.text('START').evaluate().isNotEmpty,
+          describe: 'the start screen');
+      await drainAndUnmount(tester);
+    });
   });
 
   group('RunScreen — signing out while a live link is shared '

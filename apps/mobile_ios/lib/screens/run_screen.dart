@@ -965,6 +965,7 @@ class _RunScreenState extends State<RunScreen>
   /// expired session. A recording is left to run, and closes when it stops.
   @override
   void onAuthUserChanged(String? userId) {
+    _refreshLiveShareChip();
     if (_state != _ScreenState.finished || !_replaced(_startedBy)) return;
     final question = _keepPublicQuestion;
     if (question != null && question.isActive) {
@@ -972,6 +973,26 @@ class _RunScreenState extends State<RunScreen>
     }
     _discard(keepCheckpoint: !_finishedRunSaved);
   }
+
+  /// The chip says positions are going out, so it follows what [_onSnapshot]
+  /// publishes by: a broadcast running, for the account that is signed in.
+  /// It lights again when that account comes back, as the pings do.
+  void _refreshLiveShareChip() {
+    _liveShareActive.value =
+        (_liveBroadcaster?.isActive ?? false) && _recordingApi != null;
+    if (_liveShareRequested && _state == _ScreenState.idle && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onOwnerMayBeErased() {
+    if (_ownerErased) _refreshLiveShareChip();
+  }
+
+  /// Whether the idle options show a share as set: the runner's intent, not
+  /// only a running broadcast, and theirs alone.
+  bool get _liveShareArmed =>
+      (_liveShareActive.value || _liveShareRequested) && _recordingApi != null;
 
   void _nameRecording() {
     if (_runId != null) return;
@@ -1275,6 +1296,7 @@ class _RunScreenState extends State<RunScreen>
     }));
     widget.preferences.addListener(_onPrefsChange);
     widget.runStore.addListener(_onPrefsChange);
+    widget.runStore.addListener(_onOwnerMayBeErased);
     widget.training.addListener(_onTrainingChange);
     widget.shown?.addListener(_onShownChange);
     pendingStartWorkout.addListener(_onPendingStartWorkout);
@@ -3583,7 +3605,7 @@ class _RunScreenState extends State<RunScreen>
       if (wantPublic || !_liveBroadcastBegun) _liveBroadcastPublic = wantPublic;
       _liveBroadcastBegun = true;
       _liveConcludeOwed = true;
-      _liveShareActive.value = true;
+      _refreshLiveShareChip();
       return true;
     } catch (e) {
       debugPrint('beginLiveBroadcast failed: $e');
@@ -6363,6 +6385,7 @@ class _RunScreenState extends State<RunScreen>
     _raceUndoTimer?.cancel();
     widget.preferences.removeListener(_onPrefsChange);
     widget.runStore.removeListener(_onPrefsChange);
+    widget.runStore.removeListener(_onOwnerMayBeErased);
     widget.training.removeListener(_onTrainingChange);
     widget.shown?.removeListener(_onShownChange);
     _trainingDebounce?.cancel();
@@ -6841,8 +6864,8 @@ class _RunScreenState extends State<RunScreen>
           // to stop.
           ValueListenableBuilder<bool>(
             valueListenable: _liveShareActive,
-            builder: (context, active, _) {
-              final set = _idleOptionsSet(l10n, active || _liveShareRequested);
+            builder: (context, _, _) {
+              final set = _idleOptionsSet(l10n, _liveShareArmed);
               final button = IconButton(
                 key: const ValueKey('run-idle-options'),
                 icon: Badge(
@@ -6900,7 +6923,7 @@ class _RunScreenState extends State<RunScreen>
 
   Future<void> _openIdleOptions() async {
     final l10n = _l10n;
-    final liveArmed = _liveShareActive.value || _liveShareRequested;
+    final liveArmed = _liveShareArmed;
     final today = _idleTodaysWorkout;
     final guided = _guidedRun;
     final preset = _strategyPreset;
