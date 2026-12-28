@@ -12444,14 +12444,6 @@ class ApiClient {
         .toList();
   }
 
-  /// Log one food item. Client may mint [id] (offline-create), same id
-  /// semantics as [createGymWorkout]: an entry already stored under [id] is
-  /// returned as it stands (decisions § 3396).
-  Future<FoodLogRow> logFood({
-    String? id,
-    required DateTime startedAt,
-    required String itemName,
-    String? mealSlot,
   /// Those of the food entries [ids] the account still has, whatever their
   /// dates. One left out is gone, so this throws rather than answer for nobody,
   /// or for another account.
@@ -12469,6 +12461,14 @@ class ApiClient {
     return rows.map(FoodLogRow.fromJson).toList();
   }
 
+  /// Log one food item. Client may mint [id] (offline-create), same id
+  /// semantics as [createGymWorkout]: an entry already stored under [id] is
+  /// returned as it stands (decisions § 3396).
+  Future<FoodLogRow> logFood({
+    String? id,
+    required DateTime startedAt,
+    required String itemName,
+    String? mealSlot,
     double? calories,
     double? proteinG,
     double? carbsG,
