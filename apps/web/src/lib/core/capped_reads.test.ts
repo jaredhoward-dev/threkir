@@ -197,8 +197,10 @@ test('fetchRunsForDashboard: every run in the window arrives past the cap, once'
 	assert.equal(unique(read), 2100);
 	assert.equal(requests.length, 3);
 
-	// What the cards make of it: 700 days in a row, and every metre.
-	const now = new Date();
+	// What the cards make of it on the day of the newest run: 700 days in a
+	// row, and every metre. The clock's own day may have no run yet, and on a
+	// Monday that left the current week empty.
+	const now = new Date(String(tables.runs[0].started_at));
 	assert.equal(computeRunStreaks(read.map((r) => new Date(r.started_at)), now).best, 700);
 	assert.equal(read.reduce((m, r) => m + r.distance_m, 0), 2100 * 5000);
 	assert.ok(bucketWeeklyMileage(read, 12, 'en', 'monday', now).every((w) => w.distance_m > 0));
