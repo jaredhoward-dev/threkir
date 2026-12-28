@@ -2531,8 +2531,11 @@
 	}
 
 	$effect(() => {
+		// Read before the guard: `map` is not reactive, so a run that returned
+		// early without reading the list would never come back.
+		const list = crossings;
 		if (!map) return;
-		const made = crossings.map((_, i) => createCrossingMarker(i));
+		const made = list.map((_, i) => createCrossingMarker(i));
 		crossingMarkers = made;
 		return () => made.forEach((marker) => marker.remove());
 	});
