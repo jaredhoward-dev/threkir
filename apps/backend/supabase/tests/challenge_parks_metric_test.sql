@@ -3,7 +3,9 @@
 -- counts once however many of its courses were run, a collection narrows the
 -- count to its units, and a DNF or an excluded effort counts for nothing. An
 -- admin's exclusion of a counted effort revokes a parks badge and a restore
--- re-awards it (20280130120000, decisions § 2908).
+-- re-awards it (20280130120000, decisions § 2908). A collection retired while its
+-- challenges run goes on counting for them and is still hidden everywhere else
+-- (20280723100000, decisions § 3510).
 --
 -- Fixture region US-ZQ is fictional, so no seeded park is in these rules.
 --
@@ -17,7 +19,7 @@
 
 begin;
 
-select plan(26);
+select plan(36);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -195,6 +197,45 @@ select isnt(
     where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),
   null, 'and completes the participant row again');
 reset role;
+
+-- ── The collection is retired while its challenges run ──
+set local "request.jwt.claims" = '';
+update park_collections set is_active = false where id = 'cd0d9e00-0000-0000-0000-0000000000e1';
+select is(pg_temp.value('cd0d9e00-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000cd001'), 2,
+  'a retired collection''s parks still count on the challenge that has it');
+select is(pg_temp.value('cd0d9e00-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000cd001'), 3,
+  'and its courses do');
+select is(pg_temp.board('cd0d9e00-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000cd001'), 2,
+  'the board is unchanged');
+select is(
+  (select value::int from challenge_leaderboard('cd0d9e00-0000-0000-0000-0000000000f2', true)),
+  3, 'and so is the team board');
+select is(
+  (select count(*)::int from park_collection_units where collection_id = 'cd0d9e00-0000-0000-0000-0000000000e1'),
+  0, 'a retired collection lists no parks');
+select is(
+  (select count(*)::int from private.park_collection_ticks_for('00000000-0000-0000-0000-0000000cd001')
+    where collection_id = 'cd0d9e00-0000-0000-0000-0000000000e1'),
+  0, 'and has no ticks');
+
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000cd001","role":"authenticated"}';
+set local role authenticated;
+select is(
+  (select count(*)::int from private.park_collection_courses_in(array['cd0d9e00-0000-0000-0000-0000000000e1']::uuid[])),
+  0, 'a client asking for a retired collection''s courses is given none');
+reset role;
+set local "request.jwt.claims" = '';
+
+select pg_temp.run_course('00000000-0000-0000-0000-0000000cd001', 3, false);
+select is(pg_temp.value('cd0d9e00-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000cd001'), 3,
+  'a run made after the collection was retired counts');
+select is(pg_temp.value('cd0d9e00-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000cd001'), 4,
+  'on the course challenge too, and the course outside the collection still does not');
+select recompute_challenge_completion('cd0d9e00-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000cd001');
+select is(
+  (select final_value::int from challenge_badges
+    where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f2' and user_id = '00000000-0000-0000-0000-0000000cd001'),
+  3, 'and completes the challenge');
 
 select * from finish();
 rollback;

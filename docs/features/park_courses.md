@@ -4098,8 +4098,9 @@ cards' worst case) and `races_courses_screen_test.dart` cover the ticks.
   set. A park loaded later joins by itself. `min_course_distance_m` /
   `max_course_distance_m` narrow which courses count.
   `private.park_in_collection` is the one copy of the park rule and
-  `private.park_collection_courses` the one copy of the course rule; the
-  catalogue check's `parkInCollection` mirrors the first for the committed
+  `private.park_collection_courses_in` the one copy of the course rule;
+  `private.park_collection_courses` is that rule over the active collections.
+  The catalogue check's `parkInCollection` mirrors the first for the committed
   parks.
 - **What is ticked is a park unit, not a `parks` row.** Yellowstone is five
   rows, one per area. Rows that share an `nps_park_code` are one unit
@@ -4150,6 +4151,9 @@ cards' worst case) and `races_courses_screen_test.dart` cover the ticks.
   the list through `private.load_park_collections` before the rest of the
   official catalogue ([official_content.md § The catalogue](official_content.md#the-catalogue)).
   A collection the list drops is retired (`is_active` false), never deleted.
+  It leaves the lists, the ticks and the challenge picker, but a challenge
+  that already has it goes on counting its courses, new runs included
+  (migration `20280723100000`, decisions § 3510).
 - **`near-you` is a reserved slug.** The "parks near you" list is computed on
   the device from a place the runner picks; nothing about it is stored, so no
   stored collection may take its slug (the table, the loader and the catalogue
