@@ -44,11 +44,16 @@ const STUBS: [RegExp, string][] = [
 	[/core\/data\.ts$/, DATA],
 	[/stores\/auth\.svelte\.ts$/, "export const auth = { user: { id: 'me' }, loggedIn: true, ready: async () => {} };"],
 	[/stores\/toast\.svelte\.ts$/, 'export const showToast = (text) => void globalThis.toasts.push(text);'],
-	[/stores\/undo\.svelte\.ts$/, 'export const deferDestructive = () => {};'],
+	[/stores\/undo\.svelte\.ts$/, 'export const deferDestructive = (held) => void globalThis.deletes.push(held);'],
 	[/format\/units\.svelte\.ts$/, "export const getUnit = () => 'km'; export const formatDistance = String;"],
 	[/(?:PageHeader|UnsavedChangesGuard|EmptyState)\.svelte$/, 'export default () => {};'],
 ];
 
+interface HeldDelete {
+	commit(): Promise<void>;
+	restore(): void;
+	onCommitError(error: unknown): void;
+}
 type Answer = (...args: never[]) => unknown;
 interface Bundle {
 	mount(component: unknown, options: { target: Element }): object;
@@ -56,7 +61,7 @@ interface Bundle {
 	Page: unknown;
 }
 
-const world = globalThis as unknown as { answers: Record<string, Answer>; toasts: string[] };
+const world = globalThis as unknown as { answers: Record<string, Answer>; toasts: string[]; deletes: HeldDelete[] };
 let bundle: Bundle;
 let app: object | undefined;
 const settle = () => new Promise<void>((done) => setTimeout(done, 20));
@@ -141,6 +146,7 @@ function held<T>() {
 
 function open(answers: Record<string, Answer>) {
 	world.toasts = [];
+	world.deletes = [];
 	world.answers = {
 		fetchMyGear: async () => [pair('a', 'Alpha'), pair('b', 'Bravo')],
 		fetchMyGearRotations: async () => [],
@@ -253,6 +259,65 @@ test('a failure told under another pair names the pair it was for', async () => 
 	await add.fail();
 	assert.equal(world.toasts.length, 1);
 	assert.match(world.toasts[0], /^Alpha: settingsGear\.wearLogAddFailed/);
+});
+
+/// Alpha's first observation deleted, then Alpha closed and opened again while
+/// the undo window is still open, so the server still answers with the row.
+async function deletedThenOpenedAgain(answers: Record<string, Answer> = {}) {
+	const stored: Record<string, unknown[]> = {
+		a: [observation('a1', 'a', 'Alpha heel'), observation('a2', 'a', 'Alpha lugs')],
+		b: [observation('b1', 'b', 'Bravo heel')],
+	};
+	await open({
+		fetchGearWearLogs: async (id: string) => stored[id],
+		deleteGearWearLog: async (id: string) => {
+			stored.a = stored.a.filter((row) => (row as { id: string }).id !== id);
+		},
+		...answers,
+	});
+	await openPair('Alpha');
+	await click(find('.wear-del'));
+	assert.deepEqual(notes(), ['Alpha lugs']);
+	await closeDialog();
+	await openPair('Alpha');
+}
+
+test('an observation being deleted stays out of its pair opened again, before and after the delete', async () => {
+	await deletedThenOpenedAgain();
+	assert.deepEqual(notes(), ['Alpha lugs']);
+	await world.deletes[0].commit();
+	await settle();
+	assert.deepEqual(notes(), ['Alpha lugs']);
+});
+
+test('Undo puts the observation back in its pair opened again', async () => {
+	await deletedThenOpenedAgain();
+	world.deletes[0].restore();
+	await settle();
+	assert.deepEqual(notes(), ['Alpha heel', 'Alpha lugs']);
+});
+
+test("a delete that fails under another pair leaves that pair's list alone, and its own has the row", async () => {
+	await deletedThenOpenedAgain();
+	await closeDialog();
+	await openPair('Bravo');
+	world.deletes[0].restore();
+	world.deletes[0].onCommitError(new Error('offline'));
+	await settle();
+	assert.deepEqual(notes(), ['Bravo heel']);
+	assert.equal(world.toasts.length, 1);
+	await closeDialog();
+	await openPair('Alpha');
+	assert.deepEqual(notes(), ['Alpha heel', 'Alpha lugs']);
+});
+
+test('an observation added after a delete is kept when the delete is undone', async () => {
+	await deletedThenOpenedAgain({ addGearWearLog: async () => observation('a3', 'a', 'Alpha upper') });
+	await type(NOTE, 'Alpha upper');
+	await addNote();
+	world.deletes[0].restore();
+	await settle();
+	assert.deepEqual(notes().sort(), ['Alpha heel', 'Alpha lugs', 'Alpha upper']);
 });
 
 test("a pair's save that lands under another pair does not close or empty that form", async () => {
