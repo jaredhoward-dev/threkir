@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Reads the park collections a list of challenges is limited to, so a row
 	// can name its own, and says so with Retry when the read failed (decisions
-	// § 3485). `collections` stays null until an answer.
+	// § 3485). The list stays null until an answer.
 	import { untrack } from 'svelte';
 	import { fetchParkCollections } from '#lib/core/data.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
