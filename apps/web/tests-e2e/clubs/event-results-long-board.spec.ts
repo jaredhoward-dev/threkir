@@ -43,9 +43,10 @@ test.describe('/clubs/[slug]/events/[id], a long result board', () => {
 					user_id: null,
 					bib: `${i + 1}`,
 					finisher_name: `Finisher ${String(i + 1).padStart(3, '0')}`,
-					duration_s: 2400 + i
+					duration_s: 2400 + i,
+					rank: i + 1
 				})),
-				{ ...base, user_id: USER_A.id, bib: null, finisher_name: null, duration_s: 9000 }
+				{ ...base, user_id: USER_A.id, bib: null, finisher_name: null, duration_s: 9000, rank: FIELD + 1 }
 			]);
 		expect(error).toBeNull();
 
