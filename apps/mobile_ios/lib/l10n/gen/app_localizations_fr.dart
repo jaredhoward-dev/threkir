@@ -7502,6 +7502,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette page ne recherche plus de nouveaux résultats. La liste est peut-être obsolète.';
 
   @override
+  String eventResultsSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n coureurs trouvés',
+      one: '$n coureur trouvé',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get eventResultRunner => 'Coureur';
 
   @override

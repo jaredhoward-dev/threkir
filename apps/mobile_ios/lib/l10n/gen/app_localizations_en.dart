@@ -7404,6 +7404,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'This page has stopped checking for new results. The list may be out of date.';
 
   @override
+  String eventResultsSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n runners found',
+      one: '$n runner found',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get eventResultRunner => 'Runner';
 
   @override

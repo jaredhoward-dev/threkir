@@ -1926,6 +1926,7 @@
   "eventNoResults": "Nenhum resultado ainda. Envie o seu tempo após o evento e os outros verão aqui.",
   "eventResultsLoadFailed": "Não foi possível carregar os resultados.",
   "eventResultsCheckEnded": "Esta página deixou de procurar novos resultados. A lista pode estar desatualizada.",
+  "eventResultsSearchFound": "{n, plural, one{{n} corredor encontrado} other{{n} corredores encontrados}}",
   "eventResultRunner": "Corredor",
   "eventResultYou": "(tu)",
   "eventSubmitTimeTitle": "Envie o seu tempo",

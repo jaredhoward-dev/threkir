@@ -6879,6 +6879,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'このページは新しい結果の確認を終了しました。一覧は最新ではない可能性があります。';
 
   @override
+  String eventResultsSearchFound(int n) {
+    return '$n人のランナーが見つかりました';
+  }
+
+  @override
   String get eventResultRunner => 'ランナー';
 
   @override
