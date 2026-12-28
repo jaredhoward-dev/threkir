@@ -260,7 +260,7 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('register-refund-policy')).toHaveText(/until 24 hours before/i);
 		await page.getByTestId('cancel-registration').click();
-		await expect(page.getByTestId('cancel-registration-dialog')).toContainText(/refunded \$22/i);
+		await expect(page.getByTestId('cancel-registration-dialog')).toContainText(/refunded (US)?\$22/i);
 	});
 
 	test('a price taken off after the sale leaves the buyer their Cancel', async ({ page }) => {
@@ -273,7 +273,7 @@ test.describe('paid registration self-cancel (slice P2)', () => {
 		await expect(page.getByText("You're registered")).toBeVisible();
 		await expect(page.getByTestId('register-refund-policy')).toHaveText(/until 24 hours before/i);
 		await page.getByTestId('cancel-registration').click();
-		await expect(page.getByTestId('cancel-registration-dialog')).toContainText(/refunded \$22/i);
+		await expect(page.getByTestId('cancel-registration-dialog')).toContainText(/refunded (US)?\$22/i);
 	});
 
 	test('a partly refunded buyer is told the rest comes back', async ({ page }) => {

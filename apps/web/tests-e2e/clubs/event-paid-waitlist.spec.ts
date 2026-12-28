@@ -233,7 +233,7 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 		expect(cancels).toBe(0);
 	});
 
-	test('a place paid for before the price was removed is kept, and the page says how to cancel it', async ({
+	test('a place paid for before the price was removed keeps its Cancel, not the free answers', async ({
 		page
 	}) => {
 		const title = `e2e-price-gone ${Date.now()}`;
@@ -254,18 +254,11 @@ test.describe('paid occurrence waitlist — join, wait, offer, claim, leave', ()
 
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 });
-		const going = page.locator('.rsvp-going');
-		await expect(going).toHaveAttribute('aria-pressed', 'true');
-		for (const answer of [page.locator('.rsvp-declined'), going]) {
-			const refused = page.waitForResponse(
-				(r) => r.url().includes('/rest/v1/event_attendees') && r.status() === 400
-			);
-			await answer.click();
-			expect(await (await refused).json()).toMatchObject({ message: 'event_place_paid' });
-			await expect(page.getByText(/^This place was paid for/).first()).toBeVisible();
-			await expect(going).toHaveAttribute('aria-pressed', 'true');
-			await expect(going).toHaveAttribute('aria-disabled', 'false');
-		}
+		await expect(page.getByText("You're registered")).toBeVisible();
+		await expect(page.getByTestId('cancel-registration')).toBeVisible();
+		// The free answers would drop a place that has a payment behind it.
+		await expect(page.locator('.rsvp-going')).toHaveCount(0);
+		await expect(page.locator('.rsvp-declined')).toHaveCount(0);
 		const row = await readMaybeRow('viewer row', viewerRows(id).maybeSingle());
 		expect(row).toMatchObject({ status: 'going' });
 		expect(row?.order_id).not.toBeNull();

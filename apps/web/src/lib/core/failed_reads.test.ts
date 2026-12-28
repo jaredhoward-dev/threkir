@@ -84,7 +84,7 @@ test('a paid event offers no free RSVP until the price of the date on screen has
 	const page = read(EVENT_PAGE);
 	// A date can carry its own price, so one date's answer is not another's.
 	assert.match(page, /let pricingKnown = \$derived\(pricingFor !== null && pricingFor === activeInstance\);/);
-	assert.match(page, /if \(price && lands\('money'\)\) \{[^}]*pricing = price\.value;\s*pricingFor = instance;/);
+	assert.match(page, /if \(price && lands\('money'\)\) \{(?:(?!\n\t\t\}).|\n(?!\t\t\}))*?\n\t\t\tpricing = price\.value;\s*pricingFor = instance;/);
 	assert.match(page, /\{:else if !isPast && pricing && pricingKnown\}/);
 	assert.match(page, /\{:else if !isPast && auth\.user && pricingKnown\}/);
 });

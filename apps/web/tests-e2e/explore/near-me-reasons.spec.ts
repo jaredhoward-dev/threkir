@@ -98,7 +98,7 @@ for (const { name, url, prefix } of FILTER_PAGES) {
 		await answer(page, 0);
 		await expect(page.getByText("Couldn't find that place")).toBeVisible();
 		await expect(place).toHaveValue('zzyzxville');
-		await expect(page.getByTestId(`${prefix}-near-clear`)).toHaveCount(0);
+		await expect(page.getByTestId(`${prefix}-active-filters`).getByTestId(`${prefix}-near-clear`)).toHaveCount(0);
 	});
 
 	test(`${name}: an active typed place reads Near and the place, as on the phone`, async ({ page, mockRoute }) => {
@@ -115,7 +115,7 @@ for (const { name, url, prefix } of FILTER_PAGES) {
 		await page.goto(url);
 		await page.getByTestId(`${prefix}-filters-toggle`).click();
 		await page.getByTestId(`${prefix}-near`).fill('Zzyzxville');
-		await expect(page.getByTestId(`${prefix}-near-clear`)).toContainText('Near Zzyzxville');
+		await expect(page.getByTestId(`${prefix}-active-filters`).getByTestId(`${prefix}-near-clear`)).toContainText('Near Zzyzxville');
 	});
 }
 

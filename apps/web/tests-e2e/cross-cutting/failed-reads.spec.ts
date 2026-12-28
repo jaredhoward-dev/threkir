@@ -65,21 +65,23 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		for (const id of created.splice(0)) await deleteEvent(id).catch(() => {});
 	});
 
-	async function addEvent(category: 'class' | 'run' = 'class'): Promise<{ id: string; title: string }> {
+	const WEEK_MS = 7 * 24 * 3600 * 1000;
+
+	async function addEvent(category: 'class' | 'run' = 'class', startsInMs = WEEK_MS): Promise<{ id: string; title: string }> {
 		const title = `e2e-failed-read ${Date.now()}-${created.length}`;
 		const id = await insertEvent({
 			club_id: RICHMOND_CLUB_ID,
 			author_id: USER_A.id,
 			title,
 			category,
-			starts_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
+			starts_at: new Date(Date.now() + startsInMs).toISOString()
 		});
 		created.push(id);
 		return { id, title };
 	}
 
-	async function openEvent(page: Page, category?: 'run'): Promise<{ id: string; title: string }> {
-		const event = await addEvent(category);
+	async function openEvent(page: Page, category?: 'run', startsInMs?: number): Promise<{ id: string; title: string }> {
+		const event = await addEvent(category, startsInMs);
 		await page.goto(`/clubs/richmond-run-club/events/${event.id}`);
 		await expect(page.getByRole('heading', { level: 1, name: event.title })).toBeVisible({ timeout: 15_000 });
 		return event;
@@ -382,7 +384,8 @@ test.describe('failed reads are told, not drawn as empty', () => {
 		await mockRoute(page, '**/rest/v1/race_sessions_redacted*', (route) =>
 			fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.fallback()
 		);
-		await openEvent(page, 'run');
+		// Near its start, when the race is asked for every two seconds.
+		await openEvent(page, 'run', 10 * 60 * 1000);
 		await expect(page.getByTestId('race-arm')).toBeVisible({ timeout: 10_000 });
 
 		fail = true;
