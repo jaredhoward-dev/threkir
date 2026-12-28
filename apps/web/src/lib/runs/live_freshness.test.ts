@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshnessFor, liveElapsedS, raceClockS, LIVE_STALE_AFTER_MS } from './live_freshness';
+import {
+	CONCLUSION_SLACK_MS,
+	freshnessFor,
+	isLongSilence,
+	liveElapsedS,
+	liveEnding,
+	raceClockS,
+	LIVE_SIGNAL_LOST_AFTER_MS,
+	LIVE_STALE_AFTER_MS,
+} from './live_freshness';
 
 const NOW = 1_700_000_000_000;
 
@@ -152,4 +161,38 @@ test('raceClockS clamps a future-dated start to zero, never a negative clock', (
 	// Clock skew between the recorder that stamped started_at and the
 	// spectator reading it — the same clamp freshnessFor makes on an age.
 	assert.equal(raceClockS(NOW + 30_000, NOW), 0);
+});
+
+test('a long silence is said from half an hour on, and never of an unknown instant', () => {
+	assert.equal(isLongSilence(NOW - LIVE_SIGNAL_LOST_AFTER_MS + 1, NOW), false);
+	assert.equal(isLongSilence(NOW - LIVE_SIGNAL_LOST_AFTER_MS, NOW), true);
+	assert.equal(isLongSilence(NOW + 60_000, NOW), false);
+	assert.equal(isLongSilence(null, NOW), false);
+});
+
+test('a conclusion on a run with no result is the end of the share, not of the run', () => {
+	const concludedAtMs = NOW - 60 * 60_000;
+	assert.equal(liveEnding({ concludedAtMs, durationS: 0, lastPingAtMs: null }), 'share-ended');
+	assert.equal(
+		liveEnding({ concludedAtMs, durationS: 0, lastPingAtMs: concludedAtMs - 5_000 }),
+		'share-ended',
+	);
+	assert.equal(
+		liveEnding({ concludedAtMs, durationS: 3_600, lastPingAtMs: concludedAtMs }),
+		'finished',
+	);
+});
+
+test('silence never ends a run, however long', () => {
+	const lastPingAtMs = NOW - 47 * 3_600_000;
+	assert.equal(liveEnding({ concludedAtMs: null, durationS: 0, lastPingAtMs }), 'running');
+	assert.equal(liveEnding({ concludedAtMs: null, durationS: 0, lastPingAtMs: null }), 'running');
+});
+
+test('a ping clearly after the conclusion means the runner shared again', () => {
+	const concludedAtMs = NOW - 60 * 60_000;
+	const at = (ms: number) =>
+		liveEnding({ concludedAtMs, durationS: 0, lastPingAtMs: concludedAtMs + ms });
+	assert.equal(at(CONCLUSION_SLACK_MS), 'share-ended');
+	assert.equal(at(CONCLUSION_SLACK_MS + 1), 'running');
 });

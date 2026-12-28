@@ -9575,6 +9575,64 @@
   "@liveSpectatorBadgeStale": {
     "description": "Status badge — last ping is stale, position may not be current"
   },
+  "liveSpectatorBadgeSignalLost": "Signal lost",
+  "@liveSpectatorBadgeSignalLost": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorBadgeNoPosition": "No position",
+  "@liveSpectatorBadgeNoPosition": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorBadgeSharingEnded": "Sharing ended",
+  "@liveSpectatorBadgeSharingEnded": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorSignalLostTitle": "Signal lost",
+  "@liveSpectatorSignalLostTitle": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorLastPositionAt": "Last position: {time}",
+  "@liveSpectatorLastPositionAt": {
+    "description": "Quiet live share: when the last position arrived",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSpectatorSignalLostBody": "Nothing newer has arrived since then. The phone may be out of coverage, paused or out of power. This screen can't tell whether the run is still going, and it updates by itself if a new position arrives.",
+  "@liveSpectatorSignalLostBody": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorNoPositionTitle": "No position to show",
+  "@liveSpectatorNoPositionTitle": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorSharingSince": "Sharing started: {time}",
+  "@liveSpectatorSharingSince": {
+    "description": "Quiet live share with no position left: when sharing began",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSpectatorNoPositionBody": "This screen has no position from the runner's phone. Positions are removed after 48 hours, so an older one may be gone. This screen can't tell whether the run is still going, and it updates by itself if a new position arrives.",
+  "@liveSpectatorNoPositionBody": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorSharingEndedTitle": "Live sharing has ended",
+  "@liveSpectatorSharingEndedTitle": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorSharingEndedBody": "The runner stopped sharing, or the run is no longer public. That doesn't mean the run is finished.",
+  "@liveSpectatorSharingEndedBody": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
+  "liveSpectatorQuietUnchecked": "This screen couldn't check for a newer position just now, so there may be one. It keeps trying.",
+  "@liveSpectatorQuietUnchecked": {
+    "description": "Live spectator, a share that went quiet or was ended; never says the run finished"
+  },
   "liveSpectatorBadgeApproximate": "Approximate",
   "@liveSpectatorBadgeApproximate": {
     "description": "Status badge — last position is a coarse privacy-zone last-seen fix, not a precise location"

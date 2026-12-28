@@ -121,3 +121,40 @@ export function raceClockS(startedAtMs: number | null, atMs: number | null): num
 	if (!Number.isFinite(startedAtMs) || !Number.isFinite(atMs)) return null;
 	return Math.floor(Math.max(0, atMs - startedAtMs) / 1000);
 }
+
+/// Past this without a position the page stops saying "delayed" and says the
+/// signal is lost, with the time of the last one. Dead zones of a few minutes
+/// are ordinary on a trail; half an hour is worth stating. It changes words
+/// only, so it costs a multi-day runner nothing: the next ping undoes it, and
+/// no alert reads it (decisions § 3522).
+export const LIVE_SIGNAL_LOST_AFTER_MS = 30 * 60_000;
+
+/// Whether the silence since `sinceMs` (the last ping, or the start of a share
+/// that has none) is long enough to say so. False for an unknown instant: there
+/// is no time to state.
+export function isLongSilence(sinceMs: number | null, nowMs: number): boolean {
+	if (sinceMs == null || !Number.isFinite(sinceMs)) return false;
+	return nowMs - sinceMs >= LIVE_SIGNAL_LOST_AFTER_MS;
+}
+
+/// `concluded_at` is the recorder phone's clock and a ping's `at` the server's.
+export const CONCLUSION_SLACK_MS = 2 * 60_000;
+
+export type LiveEnding = 'running' | 'share-ended' | 'finished';
+
+/// What a run's row says about its ending. `concluded_at` alone means the
+/// SHARE ended: "Stop sharing" and a sign-out stamp it while the recording goes
+/// on, and only the finishing save writes a duration. A ping clearly later than
+/// the conclusion means the runner shared again, which leaves the stamp behind.
+export function liveEnding(run: {
+	concludedAtMs: number | null;
+	durationS: number;
+	lastPingAtMs: number | null;
+}): LiveEnding {
+	if (run.concludedAtMs == null) return 'running';
+	if (run.durationS > 0) return 'finished';
+	if (run.lastPingAtMs != null && run.lastPingAtMs > run.concludedAtMs + CONCLUSION_SLACK_MS) {
+		return 'running';
+	}
+	return 'share-ended';
+}

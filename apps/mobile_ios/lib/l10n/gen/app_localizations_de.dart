@@ -7520,6 +7520,50 @@ class AppLocalizationsDe extends AppLocalizations {
   String get liveSpectatorBadgeStale => 'Verzögert';
 
   @override
+  String get liveSpectatorBadgeSignalLost => 'Signal verloren';
+
+  @override
+  String get liveSpectatorBadgeNoPosition => 'Keine Position';
+
+  @override
+  String get liveSpectatorBadgeSharingEnded => 'Freigabe beendet';
+
+  @override
+  String get liveSpectatorSignalLostTitle => 'Signal verloren';
+
+  @override
+  String liveSpectatorLastPositionAt(String time) {
+    return 'Letzte Position: $time';
+  }
+
+  @override
+  String get liveSpectatorSignalLostBody =>
+      'Seitdem ist nichts Neueres angekommen. Vielleicht hat das Handy kein Netz, ist pausiert oder der Akku ist leer. Diese Ansicht kann nicht erkennen, ob der Lauf noch läuft, und aktualisiert sich von selbst, sobald eine neue Position eintrifft.';
+
+  @override
+  String get liveSpectatorNoPositionTitle => 'Keine Position vorhanden';
+
+  @override
+  String liveSpectatorSharingSince(String time) {
+    return 'Freigabe gestartet: $time';
+  }
+
+  @override
+  String get liveSpectatorNoPositionBody =>
+      'Diese Ansicht hat keine Position vom Handy des Läufers. Positionen werden nach 48 Stunden gelöscht, eine ältere kann also schon weg sein. Diese Ansicht kann nicht erkennen, ob der Lauf noch läuft, und aktualisiert sich von selbst, sobald eine neue Position eintrifft.';
+
+  @override
+  String get liveSpectatorSharingEndedTitle => 'Die Live-Freigabe ist beendet';
+
+  @override
+  String get liveSpectatorSharingEndedBody =>
+      'Der Läufer hat die Freigabe gestoppt, oder der Lauf ist nicht mehr öffentlich. Das heißt nicht, dass der Lauf beendet ist.';
+
+  @override
+  String get liveSpectatorQuietUnchecked =>
+      'Diese Ansicht konnte gerade nicht nach einer neueren Position suchen, es kann also eine geben. Sie versucht es weiter.';
+
+  @override
   String get liveSpectatorBadgeApproximate => 'Ungefähr';
 
   @override

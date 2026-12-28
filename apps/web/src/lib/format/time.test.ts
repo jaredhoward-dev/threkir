@@ -7,6 +7,7 @@ import {
 	formatDate,
 	formatDateShort,
 	formatDateRange,
+	formatMomentWithZone,
 	DATE_RANGE_SHORT,
 	setActiveFormatLocale,
 } from './time';
@@ -281,4 +282,15 @@ test('formatDateRange — follows the active format locale by default', () => {
 	} finally {
 		setActiveFormatLocale(undefined);
 	}
+});
+
+test('formatMomentWithZone names the day, the time and the zone', () => {
+	const at = Date.parse('2026-05-30T11:05:00Z');
+	const zone = new Intl.DateTimeFormat('en', { timeZoneName: 'short' })
+		.formatToParts(at)
+		.find((p) => p.type === 'timeZoneName')!.value;
+	const text = formatMomentWithZone(at, 'en');
+	assert.ok(text.includes(zone), text);
+	assert.match(text, /:05/);
+	assert.match(text, /May/);
 });

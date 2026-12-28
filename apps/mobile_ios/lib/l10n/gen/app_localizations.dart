@@ -11305,6 +11305,78 @@ abstract class AppLocalizations {
   /// **'Delayed'**
   String get liveSpectatorBadgeStale;
 
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Signal lost'**
+  String get liveSpectatorBadgeSignalLost;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'No position'**
+  String get liveSpectatorBadgeNoPosition;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing ended'**
+  String get liveSpectatorBadgeSharingEnded;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Signal lost'**
+  String get liveSpectatorSignalLostTitle;
+
+  /// Quiet live share: when the last position arrived
+  ///
+  /// In en, this message translates to:
+  /// **'Last position: {time}'**
+  String liveSpectatorLastPositionAt(String time);
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing newer has arrived since then. The phone may be out of coverage, paused or out of power. This screen can't tell whether the run is still going, and it updates by itself if a new position arrives.'**
+  String get liveSpectatorSignalLostBody;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'No position to show'**
+  String get liveSpectatorNoPositionTitle;
+
+  /// Quiet live share with no position left: when sharing began
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing started: {time}'**
+  String liveSpectatorSharingSince(String time);
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'This screen has no position from the runner's phone. Positions are removed after 48 hours, so an older one may be gone. This screen can't tell whether the run is still going, and it updates by itself if a new position arrives.'**
+  String get liveSpectatorNoPositionBody;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'Live sharing has ended'**
+  String get liveSpectatorSharingEndedTitle;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'The runner stopped sharing, or the run is no longer public. That doesn't mean the run is finished.'**
+  String get liveSpectatorSharingEndedBody;
+
+  /// Live spectator, a share that went quiet or was ended; never says the run finished
+  ///
+  /// In en, this message translates to:
+  /// **'This screen couldn't check for a newer position just now, so there may be one. It keeps trying.'**
+  String get liveSpectatorQuietUnchecked;
+
   /// Status badge — last position is a coarse privacy-zone last-seen fix, not a precise location
   ///
   /// In en, this message translates to:

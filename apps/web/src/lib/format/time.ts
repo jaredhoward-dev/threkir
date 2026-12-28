@@ -145,6 +145,19 @@ export function formatDateShort(iso: string, locale: string | undefined = active
 	});
 }
 
+/** Weekday, day, month and time with the zone named, for an instant whose
+ * reader may be in another time zone than the person it is about. */
+export function formatMomentWithZone(ms: number, locale: string | undefined = activeLocale): string {
+	return new Date(ms).toLocaleString(locale, {
+		weekday: 'short',
+		day: 'numeric',
+		month: 'short',
+		hour: 'numeric',
+		minute: '2-digit',
+		timeZoneName: 'short',
+	});
+}
+
 /// `D Mon YYYY` fields, the shape `formatDate` renders one day in.
 export const DATE_RANGE_MEDIUM: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
 /// `D Mon` fields; the engine still adds the years when the span crosses one.

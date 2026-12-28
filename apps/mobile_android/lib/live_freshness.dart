@@ -118,3 +118,39 @@ int? raceClockS(int? startedAtMs, int? atMs) {
   final delta = atMs - startedAtMs;
   return delta <= 0 ? 0 : delta ~/ 1000;
 }
+
+/// Past this without a position the screen stops saying "delayed" and says the
+/// signal is lost, with the time of the last one. Dead zones of a few minutes
+/// are ordinary on a trail; half an hour is worth stating. It changes words
+/// only, so it costs a multi-day runner nothing: the next ping undoes it, and
+/// no alert reads it (decisions § 3522).
+const int liveSignalLostAfterMs = 30 * 60000;
+
+/// Whether the silence since [sinceMs] (the last ping, or the start of a share
+/// that has none) is long enough to say so. False for an unknown instant: there
+/// is no time to state.
+bool isLongSilence(int? sinceMs, int nowMs) =>
+    sinceMs != null && nowMs - sinceMs >= liveSignalLostAfterMs;
+
+/// `concluded_at` is the recorder phone's clock and a ping's `at` the server's.
+const int conclusionSlackMs = 2 * 60000;
+
+enum LiveEnding { running, shareEnded, finished }
+
+/// What a run's row says about its ending. `concluded_at` alone means the
+/// SHARE ended: "Stop sharing" and a sign-out stamp it while the recording goes
+/// on, and only the finishing save writes a duration. A ping clearly later than
+/// the conclusion means the runner shared again, which leaves the stamp behind.
+LiveEnding liveEnding({
+  required int? concludedAtMs,
+  required int durationS,
+  required int? lastPingAtMs,
+}) {
+  if (concludedAtMs == null) return LiveEnding.running;
+  if (durationS > 0) return LiveEnding.finished;
+  if (lastPingAtMs != null &&
+      lastPingAtMs > concludedAtMs + conclusionSlackMs) {
+    return LiveEnding.running;
+  }
+  return LiveEnding.shareEnded;
+}

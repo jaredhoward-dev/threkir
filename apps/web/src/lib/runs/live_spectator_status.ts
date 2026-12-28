@@ -13,6 +13,14 @@ export const FINISHED_SLACK_MS = 2 * 60 * 1000;
 /// dead socket sees the runner move within one or two pings.
 export const LIVE_POLL_FALLBACK_MS = 10_000;
 
+/// How often a page whose runner has gone quiet asks the table itself, in case
+/// its own socket is what went quiet.
+export const QUIET_CHECK_MS = 60_000;
+
+/// Past this without an answer from the server, the page says it could not
+/// look rather than letting the silence read as the runner's.
+export const FEED_CHECK_STALE_MS = 3 * QUIET_CHECK_MS;
+
 export type PostHydrateStatus = 'live' | 'finished' | 'waiting-gps';
 
 /// Every state the page can be in. `connecting` is "still finding the run
@@ -20,11 +28,13 @@ export type PostHydrateStatus = 'live' | 'finished' | 'waiting-gps';
 /// open, but the runner's phone has not published a position yet" — a phone
 /// whose GPS never clears the recorder's gate used to leave the spectator on
 /// "Connecting" for a whole walk with nothing to say why (issue #1300
-/// BUG-007).
+/// BUG-007). `share-ended` is "the runner stopped sharing, or the run is no
+/// longer public": it says nothing about the run being over.
 export type SpectatorStatus =
 	| 'connecting'
 	| 'waiting-gps'
 	| 'live'
+	| 'share-ended'
 	| 'finished'
 	| 'error'
 	| 'not-found'
@@ -77,7 +87,8 @@ export function statusAfterHydrate(opts: {
 
 /// The state after a ping arrives. Only a page still waiting for one goes
 /// live: a ping that lands after the run concluded, or after a safety link
-/// closed, must not reopen a page that has already said so.
+/// closed, must not reopen a page that has already said so. An ended share is
+/// reopened by `liveEnding`, which weighs the ping against the conclusion.
 export function statusOnPing(current: SpectatorStatus): SpectatorStatus {
 	return current === 'connecting' || current === 'waiting-gps' ? 'live' : current;
 }
