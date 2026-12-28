@@ -1,7 +1,7 @@
 /**
  * Data access layer — all Supabase queries in one place.
  */
-import { readSession, sessionUserId } from './session';
+import { currentSession, readSession, sessionUserId } from './session';
 import { supabase } from './supabase';
 import { edgeFunctionErrorCode, edgeFunctionErrorMessage } from './edge_function_error';
 import { DbError, dbError, isDuplicateKeyError, supabaseErrorFields, thrownMessage } from './supabase_error';
@@ -5158,10 +5158,12 @@ export async function fetchEventById(id: string): Promise<EventWithMeta | null> 
 
 /// Whether the event can still be read: false only when a read that worked found
 /// no row, which is what a deleted event and a hidden one both answer. A failed
-/// read throws.
+/// read throws, and so does a sign-in that could not be refreshed: the event is
+/// then asked for as nobody, who may not see it.
 export async function canReadEvent(id: string): Promise<boolean> {
 	const { data, error } = await supabase.from('events').select('id').eq('id', id).maybeSingle();
 	if (error) throw dbError(error);
+	if (data === null) await currentSession();
 	return data !== null;
 }
 

@@ -157,10 +157,24 @@ test('live/event: a board refresh asks only what the last one did not answer', (
 
 test('the event page reads what a change touched, and nothing while hidden', () => {
 	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
-	assert.match(eventPage, /table: 'event_results',\s*filter: `event_id=eq\.\$\{event\.id\}`\s*\},\s*onResultRow\s*\)/);
-	assert.match(eventPage, /if \(document\.hidden\) reloadOwed = true;/);
+	const from = eventPage.indexOf('function subscribeRealtime()');
+	const blocks = eventPage.slice(from, eventPage.indexOf('.subscribe(', from)).split('.on(');
+	const handler = (named: string) => {
+		const found = blocks.filter((b) => b.includes(named));
+		assert.equal(found.length, 1, named);
+		return found[0];
+	};
+	assert.match(handler("table: 'event_results'"), /\(\) => resultReads\.changed\(\)/);
+	assert.match(handler("table: 'race_sessions'"), /\(\) => raceReads\.changed\(\)/);
+	assert.match(handler("event: 'race-state-changed'"), /\(\) => raceReads\.changed\(\)/);
+	assert.match(handler("table: 'event_attendees'"), /\(isOwnPlace\(change, myUserId\) \? pageReads : peopleReads\)\.changed\(\)/);
+	assert.match(handler("table: 'club_posts'"), /postMayBeOnPage\(change, event\.id, eventPosts\.map\(\(p\) => p\.id\)\)\) postReads\.changed\(\)/);
+	assert.doesNotMatch(blocks.join(''), /reloadInstance|load\(/, 'a change must not read the whole page itself');
+	// The parts read the whole page only through what tells them it is owed.
+	assert.equal([...eventPage.matchAll(/new ChangeReads\(/g)].length, 5);
+	assert.match(eventPage, /if \(subscribedBefore\) setTimeout\(\(\) => pageReads\.changed\(\)/);
 	assert.match(eventPage, /event &&\s*isAthletic &&\s*!\(raceKnown/);
-	assert.match(eventPage, /resultsRefetcher\.dispose\(\);/);
+	assert.match(eventPage, /for \(const r of \[pageReads, peopleReads, postReads, raceReads, resultReads\]\) r\.dispose\(\);/);
 });
 
 test('live/event: both refetchers are disposed on destroy', () => {

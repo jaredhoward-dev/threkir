@@ -22,12 +22,14 @@
 		PAID_EVENT_DELETE_REFUSAL,
 	} from '#lib/core/data.ts';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
+	import { currentSession } from '#lib/core/session.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtPace, formatDistance } from '#lib/format/units.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { courseTimesOccurrence } from '#lib/social/event_park_course.ts';
 	import { describeRecurrence } from '#lib/social/recurrence.ts';
+	import { ReadOrder } from '#lib/runs/change_reads.ts';
 	import { isPaidPlaceRefusal, sendRsvp } from '#lib/social/rsvp_send.ts';
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -59,6 +61,7 @@
 	// A read that worked no longer found the run this page is showing (decisions
 	// § 3480): deleted, hidden, or readable only while the viewer was going.
 	let gone = $state(false);
+	const reads = new ReadOrder();
 	const lifetime = componentLifetime();
 
 	const myId = $derived(auth.user?.id ?? null);
@@ -73,9 +76,13 @@
 		loading = event === null;
 		loadError = null;
 		try {
+			const turn = reads.begin();
 			const ev = await fetchEventById(id);
 			if (!ev) {
-				gone = event !== null;
+				// A sign-in that could not be refreshed reads as nobody, who may
+				// not see the run: that throws here and is told as a failed read.
+				await currentSession();
+				if (reads.lands('run', turn)) gone = event !== null;
 				return;
 			}
 			// The page appears only once the meeting point has been asked for, and
@@ -83,6 +90,8 @@
 			// and could not save.
 			const [names] = await Promise.all([fetchClubNames([ev.club_id]), loadMeetPoint(ev.id)]);
 			hostName = names[ev.club_id] ?? null;
+			// A later check found it gone.
+			if (!reads.lands('run', turn) && gone) return;
 			event = ev;
 			gone = false;
 		} catch (e) {
@@ -125,8 +134,10 @@
 	/// fails is no answer and says nothing.
 	async function checkStillThere() {
 		if (!event || loading) return;
+		const turn = reads.begin();
 		try {
 			const there = await canReadEvent(event.id);
+			if (!reads.lands('run', turn)) return;
 			if (there && gone) await load();
 			else if (!there) gone = true;
 		} catch (e) {
@@ -178,13 +189,16 @@
 				// A blocked runner's RSVP is what kept the run readable (decisions
 				// § 3367), so the re-read may find no run. The answer went in
 				// either way.
+				const turn = reads.begin();
 				const fresh = await fetchEventById(eventId);
+				if (!fresh) await currentSession();
+				const newest = reads.lands('run', turn);
 				if (fresh) event = fresh;
 				else {
 					if (dropped) {
 						event = { ...answered, viewer_rsvp: null, attendee_count: Math.max(0, answered.attendee_count - 1) };
 					}
-					gone = true;
+					if (newest) gone = true;
 				}
 			} catch (e) {
 				// The answer was saved; only what it is now could not be read.
@@ -345,7 +359,7 @@
 						class:btn-secondary={going}
 						aria-pressed={going}
 						aria-disabled={rsvpBusy || gone}
-						onclick={toggleGoing}
+						onclick={handsFocus(toggleGoing, ['[data-testid="group-run-rsvp-unknown"] + button', '[data-testid="group-run-heading"]'])}
 						data-testid="group-run-going"
 					>
 						<span class="material-symbols" aria-hidden="true">{going ? 'check_circle' : 'directions_run'}</span>

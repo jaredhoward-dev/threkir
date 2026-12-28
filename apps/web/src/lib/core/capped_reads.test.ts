@@ -23,6 +23,7 @@ import { computeRunStreaks } from '../runs/streaks.ts';
 import { exerciseProgress } from '../gym/exercise_history.ts';
 import { workoutPrs } from '../gym/gym_prs.ts';
 import { liftsFromSetHistory } from '../gym/lift_load.ts';
+import { RACE_BOARD_COLS, RACE_TRAIL_COLS } from '../runs/race_leaderboard.ts';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -564,6 +565,34 @@ test('fetchLatestRacePings: an ordinary field is one request, and a failed page 
 	requests = [];
 	failAt = 1;
 	await assert.rejects(data.fetchLatestRacePings(RACE.event_id, RACE.instance_start));
+});
+
+test('the live board and its trails ask for what they draw, and never a heart rate', async () => {
+	tables.latest_race_pings = racePings(2500);
+	await data.fetchLatestRacePings(RACE.event_id, RACE.instance_start);
+	const board = requests.map((u) => u.searchParams.get('select'));
+	requests = [];
+	await data.fetchRecentRacePings(RACE.event_id, RACE.instance_start);
+	const trails = requests.map((u) => u.searchParams.get('select'));
+	// supabase-js takes the spaces out of a select list.
+	assert.deepEqual(board, Array(3).fill(RACE_BOARD_COLS.replaceAll(' ', '')));
+	assert.deepEqual(trails, [RACE_TRAIL_COLS.replaceAll(' ', '')]);
+	for (const select of [...board, ...trails]) assert.doesNotMatch(select ?? '*', /\*|bpm/);
+});
+
+test('canReadEvent: no row is "gone" only for a viewer whose sign-in could be read', async () => {
+	const { auth } = globals.__cappedReads as { auth: { getSession: () => Promise<unknown> } };
+	const real = auth.getSession;
+	try {
+		auth.getSession = async () => ({ data: { session: null }, error: null });
+		assert.equal(await data.canReadEvent('event-1'), false);
+		auth.getSession = async () => ({ data: { session: null }, error: new Error('no refresh') });
+		await assert.rejects(data.canReadEvent('event-1'));
+		tables.events = [{ id: 'event-1' }];
+		assert.equal(await data.canReadEvent('event-1'), true, 'a row that was read needs no sign-in');
+	} finally {
+		auth.getSession = real;
+	}
 });
 
 function raceResults(count: number, unranked: number): Row[] {

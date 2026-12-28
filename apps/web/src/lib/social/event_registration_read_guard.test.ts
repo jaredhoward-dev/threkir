@@ -115,7 +115,29 @@ test('an empty answer replaces what is on screen only once the event is known to
 	assert.ok(checked > 0 && checked < body.indexOf('attendees = roster.value.rows'));
 	assert.match(page, /if \(held && !fresh\) await throwIfGone\(id\);/);
 	assert.match(page, /heldRows\.length > 0 && rows\.length === 0/);
-	assert.match(page, /if \(\(!ev \|\| !clubRead\.club\) && event && club\) \{\s*markGone\(\);\s*return;/);
+	assert.match(
+		page,
+		/if \(!there\) await currentSession\(\);\s*if \(lifetime\.aborted\) return;\s*if \(event && club && \(!landEvent\(turn, there\) \|\| !there\)\) return;\s*club = clubRead\.club;/,
+	);
+	const fnOf = (name: string) => {
+		const start = page.indexOf(`function ${name}(`);
+		assert.ok(start > 0, name);
+		return page.slice(start, page.indexOf('\n\t}\n', start));
+	};
+	for (const [name, drawn] of [
+		['readChangedPeople', 'attendees = roster.rows'],
+		['readChangedPosts', 'eventPosts = posts'],
+		['readChangedRace', 'raceSession = fresh'],
+		['readChangedResults', 'results = rows'],
+	]) {
+		const fn = fnOf(name);
+		const asked = fn.indexOf('await throwIfGone(id);');
+		assert.ok(asked > 0 && asked < fn.indexOf(drawn), name);
+		assert.ok(fn.indexOf('reads.lands(') < fn.indexOf(drawn), `${name}: an older answer must not be drawn`);
+	}
+	// Neither verdict may replace one from a check that began after it.
+	assert.match(fnOf('landEvent'), /if \(!reads\.lands\('event', turn\)\) return !eventGone;/);
+	assert.match(fnOf('stillThere'), /const turn = reads\.begin\(\);\s*const there = await canReadEvent\(id\);/);
 });
 
 for (const loc of SUPPORTED_LOCALES) {
