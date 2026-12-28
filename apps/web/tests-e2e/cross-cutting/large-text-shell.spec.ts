@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { openAtTextSize } from '../fixtures/large-text';
 import { MIN_TAP_TARGET_PX } from '../fixtures/tap-targets';
 import { expect, test } from '../fixtures/test';
 import { USER_A } from '../fixtures/users';
@@ -9,17 +10,7 @@ import { USER_A } from '../fixtures/users';
  * The app shell at twice the text size on a 320 px screen (WCAG 1.4.4, 1.4.10,
  * decisions § 3500). The rail and the page gutters are in rem, so they doubled
  * and left 112 px, narrower than one German button word.
- *
- * The size is set where a reader sets it, in the browser: a font size put on
- * <html> scales the rems but not the media query the shell answers with.
  */
-async function setBrowserTextSize(page: Page, px: number) {
-	const client = await page.context().newCDPSession(page);
-	await client.send('Page.setFontSizes', { fontSizes: { standard: px } });
-}
-
-const rootFontSize = (page: Page) =>
-	page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
 
 /** The page's own box and the space inside its gutters, in px. */
 const pageBox = (page: Page) =>
@@ -31,7 +22,10 @@ const pageBox = (page: Page) =>
 			width: r.width,
 			start: r.left + parseFloat(cs.paddingLeft),
 			end: r.right - parseFloat(cs.paddingRight),
-			screen: document.documentElement.clientWidth
+			// The root's box, not its clientWidth: `scrollbar-gutter: stable` keeps
+			// 10px free, and headless Chromium, which draws no scrollbar, leaves
+			// that out of clientWidth.
+			screen: document.documentElement.getBoundingClientRect().width
 		};
 	});
 
@@ -43,12 +37,8 @@ test.describe('the app shell at a large text size', () => {
 	});
 
 	async function openLarge(page: Page) {
-		await setBrowserTextSize(page, 32);
-		await page.goto('/challenges');
+		await openAtTextSize(page, '/challenges', 32);
 		await expect(page.locator('#main-content .page')).toBeVisible();
-		// Gym and Nutrition join the navigation once their reads land.
-		await page.waitForLoadState('networkidle');
-		expect(await rootFontSize(page), 'the browser text size did not take').toBe(32);
 	}
 
 	test('the page has the whole width, and a German button word fits it', async ({ page }) => {
