@@ -747,9 +747,9 @@ void main() async {
         // A finished backup holds the account's whole history and waits in
         // memory to be shared; its screen only drops it while it is open.
         FullBackupJob.instance.clear();
-        // Queued race finisher times are filed under whoever is signed in
-        // when they replay; the departing account's go with it, as on Wear.
-        wipes.add(clearPendingRaceResults());
+        // The departing account's queued race finisher times go with it, as
+        // on Wear. Another account's wait for it, like the runs they are of.
+        wipes.add(clearPendingRaceResults(departing: departingUserId));
         // The device's copy of the parkrun athlete number is the departing
         // runner's; the next account reads only its own, but sign-out is the
         // boundary where none of it should remain.

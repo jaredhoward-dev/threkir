@@ -7173,6 +7173,12 @@ abstract class AppLocalizations {
   /// **'{deleted} deleted; {failed} failed — check your connection.'**
   String routesDeletePartial(int deleted, int failed);
 
+  /// Banner when the account changed while several routes were being deleted: how many were deleted, and how many wait for the account that asked
+  ///
+  /// In en, this message translates to:
+  /// **'The signed-in account changed, so deleting stopped. {deleted} deleted; {waiting} will be deleted when the first account signs in here again.'**
+  String routesDeleteAccountChanged(int deleted, int waiting);
+
   /// Banner shown after a successful bulk delete of routes
   ///
   /// In en, this message translates to:
@@ -15611,6 +15617,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You were signed out, so nothing was deleted.'**
   String get deleteAfterSignOut;
+
+  /// Error detail, on its own or after 'Save failed:': the form or page was opened by one account and saved after another had signed in, or after a sign-out
+  ///
+  /// In en, this message translates to:
+  /// **'The signed-in account changed, so this was not saved.'**
+  String get accountChangedNotSaved;
 
   /// Banner when a deleted item is put back in its list, because Recently deleted was not available to keep it
   ///

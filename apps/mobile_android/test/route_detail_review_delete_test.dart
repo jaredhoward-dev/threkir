@@ -38,13 +38,25 @@ class _ReviewsApi extends ApiClient {
   final String reviewerId;
   final bool deleteThrows;
   int deleteCalls = 0;
+  String? user = 'viewer';
 
   @override
-  String? get userId => 'viewer';
+  String? get userId => user;
 
   @override
   Future<List<cm.RouteReviewRow>> getRouteReviews(String routeId) async =>
       [_review(userId: reviewerId)];
+
+  int upserts = 0;
+
+  @override
+  Future<void> upsertRouteReview({
+    required String routeId,
+    required int rating,
+    String? comment,
+  }) async {
+    upserts++;
+  }
 
   @override
   Future<void> deleteRouteReview(String routeId) async {
@@ -176,5 +188,27 @@ void main() {
               'still holds it');
       expect(find.textContaining("Couldn't delete the review"), findsOneWidget);
     });
+  });
+
+  // decisions § 3524
+  testWidgets('a review sent after the account changed is not filed as the '
+      'next one\'s', (tester) async {
+    final api = _ReviewsApi(reviewerId: 'somebody');
+    await _pump(tester, api);
+    final l10n = AppLocalizations.of(
+        tester.element(find.byType(RouteDetailScreen)));
+    await tester.tap(find.text(l10n.routeDetailRate));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    api.user = 'somebody-else';
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(api.upserts, 0);
+    expect(find.text(l10n.routeDetailReviewFailed(l10n.accountChangedNotSaved)),
+        findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
   });
 }

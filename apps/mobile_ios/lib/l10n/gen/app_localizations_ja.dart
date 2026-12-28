@@ -4402,6 +4402,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String routesDeleteAccountChanged(int deleted, int waiting) {
+    return 'サインイン中のアカウントが変わったため、削除を中止しました。$deleted件を削除しました。残りの$waiting件は、最初のアカウントでこの端末に再びサインインすると削除されます。';
+  }
+
+  @override
   String routesDeleteDone(int count) {
     return '$count件のルートを削除しました。';
   }
@@ -9660,6 +9665,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get deleteAfterSignOut => 'サインアウトしたため、何も削除されていません。';
+
+  @override
+  String get accountChangedNotSaved => 'サインイン中のアカウントが変わったため、保存されませんでした。';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

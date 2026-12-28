@@ -249,6 +249,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   id: r.track,
             },
             otherCopies: mapped,
+            readFor: account,
           );
         } catch (e) {
           debugPrint('[ImportScreen] filling stored runs\' maps failed: $e');
@@ -361,7 +362,10 @@ class _ImportScreenState extends State<ImportScreen> {
         _withheldRouteIds = const {};
         _outcome = _ImportOutcome.failed;
         _status = l10n.importHealthFailed(
-            _healthLabel(l10n), friendlyError(l10n, e));
+            _healthLabel(l10n),
+            e is ImportAccountChanged
+                ? importErrorText(l10n, e)
+                : friendlyError(l10n, e));
       });
     }
   }
@@ -384,6 +388,7 @@ class _ImportScreenState extends State<ImportScreen> {
         Set<String> inTrash,
         int parkedCount
       })> _backfillHealthConnectTracks() async {
+    final account = widget.apiClient?.userId;
     final routes = await _fetchHealthRoutes();
     if (routes.tracks.isEmpty) {
       return (
@@ -415,7 +420,8 @@ class _ImportScreenState extends State<ImportScreen> {
         debugPrint('Route backfill could not read the left-out copies: $e');
       }
     }
-    return _fillHealthConnectTracks(routes.tracks, otherCopies: otherCopies);
+    return _fillHealthConnectTracks(routes.tracks,
+        otherCopies: otherCopies, readFor: account);
   }
 
   /// Write [tracks], keyed by Health Connect session, onto the stored runs
@@ -430,6 +436,7 @@ class _ImportScreenState extends State<ImportScreen> {
       })> _fillHealthConnectTracks(
     Map<String, List<Waypoint>> tracks, {
     required List<Run> otherCopies,
+    required String? readFor,
   }) async {
     // Open only the runs a released route can actually fill: the summary
     // index carries source, external_id and the effort, so the whole history
@@ -449,9 +456,11 @@ class _ImportScreenState extends State<ImportScreen> {
     // object identity, and our own `filled` copies can never match it.
     final storedFilled = <Run>[];
     for (final run in filled) {
-      storedFilled.add(await widget.runStore.save(run));
+      storedFilled
+          .add(await widget.runStore.saveImport(run, readFor: readFor));
     }
 
+    widget.runStore.requireAccount(readFor);
     final api = widget.apiClient;
     final userId = api?.userId;
     var pushDeferredCount = 0;

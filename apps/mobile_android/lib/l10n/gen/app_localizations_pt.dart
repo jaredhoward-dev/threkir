@@ -4724,6 +4724,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String routesDeleteAccountChanged(int deleted, int waiting) {
+    return 'A conta com sessão iniciada mudou, por isso a eliminação parou. Eliminadas: $deleted. A eliminar quando a primeira conta voltar a iniciar sessão aqui: $waiting.';
+  }
+
+  @override
   String routesDeleteDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -10488,6 +10493,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get deleteAfterSignOut =>
       'A sessão foi terminada, por isso nada foi eliminado.';
+
+  @override
+  String get accountChangedNotSaved =>
+      'A conta com sessão iniciada mudou, por isso isto não foi guardado.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {
@@ -34341,6 +34350,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String routesDeleteAccountChanged(int deleted, int waiting) {
+    return 'A conta conectada mudou, por isso a exclusão parou. Excluídas: $deleted. A excluir quando a primeira conta entrar aqui de novo: $waiting.';
+  }
+
+  @override
   String routesDeleteDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -40101,6 +40115,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get deleteAfterSignOut =>
       'A sessão foi encerrada, então nada foi excluído.';
+
+  @override
+  String get accountChangedNotSaved =>
+      'A conta conectada mudou, por isso isto não foi salvo.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

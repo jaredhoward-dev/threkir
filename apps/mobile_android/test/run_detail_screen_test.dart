@@ -416,9 +416,10 @@ class _DeleteFailApi extends ApiClient {
 class _DeleteGatedApi extends ApiClient {
   final gate = Completer<void>();
   int calls = 0;
+  String? user = 'user-1';
 
   @override
-  String? get userId => 'user-1';
+  String? get userId => user;
 
   @override
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
@@ -2641,6 +2642,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       return runStore;
     }
+
+    // decisions § 3524
+    testWidgets('Delete confirmed after the account changed deletes nothing '
+        'and says so', (tester) async {
+      final run = _run();
+      final api = _DeleteGatedApi();
+      final store = await pumpForDelete(tester, run, apiClient: api);
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Delete run'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        api.user = 'user-2';
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+        await pumpEventQueue();
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('You were signed out, so nothing was deleted.'),
+          findsOneWidget);
+      expect(api.calls, 0);
+      expect(store.hasRun(run.id), isTrue);
+      await tester.pump(const Duration(seconds: 7));
+    });
 
     testWidgets('Delete, leave, Keep: the first request does not take the run',
         (tester) async {

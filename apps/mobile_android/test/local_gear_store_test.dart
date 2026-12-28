@@ -6,6 +6,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/local_gear_store.dart';
+import '../lib/offline_sync_store.dart' show OfflineSyncStore, SyncState;
 
 /// Fake [ApiClient] that records gear CRUD calls and lets a test
 /// inject per-method failure modes. Tracks the order of operations
@@ -635,6 +636,87 @@ void main() {
       final drained = await store.syncWithServer(api);
       expect(drained, 0);
       expect(api.calls, isEmpty);
+    });
+  });
+
+  // decisions § 3524
+  group('an edit of a form open over a sign-out', () {
+    const id = 'abc-123';
+    const row = {
+      'id': id,
+      'kind': 'shoe',
+      'name': 'Before',
+      'brand': 'Saucony',
+      'retired_at': null,
+      'total_distance_m': 100,
+    };
+    String? signedIn;
+
+    setUp(() {
+      signedIn = 'a';
+      OfflineSyncStore.currentUserIdProvider = () => signedIn;
+    });
+    tearDown(() => OfflineSyncStore.currentUserIdProvider = null);
+
+    Future<void> signOut() async {
+      signedIn = null;
+      await store.clear();
+    }
+
+    test('is kept once the same person is back, before any refresh', () async {
+      await store.replaceFromServer([row]);
+      final mark = store.accountMark();
+      final opened = store.byId(id);
+      await signOut();
+      signedIn = 'a';
+
+      expect(
+          await store.updateLocal(id, {'name': 'After'},
+              mark: mark, opened: opened),
+          isTrue);
+      expect(store.rows.single['name'], 'After');
+      expect(store.rows.single['brand'], 'Saucony');
+      expect(store.rowsById[id]!.syncState, SyncState.pendingUpdate);
+    });
+
+    test('keeps an item never sent as one to create', () async {
+      final made = await store.createLocal(
+          mark: store.accountMark(), kind: 'shoe', name: 'Before');
+      final mark = store.accountMark();
+      final opened = store.byId(made.id);
+      await signOut();
+      signedIn = 'a';
+      await store.updateLocal(made.id, {'name': 'After'},
+          mark: mark, opened: opened);
+      expect(store.rowsById[made.id]!.syncState, SyncState.pendingCreate);
+    });
+
+    test('is refused under anybody else, and nothing is written', () async {
+      await store.replaceFromServer([row]);
+      final mark = store.accountMark();
+      final opened = store.byId(id);
+      await signOut();
+      for (final now in [null, 'b']) {
+        signedIn = now;
+        await expectLater(
+            store.updateLocal(id, {'name': 'After'},
+                mark: mark, opened: opened),
+            throwsStateError);
+        expect(store.rowsById, isEmpty);
+      }
+    });
+
+    test('does not put back an item deleted with no sign-out', () async {
+      final made = await store.createLocal(
+          mark: store.accountMark(), kind: 'shoe', name: 'Before');
+      final mark = store.accountMark();
+      final opened = store.byId(made.id);
+      await store.deleteLocal(made.id);
+      expect(
+          await store.updateLocal(made.id, {'name': 'After'},
+              mark: mark, opened: opened),
+          isFalse);
+      expect(store.rows, isEmpty);
     });
   });
 }

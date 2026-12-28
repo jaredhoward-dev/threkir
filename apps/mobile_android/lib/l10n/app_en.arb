@@ -5953,6 +5953,18 @@
       }
     }
   },
+  "routesDeleteAccountChanged": "The signed-in account changed, so deleting stopped. {deleted} deleted; {waiting} will be deleted when the first account signs in here again.",
+  "@routesDeleteAccountChanged": {
+    "description": "Banner when the account changed while several routes were being deleted: how many were deleted, and how many wait for the account that asked",
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "waiting": {
+        "type": "int"
+      }
+    }
+  },
   "routesDeleteDone": "{count, plural, one{{count} route deleted.} other{{count} routes deleted.}}",
   "@routesDeleteDone": {
     "description": "Banner shown after a successful bulk delete of routes",
@@ -13452,6 +13464,10 @@
   "deleteAfterSignOut": "You were signed out, so nothing was deleted.",
   "@deleteAfterSignOut": {
     "description": "Shown when a workout or routine was to be deleted, but the phone was signed out while the delete question was open"
+  },
+  "accountChangedNotSaved": "The signed-in account changed, so this was not saved.",
+  "@accountChangedNotSaved": {
+    "description": "Error detail, on its own or after 'Save failed:': the form or page was opened by one account and saved after another had signed in, or after a sign-out"
   },
   "recentlyDeletedNotDeleted": "{name} is back. It couldn't go to Recently deleted, so it wasn't deleted.",
   "@recentlyDeletedNotDeleted": {

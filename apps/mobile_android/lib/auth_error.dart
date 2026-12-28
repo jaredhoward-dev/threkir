@@ -1,6 +1,7 @@
 import 'dart:io' show SocketException;
 
 import 'auth_validation.dart';
+import 'imported_run_id.dart' show ImportAccountChanged;
 import 'l10n/gen/app_localizations.dart';
 
 /// Friendly, actionable categories an auth failure maps to. The raw
@@ -165,6 +166,7 @@ bool signUpErrorRevealsAccountExistence(AuthErrorKind kind) =>
 /// generic fallback. Route every rendered `_error =` assignment on those
 /// screens through this and keep the raw string in `debugPrint` only.
 String friendlyError(AppLocalizations l10n, Object error) {
+  if (error is ImportAccountChanged) return l10n.accountChangedNotSaved;
   switch (classifyAuthError(error)) {
     case AuthErrorKind.offline:
       return l10n.authErrorOffline;
