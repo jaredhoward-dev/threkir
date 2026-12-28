@@ -12,7 +12,7 @@
 ///
 /// The handlers are the real ones. The database here is a model: the delete
 /// trigger, the capacity trigger and the two worklists are written again from
-/// 20280629150000, 20280701100000, 20280705100000, 20280707100000 and 20280710100000, whose own tests (payments_accounted_for_test.sql,
+/// 20280629150000, 20280701100000, 20280705100000, 20280707100000, 20280710100000 and 20280725800000, whose own tests (payments_accounted_for_test.sql,
 /// payment_problems_partial_dropped_test.sql, standing_payment_outlives_order_test.sql, erased_buyer_refund_test.sql,
 /// event_capacity_waitlist_test.sql)
 /// pin them. Refunds are also made after an erasure, or before it with us told
@@ -45,6 +45,7 @@ const PART = 500;
 const WHOLE_SETTLED_BY = ['refund_returned', 'refund_stuck', 'origin_unknown'];
 const PART_SETTLED_BY = ['part_refund_returned', 'refund_returned', 'refund_stuck'];
 const STANDING_REASONS = ['part_refund_returned', 'date_dropped'];
+const BY_HAND_WHILE_DROPPED = ['part refunded while dropped', 'refunded while dropped'];
 
 const HOUR = 3_600_000;
 
@@ -267,7 +268,7 @@ class Ledger {
     }
     if (state === null && charged) [state, standing] = ['refunded', true];
     if (state === null || this.t.unmatched_payments.some((u) => u.stripe_payment_intent_id === old.stripe_payment_intent_id)) return;
-    const dated = table === 'event_orders' && charged && (state === 'refunded' || state === 'needs_person') && !this.returnedByHand(old.id);
+    const dated = table === 'event_orders' && charged && state !== 'refund_failed' && this.t.events.length > 0 && !this.returnedByHand(old.id);
     const failures = this.t.payment_refunds.filter((x) => state !== 'refunded' || standing || (x.failed_at as string) < (old.refunded_at as string));
     this.t.unmatched_payments.push({
       id: old.id,
@@ -410,6 +411,7 @@ async function life(seed: number): Promise<string> {
   let calm = false;
   let hadSeat = false;
   let ownerThere = true;
+  const reached = new Set<string>();
 
   if (donation) {
     db.t.donations.push({ id: RECORD, status: 'pending', amount_cents: 2000, refunded_cents: 0, stripe_payment_intent_id: null });
@@ -602,12 +604,15 @@ async function life(seed: number): Promise<string> {
     if (PART_SETTLED_BY.includes(p.reason)) { for (const x of payment.parts) x.owed = false; }
     settle();
   };
+  // An erased buyer's payment whose dropped date a person has, settled or not.
+  const withAPerson = () => db.t.unmatched_payments.find((u) => u.reason === 'record_deleted' && u.state === 'needs_person');
   // A payment that stands, here or in what its erasure left.
   const standingPayment = () => {
     const live = (db.order ?? db.t.donations[0]) as Row | undefined;
     const pi = live
       ? (live.status === 'paid' || live.status === 'partially_refunded') && live.stripe_payment_intent_id
-      : db.t.unmatched_payments.find((u) => u.reason === 'record_deleted' && u.state === 'refunded' && u.refunded_at === null)?.stripe_payment_intent_id;
+      : (withAPerson() ?? db.t.unmatched_payments.find((u) => u.reason === 'record_deleted' && u.state === 'refunded' && u.refunded_at === null))
+        ?.stripe_payment_intent_id;
     return payments.find((p) => p.pi === pi && standing(p) + p.byHand === 0);
   };
   // Somebody gives a part back from the dashboard, and Stripe tells us when it can.
@@ -616,13 +621,16 @@ async function life(seed: number): Promise<string> {
     if (!p || p.parts.length === 2) return;
     const id = `re_${p.pi}_part_${p.parts.length}`;
     p.parts.push({ id, bounced: false, owed: false, short: false });
+    if (withAPerson()) reached.add('part refunded while dropped');
     say(`part ${id}`);
     events.push({ type: 'part', payment: p, refund: id, at: now(), done: false });
   };
   // Or all of it.
   const refundByHand = () => {
     const p = standingPayment();
-    if (p) refundAtStripe(p);
+    if (!p) return;
+    if (withAPerson()) reached.add('refunded while dropped');
+    refundAtStripe(p);
   };
   const bouncePart = () => {
     const p = payments.find((x) => x.parts.some((y) => !y.bounced));
@@ -687,8 +695,8 @@ async function life(seed: number): Promise<string> {
     else if (what === 'settle' && r.chance(0.5)) person();
     else if (what === 'bounce' && r.chance(0.5)) bounce();
     else if (what === 'echo') echo();
-    else if (what === 'part' && r.chance(0.4)) refundPart();
-    else if (what === 'refund' && r.chance(0.2)) refundByHand();
+    else if (what === 'part' && r.chance(withAPerson() ? 0.9 : 0.4)) refundPart();
+    else if (what === 'refund' && r.chance(withAPerson() ? 0.9 : 0.2)) refundByHand();
     else if (what === 'at once' && r.chance(0.5)) atOnce();
     else if (what === 'bounce part') bouncePart();
     else if (what === 'edit' && !donation && db.t.events.length > 0 && r.chance(0.4)) {
@@ -712,7 +720,7 @@ async function life(seed: number): Promise<string> {
   }
   if (db.seat()) hadSeat = true;
 
-  const ends: string[] = [];
+  const ends: string[] = [...reached];
   for (const p of payments) {
     const returned = standing(p) + p.byHand;
     const entries = db.problems().filter((x) => x.pi === p.pi);
@@ -757,4 +765,5 @@ Deno.test('every payment ends kept, returned once, or listed for a person', asyn
     const share = STANDING_REASONS.includes(end) ? 500 : 100;
     assert((ends.get(end) ?? 0) > LIFETIMES / share, `the walk hardly reaches "${end}": ${JSON.stringify([...ends])}`);
   }
+  for (const end of BY_HAND_WHILE_DROPPED) assert(ends.has(end), `the walk never reaches "${end}": ${JSON.stringify([...ends])}`);
 });
