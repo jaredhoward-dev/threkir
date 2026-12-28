@@ -198,6 +198,11 @@ class Ledger {
     return this.t.payment_problem_settlements.some((s) => s.problem_id === id && s.reason !== 'no_outcome');
   }
 
+  /// private.refund_settled_by_hand
+  refundSettled(id: unknown): boolean {
+    return this.t.payment_problem_settlements.some((s) => s.problem_id === id && s.reason !== 'no_outcome' && s.reason !== 'date_dropped');
+  }
+
   seat(): Row | undefined {
     return this.t.event_attendees.find((a) => a.order_id === RECORD && a.status !== 'waitlisted');
   }
@@ -513,10 +518,10 @@ async function life(seed: number): Promise<string> {
     const dayLater = calm || r.chance(0.5);
     if (dayLater) saved.clear();
     const o = charged();
-    if (o && (o.refund_owed_at || db.t.event_exceptions.length > 0) && !db.settled(o.id) && (dayLater || !o.refund_initiated_at)) {
+    if (o && (o.refund_owed_at || db.t.event_exceptions.length > 0) && !db.refundSettled(o.id) && (dayLater || !o.refund_initiated_at)) {
       await refundOrder(stripe, client, o as never);
     }
-    for (const u of db.t.unmatched_payments.filter((x) => x.state === 'refund_due' && !db.settled(x.id))) {
+    for (const u of db.t.unmatched_payments.filter((x) => x.state === 'refund_due' && !db.refundSettled(x.id))) {
       const pi = u.stripe_payment_intent_id as string;
       if (await unmatchedRefundDue(client, pi) !== 'due') continue;
       const result = await refundUnrecordedPayment(stripe, u.record_id as string, pi);

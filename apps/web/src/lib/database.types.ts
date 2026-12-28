@@ -9596,6 +9596,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      event_date_refund_state: {
+        Args: { p_event_id: string; p_instance_start: string }
+        Returns: string
+      }
       event_distance_m: { Args: { p_event_id: string }; Returns: number }
       event_gallery_photos: {
         Args: { p_event_id: string; p_instance: string; p_limit?: number }

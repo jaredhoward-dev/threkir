@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
 	applicationFeeCents,
 	salesCloseAt,
@@ -7,6 +8,9 @@ import {
 	resolveRefundEligibility,
 	occurrenceRefundState,
 	occurrenceRefunds,
+	canRefundNow,
+	refundNowCopy,
+	refundNowRefusalKey,
 	buyersOrder,
 	parseOccurrenceRefundSummary,
 	type OccurrenceRefundState,
@@ -215,6 +219,48 @@ test('occurrenceRefunds: one entry per date with a refund, in date order, matche
 	const [gone] = occurrenceRefunds([on('2026-07-22T18:00:00+00:00', dropped(order('paid')))], []);
 	assert.deepEqual([gone?.cancelled, gone?.state.dropped], [false, 1], 'a dropped date is shown though it was never cancelled');
 	assert.deepEqual(occurrenceRefunds([], []), []);
+});
+
+test('canRefundNow: a called-off date that owes, or a dropped one somebody paid for, never a date that is on', () => {
+	const row = (cancelled: boolean, ...orders: RefundableOrder[]) => ({
+		instanceStart: AT,
+		cancelled,
+		state: occurrenceRefundState(orders, cancelled)
+	});
+	assert.equal(canRefundNow(row(true, order('paid'))), true);
+	assert.equal(canRefundNow(row(false, dropped(order('paid')))), true);
+	assert.equal(canRefundNow(row(false, order('paid', true))), false, 'owed on a date that is on: the hourly retry has it');
+	for (const settled of [order('refunded'), order('refund_failed'), order('paid', true, true)]) {
+		assert.equal(canRefundNow(row(true, settled)), false);
+		assert.equal(canRefundNow(row(false, dropped(settled))), false);
+	}
+});
+
+test('Refund now speaks of refunds and never of cancelling, in every language', () => {
+	const done = { outcome: 'complete' as const, initiated: 2, already_refunded: 1, released: 0, failed: 0, failed_order_ids: [] };
+	assert.deepEqual(refundNowCopy(done), { key: 'clubEvent.refundNowStarted', n: 3, ok: true });
+	assert.deepEqual(refundNowCopy({ ...done, outcome: 'incomplete', failed: 1, failed_order_ids: ['a'] }), {
+		key: 'clubEvent.refundNowIncomplete',
+		n: 1,
+		ok: false
+	});
+	assert.equal(refundNowCopy({ ...done, initiated: 0, already_refunded: 0, released: 1 }), null);
+
+	assert.equal(refundNowRefusalKey('date_still_on'), null, 'the page reads itself again and says nothing');
+	const refusals = ['stripe_not_configured', 'not_event_organiser', 'refund_failed', ''].map(refundNowRefusalKey);
+	assert.deepEqual(refusals, [
+		'clubEvent.refundNowNotConfigured',
+		'clubEvent.refundNowNotOrganiser',
+		'clubEvent.refundNowFailed',
+		'clubEvent.refundNowFailed'
+	]);
+	const cancelling = /cancel|abgesagt|absagen|annul|キャンセル/i;
+	for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'pt-BR', 'pt-PT']) {
+		const source = readFileSync(new URL(`../i18n/locales/${locale}.ts`, import.meta.url), 'utf8');
+		const lines = source.split('\n').filter((l) => l.includes('"clubEvent.refundNow'));
+		assert.equal(lines.length, 5, locale);
+		for (const line of lines) assert.doesNotMatch(line, cancelling, locale);
+	}
 });
 
 test('buyersOrder: the order that holds the place wins over a newer one sent back', () => {

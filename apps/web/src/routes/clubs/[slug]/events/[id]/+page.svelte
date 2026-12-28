@@ -70,7 +70,7 @@
 		isOccurrenceCalledOff,
 		cancelEventInstance,
 		cancelEventSeries,
-		cancelPaidEventInstance,
+		refundEventDate,
 		PAID_EVENT_DELETE_REFUSAL,
 		fetchOccurrenceRefunds,
 		fetchMyReturnedPayment,
@@ -142,6 +142,9 @@
 	import { fromMinorUnits } from '#lib/format/minor_units.ts';
 	import {
 		registrationOpen,
+		canRefundNow,
+		refundNowCopy,
+		refundNowRefusalKey,
 		resolveRefundEligibility,
 		holdsPlace,
 		type OccurrenceRefunds,
@@ -2355,30 +2358,21 @@
 		}
 	}
 
-	/// Re-run the refunds of an occurrence that is already cancelled. The same
-	/// request as the cancel: it resumes whatever is still owed.
+	/// Refund what a date that is already off still owes. The server refuses one
+	/// that is on: another organiser may have put it back since the page read.
 	async function retryOccurrenceRefunds(instanceStart: string) {
 		if (!event || retryingRefundsFor) return;
 		retryingRefundsFor = instanceStart;
 		try {
-			// The request calls the date off again, so it goes only for one that
-			// still is: another organiser may have put it back since the page read.
-			if (!(await isOccurrenceCalledOff(event.id, instanceStart))) {
-				await load({ inPlace: true });
-				retryingRefundsFor = null;
-				return;
-			}
-		} catch (e) {
-			console.error('refund date check failed', e);
-			showToast(errorCopy(e, m, 'refund date check'), 'error');
-			retryingRefundsFor = null;
-			return;
+			const refunds = await refundEventDate(event.id, instanceStart);
+			const copy = refundNowCopy(refunds);
+			if (copy) showToast(m(copy.key, { n: copy.n }), copy.ok ? 'success' : 'error');
+		} catch (e: unknown) {
+			const key = refundNowRefusalKey(refusalCode(e));
+			if (key) showToast(errorCopy(e, m, key, key), 'error');
 		}
 		try {
-			reportOccurrenceRefunds(await cancelPaidEventInstance(event.id, instanceStart, null));
 			await load({ inPlace: true });
-		} catch (e: unknown) {
-			showToast(occurrenceCancelError(e), 'error');
 		} finally {
 			retryingRefundsFor = null;
 		}
@@ -3150,7 +3144,8 @@
 							{/if}
 							{#if row.state.owed > 0 && !row.cancelled}
 								<p>{m('clubEvent.occurrenceRefundsAuto')}</p>
-							{:else if row.state.owed > 0}
+							{/if}
+							{#if canRefundNow(row)}
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
