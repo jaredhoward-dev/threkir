@@ -5,7 +5,6 @@
 /// `startVisiblePoll` is the fixed-cadence sibling for a page one person reads.
 
 import type { VisibilitySource } from '../format/local_day_ticker';
-import { RACE_ARM_AFTER_MS } from '../social/event_primary';
 
 /// The live board when no ping has brought a read: a third of
 /// `LIVE_STALE_AFTER_MS`, so a runner still sending is not marked delayed for
@@ -15,9 +14,6 @@ export const LIVE_BOARD_POLL_CAP_MS = 120_000;
 /// The event page's race row.
 export const RACE_ROW_POLL_MS = 2_000;
 export const RACE_ROW_POLL_CAP_MS = 30_000;
-/// The same row once the race was cancelled, while it could be armed again.
-export const RACE_REARM_POLL_MS = 30_000;
-export const RACE_REARM_POLL_CAP_MS = 120_000;
 /// Results once the race has finished: they come in late and few, the read is
 /// the whole list, and the field's spectators are still there. Two hours of
 /// watching is at most sixty asks a tab; then the page says it has stopped
@@ -34,13 +30,6 @@ export const RACE_POLL_LIMIT_MS = 15_000;
 
 export function racePollDelay(baseMs: number, capMs: number, failures: number, random: number): number {
 	return Math.min(baseMs * 2 ** failures, capMs) * (1 + random / 4);
-}
-
-/// How much longer a cancelled race could be armed again: until the end of
-/// the time in which Arm is the director's next step. 0 once that is over.
-export function raceRearmMs(instanceStart: string, nowMs: number): number {
-	const until = new Date(instanceStart).getTime() + RACE_ARM_AFTER_MS;
-	return Number.isFinite(until) ? Math.max(0, until - nowMs) : 0;
 }
 
 export interface RacePollOptions<T> {

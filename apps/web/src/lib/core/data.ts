@@ -9315,7 +9315,7 @@ export const FEED_WINDOW_DAYS = 14;
 async function resolveFollowedAuthorIds(authorId?: string | null): Promise<string[]> {
 	const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 	// An expired sign-in that could not be refreshed is not a signed-out viewer.
-	if (sessionError) throw sessionError;
+	if (sessionError) throw dbError(sessionError);
 	const userId = sessionData.session?.user?.id;
 	if (!userId) return [];
 	// The whole followee set: a single read stops at PostgREST's max-rows

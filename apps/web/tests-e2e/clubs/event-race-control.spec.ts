@@ -340,37 +340,4 @@ test.describe('/clubs/[slug]/events/[id] — a finished race without realtime', 
 			await deleteEvent(eventId);
 		}
 	});
-
-	test('a cancelled race armed again is seen with no realtime', async ({ page }) => {
-		const startsAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-		const eventId = await insertEvent({
-			club_id: SYDNEY_RUN_CLUB_ID,
-			author_id: USER_A.id,
-			title: `e2e re-armed race ${Date.now()}`,
-			starts_at: startsAt
-		});
-		try {
-			await insertRaceSession({
-				event_id: eventId,
-				instance_start: startsAt,
-				status: 'cancelled',
-				finished_at: null
-			});
-			await page.clock.install();
-			await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
-			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
-			await expect(page.locator('[data-debug-race-status="cancelled"]')).toBeVisible({ timeout: 15_000 });
-
-			const { error } = await getAdminClient()
-				.from('race_sessions')
-				.update({ status: 'armed' })
-				.eq('event_id', eventId)
-				.eq('instance_start', startsAt);
-			expect(error).toBeNull();
-			await page.clock.fastForward(40_000);
-			await expect(page.locator('.race-banner')).toContainText(/Race armed/i, { timeout: 10_000 });
-		} finally {
-			await deleteEvent(eventId);
-		}
-	});
 });

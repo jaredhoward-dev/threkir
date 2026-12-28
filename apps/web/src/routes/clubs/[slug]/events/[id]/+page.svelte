@@ -13,15 +13,12 @@
 	import { initial, hashHue } from '#lib/format/avatar.ts';
 	import { runnerHandle } from '#lib/social/runner_handle.ts';
 	import {
-		RACE_REARM_POLL_CAP_MS,
-		RACE_REARM_POLL_MS,
 		RACE_ROW_POLL_CAP_MS,
 		RACE_ROW_POLL_MS,
 		RACE_ROW_TELL_AFTER,
 		RACE_RESULTS_POLL_CAP_MS,
 		RACE_RESULTS_POLL_FOR_MS,
 		RACE_RESULTS_POLL_MS,
-		raceRearmMs,
 		startRacePoll
 	} from '#lib/runs/race_poll.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
@@ -1833,34 +1830,28 @@
 	/**
 	 * Re-reads just the race row behind realtime, which is best-effort: a
 	 * dropped broadcast would leave a spectator on an old state. It stops once
-	 * the race is over and starts again for another date or a re-armed race; a
-	 * cancelled one is still read, slowly, while it could be armed again.
+	 * the race is over and starts again for another date.
 	 * Two seconds, because five let `event-race-control.spec.ts` miss the
 	 * armed banner on a cold channel.
 	 */
 	let racePolling = $state(false);
 	// The poll has failed for a while: the race drawn may be old.
 	let raceStale = $state(false);
-	// A cancelled race can be armed again until two hours after its start.
-	let raceCancelled = $derived(raceKnown && raceSession?.status === 'cancelled');
 	let racePollFor = $derived(
 		racePolling &&
 			event &&
-			!(raceKnown && raceSession?.status === 'finished') &&
-			!(raceCancelled && activeException)
+			!(raceKnown && (raceSession?.status === 'finished' || raceSession?.status === 'cancelled'))
 			? event.id
 			: null
 	);
 	$effect(() => {
 		const id = racePollFor;
 		const instance = activeInstance;
-		const rearmMs = raceCancelled && instance ? raceRearmMs(instance, Date.now()) : undefined;
 		raceStale = false;
-		if (!id || !instance || rearmMs === 0) return;
+		if (!id || !instance) return;
 		return startRacePoll({
-			baseMs: rearmMs === undefined ? RACE_ROW_POLL_MS : RACE_REARM_POLL_MS,
-			capMs: rearmMs === undefined ? RACE_ROW_POLL_CAP_MS : RACE_REARM_POLL_CAP_MS,
-			lastMs: rearmMs,
+			baseMs: RACE_ROW_POLL_MS,
+			capMs: RACE_ROW_POLL_CAP_MS,
 			ask: async () => {
 				const held = raceSession;
 				return { held, fresh: await fetchRaceSession(id, instance) };

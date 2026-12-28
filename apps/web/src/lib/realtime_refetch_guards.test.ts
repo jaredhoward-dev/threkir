@@ -113,12 +113,6 @@ test('a last check that failed is said together with the end of the checks', () 
 	assert.match(LIVE_EVENT, /resultsPollEnded \? checkResultsAgain\(\) : resultsRefetcher\?\.runNow\(\)/);
 });
 
-test('a cancelled race on the event page is still read while it could be armed again', () => {
-	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
-	assert.match(eventPage, /!\(raceKnown && raceSession\?\.status === 'finished'\) &&\s*!\(raceCancelled && activeException\)/);
-	assert.match(eventPage, /lastMs: rearmMs,/);
-});
-
 // A scheduled race starts by the clock and writes no row, so a board kept fresh
 // by pings must not put off reading the race.
 test('live/event: a board kept fresh by pings does not put off the race', () => {

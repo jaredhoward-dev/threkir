@@ -200,7 +200,7 @@ test('the follow graph a picker filters is walked to its end in both directions'
 	// PostgREST's max-rows without saying so, and an error read as "follows
 	// nobody" (round 3.6).
 	const feed = fnBody('resolveFollowedAuthorIds');
-	assert.match(feed, /if \(sessionError\) throw sessionError;/, 'a sign-in that could not be refreshed must not read as following nobody');
+	assert.match(feed, /if \(sessionError\) throw dbError\(sessionError\);/, 'a sign-in that could not be refreshed must not read as following nobody');
 	assert.match(feed, /walkFollowEdges\(userId, FOLLOWING_ORDER, 'follower_id', 'followee_id'\)/);
 	assert.match(feed, /if \(!walk\.complete\) throw dbError\(/);
 	assert.doesNotMatch(feed, /\.from\('user_follows'\)/, 'resolveFollowedAuthorIds must not read one page of follows');
