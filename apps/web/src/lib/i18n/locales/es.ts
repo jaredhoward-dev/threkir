@@ -7501,6 +7501,7 @@ export const messages = {
 	"gym.draft.saveAsIs": "Guardar tal cual",
 	"gym.draft.routineChangedTitle": "Esta rutina cambió desde que empezaste",
 	"gym.draft.routineChangedBody": "Al reanudar, esas series quedarían en los ejercicios equivocados. Guárdalas tal cual y vuelve a empezar la rutina.",
+	"gym.draft.routineGone": "La rutina de esta sesión ya no está disponible, así que no puedes reanudarla. Guarda la sesión tal cual para conservar las series que registraste, o descártala.",
 	"gym.session.rest": "Descanso",
 	"gym.session.restRemaining": "{seconds}s",
 	"gym.session.restAnnounce": "Descanso, {seconds, plural, one {queda # segundo} other {quedan # segundos}}",

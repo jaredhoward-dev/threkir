@@ -585,6 +585,60 @@ test.describe('/settings/gear — wear log', () => {
 		}
 	});
 
+	test('an observation deleted stays out of its pair opened again inside the undo window', async ({ page }) => {
+		const admin = getAdminClient();
+		const name = `E2E Wear Reopen ${Date.now()}`;
+		const { data: gear, error: gearErr } = await admin
+			.from('gear')
+			.insert({ owner_id: USER_A.id, kind: 'shoe', name })
+			.select('id')
+			.single();
+		if (gearErr) throw gearErr;
+		try {
+			const { error: seedErr } = await admin.from('gear_wear_logs').insert([
+				{ gear_id: gear.id, owner_id: USER_A.id, note: 'deleted heel', area: 'outsole' },
+				{ gear_id: gear.id, owner_id: USER_A.id, note: 'kept lugs', area: 'outsole' }
+			]);
+			if (seedErr) throw seedErr;
+
+			await page.goto('/settings/gear');
+			const dialog = page.locator('.modal');
+			const deleted = dialog.locator('.wear-item', { hasText: 'deleted heel' });
+			const kept = dialog.locator('.wear-item', { hasText: 'kept lugs' });
+			const openPair = () => page.locator('.gear-row', { hasText: name }).locator('.gear-main').click();
+			const reopen = async () => {
+				await dialog.getByRole('button', { name: 'Cancel' }).click();
+				await expect(dialog).toHaveCount(0);
+				await openPair();
+				await expect(kept).toHaveCount(1, { timeout: 10_000 });
+			};
+
+			await openPair();
+			await deleted.getByRole('button', { name: 'Delete observation' }).click();
+			await reopen();
+			await expect(deleted).toHaveCount(0);
+
+			await page.getByTestId('undo-action').click();
+			await expect(deleted).toHaveCount(1);
+
+			await deleted.getByRole('button', { name: 'Delete observation' }).click();
+			await reopen();
+			await expect(page.getByTestId('undo-bar')).toHaveCount(0, { timeout: 15_000 });
+			await expect
+				.poll(async () =>
+					readCount(
+						'gear_wear_logs by gear_id',
+						admin.from('gear_wear_logs').select('id', { count: 'exact', head: true }).eq('gear_id', gear.id)
+					)
+				)
+				.toBe(1);
+			await expect(kept).toHaveCount(1);
+			await expect(deleted).toHaveCount(0);
+		} finally {
+			await admin.from('gear').delete().eq('id', gear.id);
+		}
+	});
+
 	// The reason round 11 reverted this very adoption: the affordance lives
 	// inside a Modal, whose Tab trap made the undo bar pointer-only. This
 	// spec drives the whole flow from the KEYBOARD — no click on the undo

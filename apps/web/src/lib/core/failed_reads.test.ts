@@ -225,7 +225,7 @@ test('gear that could not be read is not "No shoes yet"', () => {
 	const page = read('routes/settings/gear/+page.svelte');
 	before(page, '{:else if gearFailed}', '{:else if visible.length === 0}');
 	assert.match(page, /\{#if gearFailed\}[\s\S]{0,120}\{:else if gear\.length === 0\}/);
-	assert.match(page, /\{:else if wearLogs\.length === 0 && !wearLogFailed\}/);
+	assert.match(page, /\{:else if shownWearLogs\.length === 0 && !wearLogFailed\}/);
 	// A saved change whose re-read fails is a stale list, not a failed save.
 	assert.equal(page.split('fetchMyGear()').length - 1, 1, 'every read goes through reloadGear');
 });
@@ -504,7 +504,7 @@ test('a plan edit is not offered as a plain Apply while its coach is unknown', (
 
 test('an unfinished session whose routine could not be read is told, not dropped', () => {
 	const page = read('routes/gym/+page.svelte');
-	assert.match(fnOf(page, 'findResumable'), /if \(read\.error\) throw dbError\(read\.error\);/);
+	assert.match(page, /await findResumable\(workouts, fetchGymRoutineDetail\);/);
 	assert.match(fnOf(page, 'loadResumable'), /catch \(e\) \{[^}]*resumable = null;\s*resumeUnread = true;/);
 	assert.match(page, /\{#if resumeUnread\}[\s\S]*?handsFocus\(loadResumable,/);
 });

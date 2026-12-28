@@ -179,15 +179,19 @@ test.describe('/social?tab=feed — kudos pill + comment count', () => {
 
 /**
  * Feed load-failure path. `fetchFollowingActivityFeed` resolves the
- * followee set then reads `public_runs` + `gym_workouts`. The
- * component's `load()` wraps the call in a try/catch that surfaces an
- * error TOAST (socialFeed.loadFeedError) — distinct from the empty
- * state. A regression that swallowed the failure (no toast, blank
- * feed) would be indistinguishable from "nobody you follow ran" and
- * is exactly the silent-failure anti-pattern the project forbids.
+ * followee set then reads `public_runs` + `public_gym_workouts`. A
+ * failure stands where the empty state would, with Retry (decisions
+ * § 3471): the empty state beside it would claim nobody you follow ran.
  */
-test.describe('/social?tab=feed — load failure surfaces an error toast', () => {
+test.describe('/social?tab=feed — a failed read is an error with Retry', () => {
 	test.use({ storageState: USER_B.storageStatePath });
+
+	let runId: string | null = null;
+
+	test.afterEach(async () => {
+		if (runId) await deleteRun(runId);
+		runId = null;
+	});
 
 	test.beforeEach(async () => {
 		const admin = getAdminClient();
@@ -199,12 +203,22 @@ test.describe('/social?tab=feed — load failure surfaces an error toast', () =>
 			);
 	});
 
-	test('a failed public_runs read shows the load-failed toast, not a silent blank feed', async ({
-		page
+	test('a failed first read takes the empty state\'s place, and Retry brings the feed', async ({
+		page,
+		mockRoute
 	}) => {
-		// Fail the feed's run read (public_runs) so fetchFollowingFeed
-		// throws inside load(). Intercept must register before navigation.
-		await page.route('**/rest/v1/public_runs*', async (route) => {
+		const title = `E2E feed-retry ${Date.now()}`;
+		runId = await insertRun({
+			user_id: USER_A.id,
+			started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+			distance_m: 5_000,
+			duration_s: 1_500,
+			is_public: true,
+			metadata: { activity_type: 'run', title }
+		});
+		let failing = true;
+		await mockRoute(page, '**/rest/v1/public_runs*', async (route) => {
+			if (!failing) return route.fallback();
 			await route.fulfill({
 				status: 500,
 				contentType: 'application/json',
@@ -214,10 +228,51 @@ test.describe('/social?tab=feed — load failure surfaces an error toast', () =>
 
 		await page.goto('/social?tab=feed');
 
-		// The error toast (role="alert") carries the loadFeedError copy.
-		await expect(
-			page.locator('.toast-error', { hasText: /Could not load feed/ })
-		).toBeVisible({ timeout: 10_000 });
+		const error = page.getByTestId('feed-load-error');
+		await expect(error).toContainText('Could not load feed', { timeout: 10_000 });
+		await expect(page.getByRole('heading', { name: 'No recent activity' })).toHaveCount(0);
+
+		failing = false;
+		await error.getByRole('button', { name: 'Retry' }).click();
+		await expect(page.locator('article.entry').filter({ hasText: title })).toBeVisible({ timeout: 10_000 });
+		await expect(error).toHaveCount(0);
+	});
+
+	test('a filter whose read fails keeps the posts it matches, and never says "No matches"', async ({
+		page,
+		mockRoute
+	}) => {
+		const title = `E2E feed-filter-fail ${Date.now()}`;
+		runId = await insertRun({
+			user_id: USER_A.id,
+			started_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+			distance_m: 5_000,
+			duration_s: 1_500,
+			is_public: true,
+			metadata: { activity_type: 'run', title }
+		});
+		await mockRoute(page, '**/rest/v1/public_runs*', async (route) => {
+			if (!route.request().url().includes('activity_type=eq.')) return route.fallback();
+			await route.fulfill({
+				status: 500,
+				contentType: 'application/json',
+				body: JSON.stringify({ message: 'simulated feed failure' })
+			});
+		});
+
+		await page.goto('/social?tab=feed');
+		const card = page.locator('article.entry').filter({ hasText: title });
+		await expect(card).toBeVisible({ timeout: 10_000 });
+		const error = page.getByTestId('feed-load-error');
+
+		await page.getByRole('button', { name: 'Run', exact: true }).click();
+		await expect(error).toBeVisible({ timeout: 10_000 });
+		await expect(card).toBeVisible();
+
+		await page.getByRole('button', { name: 'Cycle', exact: true }).click();
+		await expect(card).toHaveCount(0, { timeout: 10_000 });
+		await expect(error).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'No matches' })).toHaveCount(0);
 	});
 
 	test('a failed badge-awards read says so with a retry, and the retry recovers', async ({ page, mockRoute }) => {

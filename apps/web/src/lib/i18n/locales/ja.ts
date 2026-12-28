@@ -7496,6 +7496,7 @@ export const messages = {
 	"gym.draft.saveAsIs": "このまま保存",
 	"gym.draft.routineChangedTitle": "開始した後にこのルーティンが変更されました",
 	"gym.draft.routineChangedBody": "再開すると、これらのセットが別の種目に入ってしまいます。このまま保存してから、ルーティンをもう一度開始してください。",
+	"gym.draft.routineGone": "このセッションのルーティンは利用できなくなったため、再開できません。このまま保存して記録したセットを残すか、破棄してください。",
 	"gym.session.rest": "休憩",
 	"gym.session.restRemaining": "{seconds}秒",
 	"gym.session.restAnnounce": "休憩、残り{seconds, plural, other {#秒}}",

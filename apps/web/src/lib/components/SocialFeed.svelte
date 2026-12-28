@@ -53,6 +53,7 @@
 
 	/// The filter in force stands above every state of the feed.
 	const ACTIVE_FILTER = '.activity-group [aria-pressed="true"]';
+	const AFTER_RETRY = ['[data-testid="feed-load-error"] button', ACTIVE_FILTER];
 
 	let entries = $state<ActivityFeedEntry[]>([]);
 	let engagement = $state<
@@ -62,6 +63,9 @@
 	// A run that is not in `engagement` has not been read: its card says so
 	// with a dash, never as 0 and "not given".
 	let engagementUnread = $derived(engagementFailed && runIds(entries).some((id) => !engagement.has(id)));
+	// The last read of the feed failed. Posts already read stay, and a filter
+	// chosen since shows those of them it matches, never "No matches".
+	let feedError = $state<string | null>(null);
 	let loading = $state(false);
 	let loaded = $state(false);
 	let exhausted = $state(false);
@@ -82,12 +86,18 @@
 	const badgeSince = new Date(Date.now() - FEED_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
 	let showHighlights = $derived(highlightsShowFor(activityFilter));
+	let shownEntries = $derived(feedError === null ? entries : entries.filter(matchesFilter));
 	let rows = $derived<FeedRow<ActivityFeedEntry, BadgeAwardFeedEntry>[]>(
 		showHighlights
-			? interleaveHighlights(entries, (e) => e.started_at, groupHighlights(badgeAwards), exhausted)
-			: entries.map((entry) => ({ kind: 'entry' as const, entry }))
+			? interleaveHighlights(shownEntries, (e) => e.started_at, groupHighlights(badgeAwards), exhausted)
+			: shownEntries.map((entry) => ({ kind: 'entry' as const, entry }))
 	);
-	let moreToLoad = $derived(!exhausted || (showHighlights && !badgeAwardsExhausted && !badgeAwardsFailed));
+	// Older posts follow on from an answered page of the filter in force.
+	let moreToLoad = $derived(
+		feedError === null &&
+			!loading &&
+			(!exhausted || (showHighlights && !badgeAwardsExhausted && !badgeAwardsFailed))
+	);
 
 	let mounted = false;
 
@@ -95,8 +105,8 @@
 		for (let i = 0; i < 20 && (auth.loading || !auth.user); i++) {
 			await new Promise((r) => setTimeout(r, 50));
 		}
-		await Promise.all([refreshFollowingCount(), load()]);
 		mounted = true;
+		await Promise.all([refreshFollowingCount(), load()]);
 	});
 
 	// A failed read is not "nobody earned a badge" (§ 2501): the feed says so
@@ -186,6 +196,11 @@
 		return es.filter((e) => e.kind === 'run').map((e) => e.id);
 	}
 
+	function matchesFilter(e: ActivityFeedEntry): boolean {
+		if (activityFilter === 'all') return true;
+		return e.kind === 'lift' ? activityFilter === 'lift' : e.activity_type === activityFilter;
+	}
+
 	async function readEngagement() {
 		const unread = runIds(entries).filter((id) => !engagement.has(id));
 		try {
@@ -200,20 +215,35 @@
 		}
 	}
 
+	// Bumped by every read of the first page: an answer for a filter that has
+	// since been changed is dropped.
+	let loadTurn = 0;
+
 	async function load() {
+		const turn = ++loadTurn;
 		loading = true;
 		try {
-			entries = await fetchFollowingActivityFeed({ limit: 20, activityType: activityFilter });
-			exhausted = entries.length < 20;
+			const read = await fetchFollowingActivityFeed({ limit: 20, activityType: activityFilter });
+			if (turn !== loadTurn) return;
+			entries = read;
+			exhausted = read.length < 20;
+			feedError = null;
 			engagement = new Map();
 			await readEngagement();
 			await topUpBadgeAwards();
 		} catch (e) {
-			showToast(m('socialFeed.loadFeedError', { error: errorCopy(e, m, 'socialFeed.loadFeedError') }), 'error');
+			if (turn !== loadTurn) return;
+			feedError = m('socialFeed.loadFeedError', { error: errorCopy(e, m, 'socialFeed.loadFeedError') });
 		} finally {
-			loading = false;
-			loaded = true;
+			if (turn === loadTurn) {
+				loading = false;
+				loaded = true;
+			}
 		}
+	}
+
+	function retryFeed(): Promise<unknown> {
+		return Promise.all([load(), followingFailed ? refreshFollowingCount() : null]);
 	}
 
 	let feedRows = $state<HTMLElement>();
@@ -234,6 +264,7 @@
 			return;
 		}
 		if (entries.length === 0) return;
+		const turn = loadTurn;
 		loadingMore = true;
 		try {
 			const last = entries[entries.length - 1];
@@ -242,11 +273,13 @@
 				cursor: { started_at: last.started_at, id: last.id },
 				activityType: activityFilter,
 			});
+			if (turn !== loadTurn) return;
 			entries = [...entries, ...more];
 			exhausted = more.length < 20;
 			await readEngagement();
 			await topUpBadgeAwards();
 		} catch (e) {
+			if (turn !== loadTurn) return;
 			// Without this catch, a network error on the explicit "load
 			// more" scroll trigger left the user scrolling forever
 			// waiting for entries that never arrived. Surface so they
@@ -344,7 +377,14 @@
 		</p>
 	{/if}
 
-	{#if (loading && !loaded) || (rows.length === 0 && followingCount === null && !followingFailed)}
+	{#if feedError !== null && rows.length > 0}
+		<p class="badge-strip-error" role="alert" data-testid="feed-load-error">
+			<span>{feedError}</span>
+			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(retryFeed, AFTER_RETRY)}>{m('runs.retry')}</button>
+		</p>
+	{/if}
+
+	{#if feedError === null && ((loading && (!loaded || rows.length === 0)) || (rows.length === 0 && followingCount === null && !followingFailed))}
 		<div class="feed" aria-hidden="true">
 			{#each Array(4) as _, i (i)}
 				<div class="skel-card">
@@ -357,6 +397,14 @@
 			{/each}
 		</div>
 		<p class="visually-hidden" role="status">{m('socialFeed.loadingFeed')}</p>
+	{:else if feedError !== null && rows.length === 0}
+		<EmptyState icon="error" tone="danger" title={feedError} role="alert" data-testid="feed-load-error">
+			{#snippet actions()}
+				<button class="btn btn-outline" type="button" onclick={handsFocus(retryFeed, AFTER_RETRY)}>
+					{m('runs.retry')}
+				</button>
+			{/snippet}
+		</EmptyState>
 	{:else if rows.length === 0}
 		{#if followingCount === 0}
 			<div class="feed-empty">

@@ -7501,6 +7501,7 @@ export const messages = {
 	"gym.draft.saveAsIs": "So speichern",
 	"gym.draft.routineChangedTitle": "Diese Routine wurde geändert, seit du angefangen hast",
 	"gym.draft.routineChangedBody": "Beim Fortsetzen würden diese Sätze unter den falschen Übungen landen. Speichere sie so, wie sie sind, und starte die Routine dann neu.",
+	"gym.draft.routineGone": "Die Routine zu dieser Einheit ist nicht mehr verfügbar, deshalb kannst du sie nicht fortsetzen. Speichere die Einheit so, wie sie ist, um deine erfassten Sätze zu behalten, oder verwirf sie.",
 	"gym.session.rest": "Pause",
 	"gym.session.restRemaining": "{seconds}s",
 	"gym.session.restAnnounce": "Pause, noch {seconds, plural, one {# Sekunde} other {# Sekunden}}",

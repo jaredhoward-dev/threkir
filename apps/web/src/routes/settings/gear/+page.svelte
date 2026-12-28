@@ -103,19 +103,12 @@
 
 	// Wear log — loaded lazily when the edit modal opens for an existing item.
 	let wearLogs = $state<GearWearLog[]>([]);
-	/// Bumped by every replacement of the list above, so a DEFERRED restore
-	/// can tell whether the list it snapshotted is still the one on screen.
-	/// The wear-log delete commits when the undo window closes, which may be
-	/// after the runner has closed this modal and opened another pair's —
-	/// and a restore that fires then writes one pair's observations under
-	/// another pair's name. Every write goes through `setWearLogs` so a new
-	/// one cannot forget to bump it; `gear_undo_scope.test.ts` pins that.
-	let wearLogsEpoch = $state(0);
-
-	function setWearLogs(next: GearWearLog[]) {
-		wearLogs = next;
-		wearLogsEpoch += 1;
-	}
+	/// Observations deleted on this visit, by id. A delete reaches the server only
+	/// when its undo window closes, and a pair opened again meanwhile still reads
+	/// the row, so the list is drawn without these. Undo and a failed delete take
+	/// the id out again; one that was deleted stays in.
+	let removedWear = $state<string[]>([]);
+	const shownWearLogs = $derived(wearLogs.filter((log) => !removedWear.includes(log.id)));
 	let wearLogLoading = $state(false);
 	let wearLogFailed = $state(false);
 	let wearNote = $state('');
@@ -142,7 +135,7 @@
 		try {
 			const logs = await fetchGearWearLogs(gearId);
 			if (editingId !== gearId) return;
-			setWearLogs(withSavedWearLogs(gearId, logs, savedWear.slice(savedBefore)));
+			wearLogs = withSavedWearLogs(gearId, logs, savedWear.slice(savedBefore));
 			wearLogFailed = false;
 		} catch (e) {
 			console.error('settings/gear: wear log read failed', e);
@@ -163,7 +156,7 @@
 		try {
 			const created = await addGearWearLog({ gearId, note, area: area || null });
 			savedWear.push(created);
-			if (editingId === gearId) setWearLogs(withSavedWearLogs(gearId, wearLogs, [created]));
+			if (editingId === gearId) wearLogs = withSavedWearLogs(gearId, wearLogs, [created]);
 			// Only the note that was sent is done with: the field may hold one for
 			// another pair by now, or the next one for this pair.
 			if (turn === formTurn && wearNote.trim() === note) {
@@ -192,21 +185,12 @@
 	// on UndoBar's region). The gear + rotation deletes on this page keep
 	// their confirms: those cascade.
 	function removeWearLog(log: GearWearLog) {
-		const before = wearLogs;
-		setWearLogs(wearLogs.filter((l) => l.id !== log.id));
-		const epoch = wearLogsEpoch;
+		removedWear = [...removedWear, log.id];
 		deferDestructive({
 			message: t('settingsGear.wearLogRemoved'),
 			commit: () => deleteGearWearLog(log.id),
 			restore: () => {
-				// Undo runs immediately, so the epoch still matches and the
-				// list goes back. A failed COMMIT can arrive much later,
-				// against a list that has moved on — a different pair's
-				// modal, a reload, a note added since. The row survived
-				// either way (the fail-safe direction) and `onCommitError`
-				// still says so, so there is nothing to put back here.
-				if (wearLogsEpoch !== epoch) return;
-				setWearLogs(before);
+				removedWear = removedWear.filter((id) => id !== log.id);
 			},
 			onCommitError: (e) =>
 				showToast(
@@ -457,7 +441,7 @@
 		formTargetDisplay = '';
 		formNotes = '';
 		editingId = null;
-		setWearLogs([]);
+		wearLogs = [];
 		wearNote = '';
 		wearArea = '';
 		dirty.rebaseline();
@@ -475,7 +459,7 @@
 		formPurchased = g.purchased_at ?? '';
 		formTargetDisplay = metresToTargetDisplay(g.target_distance_m);
 		formNotes = g.notes ?? '';
-		setWearLogs([]);
+		wearLogs = [];
 		wearNote = '';
 		wearArea = '';
 		dirty.rebaseline();
@@ -1095,11 +1079,11 @@
 				{/if}
 				{#if wearLogLoading}
 					<p class="wear-empty">{t('settingsGear.loadingGear')}</p>
-				{:else if wearLogs.length === 0 && !wearLogFailed}
+				{:else if shownWearLogs.length === 0 && !wearLogFailed}
 					<p class="wear-empty">{t('settingsGear.wearLogEmpty')}</p>
 				{:else}
 					<ul class="wear-list">
-						{#each wearLogs as log (log.id)}
+						{#each shownWearLogs as log (log.id)}
 							<li class="wear-item">
 								<div class="wear-item-main">
 									<div class="wear-item-meta">

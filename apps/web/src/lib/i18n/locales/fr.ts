@@ -7501,6 +7501,7 @@ export const messages = {
 	"gym.draft.saveAsIs": "Enregistrer tel quel",
 	"gym.draft.routineChangedTitle": "Cette routine a changé depuis que vous avez commencé",
 	"gym.draft.routineChangedBody": "Si vous repreniez, ces séries se retrouveraient sous les mauvais exercices. Enregistrez-les telles quelles, puis relancez la routine.",
+	"gym.draft.routineGone": "La routine de cette séance n'est plus disponible, vous ne pouvez donc pas la reprendre. Enregistrez la séance telle quelle pour garder vos séries, ou abandonnez-la.",
 	"gym.session.rest": "Repos",
 	"gym.session.restRemaining": "{seconds}s",
 	"gym.session.restAnnounce": "Repos, encore {seconds, plural, one {# seconde} other {# secondes}}",
