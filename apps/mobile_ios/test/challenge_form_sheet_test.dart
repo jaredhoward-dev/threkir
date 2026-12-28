@@ -641,6 +641,11 @@ void main() {
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
       expect(error, findsOneWidget);
       expect(picker, findsNothing);
+      expect(
+          find.text("Couldn't load the park collections. A challenge created "
+              'now counts any park.'),
+          findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
 
       _collectionsFail = false;
       await _tap(tester,
@@ -658,6 +663,44 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('challenge-collections-error')),
           findsOneWidget);
+    });
+
+    testWidgets('Create waits for the collections on a park challenge alone '
+        '(decisions § 3483)', (tester) async {
+      final gate = _collectionsGate = Completer<void>();
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
+      await tester.enterText(_title, 'Every park');
+      await _settle(tester);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull,
+          reason: 'a distance challenge has no use for them');
+
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      expect(find.text('Loading collections…'), findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+      await _tap(tester, _submit);
+      expect(social.calls, isEmpty);
+
+      gate.complete();
+      await _settle(tester);
+      expect(find.text('Loading collections…'), findsNothing);
+      expect(picker, findsOneWidget);
+      await _tap(tester, _submit);
+      expect(social.calls, hasLength(1));
+    });
+
+    testWidgets('Create waits again while Retry is out', (tester) async {
+      _collectionsFail = true;
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      _collectionsFail = false;
+      final gate = _collectionsGate = Completer<void>();
+      await _tap(tester, find.text('Retry'));
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+      gate.complete();
+      await _settle(tester);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
     });
 
     testWidgets('a failure after the form closed lands nowhere',

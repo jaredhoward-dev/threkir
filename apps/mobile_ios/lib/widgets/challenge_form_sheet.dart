@@ -121,8 +121,15 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   bool _clubsFailed = false;
 
   String? _parkCollectionId;
-  List<ParkCollection> _collections = const [];
+  List<ParkCollection>? _collections;
   bool _collectionsFailed = false;
+
+  /// The collection is set once, at creation, and none means any park, so
+  /// Create waits for the list or for the message that it could not be read.
+  bool get _collectionsPending =>
+      isParkChallengeMetric(_metric) &&
+      _collections == null &&
+      !_collectionsFailed;
 
   String? _titleError;
   String? _goalError;
@@ -146,8 +153,8 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     _loadCollections();
   }
 
-  /// L4 auxiliary, like the clubs: a failed read is said in the picker's place
-  /// and blocks nothing.
+  /// L4 auxiliary: a failed read is said in the picker's place, with what a
+  /// challenge created without it counts, and blocks nothing.
   Future<void> _loadCollections() async {
     if (_collectionsFailed) setState(() => _collectionsFailed = false);
     try {
@@ -257,7 +264,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   }
 
   Future<void> _submit() async {
-    if (_busy) return;
+    if (_busy || _collectionsPending) return;
     final l10n = AppLocalizations.of(context);
     final title = _title.text.trim();
 
@@ -350,11 +357,12 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     final l10n = AppLocalizations.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
     final unit = activeDistanceUnit;
+    final collections = _collections ?? const <ParkCollection>[];
     return FullScreenFormBody(
       save: EditorSave(
         label: l10n.challengesCreate,
         busy: _busy,
-        onPressed: _submit,
+        onPressed: _collectionsPending ? null : _submit,
       ),
       children: [
         FieldColumn(children: [
@@ -445,7 +453,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
             ],
             onChanged: (v) => setState(() => _activityType = v),
           ),
-          if (isParkChallengeMetric(_metric) && _collections.isNotEmpty) ...[
+          if (isParkChallengeMetric(_metric) && collections.isNotEmpty) ...[
             DropdownButtonFormField<String?>(
               key: const Key('challenge-collection'),
               isExpanded: true,
@@ -457,7 +465,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
                   value: null,
                   child: Text(l10n.challengesCollectionAny),
                 ),
-                for (final c in _collections)
+                for (final c in collections)
                   DropdownMenuItem<String?>(
                     value: c.id,
                     child: Text(c.title),
@@ -468,8 +476,17 @@ class _ChallengeFormState extends State<_ChallengeForm> {
           ] else if (isParkChallengeMetric(_metric) && _collectionsFailed)
             AppErrorState.inline(
               key: const Key('challenge-collections-error'),
-              message: l10n.collectionsFailed,
+              message: l10n.challengesCollectionsUnread,
               onRetry: _loadCollections,
+            )
+          else if (_collectionsPending)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l10n.collectionsLoading,
+                key: const Key('challenge-collections-loading'),
+                style: theme.textTheme.bodySmall,
+              ),
             ),
           if (_scope != 'club_vs_club' && _adminClubs.isNotEmpty) ...[
             DropdownButtonFormField<String?>(
