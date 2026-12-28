@@ -2,16 +2,10 @@ package internal
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
-	"net/url"
-	"strconv"
-	"strings"
 	"time"
-
-	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/schema"
 )
 
 // What an activity's later life on Strava does to the run imported from it
@@ -23,22 +17,24 @@ import (
 // minutes, and the two events can arrive in either order.
 const stravaImportSettles = 15 * time.Minute
 
-// StravaLink is one account's link to a Strava athlete, ended ones included:
-// the runs it imported are still here.
+// StravaLink is one account's link to a Strava athlete, ended ones and those
+// another athlete has since replaced included: the runs it imported are still
+// here.
 type StravaLink struct {
-	UserID string
-	Live   bool
+	UserID string `json:"user_id"`
+	Live   bool   `json:"live"`
 	// ReadAll is whether the runner granted `activity:read_all`. Without it
 	// Strava also sends a delete for an activity its owner only hid
 	// (https://developers.strava.com/docs/webhooks/).
-	ReadAll bool
+	ReadAll bool `json:"read_all"`
 }
 
 // askAboutStravaDeletion is the links holding a run that came from the deleted
 // activity, so that Strava has to be asked. An account whose link has ended is
-// among them (decisions § 3425). notHereYet is set when the live link holds
-// none soon after the event: an import that read the activity before it went
-// may not have saved its run yet, so the event has to come again.
+// among them (decisions § 3425), and so is one that erased the run itself: a
+// phone may still hold a copy (decisions § 3532). notHereYet is set when the
+// live link holds none soon after the event: an import that read the activity
+// before it went may not have saved its run yet, so the event has to come again.
 func (w *Worker) askAboutStravaDeletion(ctx context.Context, p *StravaEventPayload) (holders []StravaLink, notHereYet, err error) {
 	links, err := w.Backend.StravaLinksOfAthlete(ctx, p.OwnerID)
 	if err != nil {
@@ -126,7 +122,7 @@ func (w *Worker) removeRunsDeletedOnStrava(ctx context.Context, holders []Strava
 // StravaEdit is an activity as Strava has it now, for take_strava_edit.
 type StravaEdit struct {
 	Name         string
-	ActivityType string // "" when it is no longer a run, walk or hike
+	ActivityType string // "" when there is no such type here, as for a swim
 	Sport        string
 	StartedAt    string
 	DistanceM    int
@@ -139,7 +135,11 @@ type StravaEdit struct {
 }
 
 func stravaEditOf(act *StravaActivity) StravaEdit {
-	activityType, _ := classifyStravaActivity(stravaSport(act))
+	activityType, leftOut := classifyStravaActivity(stravaSport(act))
+	if leftOut == "ride" {
+		// Not imported, but a run that turns out to be a ride has a type here.
+		activityType = "cycle"
+	}
 	edit := StravaEdit{
 		Name:         act.Name,
 		ActivityType: activityType,
@@ -189,15 +189,20 @@ func (w *Worker) takeStravaEdit(ctx context.Context, accessToken, userID string,
 		}
 	}
 	if len(track) >= 2 {
+		// The type the run has now: the first call took Strava's, unless the
+		// runner chose another here.
+		held, err := w.Backend.FindStravaRun(ctx, userID, act.ID)
+		if err != nil {
+			return fmt.Errorf("strava_event: read run: %w", err)
+		}
+		if held == nil {
+			return nil
+		}
 		edit.TrackURL = stravaTrackPath(userID, run.ID)
 		if err := w.Backend.UploadMatchedTrack(ctx, edit.TrackURL, track); err != nil {
 			return fmt.Errorf("strava_event: store changed track: %w", err)
 		}
-		activityType := edit.ActivityType
-		if activityType == "" {
-			activityType = run.ActivityType
-		}
-		edit.Bests = importedEmbeddedBests(track, activityType)
+		edit.Bests = importedEmbeddedBests(track, held.ActivityType)
 	} else if hasTrack {
 		// New figures over the old line would disagree with each other.
 		w.Log.Warn("strava_event: Strava has no track for the changed activity; run left as it is", "run_id", run.ID)
@@ -272,36 +277,7 @@ func (c *SupabaseClient) ReportStravaDeletion(ctx context.Context, athleteID, ac
 }
 
 func (c *SupabaseClient) StravaLinksOfAthlete(ctx context.Context, athleteID int64) ([]StravaLink, error) {
-	q := url.Values{}
-	q.Set("provider", "eq.strava")
-	q.Set("external_id", "eq."+strconv.FormatInt(athleteID, 10))
-	q.Set("select", "user_id,disconnected_at,scope")
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		c.BaseURL+"/rest/v1/"+schema.TableIntegrations+"?"+q.Encode(), nil)
-	if err != nil {
-		return nil, err
-	}
-	body, err := c.do(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	var rows []struct {
-		UserID         string  `json:"user_id"`
-		DisconnectedAt *string `json:"disconnected_at"`
-		Scope          *string `json:"scope"`
-	}
-	if err := json.Unmarshal(body, &rows); err != nil {
-		return nil, err
-	}
-	links := make([]StravaLink, 0, len(rows))
-	for _, row := range rows {
-		link := StravaLink{UserID: row.UserID, Live: row.DisconnectedAt == nil}
-		if row.Scope != nil {
-			for _, scope := range strings.FieldsFunc(*row.Scope, func(r rune) bool { return r == ',' || r == ' ' }) {
-				link.ReadAll = link.ReadAll || scope == "activity:read_all"
-			}
-		}
-		links = append(links, link)
-	}
-	return links, nil
+	var links []StravaLink
+	err := c.rpc(ctx, "strava_links_of_athlete", map[string]any{"p_athlete_id": athleteID}, &links)
+	return links, err
 }

@@ -257,6 +257,7 @@ The columns that name a user and are not exported by it (a reviewer, a coach on 
 
 - `withheld_run_hr.json`: heart rate held out of the subject's runs while they have no health-data consent. The food log hidden for the same reason already shipped. **Counsel to confirm.**
 - `followed_strava_activities.json`: what Strava last said about each run its link imported, and when it was deleted there.
+- `former_strava_links.json`: the Strava athletes the account was linked to before the present one, and until when (migration `20280726100100`, decisions § 3532).
 - `connected_app_entries.json`: each run, gym workout, gym routine, session plan, weight entry and training plan a connected app wrote, with when, and the app's client id where one was recorded.
 - `connected_app_food_deletions.json`: food entries a connected app deleted, for the day they are held.
 - `signup_source.json`: the campaign tags or site the account arrived from.

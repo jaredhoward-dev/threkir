@@ -9751,6 +9751,14 @@ export type Database = {
           started_at: string
         }[]
       }
+      export_former_strava_links: {
+        Args: { p_user_id: string }
+        Returns: {
+          athlete_id: number
+          ended_at: string
+          read_all: boolean
+        }[]
+      }
       export_held_strava_activities: {
         Args: { p_user_id: string }
         Returns: {
@@ -12617,6 +12625,14 @@ export type Database = {
           p_draft_id: string
         }
         Returns: Json
+      }
+      strava_links_of_athlete: {
+        Args: { p_athlete_id: number }
+        Returns: {
+          live: boolean
+          read_all: boolean
+          user_id: string
+        }[]
       }
       strava_tracks_owed: {
         Args: { p_limit?: number; p_user_id: string }
