@@ -1255,6 +1255,10 @@
 		overflow: hidden;
 		white-space: nowrap;
 	}
+	/* Out of sight but still the link's name for a screen reader. */
+	.sidebar.collapsed .nav-label {
+		visibility: visible;
+	}
 	.sidebar.collapsed .nav-link,
 	.sidebar.collapsed .profile-btn {
 		justify-content: center;
@@ -1329,6 +1333,9 @@
 			width: 0;
 			overflow: hidden;
 			pointer-events: none;
+		}
+		.sidebar .nav-label {
+			visibility: visible;
 		}
 		.sidebar .nav-link,
 		.sidebar .profile-btn {
