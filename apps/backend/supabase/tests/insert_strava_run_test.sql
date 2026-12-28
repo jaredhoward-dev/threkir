@@ -142,7 +142,7 @@ select results_eq(
        from insert_strava_run(pg_temp.strava_run('60', '2026-06-01T10:00:00Z'), 180, '{}', true) $$,
   $$ values ('6e000000-0000-4000-8000-000000000011'::uuid, false, 5010.5::numeric, 1500, 'app', true) $$,
   'a deleted run in the window is named and marked; one past it, and another runner''s, are not');
-select is((select count(*)::int from runs where external_id = 'strava:60'), 0, 'and nothing was inserted');
+select is((select count(*)::int from runs where external_id = 'strava:60'), 0, 'and nothing was inserted beside a deleted run');
 savepoint before_insert;
 select results_eq(
   $$ select inserted, deleted from pg_temp.asked('60', '2026-06-01T10:00:00Z', array['6e000000-0000-4000-8000-000000000011']::uuid[]) $$,

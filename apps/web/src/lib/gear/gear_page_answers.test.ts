@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { compile } from 'svelte/compiler';
+import { svelteModuleJs } from '../components/svelte_module_fixture.ts';
 
 const LIB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = resolve(LIB, '../routes/settings/gear/+page.svelte');
@@ -84,6 +85,7 @@ before(async () => {
 					for (const [i, [filter]] of STUBS.entries()) b.onResolve({ filter }, () => ({ path: String(i), namespace: 'stub' }));
 					b.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({ contents: STUBS[Number(path)][1] }));
 					b.onResolve({ filter: /^#lib\// }, ({ path }) => ({ path: resolve(LIB, path.slice('#lib/'.length)) }));
+					b.onLoad({ filter: /\.svelte\.ts$/ }, ({ path }) => ({ contents: svelteModuleJs(path), resolveDir: dirname(path) }));
 					b.onLoad({ filter: /\.svelte$/ }, ({ path }) => ({
 						contents: compile(readFileSync(path, 'utf8'), { generate: 'client', css: 'external', filename: path }).js.code,
 						resolveDir: dirname(path),

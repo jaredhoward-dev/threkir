@@ -149,7 +149,7 @@ select is(pg_temp.order_due(20) or pg_temp.order_due(23), false,
 insert into event_exceptions (event_id, instance_start, cancelled_by)
 values (pg_temp.ev(1), '2031-04-05 10:00+00', pg_temp.person(1));
 select is(pg_temp.order_due(20) and pg_temp.order_due(23), true, 'the date called off, it is refunded');
-select is(pg_temp.order_due(21) or pg_temp.order_due(22), false, 'and one paid back by hand is not paid twice');
+select is(pg_temp.order_due(21) or pg_temp.order_due(22), false, 'and an order settled as paid back by hand is not paid twice');
 delete from auth.users where id in (pg_temp.person(20), pg_temp.person(22));
 select is(pg_temp.due(20), true, 'nor does an erasure lose it');
 select is(pg_temp.due(22), false, 'or pay the other');

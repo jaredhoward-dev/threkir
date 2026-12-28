@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { setStorageOnLoad } from '../fixtures/helpers';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -108,7 +109,7 @@ test.describe('sidebar links without their visible labels', () => {
 	});
 
 	test('each link has a name when the sidebar is collapsed', async ({ page }) => {
-		await page.addInitScript(() => localStorage.setItem('sidebar_collapsed', '1'));
+		await setStorageOnLoad(page, { local: { sidebar_collapsed: '1' } });
 		await page.goto('/challenges');
 		await names(page);
 	});

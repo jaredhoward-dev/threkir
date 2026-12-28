@@ -59,7 +59,7 @@ const ENGLISH_BY_DESIGN: Record<string, { count: number; reason: string }> = {
 	'src/lib/coach/system_prompt.ts': { count: 1, reason: MODEL_PROMPT },
 	'src/lib/nutrition/plate_photo/handler.ts': { count: 5, reason: MODEL_PROMPT },
 	'src/lib/routes/route_describe/handler.ts': { count: 7, reason: MODEL_PROMPT },
-	'src/lib/routes/route_request/handler.ts': { count: 8, reason: MODEL_PROMPT },
+	'src/lib/routes/route_request/handler.ts': { count: 9, reason: MODEL_PROMPT },
 	'src/lib/training/plan_edit/handler.ts': { count: 8, reason: MODEL_PROMPT },
 	'src/lib/training/plan_request/handler.ts': { count: 14, reason: MODEL_PROMPT },
 	'src/lib/training/season_request/handler.ts': { count: 9, reason: MODEL_PROMPT },

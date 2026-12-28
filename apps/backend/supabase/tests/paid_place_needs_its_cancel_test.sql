@@ -98,7 +98,7 @@ delete from event_pricing where event_id = pg_temp.ev(2);
 select pg_temp.sign_in(2);
 set local role authenticated;
 select throws_ok(pg_temp.leave(1, 2), 'P0001', 'event_place_paid', 'a paid place is not deleted');
-select throws_ok(pg_temp.send(1, 2, 'declined'), 'P0001', 'event_place_paid', 'nor declined');
+select throws_ok(pg_temp.send(1, 2, 'declined'), 'P0001', 'event_place_paid', 'nor is a paid place declined');
 select throws_ok(pg_temp.send(1, 2, 'maybe'), 'P0001', 'event_place_paid', 'nor moved to maybe');
 select throws_ok(
   format('update event_attendees set status = ''waitlisted'' where event_id = %L and user_id = %L',
@@ -114,24 +114,24 @@ select is(pg_temp.answer(1, 2), 'going', 'and the place stands');
 select pg_temp.sign_in(3);
 set local role authenticated;
 select throws_ok(pg_temp.leave(1, 3), 'P0001', 'event_place_paid', 'a partly refunded place is not deleted');
-select throws_ok(pg_temp.send(1, 3, 'declined'), 'P0001', 'event_place_paid', 'nor declined');
+select throws_ok(pg_temp.send(1, 3, 'declined'), 'P0001', 'event_place_paid', 'nor is a partly refunded place declined');
 reset role;
-select is(pg_temp.answer(1, 3), 'going', 'and it stands');
+select is(pg_temp.answer(1, 3), 'going', 'and a partly refunded place stands');
 
 select pg_temp.sign_in(4);
 set local role authenticated;
 select throws_ok(pg_temp.leave(1, 4), 'P0001', 'event_place_paid', 'an answer with a checkout open is not deleted');
-select throws_ok(pg_temp.send(1, 4, 'declined'), 'P0001', 'event_place_paid', 'nor declined');
+select throws_ok(pg_temp.send(1, 4, 'declined'), 'P0001', 'event_place_paid', 'nor is one with a checkout open declined');
 reset role;
-select is(pg_temp.answer(1, 4), 'maybe', 'and it stands');
+select is(pg_temp.answer(1, 4), 'maybe', 'and one with a checkout open stands');
 
 select pg_temp.sign_in(9);
 set local role authenticated;
 select throws_ok(pg_temp.leave(2, 9), 'P0001', 'event_place_paid',
   'a paid place on an event with no price any more is not deleted');
-select throws_ok(pg_temp.send(2, 9, 'declined'), 'P0001', 'event_place_paid', 'nor declined');
+select throws_ok(pg_temp.send(2, 9, 'declined'), 'P0001', 'event_place_paid', 'nor is a paid place with no price any more declined');
 reset role;
-select is(pg_temp.answer(2, 9), 'going', 'and it stands');
+select is(pg_temp.answer(2, 9), 'going', 'and a paid place with no price any more stands');
 
 -- An older phone already moved this one to maybe.
 select pg_temp.sign_in(11);
@@ -143,7 +143,7 @@ select lives_ok(
          pg_temp.ev(1), pg_temp.person(11)),
   'and can be taken back up');
 reset role;
-select is(pg_temp.answer(1, 11), 'going', 'which is stored');
+select is(pg_temp.answer(1, 11), 'going', 'and is going again');
 
 -- ── allowed ─────────────────────────────────────────────────────────────────
 
@@ -157,7 +157,7 @@ select pg_temp.sign_in(12);
 set local role authenticated;
 select lives_ok(pg_temp.send(1, 12, 'declined'), 'a free place is declined');
 reset role;
-select is(pg_temp.answer(1, 12), 'declined', 'which is stored');
+select is(pg_temp.answer(1, 12), 'declined', 'and its decline is stored');
 
 select pg_temp.sign_in(6);
 set local role authenticated;

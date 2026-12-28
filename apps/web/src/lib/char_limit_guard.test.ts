@@ -12,7 +12,7 @@ import { DM_BODY_MAX } from './social/dm_edit.ts';
 // `withinChars` or `clampChars`. The phone's twin of this guard is
 // apps/mobile_android/test/char_limit_guard_test.dart.
 
-const SRC = resolve(new URL('.', import.meta.url).pathname);
+const SRC = resolve(new URL('..', import.meta.url).pathname);
 
 /// Fields that hold digits or a code, where the units cannot differ. An entry
 /// that no longer matches fails, so the list only shrinks.

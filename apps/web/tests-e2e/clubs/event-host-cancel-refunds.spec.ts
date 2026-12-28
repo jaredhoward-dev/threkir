@@ -287,14 +287,14 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
 	});
 
-	test('Refund now says apart who had been paid back by hand', async ({ page }) => {
+	test('Refund now says apart who had been paid back by hand', async ({ page, mockRoute }) => {
 		const title = `e2e-hostcancel-byhand ${Date.now()}`;
 		const startsAt = weeksOut(1);
 		const id = await pricedClass(title, startsAt);
 		await insertOrder(id, startsAt, USER_B.id, 'paid', false);
 		await cancelAsService(id, startsAt);
 		let initiated = 1;
-		await page.route('**/functions/v1/events-cancel', (route) =>
+		await mockRoute(page, '**/functions/v1/events-cancel', (route) =>
 			route.request().method() === 'POST'
 				? route.fulfill({
 						status: 200,
