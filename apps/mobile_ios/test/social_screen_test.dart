@@ -24,7 +24,9 @@ import '../lib/screens/social_screen.dart';
 import '../lib/screen_names.dart';
 import '../lib/social_surface_requests.dart';
 import '../lib/training_service.dart';
+import 'app_font.dart';
 import 'social_hub_fakes.dart';
+import 'worst_case_layout.dart';
 
 late Directory _tmpDir;
 
@@ -161,6 +163,31 @@ void main() {
     expect(data.flagsCollection.isButton, isTrue);
     handle.dispose();
   });
+
+  // At 2x Material's badge covered most of the icon, and "99+" ran over the
+  // bell beside it (decisions § 3513). In the app's font: the test font is
+  // twice as wide.
+  for (final unread in [4, 250]) {
+    worstCaseTestWidgets('$unread unread messages', (tester, locale) async {
+      await loadAppFont();
+      await tester.pumpWidget(worstCaseApp(
+          locale: locale, home: await _socialScreen(unread: unread)));
+      await _settle(tester);
+      final messages = find.byKey(const ValueKey('social-messages'));
+      final icon = tester.getRect(find.descendant(
+          of: messages, matching: find.byIcon(Icons.chat_bubble_outline)));
+      final badge = tester.getRect(find
+          .ancestor(
+              of: find.text(unread > 99 ? '99+' : '$unread'),
+              matching: find.byType(Container))
+          .first);
+      final bell = tester.getRect(find.byIcon(Icons.notifications_outlined));
+      expect(badge.bottom, lessThanOrEqualTo(icon.top + 12.5));
+      expect(badge.left, greaterThanOrEqualTo(icon.left + 11.5));
+      expect(badge.right, lessThanOrEqualTo(bell.left + 0.5));
+      expect(badge.top, greaterThanOrEqualTo(0));
+    });
+  }
 
   testWidgets('no unread messages, no badge', (tester) async {
     await tester.pumpWidget(_wrap(await _socialScreen()));

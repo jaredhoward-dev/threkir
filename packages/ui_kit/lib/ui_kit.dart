@@ -11,6 +11,7 @@ export 'src/widgets/stat_grid.dart';
 export 'src/widgets/star_rating_input.dart';
 export 'src/widgets/chart_card_header.dart';
 export 'src/widgets/conversation_page.dart';
+export 'src/widgets/counted_icon.dart';
 export 'src/widgets/detail_hero.dart';
 export 'src/widgets/choice_chip_row.dart';
 export 'src/widgets/async_view.dart';
