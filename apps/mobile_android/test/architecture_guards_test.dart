@@ -768,7 +768,7 @@ void main() {
             'flushed cold-start intent) double-save + double-push the run.',
       );
       // The guard must also be reset on discard so the NEXT run can stop.
-      final discardBody = _extractMethodBody(source, r'void _discard\(\)\s*\{');
+      final discardBody = _extractMethodBody(source, r'void _discard\([^)]*\)\s*\{');
       expect(
         discardBody,
         contains('_stopRequested = false'),
@@ -1024,7 +1024,7 @@ void main() {
       // encodes on the UI thread and reintroduces the freeze.
       final body = _extractMethodBody(
         source,
-        r'Future<Run> _save\(Run run\)\s*async\s*\{',
+        r'Future<Run> _save\(Run run, \{String\? owner\}\)\s*async\s*\{',
       );
       expect(
         body,
@@ -1109,7 +1109,7 @@ void main() {
       // isolate's stale snapshot of an edited run wins the index merge. It no
       // longer decides anything against the server (decisions § 2147).
       for (final signature in [
-        r'Future<Run> _save\(Run run\)\s*async\s*\{',
+        r'Future<Run> _save\(Run run, \{String\? owner\}\)\s*async\s*\{',
         r'Future<bool> _update\(Run updated,[^)]*\)\s*async\s*\{',
       ]) {
         expect(
@@ -5226,14 +5226,15 @@ void main() {
   group('crash recovery is owner-tagged', () {
     test('the owner-tag providers are wired before the recovery save', () {
       // LocalRunStore.save only stamps created_by_user_id when
-      // currentUserIdProvider is set, and the in-progress file is never
-      // tagged while recording. Recovering before the provider was wired left
+      // currentUserIdProvider is set, and a checkpoint started signed out
+      // names nobody. Recovering before the provider was wired left
       // the run untagged, and filterRunsForCurrentUser reads an untagged run
       // as adoptable — so on a shared device the next account to sign in
       // pushed a previous user's crashed run as its own (§67).
       final src = File('lib/main.dart').readAsStringSync();
       final provider = src.indexOf('store.currentUserIdProvider = () => api?.userId;');
-      final recover = src.indexOf('await store.save(evaluation.recovered!);');
+      final recover = 
+          src.indexOf('await store.saveRecording(evaluation.recovered!, owner: owner);');
       expect(provider, isNonNegative);
       expect(recover, isNonNegative);
       expect(
@@ -5242,6 +5243,10 @@ void main() {
         reason: 'in-progress recovery must run after the owner tag is wired, '
             'or the recovered run is adoptable by the next account.',
       );
+      // Another account's is put away before anything can offer it.
+      final keep = src.indexOf('await keepPartialFor(store, partial!, owner);');
+      expect(keep, isNonNegative);
+      expect(keep, lessThan(src.indexOf('evaluateInProgressPartial(partial)')));
     });
   });
 
