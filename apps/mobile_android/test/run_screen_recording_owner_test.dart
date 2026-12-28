@@ -43,6 +43,20 @@ class _LiveApi extends ApiClient {
 
   String? user = 'user-a';
 
+  final _changes = StreamController<String?>.broadcast(sync: true);
+
+  @override
+  Stream<String?> get authUserChanges => _changes.stream;
+
+  void become(String? id) {
+    user = id;
+    _changes.add(id);
+  }
+
+  /// Held open, the search for a saved route the run fits does not answer.
+  Completer<void>? linkGate;
+  bool linkAsked = false;
+
   @override
   Future<void> beginLiveBroadcast({
     required String runId,
@@ -73,8 +87,11 @@ class _LiveApi extends ApiClient {
   Future<List<RouteLinkCandidate>> fetchRouteLinkCandidates(
     List<Waypoint> track, {
     int maxResults = 5,
-  }) async =>
-      const [];
+  }) async {
+    linkAsked = true;
+    await linkGate?.future;
+    return const [];
+  }
 
   @override
   Future<void> saveRun(Run run, {bool? isPublic, bool followersOnly = false}) async {
@@ -477,6 +494,102 @@ void main() {
       expect(s.runStore.owners[run.id], 'user-b');
       expect(s.api.begun, [shared]);
       expect(s.api.pings, 0);
+      await drainAndUnmount(tester);
+    });
+  });
+
+  group('RunScreen — a finished summary that outlives a sign-out '
+      '(decisions § 3490)', () {
+    final question = find.byKey(const ValueKey('live-share-keep-public-dialog'));
+    final summary = find.byType(FinishedSummary);
+
+    Future<bool Function()> untilAsked(WidgetTester tester) async {
+      final stopped = await holdFinish(tester,
+          until: () => question.evaluate().isNotEmpty,
+          describe: 'the question about the share');
+      await tester.pump(const Duration(milliseconds: 400));
+      tester.takeException();
+      return stopped;
+    }
+
+    testWidgets('goes, with its open question, when another account signs in, '
+        'and not before', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      final stopped = await untilAsked(tester);
+
+      s.api.become(null);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(summary, findsOneWidget,
+          reason: 'an expired session is not another runner');
+      expect(question, findsOneWidget);
+
+      s.api.become('user-b');
+      await pumpUntil(tester, stopped, describe: 'the stop path to finish');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(question, findsNothing);
+      expect(summary, findsNothing);
+      expect(find.text('START'), findsOneWidget);
+      expect(s.api.calls.where((c) => c.startsWith('makeRun')), isEmpty);
+      expect(s.runStore.owners.values.toSet(), {'user-a'});
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('stays for the same runner signing in again', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      final stopped = await untilAsked(tester);
+      s.api.become(null);
+      s.api.become('user-a');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Keep private'));
+      await pumpUntil(tester, stopped, describe: 'the choice to be sent');
+      expect(s.api.calls, contains('makeRunPrivate'));
+      expect(summary, findsOneWidget);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('a choice made after the sign-out is not sent', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      final stopped = await untilAsked(tester);
+      s.api.become(null);
+      await tester.tap(find.text('Keep public'));
+      await pumpUntil(tester, stopped, describe: 'the stop path to finish');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(s.api.calls, isNot(contains('makeRunPublic')));
+      expect(find.textContaining('Could not make run public'), findsOneWidget);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('a summary closed before its upload sends nothing as the next '
+        'account', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.api.linkGate = Completer<void>();
+      final stopped = await holdFinish(tester,
+          until: () => s.api.linkAsked, describe: 'the search for its route');
+      await tester.pump();
+      s.api.become('user-b');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(summary, findsNothing);
+      s.api.linkGate!.complete();
+      await pumpUntil(tester, stopped, describe: 'the stop path to finish');
+      expect(s.api.calls, ['begin']);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('whose run was not saved leaves the checkpoint',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.runStore.failSave = true;
+      await finishAndSettle(tester, () => summary.evaluate().isNotEmpty,
+          describe: 'the summary');
+      s.api.become('user-b');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(summary, findsNothing);
+      expect(s.runStore.clears, 0);
       await drainAndUnmount(tester);
     });
   });

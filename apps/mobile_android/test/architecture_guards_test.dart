@@ -1309,7 +1309,7 @@ void main() {
           reason: 'the keep-public dialog is the consent surface; pin '
               'its localized title key.');
       final dialogIdx = source.indexOf('runLiveShareEndedTitle');
-      final makePublicIdx = source.indexOf('api!.makeRunPublic');
+      final makePublicIdx = source.indexOf('sender.makeRunPublic');
       expect(makePublicIdx, greaterThanOrEqualTo(0),
           reason: 'the explicit keep-public choice still calls '
               'makeRunPublic (inside _resolvePostLiveVisibility).');
