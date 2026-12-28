@@ -28,6 +28,7 @@ const _registered = <String, (int, String)>{
   'lib/screens/settings_body_metrics_screen.dart': (2, 'the unsaved / saved line after an edit or a save'),
   'lib/screens/waiting_for_you_screen.dart': (1, 'why a request is still there after an Approve, Refuse or Undo tap'),
   'lib/widgets/audience_sheet.dart': (1, 'the audience summary after a selection'),
+  'lib/widgets/challenge_form_sheet.dart': (1, 'the park collections loading, once after a park metric is picked or Retry'),
   'lib/widgets/coach_assist_consent_switch.dart': (1, 'the save error after a toggle'),
   'lib/widgets/coach_share_sheet.dart': (1, 'the share error after a send'),
   'lib/widgets/gym_notice_card.dart': (1, 'what another device did to the workout, once per notice'),
