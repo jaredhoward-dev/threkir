@@ -1831,6 +1831,7 @@
   "clubDetailGymRoutineAdopted": "Rotina adicionada às suas rotinas de academia.",
   "clubDetailRoutineExerciseCount": "{n, plural, =0{{n} exercícios} one{{n} exercício} other{{n} exercícios}}",
   "eventNotFound": "Evento não encontrado.",
+  "eventGone": "Este evento foi excluído ou você não pode mais vê-lo. Os dados mostrados aqui podem estar desatualizados e não podem ser alterados.",
   "upcomingEventLoadFailed": "Não foi possível carregar seu próximo evento.",
   "upcomingEventOpenFailed": "Não foi possível abrir este evento.",
   "eventLoadError": "Não foi possível carregar este evento. Toque em Tentar novamente.",

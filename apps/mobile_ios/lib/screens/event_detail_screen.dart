@@ -32,6 +32,7 @@ import '../web_base_url.dart';
 import 'checkpoint_checkin_screen.dart';
 import 'session_detail_screen.dart';
 import '../l10n/date_format.dart';
+import '../l10n/sentence_join.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../preferences.dart';
@@ -247,7 +248,8 @@ const kRefundAnswerLimit = Duration(seconds: 150);
 
 enum _ContentRead { loading, loaded, missing, failed }
 
-class _EventDetailScreenState extends State<EventDetailScreen> {
+class _EventDetailScreenState extends State<EventDetailScreen>
+    with WidgetsBindingObserver {
   EventView? _event;
   ReturnedPayment? _returnedPayment;
   String? _returnedPaymentFor;
@@ -361,6 +363,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   bool _cancelBusy = false;
   _EventLoadError? _loadError;
 
+  /// The server answered that there is no such event for this viewer: it was
+  /// deleted, or they can no longer see it, which look the same from here. The
+  /// page stays up and its writes are off (decisions § 3474).
+  bool _gone = false;
+  bool _covered = false;
+
   RealtimeChannel? _channel;
   Timer? _debounce;
 
@@ -368,10 +376,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// passes its instants, so GO and the window's close show without a poll.
   Timer? _raceClock;
 
-  /// Reads the results behind realtime, which does not carry them here, while
-  /// the race runs and for a time after it finishes (decisions § 3459).
+  /// Reads the race behind realtime around its start, and the results, which
+  /// realtime does not carry here, while it runs and for a time after it
+  /// finishes (decisions §§ 3459 and 3474).
   late final RaceResultsPoll _resultsPoll = RaceResultsPoll(
-    ask: _askResults,
+    ask: () => _raceBegun ? _askResults() : _askRace(),
     onNote: () {
       if (mounted) setState(() {});
     },
@@ -428,7 +437,25 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   void initState() {
     super.initState();
     _api = widget.api;
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final covered = ModalRoute.of(context)?.isCurrent == false;
+    if (covered == _covered) return;
+    _covered = covered;
+    _resultsPoll.covered = covered;
+    if (!covered) unawaited(_checkStillThere());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_covered) {
+      unawaited(_checkStillThere());
+    }
   }
 
   /// The class -> gym seam hint, parsed from the loose jsonb bag. Null for a
@@ -685,6 +712,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (mounted) {
         setState(() => _contentBusy = false);
         showTopBanner(context, l10n.clubEventGymRoutineSaveFailed);
+        unawaited(_checkStillThere());
       }
       return;
     }
@@ -702,7 +730,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     try {
       final fresh = await widget.social.fetchEventById(eventId);
       if (!mounted) return;
-      if (fresh != null) {
+      if (fresh == null) {
+        _markGone();
+      } else {
         setState(() => _event = fresh);
         await Future.wait([
           _maybeLoadGymRoutine(fresh),
@@ -753,6 +783,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (mounted) {
         setState(() => _contentBusy = false);
         showTopBanner(context, l10n.clubEventSessionPlanSaveFailed);
+        unawaited(_checkStillThere());
       }
       return;
     }
@@ -794,7 +825,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               if (isOrganiser)
                 TextButton(
                   key: const Key('session-sequence-attach'),
-                  onPressed: _contentBusy ? null : () => _editSessionPlan(e),
+                  onPressed: _contentBusy || _gone
+                      ? null
+                      : () => _editSessionPlan(e),
                   child: Text(l10n.clubEventSessionPlanAttach),
                 ),
             ],
@@ -914,7 +947,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               if (isOrganiser)
                 TextButton(
                   key: const Key('class-routine-attach'),
-                  onPressed: _contentBusy ? null : () => _editGymRoutine(e),
+                  onPressed:
+                      _contentBusy || _gone ? null : () => _editGymRoutine(e),
                   child: Text(l10n.clubEventGymRoutineAttach),
                 ),
             ],
@@ -975,7 +1009,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           await _readPage().timeout(kBackendLoadTimeout);
       if (!mounted) return;
       if (event == null) {
-        setState(() => _loading = false);
+        if (seq < _eventLandedSeq) return;
+        _eventLandedSeq = seq;
+        if (_event == null) {
+          setState(() => _loading = false);
+        } else {
+          _markGone();
+        }
         return;
       }
       if (club?.row.kind == 'host') {
@@ -994,6 +1034,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       var raceKept = false;
       setState(() {
         _event = event;
+        _gone = false;
         _club = club;
         // Another date picked during these reads draws its own answers.
         if (seq >= _landedSeq && _activeInstance == read.from) {
@@ -1272,6 +1313,49 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     );
   }
 
+  /// Whether the event can still be read. Null when that was not answered, or
+  /// a page load has answered it since.
+  Future<bool?> _look() async {
+    final e = _event;
+    if (!mounted || e == null) return null;
+    final landed = _eventLandedSeq;
+    bool? there;
+    try {
+      there = await widget.social
+          .canReadEvent(e.row.id)
+          .timeout(kBackendLoadTimeout);
+    } catch (err) {
+      debugPrint('EventDetailScreen event check failed: ${safeErrorLabel(err)}');
+    }
+    if (!mounted || landed != _eventLandedSeq) return null;
+    if (there == false) _markGone();
+    return there;
+  }
+
+  /// Asked on the way back to the page and after a refused write.
+  Future<void> _checkStillThere() async {
+    if (await _look() == true && mounted && _gone) await _load();
+  }
+
+  void _markGone() {
+    if (_gone) return;
+    setState(() => _gone = true);
+    _sayGone();
+  }
+
+  void _sayGone() => _sayReadFailed(() {
+        if (!_gone || ModalRoute.of(context)?.isCurrent == false) return;
+        showTopBanner(context, AppLocalizations.of(context).eventGone,
+            duration: const Duration(seconds: 6));
+      });
+
+  /// A check that fails says so itself; only an answer repeats the notice.
+  Future<void> _checkGoneAgain() async {
+    final landed = _eventLandedSeq;
+    await _load();
+    if (mounted && _gone && landed != _eventLandedSeq) _sayGone();
+  }
+
   /// The race of [at], created first when it is a scheduled or self-timed one
   /// that is due (ensure_race_session). Never throws.
   Future<_RaceSessionRead> _readDueRace(EventView e, DateTime at) async {
@@ -1378,6 +1462,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final raceSeq = ++_raceSeq;
     final read =
         await _readRaceSession(e.row.id, at, wait: kBackendLoadTimeout);
+    if (!read.failed && read.row == null && await _look() == false) return;
     if (!mounted || _shownInstance != at) return;
     var kept = false;
     setState(() => kept = _takeRaceSession(read, at, raceSeq));
@@ -1551,10 +1636,58 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     } catch (err) {
       if (mounted) {
         _sayOutcome(AppLocalizations.of(context).eventCourseChangeFailed);
+        unawaited(_checkStillThere());
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  bool get _raceBegun => _raceStatus == 'running' || _raceStatus == 'finished';
+
+  /// When a race that has not begun may be armed or started: the hours in
+  /// which Arm is the director's next step. Null for a date with no race to
+  /// wait for.
+  RaceStartWindow? get _raceStartWindow {
+    final e = _event;
+    final at = _shownInstance;
+    if (e == null ||
+        at == null ||
+        _raceBegun ||
+        !isAthleticEventCategory(e.row.category) ||
+        _cancelled.contains(at.toUtc())) {
+      return null;
+    }
+    final start =
+        _raceSession?.scheduledStartAt ?? _raceSession?.windowOpensAt ?? at;
+    return (
+      from: start.subtract(eventCourseRunIdleLead),
+      until: start.add(eventCourseRunAfter),
+    );
+  }
+
+  /// A polled answer with no race is also what a hidden event gives, so it
+  /// counts only when the event itself could be read.
+  Future<bool> _raceAnswered(_RaceSessionRead race) async =>
+      race.row != null || await _look() == true;
+
+  /// The race of the date on screen, before it begins. A failure leaves it as
+  /// it was.
+  Future<bool> _askRace() async {
+    final e = _event;
+    final at = _shownInstance;
+    if (!mounted || e == null || at == null) return true;
+    final raceSeq = ++_raceSeq;
+    final race = await _readRaceSession(e.row.id, at);
+    if (race.failed) return false;
+    if (!await _raceAnswered(race)) return _gone;
+    if (!mounted || _shownInstance != at) return true;
+    final frozenAt = _raceSession?.coursesFrozenAt;
+    setState(() => _takeRaceSession(race, at, raceSeq));
+    if (_raceSession?.coursesFrozenAt != frozenAt) {
+      unawaited(_loadFrozenCourses());
+    }
+    return true;
   }
 
   /// The results of the date on screen, and the race row, which realtime may
@@ -1572,6 +1705,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           .fetchEventResults(e.row.id, at)
           .timeout(kBackendLoadTimeout);
       final race = await raceLater;
+      if (!race.failed && !await _raceAnswered(race)) return _gone;
       if (!mounted || _shownInstance != at) return true;
       setState(() {
         // A load that landed while this was out may have read them later.
@@ -1625,6 +1759,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _raceClock?.cancel();
     _resultsPoll.dispose();
     _debounce?.cancel();
@@ -1653,6 +1788,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final List<EventResultView> results;
     final _RaceSessionRead? race;
     final raceLater = _readDueRace(e, dt);
+    // A hidden event answers every read below with nothing.
+    final looked =
+        _look().timeout(const Duration(seconds: 2), onTimeout: () => null);
     final raceDeadline = Completer<void>();
     final timer = Timer(_kRaceDeadline, raceDeadline.complete);
     try {
@@ -1689,6 +1827,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       return;
     } finally {
       timer.cancel();
+    }
+    if (await looked == false) {
+      if (mounted && seq == _pickSeq) {
+        setState(() => _activeInstance = _shownInstance);
+        unawaited(_loadReturnedPayment());
+      }
+      return;
     }
     if (!mounted || _activeInstance != dt || seq < _landedSeq) return;
     _landedSeq = seq;
@@ -1904,6 +2049,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           actionLabel: l10n.errorStateRetry,
           onAction: () => _submitPickedResult(picked, inst),
         );
+        unawaited(_checkStillThere());
       }
     } finally {
       if (mounted) setState(() => _submittingResult = false);
@@ -1927,6 +2073,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (mounted) {
         final l10n = AppLocalizations.of(context);
         _sayOutcome(l10n.eventRemoveResultFailed(friendlyError(l10n, err)));
+        unawaited(_checkStillThere());
       }
     } finally {
       if (mounted) setState(() => _submittingResult = false);
@@ -1980,6 +2127,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (mounted) {
         final l10n = AppLocalizations.of(context);
         _sayOutcome(l10n.eventResultActionFailed(friendlyError(l10n, err)));
+        unawaited(_checkStillThere());
       }
     } finally {
       if (mounted) setState(() => _resultActionBusy = false);
@@ -2043,6 +2191,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
     final l10n = AppLocalizations.of(context);
     _sayOutcome(l10n.eventRaceControlFailed(friendlyError(l10n, err)));
+    unawaited(_checkStillThere());
     unawaited(_retryRaceSession(quiet: true));
   }
 
@@ -2225,6 +2374,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               ? () => _rsvp(status, again: (at: inst, clear: isSameNext))
               : null,
         );
+        unawaited(_checkStillThere());
       }
       return;
     }
@@ -2279,6 +2429,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     } catch (_) {
       if (mounted) {
         _sayOutcome(AppLocalizations.of(context).eventAttendanceFailed);
+        unawaited(_checkStillThere());
       }
     } finally {
       if (mounted) setState(() => _markingAttendance = null);
@@ -2289,12 +2440,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget build(BuildContext context) {
     // An idempotent start or stop of the panel's clock tick; no rebuild.
     _syncRaceClock();
-    final raceStatus = _raceStatus;
+    final startWindow = _raceStartWindow;
     _resultsPoll.follow(
-      _dateRead && (raceStatus == 'running' || raceStatus == 'finished')
+      _dateRead && !_gone && (_raceBegun || startWindow != null)
           ? _shownInstance!.toIso8601String()
           : null,
-      finished: raceStatus == 'finished',
+      finished: _raceStatus == 'finished',
+      startWindow: startWindow,
     );
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
@@ -2352,7 +2504,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             key: const Key('event-edit'),
             icon: const Icon(Icons.edit_outlined),
             label: l10n.eventEditTitle,
-            onPressed: () => _openEdit(e, club),
+            onPressed: _gone ? null : () => _openEdit(e, club),
           ),
         if (viewerId != null && e.row.authorId != viewerId)
           AppBarAction(
@@ -2372,6 +2524,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         SectionScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
+            if (_gone) ...[
+              const SizedBox(height: 12),
+              AppErrorState.inline(
+                key: const Key('event-gone'),
+                icon: Icons.event_busy,
+                message: l10n.eventGone,
+                onRetry: _checkGoneAgain,
+              ),
+            ],
             DetailHero(
               key: const Key('event-hero'),
               title: e.row.title,
@@ -2628,15 +2789,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 const SizedBox(height: 12),
               ],
               OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    settings: ScreenName.checkpointCheckin.settings,
-                    builder: (_) => CheckpointCheckinScreen(
-                      eventId: e.row.id,
-                      instanceStart: active,
-                    ),
-                  ),
-                ),
+                onPressed: _gone
+                    ? null
+                    : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            settings: ScreenName.checkpointCheckin.settings,
+                            builder: (_) => CheckpointCheckinScreen(
+                              eventId: e.row.id,
+                              instanceStart: active,
+                            ),
+                          ),
+                        ),
                 icon: const Icon(Icons.where_to_vote_outlined),
                 label: Text(l10n.checkpointCheckinAction),
               ),
@@ -2646,6 +2809,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               eventId: e.row.id,
               instanceStart: active,
               canAdd: widget.social.currentUserId != null,
+              readOnly: _gone,
               currentUserId: widget.social.currentUserId,
               myEventRunId: _myEventRunId(),
               fetchWindowRuns: () =>
@@ -2676,24 +2840,28 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               if (_resultsPoll.note case final note?)
                 AppErrorState.inline(
                   key: const Key('event-results-stale'),
-                  message: note == RaceResultsNote.failed
-                      ? l10n.eventResultsLoadFailed
-                      : l10n.eventResultsCheckEnded,
+                  message: switch (note) {
+                    RaceResultsNote.failed => l10n.eventResultsLoadFailed,
+                    RaceResultsNote.ended => l10n.eventResultsCheckEnded,
+                    RaceResultsNote.endedFailed => l10n.commonSentencePair(
+                        withoutFinalStop(l10n.eventResultsLoadFailed),
+                        l10n.eventResultsCheckEnded),
+                  },
                   onRetry: _checkResultsAgain,
                 ),
               EventResultsSection(
                 results: _results,
                 myUserId: widget.social.currentUserId,
                 submitting: _submittingResult,
-                onSubmit: _dateRead ? _submitMyTime : null,
-                onRemove: _dateRead ? _removeMyResult : null,
+                onSubmit: _dateRead && !_gone ? _submitMyTime : null,
+                onRemove: _dateRead && !_gone ? _removeMyResult : null,
                 eventTitle: e.row.title,
                 clubName: _club?.row.name,
                 certificateDate: _activeInstance ?? e.row.startsAt,
                 courses: _courses,
                 moderation: _club?.isRaceDirector == true
                     ? ResultModeration(
-                        busy: _resultActionBusy || !_dateRead,
+                        busy: _resultActionBusy || !_dateRead || _gone,
                         onApprove: _approveResult,
                         onEdit: _editResult,
                       )
@@ -2703,13 +2871,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             if (isMember) ...[
               const SizedBox(height: 24),
               _AdminUpdateComposer(
+                enabled: !_gone,
                 onSubmit: (body) async {
-                  await widget.social.createPost(
-                    clubId: _club!.row.id,
-                    eventId: e.row.id,
-                    eventInstanceStart: e.freq != null ? active : null,
-                    body: body,
-                  );
+                  try {
+                    await widget.social.createPost(
+                      clubId: _club!.row.id,
+                      eventId: e.row.id,
+                      eventInstanceStart: e.freq != null ? active : null,
+                      body: body,
+                    );
+                  } catch (_) {
+                    unawaited(_checkStillThere());
+                    rethrow;
+                  }
                   if (!mounted) return;
                   showTopBanner(
                       context, AppLocalizations.of(context).eventUpdatePosted);
@@ -2725,11 +2899,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// "Add to calendar" for the occurrence on screen, plus "Add whole series"
   /// when the series has an expressible recurrence rule. Withheld for a past or
   /// called-off occurrence — a calendar entry for either is noise — and when
-  /// the cancellations could not be read, since the entry outlives the page.
+  /// the cancellations could not be read or the event is gone, since the entry
+  /// outlives the page.
   List<Widget> _buildCalendarActions(ThemeData theme, EventView e) {
     final active = _activeInstance;
     if (active == null ||
         !_cancellationsKnown ||
+        _gone ||
         active.isBefore(DateTime.now()) ||
         _cancelled.contains(active.toUtc())) {
       return const [];
@@ -2897,7 +3073,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             const SizedBox(height: 8),
             FilledButton.icon(
               key: const Key('waitlist-claim'),
-              onPressed: () => _claimOnWeb(e),
+              onPressed: _gone ? null : () => _claimOnWeb(e),
               icon: const Icon(Icons.open_in_new, size: 18),
               label: Text(l10n.eventWaitlistOfferClaim),
             ),
@@ -2957,7 +3133,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           if (canReinstate)
             OutlinedButton.icon(
               key: const Key('reinstate-occurrence'),
-              onPressed: _cancelBusy ? null : () => _reinstate(e, active),
+              onPressed:
+                  _cancelBusy || _gone ? null : () => _reinstate(e, active),
               icon: const Icon(Icons.event_available, size: 18),
               label: Text(recurring
                   ? l10n.eventReinstateOccurrence
@@ -2968,7 +3145,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               key: const Key('cancel-occurrence'),
               style: OutlinedButton.styleFrom(
                   foregroundColor: theme.colorScheme.error),
-              onPressed: _cancelBusy ? null : () => _cancelActive(e, active),
+              onPressed:
+                  _cancelBusy || _gone ? null : () => _cancelActive(e, active),
               icon: const Icon(Icons.event_busy, size: 18),
               label: Text(recurring
                   ? l10n.eventCancelOccurrence
@@ -2979,7 +3157,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               key: const Key('cancel-series'),
               style: OutlinedButton.styleFrom(
                   foregroundColor: theme.colorScheme.error),
-              onPressed: _cancelBusy ? null : () => _cancelSeries(e),
+              onPressed: _cancelBusy || _gone ? null : () => _cancelSeries(e),
               icon: const Icon(Icons.event_repeat, size: 18),
               label: Text(l10n.eventCancelSeries),
             ),
@@ -3177,6 +3355,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         err is EventCancelRefused ? err.mayHaveLanded : writeMayHaveLanded(err);
     if (!inDoubt) {
       _sayOutcome(_cancelErrorMessage(err));
+      unawaited(_checkStillThere());
       return;
     }
     _sayNoAnswer();
@@ -3199,6 +3378,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       debugPrint('EventDetailScreen reinstate failed: $err');
       if (mounted) {
         _sayOutcome(AppLocalizations.of(context).eventReinstateFailed);
+        unawaited(_checkStillThere());
       }
     } finally {
       if (mounted) setState(() => _cancelBusy = false);
@@ -3270,7 +3450,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       ? AppSemanticColors.of(context).success
                       : theme.colorScheme.outline,
                   icon: const Icon(Icons.check_circle_outline),
-                  onPressed: _markingAttendance != null || !_dateRead
+                  onPressed: _markingAttendance != null || !_dateRead || _gone
                       ? null
                       : () =>
                           _markAttendance(a.userId, attendance, 'attended'),
@@ -3281,7 +3461,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       ? theme.colorScheme.error
                       : theme.colorScheme.outline,
                   icon: const Icon(Icons.cancel_outlined),
-                  onPressed: _markingAttendance != null || !_dateRead
+                  onPressed: _markingAttendance != null || !_dateRead || _gone
                       ? null
                       : () => _markAttendance(a.userId, attendance, 'no_show'),
                 ),
@@ -3384,7 +3564,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       outlined:
           current != null || _courseRunShown(e) || _racePrimary != null,
       // Off rather than spinning: the answer being sent may be Maybe or no.
-      onPressed: _busy ? null : () => _rsvp('going'),
+      onPressed: _busy || _gone ? null : () => _rsvp('going'),
       secondary: _rsvpOthers(l10n, current),
     );
   }
@@ -3393,12 +3573,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   Widget _rsvpOthers(AppLocalizations l10n, String? current) {
     Widget choice(String value, String label) => current == value
         ? FilledButton.tonalIcon(
-            onPressed: _busy ? null : () => _rsvp(value),
+            onPressed: _busy || _gone ? null : () => _rsvp(value),
             icon: const Icon(Icons.check, size: 18),
             label: Text(label),
           )
         : TextButton(
-            onPressed: _busy ? null : () => _rsvp(value),
+            onPressed: _busy || _gone ? null : () => _rsvp(value),
             child: Text(label),
           );
     return Wrap(
@@ -3498,7 +3678,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               key: const Key('change-course'),
-              onPressed: _busy ? null : _changeCourse,
+              onPressed: _busy || _gone ? null : _changeCourse,
               icon: const Icon(Icons.swap_horiz, size: 18),
               label: Text(mine == null
                   ? l10n.eventCoursePickTitle
@@ -3724,7 +3904,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             const SizedBox(height: 8),
             FilledButton.tonalIcon(
               key: const ValueKey('self-timed-join'),
-              onPressed: _busy ? null : () => _rsvp('going'),
+              onPressed: _busy || _gone ? null : () => _rsvp('going'),
               icon: const Icon(Icons.flag_outlined),
               label: Text(l10n.eventRaceJoinAttempt),
             ),
@@ -3738,6 +3918,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       ),
     );
   }
+
+  bool get _raceOff => _raceBusy || _gone;
 
   Widget _buildRaceControl(ThemeData theme, DateTime active) {
     final l10n = AppLocalizations.of(context);
@@ -3815,14 +3997,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             if (_racePrimary == _RaceAction.arm)
               FilledButton.icon(
                 key: const ValueKey('race-arm'),
-                onPressed: _raceBusy ? null : _armWithPreflight,
+                onPressed: _raceOff ? null : _armWithPreflight,
                 icon: const Icon(Icons.bolt),
                 label: Text(l10n.eventRaceArm),
               )
             else
               FilledButton.tonalIcon(
                 key: const ValueKey('race-arm'),
-                onPressed: _raceBusy ? null : _armWithPreflight,
+                onPressed: _raceOff ? null : _armWithPreflight,
                 icon: const Icon(Icons.bolt),
                 label: Text(l10n.eventRaceArm),
               ),
@@ -3841,14 +4023,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               children: [
                 FilledButton.icon(
                   key: const ValueKey('race-go'),
-                  onPressed: _raceBusy
+                  onPressed: _raceOff
                       ? null
                       : () => _raceMutation(_RaceAction.go, active),
                   icon: const Icon(Icons.flag_outlined),
                   label: Text(l10n.eventRaceFireGo),
                 ),
                 TextButton(
-                  onPressed: _raceBusy
+                  onPressed: _raceOff
                       ? null
                       : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.cancel)),
                   child: Text(l10n.eventRaceCancel),
@@ -3871,7 +4053,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 // No Cancel once running: the server refuses running ->
                 // cancelled, and web offers only End here.
                 FilledButton.tonalIcon(
-                  onPressed: _raceBusy
+                  onPressed: _raceOff
                       ? null
                       : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.end)),
                   icon: const Icon(Icons.stop_circle),
@@ -3931,7 +4113,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             const SizedBox(height: 8),
             FilledButton.tonalIcon(
               key: const ValueKey('race-arm-early'),
-              onPressed: _raceBusy ? null : _armWithPreflight,
+              onPressed: _raceOff ? null : _armWithPreflight,
               icon: const Icon(Icons.bolt),
               label: Text(l10n.eventRaceArmEarly),
             ),
@@ -3951,13 +4133,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               children: [
                 OutlinedButton.icon(
                   key: const ValueKey('race-delay'),
-                  onPressed: _raceBusy ? null : _delayRace,
+                  onPressed: _raceOff ? null : _delayRace,
                   icon: const Icon(Icons.schedule),
                   label: Text(l10n.eventRaceDelay),
                 ),
                 TextButton(
                   key: const ValueKey('race-cancel'),
-                  onPressed: _raceBusy
+                  onPressed: _raceOff
                       ? null
                       : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.cancel)),
                   child: Text(l10n.eventRaceCancel),
@@ -3984,13 +4166,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 if (selfTimed)
                   OutlinedButton.icon(
                     key: const ValueKey('race-extend'),
-                    onPressed: _raceBusy ? null : _extendRace,
+                    onPressed: _raceOff ? null : _extendRace,
                     icon: const Icon(Icons.more_time),
                     label: Text(l10n.eventRaceExtend),
                   ),
                 FilledButton.tonalIcon(
                   key: const ValueKey('race-end'),
-                  onPressed: _raceBusy
+                  onPressed: _raceOff
                       ? null
                       : () => _open.openOnce(() => _confirmRaceAction(_RaceAction.end)),
                   icon: const Icon(Icons.stop_circle),
@@ -4015,7 +4197,8 @@ enum _EventLoadError { timeout, generic }
 
 class _AdminUpdateComposer extends StatefulWidget {
   final Future<void> Function(String body) onSubmit;
-  const _AdminUpdateComposer({required this.onSubmit});
+  final bool enabled;
+  const _AdminUpdateComposer({required this.onSubmit, required this.enabled});
 
   @override
   State<_AdminUpdateComposer> createState() => _AdminUpdateComposerState();
@@ -4085,7 +4268,7 @@ class _AdminUpdateComposerState extends State<_AdminUpdateComposer> {
           Align(
             alignment: Alignment.centerRight,
             child: FilledButton.tonal(
-              onPressed: _busy ? null : _submit,
+              onPressed: _busy || !widget.enabled ? null : _submit,
               child: Text(AppLocalizations.of(context).eventPostUpdate),
             ),
           ),

@@ -6546,6 +6546,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eventNotFound => 'イベントが見つかりません。';
 
   @override
+  String get eventGone =>
+      'このイベントは削除されたか、表示する権限がなくなりました。ここに表示されている内容は最新ではない可能性があり、変更はできません。';
+
+  @override
   String get upcomingEventLoadFailed => '次のイベントを読み込めませんでした。';
 
   @override

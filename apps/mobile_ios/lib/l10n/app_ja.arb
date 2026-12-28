@@ -1831,6 +1831,7 @@
   "clubDetailGymRoutineAdopted": "ルーティンをあなたのジムルーティンに追加しました。",
   "clubDetailRoutineExerciseCount": "{n}種目",
   "eventNotFound": "イベントが見つかりません。",
+  "eventGone": "このイベントは削除されたか、表示する権限がなくなりました。ここに表示されている内容は最新ではない可能性があり、変更はできません。",
   "upcomingEventLoadFailed": "次のイベントを読み込めませんでした。",
   "upcomingEventOpenFailed": "このイベントを開けませんでした。",
   "eventLoadError": "このイベントを読み込めませんでした。再試行してください。",

@@ -96,8 +96,27 @@ test('a finished race still reads its results, for a time, and says when it has 
 	assert.match(eventPage, /raceStatusNow === 'running' \|\| raceStatusNow === 'finished'/);
 	assert.match(eventPage, /lastMs: finished \? RACE_RESULTS_POLL_FOR_MS : undefined,/);
 	assert.match(eventPage, /if \(results === heldRows\) \{\s*results = rows;/);
-	assert.match(eventPage, /onEnd: \(\) => \(resultsStale = 'ended'\)/);
+	assert.match(eventPage, /onEnd: \(\) => \(resultsPollEnded = true\)/);
 	assert.match(eventPage, /data-testid="event-results-stale"/);
+});
+
+// The poll's last read can be the one that failed; "stopped" alone hid that.
+test('a last check that failed is said together with the end of the checks', () => {
+	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	for (const page of [LIVE_EVENT, eventPage]) {
+		assert.match(
+			page,
+			/first: withoutFinalStop\(m\('clubEvent\.resultsLoadFailed'\)\),\s*second: m\('clubEvent\.resultsCheckEnded'\)/,
+		);
+	}
+	assert.match(eventPage, /console\.warn\('event results poll failed', e\);\s*resultsStale = true;/);
+	assert.match(LIVE_EVENT, /resultsPollEnded \? checkResultsAgain\(\) : resultsRefetcher\?\.runNow\(\)/);
+});
+
+test('a cancelled race on the event page is still read while it could be armed again', () => {
+	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	assert.match(eventPage, /!\(raceKnown && raceSession\?\.status === 'finished'\) &&\s*!\(raceCancelled && activeException\)/);
+	assert.match(eventPage, /lastMs: rearmMs,/);
 });
 
 // A scheduled race starts by the clock and writes no row, so a board kept fresh

@@ -9080,6 +9080,10 @@
   "@eventNotFound": {
     "description": "Shown when the event does not exist"
   },
+  "eventGone": "This event was deleted, or you can no longer see it. The details here may be out of date, and you can't change them.",
+  "@eventGone": {
+    "description": "Event page already open when the server answers that the event no longer exists for this viewer (deleted, or made private; the two cannot be told apart). The page stays, its buttons that would change the event are off, and a Retry button follows"
+  },
   "upcomingEventLoadFailed": "Couldn't load your next event.",
   "@upcomingEventLoadFailed": {
     "description": "On Home in the next event card's place when the read failed; Retry sits beside it. Same text as web dash.eventLoadFailed"

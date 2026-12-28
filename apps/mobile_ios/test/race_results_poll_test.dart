@@ -126,4 +126,84 @@ void main() {
     expect(poll.note, RaceResultsNote.ended);
     poll.dispose();
   });
+
+  testWidgets('a last check that fails is said with the end of the checks',
+      (tester) async {
+    start(tester);
+    poll.follow('a', finished: true);
+    for (var i = 0; i < 59; i++) {
+      await tester.pump(kRaceResultsPoll);
+    }
+    answers = false;
+    await tester.pump(kRaceResultsPoll);
+    expect(asks, 60);
+    expect(poll.note, RaceResultsNote.endedFailed);
+    expect(told, 1);
+    poll.readElsewhere();
+    expect(poll.note, RaceResultsNote.ended);
+    poll.dispose();
+  });
+
+  testWidgets('nothing is asked while covered, and one read catches up',
+      (tester) async {
+    start(tester);
+    poll.follow('a', finished: false);
+    poll.covered = true;
+    await tester.pump(const Duration(minutes: 30));
+    expect(asks, 0);
+    poll.covered = false;
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(asks, 1);
+    await tester.pump(const Duration(seconds: 119));
+    expect(asks, 1);
+
+    // Covered and back before a read fell due: the schedule stands.
+    poll.covered = true;
+    await tester.pump(const Duration(milliseconds: 1));
+    poll.covered = false;
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(asks, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(asks, 2);
+    poll.dispose();
+  });
+
+  testWidgets('a race that has not begun is asked for only around its start',
+      (tester) async {
+    start(tester);
+    final now = tester.binding.clock.now();
+    final window = (
+      from: now.add(const Duration(hours: 1)),
+      until: now.add(const Duration(hours: 5)),
+    );
+    void follow() =>
+        poll.follow('a', finished: false, startWindow: window);
+    follow();
+    await tester.pump(const Duration(minutes: 59));
+    expect(asks, 0);
+    await tester.pump(const Duration(minutes: 1));
+    expect(asks, 1);
+    await tester.pump(kRaceRowPoll);
+    follow();
+    expect(asks, 2);
+
+    answers = false;
+    await tester.pump(kRaceRowPoll);
+    expect(asks, 3);
+    expect(poll.note, isNull);
+    await tester.pump(kRaceRowPoll);
+    expect(asks, 3, reason: 'a failure is waited out for longer');
+    answers = true;
+
+    for (var i = 0; i < 1000; i++) {
+      await tester.pump(kRaceRowPoll);
+    }
+    final atEnd = asks;
+    await tester.pump(const Duration(hours: 5));
+    expect(asks, atEnd);
+    expect(atEnd, lessThan(485));
+    expect(poll.note, isNull);
+    expect(told, 0);
+    poll.dispose();
+  });
 }

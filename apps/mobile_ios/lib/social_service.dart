@@ -2023,6 +2023,17 @@ class SocialService extends ChangeNotifier {
     return xs.isEmpty ? null : xs.first;
   }
 
+  /// Whether the viewer can still read the event. False is the server's own
+  /// answer of no row, given alike for a deleted event and for one the viewer
+  /// may no longer see (RLS); a failed read throws.
+  Future<bool> canReadEvent(String eventId) async =>
+      await _c
+          .from(EventRow.table)
+          .select(EventRow.colId)
+          .eq(EventRow.colId, eventId)
+          .maybeSingle() !=
+      null;
+
   /// Event meetup coordinates, gated to active club members by the
   /// `get_event_meet_point` SECURITY DEFINER RPC. The `meet_lat` /
   /// `meet_lng` columns are revoked from every client role (precise

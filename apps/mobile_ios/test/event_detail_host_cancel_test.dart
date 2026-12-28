@@ -106,6 +106,9 @@ class _CancelSocial extends SocialService {
   Future<ClubView?> fetchClubBySlug(String slug) async =>
       offline ? throw Exception('offline') : _club(role);
   @override
+  Future<bool> canReadEvent(String eventId) async => true;
+
+  @override
   Future<EventView?> fetchEventById(String eventId) async => EventView(
         row: EventRow(
           raceStartMode: 'host_go',
