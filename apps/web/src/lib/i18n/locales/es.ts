@@ -7262,6 +7262,7 @@ export const messages = {
 	"clubEvent.registerFailed": "No se pudo iniciar el pago. Inténtalo de nuevo.",
 	"clubEvent.registerHostUnavailable": "El anfitrión no puede aceptar pagos para este evento ahora mismo. Inténtalo más tarde o contacta con la organización.",
 	"clubEvent.registerSessionNotFound": "Esta sesión no está en el calendario. Recarga la página para ver las fechas actuales.",
+	"clubEvent.registerTermsChanged": "Algo cambió mientras esta página estaba abierta. Revisa el precio y la política de reembolso y vuelve a inscribirte.",
 	"clubEvent.priceLabel": "Precio",
 	"clubEvent.refundPolicyFullUntilStart": "Cancelación gratuita hasta que empiece el evento",
 	"clubEvent.refundPolicyFullUntil24h": "Cancelación gratuita hasta 24 horas antes del inicio",

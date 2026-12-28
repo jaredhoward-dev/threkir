@@ -7281,6 +7281,7 @@ export const en = {
 	"clubEvent.registerFailed": "Could not start checkout. Please try again.",
 	"clubEvent.registerHostUnavailable": "The host can't take payments for this event right now. Try again later or contact the organiser.",
 	"clubEvent.registerSessionNotFound": "This session isn't on the schedule. Refresh the page to see the current dates.",
+	"clubEvent.registerTermsChanged": "Something changed while this page was open. Check the price and refund policy, then register again.",
 	"clubEvent.priceLabel": "Price",
 	"clubEvent.refundPolicyFullUntilStart": "Free cancellation until the event starts",
 	"clubEvent.refundPolicyFullUntil24h": "Free cancellation until 24 hours before the start",

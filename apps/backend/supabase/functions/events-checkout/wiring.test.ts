@@ -139,3 +139,14 @@ Deno.test('the refund policy read with the price goes on the order, and a held o
   assert(/terms: \{[^}]*\brefund_policy: pricing\.refund_policy,/.test(SRC));
   assert(/'id, created_at, reserved_until, [^']*\brefund_policy\b[^']*'/.test(SRC));
 });
+
+Deno.test('the terms shown are graded against the price row sold from, before any hold is read or session opened', () => {
+  const at = SRC.indexOf('gateShownTerms(body.shown, pricing)');
+  assert(at !== -1, 'the handler no longer asks what the buyer was shown');
+  assert(at > SRC.indexOf('selectEffectivePricing(rows, instanceStart)'));
+  // A buyer who has paid is told that first, whatever their page shows.
+  assert(at > SRC.indexOf('await gateAlreadyPaid('));
+  // A resumed checkout goes through the same gate as a new one.
+  assert(at < SRC.indexOf("from('event_orders')") && at < SRC.indexOf('await openCheckout('));
+  assert(/if \(changed\) \{\s*return Response\.json\(\{ error: changed\.error \}, \{ status: changed\.status \}\);/.test(SRC));
+});

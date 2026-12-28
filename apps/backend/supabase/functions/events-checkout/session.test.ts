@@ -14,6 +14,7 @@ import {
   type CheckoutSessions,
   closeSession,
   gateAlreadyPaid,
+  gateShownTerms,
   openCheckout,
 } from './session.ts';
 
@@ -306,6 +307,28 @@ Deno.test('gateAlreadyPaid — money held for this date refuses, money going bac
     ]
   ) {
     assertEquals(await ask([{ ...row, ...over }]), null, JSON.stringify(over));
+  }
+});
+
+Deno.test('gateShownTerms — a page showing other terms is refused, a client that sends none is not', () => {
+  const now = { price_cents: 2000, currency: 'usd', refund_policy: 'full_until_24h' };
+  const changed = { status: 409, error: 'checkout_changed' } as const;
+  assertEquals(gateShownTerms(undefined, now), null, 'a client from before § 3517');
+  assertEquals(gateShownTerms({ ...now }, now), null);
+  for (
+    const over of [
+      { refund_policy: 'full_until_start' },
+      { refund_policy: 'no_refund' },
+      { refund_policy: null },
+      { price_cents: 1999 },
+      { price_cents: '2000' },
+      { currency: 'eur' },
+    ]
+  ) {
+    assertEquals(gateShownTerms({ ...now, ...over }, now), changed, JSON.stringify(over));
+  }
+  for (const odd of [null, {}, 'no_refund', { refund_policy: now.refund_policy }]) {
+    assertEquals(gateShownTerms(odd, now), changed, JSON.stringify(odd));
   }
 });
 

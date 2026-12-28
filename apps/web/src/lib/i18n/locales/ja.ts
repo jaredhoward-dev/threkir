@@ -7257,6 +7257,7 @@ export const messages = {
 	"clubEvent.registerFailed": "決済を開始できませんでした。もう一度お試しください。",
 	"clubEvent.registerHostUnavailable": "このイベントの主催者は現在支払いを受け取れません。しばらくしてからもう一度試すか、主催者にお問い合わせください。",
 	"clubEvent.registerSessionNotFound": "この回はスケジュールにありません。ページを再読み込みして最新の日程を確認してください。",
+	"clubEvent.registerTermsChanged": "このページを開いている間に内容が変更されました。価格と返金ポリシーを確認して、もう一度登録してください。",
 	"clubEvent.priceLabel": "価格",
 	"clubEvent.refundPolicyFullUntilStart": "イベント開始までキャンセル無料",
 	"clubEvent.refundPolicyFullUntil24h": "開始24時間前までキャンセル無料",

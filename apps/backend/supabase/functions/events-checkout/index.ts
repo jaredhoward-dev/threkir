@@ -25,7 +25,9 @@
 ///     each once (`event_place_open`, decisions § 3491). A caller already going
 ///     on the date holds a place and is not counted out of it (§ 3470).
 ///     A waitlister who has been OFFERED a seat claims it here: their own
-///     offer is the one hold the count leaves out.
+///     offer is the one hold the count leaves out,
+///   - the price and refund policy the buyer's page showed, when it sent them,
+///     are the ones in force (409 checkout_changed, decisions § 3517).
 ///
 /// PCI: Checkout is fully Stripe-hosted — SAQ A. No card form here.
 /// One payable session per buyer and date (decisions § 3406, session.ts): a
@@ -59,7 +61,7 @@ import {
 } from './lib.ts';
 import { validateReturnUrl } from '../events-connect-onboard/lib.ts';
 import { precheckCapacity } from './capacity.ts';
-import { gateAlreadyPaid, openCheckout } from './session.ts';
+import { gateAlreadyPaid, gateShownTerms, openCheckout } from './session.ts';
 import { gateBlock, gateOccurrence } from './occurrence.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
@@ -84,6 +86,8 @@ interface CheckoutBody {
   instance_start?: string;
   success_url?: string;
   cancel_url?: string;
+  /// The price and refund policy on the buyer's screen.
+  shown?: unknown;
 }
 
 Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (req: Request) => {
@@ -269,6 +273,13 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   const paid = await gateAlreadyPaid(service, eventId, instanceStart, user.id);
   if (paid && 'error' in paid) {
     return Response.json({ error: paid.error }, { status: paid.status });
+  }
+
+  // Ahead of the hold, so a resumed checkout is asked too and a refusal leaves
+  // its session as it was, still selling what that buyer was shown.
+  const changed = gateShownTerms(body.shown, pricing);
+  if (changed) {
+    return Response.json({ error: changed.error }, { status: changed.status });
   }
 
   // The buyer's newest pending order for this instance. A still-live

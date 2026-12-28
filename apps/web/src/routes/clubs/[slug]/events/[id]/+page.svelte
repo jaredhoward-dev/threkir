@@ -2552,14 +2552,14 @@
 	}
 
 	async function register() {
-		if (!event || !activeInstance || registering || eventGone) return;
+		if (!event || !activeInstance || !pricing || registering || eventGone) return;
 		if (!auth.user) {
 			goto(`/login?next=${encodeURIComponent(page.url.pathname)}`);
 			return;
 		}
 		registering = true;
 		try {
-			const { url } = await startEventCheckout(event.id, activeInstance);
+			const { url } = await startEventCheckout(event.id, activeInstance, pricing);
 			window.location.href = url;
 		} catch (e: unknown) {
 			void checkStillThere();
@@ -2579,12 +2579,19 @@
 								? 'clubEvent.registered'
 								: code === 'payment_processing'
 									? 'clubEvent.paymentProcessingSlow'
-									: code === 'host_cannot_take_payment' ||
-										  code === 'event_has_no_host' ||
-										  code === 'event_not_priced' ||
-										  code === 'stripe_not_configured'
-										? 'clubEvent.registerHostUnavailable'
-										: null;
+									: code === 'checkout_changed'
+										? 'clubEvent.registerTermsChanged'
+										: code === 'host_cannot_take_payment' ||
+											  code === 'event_has_no_host' ||
+											  code === 'event_not_priced' ||
+											  code === 'stripe_not_configured'
+											? 'clubEvent.registerHostUnavailable'
+											: null;
+			// Told once the new terms are drawn, with the button held until then.
+			if (code === 'checkout_changed') {
+				await load({ inPlace: true });
+				if (lifetime.aborted) return;
+			}
 			showToast(
 				key ? m(key) : errorCopy(e, m, 'clubEvent.registerFailed', 'clubEvent.registerFailed'),
 				'error'
@@ -3349,7 +3356,7 @@
 							<button
 								type="button"
 								class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta"
-								onclick={register}
+								onclick={handsFocus(register, REGISTRATION)}
 								aria-disabled={registering || eventGone}
 								data-testid="claim-cta"
 							>
@@ -3396,7 +3403,7 @@
 							<button
 								type="button"
 								class="btn {racePrimary ? 'btn-outline' : 'btn-primary'} register-cta"
-								onclick={register}
+								onclick={handsFocus(register, REGISTRATION)}
 								aria-disabled={registering || eventGone}
 								data-testid="register-cta"
 							>
