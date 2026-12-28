@@ -3185,7 +3185,7 @@
 					<div class="metric">
 						<span class="label">{rsvpStatusLabel('going')}</span>
 						<span class="value">
-							{event.attendee_count}{event.capacity ? ` / ${event.capacity}` : ''}
+							{event.attendee_count ?? '—'}{event.capacity ? ` / ${event.capacity}` : ''}
 						</span>
 						{#if rsvpCounts.waitlisted > 0}
 							<span class="waitlist-note">{m('clubEvent.waitlistNote', { n: rsvpCounts.waitlisted })}</span>

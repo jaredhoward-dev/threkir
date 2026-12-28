@@ -3209,6 +3209,7 @@
   "dashboardSectionPersonalBests": "Persönliche Bestleistungen",
   "dashboardLongestRun": "Längster Lauf",
   "dashboardFastestDistance": "Schnellste {distance}",
+  "dashboardAgeGradesLoadFailed": "Deine Altersbewertungen konnten nicht geladen werden.",
   "dashboardGoals": "Ziele",
   "dashboardAdd": "Hinzufügen",
   "dashboardGoalWeekly": "WÖCHENTLICH",

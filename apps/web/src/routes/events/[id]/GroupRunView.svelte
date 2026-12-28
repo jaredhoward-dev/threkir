@@ -196,7 +196,7 @@
 				if (fresh) event = fresh;
 				else {
 					if (dropped) {
-						event = { ...answered, viewer_rsvp: null, attendee_count: Math.max(0, answered.attendee_count - 1) };
+						event = { ...answered, viewer_rsvp: null, attendee_count: answered.attendee_count === null ? null : Math.max(0, answered.attendee_count - 1) };
 					}
 					if (newest) gone = true;
 				}
@@ -341,7 +341,9 @@
 
 		<section class="going-row" aria-labelledby="group-run-rsvp-heading">
 			<h2 id="group-run-rsvp-heading" class="visually-hidden">{m('groupRun.rsvpHeading')}</h2>
-			<p class="count" data-testid="group-run-going-count">{m('groupRun.goingCount', { n: event.attendee_count })}</p>
+			{#if event.attendee_count !== null}
+				<p class="count" data-testid="group-run-going-count">{m('groupRun.goingCount', { n: event.attendee_count })}</p>
+			{/if}
 			{#if event.next_instance_start}
 				{#if myId && !event.viewer_rsvp_known}
 					<p class="error" role="alert" data-testid="group-run-rsvp-unknown">{m('clubEvent.instanceLoadError')}</p>

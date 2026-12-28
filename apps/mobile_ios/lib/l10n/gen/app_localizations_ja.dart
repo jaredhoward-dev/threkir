@@ -11525,6 +11525,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get dashboardAgeGradesLoadFailed => '年齢別評価を読み込めませんでした。';
+
+  @override
   String get dashboardGoals => '目標';
 
   @override

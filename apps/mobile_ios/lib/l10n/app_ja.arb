@@ -3209,6 +3209,7 @@
   "dashboardSectionPersonalBests": "自己ベスト",
   "dashboardLongestRun": "最長ラン",
   "dashboardFastestDistance": "最速の{distance}",
+  "dashboardAgeGradesLoadFailed": "年齢別評価を読み込めませんでした。",
   "dashboardGoals": "目標",
   "dashboardAdd": "追加",
   "dashboardGoalWeekly": "毎週",

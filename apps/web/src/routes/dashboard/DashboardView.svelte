@@ -294,6 +294,11 @@
 		},
 	};
 	let cardFailed = $state({ totals: false, profile: false, records: false, event: false, trend: false });
+	// The rows a grade is missing from, when nothing says whether the runner
+	// has the date of birth and sex a grade needs.
+	let ageGradesUnread = $derived(
+		cardFailed.profile && viewerProfile === null && visiblePrs.some((pr) => pr.key in PR_KEY_DISTANCE_M),
+	);
 	async function loadCard(card: keyof typeof cardReads): Promise<void> {
 		try {
 			await cardReads[card]();
@@ -2411,6 +2416,9 @@
 										</tbody>
 									</table>
 								</div>
+								{#if ageGradesUnread}
+									{@render readFailed(m('dash.ageGradesLoadFailed'), retryBody, 'dash-age-grade-load-error')}
+								{/if}
 							{:else if personalRecords.length === 0}
 								<p class="empty-text">{m('dash.prEmptyNoRuns')}</p>
 							{:else}

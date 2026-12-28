@@ -16002,6 +16002,10 @@
       }
     }
   },
+  "dashboardAgeGradesLoadFailed": "Couldn't load your age grades.",
+  "@dashboardAgeGradesLoadFailed": {
+    "description": "Shown in the personal-bests card, with Retry, when the profile an age grade needs could not be read"
+  },
   "dashboardGoals": "Goals",
   "@dashboardGoals": {
     "description": "Section header above the goals list"

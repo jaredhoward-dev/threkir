@@ -913,7 +913,8 @@ export type EventWithMeta = Event & {
 	 * names none or the reader cannot see it. Absent on a row no event read
 	 * produced (a just-saved event, until the page reloads it). */
 	park_course?: EventParkCourse | null;
-	attendee_count: number;
+	/** Null when the count could not be read (decisions § 3534). */
+	attendee_count: number | null;
 	viewer_rsvp: RsvpStatus | null;
 	/** False when the viewer's RSVPs could not be read, so a null `viewer_rsvp`
 	 * is not "has not answered" (decisions § 3416). */
@@ -933,7 +934,8 @@ export type EventWithMeta = Event & {
 export type ClubPostWithAuthor = ClubPost & {
 	author_display_name: string | null;
 	author_avatar_url: string | null;
-	reply_count: number;
+	/** Null when the replies could not be counted (decisions § 3534). */
+	reply_count: number | null;
 };
 
 // ─────────────────────── Training plans ───────────────────────

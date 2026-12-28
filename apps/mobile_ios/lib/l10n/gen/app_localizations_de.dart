@@ -12475,6 +12475,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get dashboardAgeGradesLoadFailed =>
+      'Deine Altersbewertungen konnten nicht geladen werden.';
+
+  @override
   String get dashboardGoals => 'Ziele';
 
   @override
