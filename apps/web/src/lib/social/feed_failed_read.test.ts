@@ -139,6 +139,19 @@ const labelOf = (icon: string) => {
 };
 const CYCLE = () => labelOf('directions_bike');
 
+test('a Retry says it is loading and stays pressable, so a second failure is announced again', async () => {
+	await open(failed);
+	let fail: (e: Error) => void = () => {};
+	world.readFeed = () => new Promise((_, reject) => (fail = reject));
+	await press('[data-testid="feed-load-error"] button');
+	assert.ok(error()?.textContent?.includes('socialFeed.loadingFeed'));
+	assert.equal(error()?.textContent?.includes('offline'), false);
+	assert.ok(error()?.querySelector('button'));
+	fail(new Error('offline'));
+	await settle();
+	assert.ok(error()?.textContent?.includes('offline'));
+});
+
 test('a first read that fails is an error with Retry, not an empty feed', async () => {
 	await open(failed);
 	assert.ok(error()?.textContent?.includes('offline'));

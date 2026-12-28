@@ -59,6 +59,8 @@
 	function onMainKeydown(e: KeyboardEvent) {
 		refuseHeldEnter(e);
 		if (e.key === ' ' && !e.repeat) mainPress.begin(mainMeaning);
+		// Enter clicks at once, so a mouse press dragged off before it says nothing.
+		if (e.key === 'Enter' && !e.repeat) mainPress.forget();
 	}
 
 	const nameOf = (s: SessionStep) => s.movementName || m('session.rest');

@@ -84,6 +84,7 @@ test('Start and Done are one button, so it keeps the focus when one becomes the 
 	assert.match(start[0], /if \(mainPress\.counts\(mainMeaning\)\) \(waiting \? onStart : onDone\)\(\);/);
 	assert.match(start[0], /onpointerdown=\{\(\) => mainPress\.begin\(mainMeaning\)\}/);
 	assert.match(source, /if \(e\.key === ' ' && !e\.repeat\) mainPress\.begin\(mainMeaning\);/);
+	assert.match(source, /if \(e\.key === 'Enter' && !e\.repeat\) mainPress\.forget\(\);/);
 });
 
 test('a menu refuses it on its trigger and on its rows', () => {

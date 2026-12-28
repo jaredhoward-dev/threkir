@@ -242,6 +242,10 @@
 		}
 	}
 
+	// Says it is loading again while a read is out, so a second failure changes
+	// the alert's text and is announced like the first.
+	const feedNotice = $derived(loading ? m('socialFeed.loadingFeed') : feedError);
+
 	function retryFeed(): Promise<unknown> {
 		return Promise.all([load(), followingFailed ? refreshFollowingCount() : null]);
 	}
@@ -379,7 +383,7 @@
 
 	{#if feedError !== null && rows.length > 0}
 		<p class="badge-strip-error" role="alert" data-testid="feed-load-error">
-			<span>{feedError}</span>
+			<span>{feedNotice}</span>
 			<button type="button" class="btn btn-outline btn-sm" onclick={handsFocus(retryFeed, AFTER_RETRY)}>{m('runs.retry')}</button>
 		</p>
 	{/if}
@@ -398,7 +402,7 @@
 		</div>
 		<p class="visually-hidden" role="status">{m('socialFeed.loadingFeed')}</p>
 	{:else if feedError !== null && rows.length === 0}
-		<EmptyState icon="error" tone="danger" title={feedError} role="alert" data-testid="feed-load-error">
+		<EmptyState icon={loading ? 'hourglass_empty' : 'error'} tone={loading ? undefined : 'danger'} title={feedNotice ?? ''} role="alert" data-testid="feed-load-error">
 			{#snippet actions()}
 				<button class="btn btn-outline" type="button" onclick={handsFocus(retryFeed, AFTER_RETRY)}>
 					{m('runs.retry')}
