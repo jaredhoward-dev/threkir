@@ -3697,7 +3697,9 @@ class ApiClient {
 
   /// Give an imported run already on the server the heart-rate series of its
   /// file, gzipped as [fetchHrSeries] reads it. A run that has a series, or
-  /// that is not the caller's, is left alone, so a repeat writes nothing.
+  /// heart rate along its map, or that is not the caller's, is left alone, so a
+  /// repeat writes nothing. A map that cannot be read throws: not knowing is
+  /// not "none" (decisions § 3507).
   /// Nothing is sent without health-data consent, and an answer that cannot
   /// be read throws, as a change of account part-way does (decisions § 2514,
   /// § 3174).
@@ -3717,13 +3719,18 @@ class ApiClient {
     sameUser();
     final row = await _client
         .from(RunRow.table)
-        .select(RunRow.colHrSeriesUrl)
+        .select('${RunRow.colHrSeriesUrl},${RunRow.colTrackUrl}')
         .eq(RunRow.colId, runId)
         .eq(RunRow.colUserId, userId)
         .maybeSingle();
     sameUser();
     if (row == null) return HrSeriesAttach.noRun;
     if (row[RunRow.colHrSeriesUrl] != null) return HrSeriesAttach.alreadyThere;
+    if (row[RunRow.colTrackUrl] case final String map) {
+      final along = await _mapHasHeartRate(map);
+      sameUser();
+      if (along) return HrSeriesAttach.alreadyThere;
+    }
     await uploadHrSeriesBytes(
         userId: userId, runId: runId, gzippedBytes: gzippedBytes);
     sameUser();
@@ -3742,6 +3749,16 @@ class ApiClient {
     // the column), while the object went up: nothing names it now.
     await _client.storage.from(StorageBuckets.runs).remove([path]);
     return linked.isEmpty ? HrSeriesAttach.noRun : HrSeriesAttach.noConsent;
+  }
+
+  /// A failure is thrown as its own error, so [hrSeriesRefusal] does not take
+  /// Storage's answer about the map for one about the series.
+  Future<bool> _mapHasHeartRate(String path) async {
+    try {
+      return (await _downloadTrack(path)).any((p) => p.bpm != null);
+    } catch (e) {
+      throw StateError('the map was not read: ${safeErrorLabel(e)}');
+    }
   }
 
   /// Give run [runId], already on the server without a map, the track of

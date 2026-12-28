@@ -33,7 +33,10 @@ class _FakeServer extends http.BaseClient {
   final List<String> removals = [];
 
   /// The run row a heart-rate series is attached to; null when there is none.
-  Map<String, dynamic>? seriesRow = {'hr_series_url': null};
+  Map<String, dynamic>? seriesRow = {'hr_series_url': null, 'track_url': null};
+
+  /// The map a download answers with, or null when Storage refuses it.
+  List<Waypoint>? storedMap;
 
   /// The run row whose owed photos are recorded, and the runs owed some.
   Map<String, dynamic>? metadataRow;
@@ -112,6 +115,16 @@ class _FakeServer extends http.BaseClient {
       removals.add((request as http.Request).body);
       return _json(const <Object>[], 200, request);
     }
+    if (path.contains('/storage/') && request.method == 'GET') {
+      final map = storedMap;
+      if (map == null) {
+        return _json({'statusCode': '403', 'error': 'x', 'message': 'x'}, 400,
+            request);
+      }
+      return http.StreamedResponse(
+          Stream.value(ApiClient.encodeTrackBlob(map)), 200,
+          headers: {'content-type': 'application/gzip'}, request: request);
+    }
     if (path.contains('/object/list/')) {
       return _json([
         {'name': 'web-2.json.gz', 'updated_at': trackStoredAt},
@@ -143,7 +156,7 @@ class _FakeServer extends http.BaseClient {
     }
     if (path.endsWith('/rest/v1/runs') &&
         request.method == 'GET' &&
-        request.url.queryParameters['select'] == 'hr_series_url') {
+        request.url.queryParameters['select'] == 'hr_series_url,track_url') {
       return _json([?seriesRow], 200, request);
     }
     if (path.endsWith('/rest/v1/runs') &&
@@ -552,6 +565,41 @@ void main() {
       expect(fake.runWrites, isEmpty);
     });
 
+    test('opens the map of a run that has one before adding a series to it',
+        () async {
+      Waypoint at(double lat, [int? bpm]) => Waypoint(lat: lat, lng: 1, bpm: bpm);
+      fake.seriesRow = {
+        'hr_series_url': null,
+        'track_url': 'user-1/phone-2.json.gz',
+      };
+      fake.storedMap = [at(1), at(1.1, 140)];
+      expect(await attach(), HrSeriesAttach.alreadyThere);
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+
+      fake.storedMap = [at(1), at(1.1)];
+      expect(await attach(), HrSeriesAttach.stored);
+      expect(fake.uploads.single, endsWith('/runs/user-1/phone-2.hr.json.gz'));
+    });
+
+    test('a map that cannot be read sends nothing and is not a refusal',
+        () async {
+      fake.seriesRow = {
+        'hr_series_url': null,
+        'track_url': 'user-1/phone-2.json.gz',
+      };
+      Object? thrown;
+      try {
+        await attach();
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown, isStateError);
+      expect(ApiClient.hrSeriesRefusal(thrown!), isNull);
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
     test('sends nothing without consent', () async {
       fake.consentAt = null;
       expect(await attach(), HrSeriesAttach.noConsent);
@@ -593,7 +641,9 @@ void main() {
         () async {
       fake.seriesRow = null;
       fake.during = (request) async {
-        if (request.url.queryParameters['select'] != 'hr_series_url') return;
+        if (request.url.queryParameters['select'] != 'hr_series_url,track_url') {
+          return;
+        }
         fake.during = null;
         await client.auth.setInitialSession(_session('user-2'));
       };
