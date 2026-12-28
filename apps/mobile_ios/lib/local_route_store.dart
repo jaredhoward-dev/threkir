@@ -174,6 +174,93 @@ class LocalRouteStore extends ChangeNotifier {
           if (_visibleToActiveOwner(r.id) && _presumedForeign(r)) r,
       ];
 
+  /// The routes only presumed sent that name nobody and are held for nobody:
+  /// built signed out, perhaps by another person who uses this phone
+  /// (decisions § 3536).
+  List<Route> get presumedNobodys => [
+        for (final r in _routes)
+          if (_activeOwner != null &&
+              syncedOnlyPresumed(r.id) &&
+              r.userId.isEmpty &&
+              ownerTag(r.id).isEmpty &&
+              !_replaced(r.id))
+            r,
+      ];
+
+  bool get hasPresumedToSettle =>
+      presumedForeign.isNotEmpty || presumedNobodys.isNotEmpty;
+
+  /// By account, the routes the server was asked about since launch and could
+  /// not place.
+  final Map<String, Set<String>> _unplaced = {};
+
+  void noteUnplaced(String owner, Iterable<String> routeIds) {
+    _unplaced[owner] = routeIds.toSet();
+    notifyListeners();
+  }
+
+  /// The routes only the runner can place: [keepUnplaced], [removeUnplaced] or
+  /// [leaveUnplaced]. Another person's kept for offline is left out, because
+  /// the runner already said why it is here.
+  List<Route> get unplacedRoutes {
+    final asked = _unplaced[_activeOwner];
+    if (asked == null) return const [];
+    return [
+      for (final r in presumedForeign)
+        if (asked.contains(r.id) && !_offlinePinnedIds.contains(r.id)) r,
+      for (final r in presumedNobodys)
+        if (asked.contains(r.id)) r,
+    ];
+  }
+
+  /// Whether [route] names another account and nothing says the signed-in one
+  /// ever held it. Its name and line may be that person's, so they are not
+  /// shown, and it can be neither kept nor removed from here.
+  bool mayBeAnothers(Route route) =>
+      _undecided(route) && ownerTag(route.id).isEmpty;
+
+  Route? _unplacedFor(String routeId, String? askedBy) {
+    requireAccount(askedBy);
+    return unplacedRoutes.where((r) => r.id == routeId).firstOrNull;
+  }
+
+  /// The runner says [routeId] is theirs: it is queued for its first push, as
+  /// a private route of [askedBy], who was shown it. False when it is no
+  /// longer theirs to place; throws once another account is signed in.
+  Future<bool> keepUnplaced(String routeId, {required String askedBy}) =>
+      _serialised(() async {
+        final route = _unplacedFor(routeId, askedBy);
+        if (route == null || mayBeAnothers(route)) return false;
+        await _tagRoutesOwner([routeId], askedBy);
+        final mine = _withJson(_privateCopy(route), {'userId': askedBy});
+        await writeJsonAtomic(
+            _filesIn(await _ensureDir()).of(routeId), _routeRecord(mine));
+        _replaceInMemory(mine);
+        await _noteChoiceKnown([routeId]);
+        await _cancelDeletes([routeId]);
+        await _markNeverPushed([routeId]);
+        return true;
+      });
+
+  /// Remove [routeId] from this phone, which may hold the only copy.
+  Future<bool> removeUnplaced(String routeId, {required String askedBy}) =>
+      _serialised(() async {
+        final route = _unplacedFor(routeId, askedBy);
+        if (route == null || mayBeAnothers(route)) return false;
+        await _delete(routeId);
+        return true;
+      });
+
+  /// Hold a route that [mayBeAnothers] for the account it names. It stays on
+  /// the phone, and only that account is shown it.
+  Future<bool> leaveUnplaced(String routeId, {required String askedBy}) =>
+      _serialised(() async {
+        final route = _unplacedFor(routeId, askedBy);
+        if (route == null || !mayBeAnothers(route)) return false;
+        await _tagRoutesOwner([routeId], route.userId);
+        return true;
+      });
+
   /// Not the runner's as far as can be told, so neither shown nor sent as
   /// theirs until that is settled.
   bool _undecided(Route route) =>

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/background_sync.dart';
 import '../lib/foreign_row_cleanup.dart';
+import '../lib/imported_run_id.dart' show ImportAccountChanged;
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/offline_tile_pack.dart';
@@ -291,7 +292,8 @@ void main() {
 
       Set<String> shown() => {for (final r in routes.routes) r.id};
 
-      test('a pulled one is shown again once the server is seen to hold it', () async {
+      test('a pulled one the server is seen to hold is judged as any other: '
+          'kept only if bookmarked, pinned or edited', () async {
         await routes.saveBatch([
           for (final id in ['club', 'saved', 'pinned', 'edited'])
             _route(id, userId: _clubMate),
@@ -306,10 +308,11 @@ void main() {
               id: _clubMate,
           };
         expect(await cleanup().runOnce(api), isTrue);
-        const all = {'my-route', 'club', 'saved', 'pinned', 'edited'};
-        expect(shown(), all);
+        const kept = {'my-route', 'saved', 'pinned', 'edited'};
+        expect(shown(), kept);
         await relaunch();
-        expect(shown(), all);
+        expect(shown(), kept);
+        expect(File('${routeDir.path}/club.json').existsSync(), isFalse);
         expect(routes.presumedForeignIds, isEmpty);
         expect(routes.unsyncedRoutes, isEmpty);
       });
@@ -377,7 +380,10 @@ void main() {
           ..failingRoutes = {'broken'}
           ..routeOwners = {'club': _clubMate};
         expect(await cleanup().runOnce(api), isFalse);
-        expect(shown(), {'my-route', 'club', 'saved'});
+        expect(shown(), {'my-route', 'saved'});
+        expect(routes.presumedForeignIds, {'broken'});
+        expect(routes.unplacedRoutes, isEmpty,
+            reason: 'an unread answer is not an answer');
       });
 
       test('the list is not written while what was presumed cannot be noted',
@@ -427,6 +433,133 @@ void main() {
         final reads = api.ownedReads;
         expect(await cleanup().runOnce(api), isTrue);
         expect(api.ownedReads, reads);
+      });
+
+      List<String> unplaced() => [for (final r in routes.unplacedRoutes) r.id];
+
+      /// What an older build left: no word of who a route was saved for.
+      void forgetOwners() =>
+          File('${routeDir.path}/route_owner_tags.json').writeAsStringSync('{}');
+
+      Future<void> buildSignedOut(String id) async {
+        api.session = null;
+        await routes.save(_route(id, userId: ''));
+        api.session = _me;
+      }
+
+      test('one built signed out is asked about, and goes up once kept',
+          () async {
+        await buildSignedOut('built');
+        await presumeAll();
+        final sync = SyncService(
+          apiClient: api,
+          runStore: runs,
+          routeStore: routes,
+          foreignRowCleanup: cleanup(),
+        )..tilePacks = OfflineTilePackStore(root: () async => routeDir);
+        expect(unplaced(), isEmpty, reason: 'the server was not asked yet');
+        await sync.debugTrySync('manual');
+        expect(unplaced(), ['built']);
+        expect(api.pushedRoutes, isEmpty);
+
+        expect(await routes.keepUnplaced('built', askedBy: _me), isTrue);
+        expect(unplaced(), isEmpty);
+        await relaunch();
+        final kept = routes.unsyncedRoutes.single;
+        expect((kept.id, kept.userId, kept.isPublic), ('built', _me, false));
+        expect(routes.ownerTag('built'), _me);
+      });
+
+      test('a kept one is sent by the next sync', () async {
+        await buildSignedOut('built');
+        await presumeAll();
+        final sync = SyncService(
+          apiClient: api,
+          runStore: runs,
+          routeStore: routes,
+          foreignRowCleanup: cleanup(),
+        )..tilePacks = OfflineTilePackStore(root: () async => routeDir);
+        await sync.debugTrySync('manual');
+        await routes.keepUnplaced('built', askedBy: _me);
+        await sync.debugTrySync('manual');
+        expect(api.pushedRoutes, ['built']);
+      });
+
+      test('one built signed out that the server has is not asked about',
+          () async {
+        await buildSignedOut('built');
+        await presumeAll();
+        api.ownedRoutes = {'my-route', 'built'};
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(unplaced(), isEmpty);
+        expect(routes.syncedOnlyPresumed('built'), isFalse);
+      });
+
+      test('one built signed out is asked about after the cleanup was done',
+          () async {
+        await prefs.markForeignRowCleanupDone(_me);
+        await buildSignedOut('built');
+        await presumeAll();
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(unplaced(), ['built']);
+        await relaunch();
+        expect(await cleanup().runOnce(api), isTrue);
+        expect(unplaced(), ['built'], reason: 'still unanswered');
+      });
+
+      test('one that may be another person\'s can only be left for them',
+          () async {
+        await routes.saveBatch([_route('theirs', userId: _clubMate)]);
+        forgetOwners();
+        await presumeAll();
+        expect(await cleanup().runOnce(api), isFalse);
+        expect(unplaced(), ['theirs']);
+        expect(routes.mayBeAnothers(routes.unplacedRoutes.single), isTrue);
+
+        expect(await routes.keepUnplaced('theirs', askedBy: _me), isFalse);
+        expect(await routes.removeUnplaced('theirs', askedBy: _me), isFalse);
+        expect(await routes.leaveUnplaced('theirs', askedBy: _me), isTrue);
+        expect(unplaced(), isEmpty);
+        expect(shown(), {'my-route'});
+        expect(File('${routeDir.path}/theirs.json').existsSync(), isTrue);
+
+        await relaunch();
+        expect(await cleanup().runOnce(api), isTrue);
+        api.session = _clubMate;
+        expect(shown(), contains('theirs'));
+      });
+
+      test('one held for this account can be kept or removed', () async {
+        await routes.saveBatch([
+          for (final id in ['keep', 'remove']) _route(id, userId: _clubMate),
+        ]);
+        await presumeAll();
+        expect(await cleanup().runOnce(api), isFalse);
+        expect(unplaced(), unorderedEquals(['keep', 'remove']));
+        expect(await routes.keepUnplaced('keep', askedBy: _me), isTrue);
+        expect(await routes.removeUnplaced('remove', askedBy: _me), isTrue);
+        await relaunch();
+        expect(shown(), {'my-route', 'keep'});
+        expect(routes.unsyncedRoutes.single.userId, _me);
+        expect(File('${routeDir.path}/remove.json').existsSync(), isFalse);
+      });
+
+      test('an answer given for another account does nothing', () async {
+        await buildSignedOut('built');
+        await presumeAll();
+        await cleanup().runOnce(api);
+        api.session = _clubMate;
+        expect(unplaced(), isEmpty, reason: 'nobody asked for this account');
+        for (final answer in [
+          routes.keepUnplaced,
+          routes.removeUnplaced,
+          routes.leaveUnplaced,
+        ]) {
+          await expectLater(answer('built', askedBy: _me),
+              throwsA(isA<ImportAccountChanged>()));
+        }
+        api.session = _me;
+        expect(unplaced(), ['built']);
       });
 
       test('a session that changes while they are asked about changes nothing',

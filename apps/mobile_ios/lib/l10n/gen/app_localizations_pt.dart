@@ -4740,6 +4740,55 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String routesDeletePhoneOnly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rotas removidas apenas deste telemóvel. Não as encontrámos online, por isso nada foi eliminado lá.',
+      one: '$count rota removida apenas deste telemóvel. Não a encontrámos online, por isso nada foi eliminado lá.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routesUnplacedNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Não sabemos de quem são $count rotas neste telemóvel.',
+      one: 'Não sabemos de quem é $count rota neste telemóvel.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routesUnplacedTitle => 'De quem são estas rotas?';
+
+  @override
+  String get routesUnplacedBody =>
+      'Não conseguimos associar estas rotas a nenhuma conta online, por isso a única cópia pode estar neste telemóvel. Nada é enviado nem eliminado até escolher. Uma rota que mantenha é guardada como privada na sua conta.';
+
+  @override
+  String get routesUnplacedKeep => 'Manter como minha';
+
+  @override
+  String get routesUnplacedNotMine => 'Não é minha';
+
+  @override
+  String get routesUnplacedHidden => 'Rota de outra conta';
+
+  @override
+  String get routesUnplacedHiddenBody =>
+      'Pode ser de outra pessoa que usa este telemóvel, por isso o nome está oculto. Escolha «Não é minha» para a deixar aqui para essa pessoa.';
+
+  @override
+  String get routesUnplacedRemoveTitle => 'Remover esta rota?';
+
+  @override
+  String get routesUnplacedRemoveBody =>
+      'A única cópia pode estar neste telemóvel. Não é possível anular esta ação.';
+
+  @override
   String get routeBuilderRouteCleared => 'Rota limpa';
 
   @override
@@ -34390,6 +34439,55 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
+
+  @override
+  String routesDeletePhoneOnly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rotas removidas apenas deste celular. Não as encontramos online, então nada foi excluído lá.',
+      one: '$count rota removida apenas deste celular. Não a encontramos online, então nada foi excluído lá.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routesUnplacedNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Não sabemos de quem são $count rotas neste celular.',
+      one: 'Não sabemos de quem é $count rota neste celular.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routesUnplacedTitle => 'De quem são estas rotas?';
+
+  @override
+  String get routesUnplacedBody =>
+      'Não conseguimos associar estas rotas a nenhuma conta online, então a única cópia pode estar neste celular. Nada é enviado nem excluído até você escolher. Uma rota que você mantiver é salva como privada na sua conta.';
+
+  @override
+  String get routesUnplacedKeep => 'Manter como minha';
+
+  @override
+  String get routesUnplacedNotMine => 'Não é minha';
+
+  @override
+  String get routesUnplacedHidden => 'Rota de outra conta';
+
+  @override
+  String get routesUnplacedHiddenBody =>
+      'Pode ser de outra pessoa que usa este celular, por isso o nome está oculto. Escolha “Não é minha” para deixá-la aqui para essa pessoa.';
+
+  @override
+  String get routesUnplacedRemoveTitle => 'Remover esta rota?';
+
+  @override
+  String get routesUnplacedRemoveBody =>
+      'A única cópia pode estar neste celular. Não é possível desfazer esta ação.';
 
   @override
   String get routeBuilderRouteCleared => 'Rota limpa';
