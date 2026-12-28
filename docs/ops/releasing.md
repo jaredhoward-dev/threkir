@@ -879,6 +879,10 @@ and install from there.
   The same goes for the duration (`duration_s`, migration `20280708100000`,
   decisions § 3469): without it a short lap can still be left out as a copy of
   a deleted one.
+- **The live race board needs `backend@*` before `web@*`** (migration
+  `20280718100000`, decisions § 3489). The new web sends `p_limit` to
+  `latest_race_pings`; on an older database the board shows a failed read. An
+  older web on the new database keeps working.
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;
