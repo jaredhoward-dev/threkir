@@ -4463,7 +4463,7 @@ class _RunScreenState extends State<RunScreen>
     try {
       final kept = await widget.runStore
           .saveRecording(run, owner: recordingOwner(partial));
-      if (kept == null) return _dropForErasedOwner();
+      if (kept == null) return await _dropForErasedOwner();
       saved = true;
     } catch (e) {
       debugPrint('Finalize resumed partial save failed: $e');

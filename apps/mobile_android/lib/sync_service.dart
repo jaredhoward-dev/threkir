@@ -724,7 +724,7 @@ Future<bool> _pushRunEdit(
           edit.fields.contains(RunEditField.routeId) &&
           (routeStore?.deletedUnsent(routeId) ?? false)) {
         await runStore.dropPendingRouteLink(runId);
-        return _pushRunEdit(api, runStore, runId, routeStore,
+        return await _pushRunEdit(api, runStore, runId, routeStore,
             holdLink: holdLink);
       }
       final waits = holdLink ||

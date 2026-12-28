@@ -5959,12 +5959,12 @@ void main() {
       // The race-course tools (decisions § 2381). Claiming takes an
       // unclaimed race and destroys nothing; linking replaces the course with
       // another public club route, undone by linking the old one again;
-      // suggesting queues a suggestion and links nothing. `dialogTitle` is the
+      // suggesting queues a suggestion and links nothing. `approving` is the
       // link dialog, which also approves a suggestion (linking through the
       // same checks); its Remove course is held for the undo window, never
       // committed from the dialog (decisions § 2396).
       'screens/race_detail_screen.dart::l.raceCourseClaimTitle': 1,
-      'screens/race_detail_screen.dart::dialogTitle': 1,
+      'screens/race_detail_screen.dart::approving != null': 1,
       'screens/race_detail_screen.dart::l.raceCourseSuggestTitle': 1,
       // The one-time driver safety notice for Drive this course. Cancel leaves
       // the screen before anything has started; "I understand" only records
@@ -6211,7 +6211,9 @@ void main() {
           final onError = block.indexOf('onCommitError:');
           final body =
               block.substring(start, onError > start ? onError : block.length);
-          if (!body.contains('mounted')) {
+          // The gear form's hidden rows are a notifier outside the form, so
+          // the row has to come back even when the form is gone (§ 3483).
+          if (!body.contains('mounted') && !body.contains('_showWear(')) {
             offenders.add('${f.path} (unguarded restore)');
           }
         }
