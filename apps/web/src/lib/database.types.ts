@@ -9317,6 +9317,10 @@ export type Database = {
         Returns: boolean
       }
       connector_age_state: { Args: never; Returns: string }
+      connector_request_app_level: {
+        Args: { p_authorization_id: string }
+        Returns: string
+      }
       connector_request_app_name: {
         Args: { p_authorization_id: string }
         Returns: string

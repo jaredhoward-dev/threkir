@@ -9512,6 +9512,7 @@ export const messages = {
 	"oauthConsent.cannotChange": "Cambiar, añadir ni eliminar nada que no aparezca en «Puede cambiar»",
 	"oauthConsent.revokeNote": "Puedes quitar este acceso cuando quieras en Ajustes, en Integraciones.",
 	"oauthConsent.levelChangeLater": "Puedes cambiarlo más tarde en Ajustes, en Integraciones.",
+	"oauthConsent.levelUnread": "No se pudo cargar cuánto puede cambiar esta app. Puedes verlo en Ajustes, en Integraciones.",
 	"oauthConsent.approve": "Permitir acceso",
 	"oauthConsent.deny": "Rechazar",
 	"oauthConsent.loading": "Cargando la solicitud",

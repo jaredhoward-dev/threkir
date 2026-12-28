@@ -9507,6 +9507,7 @@ export const messages = {
 	"oauthConsent.cannotChange": "「変更できるもの」に挙げたもの以外のデータの変更、追加、削除",
 	"oauthConsent.revokeNote": "このアクセスは、設定の「連携」からいつでも削除できます。",
 	"oauthConsent.levelChangeLater": "これは後から設定の「連携」で変更できます。",
+	"oauthConsent.levelUnread": "このアプリが変更できる範囲を読み込めませんでした。設定の「連携」で確認できます。",
 	"oauthConsent.approve": "アクセスを許可",
 	"oauthConsent.deny": "拒否",
 	"oauthConsent.loading": "リクエストを読み込んでいます",

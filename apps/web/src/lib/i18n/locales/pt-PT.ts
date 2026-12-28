@@ -9511,6 +9511,7 @@ export const messages = {
 	"oauthConsent.cannotChange": "Alterar, adicionar ou eliminar o que quer que seja além do que aparece em “Pode alterar”",
 	"oauthConsent.revokeNote": "Pode remover este acesso a qualquer momento em Definições, em Integrações.",
 	"oauthConsent.levelChangeLater": "Pode mudar isto mais tarde em Definições, em Integrações.",
+	"oauthConsent.levelUnread": "Não foi possível carregar quanto esta app pode alterar. Pode vê-lo em Definições, em Integrações.",
 	"oauthConsent.approve": "Permitir acesso",
 	"oauthConsent.deny": "Recusar",
 	"oauthConsent.loading": "A carregar o pedido",

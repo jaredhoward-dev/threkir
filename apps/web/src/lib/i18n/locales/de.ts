@@ -9512,6 +9512,7 @@ export const messages = {
 	"oauthConsent.cannotChange": "Etwas anderes ändern, hinzufügen oder löschen als das, was unter „Änderbar für die App“ steht",
 	"oauthConsent.revokeNote": "Du kannst diesen Zugriff jederzeit in den Einstellungen unter Integrationen entfernen.",
 	"oauthConsent.levelChangeLater": "Du kannst das später in den Einstellungen unter Integrationen ändern.",
+	"oauthConsent.levelUnread": "Es konnte nicht geladen werden, wie viel diese App ändern darf. Du siehst es in den Einstellungen unter Integrationen.",
 	"oauthConsent.approve": "Zugriff erlauben",
 	"oauthConsent.deny": "Ablehnen",
 	"oauthConsent.loading": "Anfrage wird geladen",

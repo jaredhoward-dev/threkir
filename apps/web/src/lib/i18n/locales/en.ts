@@ -9545,6 +9545,7 @@ export const en = {
 	"oauthConsent.cannotChange": "Change, add or delete anything other than what is listed under “It can change”",
 	"oauthConsent.revokeNote": "You can remove this access at any time in Settings, under Integrations.",
 	"oauthConsent.levelChangeLater": "You can change this later in Settings, under Integrations.",
+	"oauthConsent.levelUnread": "Couldn't load how much this app may change. You can see it in Settings, under Integrations.",
 	"oauthConsent.approve": "Allow access",
 	"oauthConsent.deny": "Deny",
 	"oauthConsent.loading": "Loading the request",
