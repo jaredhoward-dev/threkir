@@ -732,6 +732,98 @@ Deno.test('a failed read of the waitlist place is a 500 before the seat is touch
   assert(!seated(calls));
 });
 
+// ── A buyer who already has a place (decisions § 3470) ──────────────────────
+
+const HOLDER = { before: { data: { status: 'going' } } };
+const FULL_DATE = { capacity: 2, going: 2 };
+const OVER_FULL_DATE = { capacity: 2, going: 5 };
+
+Deno.test('a buyer who holds a place keeps it and the payment stands, on a full date or an over-full one', async () => {
+  for (const date of [FULL_DATE, OVER_FULL_DATE]) {
+    const t = recordingTransport();
+    const { status, body, calls } = await run({ ...HOLDER, ...date }, t.deps('sk_test_x'));
+    assertEquals(status, 200);
+    assertEquals(body, { ok: true, seated: true, order_id: 'order-1' });
+    const seat = calls.find((c) => c.table === 'event_attendees' && first(c) === 'upsert')!;
+    assertEquals(payload(seat).order_id, 'order-1', 'the free place is now the paid one');
+    assert(!calls.some(isMark));
+    assertEquals(t.keys, []);
+  }
+});
+
+Deno.test('the place is the one the buyer has on the date being seated', async () => {
+  const moved = '2026-07-02T19:30:00+00:00';
+  const { calls } = await run(
+    { ...HOLDER, ...FULL_DATE, cas: { data: { ...ORDER_ROW, status: 'paid', instance_start: moved } } },
+    recordingTransport().deps('sk_test_x'),
+  );
+  const own = calls.find((c) => c.table === 'event_attendees' && first(c) === 'select')!;
+  assertEquals(own.ops.filter((op) => op[0] === 'eq'), [
+    ['eq', 'event_id', 'event-1'],
+    ['eq', 'instance_start', moved],
+    ['eq', 'user_id', 'buyer-1'],
+  ]);
+});
+
+Deno.test('a waitlisted buyer, or one who gave the place up, is refunded on a full date', async () => {
+  for (const before of [{ data: { status: 'waitlisted' } }, { data: { status: 'declined' } }, { data: null }]) {
+    const t = recordingTransport();
+    const { status, body, calls } = await run({ before, ...FULL_DATE }, t.deps('sk_test_x'));
+    assertEquals(status, 200);
+    assertEquals(body, { ok: true, oversold: true, refund: 'initiated', order_id: 'order-1' });
+    assertEquals(t.refunds.length, 1);
+    assert(!seated(calls));
+  }
+});
+
+Deno.test('a place released before the seat is written is not one: the database decides, and the money goes back', async () => {
+  const t = recordingTransport();
+  const { body } = await run(
+    { ...HOLDER, ...FULL_DATE, seat: { data: { status: 'waitlisted' } } },
+    t.deps('sk_test_x'),
+  );
+  assertEquals(body, { ok: true, oversold: true, refund: 'initiated', order_id: 'order-1' });
+});
+
+Deno.test('a failed read of the buyer\'s own row on a full date neither seats nor refunds', async () => {
+  const t = recordingTransport();
+  const { status, body, calls } = await run({ before: { error: { code: '57014' } }, ...FULL_DATE }, t.deps('sk_test_x'));
+  assertEquals(status, 500, 'so Stripe asks again');
+  assertEquals(body, { ok: false, error: 'seat_failed' });
+  assert(!seated(calls));
+  assert(!calls.some(isMark));
+  assertEquals(t.keys, []);
+});
+
+Deno.test('the webhook delivered twice for a holder on an over-full date seats once and refunds nothing', async () => {
+  const t = recordingTransport();
+  const order: Record<string, unknown> = { ...ORDER_ROW };
+  const row: Record<string, unknown> = { status: 'going', order_id: null };
+  let seats = 0;
+  const db = fakeDb((call) => {
+    if (call.table === 'event_orders') {
+      if (first(call) === 'update') Object.assign(order, payload(call));
+      return { data: { ...order } };
+    }
+    if (call.table === 'events') return { data: { capacity: 2 } };
+    if (call.table === 'event_exceptions') return { data: null };
+    if (first(call) === 'upsert') {
+      seats++;
+      Object.assign(row, payload(call));
+    }
+    if (call.ops.some((op) => op[0] === 'neq')) return { count: 5 };
+    const forOrder = call.ops.find((op) => op[0] === 'eq' && op[1] === 'order_id');
+    return { data: forOrder && row.order_id !== forOrder[2] ? null : { ...row } };
+  });
+  const deliver = async () =>
+    await (await handleCompleted(db.client, SESSION, STRIPE_EVENT.checkoutCompleted, t.deps('sk_test_x'))).json();
+  assertEquals(await deliver(), { ok: true, seated: true, order_id: 'order-1' });
+  assertEquals(await deliver(), { ok: true, skipped: 'no_transition' });
+  assertEquals(seats, 1);
+  assertEquals([row.status, row.order_id, order.status], ['going', 'order-1', 'paid']);
+  assertEquals(t.keys, []);
+});
+
 // ── Whose payment it is (decisions § 3422) ──────────────────────────────────
 
 const from = (env: string | undefined): CheckoutSession => ({ ...SESSION, metadata: { ...SESSION.metadata, env } });

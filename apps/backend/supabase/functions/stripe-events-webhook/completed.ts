@@ -338,6 +338,23 @@ async function writeSeat(
   order: PaidOrder,
   instanceStart: string,
 ): Promise<Response | 'refused' | 'full' | 'already_paid'> {
+  // The buyer's own row on this date. One already `going` holds a place, which
+  // the class being full or over-full does not take away: enforce_event_capacity
+  // keeps it too (decisions § 3458, § 3470). One on the waitlist is taken over by
+  // the upsert below, and a buyer who then loses the seat keeps that place. A
+  // failed read says neither, so Stripe asks again.
+  const { data: before, error: beforeErr } = await service
+    .from('event_attendees')
+    .select('status')
+    .eq('event_id', order.event_id)
+    .eq('instance_start', instanceStart)
+    .eq('user_id', order.buyer_user_id)
+    .maybeSingle();
+  if (beforeErr) {
+    console.error('own place read failed (code):', beforeErr?.code ?? 'unknown');
+    return Response.json({ ok: false, error: 'seat_failed' }, { status: 500 });
+  }
+
   // Confirm-time capacity recheck against the event's hard cap.
   const { data: event } = await service
     .from('events')
@@ -346,7 +363,7 @@ async function writeSeat(
     .maybeSingle();
   const capacity = event?.capacity ?? null;
 
-  if (capacity !== null) {
+  if (capacity !== null && before?.status !== 'going') {
     const { count: goingCount } = await service
       .from('event_attendees')
       .select('event_id', { count: 'exact', head: true })
@@ -363,20 +380,6 @@ async function writeSeat(
     if (capacityDecision(goingCount ?? 0, 0, capacity) === 'full') {
       return 'full';
     }
-  }
-
-  // Whether the buyer was already in the queue: the upsert below takes their
-  // waitlist row over, and a buyer who then loses the seat keeps that place.
-  const { data: before, error: beforeErr } = await service
-    .from('event_attendees')
-    .select('status')
-    .eq('event_id', order.event_id)
-    .eq('instance_start', instanceStart)
-    .eq('user_id', order.buyer_user_id)
-    .maybeSingle();
-  if (beforeErr) {
-    console.error('waitlist place read failed (code):', beforeErr?.code ?? 'unknown');
-    return Response.json({ ok: false, error: 'seat_failed' }, { status: 500 });
   }
 
   // Seat the attendee (the paid order_id satisfies the

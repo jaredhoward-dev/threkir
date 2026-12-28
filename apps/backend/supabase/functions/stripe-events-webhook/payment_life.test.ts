@@ -12,8 +12,9 @@
 ///
 /// The handlers are the real ones. The database here is a model: the delete
 /// trigger, the capacity trigger and the two worklists are written again from
-/// 20280629150000, 20280701100000 and 20280705100000, whose own tests (payments_accounted_for_test.sql,
-/// payment_problems_partial_dropped_test.sql, standing_payment_outlives_order_test.sql)
+/// 20280629150000, 20280701100000, 20280705100000 and 20280707100000, whose own tests (payments_accounted_for_test.sql,
+/// payment_problems_partial_dropped_test.sql, standing_payment_outlives_order_test.sql,
+/// event_capacity_waitlist_test.sql)
 /// pin them. Refunds are also made after an erasure, or before it with us told
 /// after, and in the same second as a failure, where only Stripe can say which came
 /// first (decisions § 3440). One order is not modelled: a bank's `refund.failed`
@@ -136,7 +137,8 @@ class Ledger {
     if (!this.order || !this.buyerThere || this.t.events.length === 0) return { data: null, error: { code: '23503' } };
     if (this.order.refund_owed_at) return { data: null, error: { code: '23514' } };
     const others = this.t[table].filter((r) => r.user_id !== v.user_id && r.status === 'going').length;
-    const row = { ...v, status: others >= ((this.t.events[0].capacity as number | null) ?? Infinity) ? 'waitlisted' : v.status };
+    const holds = this.t[table].some((r) => r.user_id === v.user_id && r.status === 'going');
+    const row = { ...v, status: !holds && others >= ((this.t.events[0].capacity as number | null) ?? Infinity) ? 'waitlisted' : v.status };
     this.t[table] = [...this.t[table].filter((r) => r.user_id !== v.user_id), row];
     return { data: [{ ...row }], error: null };
   }
@@ -381,6 +383,7 @@ async function life(seed: number): Promise<string> {
   } else {
     db.t.events.push({ id: 'e', capacity: r.pick([null, 1, 2]) });
     if (r.chance(0.5)) db.t.event_attendees.push({ event_id: 'e', user_id: 'other', instance_start: DATE, status: 'going', order_id: null });
+    if (r.chance(0.2)) db.t.event_attendees.push({ event_id: 'e', user_id: 'buyer', instance_start: DATE, status: 'going', order_id: null });
     db.t.event_orders.push({
       id: RECORD, status: 'pending', event_id: 'e', instance_start: DATE, buyer_user_id: 'buyer', amount_cents: 2000,
       stripe_payment_intent_id: null, refund_initiated_at: null, refund_owed_at: null, refund_attempt: 0, seated_at: null, date_dropped_at: null,
