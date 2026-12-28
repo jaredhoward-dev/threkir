@@ -2035,6 +2035,7 @@ export const en = {
 	"runs.bulkConfirmMessage": "This permanently removes the runs and their GPS tracks. Can't be undone.",
 	"runs.loadMore": "Load {count} more",
 	"runs.showMore": "Show {count} more",
+	"longList.showing": "Showing {shown} of {total}",
 	"runs.emptyNoData": "No runs yet.",
 	"runs.loadFailed": "Couldn't load your runs.",
 	"runs.loadMoreFailed": "Couldn’t load more runs.",

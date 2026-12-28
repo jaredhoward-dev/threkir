@@ -2018,6 +2018,7 @@ export const messages = {
 	"runs.bulkConfirmMessage": "Isto remove permanentemente as corridas e os respetivos trajetos GPS. Não pode ser desfeito.",
 	"runs.loadMore": "Carregar mais {count}",
 	"runs.showMore": "Mostrar mais {count}",
+	"longList.showing": "A mostrar {shown} de {total}",
 	"runs.emptyNoData": "Ainda não há corridas.",
 	"runs.loadFailed": "Não foi possível carregar as suas corridas.",
 	"runs.loadMoreFailed": "Não foi possível carregar mais corridas.",

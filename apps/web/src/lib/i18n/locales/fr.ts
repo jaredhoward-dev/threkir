@@ -2019,6 +2019,7 @@ export const messages = {
 	"runs.bulkConfirmMessage": "Cela supprime définitivement les courses et leurs traces GPS. Action irréversible.",
 	"runs.loadMore": "Charger {count} de plus",
 	"runs.showMore": "Afficher {count} de plus",
+	"longList.showing": "{shown} sur {total} affichés",
 	"runs.emptyNoData": "Aucune course pour l'instant.",
 	"runs.loadFailed": "Impossible de charger vos courses.",
 	"runs.loadMoreFailed": "Impossible de charger plus de courses.",

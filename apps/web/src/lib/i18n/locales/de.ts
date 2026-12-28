@@ -2019,6 +2019,7 @@ export const messages = {
 	"runs.bulkConfirmMessage": "Dies entfernt die Läufe und ihre GPS-Tracks dauerhaft. Kann nicht rückgängig gemacht werden.",
 	"runs.loadMore": "{count} weitere laden",
 	"runs.showMore": "{count} weitere anzeigen",
+	"longList.showing": "{shown} von {total} angezeigt",
 	"runs.emptyNoData": "Noch keine Läufe.",
 	"runs.loadFailed": "Deine Läufe konnten nicht geladen werden.",
 	"runs.loadMoreFailed": "Weitere Läufe konnten nicht geladen werden.",

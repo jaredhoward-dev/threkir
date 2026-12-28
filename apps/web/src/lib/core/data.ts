@@ -9496,6 +9496,14 @@ export async function fetchFollowGraph(
 	return { followers, following };
 }
 
+/// The ids of everyone `userId` follows, walked to the end. Throws when the
+/// walk ends short.
+export async function fetchFollowedIds(userId: string): Promise<string[]> {
+	const walk = await walkFollowEdges(userId, FOLLOWING_ORDER, 'follower_id', 'followee_id');
+	if (!walk.complete) throw dbError(walk.error ?? new Error('fetchFollowedIds: the walk ended short'));
+	return walk.rows.map((e) => e.followee_id);
+}
+
 export interface FeedEntry extends Run {
 	author: PublicProfile;
 }

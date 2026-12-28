@@ -2019,6 +2019,7 @@ export const messages = {
 	"runs.bulkConfirmMessage": "Esto elimina permanentemente las carreras y sus trazas GPS. No se puede deshacer.",
 	"runs.loadMore": "Cargar {count} más",
 	"runs.showMore": "Mostrar {count} más",
+	"longList.showing": "Se muestran {shown} de {total}",
 	"runs.emptyNoData": "Aún no hay carreras.",
 	"runs.loadFailed": "No se pudieron cargar tus carreras.",
 	"runs.loadMoreFailed": "No se pudieron cargar más carreras.",

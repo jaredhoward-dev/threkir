@@ -366,7 +366,7 @@ Requests per viewer per minute while a race runs. These are worked out from the 
 | Live page, signed in: names (`user_follows` twice per 100 runners) | 0.4 / 0.8 / 8 | 18 / 36 / 180 | primary key, `user_follows_followee` |
 | Live page, several courses: split (`event_attendees`) | 2 / 2 / 6 | 9 | the primary key or `event_attendees_instance_roster` |
 | Web event page: race row | 27 | 27 | primary key |
-| Web event page: results (`event_results_redacted`, and `user_profiles` per 100 finishers) | 0.9 / 1.3 / 10 | the same, cut at 1,000 finishers | `event_results_by_event_instance`, primary key |
+| Web event page: results (`event_results_redacted`, and `user_profiles` per 100 finishers) | 0.9 / 1.3 / 10 | the same, cut at 1,000 finishers | `event_results_instance_walk`, primary key |
 | Web event page, each finisher's row by realtime | 2 / 3 / 23 reads, at most one round a second | the whole page, 12 reads or more | as above |
 | Web event page, race not near | 2; none for a class or social | 27 | primary key |
 | Phone event page: results and race row | 1.3 / 1.8 / 11 | the same, cut at 1,000 finishers | as above |
@@ -377,6 +377,7 @@ Requests per viewer per minute while a race runs. These are worked out from the 
 - **Overlap.** `startRacePoll`, `CoalescingRefetcher` and the phone's `RaceResultsPoll` each have one question out at a time. The 30 s poll of the live page skips a board that a ping has just refreshed.
 - **Realtime and the read carry the same rows.** Each ping reaches every live page as a message of about 1.1 kB (estimated from the message's shape), is used only as a signal, and the board is then read. At one ping per runner every 10 s that is about 120 / 1,200 / 12,000 messages a minute per viewer, more than the reads weigh.
 - **Names** are asked for once per runner (`runs/race_names.ts`), again after five minutes, after coming back to the tab and after a failed read.
+- **What is drawn** ([decisions § 3511](../architecture/decisions.md)). The live page and the public results page draw their lists through `LongList.svelte`: the first 100 rows of each board, "Show more" doubling that, a search over the names shown (and the bib on the results page), and the viewer's own row and those of people they follow wherever they stand. A row off the screen moves its "updated N ago" on every 30 s, not every second. The event page and the phone still draw every finisher.
 - The public results page and the organiser's checkpoint board read once and do not poll. They walk every stamp, whatever the size of the field.
 
 #### Start modes

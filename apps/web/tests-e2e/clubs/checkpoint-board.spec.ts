@@ -6,6 +6,7 @@ import {
 	insertCheckpoint,
 	insertCrossing
 } from '../fixtures/simulate';
+import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -256,6 +257,56 @@ test.describe('race-director checkpoint board + public results', () => {
 			await expect(results).toBeVisible();
 			await expect(page.getByTestId('public-results-row')).toHaveCount(1);
 			await expect(results.getByText('Pub Lic')).toBeVisible();
+		} finally {
+			await deleteEvent(eventId);
+		}
+	});
+
+	test('a long public results page draws a hundred, finds anyone, and keeps your own row', async ({ page }) => {
+		const startsAt = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+		const startMs = new Date(startsAt).getTime();
+		const eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e long results ${Date.now()}`,
+			starts_at: startsAt,
+			distance_m: 30000
+		});
+		try {
+			const cp1 = await insertCheckpoint({
+				event_id: eventId,
+				created_by: USER_A.id,
+				name: 'Aid 1',
+				ordinal: 1,
+				position_m: 10000
+			});
+			const { error } = await getAdminClient().from('checkpoint_crossings').insert(
+				Array.from({ length: 130 }, (_, i) => ({
+					event_id: eventId,
+					checkpoint_id: cp1,
+					instance_start: startsAt,
+					user_id: i === 119 ? USER_A.id : null,
+					bib: String(1001 + i),
+					runner_name: `Field Runner ${1001 + i}`,
+					in_time: new Date(startMs + (40 * 60 + i) * 1000).toISOString()
+				}))
+			);
+			expect(error).toBeNull();
+
+			await page.goto(`/share/event/${eventId}/results?instance=${encodeURIComponent(startsAt)}`);
+			const rows = page.getByTestId('public-results-row');
+			await expect(rows).toHaveCount(101);
+			await expect(rows.last()).toContainText('120');
+			await expect(rows.last()).toContainText('#1120');
+
+			await page.getByTestId('public-results-search').fill('1130');
+			await expect(rows).toHaveCount(1);
+			await expect(rows.first()).toHaveAttribute('aria-rowindex', '131');
+			await page.getByTestId('public-results-search-clear').click();
+
+			await page.getByTestId('public-results-more').press('Enter');
+			await expect(rows).toHaveCount(130);
+			await expect(rows.nth(100)).toBeFocused();
 		} finally {
 			await deleteEvent(eventId);
 		}
