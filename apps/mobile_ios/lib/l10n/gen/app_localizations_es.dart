@@ -18276,6 +18276,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tu club aún no tiene rutas públicas. Crea una desde la pestaña Rutas del club, hazla pública y vincúlala aquí.';
 
   @override
+  String get raceCourseRoutesLoadFailed => 'No se pudieron cargar las rutas.';
+
+  @override
   String get raceCourseLinkSourceLabel => 'De dónde sale el recorrido';
 
   @override

@@ -18337,6 +18337,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre club n\'a pas encore d\'itinéraire public. Créez-en un depuis l\'onglet Itinéraires du club, rendez-le public, puis liez-le ici.';
 
   @override
+  String get raceCourseRoutesLoadFailed =>
+      'Impossible de charger les itinéraires.';
+
+  @override
   String get raceCourseLinkSourceLabel => 'Origine du parcours';
 
   @override

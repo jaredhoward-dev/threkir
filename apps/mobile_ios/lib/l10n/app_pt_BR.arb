@@ -4835,6 +4835,7 @@
   "raceCourseLinkTitle": "Vincular o percurso",
   "raceCourseLinkRoute": "Rota do percurso",
   "raceCourseLinkNoRoutes": "Seu clube ainda não tem rotas públicas. Crie uma na aba Rotas do clube, deixe-a pública e vincule aqui.",
+  "raceCourseRoutesLoadFailed": "Não foi possível carregar as rotas.",
   "raceCourseLinkSourceLabel": "Origem do percurso",
   "raceCourseSourceOptionOfficial": "O percurso oficial do organizador",
   "raceCourseSourceOptionTraced": "Traçado a partir do mapa publicado da prova",

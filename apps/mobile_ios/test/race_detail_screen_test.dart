@@ -63,6 +63,7 @@ class _FakeRaceService extends RaceService {
   final Set<String> failing = {};
   Completer<void>? clubsGate;
   Completer<void>? myRoutesGate;
+  Completer<void>? clubRoutesGate;
   int clubsCalls = 0;
 
   Future<T> _read<T>(String name, T value) async {
@@ -122,8 +123,11 @@ class _FakeRaceService extends RaceService {
   }
 
   @override
-  Future<List<CourseRouteOption>> fetchClubPublicRoutes(String clubId) async =>
-      clubRoutes;
+  Future<List<CourseRouteOption>> fetchClubPublicRoutes(String clubId) async {
+    final answer = clubRoutes;
+    await clubRoutesGate?.future;
+    return _read('clubRoutes', answer);
+  }
 
   @override
   Future<List<CourseRouteOption>> fetchMyPublicRoutes() async {
@@ -1444,6 +1448,120 @@ void main() {
       await tester.pump(const Duration(seconds: 15));
       await tester.pump();
       expect(find.byKey(loadError), findsOneWidget);
+    });
+  });
+
+  group('linking a course (decisions § 3485)', () {
+    const loadError = Key('race-course-link-load-error');
+    const loading = Key('race-course-link-loading');
+    const empty = Key('race-course-link-empty');
+    const confirm = Key('race-course-link-confirm');
+
+    _FakeRaceService race({RaceListingCourse? course}) => _FakeRaceService(
+          listing: _listing(
+            raceDate: _isoDaysOut(30),
+            organiserClubId: 'club-1',
+            organiserClubName: 'Moab Trail Club',
+            course: course,
+          ),
+        )
+          ..signedIn = true
+          ..clubs = const [OrganiserClub(id: 'club-1', name: 'Moab Trail Club')]
+          ..clubRoutes = const [
+            CourseRouteOption(id: 'route-1', name: 'Moab course'),
+            CourseRouteOption(id: 'route-2', name: 'Moab course (club copy)'),
+          ];
+
+    Future<void> open(WidgetTester tester, _FakeRaceService service,
+        {Key button = const Key('race-course-link')}) async {
+      await tester.pumpWidget(_app(service));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      await tester.ensureVisible(find.byKey(button));
+      await tester.tap(find.byKey(button));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> settleBanner(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+    }
+
+    testWidgets('a failed read is said in the dialog, and Retry brings the '
+        'routes', (tester) async {
+      final service = race()..failing.add('clubRoutes');
+      await open(tester, service);
+      expect(find.byKey(loadError), findsOneWidget);
+      expect(find.text("Couldn't load the routes."), findsOneWidget);
+      expect(find.text("Couldn't update the course."), findsNothing,
+          reason: 'nothing was sent');
+      expect(find.byKey(empty), findsNothing);
+      expect(find.byKey(confirm), findsNothing);
+
+      service.failing.clear();
+      await tester.tap(find.descendant(
+          of: find.byKey(loadError), matching: find.text('Retry')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(loadError), findsNothing);
+      await tester.tap(find.byKey(confirm));
+      await settleBanner(tester);
+      expect(service.links.single.sublist(1), ['route-1', 'official']);
+    });
+
+    testWidgets('it opens at once, and says there are no routes only once the '
+        'read answers', (tester) async {
+      final service = race()
+        ..clubRoutes = const []
+        ..clubRoutesGate = Completer<void>();
+      await open(tester, service);
+      expect(find.byKey(loading), findsOneWidget);
+      expect(find.byKey(empty), findsNothing);
+      expect(find.byKey(confirm), findsNothing);
+
+      service.clubRoutesGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(loading), findsNothing);
+      expect(find.byKey(empty), findsOneWidget);
+      expect(find.byKey(confirm), findsNothing);
+    });
+
+    testWidgets('a read with no answer is given up on after 15 s, and the '
+        'course can still be removed', (tester) async {
+      final service = race(
+          course: const RaceListingCourse(
+              routeId: 'route-1', distanceM: 42195, source: 'traced'))
+        ..clubRoutesGate = Completer<void>();
+      await open(tester, service);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(find.byKey(loadError), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('race-course-unlink')));
+      await tester.pumpAndSettle();
+      expect(find.text('Course removed.'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(service.links, isEmpty);
+    });
+
+    testWidgets('approving opens on the club copy that was suggested',
+        (tester) async {
+      final service = race()
+        ..forReview = const [
+          RaceCourseSuggestion(
+            id: 's-1',
+            routeId: 'route-2',
+            routeName: 'Moab course (club copy)',
+            routeClubId: 'club-1',
+          ),
+        ];
+      await open(tester, service, button: const Key('race-course-approve'));
+      await tester.tap(find.byKey(confirm));
+      await settleBanner(tester);
+      expect(service.reviews.single, ['s-1', true, 'route-2', 'official']);
+      expect(service.links, isEmpty);
     });
   });
 

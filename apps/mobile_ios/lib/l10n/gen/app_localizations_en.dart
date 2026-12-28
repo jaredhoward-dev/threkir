@@ -18101,6 +18101,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your club has no public routes yet. Create one from the club\'s Routes tab, make it public, then link it here.';
 
   @override
+  String get raceCourseRoutesLoadFailed => 'Couldn\'t load the routes.';
+
+  @override
   String get raceCourseLinkSourceLabel => 'Where the course comes from';
 
   @override

@@ -18309,6 +18309,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'O seu clube ainda não tem rotas públicas. Crie uma no separador Rotas do clube, torne-a pública e associe-a aqui.';
 
   @override
+  String get raceCourseRoutesLoadFailed =>
+      'Não foi possível carregar as rotas.';
+
+  @override
   String get raceCourseLinkSourceLabel => 'Origem do percurso';
 
   @override
@@ -47781,6 +47785,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get raceCourseLinkNoRoutes =>
       'Seu clube ainda não tem rotas públicas. Crie uma na aba Rotas do clube, deixe-a pública e vincule aqui.';
+
+  @override
+  String get raceCourseRoutesLoadFailed =>
+      'Não foi possível carregar as rotas.';
 
   @override
   String get raceCourseLinkSourceLabel => 'Origem do percurso';

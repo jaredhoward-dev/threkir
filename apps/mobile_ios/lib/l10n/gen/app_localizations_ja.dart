@@ -16927,6 +16927,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'クラブにはまだ公開ルートがありません。クラブの「ルート」タブで作成して公開してから、ここでリンクしてください。';
 
   @override
+  String get raceCourseRoutesLoadFailed => 'ルートを読み込めませんでした。';
+
+  @override
   String get raceCourseLinkSourceLabel => 'コースの出典';
 
   @override
