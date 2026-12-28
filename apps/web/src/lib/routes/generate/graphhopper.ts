@@ -44,22 +44,16 @@ export class GraphHopperError extends Error {
 
 /// The road-design preferences a runner can pick, in the sidecar's own `/cycle`
 /// vocabulary (docs/features/graph_cycle_loop_generation.md § Extension).
-/// Declared as the array so the type is derived from it and the
-/// handler's parse whitelist can't drift from the union.
-export const ROUTE_PREFERENCES = ['quiet', 'scenic', 'cul_de_sac'] as const;
+/// Declared as the array so the type is derived from it and neither the generate
+/// handler's whitelist, the route page nor the route assistant can drift from the
+/// union. `quiet_strict` (never along a busy road, a capped number of crossings)
+/// is shown as "quiet streets".
+export const ROUTE_PREFERENCES = ['quiet', 'scenic', 'cul_de_sac', 'quiet_strict'] as const;
 
 /// Optional road-design preference. Honoured by the graph-cycle sidecar (which
 /// weights its own search edges) and, where GraphHopper can express it, by a
 /// `custom_model` on the round_trip fallback. Unset → today's behaviour.
 export type RoutePreference = (typeof ROUTE_PREFERENCES)[number];
-
-/// Every preference the generate endpoint accepts, and every one the route page
-/// offers. `quiet_strict` (never along a busy road, a capped number of
-/// crossings, shown as "quiet streets") stays out of the list above because the
-/// assistant is built from that one and cannot ask for it yet.
-export const GENERATE_PREFERENCES = [...ROUTE_PREFERENCES, 'quiet_strict'] as const;
-
-export type GeneratePreference = (typeof GENERATE_PREFERENCES)[number];
 
 /// GraphHopper Custom Model `priority` clause shape. Only the subset we emit.
 interface PriorityClause {
@@ -91,7 +85,7 @@ interface CustomModel {
 /// The multipliers are soft weights (never 0) so the loop is biased but the graph
 /// can't be disconnected into a no_route — over-filtering would defeat the
 /// "a preference must never break generation" contract.
-export function buildCustomModel(pref: GeneratePreference | undefined): CustomModel | null {
+export function buildCustomModel(pref: RoutePreference | undefined): CustomModel | null {
 	switch (pref) {
 		case 'quiet':
 			return {
@@ -143,7 +137,7 @@ export interface RoundTripRequest {
 	/// Optional road-design preference (see RoutePreference). When set to a value
 	/// we model, the request becomes a POST carrying a `custom_model` (CH is
 	/// disabled engine-side for custom models); otherwise it's the plain GET.
-	preference?: GeneratePreference;
+	preference?: RoutePreference;
 	start: { lat: number; lng: number };
 	/// The distance to ASK the engine for (`round_trip.distance`) — NOT
 	/// necessarily the user's target. The handler races a spread of these around

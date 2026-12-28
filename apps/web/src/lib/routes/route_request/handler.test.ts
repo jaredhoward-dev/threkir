@@ -27,6 +27,7 @@ import {
 } from './handler';
 import type { RouteRequestConfig } from './handler';
 import { validateConstraints } from './constraints';
+import { ROUTE_PREFERENCES } from '../generate/graphhopper';
 
 function baseConfig(): RouteRequestConfig {
 	return {
@@ -115,6 +116,18 @@ test('every preference the tool advertises is one the validator accepts', () => 
 	assert.ok(Array.isArray(advertised) && advertised.length > 0);
 	for (const p of advertised) {
 		assert.equal(validateConstraints({ preference: p }).preference, p);
+	}
+});
+
+test('the tool offers and explains every preference the route page has', () => {
+	// The other direction: `quiet_strict` was a choice on the page the assistant
+	// had no way to set, so asking it for quiet streets only gave the soft one.
+	const { enum: advertised, description } = (
+		EXTRACT_TOOL.input_schema.properties as Record<string, { enum?: string[]; description?: string }>
+	).preference;
+	assert.deepEqual(advertised, [...ROUTE_PREFERENCES]);
+	for (const p of ROUTE_PREFERENCES) {
+		assert.ok(description?.includes(`${p}: `), `the tool text never says when to use ${p}`);
 	}
 });
 

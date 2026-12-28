@@ -40,7 +40,7 @@
 		type LngLat,
 	} from '#lib/routes/route_art.ts';
 	import { motion } from '#lib/motion/motion.svelte.ts';
-	import type { GeneratePreference } from '#lib/routes/generate/graphhopper.ts';
+	import type { RoutePreference } from '#lib/routes/generate/graphhopper.ts';
 	import {
 		parseStrictOutcome,
 		STRICT_LOOPS_ONLY,
@@ -112,7 +112,7 @@
 		onbusy = (_busy: boolean) => {},
 		ongeneratemismatch = (_achievedM: number, _targetM: number, _largestLoopM?: number) => {},
 		onprorequired = () => {},
-		onpreferenceapplied = (_applied: GeneratePreference | null) => {},
+		onpreferenceapplied = (_applied: RoutePreference | null) => {},
 		onstrictoutcome = (_outcome: StrictOutcome | null) => {},
 		onrequestclear = (): boolean => false,
 		initialView = null
@@ -188,7 +188,7 @@
 		 * engine outage): the in-browser heuristic honours no preference at
 		 * all, so a fallback route is an unpreferenced route.
 		 */
-		onpreferenceapplied?: (applied: GeneratePreference | null) => void;
+		onpreferenceapplied?: (applied: RoutePreference | null) => void;
 		/**
 		 * Fires after a generation that asked for `quiet_strict`, with what the
 		 * server said about it: the crossings of a served strict loop, or why
@@ -225,7 +225,7 @@
 	/// top of every generateLoop and only ever raised by a 200 body that names
 	/// the very preference we asked for, so an absent field, an unknown value,
 	/// and a heuristic fallback all grade the same: not applied.
-	let servedPreference: GeneratePreference | null = null;
+	let servedPreference: RoutePreference | null = null;
 	/// What the server said about the last `quiet_strict` ask. Null when the
 	/// last generation did not ask for it.
 	let strictOutcome: StrictOutcome | null = null;
@@ -1763,7 +1763,7 @@
 		start: { lat: number; lng: number },
 		targetDistanceM: number,
 		startVersion: number,
-		preference?: GeneratePreference,
+		preference?: RoutePreference,
 		allowedStreets?: string[],
 	): Promise<boolean> {
 		// Server generation is a Pro perk: the endpoint wants the user JWT in
@@ -1950,7 +1950,7 @@
 		targetDistanceM: number,
 		startFrom?: { lat: number; lng: number },
 		endAt?: { lat: number; lng: number },
-		preference?: GeneratePreference,
+		preference?: RoutePreference,
 		allowedStreets?: string[],
 	): Promise<boolean> {
 		// Refuse re-entry. generateLoop overwrites waypoints + markers on

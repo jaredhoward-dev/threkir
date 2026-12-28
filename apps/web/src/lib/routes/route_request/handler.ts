@@ -38,6 +38,7 @@ import {
 	gateAiDisclosure,
 } from '../../core/ai_disclosure';
 import { promptLocationLabel } from './location_label';
+import { ROUTE_PREFERENCES } from '../generate/graphhopper';
 import { refundRouteRateLimitSlot, spendRouteRateLimitSlot } from '../rate_limit';
 import { supabaseErrorFields, thrownMessage } from '../../core/supabase_error';
 
@@ -181,14 +182,19 @@ export const EXTRACT_TOOL: Anthropic.Tool = {
 			},
 			preference: {
 				type: 'string',
-				enum: ['quiet', 'scenic', 'cul_de_sac'],
+				enum: [...ROUTE_PREFERENCES],
 				description:
 					'How the route should be designed. quiet: residential back ' +
 					'streets, away from traffic and main roads. scenic: parks, ' +
 					'greenery, water — "through the park", "somewhere green", ' +
 					'"along the river". cul_de_sac: the runner explicitly wants ' +
 					'dead ends / no-through roads worked in ("I like poking down ' +
-					'dead ends"). Omit if unspecified — quiet is inferred from ' +
+					'dead ends"). quiet_strict: the runner rules busy roads out ' +
+					'altogether — "quiet streets only", "never on a busy road", ' +
+					'"no main roads at all". It is a hard rule, and no such loop may ' +
+					'exist near them, so use it only for wording that absolute; a ' +
+					'wish to avoid traffic is quiet. ' +
+					'Omit if unspecified — quiet is inferred from ' +
 					'avoid_highways and scenic from a trail surface.',
 			},
 		},
