@@ -4,11 +4,12 @@
 -- Pins that a settlement outlives the order or donation while unmatched_payments
 -- still holds the payment, and goes on keeping a second refund off it; that it goes
 -- with that row when the purge takes it; that it goes at once when an erasure leaves
--- no row; and that no other settlement goes with it.
+-- no row; and that no other settlement goes with it. And that the purge keeps a
+-- payment that stands until the day after its date is over, however long that is.
 
 begin;
 
-select plan(12);
+select plan(17);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab5ea000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -77,6 +78,41 @@ select is(
 
 delete from unmatched_payments where id = pg_temp.pay(51);
 select is(pg_temp.notes(), '4 by bank', 'a donation''s note goes with its record too');
+
+-- ── How long a payment that stands is kept ──────────────────────────────────
+
+insert into unmatched_payments (id, stripe_payment_intent_id, reason, state, record_id, amount_cents, currency, state_changed_at, refunded_at, event_id, instance_start)
+select pg_temp.pay(v.n), 'pi_keep_' || v.n, 'record_deleted', v.state, pg_temp.pay(v.n), 2000, 'usd', now() - v.changed::interval, v.refunded,
+       case when v.at is not null then 'ab5ee000-0000-0000-0000-000000000001'::uuid end, v.at
+  from (values
+    (60, 'refunded', '400 days', null::timestamptz, now() + interval '100 days'),
+    (61, 'refunded', '400 days', null, (date_trunc('day', now() at time zone 'UTC') - interval '1 day') at time zone 'UTC'),
+    (62, 'refunded', '181 days', null, (date_trunc('day', now() at time zone 'UTC') - interval '1 day 1 minute') at time zone 'UTC'),
+    (63, 'refunded', '179 days', null, now() - interval '100 days'),
+    (64, 'refunded', '181 days', null, null),
+    (65, 'refunded', '181 days', now() - interval '181 days', null),
+    (66, 'refunded', '179 days', now() - interval '179 days', null),
+    (67, 'refunded', '400 days', null, now() + interval '100 days'),
+    (68, 'needs_person', '400 days', null, now() + interval '100 days')) as v(n, state, changed, refunded, at);
+insert into payment_problem_settlements (problem_id, reason, note, settled_at) values
+  (pg_temp.pay(62), 'paid_without_seat', 'gone', now() - interval '400 days'),
+  (pg_temp.pay(67), 'paid_without_seat', 'kept', now() - interval '400 days'),
+  (pg_temp.pay(68), 'date_dropped', 'agreed', now() - interval '181 days');
+select is(purge_finished_unmatched_payments(), 4, 'the purge takes four');
+select results_eq(
+  $$ select stripe_payment_intent_id from unmatched_payments where stripe_payment_intent_id like 'pi_keep_%' order by 1 $$,
+  $$ values ('pi_keep_60'::text), ('pi_keep_61'), ('pi_keep_63'), ('pi_keep_66'), ('pi_keep_67') $$,
+  'a date ahead or only yesterday outlasts 180 days; a date that is over, no date, a refund and a settled entry go at 180 days and not before');
+select is(pg_temp.notes(), '4 by bank,67 kept', 'each note goes or stays with its record');
+insert into event_exceptions (event_id, instance_start, cancelled_by)
+select distinct event_id, instance_start, pg_temp.person(1) from unmatched_payments where id in (pg_temp.pay(60), pg_temp.pay(67));
+select results_eq(
+  $$ select stripe_payment_intent_id from unmatched_refunds_due(100) where stripe_payment_intent_id like 'pi_keep_%' order by 1 $$,
+  $$ values ('pi_keep_60'::text), ('pi_keep_67') $$,
+  'calling the date off that late still refunds it, one settled as a missing seat too');
+update unmatched_payments set state = 'refunded', state_changed_at = now() - interval '181 days'
+ where id in (pg_temp.pay(60), pg_temp.pay(67));
+select is(purge_finished_unmatched_payments(), 2, 'and once the money is back only the 180 days count, whatever the date');
 
 select is(
   (select string_agg(tgrelid::regclass::text, ',' order by tgrelid::regclass::text) from pg_trigger

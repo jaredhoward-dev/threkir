@@ -1,5 +1,6 @@
 -- An operator's note about a payment goes when the record of that payment does
--- (decisions § 3479). Follows 20280708110000 (§ 3467).
+-- (decisions § 3479), and that record lasts until its date is over. Follows
+-- 20280711100000 (§ 3478).
 --
 -- payment_problem_settlements has no foreign key, because the id it names is an
 -- order, a donation or a row of unmatched_payments, and moves from the first two to
@@ -10,6 +11,11 @@
 -- them holds it. Not the note alone: a settlement is what stops a second refund, and
 -- everything that asks it starts from one of those rows, so with the row gone it
 -- stops nothing. While any of them is left, the settlement stays whole.
+--
+-- purge_finished_unmatched_payments() took the payment an erased buyer left 180 days
+-- after the erasure, so a date called off later than that had nothing to refund
+-- (§ 3477). One that still names its date now also waits for the end of the day after
+-- it, UTC. A payment that went back, or that a person said did, names no date.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
 -- CREATE TRIGGER on event_orders, donations and unmatched_payments: catalogue only.
@@ -56,3 +62,43 @@ comment on table public.payment_problem_settlements is
   'Payment problems a person has dealt with, and how (decisions § 3422). Written '
   'by settle_payment_problem only, and deleted with the last record of the payment '
   '(decisions § 3479).';
+
+-- Body from 20280701100000 plus the date of a payment that stands.
+create or replace function public.purge_finished_unmatched_payments()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_count integer;
+begin
+  delete from public.unmatched_payments u
+   where not exists (select 1 from private.unmatched_returned_parts(u.id))
+     and not exists (
+       select 1 from public.payment_problem_settlements s
+        where s.problem_id = u.id and s.reason = 'part_refund_returned'
+          and s.settled_at >= now() - interval '180 days')
+     and ((u.state = 'refunded' and u.state_changed_at < now() - interval '180 days'
+           and (u.instance_start is null
+                or date_trunc('day', u.instance_start at time zone 'UTC') + interval '2 days' <= now() at time zone 'UTC'))
+      or (u.state <> 'refunded' and exists (
+        -- Settled as payment_problems() reads it: this problem, and this bounce.
+        select 1 from public.payment_problem_settlements s
+         where s.problem_id = u.id
+           and s.settled_at < now() - interval '180 days'
+           and case u.state
+                 when 'refund_failed' then s.settled_at >= u.state_changed_at
+                   and s.reason in ('refund_returned', 'refund_stuck', 'origin_unknown')
+                 when 'needs_person' then s.reason in ('origin_unknown', 'date_dropped')
+                 else s.reason = 'refund_stuck' end)));
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+comment on function public.purge_finished_unmatched_payments() is
+  'Forget payments without an order 180 days after they were refunded, erased or '
+  'settled by a person (decisions § 3422, § 3440), and one that still names its date '
+  'not before the end of the day after it, UTC, while calling it off would refund it '
+  '(decisions § 3479). Daily, service-role only.';
