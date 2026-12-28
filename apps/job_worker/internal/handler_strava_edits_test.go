@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -325,19 +326,18 @@ func TestStravaDelete_LinksThatCannotBeReadAreRetried(t *testing.T) {
 	}
 }
 
-func TestStravaLinksOfAthlete_KeepsEndedLinksAndReadsTheirScope(t *testing.T) {
+func TestStravaLinksOfAthlete_ReadsLiveEndedAndFormerLinks(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if q := r.URL.Query(); q.Get("provider") != "eq.strava" || q.Get("external_id") != "eq.42" || q.Has("disconnected_at") {
-			t.Errorf("query = %v", q)
+		var params map[string]int64
+		if err := json.NewDecoder(r.Body).Decode(&params); err != nil || r.URL.Path != "/rest/v1/rpc/strava_links_of_athlete" || params["p_athlete_id"] != 42 {
+			t.Errorf("%s with %v, %v", r.URL.Path, params, err)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"user_id":"a","disconnected_at":null,"scope":"read,activity:read_all"},` +
-			`{"user_id":"b","disconnected_at":"2026-05-10T12:00:00Z","scope":"read,activity:read"},` +
-			`{"user_id":"c","disconnected_at":"2026-05-10T12:00:00Z","scope":null}]`))
+		_, _ = w.Write([]byte(`[{"user_id":"a","live":true,"read_all":true},{"user_id":"b","live":false,"read_all":true},{"user_id":"c","live":false,"read_all":false}]`))
 	}))
 	defer srv.Close()
 	got, err := NewSupabaseClient(srv.URL, "service-key").StravaLinksOfAthlete(context.Background(), 42)
-	want := []StravaLink{{UserID: "a", Live: true, ReadAll: true}, {UserID: "b"}, {UserID: "c"}}
+	want := []StravaLink{{UserID: "a", Live: true, ReadAll: true}, {UserID: "b", ReadAll: true}, {UserID: "c"}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("links = %+v, %v, want %+v", got, err, want)
 	}
@@ -367,6 +367,55 @@ func TestStravaEdit_ANewNameCostsNoTrack(t *testing.T) {
 	}
 	if len(st.streamsCalls) != 0 {
 		t.Error("the track was asked for though no figure moved")
+	}
+}
+
+func TestStravaEdit_ATypeIsTakenWhenThereIsOneHere(t *testing.T) {
+	for sport, want := range map[string]string{
+		"Run": "run", "Walk": "walk", "Hike": "hike",
+		"Ride": "cycle", "MountainBikeRide": "cycle", "VirtualRide": "cycle",
+		"Swim": "", "Yoga": "", "Rowing": "", "SomethingNew": "",
+	} {
+		be, st := connectedStrava(&StravaActivity{ID: 100, Name: "Renamed", Distance: 6000, Type: sport, SportType: sport})
+		held := &followedActivity{}
+		be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100", ActivityType: "run"}
+		be.stravaFollowed[followedKey] = held
+		if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+			t.Fatalf("%s: %v", sport, err)
+		}
+		if len(held.edits) != 1 || held.edits[0].ActivityType != want || held.edits[0].Name != "Renamed" {
+			t.Errorf("%s: edits = %+v, want the type %q", sport, held.edits, want)
+		}
+	}
+}
+
+// A steady 20 m/s, which a ride may go and a run may not.
+func TestStravaEdit_ACropsBestsAreForTheTypeTheRunHas(t *testing.T) {
+	var latlng, secs []json.RawMessage
+	for i := range 401 {
+		latlng = append(latlng, json.RawMessage(fmt.Sprintf(`[%.6f,-0.1]`, 51.5+float64(i)*20/111195)))
+		secs = append(secs, json.RawMessage(fmt.Sprint(i)))
+	}
+	best := func(held string) *int {
+		be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 8000, MovingTime: 400, StartDate: "2026-05-11T10:05:00Z", Type: "Ride", SportType: "Ride"})
+		st.streamsByActivity = map[int64]map[string]StravaStream{100: {"latlng": {Data: latlng}, "time": {Data: secs}}}
+		be.stravaRuns[followedKey] = &StravaRunRef{ID: "run-100", ActivityType: held}
+		followed := &followedActivity{takes: []string{"track_changed"}}
+		be.stravaFollowed[followedKey] = followed
+		if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+			t.Fatal(err)
+		}
+		if len(followed.edits) != 2 || !followed.edits[1].TrackStored {
+			t.Fatalf("%s: edits = %+v", held, followed.edits)
+		}
+		return followed.edits[1].Bests["fastest_5k_s"]
+	}
+	ride, run := best("cycle"), best("run")
+	if ride == nil || *ride > 300 {
+		t.Errorf("fastest 5k of the ride = %v, want about 250 s", ride)
+	}
+	if run != nil && *run <= 300 {
+		t.Errorf("a run its owner kept as one got a ride's 5k: %d s", *run)
 	}
 }
 

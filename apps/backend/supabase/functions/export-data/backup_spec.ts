@@ -72,6 +72,7 @@ export function jobsSummarySpec(userId: string): BackupTableSpec {
 export const PRIVATE_EXPORT_SECTIONS: readonly { section: string; order: string }[] = [
 	{ section: 'withheld_run_hr', order: 'run_id' },
 	{ section: 'followed_strava_activities', order: 'activity_id' },
+	{ section: 'former_strava_links', order: 'athlete_id' },
 	{ section: 'connected_app_entries', order: 'kind,item_id' },
 	{ section: 'connected_app_food_deletions', order: 'entry_id' },
 	{ section: 'signup_source', order: 'created_at' },
