@@ -11,7 +11,7 @@
 /// reports a failure of ours (failures.ts) and refuses a runner the connector
 /// is not for (age_gate.ts).
 
-import type { AuthInfo, McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { AuthInfo, McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { ageRefusal } from './age_gate.ts';
 import { pageRefusal, partialNote, withPartialNote } from './consent_page.ts';
 import { auditToolCall, outcomeOf, type RecordToolCall } from './audit.ts';

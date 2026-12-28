@@ -6,7 +6,7 @@
 /// converts the unit, works out the runner's day and holds the limits; this
 /// file describes the tools and words what comes back.
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { DATE_PATTERN, isUuid, UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
 import { REQUEST_ID_SCHEMA, TrainingWriteError } from './training_writes.ts';

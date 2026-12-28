@@ -14,7 +14,7 @@
 /// This function never holds the secret key: handler.test.ts fails if it ever
 /// imports it.
 
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import type { Database, Json } from '../_shared/database.ts';
 import { publishableKey } from '../_shared/api_keys.ts';
 import { reportSafeFailure, withSentry } from '../_shared/sentry.ts';

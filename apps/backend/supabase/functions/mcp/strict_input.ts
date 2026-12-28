@@ -4,7 +4,7 @@
 /// additional properties" and no name, so Claude cannot tell which one to
 /// drop. This walks the same schema first and says where the field is.
 
-import { fromJsonSchema } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema } from 'npm:@modelcontextprotocol/server@2.6.0';
 
 /// Any JSON Schema, `as const` literals included: the index signature keeps a
 /// leaf such as `{ type: 'string' }` from reading as an unrelated type.

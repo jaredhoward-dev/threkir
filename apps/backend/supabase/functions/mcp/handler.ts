@@ -24,7 +24,7 @@ import {
   OAuthError,
   OAuthErrorCode,
   requireBearerAuth,
-} from 'npm:@modelcontextprotocol/server@2.5.0';
+} from 'npm:@modelcontextprotocol/server@2.6.0';
 import { NO_TOOL_FLAGS, type ToolFlags, toolFlagsKey } from './tool_flags.ts';
 import {
   connectorClaims,

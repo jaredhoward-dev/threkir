@@ -10,7 +10,7 @@
 /// Every reply but the log's is built here field by field, so a column the function
 /// gained by mistake still would not reach the assistant.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { logFoodText } from './food_writes.ts';
 import { connectorAuth, type McpDeps, type NutritionDeps, READ_ONLY, textResult, toolError, WRITE } from './handler.ts';
 import { foodLogEntry, MEAL_SLOTS, type MealSlot, type ShownFoodRow, TARGET_NUTRIENTS, type TargetNutrient } from './nutrition.ts';

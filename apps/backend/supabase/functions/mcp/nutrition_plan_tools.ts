@@ -6,7 +6,7 @@
 /// describes the tools and words what comes back. Nothing here is given a
 /// weight to word: the save's reply holds a date and two flags.
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { strictInput } from './strict_input.ts';
 import { REQUEST_ID_SCHEMA, TrainingWriteError } from './training_writes.ts';
 

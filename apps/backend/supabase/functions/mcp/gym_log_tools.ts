@@ -4,7 +4,7 @@
 /// functions check the session, the flag, ownership and every payload rule;
 /// this file shapes what goes in and words what comes back.
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { GymWriteError, SET_TYPES } from './gym_tools.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';

@@ -4,7 +4,7 @@
 /// The bodies are the ones Auth's `/user` sends for each case.
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import { isDeletedAccountToken } from './lib.ts';
 
 async function errorFor(answer: () => Response): Promise<unknown> {
