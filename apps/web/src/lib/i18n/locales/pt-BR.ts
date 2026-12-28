@@ -3763,6 +3763,7 @@ export const messages = {
 	"liveEvent.loadMap": "Carregar mapa",
 	"liveEvent.mapPlaceholder": "O mapa da corrida aparecerá aqui assim que os primeiros corredores estiverem no percurso.",
 	"liveEvent.showEveryone": "Mostrar todos",
+	"liveEvent.trailsCut": "Os rastros vêm apenas das posições mais recentes, então alguns corredores não têm.",
 	"liveEvent.finished": "Concluído",
 	"liveEvent.pending": "Pendente",
 	"liveEvent.noCourse": "Outros",

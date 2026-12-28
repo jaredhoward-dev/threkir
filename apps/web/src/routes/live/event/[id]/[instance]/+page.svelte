@@ -53,6 +53,7 @@
 	import { freshnessFor, type Freshness } from '#lib/runs/live_freshness.ts';
 	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
 	import { RaceNames, type RaceNamesRead } from '#lib/runs/race_names.ts';
+	import { RACE_TRAIL_ROWS } from '#lib/runs/race_leaderboard.ts';
 	import {
 		LIVE_BOARD_POLL_CAP_MS,
 		LIVE_BOARD_POLL_MS,
@@ -187,6 +188,11 @@
 		}
 		return byUser;
 	});
+	// The trails window is full and somebody on the board is not in it.
+	let trailsCut = $derived(
+		recentPings.length >= RACE_TRAIL_ROWS &&
+			pings.some((p) => (trailsByUser.get(p.user_id)?.length ?? 0) < 2)
+	);
 
 	// Stable hue per user_id so each runner keeps the same colour across
 	// re-renders. Uses the golden-angle trick to spread hues nicely.
@@ -1171,6 +1177,9 @@
 					</div>
 				{/if}
 			</aside>
+			{#if mapConsented && trailsCut}
+				<p class="muted trails-cut" data-testid="live-trails-cut">{m('liveEvent.trailsCut')}</p>
+			{/if}
 		</div>
 
 		{#if resultsFailed}
@@ -1399,6 +1408,12 @@
 
 	.map-side {
 		display: flex;
+	}
+	/* The last column is the map's, beside the board or under it. */
+	.trails-cut {
+		grid-column: -2 / -1;
+		margin: calc(-1 * var(--space-sm)) 0 0;
+		font-size: 0.85rem;
 	}
 	.map-card {
 		position: relative;

@@ -260,7 +260,13 @@ import {
 	sidecarNamedFor,
 	smoothedSidecarPath,
 } from '../runs/smoothed_sidecar';
-import { compareLeaderboard, RACE_BOARD_COLS, RACE_TRAIL_COLS } from '../runs/race_leaderboard';
+import {
+	compareLeaderboard,
+	compareResults,
+	RACE_BOARD_COLS,
+	RACE_TRAIL_COLS,
+	RACE_TRAIL_ROWS,
+} from '../runs/race_leaderboard';
 import { crossingKey } from '../runs/checkpoint_board';
 import { readRankRows } from '../segments/effort_rank';
 import { parseSegmentEffortState, type ReadSegmentEffortState } from '../segments/effort_state';
@@ -6262,18 +6268,22 @@ export async function fetchEventResults(
 	// `event_results_redacted` nulls `run_id` for non-owner rows so
 	// the public leaderboard can't bridge to a participant's private
 	// run via the linked run_id. (Migration 20260805_001.)
-	const { data: results, error } = await supabase
-		.from('event_results_redacted')
-		.select(
-			'id, user_id, bib, finisher_name, run_id, duration_s, distance_m, rank, finisher_status, age_grade_pct, note, created_at, organiser_approved, course_id, gun_time_s, chip_time_s, finish_method'
-		)
-		.eq('event_id', eventId)
-		.eq('instance_start', instanceStart)
-		.order('rank', { ascending: true, nullsFirst: false })
-		.order('created_at', { ascending: true });
-	if (error) throw dbError(error);
-	if (!results) return [];
-	const rows = results as EventResultRow[];
+	//
+	// Walked by id and ranked here: every finish renumbers the ranks behind it,
+	// so a walk in rank order would skip or repeat whoever moved between pages.
+	const walk = await walkKeyset([ORDER_ID], (after, limit) => {
+		let q = supabase
+			.from('event_results_redacted')
+			.select(
+				'id, user_id, bib, finisher_name, run_id, duration_s, distance_m, rank, finisher_status, age_grade_pct, note, created_at, organiser_approved, course_id, gun_time_s, chip_time_s, finish_method'
+			)
+			.eq('event_id', eventId)
+			.eq('instance_start', instanceStart);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	if (!walk.complete) throw dbError(walk.error ?? new Error('event results walk ended short'));
+	const rows = (walk.rows as EventResultRow[]).sort(compareResults);
 	if (rows.length === 0) return [];
 	const userIds = rows.map((r) => r.user_id).filter((id): id is string => id !== null);
 	const byId = new Map<string, { display_name: string | null; avatar_url: string | null }>();
@@ -7115,6 +7125,9 @@ export async function saveEventCourses(
 	});
 }
 
+/// Unique within one race: a runner has one RSVP and one newest ping in it.
+const RUNNER_ID: KeysetKey = { column: 'user_id', ascending: true, nullsFirst: false };
+
 /// Each attendee's chosen course for one occurrence, keyed by user id; an
 /// attendee with no pick is absent. Read under the same club-visibility gate
 /// as `race_pings`, so whoever can see a runner on course can see their
@@ -7124,15 +7137,19 @@ export async function fetchAttendeeCourses(
 	eventId: string,
 	instanceStart: string
 ): Promise<Map<string, string>> {
-	const { data, error } = await supabase
-		.from(TABLES.event_attendees)
-		.select('user_id, course_id')
-		.eq('event_id', eventId)
-		.eq('instance_start', instanceStart)
-		.not('course_id', 'is', null);
-	if (error) throw dbError(error);
+	const walk = await walkKeyset([RUNNER_ID], (after, limit) => {
+		let q = supabase
+			.from(TABLES.event_attendees)
+			.select('user_id, course_id')
+			.eq('event_id', eventId)
+			.eq('instance_start', instanceStart)
+			.not('course_id', 'is', null);
+		if (after) q = q.or(after);
+		return q.order(RUNNER_ID.column, RUNNER_ID).limit(limit);
+	});
+	if (!walk.complete) throw dbError(walk.error ?? new Error('attendee courses walk ended short'));
 	const out = new Map<string, string>();
-	for (const r of data ?? []) if (r.course_id) out.set(r.user_id, r.course_id);
+	for (const r of walk.rows) if (r.course_id) out.set(r.user_id, r.course_id);
 	return out;
 }
 
@@ -7175,7 +7192,7 @@ export type RaceTrailPoint = Pick<RacePingRow, 'user_id' | 'lat' | 'lng'>;
 export async function fetchRecentRacePings(
 	eventId: string,
 	instanceStart: string,
-	limit = 1000
+	limit = RACE_TRAIL_ROWS
 ): Promise<RaceTrailPoint[]> {
 	const { data, error } = await supabase
 		.from('race_pings')
@@ -7191,25 +7208,35 @@ export async function fetchRecentRacePings(
 /// Latest ping per runner for the live leaderboard, ordered furthest-
 /// first with a deterministic tie-break (see `compareLeaderboard`).
 ///
-/// Backed by the `latest_race_pings` RPC (DISTINCT ON (user_id)) rather
+/// Backed by the `latest_race_pings` RPC (one row per runner) rather
 /// than a flat newest-N fetch: a flat cap is spent on the high-cadence
 /// front-of-pack pings, so a slow back-of-pack runner whose newest ping
-/// has aged past the window would silently drop off the board. The RPC
-/// returns exactly one row per runner, so every runner who has pinged
-/// is always represented regardless of total ping volume. It is
+/// has aged past the window would silently drop off the board. It is
 /// SECURITY INVOKER, so the same race_pings RLS that gated the bare-
 /// table read still applies.
+///
+/// The walk's own `or` filter would run after the function had read the whole
+/// field for every page, so the page starts inside it, from the last runner
+/// received (decisions § 3489).
 export async function fetchLatestRacePings(
 	eventId: string,
 	instanceStart: string
 ): Promise<RacePingRow[]> {
-	const { data, error } = await supabase.rpc('latest_race_pings', {
-		p_event_id: eventId,
-		p_instance_start: instanceStart
-	}, { get: true }).select(RACE_BOARD_COLS);
-	if (error) throw dbError(error);
-	const rows: RacePingRow[] = data ?? [];
-	return rows.sort(compareLeaderboard);
+	let last: string | undefined;
+	const walk = await walkKeyset<RacePingRow>([RUNNER_ID], async (_after, limit) => {
+		const page = await supabase
+			.rpc(
+				'latest_race_pings',
+				{ p_event_id: eventId, p_instance_start: instanceStart, p_after: last, p_limit: limit },
+				{ get: true }
+			)
+			.select(RACE_BOARD_COLS)
+			.order(RUNNER_ID.column, RUNNER_ID);
+		last = page.data?.at(-1)?.user_id ?? last;
+		return page;
+	});
+	if (!walk.complete) throw dbError(walk.error ?? new Error('race board walk ended short'));
+	return walk.rows.sort(compareLeaderboard);
 }
 
 export async function postRacePing(params: {
@@ -18478,13 +18505,18 @@ export async function fetchOrganiserCrossings(
 	eventId: string,
 	instanceStart: string
 ): Promise<OrganiserCrossing[]> {
-	const { data, error } = await supabase.rpc(
-		'fetch_checkpoint_crossings_for_organiser',
-		{ p_event_id: eventId, p_instance_start: instanceStart },
-		{ get: true }
-	);
-	if (error) throw dbError(error);
-	return (data ?? []) as OrganiserCrossing[];
+	const walk = await walkKeyset([ORDER_ID], (after, limit) => {
+		let q = supabase
+			.rpc(
+				'fetch_checkpoint_crossings_for_organiser',
+				{ p_event_id: eventId, p_instance_start: instanceStart },
+				{ get: true }
+			);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	if (!walk.complete) throw dbError(walk.error ?? new Error('organiser crossings walk ended short'));
+	return walk.rows as OrganiserCrossing[];
 }
 
 /** Public results read — the column-locked non-health crossing columns, gated
@@ -18493,17 +18525,19 @@ export async function fetchPublicCrossings(
 	eventId: string,
 	instanceStart: string
 ): Promise<PublicCrossing[]> {
-	const { data, error } = await supabase
-		.from(TABLES.checkpoint_crossings)
-		.select(
-			'id, event_id, checkpoint_id, instance_start, user_id, bib, runner_name, in_time, out_time, recorded_at, updated_at'
-		)
-		.eq('event_id', eventId)
-		.eq('instance_start', instanceStart)
-		.order('checkpoint_id', { ascending: true })
-		.order('in_time', { ascending: true });
-	if (error) throw dbError(error);
-	return (data ?? []) as PublicCrossing[];
+	const walk = await walkKeyset([ORDER_ID], (after, limit) => {
+		let q = supabase
+			.from(TABLES.checkpoint_crossings)
+			.select(
+				'id, event_id, checkpoint_id, instance_start, user_id, bib, runner_name, in_time, out_time, recorded_at, updated_at'
+			)
+			.eq('event_id', eventId)
+			.eq('instance_start', instanceStart);
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	if (!walk.complete) throw dbError(walk.error ?? new Error('public crossings walk ended short'));
+	return walk.rows as PublicCrossing[];
 }
 
 /** Record an organiser DNF for a runner on the live board. Crossings carry no
@@ -18543,15 +18577,19 @@ export async function markCheckpointDnf(params: {
  *  row its runner has claimed carries both identities, so both are returned:
  *  their crossings may still be on the bib. */
 export async function fetchMarkedDnfs(eventId: string, instanceStart: string): Promise<Set<string>> {
-	const { data, error } = await supabase
-		.from('event_results_redacted')
-		.select('user_id, bib')
-		.eq('event_id', eventId)
-		.eq('instance_start', instanceStart)
-		.eq('finisher_status', 'dnf');
-	if (error) throw dbError(error);
+	const walk = await walkKeyset([ORDER_ID], (after, limit) => {
+		let q = supabase
+			.from('event_results_redacted')
+			.select('id, user_id, bib')
+			.eq('event_id', eventId)
+			.eq('instance_start', instanceStart)
+			.eq('finisher_status', 'dnf');
+		if (after) q = q.or(after);
+		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
+	});
+	if (!walk.complete) throw dbError(walk.error ?? new Error('marked DNFs walk ended short'));
 	const keys = new Set<string>();
-	for (const r of data ?? []) {
+	for (const r of walk.rows) {
 		if (r.user_id) keys.add(crossingKey({ userId: r.user_id, bib: r.bib }));
 		if (r.bib) keys.add(crossingKey({ userId: null, bib: r.bib }));
 	}

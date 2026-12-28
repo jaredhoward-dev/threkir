@@ -109,9 +109,17 @@ function answer(url: URL): Response {
 	}
 	const table = url.pathname.split('/').pop() ?? '';
 	let rows = [...(tables[table] ?? [])];
+	if (table === 'latest_race_pings') {
+		// The function's own page, by user id (20280718100000).
+		const after = url.searchParams.get('p_after') ?? '';
+		rows = rows
+			.filter((r) => String(r.user_id) > after)
+			.sort((a, b) => compare(a.user_id, b.user_id))
+			.slice(0, Math.min(Number(url.searchParams.get('p_limit') ?? 1000), 1000));
+	}
 	const order = url.searchParams.get('order')?.split(',') ?? [];
 	for (const [key, raw] of url.searchParams) {
-		if (['select', 'order', 'limit'].includes(key)) continue;
+		if (['select', 'order', 'limit'].includes(key) || key.startsWith('p_')) continue;
 		if (key === 'or') {
 			rows = rows.filter((r) => passesTerm(r, `or${raw}`));
 			continue;
@@ -511,5 +519,114 @@ test('a saved meal, recipe, workout or segment throws when any of its reads fail
 		}
 		failAt = null;
 		assert.ok(await read(id), table);
+	}
+});
+
+const RACE = { event_id: 'race-1', instance_start: '2026-07-04T10:00:00+00:00' };
+/// Ids in no relation to `i`, as uuids are. 7919 is prime.
+const shuffled = (i: number, count: number) => pad((i * 7919) % count);
+
+function racePings(count: number): Row[] {
+	return Array.from({ length: count }, (_, i) => ({
+		id: `ping-${pad(i)}`,
+		user_id: `runner-${shuffled(i, count)}`,
+		at: '2026-07-04T12:00:00+00:00',
+		lat: 51.5,
+		lng: -0.1,
+		// The leader first, so the runners with the lowest ids are not the leaders.
+		distance_m: 42_000 - i,
+		elapsed_s: 7200,
+		coarse: false,
+		since_start_line_s: null,
+	}));
+}
+
+test('fetchLatestRacePings: a field past the cap is on the board whole, the leader first', async () => {
+	tables.latest_race_pings = racePings(2500);
+	const board = await data.fetchLatestRacePings(RACE.event_id, RACE.instance_start);
+	assert.equal(board.length, 2500);
+	assert.equal(new Set(board.map((p) => p.user_id)).size, 2500);
+	assert.equal(board[0].distance_m, 42_000);
+	assert.equal(board.at(-1)?.distance_m, 42_000 - 2499);
+	assert.deepEqual(
+		requests.map((u) => u.searchParams.get('p_after')),
+		[null, 'runner-00999', 'runner-01999'],
+		'each page starts inside the function, after the last runner received',
+	);
+});
+
+test('fetchLatestRacePings: an ordinary field is one request, and a failed page is not a shorter field', async () => {
+	tables.latest_race_pings = racePings(200);
+	assert.equal((await data.fetchLatestRacePings(RACE.event_id, RACE.instance_start)).length, 200);
+	assert.equal(requests.length, 1);
+
+	tables.latest_race_pings = racePings(2500);
+	requests = [];
+	failAt = 1;
+	await assert.rejects(data.fetchLatestRacePings(RACE.event_id, RACE.instance_start));
+});
+
+function raceResults(count: number, unranked: number): Row[] {
+	return Array.from({ length: count }, (_, i) => ({
+		...RACE,
+		id: `result-${shuffled(i, count)}`,
+		user_id: null,
+		bib: String(i + 1),
+		finisher_name: `Runner ${i + 1}`,
+		rank: i < count - unranked ? i + 1 : null,
+		finisher_status: i < count - unranked ? 'finished' : 'dnf',
+		created_at: new Date(Date.UTC(2026, 6, 4, 12) + i * 1000).toISOString().replace('.000Z', '+00:00'),
+	}));
+}
+
+test('fetchEventResults: every finisher past the cap arrives once, in rank order, the unranked last', async () => {
+	tables.event_results_redacted = [
+		...raceResults(2100, 50),
+		{ ...raceResults(1, 0)[0], id: 'other-date', instance_start: '2026-07-11T10:00:00+00:00' },
+	];
+	const rows = await data.fetchEventResults(RACE.event_id, RACE.instance_start);
+	assert.deepEqual(
+		rows.map((r) => r.bib),
+		Array.from({ length: 2100 }, (_, i) => String(i + 1)),
+	);
+	assert.equal(requests.length, 3);
+
+	failAt = 4;
+	await assert.rejects(data.fetchEventResults(RACE.event_id, RACE.instance_start));
+});
+
+test('fetchAttendeeCourses: a runner past the cap keeps their course', async () => {
+	tables.event_attendees = Array.from({ length: 2100 }, (_, i) => ({
+		...RACE,
+		id: `rsvp-${pad(i)}`,
+		user_id: `runner-${shuffled(i, 2100)}`,
+		course_id: i % 100 === 0 ? null : `course-${i % 2}`,
+	}));
+	const split = await data.fetchAttendeeCourses(RACE.event_id, RACE.instance_start);
+	assert.equal(split.size, 2079);
+
+	requests = [];
+	failAt = 1;
+	await assert.rejects(data.fetchAttendeeCourses(RACE.event_id, RACE.instance_start));
+});
+
+test('the checkpoint readers: every stamp and every marked DNF past the cap', async () => {
+	const stamps = Array.from({ length: 2100 }, (_, i) => ({
+		...RACE,
+		id: `stamp-${shuffled(i, 2100)}`,
+		checkpoint_id: `cp-${i % 3}`,
+	}));
+	tables.checkpoint_crossings = stamps;
+	tables.fetch_checkpoint_crossings_for_organiser = stamps;
+	tables.event_results_redacted = raceResults(1500, 1500);
+	const { event_id, instance_start } = RACE;
+	assert.equal(unique(await data.fetchPublicCrossings(event_id, instance_start)), 2100);
+	assert.equal(unique(await data.fetchOrganiserCrossings(event_id, instance_start)), 2100);
+	assert.equal((await data.fetchMarkedDnfs(event_id, instance_start)).size, 1500);
+
+	for (const read of [data.fetchPublicCrossings, data.fetchOrganiserCrossings, data.fetchMarkedDnfs]) {
+		requests = [];
+		failAt = 1;
+		await assert.rejects(read(event_id, instance_start));
 	}
 });

@@ -3780,6 +3780,7 @@ export const en = {
 	"liveEvent.loadMap": "Load map",
 	"liveEvent.mapPlaceholder": "The race map will appear here once the first runners are on course.",
 	"liveEvent.showEveryone": "Show everyone",
+	"liveEvent.trailsCut": "Trails come from the newest positions only, so some runners have none.",
 	"liveEvent.finished": "Finished",
 	"liveEvent.pending": "Pending",
 	"liveEvent.noCourse": "Other",

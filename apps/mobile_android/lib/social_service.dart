@@ -681,6 +681,23 @@ class EventResultView {
   });
 }
 
+/// Orders raw result rows by rank, the unranked last in the order they were
+/// filed. `id` makes the order total, which `List.sort` needs to be
+/// repeatable. `created_at` is compared as the server's own string. Mirrors
+/// web `compareResults` in `runs/race_leaderboard.ts`.
+int compareEventResultRows(Map<String, dynamic> a, Map<String, dynamic> b) {
+  final (rankA, rankB) = (a['rank'] as int?, b['rank'] as int?);
+  if (rankA != rankB) {
+    if (rankA == null) return 1;
+    if (rankB == null) return -1;
+    return rankA.compareTo(rankB);
+  }
+  final byFiled =
+      (a['created_at'] as String).compareTo(b['created_at'] as String);
+  if (byFiled != 0) return byFiled;
+  return (a['id'] as String).compareTo(b['id'] as String);
+}
+
 /// The `race_sessions` update that ends a race. Only `finished` stamps
 /// `finished_at`: the temporal CHECK requires it null on `cancelled`
 /// (cancelling is pre-start), so a cancel that stamped it was refused.
@@ -3025,9 +3042,8 @@ class SocialService extends ChangeNotifier {
 
   // ─────────────────────── Event results ───────────────────────
 
-  /// Leaderboard for a single (event, instance). Results come back
-  /// pre-ordered by the DB — finishers ascending by `rank`, then
-  /// DNF/DNS rows last in insert order.
+  /// Leaderboard for a single (event, instance), the whole field: finishers
+  /// ascending by `rank`, then DNF/DNS rows last in insert order.
   Future<List<EventResultView>> fetchEventResults(
     String eventId,
     DateTime instance,
@@ -3042,20 +3058,30 @@ class SocialService extends ChangeNotifier {
     // base table with `select()`, leaking those fields to non-owner
     // viewers — the same data-leak the audit-pass-3 fix closed on
     // `apps/web/src/lib/core/data.ts:fetchEventResults`.
-    final rows = await _c
-        .from('event_results_redacted')
-        .select(
-          'id, user_id, bib, finisher_name, run_id, duration_s, distance_m, '
-          'rank, finisher_status, age_grade_pct, note, created_at, '
-          'organiser_approved, course_id, gun_time_s, chip_time_s, '
-          'finish_method',
-        )
-        .eq('event_id', eventId)
-        .eq('instance_start', instanceStartKey(instance))
-        .order('rank', ascending: true, nullsFirst: false)
-        .order('created_at', ascending: true);
-    final results = (rows as List).cast<Map<String, dynamic>>();
+    //
+    // Walked by id and ranked here: every finish renumbers the ranks behind
+    // it, so a walk in rank order would skip or repeat whoever moved between
+    // pages (decisions § 3489).
+    const byRowId = KeysetKey('id', ascending: true, nullsFirst: false);
+    final results = await walkKeyset([byRowId], (after, limit) async {
+      var q = _c
+          .from('event_results_redacted')
+          .select(
+            'id, user_id, bib, finisher_name, run_id, duration_s, distance_m, '
+            'rank, finisher_status, age_grade_pct, note, created_at, '
+            'organiser_approved, course_id, gun_time_s, chip_time_s, '
+            'finish_method',
+          )
+          .eq('event_id', eventId)
+          .eq('instance_start', instanceStartKey(instance));
+      if (after != null) q = q.or(after);
+      return await q
+          .order(byRowId.column,
+              ascending: byRowId.ascending, nullsFirst: byRowId.nullsFirst)
+          .limit(limit);
+    });
     if (results.isEmpty) return const [];
+    results.sort(compareEventResultRows);
     // Bib-only imported finishers (persona #43) have no account; only
     // fetch profiles for the rows that carry a user_id.
     final ids = [

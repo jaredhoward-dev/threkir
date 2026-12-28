@@ -55,6 +55,31 @@ ClubView _view({
 }
 
 void main() {
+  test('results sort by rank, the unranked last by filing time, then id', () {
+    Map<String, dynamic> row(String id, int? rank, String createdAt) =>
+        {'id': id, 'rank': rank, 'created_at': createdAt};
+    final rows = [
+      row('dnf-late', null, '2026-07-04T12:00:00.123457+00:00'),
+      row('third', 3, '2026-07-04T10:00:00+00:00'),
+      row('dnf-early', null, '2026-07-04T12:00:00.123456+00:00'),
+      row('tie-b', 1, '2026-07-04T11:00:00+00:00'),
+      row('tie-a', 1, '2026-07-04T11:00:00+00:00'),
+      row('tie-first-filed', 1, '2026-07-04T10:59:59+00:00'),
+    ];
+    const want = [
+      'tie-first-filed',
+      'tie-a',
+      'tie-b',
+      'third',
+      'dnf-early',
+      'dnf-late',
+    ];
+    for (final input in [rows, rows.reversed]) {
+      final sorted = [...input]..sort(compareEventResultRows);
+      expect([for (final r in sorted) r['id']], want);
+    }
+  });
+
   group('ClubView role helpers', () {
     test('viewerRole == "owner" → isAdmin / isMember / isEventOrganiser / isRaceDirector', () {
       final v = _view(viewerRole: 'owner');

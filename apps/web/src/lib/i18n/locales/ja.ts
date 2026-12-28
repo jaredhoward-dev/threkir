@@ -3759,6 +3759,7 @@ export const messages = {
 	"liveEvent.loadMap": "地図を読み込む",
 	"liveEvent.mapPlaceholder": "最初のランナーがコースに出ると、レースマップがここに表示されます。",
 	"liveEvent.showEveryone": "全員を表示",
+	"liveEvent.trailsCut": "軌跡は最新の位置データだけから描くため、表示されないランナーもいます。",
 	"liveEvent.finished": "完走",
 	"liveEvent.pending": "保留中",
 	"liveEvent.noCourse": "その他",

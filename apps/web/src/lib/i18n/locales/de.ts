@@ -3764,6 +3764,7 @@ export const messages = {
 	"liveEvent.loadMap": "Karte laden",
 	"liveEvent.mapPlaceholder": "Die Rennkarte erscheint hier, sobald die ersten Läufer auf der Strecke sind.",
 	"liveEvent.showEveryone": "Alle zeigen",
+	"liveEvent.trailsCut": "Spuren stammen nur aus den neuesten Positionen, deshalb haben manche Läufer keine.",
 	"liveEvent.finished": "Beendet",
 	"liveEvent.pending": "Ausstehend",
 	"liveEvent.noCourse": "Sonstige",
