@@ -3246,12 +3246,12 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
               children: [
                 ...pills,
                 if (assigned)
-                  ActionChip(
+                  wrappingActionChip(
                     key: const Key('planDetailAssignedBy'),
-                    avatar: const Icon(Icons.sports, size: AppIconSize.inline),
-                    label: Text(_assigningCoachName != null
+                    leading: const Icon(Icons.sports, size: AppIconSize.inline),
+                    label: _assigningCoachName != null
                         ? l10n.planDetailAssignedBy(_assigningCoachName!)
-                        : l10n.planDetailAssignedByCoach),
+                        : l10n.planDetailAssignedByCoach,
                     onPressed: _openCoaching,
                   ),
               ],

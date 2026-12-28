@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
+import 'package:ui_kit/ui_kit.dart' show AppSemanticColors, wrappingActionChip;
 
 import '../course_gates.dart' show CourseGate, gateArrowTip, gateLineEnds, offsetPoint, GatePoint;
 import '../l10n/gen/app_localizations.dart';
@@ -172,11 +172,11 @@ class CourseLinesMap extends StatelessWidget {
                 alignment: AlignmentDirectional.bottomEnd,
                 child: Padding(
                   padding: const EdgeInsets.all(8),
-                  child: ActionChip(
+                  child: wrappingActionChip(
                     key: const ValueKey('course-lines-look-around'),
                     onPressed: () => _lookAround(context),
-                    avatar: const Icon(Icons.open_in_full, size: 18),
-                    label: Text(l10n.parksMapLookAround),
+                    leading: const Icon(Icons.open_in_full, size: 18),
+                    label: l10n.parksMapLookAround,
                   ),
                 ),
               ),

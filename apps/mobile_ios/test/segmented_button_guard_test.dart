@@ -71,6 +71,46 @@ List<String> _scan(String source, String path) {
   return hits;
 }
 
+final _wrapping =
+    RegExp(r'\bwrapping(?:Choice|Filter|Action|Input)Chip\(');
+
+List<File> _appAndKit() => [
+      for (final root in const ['lib', '../../packages/ui_kit/lib'])
+        for (final entity in Directory(root).listSync(recursive: true))
+          if (entity is File && entity.path.endsWith('.dart')) entity,
+    ];
+
+int _lineAt(String s, int at) =>
+    '\n'.allMatches(s.substring(0, at)).length + 1;
+
+List<String> _bareChips(String source, String path) {
+  final blanked = _blank(source);
+  return [
+    for (final m in RegExp(
+            r'\b(?:Choice|Filter|Action|Input|Raw)Chip(?:\.elevated)?\(')
+        .allMatches(blanked))
+      '$path:${_lineAt(blanked, m.start)}',
+  ];
+}
+
+List<String> _countBadges(String source, String path) {
+  final blanked = _blank(source);
+  final hits = <String>[];
+  for (final m in RegExp(r'\bBadge(\.count)?\(').allMatches(blanked)) {
+    var depth = 0;
+    var end = m.end - 1;
+    for (; end < blanked.length; end++) {
+      if (blanked[end] == '(') depth++;
+      if (blanked[end] == ')' && --depth == 0) break;
+    }
+    final args = blanked.substring(m.end, end);
+    if (m.group(1) != null || RegExp(r'\blabel:').hasMatch(args)) {
+      hits.add('$path:${_lineAt(blanked, m.start)}');
+    }
+  }
+  return hits;
+}
+
 void main() {
   test('no screen builds a SegmentedButton', () {
     final files = <File>[];
@@ -89,27 +129,39 @@ void main() {
             'Offenders: ${offenders.join(', ')}');
   });
 
-  // A plain ChoiceChip draws its label on one line and fades out what the
+  // Material's chips draw their label on one line and fade out what the
   // screen has no room for, at large text or in a long language (decisions
-  // § 3513).
-  test('no screen builds a ChoiceChip that can cut its label', () {
+  // §§ 3513, 3525).
+  test('nothing builds a Material chip that can cut its label', () {
     final offenders = <String>[];
     var wrapping = 0;
-    for (final entity in Directory('lib').listSync(recursive: true)) {
-      if (entity is! File || !entity.path.endsWith('.dart')) continue;
-      final source = _blank(entity.readAsStringSync());
-      wrapping += RegExp(r'\bwrappingChoiceChip\(').allMatches(source).length;
-      for (final match
-          in RegExp(r'\bChoiceChip(?:\.elevated)?\(').allMatches(source)) {
-        final line =
-            '\n'.allMatches(source.substring(0, match.start)).length + 1;
-        offenders.add('${entity.path}:$line');
-      }
+    for (final file in _appAndKit()) {
+      final source = file.readAsStringSync();
+      wrapping += _wrapping.allMatches(_blank(source)).length;
+      if (file.path.endsWith('/wrapping_chips.dart')) continue;
+      offenders.addAll(_bareChips(source, file.path));
     }
-    expect(wrapping, greaterThan(20));
+    expect(wrapping, greaterThan(40));
     expect(offenders, isEmpty,
-        reason: 'use ui_kit wrappingChoiceChip or ChoiceChipRow. '
+        reason: 'use ui_kit wrappingChoiceChip, wrappingFilterChip, '
+            'wrappingActionChip, wrappingInputChip or ChoiceChipRow. '
             'Offenders: ${offenders.join(', ')}');
+  });
+
+  // Material's Badge grows over its icon as the text does (decisions
+  // §§ 3513, 3525). One with no label is a dot, which does not grow.
+  test('nothing puts a count on an icon with a plain Badge', () {
+    final offenders = <String>[];
+    var counted = 0;
+    for (final file in _appAndKit()) {
+      final source = file.readAsStringSync();
+      counted += RegExp(r'\bCountedIcon\(').allMatches(_blank(source)).length;
+      if (file.path.endsWith('/counted_icon.dart')) continue;
+      offenders.addAll(_countBadges(source, file.path));
+    }
+    expect(counted, greaterThan(4));
+    expect(offenders, isEmpty,
+        reason: 'use ui_kit CountedIcon. Offenders: ${offenders.join(', ')}');
   });
 
   group('the matcher', () {
@@ -138,6 +190,36 @@ void main() {
 
     test('spares the replacement', () {
       expect(_scan('ChoiceChipRow<int>(options: [ChoiceChipOption()]);', 'x.dart'),
+          isEmpty);
+    });
+
+    test('flags each bare chip and spares the wrapping ones', () {
+      for (final chip in const [
+        'ChoiceChip(',
+        'FilterChip(',
+        'FilterChip.elevated(',
+        'ActionChip(',
+        'InputChip(',
+        'RawChip(',
+      ]) {
+        expect(_bareChips('$chip label: Text(x));', 'x.dart'), ['x.dart:1'],
+            reason: chip);
+      }
+      expect(
+          _bareChips(
+              'wrappingFilterChip(label: x); wrappingActionChip(label: x); '
+              'wrappingInputChip(c, label: x); ParkCourseFilterChip(x);',
+              'x.dart'),
+          isEmpty);
+    });
+
+    test('flags a badge with a count and spares a dot', () {
+      expect(_countBadges('Badge(label: Text(n), child: Icon(i));', 'x.dart'),
+          ['x.dart:1']);
+      expect(_countBadges('Badge.count(count: n);', 'x.dart'), ['x.dart:1']);
+      expect(
+          _countBadges(
+              'Badge(smallSize: 8, child: Icon(i)); f(label: x);', 'x.dart'),
           isEmpty);
     });
 

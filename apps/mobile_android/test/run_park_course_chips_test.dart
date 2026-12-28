@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart';
@@ -222,6 +223,51 @@ void main() {
     expect(find.text('Beaver Lake Trail · 24:12 · #2 in May, #3 in 2027'), findsOneWidget);
     expect(find.bySemanticsLabel('Park courses on this run'), findsOneWidget);
   });
+
+  for (final scale in [1.0, 2.0, 3.0]) {
+    testWidgets('at ${scale}x on a 320 dp phone the whole chip can be read',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await loadAppFont();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: RunParkCourseChips(
+              api: _FakeApi(
+                  rows: [_row('Beaver Lake Trail', 3, monthRank: 2)]),
+              runId: 'run-1',
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      const words = 'Beaver Lake Trail · 24:12 · #2 in May, #3 in 2027';
+      final name = tester.renderObject<RenderParagraph>(find.descendant(
+          of: find.text(words), matching: find.byType(RichText)));
+      final whole = TextPainter(
+        text: name.text,
+        textDirection: name.textDirection,
+        textScaler: name.textScaler,
+      )..layout(maxWidth: name.size.width);
+      expect(name.size.height, greaterThanOrEqualTo(whole.height - 0.5));
+      expect(whole.width, lessThanOrEqualTo(name.size.width + 0.5));
+      whole.dispose();
+      final chip = tester.getRect(find.byType(ActionChip));
+      expect(chip.right, lessThanOrEqualTo(320 - 16));
+      expect(chip.height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a month place without a season place shows the month alone', (tester) async {
     await _pump(tester, _FakeApi(rows: [_row('Beaver Lake Trail', null, monthRank: 14)]));

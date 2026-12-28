@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'wrapping_choice_chip.dart';
+import 'wrapping_chips.dart';
 
 /// One option in a [ChoiceChipRow].
 @immutable

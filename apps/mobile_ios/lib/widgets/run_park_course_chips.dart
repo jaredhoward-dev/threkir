@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show AppInsets;
+import 'package:ui_kit/ui_kit.dart' show AppInsets, wrappingActionChip;
 
 import '../backend_timeout.dart';
 import '../course_timing_note.dart';
@@ -321,22 +321,19 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
           runSpacing: 8,
           children: [
             for (final t in times)
-              ActionChip(
+              wrappingActionChip(
                 key: Key('run-park-course-${t.effortId}'),
-                avatar: Icon(Icons.park_outlined,
+                leading: Icon(Icons.park_outlined,
                     size: 18, color: theme.colorScheme.primary),
-                label: Text(
-                  [
-                    t.courseShortName ?? t.courseName,
-                    formatEffortTime(t.timeSeconds.toDouble()),
-                    ?parkCourseRankText(
-                      l10n,
-                      t,
-                      localeToTag(Localizations.localeOf(context)),
-                    ),
-                  ].join(' · '),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                label: [
+                  t.courseShortName ?? t.courseName,
+                  formatEffortTime(t.timeSeconds.toDouble()),
+                  ?parkCourseRankText(
+                    l10n,
+                    t,
+                    localeToTag(Localizations.localeOf(context)),
+                  ),
+                ].join(' · '),
                 onPressed: () => _open(t),
               ),
           ],

@@ -1125,9 +1125,8 @@ class _MarkerEditorSheetState extends State<_MarkerEditorSheet> {
                 spacing: 8,
                 children: [
                   for (final s in aidServices)
-                    FilterChip(
-                      label: Text(
-                          RouteMarkersPanelState.serviceLabel(l10n, s)),
+                    wrappingFilterChip(
+                      label: RouteMarkersPanelState.serviceLabel(l10n, s),
                       selected: _services.contains(s),
                       onSelected: (sel) => setState(() {
                         if (sel) {

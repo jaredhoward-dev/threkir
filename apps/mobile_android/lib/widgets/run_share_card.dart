@@ -14,7 +14,7 @@ import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
 import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show ChoiceChipOption, ChoiceChipRow, SheetScaffold;
+    show ChoiceChipOption, ChoiceChipRow, SheetScaffold, wrappingFilterChip;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'live_run_map.dart'
@@ -942,8 +942,8 @@ class _ShareRunSheetState extends State<_ShareRunSheet> {
           runSpacing: 6,
           children: [
             for (final kind in available)
-              FilterChip(
-                label: Text(_statLabel(l10n, kind)),
+              wrappingFilterChip(
+                label: _statLabel(l10n, kind),
                 selected: _look.stats.contains(kind),
                 onSelected: !enabled ||
                         (_look.stats.contains(kind)
