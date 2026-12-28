@@ -9361,7 +9361,7 @@ export async function fetchFollowingFeed(
 		// Surface the error: a swallowed `{ data: null }` (5xx, RLS, gateway
 		// in-clause overflow) is indistinguishable from a genuinely empty
 		// feed, so the caller's try/catch could never show the load-failed
-		// toast — a silent blank feed. Throw so SocialFeed renders the
+		// error — a silent blank feed. Throw so SocialFeed renders the
 		// error state instead.
 		const { data, error } = await q;
 		if (error) throw dbError(error);
