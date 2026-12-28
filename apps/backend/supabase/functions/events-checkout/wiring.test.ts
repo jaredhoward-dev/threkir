@@ -133,3 +133,9 @@ Deno.test('the block gate asks about the signed-in caller, before any service-ro
 Deno.test('the metadata spells the instant one way, as the key does', () => {
   assert(/instance_start: new Date\(instanceStart\)\.toISOString\(\),\s*buyer_user_id/.test(SRC));
 });
+
+Deno.test('the refund policy read with the price goes on the order, and a held order is read with its own', () => {
+  assert(/\.select\('instance_start, [^']*\brefund_policy\b[^']*'\)\s*\.eq\('event_id', eventId\)/.test(SRC));
+  assert(/terms: \{[^}]*\brefund_policy: pricing\.refund_policy,/.test(SRC));
+  assert(/'id, created_at, reserved_until, [^']*\brefund_policy\b[^']*'/.test(SRC));
+});

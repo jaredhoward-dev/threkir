@@ -67,6 +67,9 @@ export type CancelAction =
   /// window): nothing to do — the buyer keeps the seat (we don't free a seat
   /// without refunding their money), the caller reports policy_no_refund.
   | 'policy_no_refund'
+  /// A charged order that does not say which policy it was sold under: nobody
+  /// here can tell what is owed, so the host decides (decisions § 3504).
+  | 'policy_unknown'
   /// Terminal / not-cancelable (already refunded, canceled, failed): no-op.
   | 'noop';
 
@@ -97,6 +100,27 @@ export function cancelAction(
     return refundEligible ? 'refund' : 'policy_no_refund';
   }
   return 'noop';
+}
+
+const REFUND_POLICIES: readonly string[] = [
+  'full_until_start',
+  'full_until_24h',
+  'no_refund',
+] satisfies RefundPolicy[];
+
+/// What a buyer's own cancel does, by the policy kept on their order. The
+/// event's current pricing is not asked: a host who changes or removes it does
+/// not change what somebody who has paid is owed.
+export function selfCancelAction(
+  order: { status: string; refund_policy: string | null },
+  nowMs: number,
+  instanceStartIso: string,
+): CancelAction {
+  const known = order.refund_policy !== null && REFUND_POLICIES.includes(order.refund_policy);
+  const eligible = known &&
+    resolveRefundEligibility(order.refund_policy as RefundPolicy, nowMs, instanceStartIso).eligible;
+  const action = cancelAction(order.status, eligible);
+  return action === 'policy_no_refund' && !known ? 'policy_unknown' : action;
 }
 
 /// Shape the `stripe.refunds.create` params for a DESTINATION-charge refund.

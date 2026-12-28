@@ -43,7 +43,9 @@
 ///     can show "refund in progress" during the async gap.
 ///   charged order, buyer cancel, NOT refund-eligible (inside the no-refund
 ///     window) -> 409 policy_no_refund; the buyer keeps the seat (we never
-///     free a seat without refunding the money).
+///     free a seat without refunding the money). The policy is the one kept on
+///     the order when it was sold (decisions § 3504). An order with none is
+///     409 refund_policy_unknown, and the host decides.
 ///
 /// Every refund, from both scopes, goes through `refundOrder` over the one REST
 /// transport (refund.ts, which the webhook and the reconciliation sweep share,
@@ -69,21 +71,18 @@ import Stripe, {
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import type { Database, DbClient } from '../_shared/database.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
-import { selectEffectivePricing } from '../_shared/event_instance.ts';
 import { isValidTimestamptz, isValidUuid } from '../_shared/input_validation.ts';
 import { checkRateLimit } from '../_shared/rate_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
 import {
   buildRefundParams,
-  cancelAction,
   hostCancelAction,
   normalizeCancelReason,
   OCCURRENCE_CANCEL_STATUSES,
   type OrderRefundResult,
   parseCancelScope,
-  resolveRefundEligibility,
-  type RefundPolicy,
+  selfCancelAction,
   SERIES_CANCEL_RSVP_STATUSES,
   seriesCancelCutoff,
   seriesCancelInstances,
@@ -232,7 +231,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
   // pin buyer_user_id explicitly so the lookup is unambiguous.
   const { data: order, error: orderErr } = await service
     .from('event_orders')
-    .select('id, status, stripe_checkout_session_id, stripe_payment_intent_id, refund_initiated_at')
+    .select('id, status, refund_policy, stripe_checkout_session_id, stripe_payment_intent_id, refund_initiated_at')
     .eq('event_id', eventId)
     .eq('instance_start', instanceStart)
     .eq('buyer_user_id', user.id)
@@ -251,23 +250,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
     return Response.json({ error: 'no_cancelable_order' }, { status: 404 });
   }
 
-  // Pricing for the refund policy. Per-instance override wins, else the
-  // series default (instance_start is null). Read as the user (RLS lets the
-  // buyer read pricing with the event).
-  const { data: pricingRows, error: pricingErr } = await userClient
-    .from('event_pricing')
-    .select('instance_start, refund_policy')
-    .eq('event_id', eventId);
-  if (pricingErr) {
-    console.error('pricing read failed (code):', pricingErr?.code ?? 'unknown');
-    return Response.json({ error: 'cancel_failed' }, { status: 500 });
-  }
-  const rows = (pricingRows ?? []) as Array<{ instance_start: string | null; refund_policy: string }>;
-  const pricing = selectEffectivePricing(rows, instanceStart);
-  const refundPolicy = (pricing?.refund_policy ?? 'no_refund') as RefundPolicy;
-
-  const eligibility = resolveRefundEligibility(refundPolicy, Date.now(), instanceStart);
-  const action = cancelAction(order.status as string, eligibility.eligible);
+  const action = selfCancelAction(order, Date.now(), instanceStart);
 
   const stripe = newStripe(stripeSecretKey!);
 
@@ -278,6 +261,10 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
 
   if (action === 'policy_no_refund') {
     return Response.json({ error: 'policy_no_refund' }, { status: 409 });
+  }
+
+  if (action === 'policy_unknown') {
+    return Response.json({ error: 'refund_policy_unknown' }, { status: 409 });
   }
 
   if (action === 'noop') {

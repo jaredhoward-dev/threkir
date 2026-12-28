@@ -19,7 +19,7 @@ import {
   computeApplicationFeeCents,
   isSalesWindowOpen,
 } from '../events-checkout/lib.ts';
-import { resolveRefundEligibility } from '../events-cancel/lib.ts';
+import { resolveRefundEligibility, selfCancelAction } from '../events-cancel/lib.ts';
 
 type WebModule = {
   applicationFeeCents(amountCents: number, bps: number): number;
@@ -28,6 +28,11 @@ type WebModule = {
     now: Date,
     startIso: string,
   ): { eligible: boolean; fullRefund: boolean };
+  cancelOutcome(
+    order: { status: string; refund_policy: string | null },
+    now: Date,
+    startIso: string,
+  ): 'release' | 'refund' | 'no_refund' | 'unknown' | null;
   registrationOpen(
     now: Date,
     startIso: string,
@@ -125,4 +130,27 @@ Deno.test('an occurrence with no readable start is not offered for sale, because
   const nowMs = START_MS - 3_600_000;
   assertEquals(isSalesWindowOpen(Date.parse('not a date'), 0, nowMs), false);
   assertEquals(web.registrationOpen(new Date(nowMs), 'not a date', 0, null, 0, false), 'sales_closed');
+});
+
+Deno.test('the cancel dialog says what the server will do with the same order', () => {
+  const said = {
+    release_reservation: 'release',
+    refund: 'refund',
+    policy_no_refund: 'no_refund',
+    policy_unknown: 'unknown',
+    noop: null,
+  } as const;
+  const day = 24 * 3_600_000;
+  for (const status of ['pending', 'paid', 'partially_refunded', 'refunded', 'refund_failed', 'failed', 'canceled']) {
+    for (const refund_policy of ['full_until_start', 'full_until_24h', 'no_refund', null]) {
+      for (const nowMs of [START_MS - 2 * day, START_MS - day, START_MS - day + 1, START_MS - 1, START_MS]) {
+        const order = { status, refund_policy };
+        assertEquals(
+          web.cancelOutcome(order, new Date(nowMs), START),
+          said[selfCancelAction(order, nowMs, START)],
+          `${status} ${refund_policy} start${nowMs - START_MS}ms`,
+        );
+      }
+    }
+  }
 });

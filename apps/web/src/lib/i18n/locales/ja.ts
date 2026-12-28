@@ -7288,6 +7288,7 @@ export const messages = {
 	"clubEvent.returnedAlreadyPaid": "このイベントはすでにお支払い済みのため、2回目のお支払い{price}を返金します。届くまでに数日かかることがあります。",
 	"clubEvent.cancelRegistrationFailed": "登録をキャンセルできませんでした。もう一度お試しください。",
 	"clubEvent.cancelPolicyNoRefund": "この登録は返金期限を過ぎています。キャンセルするには主催者に連絡してください。",
+	"clubEvent.cancelPolicyUnknown": "この登録の返金条件が記録されていないため、ここではキャンセルできません。枠は保持されます。キャンセルと返金については主催者に連絡してください。",
 	"clubEvent.cancelNoOrder": "キャンセルできる登録が見つかりませんでした。",
 	"clubEvent.cancelRefundFailed": "返金を開始できませんでした。もう一度お試しいただくか、主催者に連絡してください。",
 	"clubEvent.cancelInstancePaidBody": "この回に登録した全員に、返金ポリシーにかかわらず全額が返金されます。",

@@ -119,6 +119,7 @@ export interface PendingOrderRow {
   amount_cents: number;
   currency: string;
   platform_fee_cents: number;
+  refund_policy: string | null;
 }
 
 export interface HoldPlan {

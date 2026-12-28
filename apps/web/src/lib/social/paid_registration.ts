@@ -177,6 +177,36 @@ export function holdsPlace(o: RefundableOrder): boolean {
 	return (o.status === 'paid' || o.status === 'partially_refunded') && !o.refund_owed_at;
 }
 
+/// Whether the viewer has a place on this date that the page must not sell them
+/// again. The order decides, not only the answer: an older phone could move a
+/// paid place to Maybe or delete it, and a host could take the price off, and
+/// the money still stands behind it (decisions § 3504). An open checkout is not
+/// a place, so its buyer is still offered Register, which resumes it.
+export function viewerHoldsPlace(
+	priced: boolean,
+	viewerStatus: string | null,
+	order: RefundableOrder | null
+): boolean {
+	return (priced && viewerStatus === 'going') || (order !== null && holdsPlace(order));
+}
+
+/// What pressing Cancel does to this order, as `selfCancelAction` in
+/// events-cancel/lib.ts decides it: by the policy the order was sold under,
+/// whatever the event says now. `unknown` is an order that does not say, which
+/// goes to the host. Null for an order there is nothing to cancel on.
+export function cancelOutcome(
+	order: Pick<EventOrder, 'status' | 'refund_policy'> | null,
+	now: Date,
+	instanceStartIso: string
+): 'release' | 'refund' | 'no_refund' | 'unknown' | null {
+	if (order?.status === 'pending') return 'release';
+	if (order?.status !== 'paid' && order?.status !== 'partially_refunded') return null;
+	if (!order.refund_policy) return 'unknown';
+	return resolveRefundEligibility(order.refund_policy, now, instanceStartIso).eligible
+		? 'refund'
+		: 'no_refund';
+}
+
 /// Orders that hold money or may yet take it, and so belong to the paid cancel.
 /// The set `events-cancel` looks for when a buyer cancels.
 export const LIVE_ORDER_STATUSES = ['pending', 'paid', 'partially_refunded'] as const;

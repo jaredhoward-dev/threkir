@@ -7292,6 +7292,7 @@ export const messages = {
 	"clubEvent.returnedAlreadyPaid": "Já tinha pago este evento, por isso devolvemos-lhe o segundo pagamento de {price}. O dinheiro pode demorar alguns dias a chegar.",
 	"clubEvent.cancelRegistrationFailed": "Não foi possível cancelar a sua inscrição. Tente novamente.",
 	"clubEvent.cancelPolicyNoRefund": "Esta inscrição está fora do prazo de reembolso. Fale com o organizador para cancelar.",
+	"clubEvent.cancelPolicyUnknown": "As condições de reembolso desta inscrição não estão registadas, pelo que não pode ser cancelada aqui. Mantém o seu lugar. Fale com o organizador para cancelar e perguntar pelo reembolso.",
 	"clubEvent.cancelNoOrder": "Não encontramos nenhuma inscrição para cancelar.",
 	"clubEvent.cancelRefundFailed": "Não foi possível iniciar o reembolso. Tente novamente ou fale com o organizador.",
 	"clubEvent.cancelInstancePaidBody": "Todas as pessoas inscritas nesta ocorrência são reembolsadas na totalidade, seja qual for a política de reembolso.",

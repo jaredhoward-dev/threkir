@@ -199,7 +199,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   // allows reading pricing with the event).
   const { data: pricingRows, error: pricingErr } = await userClient
     .from('event_pricing')
-    .select('instance_start, price_cents, currency, modality, sales_close_offset_minutes')
+    .select('instance_start, price_cents, currency, modality, refund_policy, sales_close_offset_minutes')
     .eq('event_id', eventId);
   if (pricingErr) {
     console.error('pricing read failed (code):', pricingErr?.code ?? 'unknown');
@@ -210,6 +210,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
     price_cents: number;
     currency: string;
     modality: string;
+    refund_policy: string;
     sales_close_offset_minutes: number;
   }>;
   const pricing = selectEffectivePricing(rows, instanceStart);
@@ -278,7 +279,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
   const { data: newestPending, error: pendingErr } = await service
     .from('event_orders')
     .select(
-      'id, created_at, reserved_until, stripe_checkout_session_id, amount_cents, currency, platform_fee_cents',
+      'id, created_at, reserved_until, stripe_checkout_session_id, amount_cents, currency, platform_fee_cents, refund_policy',
     )
     .eq('buyer_user_id', user.id)
     .eq('event_id', eventId)
@@ -337,6 +338,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-checkout', async (r
       amount_cents: pricing.price_cents,
       currency: pricing.currency,
       platform_fee_cents: applicationFee,
+      refund_policy: pricing.refund_policy,
     },
     newOrder: {
       created_at: new Date(nowMs).toISOString(),

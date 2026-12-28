@@ -9,7 +9,7 @@
 /// silently decides "different occurrence" for what is one and the same.
 ///
 /// Here that decision is about money: it picks which `event_pricing` row
-/// governs a checkout's amount and a cancellation's refund policy.
+/// governs a checkout's amount and the refund policy its order keeps.
 /// Server-side filters (`.eq('instance_start', …)`) are unaffected — Postgres
 /// parses both renderings into the same value.
 ///

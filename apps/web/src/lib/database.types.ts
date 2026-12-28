@@ -1828,6 +1828,7 @@ export type Database = {
           refund_attempt: number
           refund_initiated_at: string | null
           refund_owed_at: string | null
+          refund_policy: string | null
           refunded_at: string | null
           reserved_until: string | null
           seated_at: string | null
@@ -1851,6 +1852,7 @@ export type Database = {
           refund_attempt?: number
           refund_initiated_at?: string | null
           refund_owed_at?: string | null
+          refund_policy?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
           seated_at?: string | null
@@ -1874,6 +1876,7 @@ export type Database = {
           refund_attempt?: number
           refund_initiated_at?: string | null
           refund_owed_at?: string | null
+          refund_policy?: string | null
           refunded_at?: string | null
           reserved_until?: string | null
           seated_at?: string | null

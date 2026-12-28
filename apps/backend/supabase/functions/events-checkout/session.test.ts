@@ -98,6 +98,7 @@ const held = (over: Partial<PendingOrderRow> = {}): PendingOrderRow => ({
   amount_cents: 2000,
   currency: 'usd',
   platform_fee_cents: 50,
+  refund_policy: 'full_until_24h',
   ...over,
 });
 
@@ -107,7 +108,7 @@ function request(w: World, over: Partial<CheckoutRequest> = {}): CheckoutRequest
     held: null,
     supersedeSessionId: null,
     instanceStart: D1,
-    terms: { amount_cents: 2000, currency: 'usd', platform_fee_cents: 50 },
+    terms: { amount_cents: 2000, currency: 'usd', platform_fee_cents: 50, refund_policy: 'full_until_24h' },
     newOrder: { event_id: 'e1', buyer_user_id: 'b1', host_user_id: 'h1', status: 'pending' },
     create: () => {
       const id = `cs_new${++w.created}`;
@@ -167,10 +168,32 @@ Deno.test('an event moved away and back does not hand out the session it closed'
 
 Deno.test('a new price is a new session, and the order says what will be charged', async () => {
   const { w, order } = holding();
-  const terms = { amount_cents: 3000, currency: 'usd', platform_fee_cents: 75 };
+  const terms = { amount_cents: 3000, currency: 'usd', platform_fee_cents: 75, refund_policy: 'full_until_24h' };
   assertEquals(await go(w, request(w, { held: order, terms })), { url: 'url:cs_new1' });
   assertEquals(payable(w), ['cs_new1']);
   assertEquals([w.orders[0].amount_cents, w.orders[0].platform_fee_cents], [3000, 75]);
+});
+
+Deno.test('an order keeps the refund policy it was sold under (decisions § 3504)', async () => {
+  const w = world();
+  await go(w, request(w));
+  assertEquals(w.orders[0].refund_policy, 'full_until_24h');
+});
+
+Deno.test('a new refund policy is a new session, and the order carries what the buyer now sees', async () => {
+  for (const was of ['full_until_start', null]) {
+    const { w, order } = holding('open', { refund_policy: was });
+    assertEquals(await go(w, request(w, { held: order })), { url: 'url:cs_new1' });
+    assertEquals(payable(w), ['cs_new1']);
+    assertEquals(w.orders[0].refund_policy, 'full_until_24h');
+  }
+});
+
+Deno.test('an old session paid first keeps the policy it was opened under', async () => {
+  const { w, order } = holding('open', { refund_policy: 'full_until_start' });
+  w.afterCreate = () => (w.stripe.get('cs_old')!.status = 'complete');
+  assertEquals(await go(w, request(w, { held: order })), { status: 409, error: 'payment_processing' });
+  assertEquals([w.orders[0].stripe_checkout_session_id, w.orders[0].refund_policy], ['cs_old', 'full_until_start']);
 });
 
 Deno.test('a session that ran out inside the hold is replaced', async () => {
@@ -182,7 +205,7 @@ Deno.test('a session that ran out inside the hold is replaced', async () => {
 Deno.test('the old session paid while the new one opens: no URL, and the order describes what was paid', async () => {
   const { w, order } = holding();
   w.afterCreate = () => (w.stripe.get('cs_old')!.status = 'complete');
-  const terms = { amount_cents: 3000, currency: 'usd', platform_fee_cents: 75 };
+  const terms = { amount_cents: 3000, currency: 'usd', platform_fee_cents: 75, refund_policy: 'full_until_24h' };
   assertEquals(await go(w, request(w, { held: order, terms, instanceStart: D2 })), {
     status: 409,
     error: 'payment_processing',

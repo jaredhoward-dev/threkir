@@ -476,7 +476,8 @@ export type OrderStatus =
 	| 'refund_failed'
 	| 'failed'
 	| 'canceled';
-// event_pricing.refund_policy — buyer self-cancel terms (honoured in P2).
+// event_pricing.refund_policy — buyer self-cancel terms (honoured in P2), and
+// event_orders.refund_policy, the one an order was sold under (decisions § 3504).
 export type RefundPolicy = 'full_until_start' | 'full_until_24h' | 'no_refund';
 // event_pricing.modality — in_person only in P1; 'virtual' is a digital good
 // that re-opens the app-store IAP rule (reserved for P4).
@@ -846,7 +847,10 @@ export type EventPricing = Omit<EventPricingRow, 'modality' | 'refund_policy'> &
 	modality: EventModality;
 	refund_policy: RefundPolicy;
 };
-export type EventOrder = Omit<EventOrderRow, 'status'> & { status: OrderStatus };
+export type EventOrder = Omit<EventOrderRow, 'status' | 'refund_policy'> & {
+	status: OrderStatus;
+	refund_policy: RefundPolicy | null;
+};
 export type InstructorPayoutAccount = InstructorPayoutAccountRow;
 
 // Charity fundraising (fundraising.md). A fundraiser is polymorphic over

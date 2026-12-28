@@ -7293,6 +7293,7 @@ export const messages = {
 	"clubEvent.returnedAlreadyPaid": "Du hattest dieses Event schon bezahlt. Du bekommst deine zweite Zahlung von {price} zurück. Es kann ein paar Tage dauern, bis das Geld ankommt.",
 	"clubEvent.cancelRegistrationFailed": "Anmeldung konnte nicht storniert werden. Bitte versuche es erneut.",
 	"clubEvent.cancelPolicyNoRefund": "Diese Anmeldung liegt außerhalb der Erstattungsfrist. Wende dich zum Stornieren an den Veranstalter.",
+	"clubEvent.cancelPolicyUnknown": "Zu dieser Anmeldung sind keine Erstattungsbedingungen gespeichert, daher kann sie hier nicht storniert werden. Dein Platz bleibt erhalten. Wende dich an den Veranstalter, um zu stornieren und nach deiner Erstattung zu fragen.",
 	"clubEvent.cancelNoOrder": "Wir konnten keine Anmeldung zum Stornieren finden.",
 	"clubEvent.cancelRefundFailed": "Die Erstattung konnte nicht gestartet werden. Bitte versuche es erneut oder wende dich an den Veranstalter.",
 	"clubEvent.cancelInstancePaidBody": "Alle Angemeldeten für diesen Termin bekommen den vollen Betrag erstattet, unabhängig von den Erstattungsbedingungen.",
