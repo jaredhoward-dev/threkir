@@ -3093,6 +3093,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runSavedOffline => 'Guardada offline.';
 
   @override
+  String get runSavedForItsAccount =>
+      'Corrida guardada. Inicie sessão na conta com que foi iniciada para a ver.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -10412,6 +10416,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String recentlyDeletedMoved(String name) {
     return '$name: item eliminado. Pode restaurá-lo durante 28 dias.';
   }
+
+  @override
+  String get deleteAfterSignOut =>
+      'A sessão foi terminada, por isso nada foi eliminado.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {
@@ -32579,6 +32587,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get runSavedOffline => 'Salva offline.';
 
   @override
+  String get runSavedForItsAccount =>
+      'Corrida salva. Faça login na conta em que ela foi iniciada para vê-la.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -39893,6 +39905,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String recentlyDeletedMoved(String name) {
     return '$name: item excluído. Você pode restaurá-lo por 28 dias.';
   }
+
+  @override
+  String get deleteAfterSignOut =>
+      'A sessão foi encerrada, então nada foi excluído.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

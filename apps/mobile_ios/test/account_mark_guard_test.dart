@@ -22,12 +22,14 @@ const _taken = {
   'nutrition_saved_foods.dart saveEntriesAsRecipe':
       'before a name is asked for',
   'restored_items.dart _pull': 'one answer from the server',
-  'screens/checkpoint_checkin_screen.dart _stampHeld':
-      'one stamp; the screen stays open for many',
+  'screens/checkpoint_checkin_screen.dart _buildBody':
+      'as a bib is typed; the screen stays open for many stamps',
+  'screens/gym_detail_screen.dart _deleteInner': 'compared, not written with',
   'screens/gym_screen.dart _saveDraftAsIs': 'one tap on a card',
   'screens/nutrition_screen.dart _accountCheck': 'compared, not written with',
   'screens/nutrition_screen.dart _addUsual': 'one tap on a food',
   'screens/nutrition_screen.dart _openLogSheet': 'before consent is asked for',
+  'screens/routine_detail_screen.dart _delete': 'compared, not written with',
   'screens/routine_detail_screen.dart _edit': 'before the form is opened',
   'screens/routine_detail_screen.dart _startSession':
       'before the server is asked for a draft',

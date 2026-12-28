@@ -127,6 +127,13 @@ class _PlanApi extends ApiClient {
   );
 }
 
+class _SwitchingApi extends _PlanApi {
+  String? user = 'me';
+
+  @override
+  String? get userId => user;
+}
+
 const _wallNow = 1797600000000;
 
 ResumeResult _done(String itemId, String name, int? seconds) => ResumeResult(
@@ -258,6 +265,55 @@ void main() {
       reason: 'a resumed step waits for Start, never mid-countdown',
     );
     expect(find.byKey(const Key('session-lead-in')), findsNothing);
+  });
+
+  testWidgets('a session open over a sign-out is filed for nobody else', (
+    tester,
+  ) async {
+    resume.records['me'] = _record();
+    final api = _SwitchingApi();
+    await open(tester, api: api);
+    await pumpUntil(
+      tester,
+      () => find.byKey(const ValueKey('session-resume')).evaluate().isNotEmpty,
+      describe: 'the resume prompt',
+    );
+    await tester.tap(find.byKey(const ValueKey('session-resume')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    resume.records.clear();
+    api.user = 'them';
+    await tester.tap(find.byKey(const Key('session-start-step')));
+    await tester.pump();
+    monotonic += 6000;
+    await tester.pump(const Duration(seconds: 6));
+    expect(resume.records, isEmpty);
+
+    api.user = 'me';
+    monotonic += 6000;
+    await tester.pump(const Duration(seconds: 6));
+    expect(resume.records.keys, ['me']);
+  });
+
+  testWidgets('an offer left from before a sign-out is not taken up', (
+    tester,
+  ) async {
+    resume.records['me'] = _record();
+    final api = _SwitchingApi();
+    await open(tester, api: api);
+    await pumpUntil(
+      tester,
+      () => find.byKey(const ValueKey('session-resume')).evaluate().isNotEmpty,
+      describe: 'the resume prompt',
+    );
+    api.user = 'them';
+    await tester.tap(find.byKey(const ValueKey('session-resume')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('session-step-name')), findsNothing);
+    expect(find.byKey(const ValueKey('session-resume-offer')), findsNothing);
+    expect(resume.records.keys, ['me']);
   });
 
   testWidgets('Save as partial logs the steps done and the time spent', (

@@ -3088,6 +3088,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runSavedOffline => 'Offline gespeichert.';
 
   @override
+  String get runSavedForItsAccount =>
+      'Lauf gespeichert. Melde dich bei dem Konto an, mit dem er gestartet wurde, um ihn zu sehen.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -10417,6 +10421,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String recentlyDeletedMoved(String name) {
     return '$name ist gelöscht. Du kannst es 28 Tage lang wiederherstellen.';
   }
+
+  @override
+  String get deleteAfterSignOut =>
+      'Du wurdest abgemeldet, daher wurde nichts gelöscht.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

@@ -231,6 +231,29 @@ void main() {
     expect(find.byIcon(Icons.trending_up), findsOneWidget);
   });
 
+  testWidgets('a delete asked before a sign-out says nothing was deleted',
+      (tester) async {
+    final s = (await tester.runAsync(_seed))!;
+    addTearDown(() => s.dir.deleteSync(recursive: true));
+    await tester.pumpWidget(_screen(s.store, s.id));
+    await tester.pump();
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(s.store.clear);
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, 'Delete')));
+    await pumpUntil(
+        tester,
+        () => tester
+            .any(find.text('You were signed out, so nothing was deleted.')),
+        describe: 'the banner');
+    expect(find.text('Deleted on this phone.'), findsNothing);
+    await pumpUntilStoreWritesSettle(tester);
+  });
+
   testWidgets('a failed workout delete surfaces an error banner',
       (tester) async {
     late _ThrowingDeleteGymStore store;

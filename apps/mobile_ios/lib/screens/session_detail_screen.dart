@@ -110,6 +110,14 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   bool _visibilityBusy = false;
   String _planVersion = '';
   SessionResumeRecord? _offerRecord;
+
+  /// Whose [_offerRecord] is.
+  String? _offerFor;
+
+  /// Who began the session running now. Its record, check-in score included,
+  /// is filed for nobody else, and for nobody while they are signed out: a
+  /// sign-out takes the record away (decisions § 3476).
+  String? _account;
   ResumePlan? _offerPlan;
   bool _savingPartial = false;
 
@@ -224,16 +232,28 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     }
     setState(() {
       _offerRecord = record;
+      _offerFor = uid;
       _offerPlan = plan;
     });
+  }
+
+  /// Whether the offer on screen is the signed-in account's. One left from
+  /// before a sign-out is taken down.
+  bool _offerStands() {
+    if (widget.api.userId == _offerFor) return true;
+    setState(() {
+      _offerRecord = null;
+      _offerPlan = null;
+    });
+    return false;
   }
 
   static bool _canSavePartial(SessionResumeRecord record) =>
       hasCompletedMovement([for (final r in record.results) r.toStepResult()]);
 
   void _saveProgress(RunnerProgress progress) {
-    final uid = widget.api.userId;
-    if (uid == null) return;
+    final uid = _account;
+    if (uid == null || widget.api.userId != uid) return;
     unawaited(widget.resumeStore.save(
       uid,
       SessionResumeRecord(
@@ -257,7 +277,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   }
 
   Future<void> _forgetRun() async {
-    final uid = widget.api.userId;
+    final uid = _account;
     if (uid != null) await widget.resumeStore.clear(uid);
   }
 
@@ -265,7 +285,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   // this plan's: a cancel before the first save must not wipe another plan's
   // unfinished session.
   Future<void> _forgetThisPlanRun() async {
-    final uid = widget.api.userId;
+    final uid = _account;
     if (uid == null) return;
     final record = await widget.resumeStore.load(uid);
     if (record != null && record.planId == widget.planId) {
@@ -292,6 +312,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
 
   Future<void> _play({RunnerResume? resumeFrom}) async {
     if (widget.gymStore == null) return;
+    _account = resumeFrom == null ? widget.api.userId : _offerFor;
     final l10n = AppLocalizations.of(context);
     setState(() {
       _offerRecord = null;
@@ -364,7 +385,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   void _resumeRun() {
     final record = _offerRecord;
     final plan = _offerPlan;
-    if (record == null || plan is! ResumeAt) return;
+    if (record == null || plan is! ResumeAt || !_offerStands()) return;
     unawaited(_start.openOnce(() {
       _checkin = _recordedCheckin(record);
       _workoutId = record.workoutId ?? OfflineSyncStore.newUuid();
@@ -386,6 +407,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   Future<void> _logPartial() async {
     final record = _offerRecord;
     if (record == null || _savingPartial || widget.gymStore == null) return;
+    if (!_offerStands()) return;
+    _account = _offerFor;
     final l10n = AppLocalizations.of(context);
     final finishing = _offerPlan is ResumeFinish;
     _checkin = _recordedCheckin(record);
@@ -421,8 +444,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   void _discardRun() {
     final record = _offerRecord;
     final plan = _offerPlan;
-    final uid = widget.api.userId;
-    if (record == null || uid == null) return;
+    final uid = _offerFor;
+    if (record == null || uid == null || !_offerStands()) return;
     final l10n = AppLocalizations.of(context);
     setState(() {
       _offerRecord = null;

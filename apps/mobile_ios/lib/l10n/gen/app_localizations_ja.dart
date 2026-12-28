@@ -2877,6 +2877,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runSavedOffline => 'オフラインで保存しました。';
 
   @override
+  String get runSavedForItsAccount =>
+      'ランを保存しました。表示するには、開始したときのアカウントでサインインしてください。';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -9587,6 +9591,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String recentlyDeletedMoved(String name) {
     return '$name を削除しました。28日間は元に戻せます。';
   }
+
+  @override
+  String get deleteAfterSignOut => 'サインアウトしたため、何も削除されていません。';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

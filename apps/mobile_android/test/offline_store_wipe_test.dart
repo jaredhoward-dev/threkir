@@ -317,7 +317,8 @@ void main() {
           importsToo: false);
 
       expect(row.existsSync(), isFalse);
-      expect(partial.existsSync(), isFalse);
+      expect(partial.existsSync(), isTrue,
+          reason: 'finishSignOut puts it away for its account');
       expect(run.existsSync(), isTrue, reason: 'runs carry their owner');
       expect(since.existsSync(), isTrue);
     });
@@ -364,11 +365,9 @@ void main() {
   });
 
   group('the in-progress recording snapshot', () {
-    // `in_progress.json` is the only file in the run store with no owner tag.
-    // Recovery runs at cold start and stamps whatever it finds with whoever is
-    // signed in THEN (§67), so a partial A left behind is promoted into B's
-    // list, and pushed to B's account, as B's own run.
-    Run partial() => Run(
+    // A partial A left behind must not become B's run, and must not be lost to
+    // A either (decisions § 3476).
+    Run partial({String? owner, DateTime? savedAt}) => Run(
           id: 'partial-1',
           startedAt: DateTime.utc(2026, 5, 1, 6),
           duration: const Duration(minutes: 12),
@@ -378,9 +377,113 @@ void main() {
             Waypoint(lat: 51.5007, lng: -0.1246),
             Waypoint(lat: 51.5010, lng: -0.1250),
           ],
+          metadata: {
+            'created_by_user_id': ?owner,
+            'in_progress_saved_at': ?savedAt?.toIso8601String(),
+          },
         );
 
-    test('does not survive sign-out', () async {
+    group('at a sign-out', () {
+      late Directory dir;
+      late LocalRunStore store;
+      String? user;
+
+      setUp(() async {
+        dir = Directory.systemTemp.createTempSync('in_progress_keep');
+        user = null;
+        store = LocalRunStore()..currentUserIdProvider = () => user;
+        await store.init(overrideDirectory: dir);
+      });
+      tearDown(() => dir.deleteSync(recursive: true));
+
+      Future<void> expectKeptFor(String owner) async {
+        expect(File('${dir.path}/in_progress.json').existsSync(), isFalse);
+        user = 'someone-else';
+        expect(store.runs, isEmpty);
+        expect(store.unsyncedRuns, isEmpty);
+        user = owner;
+        final kept = store.unsyncedRuns.single;
+        expect(kept.track, hasLength(2));
+        expect(kept.distanceMetres, 2400);
+        expect(kept.metadata, isNot(contains('in_progress_saved_at')));
+      }
+
+      test('it is kept for the account that started it', () async {
+        await store.saveInProgress(partial(owner: 'a'));
+        await keepInProgressRecording(store, departing: 'b');
+        await expectKeptFor('a');
+      });
+
+      test('one that names nobody goes to who is leaving', () async {
+        await store.saveInProgress(partial());
+        await keepInProgressRecording(store, departing: 'a');
+        await expectKeptFor('a');
+      });
+
+      test('with nobody to name, it is left where it is', () async {
+        await store.saveInProgress(partial());
+        await keepInProgressRecording(store, departing: null);
+        expect(await store.loadInProgress(), isNotNull);
+      });
+
+      test('a run being recorded now is left alone', () async {
+        await store.saveInProgress(partial(owner: 'a'));
+        await keepInProgressRecording(store, departing: 'a', recording: true);
+        expect(await store.loadInProgress(), isNotNull);
+        user = 'a';
+        expect(store.runs, isEmpty);
+      });
+
+      test('a torn-down screen\'s hand-off is kept too', () async {
+        orphanedRecording.value = partial(owner: 'a');
+        await keepInProgressRecording(store, departing: 'a');
+        expect(orphanedRecording.value, isNull);
+        await expectKeptFor('a');
+      });
+
+      test('a fuller saved copy is not written over', () async {
+        final whole = Run(
+          id: 'partial-1',
+          startedAt: DateTime.utc(2026, 5, 1, 6),
+          duration: const Duration(minutes: 13),
+          distanceMetres: 2600,
+          source: RunSource.app,
+          track: const [],
+        );
+        await store.saveRecording(whole, owner: 'a');
+        await store.saveInProgress(partial(owner: 'a'));
+        await keepInProgressRecording(store, departing: 'a');
+        user = 'a';
+        expect(store.runs.single.distanceMetres, 2600);
+      });
+
+      test('cut short, the next start does it, and leaves one begun since',
+          () async {
+        SharedPreferences.setMockInitialValues({});
+        final docs = Directory('${dir.path}/documents')..createSync();
+        final markers = AccountErasureMarkers(docs)..noteSignOut('a');
+        Future<void> finish() => finishSignOut(
+              markers: markers,
+              clientStarted: true,
+              signedIn: null,
+              settings: const {},
+              runStore: store,
+            );
+        await store.saveInProgress(partial(
+            savedAt: DateTime.now().add(const Duration(minutes: 5))));
+        await finish();
+        expect(await store.loadInProgress(), isNotNull);
+
+        await store.clearInProgress();
+        markers.noteSignOut('a');
+        await store.saveInProgress(partial(
+            savedAt: DateTime.now().subtract(const Duration(minutes: 5))));
+        await finish();
+        await expectKeptFor('a');
+      });
+    });
+
+    test('does not survive its account being deleted', () async {
       final dir = Directory.systemTemp.createTempSync('in_progress_wipe');
       addTearDown(() => dir.deleteSync(recursive: true));
       final store = LocalRunStore();
@@ -424,8 +527,7 @@ void main() {
     });
 
     test('a failure is isolated, like every other store wipe', () async {
-      // Sign-out fires this alongside four other wipes; one throwing must not
-      // strand the rest, and must not throw into the auth listener.
+      // One erasure step throwing must not strand the rest.
       final store = LocalRunStore();
       await expectLater(wipeInProgressRecording(store), completes);
     });
@@ -439,9 +541,9 @@ void main() {
       final at = code.indexOf('AuthChangeEvent.signedOut');
       expect(at, greaterThan(0),
           reason: 'the signedOut branch has moved — retarget this guard');
-      expect(code.substring(at).contains('wipeInProgressRecording('), isTrue,
-          reason: 'sign-out wipes every other local store but leaves the '
-              "in-progress recording for the next account to adopt");
+      expect(code.substring(at).contains('keepInProgressRecording('), isTrue,
+          reason: 'left alone, an unfinished run is offered to the next '
+              'account');
     });
   });
 

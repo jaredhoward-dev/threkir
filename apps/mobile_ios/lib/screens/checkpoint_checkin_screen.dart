@@ -15,6 +15,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../auth_error.dart';
 import '../column_limits.dart';
 import '../local_crossings_store.dart';
+import '../offline_sync_store.dart' show AccountMark;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart' show activeLocaleTag;
 import '../l10n/number_format.dart' show formatFixed;
@@ -56,6 +57,10 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
       widget.store == null ? LocalCrossingsStore() : null;
   late final LocalCrossingsStore _store = _ownStore ?? widget.store!;
   final TextEditingController _bib = TextEditingController();
+
+  /// Taken as the bib is typed: the screen stays open for many stamps, and one
+  /// left typed over a sign-out is not the next account's.
+  AccountMark? _mark;
 
   List<EventCheckpointRow> _checkpoints = const [];
   EventCheckpointRow? _selected;
@@ -132,12 +137,12 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
       _store.holdOpen(() => _stampHeld(isOut: isOut));
 
   Future<void> _stampHeld({required bool isOut}) async {
-    final mark = _store.accountMark();
+    final mark = _mark;
     final cp = _selected;
     final bib = _bib.text.trim();
     if (cp == null) return;
     final l10n = AppLocalizations.of(context);
-    if (bib.isEmpty) {
+    if (bib.isEmpty || mark == null) {
       showTopBanner(context, l10n.checkpointBibRequired);
       return;
     }
@@ -186,6 +191,8 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      // Typing it again makes it the account's that is signed in now.
+      if (!mark.stands) _bib.clear();
       showTopBanner(context, l10n.checkpointStampFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -349,6 +356,7 @@ class _CheckpointCheckinScreenState extends State<CheckpointCheckinScreen> {
                 hintText: l10n.checkpointBibHint,
                 prefixIcon: const Icon(Icons.tag),
               ),
+              onChanged: (_) => _mark = _store.accountMark(),
               onSubmitted: (_) => _busy ? null : _stamp(isOut: false),
             ),
           ]),

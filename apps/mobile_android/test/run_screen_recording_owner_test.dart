@@ -1,0 +1,530 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' hide Route;
+import 'package:flutter/material.dart' hide Route;
+import 'package:flutter/services.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
+
+import '../lib/audio_cues.dart';
+import '../lib/ble_heart_rate.dart';
+import '../lib/ble_treadmill.dart';
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/local_route_store.dart';
+import '../lib/local_run_store.dart';
+import '../lib/preferences.dart';
+import '../lib/race_controller.dart';
+import '../lib/screens/run_screen.dart';
+import '../lib/social_service.dart';
+import '../lib/training_service.dart';
+import 'pump_until.dart';
+import 'run_idle_options.dart';
+import 'pre_run_dialogs.dart';
+import 'supabase_test_init.dart';
+
+/// A recording belongs to whoever was signed in when it started, whoever is
+/// signed in when it ends (decisions § 3476).
+
+/// Signed-in fake that records the visibility + broadcast calls the stop
+/// path makes. Every remote leg the stop path touches is overridden so
+/// nothing reaches the (uninitialised-network) Supabase client.
+class _LiveApi extends ApiClient {
+  final List<String> calls = [];
+  final List<String> begun = [];
+  int pings = 0;
+
+  @override
+  String? get userId => user;
+
+  String? user = 'user-a';
+
+  @override
+  Future<void> beginLiveBroadcast({
+    required String runId,
+    required DateTime startedAt,
+    String activityType = 'run',
+    bool safetyAudience = false,
+    String? routeId,
+  }) async {
+    begun.add(runId);
+    calls.add('begin');
+  }
+
+  @override
+  Future<void> insertLivePing({
+    required String runId,
+    required double lat,
+    required double lng,
+    double? distanceM,
+    int? elapsedS,
+    int? bpm,
+    double? ele,
+    bool weakGps = false,
+  }) async {
+    pings++;
+  }
+
+  @override
+  Future<List<RouteLinkCandidate>> fetchRouteLinkCandidates(
+    List<Waypoint> track, {
+    int maxResults = 5,
+  }) async =>
+      const [];
+
+  @override
+  Future<void> saveRun(Run run, {bool? isPublic, bool followersOnly = false}) async {
+    calls.add('saveRun as $user');
+  }
+
+  @override
+  Future<void> makeRunPublic(String runId) async {
+    calls.add('makeRunPublic');
+  }
+
+  @override
+  Future<void> makeRunPrivate(String runId) async {
+    calls.add('makeRunPrivate');
+  }
+
+  @override
+  Future<void> concludeLiveBroadcast(String runId) async {
+    calls.add('conclude');
+  }
+}
+
+class _FakeGeolocatorPlatform extends GeolocatorPlatform {
+  StreamController<Position>? _positions;
+
+  @override
+  Future<bool> isLocationServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.always;
+
+  @override
+  Future<LocationPermission> requestPermission() async =>
+      LocationPermission.always;
+
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) {
+    _positions ??= StreamController<Position>.broadcast();
+    return _positions!.stream;
+  }
+
+  void emit(Position p) {
+    _positions ??= StreamController<Position>.broadcast();
+    _positions!.add(p);
+  }
+
+  Future<void> dispose() async {
+    await _positions?.close();
+    _positions = null;
+  }
+}
+
+/// Spy store — captures saves in memory so the Finish flow stays on the
+/// fake clock (see run_screen_recording_flow_test.dart for the rationale).
+class _CapturingRunStore extends LocalRunStore {
+  final List<dynamic> captured = [];
+
+  @override
+  Future<Run> save(run) async {
+    captured.add(run);
+    // save() returns the RESIDENT instance so markManySynced can identify it;
+    // the spy has no store, so the argument IS the resident copy here.
+    return run;
+  }
+
+  final Map<String, String?> owners = {};
+  final List<Run> checkpoints = [];
+  int clears = 0;
+  bool failSave = false;
+
+  @override
+  Future<Run> saveRecording(Run run,
+      {required String? owner, bool unlessHeld = false}) async {
+    if (failSave) throw const FileSystemException('disk full');
+    captured.add(run);
+    owners[run.id] = owner;
+    return run;
+  }
+
+  @override
+  Future<void> saveInProgress(Run run) async => checkpoints.add(run);
+
+  @override
+  Future<void> clearInProgress() async => clears++;
+
+  @override
+  Future<void> markSynced(String id) async {}
+}
+
+class _NoOpWakelock extends WakelockPlusPlatformInterface {
+  bool _on = false;
+
+  @override
+  bool get isMock => true;
+
+  @override
+  Future<void> toggle({required bool enable}) async {
+    _on = enable;
+  }
+
+  @override
+  Future<bool> get enabled async => _on;
+}
+
+Position _pos({
+  required double metresEast,
+  required int secondsFromStart,
+}) {
+  const lat = 47.37;
+  const lngBase = 8.54;
+  const metrePerDegLng = 111320 * 0.6773;
+  return Position(
+    longitude: lngBase + metresEast / metrePerDegLng,
+    latitude: lat,
+    timestamp: DateTime(2026, 4, 10, 10, 0, secondsFromStart),
+    accuracy: 5,
+    altitude: 400,
+    altitudeAccuracy: 2,
+    heading: 90,
+    headingAccuracy: 5,
+    speed: 2.5,
+    speedAccuracy: 1,
+  );
+}
+
+void main() {
+  late _FakeGeolocatorPlatform geolocator;
+  late Directory runsDir;
+  bool supabaseReady = false;
+
+  final mockedMethodChannels = <String>[];
+  final mockedEventChannels = <String>[];
+
+  void mockMethodChannel(
+      String name, Future<Object?> Function(MethodCall) handler) {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(MethodChannel(name), handler);
+    mockedMethodChannels.add(name);
+  }
+
+  void mockEventChannelAsSilent(String name) {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      MethodChannel(name, const StandardMethodCodec()),
+      (call) async => null,
+    );
+    mockedEventChannels.add(name);
+  }
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    dotenv.loadFromString(
+      envString: 'TILE_URL_TEMPLATE=offline-no-network://tiles/{z}/{x}/{y}.png',
+      isOptional: true,
+    );
+    if (!supabaseReady) {
+      await initializeTestSupabase();
+      supabaseReady = true;
+    }
+  });
+
+  setUp(() async {
+    geolocator = _FakeGeolocatorPlatform();
+    GeolocatorPlatform.instance = geolocator;
+    WakelockPlusPlatformInterface.instance = _NoOpWakelock();
+
+    mockMethodChannel('flutter.baseflow.com/permissions/methods',
+        (call) async {
+      switch (call.method) {
+        case 'checkPermissionStatus':
+        case 'requestPermissions':
+          if (call.arguments is List) {
+            return {for (final p in (call.arguments as List)) p: 1};
+          }
+          return 1;
+        default:
+          return null;
+      }
+    });
+    mockMethodChannel('flutter_tts', (call) async => 1);
+    mockMethodChannel('run_app/run_notification', (call) async => null);
+    // share_plus — the pre-start "Share live link" hands the URL to the OS
+    // sheet; resolve it so the test doesn't rely on the caught
+    // MissingPluginException path.
+    mockMethodChannel('dev.fluttercommunity.plus/share', (call) async => '');
+    mockEventChannelAsSilent('step_count');
+    mockEventChannelAsSilent('step_detection');
+
+    runsDir = Directory.systemTemp.createTempSync('run_screen_live_vis_');
+  });
+
+  /// The store the last `pumpLiveRunScreen` built, so the teardown can wait on
+  /// the in-progress recording write before deleting the directory under it.
+  _CapturingRunStore? lastRunStore;
+
+  tearDown(() async {
+    for (final name in mockedMethodChannels) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(MethodChannel(name), null);
+    }
+    for (final name in mockedEventChannels) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        MethodChannel(name, const StandardMethodCodec()),
+        null,
+      );
+    }
+    mockedMethodChannels.clear();
+    mockedEventChannels.clear();
+    await geolocator.dispose();
+    // The incremental-save Timer.periodic drives `saveInProgress` fire-and-
+    // forget, and that path is deliberately off the store's write chain, so
+    // `debugWritesSettled()` does not answer for it. Deleting `runsDir` with
+    // an append still in the air is the § 723 race — wait on the path's own
+    // signal first (decisions § 1012).
+    await lastRunStore?.debugInProgressSettled();
+    lastRunStore = null;
+    if (runsDir.existsSync()) runsDir.deleteSync(recursive: true);
+  });
+
+  Future<({_LiveApi api, _CapturingRunStore runStore, Preferences prefs})>
+      pumpLiveRunScreen(WidgetTester tester,
+          {Run? partial}) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = Preferences();
+    await prefs.init();
+    await markPreRunDialogsSeen(prefs);
+
+    final api = _LiveApi();
+    final runStore = _CapturingRunStore();
+    lastRunStore = runStore;
+    runStore.currentUserIdProvider = () => api.userId;
+    await runStore.init(overrideDirectory: runsDir);
+    final social = SocialService();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RunScreen(
+          apiClient: api,
+          runStore: runStore,
+          routeStore: LocalRouteStore(),
+          preferences: prefs,
+          audioCues: AudioCues(),
+          social: social,
+          raceController: RaceController(social),
+          training: TrainingService(),
+          heartRate: BleHeartRate(),
+          treadmill: BleTreadmill(),
+          initialResumablePartial: partial,
+        ),
+      ),
+    );
+    await tester.pump();
+    return (api: api, runStore: runStore, prefs: prefs);
+  }
+
+  /// Share the live link pre-start (attaches the broadcaster via the fake
+  /// api), run through the countdown, feed a short track.
+  Future<void> shareAndRecord(WidgetTester tester, _LiveApi api) async {
+    await openRunOptions(tester);
+    await tester.tap(find.text('Share live link'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(api.calls, contains('begin'),
+        reason: 'the pre-start share must begin the live broadcast');
+
+    await tester.tap(find.text('START'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    tester.takeException(); // LiveRunMap tile-fetch noise
+
+    for (var i = 0; i < 5; i++) {
+      geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    tester.takeException();
+  }
+
+  Future<void> drainAndUnmount(WidgetTester tester) async {
+    tester.takeException();
+    await tester.pumpWidget(const SizedBox());
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    tester.takeException();
+  }
+
+  Future<void> finishAndSettle(WidgetTester tester, bool Function() until,
+      {String describe = 'the run to be saved'}) async {
+    await holdFinish(tester, until: until, describe: describe);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    tester.takeException();
+  }
+
+  const signInAgain =
+      'Run saved. Sign in to the account that started it to see it.';
+
+  group('RunScreen — a recording that outlives a sign-out', () {
+    testWidgets("is saved as its starter's, and nothing goes out as the next "
+        "account's", (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      final pings = s.api.pings;
+      expect(pings, greaterThan(0));
+
+      s.api.user = null;
+      await tester.pump(const Duration(seconds: 1));
+      s.api.user = 'user-b';
+      // Past the ping throttle and the 10 s checkpoint.
+      for (var i = 5; i < 20; i++) {
+        geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(s.api.pings, pings);
+      expect(s.runStore.checkpoints.map(recordingOwner).toSet(), {'user-a'});
+
+      await finishAndSettle(tester, () => s.runStore.captured.isNotEmpty);
+
+      final run = s.runStore.captured.single as Run;
+      expect(run.track, isNotEmpty);
+      expect(s.runStore.owners[run.id], 'user-a');
+      expect(s.api.calls.where((c) => c.startsWith('saveRun')), isEmpty);
+      expect(s.api.calls, isNot(contains('conclude')));
+      expect(find.byKey(const ValueKey('live-share-keep-public-dialog')),
+          findsNothing);
+      expect(find.text(signInAgain), findsOneWidget);
+      expect(find.text('START'), findsOneWidget,
+          reason: 'the next account is not shown the summary');
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('a save that fails keeps the checkpoint', (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.api.user = 'user-b';
+      s.runStore.failSave = true;
+      await finishAndSettle(tester, () => find.text('START').evaluate().isNotEmpty,
+          describe: 'the start screen');
+      expect(s.runStore.clears, 0);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('with nobody signed in, the summary says how to see it',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.api.user = null;
+      await finishAndSettle(tester, () => s.runStore.captured.isNotEmpty);
+      expect(s.runStore.owners.values, ['user-a']);
+      expect(find.text(signInAgain), findsOneWidget);
+      expect(s.api.calls.where((c) => c.startsWith('saveRun')), isEmpty);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('signed back in, it uploads and concludes as before',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await shareAndRecord(tester, s.api);
+      s.api.user = 'user-b';
+      await tester.pump(const Duration(seconds: 1));
+      s.api.user = 'user-a';
+      await finishAndSettle(tester, () => s.api.calls.contains('conclude'),
+          describe: 'the share to be concluded');
+      expect(s.api.calls, contains('saveRun as user-a'));
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('a link shared before the start is not carried to the next '
+        "account's run", (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      await openRunOptions(tester);
+      await tester.tap(find.text('Share live link'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final shared = s.api.begun.single;
+      s.api.user = 'user-b';
+      await tester.tap(find.text('START'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+      for (var i = 0; i < 5; i++) {
+        geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await finishAndSettle(tester, () => s.runStore.captured.isNotEmpty);
+      final run = s.runStore.captured.first as Run;
+      expect(run.id, isNot(shared));
+      expect(s.runStore.owners[run.id], 'user-b');
+      expect(s.api.begun, [shared]);
+      expect(s.api.pings, 0);
+      await drainAndUnmount(tester);
+    });
+  });
+
+  group('RunScreen — an unfinished run found at launch', () {
+    Run partial(String? owner) => Run(
+          id: 'partial-1',
+          startedAt: DateTime(2026, 4, 10, 9),
+          duration: const Duration(minutes: 40),
+          distanceMetres: 8000,
+          source: RunSource.app,
+          track: const [Waypoint(lat: 47.37, lng: 8.54)],
+          metadata: {'activity_type': 'run', 'created_by_user_id': ?owner},
+        );
+
+    testWidgets('is put away, not offered, when it is another account\'s',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester, partial: partial('user-z'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Resume your run?'), findsNothing);
+      expect(s.runStore.owners, {'partial-1': 'user-z'});
+      expect(s.runStore.clears, 1);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('Discard pressed by the next account does not discard it',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester, partial: partial('user-a'));
+      await tester.pump();
+      expect(find.text('Resume your run?'), findsOneWidget);
+      s.api.user = 'user-b';
+      await tester.tap(find.text('Discard'));
+      await tester.pump();
+      await tester.pump();
+      expect(s.runStore.owners, {'partial-1': 'user-a'});
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('Finish now saves it as its own account\'s', (tester) async {
+      final s = await pumpLiveRunScreen(tester, partial: partial('user-a'));
+      await tester.pump();
+      s.api.user = null;
+      await tester.tap(find.text('Finish now'));
+      await tester.pump();
+      await tester.pump();
+      expect(s.runStore.owners, {'partial-1': 'user-a'});
+      await drainAndUnmount(tester);
+    });
+  });
+}

@@ -16,6 +16,7 @@
 import 'package:core_models/core_models.dart';
 
 import 'l10n/gen/app_localizations.dart';
+import 'local_run_store.dart' show LocalRunStore;
 import 'preferences.dart';
 
 enum InProgressOutcome { none, recovered, resumable, discarded }
@@ -82,9 +83,7 @@ InProgressEvaluation evaluateInProgressPartial(Run? partial, {DateTime? now}) {
   }
 
   if (_isRecent(partial, now ?? DateTime.now())) {
-    final hasContent = partial.distanceMetres > 0 ||
-        partial.duration >= kResumableMinElapsed;
-    if (hasContent) {
+    if (_hasContent(partial)) {
       return InProgressEvaluation(
         outcome: InProgressOutcome.resumable,
         resumablePartial: partial,
@@ -122,6 +121,39 @@ InProgressEvaluation evaluateInProgressPartial(Run? partial, {DateTime? now}) {
     recovered: recovered,
     bannerPartial: partial,
   );
+}
+
+bool _hasContent(Run partial) =>
+    partial.distanceMetres > 0 || partial.duration >= kResumableMinElapsed;
+
+/// [partial] as a finished run.
+Run finishedFromPartial(Run partial) {
+  final metadata = Map<String, dynamic>.from(partial.metadata ?? {});
+  metadata[MetadataKeys.recoveredFromCrash] = true;
+  metadata.remove(MetadataKeys.inProgressSavedAt);
+  return Run(
+    id: partial.id,
+    startedAt: partial.startedAt,
+    duration: partial.duration,
+    distanceMetres: partial.distanceMetres,
+    track: partial.track,
+    routeId: partial.routeId,
+    source: partial.source,
+    externalId: partial.externalId,
+    metadata: metadata,
+    createdAt: partial.createdAt,
+  );
+}
+
+/// Save [partial] as a finished run of [owner], who is not here to be asked
+/// about it, unless it is empty or the run is already saved with all of it.
+/// It is hidden from everyone else and uploads when they sign in again
+/// (decisions § 3476). The caller clears the checkpoint once this returns.
+Future<void> keepPartialFor(
+    LocalRunStore store, Run partial, String owner) async {
+  if (!_hasContent(partial)) return;
+  await store.saveRecording(finishedFromPartial(partial),
+      owner: owner, unlessHeld: true);
 }
 
 /// The floor a partial nobody was asked about must clear to be saved as a run

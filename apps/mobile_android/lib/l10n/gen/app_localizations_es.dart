@@ -3084,6 +3084,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runSavedOffline => 'Guardada sin conexión.';
 
   @override
+  String get runSavedForItsAccount =>
+      'Carrera guardada. Inicia sesión en la cuenta con la que se empezó para verla.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -10394,6 +10398,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String recentlyDeletedMoved(String name) {
     return 'Se ha eliminado $name. Puedes restaurarlo durante 28 días.';
   }
+
+  @override
+  String get deleteAfterSignOut =>
+      'Se cerró la sesión, así que no se eliminó nada.';
 
   @override
   String recentlyDeletedNotDeleted(String name) {

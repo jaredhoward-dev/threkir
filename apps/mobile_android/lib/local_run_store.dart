@@ -15,6 +15,13 @@ import 'run_delete_log.dart';
 import 'run_notice_log.dart';
 import 'run_upload_signal.dart';
 
+/// The account a recording's checkpoint says it was started under, null for
+/// one started signed out or written before checkpoints said so.
+String? recordingOwner(Run checkpoint) {
+  final owner = checkpoint.metadata?[MetadataKeys.createdByUserId];
+  return owner is String && owner.isNotEmpty ? owner : null;
+}
+
 /// Persists runs as JSON files on disk for offline-first sync.
 ///
 /// Each run is stored as a separate file: `<run-id>.json`.
@@ -686,6 +693,37 @@ class LocalRunStore extends ChangeNotifier {
   /// drain.
   Future<Run> save(Run run) => _serialised(() => _save(run));
 
+  /// [save] for a recording, which stays [owner]'s: whoever was signed in when
+  /// it started, not whoever is by the time it ends (decisions § 3476). With no
+  /// [owner], started signed out, or one whose account has since been deleted,
+  /// it is claimed as [save] claims any run.
+  ///
+  /// [unlessHeld] for a checkpoint: a copy already saved with no less in it is
+  /// left as it is. Asked in turn, so a Stop still saving comes first.
+  Future<Run> saveRecording(Run run,
+      {required String? owner, bool unlessHeld = false}) {
+    if (owner == null || owner.isEmpty) return save(run);
+    return _serialised(() async {
+      if (unlessHeld &&
+          _summaries.any((s) => s.id == run.id && s.duration >= run.duration)) {
+        return run;
+      }
+      final standing = standingOwner(owner);
+      return standing == null
+          ? _save(_withoutOwner(run))
+          : _save(run, owner: standing);
+    });
+  }
+
+  final Set<String> _erasedOwners = {};
+
+  /// [owner], or null once this phone has forgotten the account.
+  String? standingOwner(String? owner) =>
+      _erasedOwners.contains(owner) ? null : owner;
+
+  static Run _withoutOwner(Run run) => _withMetadata(run, const {},
+      without: MetadataKeys.createdByUserId);
+
   /// [save] for a run an import read for the account [readFor], null for
   /// nobody. Throws [ImportAccountChanged], with nothing saved, once another
   /// account or none is signed in.
@@ -701,7 +739,7 @@ class LocalRunStore extends ChangeNotifier {
     if (current() != readFor) throw const ImportAccountChanged();
   }
 
-  Future<Run> _save(Run run) async {
+  Future<Run> _save(Run run, {String? owner}) async {
     _unbury([run.id]);
     if (run.metadata?[MetadataKeys.exportedRunId] case final String from
         when from == run.externalId && hasRun(run.id)) {
@@ -716,7 +754,7 @@ class LocalRunStore extends ChangeNotifier {
     // device — when User A records a run, signs out, and User B
     // signs in, the run still carries A's tag and the SyncService
     // skips it during B's drain. See `docs/architecture/decisions.md § 67`.
-    final ownerId = currentUserIdProvider?.call();
+    final ownerId = owner ?? currentUserIdProvider?.call();
     if (ownerId != null && ownerId.isNotEmpty) {
       stamped = _withCreatedByUserId(stamped, ownerId);
     }
@@ -1839,6 +1877,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<bool> eraseOwner(String userId, {Set<String> alsoOwned = const {}}) =>
       _serialised(() async {
         if (userId.isEmpty) return true;
+        _erasedOwners.add(userId);
         final log = _deleteLog;
         final asked = {
           for (final d in log.read().values)
@@ -2080,6 +2119,7 @@ class LocalRunStore extends ChangeNotifier {
     final completer = Completer<void>();
     _inFlightSave = completer.future;
     try {
+      if (_erasedOwners.contains(recordingOwner(run))) run = _withoutOwner(run);
       final path = _inProgressFile.path;
       // Reset the cursor if the active run id changed OR the file is
       // gone (post-clearInProgress). A fresh write starts with the

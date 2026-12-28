@@ -404,6 +404,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
   }
 
   Future<void> _deleteInner(StoredGymWorkout w) async {
+    final mark = widget.store.accountMark();
     final l10n = AppLocalizations.of(context);
     final choice = await confirmDeleteItem(
       context,
@@ -415,12 +416,19 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
       unsureBody: l10n.gymDeleteUnsureBody,
       confirmLabel: l10n.gymDelete,
     );
-    if (choice == null) return;
+    if (choice == null || !mounted) return;
+    if (!mark.stands) {
+      showTopBanner(context, l10n.deleteAfterSignOut);
+      if (widget.store.byId(w.id) == null) Navigator.pop(context);
+      return;
+    }
     try {
       final forGood = choice == DeleteChoice.forGood;
       await widget.store.deleteLocal(w.id, promise: choice.promise);
       final synced = await _maybeSync(w.id);
       if (!mounted || widget.store.byId(w.id) != null) return;
+      // Signed out while it was sent: whether it went is not known.
+      if (!mark.stands) return Navigator.pop(context);
       final title = (w.row['title'] as String?)?.trim() ?? '';
       final name = title.isEmpty ? l10n.recentlyDeletedKindWorkout : title;
       if (!synced) {
