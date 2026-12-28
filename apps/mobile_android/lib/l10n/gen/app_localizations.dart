@@ -10666,7 +10666,7 @@ abstract class AppLocalizations {
   /// Event page already open when the server answers that the event no longer exists for this viewer (deleted, or made private; the two cannot be told apart). The page stays, its buttons that would change the event are off, and a Retry button follows
   ///
   /// In en, this message translates to:
-  /// **'This event was deleted, or you can no longer see it. The details here may be out of date, and you can't change them.'**
+  /// **'This event was deleted, or you can no longer see it. The details here may be out of date, and you can\'t change them.'**
   String get eventGone;
 
   /// On Home in the next event card's place when the read failed; Retry sits beside it. Same text as web dash.eventLoadFailed
