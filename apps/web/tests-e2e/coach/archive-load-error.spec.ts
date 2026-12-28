@@ -9,7 +9,8 @@ import { USER_A } from '../fixtures/users';
  * visible error (like every other Supabase call in CoachChat), not
  * silently console.error and leave the user staring at a stale view.
  * Pins issue #356: viewArchive → coachChat.errorLoadArchive,
- * backToActive's loadThread → coachChat.errorLoad.
+ * backToActive's loadThread → coachChat.errorLoad. The first load failing
+ * says so too, and holds Send (decisions § 3506).
  */
 
 const ARCHIVED_AT = '2026-05-02T12:00:00.000Z';
@@ -122,9 +123,52 @@ test.describe('/coach — archive-load / back-to-active failures are visible', (
 		failActiveLoad = true;
 		await page.getByRole('button', { name: 'Back to active' }).click();
 
-		await expect(page.locator('.error')).toHaveText(
-			"Couldn't load your conversation. Try again.",
-			{ timeout: 10_000 }
-		);
+		const failed = page.getByTestId('coach-open-failed');
+		await expect(failed).toContainText("Couldn't load your conversation. Try again.", {
+			timeout: 10_000
+		});
+
+		failActiveLoad = false;
+		await failed.getByRole('button', { name: 'Try again' }).click();
+		await expect(failed).toHaveCount(0);
+		await expect(page.locator('.primer')).toBeVisible();
+	});
+
+	test('a failed first load is not an empty chat, and Send waits for a retry', async ({
+		page,
+		mockRoute
+	}) => {
+		let failActiveLoad = true;
+		await mockRoute(page, '**/rest/v1/coach_messages**', async (route) => {
+			if (failActiveLoad && route.request().url().includes('archived_at=is.null')) {
+				await route.fulfill({
+					status: 500,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'simulated failure' })
+				});
+				return;
+			}
+			await route.fallback();
+		});
+		await mockRoute(page, '**/api/coach', (route) => route.abort(), {
+			neverFires: 'Send is held until the conversation has been read'
+		});
+
+		await page.goto('/coach?plan=none');
+		const failed = page.getByTestId('coach-open-failed');
+		await expect(failed).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('.primer')).toHaveCount(0);
+
+		const composer = page.getByPlaceholder(/Ask about/i);
+		await composer.fill('How far today?');
+		await composer.press('Enter');
+		await expect(composer).toHaveValue('How far today?');
+		await expect(page.locator('.bubble')).toHaveCount(0);
+
+		failActiveLoad = false;
+		await failed.getByRole('button', { name: 'Try again' }).click();
+		await expect(failed).toHaveCount(0);
+		await expect(page.locator('.primer')).toBeVisible();
+		await expect(composer).toHaveValue('How far today?');
 	});
 });

@@ -336,8 +336,8 @@ test('a session that ends or changes outside our Sign out puts a pending delete 
 	);
 });
 
-test('the undo queue hears a session ended only when it has, not while a profile loads', () => {
-	assert.match(layout, /const undoSessionEnded = \$derived\(!auth\.loading && !auth\.loggedIn\);/);
+test('the undo queue hears a session ended only when it has, not while a profile loads or the sign-in is unread', () => {
+	assert.match(layout, /const undoSessionEnded = \$derived\(!auth\.loading && !auth\.loggedIn && !auth\.signInUnread\);/);
 	assert.match(
 		layout,
 		/\$effect\(\(\) => \{\s*setUndoOwner\(undoOwnerId \?\? \(undoSessionEnded \? null : undefined\)\);\s*\}\);/,

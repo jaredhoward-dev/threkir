@@ -32,6 +32,25 @@ export function isAuthSettled(state: {
 	return !state.loggedIn;
 }
 
+/// Whether an auth event without a session means somebody is signed out.
+/// supabase-js also opens with a null `INITIAL_SESSION` when a stored sign-in
+/// could not be refreshed, so that event never says so: the store's own session
+/// read does, with the failure beside it (decisions § 3506).
+export function eventEndsSession(event: string, session: unknown): boolean {
+	return session == null && event !== 'INITIAL_SESSION';
+}
+
+/// Whether the root layout sends this viewer to /login: only someone known to
+/// be signed out, never one whose sign-in could not be checked.
+export function mustSignIn(state: {
+	loading: boolean;
+	loggedIn: boolean;
+	signInUnread: boolean;
+	gatedPath: boolean;
+}): boolean {
+	return state.gatedPath && !state.loading && !state.loggedIn && !state.signInUnread;
+}
+
 /// A resolver registry the auth store drives. `markSettled()` flushes
 /// every pending `ready()` waiter exactly once per settle; new waiters
 /// after a settle resolve immediately (the gate re-checks `isSettled`).

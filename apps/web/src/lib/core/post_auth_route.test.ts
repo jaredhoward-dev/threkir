@@ -8,6 +8,7 @@ import {
 	holdAppShell,
 	pendingGate,
 	postAuthDestination,
+	signInUrl,
 } from './post_auth_route.js';
 
 const fresh = { consent_recorded: true, onboarded_at: null };
@@ -87,4 +88,10 @@ test('a gate page returns to its validated return_to, else the default landing',
 	assert.equal(gateReturnTarget(new URLSearchParams('')), '/dashboard');
 	assert.equal(gateReturnTarget(new URLSearchParams('return_to=%2F%2Fevil.example')), '/dashboard');
 	assert.equal(gateReturnTarget(new URLSearchParams('return_to=%2Fauth%2Fconfirm-age')), '/dashboard');
+});
+
+test('a viewer sent to sign in gets the page they asked for back', () => {
+	assert.equal(signInUrl('/runs/1?tab=laps'), '/login?return_to=%2Fruns%2F1%3Ftab%3Dlaps');
+	assert.equal(signInUrl('/dashboard'), '/login');
+	assert.equal(signInUrl('/'), '/login');
 });

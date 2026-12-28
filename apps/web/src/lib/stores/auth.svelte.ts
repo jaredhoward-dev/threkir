@@ -10,7 +10,7 @@ import { showToast } from '#lib/stores/toast.svelte.ts';
 import { undoStore } from '#lib/stores/undo.svelte.ts';
 import { m } from '#lib/i18n/store.svelte.ts';
 import { parsePreferredUnit, parseSubscriptionTier } from '#lib/types.ts';
-import { createReadyGate, isAuthSettled } from './auth_ready';
+import { createReadyGate, eventEndsSession, isAuthSettled } from './auth_ready';
 import { signOutWithScope, trackSessionUser } from './sign_out';
 import { clearSessionResume } from '#lib/social/session_resume_key.ts';
 
@@ -77,6 +77,9 @@ function createAuthStore() {
 	// PROFILE_HOLD_TIMEOUT_MS) while no profile is hydrated. Releases the
 	// layout's shell hold; it never routes anyone to a gate.
 	let profileFailed = $state(false);
+	// A stored sign-in that could not be refreshed, with nobody signed in here
+	// yet: neither signed in nor signed out (decisions § 3506).
+	let signInUnread = $state(false);
 	let holdTimer: ReturnType<typeof setTimeout> | null = null;
 
 	function clearHoldTimer() {
@@ -102,6 +105,12 @@ function createAuthStore() {
 			console.error(e);
 			markProfileFailed();
 		});
+	}
+
+	function couldNotRead(error: unknown) {
+		console.warn('auth: the sign-in could not be refreshed', error);
+		signInUnread = !loggedIn;
+		loading = false;
 	}
 
 	function resetProfileState() {
@@ -149,10 +158,10 @@ function createAuthStore() {
 		const { session, error } = await readSession();
 		if (error) {
 			// Not a sign-out: whoever was signed in here still is.
-			console.warn('auth: the sign-in could not be refreshed', error);
-			loading = false;
+			couldNotRead(error);
 		} else if (session) {
 			loggedIn = true;
+			signInUnread = false;
 			loading = false;
 			// Awaited so callers like auth/callback can navigate after the
 			// profile is hydrated. Trade-off: refreshSession resolves ~50–200 ms
@@ -162,6 +171,7 @@ function createAuthStore() {
 			await loadProfile(session.user.id, session.user.email ?? '');
 		} else {
 			loggedIn = false;
+			signInUnread = false;
 			user = null;
 			resetProfileState();
 			loading = false;
@@ -310,7 +320,10 @@ function createAuthStore() {
 	if (browser) {
 		const sessionUser = trackSessionUser(dropUserState);
 		supabase.auth.onAuthStateChange((event, session) => {
+			// Nobody at the start is for the session check below to explain.
+			if (!session && !eventEndsSession(event, session)) return;
 			sessionUser(session?.user.id ?? null);
+			signInUnread = false;
 			if (session) {
 				loggedIn = true;
 				loadProfile(session.user.id, session.user.email ?? '');
@@ -324,21 +337,30 @@ function createAuthStore() {
 		});
 
 		// Initial session check
-		readSession().then(({ session, error }) => {
-			if (error) console.warn('auth: the sign-in could not be refreshed', error);
-			if (session) {
-				loggedIn = true;
-				loadProfile(session.user.id, session.user.email ?? '');
-			}
-			loading = false;
-			gate.markSettled();
-		});
+		readSession()
+			.catch((error: unknown) => ({ session: null, error }))
+			.then(({ session, error }) => {
+				if (error) {
+					couldNotRead(error);
+				} else {
+					signInUnread = false;
+					if (session) {
+						loggedIn = true;
+						loadProfile(session.user.id, session.user.email ?? '');
+					}
+					loading = false;
+				}
+				gate.markSettled();
+			});
 	}
 
 	return {
 		get user() { return user; },
 		get loggedIn() { return loggedIn; },
 		get loading() { return loading; },
+		/// A stored sign-in could not be refreshed, so who is here is unknown.
+		/// Clears by itself when a later refresh lands or is refused.
+		get signInUnread() { return signInUnread; },
 		/// The first profile read for this session failed or timed out.
 		/// See post_auth_route.ts holdAppShell.
 		get profileFailed() { return profileFailed; },
