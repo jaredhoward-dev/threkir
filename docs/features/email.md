@@ -42,7 +42,8 @@ drive the worker:
   safety-audience run (decisions § 1964) the `overdue` and `off_route` payloads
   (and the matching `safety_sms`) carry `view_token`, that contact's own link,
   which the worker appends as `#k=<token>` — a fragment, so it never reaches a
-  server log.
+  server log. A contact linked to an account is mailed at that account's
+  confirmed address, settled when the alert is queued (§ 3538).
   Crucially **not** gated on the runner's `email_notifications` preference — a
   safety contact opted in explicitly and must not be silenced by the runner's
   social-email setting. `decisions.md § 131`.

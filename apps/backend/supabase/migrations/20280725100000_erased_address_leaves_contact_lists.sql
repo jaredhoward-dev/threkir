@@ -14,6 +14,10 @@
 -- An alert already raised still goes out, as in § 3487. A request still queued
 -- does not: its row is gone, so its link could only fail.
 --
+-- An alert the contact had already received can hold a live link
+-- (private.run_safety_links). The link goes with the row, so it stops working
+-- when the account is erased, even while the run is still going.
+--
 -- The runner is told only of a contact who had confirmed. As in § 3508, a
 -- request nobody had answered is nobody to lose.
 --

@@ -11,8 +11,8 @@
 -- The consequential one is the SMS consent. `set_safety_sms_opt_in` matches
 -- `contact_user_id = auth.uid()`, so the OWNER cannot arm it; an owner who
 -- could would be recording a consent to be texted on behalf of the person who
--- would receive the texts. `decline_safety_contact` matches the caller's own
--- email address, so it is the contact's withdrawal and never the owner's
+-- would receive the texts. `decline_safety_contact` matches the linked account,
+-- or the caller's own email address where none is linked (decisions § 3538), so it is the contact's withdrawal and never the owner's
 -- removal — the two paths § 720 established must stay distinct.
 --
 -- Every refusal here is a `false` return rather than a raise, so each is
