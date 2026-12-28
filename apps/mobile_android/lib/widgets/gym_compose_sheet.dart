@@ -355,8 +355,8 @@ class _GymComposeSheetState extends State<GymComposeSheet>
         copy: GymWorkoutCopy(
           row: existing.row,
           sets: LocalGymStore.gymSetMaps(_buildSets()),
-          version: existing.accountVersion,
         ),
+        stored: existing,
         mark: _mark,
       );
     }

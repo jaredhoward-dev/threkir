@@ -184,19 +184,25 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     setState(() => _finishedElsewhere = true);
   }
 
-  GymEditStart _written(GymWorkoutCopy copy) => (copy: copy, mark: _mark);
+  GymEditStart _written(GymWorkoutCopy copy, StoredGymWorkout stored) =>
+      (copy: copy, stored: stored, mark: _mark);
 
-  void _noteWritten(StoredGymWorkout? created, List<GymSetInput> sets,
+  /// [stored] is null when a sign-out took the row as it was written: the next
+  /// save then still counts from the write before.
+  void _noteWritten(StoredGymWorkout? stored, List<GymSetInput> sets,
       Map<String, dynamic> metadata, int durationS) {
-    _lastWritten = _written(GymWorkoutCopy(
-      row: {
-        ...?_lastWritten?.copy.row,
-        ...?created?.row,
-        'metadata': metadata,
-        'duration_s': durationS,
-      },
-      sets: LocalGymStore.gymSetMaps(sets),
-    ));
+    if (stored == null) return;
+    _lastWritten = _written(
+      GymWorkoutCopy(
+        row: {
+          ...(_lastWritten?.copy.row ?? stored.row),
+          'metadata': metadata,
+          'duration_s': durationS,
+        },
+        sets: LocalGymStore.gymSetMaps(sets),
+      ),
+      stored,
+    );
   }
 
   @override
@@ -659,11 +665,10 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final draft = widget.resumeDraft;
     if (draft == null) return false;
     _draftId = draft.id;
-    _lastWritten = _written(GymWorkoutCopy(
-      row: draft.row,
-      sets: draft.sets,
-      version: draft.accountVersion,
-    ));
+    _lastWritten = _written(
+      GymWorkoutCopy(row: draft.row, sets: draft.sets),
+      draft,
+    );
     try {
       final meta = draft.row['metadata'];
       final snap = meta is Map ? meta[MetadataKeys.gymSessionDraft] : null;
@@ -696,10 +701,13 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       }
       // Sets the stored draft has beyond the ones replayed here were logged on
       // another device, and stay.
-      _lastWritten = _written(GymWorkoutCopy(
-        row: draft.row,
-        sets: LocalGymStore.gymSetMaps(_buildSets()),
-      ));
+      _lastWritten = _written(
+        GymWorkoutCopy(
+          row: draft.row,
+          sets: LocalGymStore.gymSetMaps(_buildSets()),
+        ),
+        draft,
+      );
       final savedS = (draft.row['duration_s'] as num?)?.toInt();
       if (savedS != null && savedS > 0) {
         _startedAt =
@@ -792,7 +800,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
       sets: sets,
       metadata: metadata,
     );
-    _noteWritten(null, sets, metadata, durationS);
+    _noteWritten(widget.gymStore.byId(id), sets, metadata, durationS);
   }
 
   Future<void> _discardDraft() {
