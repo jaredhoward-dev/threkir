@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { refuseHeldEnter } from '#lib/util/held_enter.ts';
+	import { pressMeaning, refuseHeldEnter } from '#lib/util/held_enter.ts';
 	import type { PacingPhase } from '#lib/social/session_pacing.ts';
 	import type { SessionStep } from '#lib/social/session_steps.ts';
 	import { sessionAmount } from '#lib/social/session_step_label.ts';
@@ -53,6 +53,13 @@
 	const counting = $derived(phase === 'lead_in' || phase === 'switching');
 	const isTimed = $derived(step.kind !== 'reps' && (step.durationS ?? 0) > 0);
 	const waiting = $derived(phase === 'waiting');
+
+	const mainPress = pressMeaning();
+	const mainMeaning = $derived(`${index} ${waiting ? 'start' : 'done'}`);
+	function onMainKeydown(e: KeyboardEvent) {
+		refuseHeldEnter(e);
+		if (e.key === ' ' && !e.repeat) mainPress.begin(mainMeaning);
+	}
 
 	const nameOf = (s: SessionStep) => s.movementName || m('session.rest');
 	const sideOf = (s: SessionStep) =>
@@ -160,16 +167,22 @@
 	<div class="controls">
 		<div class="actions">
 			<!-- Start is the one filled button while the step waits; a Done before
-			     it has run would only record a skip. -->
-			{#if waiting}
-				<button type="button" class="btn btn-primary" onclick={onStart} onkeydown={refuseHeldEnter} data-testid="session-start-step">
-					{m('session.run.startStep')}
-				</button>
-			{:else}
-				<button type="button" class="btn btn-primary" onclick={onDone} onkeydown={refuseHeldEnter} data-testid="session-done">
-					{doneLabel}
-				</button>
-			{/if}
+			     it has run would only record a skip. It is one button for both, so
+			     that it keeps the focus when Start turns into Done. -->
+			<button
+				type="button"
+				class="btn btn-primary"
+				onclick={() => {
+					if (mainPress.counts(mainMeaning)) (waiting ? onStart : onDone)();
+				}}
+				onkeydown={onMainKeydown}
+				onpointerdown={() => mainPress.begin(mainMeaning)}
+				onpointercancel={mainPress.forget}
+				onblur={mainPress.forget}
+				data-testid={waiting ? 'session-start-step' : 'session-done'}
+			>
+				{waiting ? m('session.run.startStep') : doneLabel}
+			</button>
 			{#if !isRest}
 				<button type="button" class="btn btn-outline" onclick={onSkip} onkeydown={refuseHeldEnter} data-testid="session-skip">
 					{m('session.run.skip')}

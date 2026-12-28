@@ -166,6 +166,62 @@ test.describe('/races/[id] — build a plan from a race', () => {
 		await expect(ai).toBeFocused();
 	});
 
+	test('the AI action waits for the recent runs, so a quick press cannot leave them out unsaid', async ({
+		page,
+		mockRoute,
+	}) => {
+		const id = await insertRaceListing({
+			provider: 'runsignup',
+			name: `E2E Race Plan Slow ${Date.now()}`,
+			race_date: browserDate(70),
+			distance_m: 42_195,
+		});
+		listings.push(id);
+
+		let answer!: () => void;
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		let asked = false;
+		await mockRoute(
+			page,
+			(url) =>
+				url.pathname.endsWith('/rest/v1/runs') &&
+				url.searchParams.has('started_at') &&
+				(url.searchParams.get('select') ?? '').includes('duration_s') &&
+				!url.searchParams.has('race_listing_id'),
+			async (route) => {
+				asked = true;
+				await held;
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify([
+						{
+							id: crypto.randomUUID(),
+							started_at: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+							distance_m: 10_000,
+							duration_s: 3000,
+							activity_type: 'run',
+							metadata: {},
+							source: 'app',
+						},
+					]),
+				});
+			},
+		);
+
+		await page.goto(`/races/${id}`);
+		await expect(page.getByTestId('race-detail-train')).toBeVisible({ timeout: 15_000 });
+		await expect.poll(() => asked).toBe(true);
+		const ai = page.getByTestId('race-detail-tailor-ai');
+		await expect(ai).toHaveCount(0);
+
+		answer();
+		await expect(ai).toBeVisible({ timeout: 10_000 });
+		const href = new URL((await ai.getAttribute('href'))!, 'https://example.test');
+		expect(href.searchParams.get('describe') ?? '').toContain('Recent effort');
+		await expect(page.getByTestId('race-detail-effort-error')).toHaveCount(0);
+	});
+
 	test('an active plan ending before the race offers "Add to my season", which starts after it', async ({ page }) => {
 		const planEnd = browserDate(400);
 		const { error } = await getAdminClient().from('training_plans').insert({

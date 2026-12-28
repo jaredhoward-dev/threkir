@@ -28,6 +28,8 @@
 	} from '#lib/social/challenge_goal.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { untrack } from 'svelte';
+	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import MyClubsRead from './MyClubsRead.svelte';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
@@ -173,19 +175,35 @@
 	// once the first time a park metric is picked and the choice is dropped
 	// when the author leaves it.
 	let collections = $state<ParkCollection[] | null>(null);
+	let collectionsFailed = $state(false);
+	// The collection too is set once, at creation, and none means any park, so
+	// Create waits for the list or for the message that it could not be read.
+	const collectionsPending = $derived(
+		parkMetric && !existing && collections === null && !collectionsFailed
+	);
+	let collectionsReading = false;
+	async function loadCollections() {
+		if (collectionsReading) return;
+		collectionsReading = true;
+		collectionsFailed = false;
+		try {
+			const rows = await readWithin(fetchParkCollections());
+			collections = rows.filter((c) => c.is_active);
+		} catch (e) {
+			console.error('challenge form: park collections read failed', e);
+			collectionsFailed = true;
+		} finally {
+			collectionsReading = false;
+		}
+	}
 	$effect(() => {
 		if (!parkMetric) {
 			parkCollectionId = '';
 			return;
 		}
-		if (collections !== null) return;
-		fetchParkCollections()
-			.then((rows) => {
-				collections = rows.filter((c) => c.is_active);
-			})
-			.catch(() => {
-				collections = [];
-			});
+		untrack(() => {
+			if (collections === null && !collectionsFailed) void loadCollections();
+		});
 	});
 
 	// club_vs_club aggregates across many clubs, so it never anchors to a single
@@ -204,7 +222,7 @@
 
 	async function submit(e: Event) {
 		e.preventDefault();
-		if (!title.trim() || busy || clubsPending) return;
+		if (!title.trim() || busy || clubsPending || collectionsPending) return;
 
 		// Validate in one pass so every invalid field is flagged at once. Both
 		// rules mirror a CHECK that raises a 23514 naming neither the bound nor
@@ -335,6 +353,29 @@
 			</label>
 			<span class="field-hint" id="challenge-collection-hint">{m('challenges.collectionHint')}</span>
 		</div>
+	{:else if parkMetric && collectionsFailed}
+		<div class="collections-unread" role="alert" data-testid="challenge-collections-error">
+			<span>
+				{!existing
+					? m('challenges.collectionsUnread')
+					: existing.park_collection_id
+						? m('challenges.collectionsUnreadKept')
+						: m('collections.loadFailed')}
+			</span>
+			<button
+				type="button"
+				class="btn btn-outline btn-sm"
+				onclick={handsFocus(loadCollections, [
+					'[data-testid="challenge-collections-error"] button',
+					'[data-testid="challenge-collection"]:not(:disabled)',
+					'[aria-describedby="challenge-goal-hint"]'
+				])}
+			>
+				{m('races.retry')}
+			</button>
+		</div>
+	{:else if parkMetric && collections === null}
+		<p class="field-hint" role="status">{m('collections.loading')}</p>
 	{/if}
 
 	<div class="row-2">
@@ -438,13 +479,21 @@
 		<button type="button" class="btn btn-secondary" onclick={() => oncancel?.()}>
 			{m('challenges.cancel')}
 		</button>
-		<button type="submit" class="btn btn-primary" aria-disabled={busy || clubsPending || !title.trim()}>
+		<button type="submit" class="btn btn-primary" aria-disabled={busy || clubsPending || collectionsPending || !title.trim()}>
 			{existing ? m('challenges.save') : m('challenges.create')}
 		</button>
 	</div>
 </form>
 
 <style>
+	.collections-unread {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		color: var(--color-danger-text);
+		font-size: 0.9rem;
+	}
 	.goal-row {
 		display: flex;
 		align-items: center;

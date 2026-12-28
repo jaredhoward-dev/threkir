@@ -2,10 +2,12 @@
 	// Claim a race, link its course, suggest a course, and review suggestions
 	// (issue #1297, decisions § 2381). Every action is a definer RPC that
 	// re-checks the caller; this component only decides which to offer.
+	import { untrack } from 'svelte';
 	import Modal from './Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { handsFocus, handsFocusToNext } from '#lib/util/focus_handoff.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import {
@@ -55,7 +57,13 @@
 	}: Props = $props();
 
 	let mySuggestionRouteId = $state<string | null>(null);
+	/// Sending a suggestion replaces the one still waiting, so none is offered
+	/// until the runner's own has been read (decisions § 3466).
+	let ownRead = $state<'reading' | 'failed' | 'known'>('reading');
+	const ownUnread = $derived(ownRead !== 'known');
 	let suggestions = $state<RaceCourseSuggestion[]>([]);
+	let queueFailed = $state(false);
+	let toolsEl = $state<HTMLElement | null>(null);
 	let busy = $state(false);
 
 	const baseAccess = $derived(
@@ -67,35 +75,66 @@
 	);
 	const access = $derived({ ...baseAccess, canSuggest: allowSuggest && baseAccess.canSuggest });
 
-	// Auxiliary: a failed read hides the tools, never breaks the race page.
-	async function loadContext(listingId: string) {
-		if (!signedIn) return;
-		if (allowSuggest) {
-			try {
-				const mine = await fetchMyRaceCourseSuggestion(listingId);
-				if (race.id === listingId) mySuggestionRouteId = mine?.routeId ?? null;
-			} catch (e) {
-				console.error('race course tools: own suggestion read failed', e);
-			}
+	// Auxiliary: neither read breaks the race page, and each failure is said
+	// with its own Retry.
+	let ownSeq = 0;
+	async function loadOwnSuggestion(listingId: string) {
+		const seq = ++ownSeq;
+		ownRead = 'reading';
+		try {
+			const mine = await readWithin(fetchMyRaceCourseSuggestion(listingId));
+			if (seq !== ownSeq) return;
+			mySuggestionRouteId = mine?.routeId ?? null;
+			ownRead = 'known';
+		} catch (e) {
+			console.error('race course tools: own suggestion read failed', e);
+			if (seq === ownSeq) ownRead = 'failed';
 		}
-		await loadSuggestions(listingId);
 	}
 
+	// A queue already shown stands when a later read of it fails.
+	let queueSeq = 0;
 	async function loadSuggestions(listingId: string) {
+		const seq = ++queueSeq;
+		queueFailed = false;
 		try {
-			const rows = await fetchRaceCourseSuggestionsForReview(listingId);
-			if (race.id === listingId) suggestions = rows;
+			const rows = await readWithin(fetchRaceCourseSuggestionsForReview(listingId));
+			if (seq === queueSeq) suggestions = rows;
 		} catch (e) {
 			console.error('race course tools: suggestion queue read failed', e);
+			if (seq === queueSeq) queueFailed = true;
 		}
 	}
 
+	// Runs again for the same race when the page re-reads its listing: what is
+	// known then stays until there is a new answer.
+	let shownFor: string | null = null;
 	$effect(() => {
-		const id = race.id;
-		mySuggestionRouteId = null;
-		suggestions = [];
-		void loadContext(id);
+		const id = signedIn ? race.id : null;
+		untrack(() => {
+			if (id !== shownFor) {
+				shownFor = id;
+				ownSeq++;
+				queueSeq++;
+				mySuggestionRouteId = null;
+				ownRead = 'reading';
+				suggestions = [];
+				queueFailed = false;
+			}
+			if (id === null) return;
+			if (allowSuggest && ownRead !== 'known') void loadOwnSuggestion(id);
+			void loadSuggestions(id);
+		});
 	});
+
+	/// The first of [selectors] in this panel: the review queue draws several.
+	const inTools = (...selectors: string[]) => () => {
+		for (const selector of selectors) {
+			const found = toolsEl?.querySelector<HTMLElement>(selector);
+			if (found) return found;
+		}
+		return null;
+	};
 
 	// ── claim ───────────────────────────────────────────────────────────────
 	let claimOpen = $state(false);
@@ -250,6 +289,7 @@
 	let suggestNote = $state('');
 
 	async function openSuggest() {
+		if (ownUnread) return;
 		suggestNote = '';
 		suggestOpen = true;
 		await loadSuggestRoutes();
@@ -277,11 +317,13 @@
 	}
 
 	async function submitSuggest() {
-		if (!suggestRouteId || busy) return;
+		if (!suggestRouteId || busy || ownUnread) return;
+		const listingId = race.id;
+		const routeId = suggestRouteId;
 		busy = true;
 		try {
-			await suggestRaceCourse(race.id, suggestRouteId, suggestNote);
-			mySuggestionRouteId = suggestRouteId;
+			await suggestRaceCourse(listingId, routeId, suggestNote);
+			if (race.id === listingId) mySuggestionRouteId = routeId;
 			suggestOpen = false;
 			showToast(m('raceCourse.suggested'), 'success');
 			void loadSuggestions(race.id);
@@ -294,7 +336,7 @@
 </script>
 
 {#if access.canClaim || access.canManage || access.canSuggest || suggestions.length > 0}
-	<section class="tools" aria-labelledby="race-course-tools-heading" data-testid="race-course-tools">
+	<section class="tools" bind:this={toolsEl} aria-labelledby="race-course-tools-heading" data-testid="race-course-tools">
 		<h2 id="race-course-tools-heading">{m('raceCourse.toolsHeading')}</h2>
 		<div class="actions">
 			{#if access.canClaim}
@@ -319,11 +361,47 @@
 				{/if}
 			{/if}
 			{#if access.canSuggest}
-				<button type="button" class="btn btn-outline" onclick={openSuggest} data-testid="race-course-suggest">
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={openSuggest}
+					aria-disabled={ownUnread}
+					data-testid="race-course-suggest"
+				>
 					{m('raceCourse.suggest')}
 				</button>
 			{/if}
 		</div>
+		{#if access.canSuggest && ownRead === 'failed'}
+			<div class="routes-error" role="alert" data-testid="race-course-own-suggestion-error">
+				<p>{m('raceCourse.ownSuggestionLoadFailed')}</p>
+				<button
+					class="btn-secondary btn-sm"
+					type="button"
+					onclick={handsFocus(
+						() => loadOwnSuggestion(race.id),
+						inTools('[data-testid="race-course-own-suggestion-error"] button', '[data-testid="race-course-suggest"]')
+					)}
+				>
+					{m('raceCourse.routesRetry')}
+				</button>
+			</div>
+		{/if}
+		{#if (access.canClaim || access.canManage) && queueFailed}
+			<div class="routes-error" role="alert" data-testid="race-course-queue-error">
+				<p>{m('raceCourse.queueLoadFailed')}</p>
+				<button
+					class="btn-secondary btn-sm"
+					type="button"
+					onclick={handsFocus(
+						() => loadSuggestions(race.id),
+						inTools('[data-testid="race-course-queue-error"] button', '[data-testid="race-course-suggestions"]', 'h2')
+					)}
+				>
+					{m('raceCourse.routesRetry')}
+				</button>
+			</div>
+		{/if}
 		{#if access.canSuggest && mySuggestionRouteId}
 			<p class="hint" data-testid="race-course-suggest-pending">{m('raceCourse.suggestPending')}</p>
 		{/if}
