@@ -4825,11 +4825,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String routeBuilderLocationUnavailable(String error) {
-    return 'Ubicación no disponible: $error';
-  }
-
-  @override
   String get routeBuilderServerUnreachable =>
       'No se puede conectar con el servidor. Inicia sesión o comprueba tu conexión e inténtalo de nuevo.';
 
@@ -5733,25 +5728,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudieron cargar más — comprueba tu conexión';
 
   @override
-  String get exploreRoutesLocationPermissionRequired =>
-      'Se requiere permiso de ubicación para encontrar rutas cercanas';
-
-  @override
-  String exploreRoutesNearbyLocationUnavailable(String error) {
-    return 'Ubicación no disponible: $error';
-  }
-
-  @override
   String get exploreRoutesNearbyFailed =>
       'No se pudieron encontrar rutas cercanas. Toca Reintentar para volver a intentarlo.';
 
   @override
   String get exploreRoutesEmptyNoMatch =>
       'Ninguna ruta coincide con tu búsqueda';
-
-  @override
-  String get exploreRoutesLocationOff =>
-      'La ubicación está desactivada para esta app. Actívala en Ajustes para ver rutas cerca de ti.';
 
   @override
   String get exploreRoutesEmptyFiltered =>
@@ -6714,10 +6696,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get discoverNearNoMatch => 'No se encontró ese lugar.';
-
-  @override
-  String get discoverNearUnavailable =>
-      'No se pudo determinar dónde estás. Prueba con un lugar.';
 
   @override
   String discoverDistanceAway(String distance) {
@@ -11764,11 +11742,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String privacyZonesSaveFailed(Object error) {
     return 'Error al guardar: $error';
-  }
-
-  @override
-  String privacyZonesLocationUnavailable(Object error) {
-    return 'Ubicación no disponible: $error';
   }
 
   @override
@@ -24555,15 +24528,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get locationErrorPermissionDenied =>
-      'el permiso de ubicación está desactivado';
+      'La ubicación está desactivada para esta app. Actívala en Ajustes.';
 
   @override
   String get locationErrorServicesOff =>
-      'la ubicación está desactivada en este dispositivo';
+      'La ubicación está desactivada en este dispositivo. Actívala e inténtalo de nuevo.';
 
   @override
   String get locationErrorNoFix =>
-      'aún no hay posición, inténtalo de nuevo en un momento';
+      'Aún no hay posición. Inténtalo de nuevo en un momento.';
 
   @override
   String get routesImportNoTrack =>
@@ -27534,9 +27507,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get collectionsNearUnknown => 'No se pudo determinar dónde estás.';
 
   @override
-  String get collectionsNearRetry => 'Reintentar';
-
-  @override
   String collectionsNearEmpty(String radius) {
     return 'Ningún parque con recorrido en un radio de $radius.';
   }
@@ -27554,9 +27524,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get collectionsSavedPlaceUseUnnamed => 'Usar mi lugar guardado';
-
-  @override
-  String get collectionsSavedPlaceUseDevice => 'Usar mi ubicación';
 
   @override
   String get collectionsSavedPlaceFromUnnamed => 'Desde tu lugar guardado';

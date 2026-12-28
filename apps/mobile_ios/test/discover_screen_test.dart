@@ -3,14 +3,18 @@
 // the search_public_events RPC. The api is faked (override searchPublicEvents)
 // so the result-rendering + filter-wiring paths run without a live stack.
 
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:ui_kit/ui_kit.dart' show FilterBar;
 
 import '../lib/geocoding.dart' show GeocodedPlace, PlaceLookup;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/screens/discover_screen.dart';
 import '../lib/social_service.dart';
 
@@ -297,6 +301,8 @@ void main() {
     expect(api.lastArgs['paid'], isNull);
 
     await _openFilters(tester);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Paid'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Paid'));
     await _settle(tester);
     expect(api.lastArgs['paid'], 'paid');
@@ -361,6 +367,8 @@ void main() {
     expect(api.lastArgs['paid'], isNull);
 
     await _openFilters(tester);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Free'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Free'));
     await _settle(tester);
     expect(api.lastArgs['paid'], 'free');
@@ -404,6 +412,8 @@ void main() {
     await _settle(tester);
 
     await _openFilters(tester);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Morning'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Morning'));
     await _settle(tester);
     expect(api.lastArgs['time'], 'morning');
@@ -484,8 +494,19 @@ void main() {
   group('near (decisions § 2912)', () {
     const here = (lat: 37.54, lng: -77.43);
 
-    // The near group closes the sheet, under the price group, so it is
-    // scrolled to before it is used.
+    final fix = Position(
+      latitude: here.lat,
+      longitude: here.lng,
+      timestamp: DateTime.utc(2026, 1, 1),
+      accuracy: 5,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+
     Future<void> nearMe(WidgetTester tester) async {
       final chip = find.byKey(const Key('discover-near-me'));
       await tester.ensureVisible(chip);
@@ -509,13 +530,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    testWidgets('Near me sends the best known place as the centre, names it '
+    testWidgets('Near me sends where the runner is as the centre, names it '
         'on an active chip and shows each result\'s distance', (tester) async {
       final api = _FakeApi([_ev(distanceM: 3200)]);
       await tester.pumpWidget(_wrap(DiscoverScreen(
         api: api,
         social: SocialService(),
-        locate: () async => here,
+        locate: () async => fix,
       )));
       await _settle(tester);
       expect(api.lastArgs['center'], isNull);
@@ -609,20 +630,94 @@ void main() {
       });
     }
 
-    testWidgets('Near me with nothing known says so, never a prompt',
-        (tester) async {
-      final api = _FakeApi(const []);
+    testWidgets('location is asked for by the tap on Near me and by nothing '
+        'before it', (tester) async {
+      var asked = 0;
+      await tester.pumpWidget(_wrap(DiscoverScreen(
+        api: _FakeApi(const []),
+        social: SocialService(),
+        locate: () async {
+          asked++;
+          return fix;
+        },
+      )));
+      await _settle(tester);
+      await _openFilters(tester);
+      expect(asked, 0);
+      await nearMe(tester);
+      expect(asked, 1);
+    });
+
+    testWidgets('Near opens the sheet, as on Races & courses', (tester) async {
+      await tester.pumpWidget(_wrap(DiscoverScreen(
+          api: _FakeApi(const []), social: SocialService())));
+      await _settle(tester);
+      await _openFilters(tester);
+      expect(
+          tester.getTopLeft(find.byKey(const Key('discover-near-me'))).dy,
+          lessThan(tester
+              .getTopLeft(find.widgetWithText(ChoiceChip, 'Weekly'))
+              .dy));
+    });
+
+    testWidgets('a refusal opens settings, no fix tries again, and the list '
+        'keeps working', (tester) async {
+      final api = _FakeApi([_ev()]);
+      Object? error = const LocationPermanentlyDeniedException();
       await tester.pumpWidget(_wrap(DiscoverScreen(
         api: api,
         social: SocialService(),
-        locate: () async => null,
+        locate: () async => error == null ? fix : throw error,
       )));
       await _settle(tester);
-
       await _openFilters(tester);
       await nearMe(tester);
-      expect(find.byKey(const Key('discover-near-error')), findsOneWidget);
+      expect(find.text('Location is off for this app. Turn it on in Settings.'),
+          findsOneWidget);
+      expect(find.byKey(const Key('locate-open-settings')), findsOneWidget);
       expect(api.lastArgs['center'], isNull);
+
+      error = TimeoutException('fix');
+      await nearMe(tester);
+      expect(find.byKey(const Key('locate-open-settings')), findsNothing);
+      error = null;
+      await tester.tap(find.byKey(const Key('locate-try-again')));
+      await _settle(tester);
+      expect(find.byKey(const Key('discover-near-problem')), findsNothing);
+      expect(api.lastArgs['center'], here);
+    });
+
+    testWidgets('a position that answers after Anywhere or a typed place '
+        'changes nothing', (tester) async {
+      final api = _FakeApi(const []);
+      var pending = Completer<Position>();
+      await tester.pumpWidget(_wrap(DiscoverScreen(
+        api: api,
+        social: SocialService(),
+        locate: () => pending.future,
+        geocoder: (_) async => const PlaceLookup.found(GeocodedPlace(
+          name: 'Richmond, Virginia',
+          lng: -77.0,
+          lat: 38.0,
+          radiusM: 12000,
+          placeType: 'place',
+        )),
+      )));
+      await _settle(tester);
+      await _openFilters(tester);
+      await nearMe(tester);
+      await tester.tap(find.byKey(const Key('discover-near-anywhere')));
+      await _settle(tester);
+      pending.complete(fix);
+      await _settle(tester);
+      expect(api.lastArgs['center'], isNull);
+
+      pending = Completer<Position>();
+      await nearMe(tester);
+      await nearPlace(tester, 'Richmond');
+      pending.complete(fix);
+      await _settle(tester);
+      expect(api.lastArgs['center'], (lat: 38.0, lng: -77.0));
     });
   });
 }

@@ -4762,11 +4762,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String routeBuilderLocationUnavailable(String error) {
-    return 'Location unavailable: $error';
-  }
-
-  @override
   String get routeBuilderServerUnreachable =>
       'Can\'t reach the server. Sign in or check your connection and try again.';
 
@@ -5668,24 +5663,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not load more — check your connection';
 
   @override
-  String get exploreRoutesLocationPermissionRequired =>
-      'Location permission required to find nearby routes';
-
-  @override
-  String exploreRoutesNearbyLocationUnavailable(String error) {
-    return 'Location unavailable: $error';
-  }
-
-  @override
   String get exploreRoutesNearbyFailed =>
       'Could not find nearby routes. Tap retry to try again.';
 
   @override
   String get exploreRoutesEmptyNoMatch => 'No routes match your search';
-
-  @override
-  String get exploreRoutesLocationOff =>
-      'Location is off for this app. Turn it on in Settings to see routes near you.';
 
   @override
   String get exploreRoutesEmptyFiltered => 'No routes match these filters.';
@@ -6654,10 +6636,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discoverNearNoMatch => 'Couldn\'t find that place.';
-
-  @override
-  String get discoverNearUnavailable =>
-      'Couldn\'t work out where you are. Try a place instead.';
 
   @override
   String discoverDistanceAway(String distance) {
@@ -11645,11 +11623,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String privacyZonesSaveFailed(Object error) {
     return 'Save failed: $error';
-  }
-
-  @override
-  String privacyZonesLocationUnavailable(Object error) {
-    return 'Location unavailable: $error';
   }
 
   @override
@@ -24304,14 +24277,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeDetailLineRetry => 'Try again';
 
   @override
-  String get locationErrorPermissionDenied => 'location permission is off';
+  String get locationErrorPermissionDenied =>
+      'Location is off for this app. Turn it on in Settings.';
 
   @override
   String get locationErrorServicesOff =>
-      'location is turned off on this device';
+      'Location is turned off on this device. Turn it on, then try again.';
 
   @override
-  String get locationErrorNoFix => 'no position yet, try again in a moment';
+  String get locationErrorNoFix => 'No position yet. Try again in a moment.';
 
   @override
   String get routesImportNoTrack =>
@@ -27218,9 +27192,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionsNearUnknown => 'Couldn\'t work out where you are.';
 
   @override
-  String get collectionsNearRetry => 'Try again';
-
-  @override
   String collectionsNearEmpty(String radius) {
     return 'No park with a course within $radius.';
   }
@@ -27238,9 +27209,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get collectionsSavedPlaceUseUnnamed => 'Use my saved place';
-
-  @override
-  String get collectionsSavedPlaceUseDevice => 'Use my location';
 
   @override
   String get collectionsSavedPlaceFromUnnamed => 'From your saved place';

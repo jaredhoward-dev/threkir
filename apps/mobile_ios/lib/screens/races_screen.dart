@@ -22,7 +22,7 @@ import '../preferences.dart'
 import '../race_plan_preset.dart';
 import '../race_provider_labels.dart';
 import '../provenance.dart';
-import '../quiet_location.dart' show browseLocateErrorText, locateForBrowse;
+import '../quiet_location.dart' show locateForBrowse;
 import '../race_service.dart';
 import '../any_time_courses.dart';
 import '../catalogue_browse.dart' show kRouteSurfaceVocabulary;
@@ -34,6 +34,8 @@ import '../training_service.dart';
 import '../typed_decimal.dart';
 import '../widgets/error_state.dart';
 import '../widgets/help_button.dart';
+import '../widgets/locate_problem.dart';
+import '../widgets/near_filter_group.dart';
 import '../widgets/provenance_badge.dart';
 import '../widgets/run_any_time_section.dart';
 import '../widgets/top_banner.dart';
@@ -117,6 +119,16 @@ enum RacesShow { all, races, courses }
 /// `RECENT_WINDOW_DAYS` on `/races`.
 const recentWindowDays = 30;
 
+typedef _NearView = ({
+  GeocodedPlace? place,
+  String? placeError,
+  LocateProblem? locateProblem,
+  bool locating,
+});
+
+const _NearView _noNear =
+    (place: null, placeError: null, locateProblem: null, locating: false);
+
 class _RacesScreenState extends State<RacesScreen> {
   final _searchCtl = TextEditingController();
   final _placeCtl = TextEditingController();
@@ -149,8 +161,7 @@ class _RacesScreenState extends State<RacesScreen> {
   /// why it filters nothing (under the field) and whether a position is on its
   /// way. A notifier because both answer while the sheet is open.
   final _nearView =
-      ValueNotifier<({GeocodedPlace? place, String? problem, bool locating})>(
-          (place: null, problem: null, locating: false));
+      ValueNotifier<_NearView>(_noNear);
 
   /// The park course filters (issue #1556). Every course is loaded, so they
   /// narrow Run any time on the phone; nothing is asked of the server.
@@ -225,13 +236,20 @@ class _RacesScreenState extends State<RacesScreen> {
   }
 
   void _setNear(GeocodedPlace? place, String label,
-      {String? problem, bool locating = false}) {
+      {String? placeError,
+      LocateProblem? locateProblem,
+      bool locating = false}) {
     final changed = !identical(place, _near);
     setState(() {
       _near = place;
       _nearLabel = label;
     });
-    _nearView.value = (place: place, problem: problem, locating: locating);
+    _nearView.value = (
+      place: place,
+      placeError: placeError,
+      locateProblem: locateProblem,
+      locating: locating,
+    );
     if (changed) _runOrDefer();
   }
 
@@ -263,7 +281,7 @@ class _RacesScreenState extends State<RacesScreen> {
       } else {
         final l = AppLocalizations.of(context);
         _setNear(null, '',
-            problem: answer.status == PlaceLookupStatus.unavailable
+            placeError: answer.status == PlaceLookupStatus.unavailable
                 ? l.nearbyAreaSearchUnavailable
                 : l.discoverNearNoMatch);
       }
@@ -299,8 +317,7 @@ class _RacesScreenState extends State<RacesScreen> {
       if (!mounted || seq != _placeSeq) return;
       final l = AppLocalizations.of(context);
       _setNear(_near, _nearLabel,
-          problem: l.exploreRoutesNearbyLocationUnavailable(
-              browseLocateErrorText(l, e)));
+          locateProblem: LocateProblem.from(l, e));
     }
   }
 
@@ -319,7 +336,7 @@ class _RacesScreenState extends State<RacesScreen> {
       _near = null;
       _nearLabel = '';
     });
-    _nearView.value = (place: null, problem: null, locating: false);
+    _nearView.value = _noNear;
     _run();
   }
 
@@ -652,48 +669,22 @@ class _RacesScreenState extends State<RacesScreen> {
   List<Widget> _raceFilterControls(AppLocalizations l, ThemeData theme,
           void Function(VoidCallback) apply) =>
       [
-        // The Near group of the Events tab's Filters: the same chips, over the
-        // same field.
         ValueListenableBuilder(
           valueListenable: _nearView,
-          builder: (context, near, _) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FilterSheetGroup(
-                title: l.discoverNearLabel,
-                chips: [
-                  ChoiceChip(
-                    key: const Key('races-near-anywhere'),
-                    label: Text(l.discoverNearAnywhere),
-                    selected: near.place == null,
-                    onSelected: (_) => apply(_clearNear),
-                  ),
-                  ChoiceChip(
-                    key: const Key('races-near-me'),
-                    label: Text(l.discoverNearMe),
-                    selected: _nearMeOn(l),
-                    onSelected: near.locating
-                        ? null
-                        : (_) => unawaited(_useMyLocation()),
-                  ),
-                ],
-              ),
-              TextField(
-                key: const Key('races-near-place'),
-                controller: _placeCtl,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.place),
-                  labelText: l.racesNearPlace,
-                  isDense: true,
-                  errorText: near.problem,
-                  errorMaxLines: 5,
-                ),
-                onChanged: (v) => apply(() => _onNearPlaceChanged(v)),
-              ),
-            ],
+          builder: (context, near, _) => NearFilterGroup(
+            keyPrefix: 'races',
+            anywhere: near.place == null,
+            nearMe: _nearMeOn(l),
+            locating: near.locating,
+            locateProblem: near.locateProblem,
+            placeController: _placeCtl,
+            placeLabel: l.racesNearPlace,
+            placeError: near.placeError,
+            onAnywhere: () => apply(_clearNear),
+            onNearMe: () => unawaited(_useMyLocation()),
+            onPlaceChanged: (v) => apply(() => _onNearPlaceChanged(v)),
           ),
         ),
-        const SizedBox(height: 16),
         FilterSheetGroup(
           title: l.racesWhenGroup,
           hint: _recent ? l.racesWhenHint(recentWindowDays) : null,

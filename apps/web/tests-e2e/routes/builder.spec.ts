@@ -1471,6 +1471,25 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(page.locator('.point-row').first().locator('.point-unset')).toBeVisible();
 	});
 
+	test('opening the builder never asks for location; the locate button does', async ({ page }) => {
+		await page.addInitScript(() => {
+			const w = window as unknown as { __geoAsks: string[] };
+			w.__geoAsks = [];
+			navigator.permissions.query = async () => ({ state: 'prompt' }) as PermissionStatus;
+			navigator.geolocation.getCurrentPosition = () => void w.__geoAsks.push('get');
+			navigator.geolocation.watchPosition = () => w.__geoAsks.push('watch');
+		});
+		await page.goto('/routes/new');
+		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 10_000 });
+		await waitForRouteBuilder(page);
+		const asks = () =>
+			page.evaluate(() => (window as unknown as { __geoAsks: string[] }).__geoAsks);
+		expect(await asks()).toEqual([]);
+
+		await page.getByTestId('route-builder-locate').click();
+		await expect.poll(asks).toEqual(['get']);
+	});
+
 	test('map "locate me" with permission denied shows an error toast', async ({ page }) => {
 		// Same fail-loud contract on the map's own locate button
 		// (goToMyLocation) — a separate code path from the sidebar one.

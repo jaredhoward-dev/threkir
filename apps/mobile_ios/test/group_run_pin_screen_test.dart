@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart' show PermissionDeniedException;
 import 'package:latlong2/latlong.dart';
 
 import '../lib/geocoding.dart';
@@ -25,6 +26,25 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
     expectMapPageSeat(tester);
+  });
+
+  testWidgets('a refused Locate says how to turn location on', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: GroupRunPinScreen(
+        initial: const LatLng(37.53, -77.45),
+        locate: () async => throw const PermissionDeniedException('denied'),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('locate-open-settings')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('group-run-pin-locate')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Location is off for this app. Turn it on in Settings.'),
+        findsOneWidget);
+    expect(find.byKey(const Key('locate-open-settings')), findsOneWidget);
   });
 
   for (final (name, initial) in const [

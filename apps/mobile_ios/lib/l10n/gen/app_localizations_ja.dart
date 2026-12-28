@@ -4482,11 +4482,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String routeBuilderLocationUnavailable(String error) {
-    return '位置情報を取得できません：$error';
-  }
-
-  @override
   String get routeBuilderServerUnreachable =>
       'サーバーに接続できません。サインインするか接続を確認して再試行してください。';
 
@@ -5242,24 +5237,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreRoutesLoadMoreFailed => 'これ以上読み込めませんでした — 接続を確認してください';
 
   @override
-  String get exploreRoutesLocationPermissionRequired =>
-      '近くのルートを探すには位置情報の許可が必要です';
-
-  @override
-  String exploreRoutesNearbyLocationUnavailable(String error) {
-    return '位置情報を取得できません：$error';
-  }
-
-  @override
   String get exploreRoutesNearbyFailed =>
       '近くのルートが見つかりませんでした。再試行をタップしてもう一度試してください。';
 
   @override
   String get exploreRoutesEmptyNoMatch => '検索に一致するルートはありません';
-
-  @override
-  String get exploreRoutesLocationOff =>
-      'このアプリでは位置情報がオフになっています。近くのルートを見るには、設定でオンにしてください。';
 
   @override
   String get exploreRoutesEmptyFiltered => 'この絞り込みに合うルートはありません。';
@@ -6178,9 +6160,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get discoverNearNoMatch => 'その場所は見つかりませんでした。';
-
-  @override
-  String get discoverNearUnavailable => '現在地を特定できませんでした。代わりに場所を入力してください。';
 
   @override
   String discoverDistanceAway(String distance) {
@@ -10858,11 +10837,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String privacyZonesSaveFailed(Object error) {
     return '保存に失敗しました：$error';
-  }
-
-  @override
-  String privacyZonesLocationUnavailable(Object error) {
-    return '位置情報を利用できません：$error';
   }
 
   @override
@@ -22791,13 +22765,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeDetailLineRetry => '再試行';
 
   @override
-  String get locationErrorPermissionDenied => '位置情報の許可がオフです';
+  String get locationErrorPermissionDenied =>
+      'このアプリでは位置情報がオフになっています。設定でオンにしてください。';
 
   @override
-  String get locationErrorServicesOff => 'このデバイスの位置情報がオフです';
+  String get locationErrorServicesOff =>
+      'このデバイスの位置情報がオフです。オンにしてから、もう一度お試しください。';
 
   @override
-  String get locationErrorNoFix => 'まだ位置を取得できません。少し待ってからもう一度お試しください';
+  String get locationErrorNoFix => 'まだ位置を取得できません。少し待ってから、もう一度お試しください。';
 
   @override
   String get routesImportNoTrack => 'インポートに失敗しました：このファイルには2点以上のルートがありません。';
@@ -25544,9 +25520,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get collectionsNearUnknown => '現在地を特定できませんでした。';
 
   @override
-  String get collectionsNearRetry => '再試行';
-
-  @override
   String collectionsNearEmpty(String radius) {
     return '$radius以内にコースのある公園はありません。';
   }
@@ -25564,9 +25537,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get collectionsSavedPlaceUseUnnamed => '保存した場所を使う';
-
-  @override
-  String get collectionsSavedPlaceUseDevice => '現在地を使う';
 
   @override
   String get collectionsSavedPlaceFromUnnamed => '保存した場所から';

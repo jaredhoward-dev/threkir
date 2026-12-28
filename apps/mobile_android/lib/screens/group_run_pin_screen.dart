@@ -14,6 +14,7 @@ import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../map_zoom_step.dart';
 import '../quiet_location.dart';
+import '../widgets/locate_problem.dart';
 import '../widgets/live_run_map.dart'
     show basemapTileLayer, basemapVoidColour, currentBasemapIsDark, currentTileUrl;
 import '../widgets/map_attribution.dart';
@@ -58,6 +59,7 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
   LatLng? _pin;
   LatLng? _me;
   String? _note;
+  LocateProblem? _locateProblem;
 
   /// Set by a gesture, a zoom button or Locate: the start this page looks
   /// up afterwards no longer moves the camera.
@@ -120,6 +122,7 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
       setState(() {
         _me = me;
         _note = null;
+        _locateProblem = null;
       });
       // Never out: a closer view keeps its zoom, as Explore's locate does.
       _map.move(me, math.max(_map.camera.zoom, 15));
@@ -127,7 +130,7 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
       debugPrint('group run pin: locate failed: $e');
       if (mounted) {
         final l10n = AppLocalizations.of(context);
-        setState(() => _note = browseLocateErrorText(l10n, e));
+        setState(() => _locateProblem = LocateProblem.from(l10n, e));
       }
     }
   }
@@ -223,8 +226,13 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_note ?? l10n.groupRunPinTapHint,
+            Text(_locateProblem?.message ?? _note ?? l10n.groupRunPinTapHint,
                 style: theme.textTheme.bodyMedium),
+            if (_locateProblem case final problem?)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: LocateProblemButton(problem: problem, onRetry: _locate),
+              ),
             const SizedBox(height: 8),
             FilledButton.icon(
               key: const ValueKey('group-run-pin-use'),

@@ -1580,7 +1580,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('park-locate-settings')), findsOneWidget);
+      expect(find.byKey(const Key('locate-open-settings')), findsOneWidget);
       expect(find.byKey(const ValueKey('park-reader-place')), findsNothing);
       // Inside the sheet, not over the map.
       expect(

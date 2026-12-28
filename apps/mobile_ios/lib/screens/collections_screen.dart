@@ -7,6 +7,7 @@ import 'package:core_models/core_models.dart'
         ParkListing,
         UserSavedPlaceRow;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:ui_kit/ui_kit.dart'
     show AppSpace, AsyncView, EmptyState, ListCard, LoadingState, PageHeader, PushedPage, SectionHeader;
 
@@ -14,8 +15,10 @@ import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../park_collections.dart';
 import '../preferences.dart' show compactDistanceForPref;
+import '../quiet_location.dart' show locateForBrowse;
 import '../screen_names.dart';
 import '../widgets/error_state.dart';
+import '../widgets/locate_problem.dart';
 import 'collection_checklist_screen.dart';
 import 'park_courses_screen.dart' show ParkScreen;
 import '../widgets/stale_refresh_banner.dart';
@@ -36,7 +39,16 @@ class CollectionsScreen extends StatefulWidget {
   /// Test seam for the near-you centre; production takes [bestKnownPlace].
   final Future<KnownPlace?> Function()? locate;
 
-  const CollectionsScreen({super.key, required this.api, this.locate});
+  /// Test-only DI seam for Use my location, the one control here that may ask
+  /// for location.
+  final Future<Position> Function() askLocation;
+
+  const CollectionsScreen({
+    super.key,
+    required this.api,
+    this.locate,
+    this.askLocation = locateForBrowse,
+  });
 
   @override
   State<CollectionsScreen> createState() => _CollectionsScreenState();
@@ -54,6 +66,11 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
   bool _parksFailed = false;
   KnownPlace? _place;
   bool _locating = true;
+  bool _asking = false;
+  LocateProblem? _locateProblem;
+
+  /// The place chosen last: an answer to an earlier one sets nothing.
+  int _placeSeq = 0;
   int _radiusKm = nearYouDefaultRadiusKm;
 
   bool _saveAllowed = false;
@@ -94,7 +111,10 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
   void _useSaved() {
     final saved = _saved;
     if (saved == null) return;
+    _placeSeq++;
     setState(() {
+      _asking = false;
+      _locateProblem = null;
       _place = (lat: saved.lat, lng: saved.lng);
       _fromSaved = true;
       _locating = false;
@@ -102,12 +122,31 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     });
   }
 
-  void _useDevice() {
+  Future<void> _useMyLocation() async {
+    if (_asking) return;
+    final l10n = AppLocalizations.of(context);
+    final seq = ++_placeSeq;
     setState(() {
-      _fromSaved = false;
-      _saveState = null;
+      _asking = true;
+      _locateProblem = null;
     });
-    _locate();
+    try {
+      final fix = await widget.askLocation();
+      if (!mounted || seq != _placeSeq) return;
+      setState(() {
+        _asking = false;
+        _place = (lat: fix.latitude, lng: fix.longitude);
+        _fromSaved = false;
+        _saveState = null;
+      });
+    } catch (e) {
+      debugPrint('collections: use my location failed: $e');
+      if (!mounted || seq != _placeSeq) return;
+      setState(() {
+        _asking = false;
+        _locateProblem = LocateProblem.from(l10n, e);
+      });
+    }
   }
 
   Future<void> _savePlace() async {
@@ -137,7 +176,10 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
         _saved = null;
         _saveState = null;
       });
-      if (_fromSaved) _useDevice();
+      if (_fromSaved) {
+        setState(() => _fromSaved = false);
+        _locate();
+      }
     } catch (e) {
       debugPrint('collections: forgetting the saved place failed: $e');
       if (!mounted) return;
@@ -160,7 +202,9 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     }
   }
 
+  /// The place the app already knows, which never asks for location.
   Future<void> _locate() async {
+    final seq = ++_placeSeq;
     setState(() => _locating = true);
     KnownPlace? place;
     try {
@@ -168,10 +212,10 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     } catch (e) {
       debugPrint('collections: place failed: $e');
     }
-    if (!mounted) return;
+    // A saved place or a position asked for meanwhile wins: the runner chose it.
+    if (!mounted || seq != _placeSeq) return;
     setState(() {
-      // A saved place read while the fix was pending wins: the runner chose it.
-      if (!_fromSaved) _place = place;
+      _place = place;
       _locating = false;
     });
   }
@@ -212,12 +256,6 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
                 icon: const Icon(Icons.bookmark_outline),
                 label: Text(l10n.collectionsSavedPlaceUseUnnamed),
               ),
-            if (_fromSaved)
-              TextButton(
-                key: const Key('collections-saved-place-device'),
-                onPressed: _useDevice,
-                child: Text(l10n.collectionsSavedPlaceUseDevice),
-              ),
             if (saved != null)
               TextButton(
                 key: const Key('collections-saved-place-forget'),
@@ -253,20 +291,12 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     final parks = _parks;
     final place = _place;
     Widget body;
-    if (_locating) {
+    if (_locating || (_asking && place == null)) {
       body = Text(l10n.collectionsNearLocating, style: muted);
     } else if (place == null) {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.collectionsNearUnknown, style: muted),
-          TextButton(
-            key: const Key('collections-near-retry'),
-            onPressed: _locate,
-            child: Text(l10n.collectionsNearRetry),
-          ),
-        ],
-      );
+      body = _locateProblem != null
+          ? const SizedBox.shrink()
+          : Text(l10n.collectionsNearUnknown, style: muted);
     } else if (_parksFailed) {
       body = Text(l10n.collectionsNearParksFailed, style: muted);
     } else if (parks == null) {
@@ -322,6 +352,21 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
             ],
           ),
         ),
+        const SizedBox(height: AppSpace.sm),
+        OutlinedButton.icon(
+          key: const Key('collections-near-use-location'),
+          onPressed: _locating || _asking || _saveState == 'saving'
+              ? null
+              : _useMyLocation,
+          icon: const Icon(Icons.my_location),
+          label: Text(l10n.nearYouUseLocation),
+        ),
+        if (_locateProblem case final problem?)
+          LocateProblemNote(
+            key: const Key('collections-near-problem'),
+            problem: problem,
+            onRetry: _useMyLocation,
+          ),
         const SizedBox(height: AppSpace.sm),
         if (_saveAllowed) ...[
           _savedPlaceControls(l10n, muted),

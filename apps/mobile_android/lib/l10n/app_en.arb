@@ -6090,15 +6090,6 @@
       }
     }
   },
-  "routeBuilderLocationUnavailable": "Location unavailable: {error}",
-  "@routeBuilderLocationUnavailable": {
-    "description": "Banner shown when the Locate-me FAB can't get a position",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "routeBuilderServerUnreachable": "Can't reach the server. Sign in or check your connection and try again.",
   "@routeBuilderServerUnreachable": {
     "description": "Friendly save-route error message when Supabase couldn't be reached"
@@ -7169,19 +7160,6 @@
   "@exploreRoutesLoadMoreFailed": {
     "description": "Banner shown when loading the next page of explore results fails"
   },
-  "exploreRoutesLocationPermissionRequired": "Location permission required to find nearby routes",
-  "@exploreRoutesLocationPermissionRequired": {
-    "description": "Error state shown when location permission is denied in near-me mode"
-  },
-  "exploreRoutesNearbyLocationUnavailable": "Location unavailable: {error}",
-  "@exploreRoutesNearbyLocationUnavailable": {
-    "description": "Error state shown when a near-me search cannot get a position; {error} is the lower-case reason (location off, no fix in time)",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "exploreRoutesNearbyFailed": "Could not find nearby routes. Tap retry to try again.",
   "@exploreRoutesNearbyFailed": {
     "description": "Error state shown when a near-me search fails"
@@ -7189,10 +7167,6 @@
   "exploreRoutesEmptyNoMatch": "No routes match your search",
   "@exploreRoutesEmptyNoMatch": {
     "description": "Empty-state title when a search returns no results"
-  },
-  "exploreRoutesLocationOff": "Location is off for this app. Turn it on in Settings to see routes near you.",
-  "@exploreRoutesLocationOff": {
-    "description": "Explore's Near me when location was refused for good, above an Open settings button"
   },
   "exploreRoutesEmptyFiltered": "No routes match these filters.",
   "@exploreRoutesEmptyFiltered": {
@@ -8539,7 +8513,7 @@
   },
   "discoverNearMe": "Near me",
   "@discoverNearMe": {
-    "description": "Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe"
+    "description": "Events tab and Races & courses Filters sheets: chip that centres the search on where the runner is (this may raise the system permission prompt), and the active chip's value then. Web twin discover.nearMe"
   },
   "discoverNearAnywhere": "Anywhere",
   "@discoverNearAnywhere": {
@@ -8548,10 +8522,6 @@
   "discoverNearNoMatch": "Couldn't find that place.",
   "@discoverNearNoMatch": {
     "description": "Events tab Filters sheet — the typed place could not be geocoded. Web twin discover.nearNoMatch"
-  },
-  "discoverNearUnavailable": "Couldn't work out where you are. Try a place instead.",
-  "@discoverNearUnavailable": {
-    "description": "Events tab Filters sheet — Near me found no remembered map view, no granted location fix and no recorded run start to centre on"
   },
   "discoverDistanceAway": "{distance} away",
   "@discoverDistanceAway": {
@@ -15119,15 +15089,6 @@
   "privacyZonesSaveFailed": "Save failed: {error}",
   "@privacyZonesSaveFailed": {
     "description": "Banner shown when saving privacy zones fails",
-    "placeholders": {
-      "error": {
-        "type": "Object"
-      }
-    }
-  },
-  "privacyZonesLocationUnavailable": "Location unavailable: {error}",
-  "@privacyZonesLocationUnavailable": {
-    "description": "Banner shown when the Locate FAB can't get a fix",
     "placeholders": {
       "error": {
         "type": "Object"
@@ -31093,17 +31054,17 @@
   "@routeDetailLineRetry": {
     "description": "Retry button on the route detail map placeholder"
   },
-  "locationErrorPermissionDenied": "location permission is off",
+  "locationErrorPermissionDenied": "Location is off for this app. Turn it on in Settings.",
   "@locationErrorPermissionDenied": {
-    "description": "Reason after \"Location unavailable:\" when a Locate tap finds location permission refused. Lower-case: it follows a colon."
+    "description": "Shown when a tapped Near me, Use my location or Locate finds location permission refused, above an Open settings button."
   },
-  "locationErrorServicesOff": "location is turned off on this device",
+  "locationErrorServicesOff": "Location is turned off on this device. Turn it on, then try again.",
   "@locationErrorServicesOff": {
-    "description": "Reason after \"Location unavailable:\" when a Locate tap finds the device location switched off. Lower-case: it follows a colon."
+    "description": "Shown when a tapped Near me, Use my location or Locate finds the device's location switched off, above a Retry button."
   },
-  "locationErrorNoFix": "no position yet, try again in a moment",
+  "locationErrorNoFix": "No position yet. Try again in a moment.",
   "@locationErrorNoFix": {
-    "description": "Reason after \"Location unavailable:\" when a Locate tap gets no position in time. Lower-case: it follows a colon."
+    "description": "Shown when a tapped Near me, Use my location or Locate gets no position in time, above a Retry button."
   },
   "routesImportNoTrack": "Import failed: that file holds no route with at least two points.",
   "@routesImportNoTrack": {
@@ -35134,10 +35095,6 @@
   "@collectionsNearUnknown": {
     "description": "Collections list — Parks near you when no remembered map view, granted fix or run start gives a place"
   },
-  "collectionsNearRetry": "Try again",
-  "@collectionsNearRetry": {
-    "description": "Collections list — button that works the Parks near you place out again"
-  },
   "collectionsNearEmpty": "No park with a course within {radius}.",
   "@collectionsNearEmpty": {
     "description": "Collections list — Parks near you with no park inside the chosen radius; {radius} is a formatted distance (50 km). Web twin collections.nearEmpty",
@@ -35167,10 +35124,6 @@
   "collectionsSavedPlaceUseUnnamed": "Use my saved place",
   "@collectionsSavedPlaceUseUnnamed": {
     "description": "Collections list — button that measures Parks near you from the saved place. Web twin collections.savedPlaceUseUnnamed"
-  },
-  "collectionsSavedPlaceUseDevice": "Use my location",
-  "@collectionsSavedPlaceUseDevice": {
-    "description": "Collections list — button that measures Parks near you from where the phone is instead of the saved place"
   },
   "collectionsSavedPlaceFromUnnamed": "From your saved place",
   "@collectionsSavedPlaceFromUnnamed": {
@@ -35300,7 +35253,7 @@
   },
   "nearYouUseLocation": "Use my location",
   "@nearYouUseLocation": {
-    "description": "Near you section — filled button that asks for the device's location (this may raise the system permission prompt)"
+    "description": "Near you section and Parks near you: button that asks for the device's location (this may raise the system permission prompt)"
   },
   "nearYouTypePlace": "Type a place",
   "@nearYouTypePlace": {
@@ -35316,7 +35269,7 @@
   },
   "nearYouLocationUnavailable": "Couldn't get your location.",
   "@nearYouLocationUnavailable": {
-    "description": "Near you section — shown in the ask card when Use my location was tapped and no position could be read (permission refused, location off, no fix)"
+    "description": "Shown when a tapped Near me, Use my location or Locate fails for any reason but a refused permission, location switched off or no position in time, above a Retry button."
   },
   "nearYouRunAnyTime": "run any time",
   "@nearYouRunAnyTime": {

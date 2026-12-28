@@ -730,7 +730,7 @@ void main() {
         'the location note');
     await _raised(tester);
     expect(
-        find.byKey(const ValueKey('explore-locate-settings')).hitTestable(),
+        find.byKey(const Key('locate-open-settings')).hitTestable(),
         findsOneWidget,
         reason: 'the sheet rises to show why Locate did nothing');
     expect(find.byType(SnackBar), findsNothing);
