@@ -127,6 +127,8 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 			return '/settings/account/data';
 		case 'strava_run_removed':
 			return '/settings/account/deleted';
+		case 'safety_contact_gone':
+			return '/settings/safety';
 		case 'refund_failed':
 		case 'payment_returned':
 			// The event page carries the same explanation at length (§ 825).

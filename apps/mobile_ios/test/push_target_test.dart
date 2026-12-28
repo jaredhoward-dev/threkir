@@ -115,6 +115,13 @@ void main() {
           const PushTarget(PushTargetKind.recentlyDeleted));
     });
 
+    test('safety_contact_gone → /settings/safety', () {
+      expect(pushTargetFromUrl('$_base/settings/safety'),
+          const PushTarget(PushTargetKind.safetyContacts));
+      expect(pushTargetFromUrl('$_base/settings/safety/other'),
+          PushTarget.inbox);
+    });
+
     test('course_alert → /course-alerts/{id} carries the alert to resolve',
         () {
       const id = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';

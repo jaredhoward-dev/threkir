@@ -306,6 +306,8 @@
 				return m('notificationsList.verbRefundFailed');
 			case 'payment_returned':
 				return m('notificationsList.verbPaymentReturned');
+			case 'safety_contact_gone':
+				return m('notificationsList.verbSafetyContactGone');
 			default:
 				return m('notificationsList.verbGeneric');
 		}

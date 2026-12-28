@@ -6122,6 +6122,7 @@ export const messages = {
 	"notificationsList.verbPolicyNotice": "Vamos alterar a nossa Política de Privacidade sobre os assistentes de IA que liga. Abra para ler o que muda.",
 	"notificationsList.verbRefundFailed": "Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.",
 	"notificationsList.verbPaymentReturned": "Estamos a devolver-lhe um pagamento que fez para um evento.",
+	"notificationsList.verbSafetyContactGone": "Um dos seus contactos de segurança já não está disponível. Verifique a sua lista",
 	"notificationsList.verbGeneric": "Tem uma nova notificação",
 	"notificationsList.markAllFailed": "Falha ao marcar tudo como lido: {error}",
 	"notificationsList.deleteFailed": "Falha ao eliminar: {error}",
