@@ -20,7 +20,7 @@ const _allowedLengths = <String, int>{
   // `chars` is already a list of code points.
   'lib/client_name.dart': 1,
   // A log line, not a field.
-  'lib/loggable_message.dart': 2,
+  'lib/loggable_message.dart': 1,
 };
 
 final _field = RegExp(r'\bmaxLength\s*:|\bLengthLimitingTextInputFormatter\(');
