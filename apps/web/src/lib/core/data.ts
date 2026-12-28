@@ -139,6 +139,7 @@ import { parseCoursePreview, type CoursePreview } from '../parks/park_map';
 import {
 	buyersOrder,
 	LIVE_ORDER_STATUSES,
+	markedOrders,
 	occurrenceRefunds,
 	parseOccurrenceRefundSummary,
 	type OccurrenceRefunds,
@@ -5966,7 +5967,9 @@ export async function fetchOccurrenceRefunds(
 		return q.order(ORDER_ID.column, ORDER_ID).limit(limit);
 	});
 	if (!walk.complete) throw dbError(walk.error ?? new Error('occurrence refunds walk ended short'));
-	return occurrenceRefunds(walk.rows as EventOrder[], cancelledInstanceStarts);
+	const { data: marks, error } = await supabase.rpc('event_refund_marks', { p_event_id: eventId });
+	if (error) throw dbError(error);
+	return occurrenceRefunds(markedOrders(walk.rows as EventOrder[], marks ?? []), cancelledInstanceStarts);
 }
 
 export async function reinstateEventInstance(

@@ -21310,6 +21310,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String eventRefundsSettled(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pagamentos foram resolvidos',
+      one: '$count pagamento foi resolvido',
+    );
+    return '$_temp0 manualmente, por isso não há mais nada a reembolsar.';
+  }
+
+  @override
   String eventRefundsDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -50819,6 +50830,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       one: 'foi reembolsada',
     );
     return '$_temp0 por esta data, que não está mais na agenda, e não $_temp1. Coloque a data de volta na agenda ou reembolse agora.';
+  }
+
+  @override
+  String eventRefundsSettled(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pagamentos foram resolvidos',
+      one: '$count pagamento foi resolvido',
+    );
+    return '$_temp0 manualmente, então não há mais nada a reembolsar.';
   }
 
   @override

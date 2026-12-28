@@ -180,13 +180,26 @@ void main() {
         },
       ],
     );
+    fake.answers['event_refund_marks'] = (
+      200,
+      [
+        {
+          'instance_start': '2027-01-02T08:00:00+00:00',
+          'settled_order_ids': ['o1'],
+          'erased_dropped': 0,
+        },
+      ],
+    );
     final orders = await social.fetchRefundOrders('e1');
-    expect(orders.single.instanceStart, at);
+    expect((orders.single.instanceStart, orders.single.settled), (at, true));
     final q = fake.queries.first;
     expect(q['event_id'], 'eq.e1');
     for (final status in refundOrderStatuses) {
       expect(q['status'], contains(status));
     }
+    fake.answers['event_refund_marks'] =
+        (500, {'message': 'boom', 'code': 'XX000'});
+    await expectLater(social.fetchRefundOrders('e1'), throwsA(anything));
     fake.answers['event_orders'] = (500, {'message': 'boom', 'code': 'XX000'});
     await expectLater(social.fetchRefundOrders('e1'), throwsA(anything));
   });

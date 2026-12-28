@@ -26808,6 +26808,15 @@
       }
     }
   },
+  "eventRefundsSettled": "{count, plural, one{{count} payment was} other{{count} payments were}} settled by hand, so there is nothing left to refund.",
+  "@eventRefundsSettled": {
+    "description": "Refunds list: payments an operator dealt with by hand, paid back another way or kept by agreement",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "eventRefundsDone": "{count, plural, one{{count} refund is} other{{count} refunds are}} done.",
   "@eventRefundsDone": {
     "description": "Refunds list: refunds that arrived",

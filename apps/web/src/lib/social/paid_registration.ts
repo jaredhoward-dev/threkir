@@ -165,7 +165,7 @@ export function parseOccurrenceRefundSummary(raw: unknown): OccurrenceRefundSumm
 }
 
 export type RefundableOrder = Pick<EventOrder, 'status' | 'refund_owed_at' | 'refund_initiated_at'> &
-	Partial<Pick<EventOrder, 'date_dropped_at'>>;
+	Partial<Pick<EventOrder, 'date_dropped_at'>> & { settled?: boolean };
 
 /// The buyer's order the page speaks for: one that still holds their place, even
 /// when a later payment for the same date was sent back, else the newest.
@@ -205,12 +205,15 @@ export function isFreePlace(
 ///   dropped   paid for a date an edit has since taken off the schedule, and not
 ///             refunded: the host may have moved the class, so it waits for them
 ///             to press Refund now or call the date off (decisions § 3467).
+///   settled   any of the four above that a person has dealt with by hand: paid
+///             back another way, or kept by the buyer for another date.
 ///   done      refunded.
 export interface OccurrenceRefundState {
 	owed: number;
 	inFlight: number;
 	returned: number;
 	dropped: number;
+	settled: number;
 	done: number;
 }
 
@@ -218,18 +221,51 @@ export function occurrenceRefundState(
 	orders: readonly RefundableOrder[],
 	cancelled: boolean
 ): OccurrenceRefundState {
-	const state: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, done: 0 };
+	const state: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
 	for (const o of orders) {
-		if (o.status === 'refunded') state.done += 1;
-		else if (o.status === 'refund_failed') state.returned += 1;
-		else if (o.status === 'pending') state.owed += cancelled ? 1 : 0;
-		else if (o.status === 'paid' || o.status === 'partially_refunded') {
-			if (o.refund_initiated_at) state.inFlight += 1;
-			else if (cancelled || o.refund_owed_at) state.owed += 1;
-			else if (o.date_dropped_at) state.dropped += 1;
-		}
+		const bucket = refundBucket(o, cancelled);
+		if (bucket) state[o.settled && bucket !== 'done' ? 'settled' : bucket] += 1;
 	}
 	return state;
+}
+
+function refundBucket(o: RefundableOrder, cancelled: boolean): keyof OccurrenceRefundState | null {
+	if (o.status === 'refunded') return 'done';
+	if (o.status === 'refund_failed') return 'returned';
+	if (o.status === 'pending') return cancelled ? 'owed' : null;
+	if (o.status !== 'paid' && o.status !== 'partially_refunded') return null;
+	if (o.refund_initiated_at) return 'inFlight';
+	if (cancelled || o.refund_owed_at) return 'owed';
+	return o.date_dropped_at ? 'dropped' : null;
+}
+
+/// One date of `event_refund_marks`: what the orders alone cannot say.
+export interface RefundMarks {
+	instance_start: string;
+	settled_order_ids: string[];
+	/** Payments for a dropped date whose buyers have erased their account: a count, never a name. */
+	erased_dropped: number;
+}
+
+/// The orders with those marks on them. An erased buyer's payment has no order
+/// left, so it joins as one with nothing to tell it apart (decisions § 3503).
+export function markedOrders<T extends RefundableOrder & { id: string; instance_start: string }>(
+	orders: readonly T[],
+	marks: readonly RefundMarks[]
+): Array<RefundableOrder & { instance_start: string }> {
+	const settled = new Set(marks.flatMap((m) => m.settled_order_ids));
+	return [
+		...orders.map((o) => ({ ...o, settled: settled.has(o.id) })),
+		...marks.flatMap((m) =>
+			Array.from({ length: m.erased_dropped }, () => ({
+				instance_start: m.instance_start,
+				status: 'paid' as const,
+				refund_owed_at: null,
+				refund_initiated_at: null,
+				date_dropped_at: m.instance_start
+			}))
+		)
+	];
 }
 
 export interface OccurrenceRefunds {

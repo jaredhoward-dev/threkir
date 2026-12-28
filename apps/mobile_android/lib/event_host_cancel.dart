@@ -143,16 +143,21 @@ class RefundableOrder {
   final bool refundInitiated;
   final bool dateDropped;
 
+  /// A person has dealt with this payment by hand (decisions § 3503).
+  final bool settled;
+
   const RefundableOrder({
     required this.instanceStart,
     required this.status,
     this.refundOwed = false,
     this.refundInitiated = false,
     this.dateDropped = false,
+    this.settled = false,
   });
 
   /// Null for a row whose date cannot be read, as web skips it.
-  static RefundableOrder? fromRow(Map<String, dynamic> row) {
+  static RefundableOrder? fromRow(Map<String, dynamic> row,
+      {Set<Object?> settledIds = const {}}) {
     final at = parseIsoStrictValue(row['instance_start']);
     final status = row['status'];
     if (at == null || status is! String) return null;
@@ -162,8 +167,32 @@ class RefundableOrder {
       refundOwed: row['refund_owed_at'] != null,
       refundInitiated: row['refund_initiated_at'] != null,
       dateDropped: row['date_dropped_at'] != null,
+      settled: settledIds.contains(row['id']),
     );
   }
+}
+
+/// [orders] rows with `event_refund_marks` on them: which a person has settled,
+/// and one order with nothing to tell it apart for each payment of a buyer who
+/// erased their account. Twin of web's `markedOrders`.
+List<RefundableOrder> markedRefundOrders(
+  Iterable<Map<String, dynamic>> orders,
+  Iterable<Map<String, dynamic>> marks,
+) {
+  final settled = {
+    for (final m in marks) ...(m['settled_order_ids'] as List).cast<Object?>()
+  };
+  return [
+    for (final row in orders)
+      ?RefundableOrder.fromRow(row, settledIds: settled),
+    for (final m in marks)
+      for (var i = 0; i < (m['erased_dropped'] as int); i++)
+        ?RefundableOrder.fromRow({
+          'instance_start': m['instance_start'],
+          'status': 'paid',
+          'date_dropped_at': m['instance_start'],
+        }),
+  ];
 }
 
 /// Where the refunds of one occurrence stand, for its organisers. Dart twin of
@@ -174,6 +203,7 @@ typedef OccurrenceRefundState = ({
   int inFlight,
   int returned,
   int dropped,
+  int settled,
   int done,
 });
 
@@ -181,11 +211,19 @@ OccurrenceRefundState occurrenceRefundState(
   Iterable<RefundableOrder> orders, {
   required bool cancelled,
 }) {
-  var owed = 0, inFlight = 0, returned = 0, dropped = 0, done = 0;
+  var owed = 0, inFlight = 0, returned = 0, dropped = 0, settled = 0, done = 0;
   for (final o in orders) {
     switch (o.status) {
       case 'refunded':
         done++;
+      case 'refund_failed' || 'paid' || 'partially_refunded'
+          when o.settled &&
+              (o.status == 'refund_failed' ||
+                  cancelled ||
+                  o.refundInitiated ||
+                  o.refundOwed ||
+                  o.dateDropped):
+        settled++;
       case 'refund_failed':
         returned++;
       case 'pending':
@@ -205,6 +243,7 @@ OccurrenceRefundState occurrenceRefundState(
     inFlight: inFlight,
     returned: returned,
     dropped: dropped,
+    settled: settled,
     done: done,
   );
 }
@@ -234,6 +273,7 @@ List<OccurrenceRefunds> occurrenceRefunds(
                   state.inFlight +
                   state.returned +
                   state.dropped +
+                  state.settled +
                   state.done >
               0)
         (instanceStart: at, cancelled: cancelled.contains(at), state: state),

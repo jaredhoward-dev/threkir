@@ -45,6 +45,8 @@ interface World {
   retained?: Row[];
   retainedFail?: boolean;
   settled?: string[];
+  /// What `event_date_kept_payments` answers.
+  kept?: string[] | 'error';
   /// What each read of the date answers; the last one stands.
   states: State[];
   orders: Row[];
@@ -112,6 +114,10 @@ async function press(world: World) {
     if (name === 'can_cancel_event_occurrence') {
       assertEquals(args, { p_event_id: EVENT });
       return Promise.resolve(world.allowed === 'error' ? { data: null, error: { code: '57014' } } : { data: world.allowed ?? true, error: null });
+    }
+    if (name === 'event_date_kept_payments') {
+      assertEquals(args, { p_event_id: EVENT, p_instance_start: DATE });
+      return Promise.resolve(world.kept === 'error' ? { data: null, error: { code: '57014' } } : { data: world.kept ?? [], error: null });
     }
     assertEquals([name, args], ['event_date_refund_state', { p_event_id: EVENT, p_instance_start: DATE }]);
     const state = world.states[Math.min(reads++, world.states.length - 1)];
@@ -256,6 +262,24 @@ Deno.test('a refused refund of an erased buyer is a count, never an id, and stay
 Deno.test('a dropped date refunds what the database marked for an erased buyer, not one that stands', async () => {
   const r = await press({ states: ['dropped'], orders: [], retained: [kept('k', { state: 'needs_person' }), kept('held', { state: 'refunded' })] });
   assertEquals([r.body.refunds, r.refunded], [summary({ initiated: 1 }), ['pi_k']]);
+});
+
+Deno.test('a payment its buyer kept is left alone on a dropped date, and refunded once the date is called off', async () => {
+  const world = (state: State): World => ({
+    states: [state],
+    orders: [dropped('a'), dropped('b')],
+    retained: [kept('k', { state: 'needs_person' }), kept('m', { state: 'needs_person' })],
+    settled: ['date_dropped'],
+    kept: ['b', 'k'],
+  });
+  const off = await press(world('dropped'));
+  assertEquals([off.body.refunds, off.refunded], [summary({ initiated: 2 }), ['pi_a', 'pi_m']]);
+  assertEquals((await press(world('called_off'))).refunded, ['pi_a', 'pi_b', 'pi_k', 'pi_m']);
+});
+
+Deno.test('not knowing which payments were kept refunds none of them', async () => {
+  const r = await press({ states: ['dropped'], orders: [dropped('a')], kept: 'error' });
+  assertEquals([r.status, r.body, r.refunded, r.writes], [500, { error: 'refund_failed' }, [], []]);
 });
 
 Deno.test('an erased buyer paid back by hand is not paid twice, and one who took another date is', async () => {

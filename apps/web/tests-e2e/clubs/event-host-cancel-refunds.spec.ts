@@ -287,6 +287,30 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
 	});
 
+	test('a payment settled by hand is said to be settled and has nothing to press', async ({ page }) => {
+		const title = `e2e-hostcancel-hand ${Date.now()}`;
+		const startsAt = weeksOut(1);
+		const id = await pricedClass(title, startsAt);
+		await insertOrder(id, startsAt, USER_B.id, 'paid', false);
+		await cancelAsService(id, startsAt);
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		const panel = page.getByTestId('occurrence-refunds');
+		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(1);
+
+		const admin = getAdminClient();
+		const { data: order, error } = await admin.from('event_orders').select('id').eq('event_id', id).single();
+		if (error) throw new Error(`order read failed: ${error.message}`);
+		const { error: settleError } = await admin
+			.from('payment_problem_settlements')
+			.insert({ problem_id: order.id, reason: 'refund_returned', note: 'bank transfer' });
+		if (settleError) throw new Error(`settling failed: ${settleError.message}`);
+
+		await page.reload();
+		await expect(panel).toContainText('1 payment was settled by hand');
+		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
+	});
+
 	test('Refund now says apart who had been paid back by hand', async ({ page }) => {
 		const title = `e2e-hostcancel-byhand ${Date.now()}`;
 		const startsAt = weeksOut(1);

@@ -5672,6 +5672,7 @@
   "eventRefundsInFlight": "{count, plural, one{{count} Erstattung läuft} other{{count} Erstattungen laufen}}.",
   "eventRefundsReturned": "{count, plural, one{{count} Erstattung wurde von der Bank zurückgeschickt und muss} other{{count} Erstattungen wurden von der Bank zurückgeschickt und müssen}} noch auf anderem Weg ausgezahlt werden.",
   "eventRefundsDropped": "{count, plural, one{{count} angemeldete Person hat} other{{count} angemeldete Personen haben}} für diesen Termin bezahlt, der nicht mehr im Plan steht, und keine Erstattung erhalten. Setze den Termin wieder an oder erstatte jetzt den Betrag.",
+  "eventRefundsSettled": "{count, plural, one{{count} Zahlung wurde} other{{count} Zahlungen wurden}} von Hand geklärt. Hier ist nichts mehr zu erstatten.",
   "eventRefundsDone": "{count, plural, one{{count} Erstattung ist} other{{count} Erstattungen sind}} abgeschlossen.",
   "eventRefundsAuto": "Wir versuchen es jede Stunde erneut.",
   "eventRefundsRetry": "Jetzt erstatten",

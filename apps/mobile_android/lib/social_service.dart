@@ -2819,7 +2819,9 @@ class SocialService extends ChangeNotifier {
               ascending: byId.ascending, nullsFirst: byId.nullsFirst)
           .limit(limit);
     });
-    return [for (final row in rows) ?RefundableOrder.fromRow(row)];
+    final marks = await _c
+        .rpc<List<dynamic>>('event_refund_marks', params: {'p_event_id': eventId});
+    return markedRefundOrders(rows, marks.cast<Map<String, dynamic>>());
   }
 
   /// End a recurring series now and call off every remaining occurrence anyone
