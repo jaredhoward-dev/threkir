@@ -4413,6 +4413,7 @@ export const messages = {
 	"routePreview.finish": "ゴール",
 	"routePreview.scrubLabel": "ルートプレビューをスクラブ",
 	"segmentEfforts.checking": "セグメントを確認中…",
+	"segmentEfforts.checkSlow": "確認に時間がかかっています。セグメントのタイムは、後でこのランをもう一度開いて確認してください。",
 	"segmentEfforts.none": "このランにセグメントの記録はありません。",
 	"segmentEfforts.linkHint": "セグメントはルートごとに照合されます。このランを保存済みルートに紐付けると、そのランキングで競えます。",
 	"segmentEfforts.catalogueHeading": "有名なセグメント",

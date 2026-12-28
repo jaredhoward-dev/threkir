@@ -1933,7 +1933,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           api: widget.apiClient!,
           runId: run.id,
           routeId: run.routeId,
-          refresh: _courseLinkChecks,
+          refresh: _courseLinkChecks + _parkCourseClaims,
+          routeLinks: _routeLinks,
         ),
       ],
 

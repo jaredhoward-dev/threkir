@@ -912,7 +912,8 @@ a read that failed, is asked again every 30 seconds, six checks in all
 (`COURSE_LINK_RECHECK_CAP`, the phone's `kCourseLinkRecheckCap`), and none
 while the page is hidden; after the last the line says it is taking a while
 and to open the run again later. The Segments list and the attempt cards are
-read again after each check.
+read again after each check, and the Segments list also after Add to board
+(decisions § 3515).
 
 **Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
 `run_park_course_times` returns (`groupCourseTimes` in

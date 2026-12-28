@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../lib/course_timing_note.dart';
 import '../lib/fitness_surface_requests.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/global_segments_screen.dart';
@@ -154,6 +157,81 @@ class _ChangingApi extends _EffortsApi {
       current ?? (throw StateError('offline'));
 }
 
+/// A run just linked to route-1: [scored] is whether the server has timed it
+/// there, throwing while it is null, and [times] is what it has written.
+class _LinkedApi extends _EffortsApi {
+  _LinkedApi({super.globalEfforts});
+
+  bool? scored = false;
+  List<SegmentEffortWithSegment>? times = const [];
+  int asked = 0;
+
+  @override
+  Future<Map<String, RouteAttempt>> fetchRouteAttempts(String routeId) async {
+    asked++;
+    expect(routeId, 'route-1');
+    final answer = scored ?? (throw StateError('offline'));
+    return {
+      'run-0': const RouteAttempt(runId: 'run-0', scored: true, isAttempt: true),
+      'run-1': RouteAttempt(runId: 'run-1', scored: answer, isAttempt: answer),
+    };
+  }
+
+  @override
+  Future<List<SegmentEffortWithSegment>> fetchEffortsForRunWithSegments(
+    String runId,
+  ) async =>
+      times ?? (throw StateError('offline'));
+}
+
+/// Answers each route read when the test completes it.
+class _HeldApi extends _EffortsApi {
+  final reads = <Completer<List<SegmentEffortWithSegment>>>[];
+
+  @override
+  Future<List<SegmentEffortWithSegment>> fetchEffortsForRunWithSegments(
+    String runId,
+  ) {
+    final read = Completer<List<SegmentEffortWithSegment>>();
+    reads.add(read);
+    return read.future;
+  }
+}
+
+const _linkEvery = Duration(seconds: 30);
+
+Future<void> _pumpLinked(
+  WidgetTester tester,
+  ApiClient api, {
+  String? routeId = 'route-1',
+  int routeLinks = 0,
+  int refresh = 0,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: RunSegmentEfforts(
+          api: api,
+          runId: 'run-1',
+          routeId: routeId,
+          refresh: refresh,
+          routeLinks: routeLinks,
+          recheckInterval: _linkEvery,
+        ),
+      ),
+    ),
+  );
+  await _settle(tester);
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump();
+  }
+}
+
 class _CatalogueBrowseApi extends _EffortsApi {
   _CatalogueBrowseApi({super.globalEfforts});
 
@@ -224,6 +302,124 @@ void main() {
       expect(rankPillColors(theme, null), isNot(rankPillColors(theme, 1)));
       expect(rankPillColors(theme, null), rankPillColors(theme, 99));
     });
+  });
+
+  group('RunSegmentEfforts — after the run is linked to a route', () {
+    const checking = 'Checking segments…';
+    const slow =
+        'This is taking a while. Open this run again later to see its segment times.';
+    const none = 'No segment efforts on this run.';
+
+    testWidgets('the list is not called empty until the server has timed the run',
+        (tester) async {
+      final api = _LinkedApi();
+      await _pumpLinked(tester, api, routeId: null);
+      expect(api.asked, 0);
+      await _pumpLinked(tester, api, routeLinks: 1);
+      expect(find.text(checking), findsOneWidget);
+      expect(find.text(none), findsNothing);
+
+      api.scored = true;
+      api.times = [_routeEffort()];
+      await tester.pump(_linkEvery);
+      await _settle(tester);
+      expect(find.text('Canal Straight'), findsOneWidget);
+      expect(find.text(checking), findsNothing);
+      expect(api.asked, 2);
+
+      await tester.pump(_linkEvery * 3);
+      expect(api.asked, 2, reason: 'nothing is asked once the times are in');
+    });
+
+    testWidgets('a run the server timed over no segment then says so',
+        (tester) async {
+      final api = _LinkedApi()..scored = true;
+      await _pumpLinked(tester, api, routeId: null);
+      await _pumpLinked(tester, api, routeLinks: 1);
+      expect(find.text(none), findsOneWidget);
+      expect(find.text(checking), findsNothing);
+    });
+
+    testWidgets('a list first built after the link waits too', (tester) async {
+      await _pumpLinked(tester, _LinkedApi(), routeLinks: 1);
+      expect(find.text(checking), findsOneWidget);
+      expect(find.text(none), findsNothing);
+    });
+
+    testWidgets('a times read that fails after the yes is not an empty list',
+        (tester) async {
+      final api = _LinkedApi();
+      await _pumpLinked(tester, api, routeId: null);
+      api.scored = true;
+      api.times = null;
+      await _pumpLinked(tester, api, routeLinks: 1);
+      expect(find.text(checking), findsOneWidget);
+      expect(find.text(none), findsNothing);
+    });
+
+    testWidgets('the catalogue rows stay beside the note', (tester) async {
+      final api = _LinkedApi(globalEfforts: [_catalogueEffort()]);
+      await _pumpLinked(tester, api, routeId: null);
+      await _pumpLinked(tester, api, routeLinks: 1);
+      expect(find.text('Harlem Hill'), findsOneWidget);
+      expect(find.text(checking), findsOneWidget);
+    });
+
+    testWidgets('the checks stop at the cap and say it is taking a while',
+        (tester) async {
+      final api = _LinkedApi()..scored = null;
+      await _pumpLinked(tester, api, routeId: null);
+      await _pumpLinked(tester, api, routeLinks: 1);
+      for (var i = 1; i < kCourseLinkRecheckCap; i++) {
+        expect(find.text(checking), findsOneWidget);
+        await tester.pump(_linkEvery);
+        await _settle(tester);
+      }
+      expect(find.text(slow), findsOneWidget);
+      expect(find.text(none), findsNothing);
+      await tester.pump(_linkEvery * 3);
+      expect(api.asked, kCourseLinkRecheckCap);
+    });
+
+    testWidgets('nothing is asked in the background, and the return asks at once',
+        (tester) async {
+      final api = _LinkedApi();
+      await _pumpLinked(tester, api, routeId: null);
+      await _pumpLinked(tester, api, routeLinks: 1);
+      expect(api.asked, 1);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump(_linkEvery * 3);
+      expect(api.asked, 1);
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await _settle(tester);
+      expect(api.asked, 2);
+    });
+  });
+
+  testWidgets('a first read that answers after a refresh does not undo it',
+      (tester) async {
+    final api = _HeldApi();
+    await _pumpLinked(tester, api);
+    await _pumpLinked(tester, api, refresh: 1);
+    expect(api.reads, hasLength(2));
+    api.reads[1].complete([_routeEffort()]);
+    await _settle(tester);
+    expect(find.text('Canal Straight'), findsOneWidget);
+    api.reads[0].complete(const []);
+    await _settle(tester);
+    expect(find.text('Canal Straight'), findsOneWidget);
   });
 
   group('RunSegmentEfforts — catalogue efforts', () {

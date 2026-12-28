@@ -16,6 +16,8 @@ import { acceptCookieConsent } from '../fixtures/helpers';
  *   - An unlinked run that fits two saved routes asks which, and files the
  *     run under the one the runner picks.
  *   - An unlinked run that fits one saved route keeps the one-tap link.
+ *   - Once linked, the times over the route's own segments appear when the
+ *     server has timed the run, without a reload.
  */
 
 const uniq = (prefix: string) => `${prefix} ${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -143,6 +145,54 @@ test.describe('after the run: attempts and links on a saved route', () => {
 		} finally {
 			if (runId) await deleteRun(runId).catch(() => {});
 			for (const id of routeIds) await deleteRoute(id).catch(() => {});
+		}
+	});
+
+	test('once linked, the segment times appear when the server has timed the run', async ({ page }) => {
+		let routeId = '';
+		let runId = '';
+		const segment = uniq('e2e-link-segment');
+		try {
+			routeId = await insertRoute({
+				user_id: USER_A.id,
+				name: uniq('e2e-link-timed'),
+				waypoints: northLine(1200),
+				distance_m: 1200,
+			});
+			const { error } = await getAdminClient().from('segments').insert({
+				route_id: routeId,
+				name: segment,
+				start_distance_m: 200,
+				end_distance_m: 800,
+				author_id: USER_A.id,
+			});
+			if (error) throw error;
+			runId = await insertRun({
+				user_id: USER_A.id,
+				started_at: '2026-04-26T08:00:00Z',
+				duration_s: 600,
+				distance_m: 1200,
+				track: northTrack(1200, 2, '2026-04-26T08:00:00Z'),
+			});
+
+			await page.clock.install();
+			await page.goto(`/runs/${runId}`);
+			await expect(page.getByTestId('run-segment-efforts-none')).toBeVisible({ timeout: 15_000 });
+			await page.locator('.route-suggest-banner').getByRole('button', { name: 'Link', exact: true }).click();
+			const note = page.getByTestId('run-segment-efforts-link-check');
+			await expect(note).toHaveText('Checking segments…');
+			await expect(page.getByTestId('run-segment-efforts-none')).toHaveCount(0);
+
+			// Nothing drains the job queue here, so this is the pass the link queued.
+			await scoreRunOnServer(runId);
+			await page.clock.fastForward(30_000);
+			const row = page.getByTestId('run-segment-efforts').locator('li').filter({ hasText: segment });
+			await expect(row).toHaveCount(1, { timeout: 15_000 });
+			await expect(row.locator('.time')).toHaveText('5:00');
+			await expect(note).toHaveCount(0);
+		} finally {
+			if (runId) await deleteRun(runId).catch(() => {});
+			if (routeId) await deleteRoute(routeId).catch(() => {});
 		}
 	});
 

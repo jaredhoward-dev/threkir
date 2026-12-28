@@ -13102,6 +13102,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runSegEffortsChecking => 'A verificar segmentos…';
 
   @override
+  String get runSegEffortsCheckSlow =>
+      'Está a demorar mais do que o habitual. Volte a abrir esta corrida mais tarde para ver os tempos dos segmentos.';
+
+  @override
   String get runSegEffortsNoRoute =>
       'Os segmentos são associados por rota — vincule esta corrida a uma rota guardada para competir nas classificações dela.';
 
@@ -42616,6 +42620,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runSegEffortsChecking => 'Verificando segmentos…';
+
+  @override
+  String get runSegEffortsCheckSlow =>
+      'Isso está demorando mais do que o normal. Abra esta corrida de novo mais tarde para ver os tempos dos segmentos.';
 
   @override
   String get runSegEffortsNoRoute =>

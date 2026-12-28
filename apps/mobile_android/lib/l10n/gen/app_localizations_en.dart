@@ -12953,6 +12953,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runSegEffortsChecking => 'Checking segments…';
 
   @override
+  String get runSegEffortsCheckSlow =>
+      'This is taking a while. Open this run again later to see its segment times.';
+
+  @override
   String get runSegEffortsNoRoute =>
       'Segments are matched per route — link this run to a saved route to compete on its leaderboards.';
 

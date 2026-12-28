@@ -4418,6 +4418,7 @@ export const messages = {
 	"routePreview.finish": "Fin",
 	"routePreview.scrubLabel": "Desplazarse por la vista previa de la ruta",
 	"segmentEfforts.checking": "Comprobando segmentos…",
+	"segmentEfforts.checkSlow": "Está tardando más de lo normal. Vuelve a abrir esta carrera más tarde para ver sus tiempos de segmento.",
 	"segmentEfforts.none": "No hay intentos de segmento en esta carrera.",
 	"segmentEfforts.linkHint": "Los segmentos se emparejan por ruta: vincula esta carrera a una ruta guardada para competir en sus clasificaciones.",
 	"segmentEfforts.catalogueHeading": "Segmentos famosos",

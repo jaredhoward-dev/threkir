@@ -19634,6 +19634,12 @@ abstract class AppLocalizations {
   /// **'Checking segments…'**
   String get runSegEffortsChecking;
 
+  /// Run detail Segments list after the run was linked to a route, once the wait for the server to time it has gone on for minutes
+  ///
+  /// In en, this message translates to:
+  /// **'This is taking a while. Open this run again later to see its segment times.'**
+  String get runSegEffortsCheckSlow;
+
   /// Hint when a run isn't linked to a route so no segments apply
   ///
   /// In en, this message translates to:

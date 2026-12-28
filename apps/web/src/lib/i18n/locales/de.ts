@@ -4418,6 +4418,7 @@ export const messages = {
 	"routePreview.finish": "Ziel",
 	"routePreview.scrubLabel": "Durch die Routenvorschau scrubben",
 	"segmentEfforts.checking": "Segmente werden geprüft…",
+	"segmentEfforts.checkSlow": "Das dauert gerade länger. Öffne diesen Lauf später noch einmal, um die Segmentzeiten zu sehen.",
 	"segmentEfforts.none": "Keine Segment-Versuche bei diesem Lauf.",
 	"segmentEfforts.linkHint": "Segmente werden pro Route zugeordnet — verknüpfe diesen Lauf mit einer gespeicherten Route, um auf ihren Bestenlisten anzutreten.",
 	"segmentEfforts.catalogueHeading": "Berühmte Segmente",

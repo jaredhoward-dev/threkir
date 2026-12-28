@@ -103,6 +103,14 @@ loses its score and segment times while it keeps its link.
   start or a detour earns no time for a stretch not run. The fastest such pass
   is the effort, in the route's own direction only. `segment-match` is the one
   writer of `segment_efforts`; both run details only read them.
+- **Segment times after a link.** The link queues the pass, so the run's
+  Segments list (`RunSegmentEfforts.svelte`, `run_segment_efforts.dart`) asks
+  `route_attempts` whether the run is `scored` on the route and reads its
+  times after a yes: `record_route_coverage` writes the score and the times
+  together. Until then it says it is checking, never that the run has no
+  segment times. It asks every 30 seconds, six times at most, none while the
+  page is hidden, then says it is taking a while and to open the run again
+  later (decisions § 3515).
 - **Linking an unlinked run.** `route_link_candidates(track)` returns the
   caller's own routes whose line passes the track, with their lines, and
   `routesTheRunFits` keeps those the run covers as an attempt and is within 20%

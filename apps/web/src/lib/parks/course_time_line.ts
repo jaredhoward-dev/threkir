@@ -95,7 +95,9 @@ export const COURSE_TIME_RECHECK_CAP = 20;
  * the run to a route (three minutes). The link itself moves a scored run's
  * time onto the board, so the first check nearly always settles it; only a
  * run whose scoring pass is still to come needs the others (decisions
- * § 3498). The phone's `kCourseLinkRecheckCap`.
+ * § 3498). The Segments list waits on the same cadence for the pass the link
+ * queues over the route's own segments (decisions § 3515). The phone's
+ * `kCourseLinkRecheckCap`.
  */
 export const COURSE_LINK_RECHECK_CAP = 6;
 

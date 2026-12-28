@@ -16838,6 +16838,10 @@
   "@runSegEffortsChecking": {
     "description": "Loading state while segment efforts are computed"
   },
+  "runSegEffortsCheckSlow": "This is taking a while. Open this run again later to see its segment times.",
+  "@runSegEffortsCheckSlow": {
+    "description": "Run detail Segments list after the run was linked to a route, once the wait for the server to time it has gone on for minutes"
+  },
   "runSegEffortsNoRoute": "Segments are matched per route — link this run to a saved route to compete on its leaderboards.",
   "@runSegEffortsNoRoute": {
     "description": "Hint when a run isn't linked to a route so no segments apply"

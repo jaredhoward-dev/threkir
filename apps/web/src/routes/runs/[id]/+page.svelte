@@ -2774,6 +2774,9 @@
 			ontimes={(times, forRunId) => (parkCourseTimesRead = { runId: forRunId, times })}
 			linked={courseLinked}
 			onlinkcheck={onCourseLinkCheck}
+			onclaimed={(forRunId) => {
+				if (run?.id === forRunId) effortsRefresh++;
+			}}
 		/>
 		<RunCourseTimeLine status={courseTime} />
 		<RunParkCourseAttempts
@@ -2837,7 +2840,7 @@
 		     stays gated on route_id. -->
 		<section class="section">
 			<h2>{m('runDetail.segments')}</h2>
-			<RunSegmentEfforts runId={run.id} routeId={run.route_id} refresh={effortsRefresh} />
+			<RunSegmentEfforts runId={run.id} routeId={run.route_id} refresh={effortsRefresh} linked={courseLinked} />
 		</section>
 		{#if run.route_id}
 			<section class="section">

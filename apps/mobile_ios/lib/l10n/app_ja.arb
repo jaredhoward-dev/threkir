@@ -3374,6 +3374,7 @@
   "runSegEffortsStateExcluded": "除外",
   "runSegEffortsStateUnderReview": "確認中",
   "runSegEffortsChecking": "セグメントを確認中…",
+  "runSegEffortsCheckSlow": "確認に時間がかかっています。セグメントのタイムは、後でこのランをもう一度開いて確認してください。",
   "runSegEffortsNoRoute": "セグメントはルートごとに照合されます。このランを保存済みルートに紐付けると、そのランキングで競えます。",
   "runSegEffortsEmpty": "このランにセグメント記録はありません。",
   "workoutReviewTitle": "ワークアウト",

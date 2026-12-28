@@ -3374,6 +3374,7 @@
   "runSegEffortsStateExcluded": "Excluido",
   "runSegEffortsStateUnderReview": "En revisión",
   "runSegEffortsChecking": "Comprobando segmentos…",
+  "runSegEffortsCheckSlow": "Está tardando más de lo normal. Vuelve a abrir esta carrera más tarde para ver sus tiempos de segmento.",
   "runSegEffortsNoRoute": "Los segmentos se asocian por ruta: vincula esta carrera a una ruta guardada para competir en sus clasificaciones.",
   "runSegEffortsEmpty": "No hay intentos de segmento en esta carrera.",
   "workoutReviewTitle": "Entrenamiento",

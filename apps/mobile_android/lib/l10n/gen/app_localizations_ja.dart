@@ -12116,6 +12116,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runSegEffortsChecking => 'セグメントを確認中…';
 
   @override
+  String get runSegEffortsCheckSlow =>
+      '確認に時間がかかっています。セグメントのタイムは、後でこのランをもう一度開いて確認してください。';
+
+  @override
   String get runSegEffortsNoRoute =>
       'セグメントはルートごとに照合されます。このランを保存済みルートに紐付けると、そのランキングで競えます。';
 
