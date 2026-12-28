@@ -12,7 +12,7 @@ go 1.27.5
 
 require (
 	github.com/alicebob/miniredis/v2 v2.41.0
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/redis/go-redis/v9 v9.24.1
 	golang.org/x/image v0.49.0
