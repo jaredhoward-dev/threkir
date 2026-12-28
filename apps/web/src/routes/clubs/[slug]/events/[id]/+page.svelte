@@ -21,6 +21,7 @@
 		RACE_RESULTS_POLL_CAP_MS,
 		RACE_RESULTS_POLL_FOR_MS,
 		RACE_RESULTS_POLL_MS,
+		raceRearmMs,
 		startRacePoll
 	} from '#lib/runs/race_poll.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
