@@ -251,7 +251,7 @@ test('the trashed run ids follow every page and leave out other kinds', async ()
 	const asked: (string | null)[] = [];
 	const pages = [
 		deletedItemsPage(
-			[row({ item_kind: 'run', item_id: 'a', deleted_at: 'first', distance_m: 5000 }), row({ item_id: 'f', deleted_at: 'second' })],
+			[row({ item_kind: 'run', item_id: 'a', deleted_at: 'first', distance_m: 5000, duration_s: 1800 }), row({ item_id: 'f', deleted_at: 'second' })],
 			2,
 		),
 		deletedItemsPage(
@@ -265,7 +265,7 @@ test('the trashed run ids follow every page and leave out other kinds', async ()
 		return pages[asked.length - 1];
 	});
 	assert.deepEqual([...ids.keys()], ['a', 'b']);
-	assert.deepEqual([...ids.values()].map((r) => r.distanceM), [5000, null]);
+	assert.deepEqual([...ids.values()].map((r) => [r.distanceM, r.durationS]), [[5000, 1800], [null, null]]);
 	assert.deepEqual(asked, [null, 'second', 'fourth']);
 });
 

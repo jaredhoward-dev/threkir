@@ -1,7 +1,7 @@
 import { restoredCopyId } from '../backup/copy_id';
 import { isEntityId } from '../core/entity_id';
 import type { DeletedRun } from '../settings/recently_deleted';
-import { isDeletedRun } from './garmin_dedupe';
+import { isDeletedRun, type ImportedFileRun } from './garmin_dedupe';
 
 /// The namespace of the one element this app adds to a run's GPX or TCX:
 /// `<threkir:run>` holding the run's id, among the track's or the activity's
@@ -42,13 +42,13 @@ async function exportedRunHere(
 
 /// What the account has of a run an import is about to add: the run itself, or
 /// one in Recently deleted. A file this app wrote names it; any other is known
-/// by its start and distance.
+/// by its start, distance and duration.
 export async function knownRun(
 	userId: string,
-	file: { exportedRunId: string | null; startedAt: string; distancesM: readonly number[] },
+	file: ImportedFileRun & { exportedRunId: string | null },
 	owned: { has(id: string): boolean },
 	deleted: ReadonlyMap<string, DeletedRun>,
 ): Promise<'skipped' | 'trashed' | null> {
 	const here = file.exportedRunId === null ? null : await exportedRunHere(userId, file.exportedRunId, owned, deleted);
-	return here ?? (isDeletedRun(file.startedAt, file.distancesM, deleted.values()) ? 'trashed' : null);
+	return here ?? (isDeletedRun(file, deleted.values()) ? 'trashed' : null);
 }

@@ -31,6 +31,7 @@ export interface DeletedItemRow {
 	gone_on_strava?: boolean;
 	/// A run's; null for the rest, missing from a database older than this build.
 	distance_m?: number | null;
+	duration_s?: number | null;
 }
 
 export interface DeletedItem {
@@ -46,10 +47,11 @@ export interface DeletedItem {
 	/// even when it is restored (decisions § 3412).
 	goneOnStrava: boolean;
 	distanceM: number | null;
+	durationS: number | null;
 }
 
 /// What an import can know a deleted run by when a file does not name it.
-export type DeletedRun = Pick<DeletedItem, 'itemDate' | 'distanceM'>;
+export type DeletedRun = Pick<DeletedItem, 'itemDate' | 'distanceM' | 'durationS'>;
 
 /// Null for a kind added to the database since this build, which has no name
 /// to show it by. The phone leaves it out too.
@@ -66,6 +68,7 @@ export function asDeletedItem(row: DeletedItemRow): DeletedItem | null {
 		expiresAt: row.expires_at,
 		goneOnStrava: row.gone_on_strava === true,
 		distanceM: row.distance_m ?? null,
+		durationS: row.duration_s ?? null,
 	};
 }
 

@@ -102,13 +102,38 @@ test('isStoredCopy answers the case table the worker, the sync and the phone rep
 
 test('a deleted run is known by its second, or by its start and distance', () => {
 	const at = ms('2026-04-09T07:00:00Z');
+	const file = { startedAt: new Date(at).toISOString(), distancesM: [5000], durationS: 1800 };
 	const deleted = (laterMs: number, distanceM: number | null) =>
-		isDeletedRun(new Date(at).toISOString(), [5000], [{ itemDate: new Date(at + laterMs).toISOString(), distanceM }]);
+		isDeletedRun(file, [{ itemDate: new Date(at + laterMs).toISOString(), distanceM, durationS: 1800 }]);
 	assert.equal(deleted(900, 9000), true);
 	assert.equal(deleted(900, null), true);
 	assert.equal(deleted(1000, null), false);
 	assert.equal(deleted(180_000, 5200), true);
 	assert.equal(deleted(180_000, 5300), false);
 	assert.equal(deleted(181_000, 5000), false);
-	assert.equal(isDeletedRun(new Date(at).toISOString(), [5000], [{ itemDate: null, distanceM: 5000 }]), false);
+	assert.equal(isDeletedRun(file, [{ itemDate: null, distanceM: 5000, durationS: 1800 }]), false);
+});
+
+test('isDeletedRun answers the case table the phone replays', () => {
+	type Known = { start_s: number; distance_m: number | null; duration_s: number | null };
+	const cases = JSON.parse(
+		readFileSync(new URL('../../../../../fixtures/strava_other_upload_cases.json', import.meta.url), 'utf8'),
+	).deleted_run_cases as Array<{
+		name: string;
+		candidate: { start_s: number; distance_m: number; duration_s: number };
+		deleted: Known;
+		deleted_run: boolean;
+	}>;
+	assert.ok(cases.length >= 15);
+	const at = (s: number) => new Date(ms('2026-04-09T07:00:00Z') + s * 1000).toISOString();
+	for (const { name, candidate, deleted, deleted_run } of cases) {
+		assert.equal(
+			isDeletedRun(
+				{ startedAt: at(candidate.start_s), distancesM: [candidate.distance_m], durationS: candidate.duration_s },
+				[{ itemDate: at(deleted.start_s), distanceM: deleted.distance_m, durationS: deleted.duration_s }],
+			),
+			deleted_run,
+			name,
+		);
+	}
 });

@@ -16,7 +16,7 @@
 --   9. Consent withdrawal empties its heart rate.
 --  10. Another account's deletion takes its rows out of the trash.
 begin;
-select plan(94);
+select plan(95);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('5e000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
@@ -245,6 +245,7 @@ select is((select run_count from routes where id = pg_temp.u('e1')), 0, 'the rou
 select is((select completed_run_id from plan_workouts where id = pg_temp.u('f3')), null, 'the workout is open again');
 select results_eq($$ select item_kind, name from list_deleted_items() $$, $$ values ('run', 'Morning run') $$, 'it is listed by its title');
 select is((select distance_m from list_deleted_items() where item_id = pg_temp.u('1')), 5000.25::double precision, 'with how far it went, for an import to know it by');
+select is((select duration_s from list_deleted_items() where item_id = pg_temp.u('1')), 1500, 'and how long it lasted, to tell it from the next lap');
 select is((select count(*)::int from run_deletions where run_id = pg_temp.u('1')), 1, 'phones are told to drop their copy');
 select ok(not exists (select 1 from deleted_items d where d.content ?| array['run_shares', 'private.run_signal_quality', 'run_track_extents']
                         or d.content::text like '%Great run%'),

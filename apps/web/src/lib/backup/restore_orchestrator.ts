@@ -531,7 +531,14 @@ export async function restoreOrchestrate(
 			if (
 				!here &&
 				(owned.trashedRuns.has(newId) ||
-					isDeletedRun(String(r.started_at), [Number(r.distance_m ?? 0)], owned.trashedRuns.values()))
+					isDeletedRun(
+						{
+							startedAt: String(r.started_at),
+							distancesM: [Number(r.distance_m ?? 0)],
+							durationS: Number(r.duration_s ?? 0)
+						},
+						owned.trashedRuns.values()
+					))
 			) {
 				result.runsInTrash++;
 				i++;

@@ -416,6 +416,28 @@ void main() {
         }
       });
 
+      test('$how: a run that began after the deleted one had ended goes up',
+          () async {
+        fake.trash.add(original);
+        for (final (seconds, same) in [
+          (60, false),
+          (91, true),
+          (0, true),
+          // A database that gives no duration.
+          (null, true),
+        ]) {
+          fake.sent.clear();
+          fake.deleted = {
+            'item_date': '2026-04-09T06:58:30+00:00',
+            'distance_m': 5000,
+            'duration_s': ?seconds,
+          };
+          final outcome = await push([strava()]);
+          expect(fake.sent, hasLength(same ? 0 : 1), reason: '$seconds s');
+          if (same) expect(outcome.inTrash, {'strava-run'});
+        }
+      });
+
       test('$how: a near copy of a deleted run goes up when the account has the '
           'run, or the runner asked', () async {
         fake.trash.add(original);

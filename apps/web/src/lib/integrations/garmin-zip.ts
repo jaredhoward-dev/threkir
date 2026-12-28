@@ -451,7 +451,7 @@ async function importFitFile(
 	}
 	const known = await knownRun(
 		collector.uid,
-		{ exportedRunId, startedAt: parsed.startedAt, distancesM: [parsed.distance_m] },
+		{ exportedRunId, startedAt: parsed.startedAt, distancesM: [parsed.distance_m], durationS: parsed.duration_s },
 		collector.ownedIds,
 		collector.deleted,
 	);
@@ -578,7 +578,7 @@ async function importRouteFile(
 	}
 	const known = await knownRun(
 		collector.uid,
-		{ exportedRunId: activity.exportedRunId, startedAt, distancesM: [routeDistanceM, r.distance_m] },
+		{ exportedRunId: activity.exportedRunId, startedAt, distancesM: [routeDistanceM, r.distance_m], durationS },
 		collector.ownedIds,
 		collector.deleted,
 	);
@@ -639,7 +639,7 @@ async function importIndoorTcx(
 	}
 	const known = await knownRun(
 		collector.uid,
-		{ exportedRunId: exportedId, startedAt, distancesM: [summary.distanceM] },
+		{ exportedRunId: exportedId, startedAt, distancesM: [summary.distanceM], durationS: summary.durationS },
 		collector.ownedIds,
 		collector.deleted,
 	);

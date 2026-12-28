@@ -578,6 +578,7 @@ test('a file this app wrote, back from Strava, is the run it names: here, delete
 		assert.deepEqual([out.imported, out.skipped, out.trashed], expected);
 		assert.deepEqual([asked.length, asked[0].exportedRunId, account.saved.length], [1, id, expected[0]]);
 		assert.ok(Date.parse(asked[0].startedAt) > 0 && asked[0].distancesM[0] > 0);
+		assert.ok(asked[0].durationS > 0, 'how long it lasted, to tell it from a deleted lap before it');
 	}
 	const account = new Account();
 	account.knownRun = async () => {

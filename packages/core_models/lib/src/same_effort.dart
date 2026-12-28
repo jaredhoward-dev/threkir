@@ -50,18 +50,30 @@ bool isStoredCopy(TimedEffort run, TimedEffort stored) {
 }
 
 /// A run in Recently deleted, as an import can know it when a file does not
-/// name it. The distance is null from a database older than decisions § 3432.
-typedef DeletedRun = ({DateTime? startedAt, double? distanceMetres});
+/// name it. The distance is null from a database older than decisions § 3432, and
+/// the duration from one older than § 3469.
+typedef DeletedRun = ({
+  DateTime? startedAt,
+  double? distanceMetres,
+  Duration? duration,
+});
 
 /// Whether a run being imported is [deleted]: both started in the same second,
-/// which two runs cannot do, or they are one effort ([isSameEffort]). A false
+/// which two runs cannot do, or it is a copy of it ([isStoredCopy]). A false
 /// start the runner deleted can sit that close to the run they kept, so the
-/// distance has to agree. Web twin: `isDeletedRun` (`garmin_dedupe.ts`).
-bool isDeletedEffort(
-    DateTime startedAt, double distanceMetres, DeletedRun deleted) {
+/// distance has to agree, and a lap that began after the deleted one ended is a
+/// run of its own. Web twin: `isDeletedRun` (`garmin_dedupe.ts`).
+bool isDeletedEffort(TimedEffort run, DeletedRun deleted) {
   final at = deleted.startedAt;
   if (at == null) return false;
-  if (startedAt.difference(at).abs() < const Duration(seconds: 1)) return true;
+  if (run.startedAt.difference(at).abs() < const Duration(seconds: 1)) {
+    return true;
+  }
   final metres = deleted.distanceMetres;
-  return metres != null && isSameEffort(startedAt, distanceMetres, at, metres);
+  return metres != null &&
+      isStoredCopy(run, (
+        startedAt: at,
+        distanceMetres: metres,
+        duration: deleted.duration ?? Duration.zero,
+      ));
 }

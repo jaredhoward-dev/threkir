@@ -1,5 +1,5 @@
 {
-	"_comment": "Whether a run is one already held. `cases`: a Strava activity against runs held from Strava, uploaded a second time (a watch and a phone): the same start and distance, and under way at the same moment (decisions § 3315). `stored_copy_cases`: a run against runs from another source, which must also have been under way at the same moment, except that a run stored with no duration does not say when it ended and is judged by start and distance (decisions § 3448, § 3463). `cross_provider_cases`: the start and distance alone, the part the other two share. In all three, a run with no distance is never a copy: nothing but the start could say so (decisions § 3433). Replayed by the linked account's sync (`isOtherStravaUpload`, `isStoredCopy` and `isCrossProviderDuplicate` in `_shared/strava.ts`), the worker (`cross_provider.go`), web (`isOtherUpload`, and the other two in `garmin_dedupe.ts`) and the phone (`KnownEfforts`, and `isStoredCopy` and `isSameEffort` in `core_models`). `start_s` is seconds from any fixed instant; `duration_s` is the duration the run is stored with, 0 when it has none.",
+	"_comment": "Whether a run is one already held. `cases`: a Strava activity against runs held from Strava, uploaded a second time (a watch and a phone): the same start and distance, and under way at the same moment (decisions § 3315). `stored_copy_cases`: a run against runs from another source, which must also have been under way at the same moment, except that a run stored with no duration does not say when it ended and is judged by start and distance (decisions § 3448, § 3463). `cross_provider_cases`: the start and distance alone, the part the other two share. `deleted_run_cases`: a run being imported against one in Recently deleted: the same second is the same run, and otherwise the stored copy rule decides; the deleted run's distance or duration is null when the database does not give it (decisions § 3432, § 3469). In the first three, a run with no distance is never a copy: nothing but the start could say so (decisions § 3433). Replayed by the linked account's sync (`isOtherStravaUpload`, `isStoredCopy` and `isCrossProviderDuplicate` in `_shared/strava.ts`), the worker (`cross_provider.go`), web (`isOtherUpload`, and the other two in `garmin_dedupe.ts`) and the phone (`KnownEfforts`, and `isStoredCopy` and `isSameEffort` in `core_models`); `deleted_run_cases` by web (`isDeletedRun`) and `core_models` (`isDeletedEffort`) only, since the servers have no such check. `start_s` is seconds from any fixed instant; `duration_s` is the duration the run is stored with, 0 when it has none.",
 	"cases": [
 		{
 			"name": "a watch and a phone uploaded one run",
@@ -337,6 +337,98 @@
 			"candidate": {"start_s": 0, "distance_m": 5000, "duration_s": 1800},
 			"held": [],
 			"stored_copy": false
+		}
+	],
+	"deleted_run_cases": [
+		{
+			"name": "the deleted run's own file again",
+			"candidate": {"start_s": 0, "distance_m": 300, "duration_s": 60},
+			"deleted": {"start_s": 0, "distance_m": 300, "duration_s": 60},
+			"deleted_run": true
+		},
+		{
+			"name": "the deleted run from another source, a few seconds and metres apart",
+			"candidate": {"start_s": 5, "distance_m": 303, "duration_s": 58},
+			"deleted": {"start_s": 0, "distance_m": 300, "duration_s": 60},
+			"deleted_run": true
+		},
+		{
+			"name": "the lap after the deleted one, which had ended",
+			"candidate": {"start_s": 90, "distance_m": 300, "duration_s": 60},
+			"deleted": {"start_s": 0, "distance_m": 300, "duration_s": 60},
+			"deleted_run": false
+		},
+		{
+			"name": "the lap before the deleted one, ended before it began",
+			"candidate": {"start_s": -90, "distance_m": 300, "duration_s": 60},
+			"deleted": {"start_s": 0, "distance_m": 300, "duration_s": 60},
+			"deleted_run": false
+		},
+		{
+			"name": "a lap that starts the second the deleted one ends",
+			"candidate": {"start_s": 60, "distance_m": 300, "duration_s": 60},
+			"deleted": {"start_s": 0, "distance_m": 300, "duration_s": 60},
+			"deleted_run": false
+		},
+		{
+			"name": "a start one second before the deleted run ended",
+			"candidate": {"start_s": 59, "distance_m": 300, "duration_s": 60},
+			"deleted": {"start_s": 0, "distance_m": 300, "duration_s": 60},
+			"deleted_run": true
+		},
+		{
+			"name": "a long run, the starts 180 s apart",
+			"candidate": {"start_s": 180, "distance_m": 5200, "duration_s": 1800},
+			"deleted": {"start_s": 0, "distance_m": 5000, "duration_s": 1800},
+			"deleted_run": true
+		},
+		{
+			"name": "the starts 181 s apart",
+			"candidate": {"start_s": 181, "distance_m": 5000, "duration_s": 1800},
+			"deleted": {"start_s": 0, "distance_m": 5000, "duration_s": 1800},
+			"deleted_run": false
+		},
+		{
+			"name": "a deleted false start, the real run a minute later",
+			"candidate": {"start_s": 60, "distance_m": 5000, "duration_s": 1800},
+			"deleted": {"start_s": 0, "distance_m": 400, "duration_s": 90},
+			"deleted_run": false
+		},
+		{
+			"name": "the deleted run began first and is stored with no duration",
+			"candidate": {"start_s": 90, "distance_m": 300, "duration_s": 60},
+			"deleted": {"start_s": 0, "distance_m": 300, "duration_s": 0},
+			"deleted_run": true
+		},
+		{
+			"name": "the deleted run began first and the database does not give its duration",
+			"candidate": {"start_s": 90, "distance_m": 300, "duration_s": 60},
+			"deleted": {"start_s": 0, "distance_m": 300, "duration_s": null},
+			"deleted_run": true
+		},
+		{
+			"name": "the file began first and does not say how long it lasted",
+			"candidate": {"start_s": -90, "distance_m": 300, "duration_s": 0},
+			"deleted": {"start_s": 0, "distance_m": 300, "duration_s": 60},
+			"deleted_run": true
+		},
+		{
+			"name": "the same second, the distances far apart",
+			"candidate": {"start_s": 0, "distance_m": 9000, "duration_s": 3000},
+			"deleted": {"start_s": 0, "distance_m": 5000, "duration_s": 1800},
+			"deleted_run": true
+		},
+		{
+			"name": "the same second, the database gives neither distance nor duration",
+			"candidate": {"start_s": 0, "distance_m": 5000, "duration_s": 1800},
+			"deleted": {"start_s": 0, "distance_m": null, "duration_s": null},
+			"deleted_run": true
+		},
+		{
+			"name": "a second apart, the database gives neither distance nor duration",
+			"candidate": {"start_s": 1, "distance_m": 5000, "duration_s": 1800},
+			"deleted": {"start_s": 0, "distance_m": null, "duration_s": null},
+			"deleted_run": false
 		}
 	]
 }

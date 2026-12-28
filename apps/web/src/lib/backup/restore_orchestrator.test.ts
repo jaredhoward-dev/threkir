@@ -1197,7 +1197,7 @@ test('restoreWarningLogFields keeps a uuid id, counts columns and scrubs the fai
 
 test('a run waiting in Recently deleted is counted as that, and none of its files are sent', async () => {
 	const backend = makeFakeBackend();
-	backend.trashed.set('gone', { itemDate: null, distanceM: null });
+	backend.trashed.set('gone', { itemDate: null, distanceM: null, durationS: null });
 	backend.skipped.add('same-activity');
 	const run = (id: string) => ({ id, started_at: '2026-01-01T08:00:00Z', distance_m: 5000 });
 	const result = await restoreOrchestrate(
@@ -1216,7 +1216,7 @@ test('a run waiting in Recently deleted is counted as that, and none of its file
 	);
 });
 
-const UNKNOWN = { itemDate: null, distanceM: null };
+const UNKNOWN = { itemDate: null, distanceM: null, durationS: null };
 
 test('a run deleted on Strava is counted on its own, before Recently deleted, and nothing of it is sent', async () => {
 	const [erased, waiting, new_] = ['1', '2', '3'].map((n) => `0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e1${n}`);
@@ -1243,8 +1243,18 @@ test('a run deleted on Strava is counted on its own, before Recently deleted, an
 
 test('a second copy of a deleted run is left out by its start and distance', async () => {
 	const backend = makeFakeBackend();
-	backend.trashed.set('gone', { itemDate: '2026-01-01T08:02:00+00:00', distanceM: 5100 });
+	backend.trashed.set('gone', { itemDate: '2026-01-01T08:02:00+00:00', distanceM: 5100, durationS: null });
 	const run = (id: string, distance_m: number) => ({ id, source: 'app', started_at: '2026-01-01T08:00:00Z', distance_m });
 	const result = await restoreOrchestrate(makeParsedBackup({ runs: [run('copy', 5000), run('longer', 9000)] }), 'user-1', backend);
 	assert.deepEqual([result.runsInTrash, result.runsImported], [1, 1]);
+});
+
+test('a lap that began after a deleted one had ended comes back', async () => {
+	for (const [durationS, inTrash] of [[60, 0], [91, 1], [0, 1], [null, 1]] as const) {
+		const backend = makeFakeBackend();
+		backend.trashed.set('gone', { itemDate: '2026-01-01T07:58:30+00:00', distanceM: 300, durationS });
+		const lap = { id: 'lap', source: 'app', started_at: '2026-01-01T08:00:00Z', distance_m: 300, duration_s: 60 };
+		const result = await restoreOrchestrate(makeParsedBackup({ runs: [lap] }), 'user-1', backend);
+		assert.deepEqual([result.runsInTrash, result.runsImported], [inTrash, 1 - inTrash], `${durationS} s`);
+	}
 });

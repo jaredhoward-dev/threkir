@@ -1828,8 +1828,11 @@ class ApiClient {
         for (final r in runs)
           if (r.metadata?[MetadataKeys.uploadAsked] != true &&
               !trashed.containsKey(r.id) &&
-              trashed.values.any(
-                  (d) => isDeletedEffort(r.startedAt, r.distanceMetres, d)))
+              trashed.values.any((d) => isDeletedEffort((
+                    startedAt: r.startedAt,
+                    distanceMetres: r.distanceMetres,
+                    duration: r.duration,
+                  ), d)))
             r.id,
       };
 
@@ -11955,6 +11958,10 @@ class ApiClient {
           out[row['item_id'] as String] = (
             startedAt: parseIsoStrictValue(row['item_date']),
             distanceMetres: (row['distance_m'] as num?)?.toDouble(),
+            duration: switch (row['duration_s']) {
+              final num seconds => Duration(seconds: seconds.toInt()),
+              _ => null,
+            },
           );
         }
       }

@@ -580,8 +580,8 @@ class _ImportScreenState extends State<ImportScreen> {
     // sequence. Snapshot once before the loop so each fuzzy check
     // runs against a consistent baseline. Reads the full-history index, not the
     // resident window, so a re-import still collides with a run from years ago;
-    // isCrossSourceDuplicate only reads source / startedAt / distanceMetres,
-    // all carried by the summary.
+    // isCrossSourceDuplicate only reads source, startedAt, distanceMetres and
+    // duration, all carried by the summary.
     final existing = widget.runStore.summaryRuns;
     // The same activity again, which its start and distance miss once the
     // runner has corrected them.

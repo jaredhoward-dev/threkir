@@ -163,7 +163,8 @@ class _Account extends ApiClient {
           ? throw const SocketException('offline')
           : {
               for (final id in db.trash)
-                id: db.deleted[id] ?? (startedAt: null, distanceMetres: null),
+                id: db.deleted[id] ??
+                    (startedAt: null, distanceMetres: null, duration: null),
             };
 
   @override
@@ -474,10 +475,26 @@ void main() {
         ..deleted['another-id'] = (
           startedAt: DateTime.utc(2026, 6, 1, 6, 2),
           distanceMetres: metres,
+          duration: null,
         );
       final res = await into(db, _alice);
       expect(res.runsInTrash, inTrash);
       expect(res.runsImported, 3 - inTrash);
+    }
+  });
+
+  test('a lap that began after a deleted one had ended comes back', () async {
+    for (final (seconds, inTrash) in [(60, 0), (91, 1), (0, 1)]) {
+      final db = _Database()
+        ..trash.add('another-id')
+        ..deleted['another-id'] = (
+          startedAt: DateTime.utc(2026, 6, 1, 5, 58, 30),
+          distanceMetres: 1000,
+          duration: Duration(seconds: seconds),
+        );
+      final res = await into(db, _alice);
+      expect(res.runsInTrash, inTrash, reason: '$seconds s');
+      expect(res.runsImported, 3 - inTrash, reason: '$seconds s');
     }
   });
 
