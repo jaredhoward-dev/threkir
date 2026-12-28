@@ -74,8 +74,9 @@ update unmatched_payments set refunded_at = now() where id = pg_temp.ord(2);
 select is(pg_temp.problem(2), 'part_refund_returned 500', 'the same time proves nothing');
 
 update unmatched_payments set state_changed_at = now() - interval '181 days' where id in (pg_temp.ord(2), pg_temp.ord(4));
+update unmatched_payments set instance_start = now() - interval '190 days' where id = pg_temp.ord(4);
 update unmatched_payments set state_changed_at = now() - interval '179 days' where id = pg_temp.ord(7);
-select is(purge_finished_unmatched_payments(), 1, 'a payment nobody has refunded for 180 days is forgotten');
+select is(purge_finished_unmatched_payments(), 1, 'a payment nobody has refunded for 180 days is forgotten once its date is over');
 select is(
   (select count(*)::int from unmatched_payments where id = pg_temp.ord(4)), 0, 'that one');
 select is(
