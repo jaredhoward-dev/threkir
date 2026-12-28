@@ -6040,6 +6040,7 @@ export const messages = {
 	"planChange.withdrawConfirmMessage": "Seu treinador não será mais solicitado a aprovar. Para sugerir de novo, peça novamente ao Coach para ajustar seu plano.",
 	"planChange.keep": "Manter",
 	"planChange.failed": "Não foi possível atualizar a mudança sugerida: {error}",
+	"planChange.planChangedSince": "O plano mudou desde o envio, então não é possível aplicar esta mudança. Ela precisa ser enviada de novo.",
 	"planChange.approvedToast": "Mudança aprovada e aplicada ao plano",
 	"planChange.declinedToast": "Mudança recusada",
 	"planChange.withdrawnToast": "Sugestão retirada",

@@ -13173,7 +13173,9 @@ class ApiClient {
   }
 
   /// The coach approves (the chosen lines, or every line when both lists
-  /// are null) or declines, with an optional note.
+  /// are null) or declines, with an optional note. [race]: the request changes
+  /// a race or the goal time, and the coach was shown that; the database
+  /// refuses the approval without it.
   Future<void> decidePlanChange({
     required String requestId,
     required bool approve,
@@ -13181,6 +13183,7 @@ class ApiClient {
     List<String>? workoutIds,
     List<String>? weekIds,
     String? note,
+    bool race = false,
   }) async {
     final trimmed = note?.trim();
     await _client.rpc('decide_plan_change', params: {
@@ -13190,6 +13193,7 @@ class ApiClient {
       'p_workout_ids': workoutIds,
       'p_week_ids': weekIds,
       'p_note': trimmed == null || trimmed.isEmpty ? null : trimmed,
+      if (race) 'p_race': true,
     });
   }
 

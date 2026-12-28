@@ -1638,6 +1638,7 @@
   "planChangeWithdrawConfirmMessage": "コーチに承認を求めなくなります。もう一度提案するには、コーチにもう一度プランの調整を依頼してください。",
   "planChangeKeep": "そのままにする",
   "planChangeFailed": "提案を更新できませんでした：{error}",
+  "planChangePlanChangedSince": "送信後にプランが変更されたため、反映できません。もう一度送信する必要があります。",
   "planChangeApprovedToast": "変更を承認し、プランに反映しました",
   "planChangeDeclinedToast": "変更を却下しました",
   "planChangeWithdrawnToast": "提案を取り下げました",

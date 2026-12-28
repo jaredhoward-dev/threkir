@@ -6499,6 +6499,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get planChangePlanChangedSince =>
+      'Le plan a changé depuis l\'envoi, cette modification ne peut donc pas être appliquée. Il faut la renvoyer.';
+
+  @override
   String get planChangeApprovedToast =>
       'Modification acceptée et appliquée au plan';
 

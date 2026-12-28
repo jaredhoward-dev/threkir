@@ -6041,6 +6041,7 @@ export const messages = {
 	"planChange.withdrawConfirmMessage": "Ya no se pedirá a tu entrenador que lo apruebe. Para volver a sugerirlo, pide de nuevo al Entrenador IA que ajuste tu plan.",
 	"planChange.keep": "Mantenerlo",
 	"planChange.failed": "No se pudo actualizar el cambio sugerido: {error}",
+	"planChange.planChangedSince": "El plan ha cambiado desde que se envió, así que no se puede aplicar. Hay que volver a enviarlo.",
 	"planChange.approvedToast": "Cambio aprobado y aplicado al plan",
 	"planChange.declinedToast": "Cambio rechazado",
 	"planChange.withdrawnToast": "Sugerencia retirada",

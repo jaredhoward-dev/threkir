@@ -6482,6 +6482,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get planChangePlanChangedSince =>
+      'O plano mudou desde o envio, por isso não é possível aplicar esta alteração. Tem de ser enviada novamente.';
+
+  @override
   String get planChangeApprovedToast =>
       'Alteração aprovada e aplicada ao plano';
 
@@ -36106,6 +36110,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String planChangeFailed(String error) {
     return 'Não foi possível atualizar a mudança sugerida: $error';
   }
+
+  @override
+  String get planChangePlanChangedSince =>
+      'O plano mudou desde o envio, então não é possível aplicar esta mudança. Ela precisa ser enviada de novo.';
 
   @override
   String get planChangeApprovedToast => 'Mudança aprovada e aplicada ao plano';

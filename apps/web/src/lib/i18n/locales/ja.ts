@@ -6036,6 +6036,7 @@ export const messages = {
 	"planChange.withdrawConfirmMessage": "コーチに承認を求めなくなります。もう一度提案するには、コーチにもう一度プランの調整を依頼してください。",
 	"planChange.keep": "そのままにする",
 	"planChange.failed": "提案を更新できませんでした：{error}",
+	"planChange.planChangedSince": "送信後にプランが変更されたため、反映できません。もう一度送信する必要があります。",
 	"planChange.approvedToast": "変更を承認し、プランに反映しました",
 	"planChange.declinedToast": "変更を却下しました",
 	"planChange.withdrawnToast": "提案を取り下げました",

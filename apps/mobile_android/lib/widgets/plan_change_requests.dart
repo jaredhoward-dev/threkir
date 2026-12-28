@@ -2,17 +2,20 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show ListCard;
 
 import '../auth_error.dart' show friendlyError;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
+import '../plan_app_change.dart' show PlanAppChangeLines;
 import '../plan_change.dart';
 import '../training.dart' show fmtKm, toIsoDate, workoutKindFromDb;
 import '../training_labels.dart';
 import 'char_limit_counter.dart';
 import 'confirm_destructive.dart';
+import 'plan_app_changes.dart' show planAppChangeLineTexts;
 import 'top_banner.dart';
 
 /// Suggested changes to coach-assigned plans (issue #1215 Phase 2, decisions
@@ -204,6 +207,11 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
   bool get _isCoach => widget.viewerId == widget.request.coachId;
   bool get _pending => parsePlanChangeStatus(widget.request.status) == 'pending';
   int get _total => widget.lines.workouts.length + widget.lines.weeks.length;
+  PlanAppChangeLines? get _race => planChangeRaceLines(widget.request.race);
+  bool get _canApprove {
+    final race = _race;
+    return race == null ? _excluded.length < _total : race.unreadable == 0;
+  }
 
   @override
   void dispose() {
@@ -256,7 +264,14 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
       debugPrint('plan change request action failed: $e');
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
-      showTopBanner(context, l10n.planChangeFailed(friendlyError(l10n, e)));
+      final stale =
+          _race != null && e is PostgrestException && e.code == '55000';
+      showTopBanner(
+        context,
+        stale
+            ? l10n.planChangePlanChangedSince
+            : l10n.planChangeFailed(friendlyError(l10n, e)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -285,6 +300,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
               ]
             : null,
         note: _note.text,
+        race: _race != null,
       ),
       l10n.planChangeApprovedToast,
     );
@@ -365,6 +381,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final note = widget.request.coachNote;
+    final race = _race;
     return ListCard(
       key: const Key('plan-change-request'),
       margin: EdgeInsets.zero,
@@ -387,6 +404,13 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
           const SizedBox(height: 2),
           Text(_status(l10n), style: TextStyle(color: muted)),
           const SizedBox(height: 6),
+          if (race != null)
+            for (final text in planAppChangeLineTexts(
+                l10n, localeToTag(Localizations.localeOf(context)), race))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(text),
+              ),
           for (final l in widget.lines.workouts)
             _line(
               context,
@@ -421,7 +445,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
                 fmtKm(w.afterM ?? 0),
               )),
             ),
-          if (widget.lines.unreadable > 0)
+          if (widget.lines.unreadable > 0 || (race?.unreadable ?? 0) > 0)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(l10n.planChangeUnreadable,
@@ -458,7 +482,7 @@ class _PlanChangeRequestCardState extends State<PlanChangeRequestCard> {
                 ),
                 FilledButton(
                   key: const Key('plan-change-approve'),
-                  onPressed: _busy || _excluded.length >= _total
+                  onPressed: _busy || !_canApprove
                       ? null
                       : () => _approve(l10n),
                   child: Text(_excluded.isEmpty

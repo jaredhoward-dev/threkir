@@ -1638,6 +1638,7 @@
   "planChangeWithdrawConfirmMessage": "Dein Coach wird nicht mehr um Genehmigung gebeten. Um sie erneut vorzuschlagen, bitte den Coach noch einmal, deinen Plan anzupassen.",
   "planChangeKeep": "Behalten",
   "planChangeFailed": "Die vorgeschlagene Änderung konnte nicht aktualisiert werden: {error}",
+  "planChangePlanChangedSince": "Der Plan hat sich seit dem Senden geändert, daher lässt sich das nicht übernehmen. Es muss neu gesendet werden.",
   "planChangeApprovedToast": "Änderung genehmigt und in den Plan übernommen",
   "planChangeDeclinedToast": "Änderung abgelehnt",
   "planChangeWithdrawnToast": "Vorschlag zurückgezogen",

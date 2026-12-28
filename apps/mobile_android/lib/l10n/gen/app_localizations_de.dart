@@ -6487,6 +6487,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get planChangePlanChangedSince =>
+      'Der Plan hat sich seit dem Senden geändert, daher lässt sich das nicht übernehmen. Es muss neu gesendet werden.';
+
+  @override
   String get planChangeApprovedToast =>
       'Änderung genehmigt und in den Plan übernommen';
 

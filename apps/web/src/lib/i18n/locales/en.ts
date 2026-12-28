@@ -6059,6 +6059,7 @@ export const en = {
 	"planChange.withdrawConfirmMessage": "Your coach will no longer be asked to approve it. To suggest it again, ask the Coach to adjust your plan again.",
 	"planChange.keep": "Keep it",
 	"planChange.failed": "Couldn't update the suggested change: {error}",
+	"planChange.planChangedSince": "The plan has changed since this was sent, so it can't be applied. It has to be sent again.",
 	"planChange.approvedToast": "Change approved and applied to the plan",
 	"planChange.declinedToast": "Change declined",
 	"planChange.withdrawnToast": "Suggestion withdrawn",

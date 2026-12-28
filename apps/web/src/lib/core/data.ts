@@ -8680,6 +8680,8 @@ export async function fetchPlanChangeTargets(
 }
 
 /// The coach approves (the chosen lines, or all with null) or declines.
+/// `race`: the request changes a race or the goal time, and the coach was
+/// shown that; the database refuses the approval without it.
 export async function decidePlanChange(
 	requestId: string,
 	approve: boolean,
@@ -8687,6 +8689,7 @@ export async function decidePlanChange(
 	workoutIds: string[] | null,
 	weekIds: string[] | null,
 	note: string | null,
+	race: boolean,
 ): Promise<void> {
 	markListsStale('plans');
 	const { error } = await supabase.rpc('decide_plan_change', {
@@ -8696,6 +8699,7 @@ export async function decidePlanChange(
 		p_workout_ids: workoutIds,
 		p_week_ids: weekIds,
 		p_note: note,
+		...(race ? { p_race: true } : {}),
 	});
 	if (error) throw dbError(error);
 }

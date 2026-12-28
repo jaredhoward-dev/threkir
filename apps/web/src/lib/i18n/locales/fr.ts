@@ -6041,6 +6041,7 @@ export const messages = {
 	"planChange.withdrawConfirmMessage": "Votre coach n'aura plus à l'accepter. Pour la proposer à nouveau, demandez de nouveau au Coach d'ajuster votre plan.",
 	"planChange.keep": "La garder",
 	"planChange.failed": "Impossible de mettre à jour la modification proposée : {error}",
+	"planChange.planChangedSince": "Le plan a changé depuis l'envoi, cette modification ne peut donc pas être appliquée. Il faut la renvoyer.",
 	"planChange.approvedToast": "Modification acceptée et appliquée au plan",
 	"planChange.declinedToast": "Modification refusée",
 	"planChange.withdrawnToast": "Proposition retirée",
