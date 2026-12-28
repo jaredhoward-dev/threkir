@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import '../plan_races.dart' show raceGoalMaxHours;
+import 'char_limit_counter.dart';
 import 'form_sheet.dart';
 
 /// What the plan-details sheet hands back on Save.
@@ -78,6 +79,7 @@ class _PlanDetailsSheetState extends State<_PlanDetailsSheet> {
   }
 
   void _save() {
+    if (refuseTooLong(context, [_name, _notes])) return;
     final l10n = AppLocalizations.of(context);
     final name = _name.text.trim();
     final parts = [_hours, _minutes, _seconds].map((c) => c.text.trim());
@@ -171,7 +173,7 @@ class _PlanDetailsSheetState extends State<_PlanDetailsSheet> {
               TextField(
                 key: const Key('planDetailsName'),
                 controller: _name,
-                maxLength: 120,
+                buildCounter: charLimitCounter(_name, 120),
                 decoration: InputDecoration(
                   labelText: l10n.planNewNameLabel,
                   errorText: _nameError,
@@ -216,7 +218,7 @@ class _PlanDetailsSheetState extends State<_PlanDetailsSheet> {
             FieldColumn(children: [
               TextField(
                 controller: _notes,
-                maxLength: 500,
+                buildCounter: charLimitCounter(_notes, 500),
                 maxLines: 2,
                 decoration: InputDecoration(labelText: l10n.planDetailNotesLabel),
               ),

@@ -213,6 +213,7 @@
   "placeSearchUnavailable": "A busca de lugares está indisponível no momento",
   "placeSearchRetry": "Tentar novamente",
   "commonDismiss": "Dispensar",
+  "commonTextTooLong": "Longo demais: {count}/{max}. Encurte o texto para continuar.",
   "commonLabelValue": "{label}: {value}",
   "commonSentencePair": "{first}. {second}",
   "commonDateRange": "{start} – {end}",

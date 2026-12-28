@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show SheetScaffold;
 
+import '../char_limit.dart';
 import '../coach_share.dart';
 import '../dm_send_error.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -76,7 +77,7 @@ class _CoachShareSheetState extends State<CoachShareSheet> {
       c.displayName ?? l10n.profileRunnerFallback;
 
   bool get _tooLong =>
-      coachShareExcerpt(_paragraphs, _picked).length > kCoachShareMaxChars;
+      !withinChars(coachShareExcerpt(_paragraphs, _picked), kCoachShareMaxChars);
 
   Future<void> _send() async {
     final coach = widget.coaches.where((c) => c.userId == _coachId).firstOrNull;

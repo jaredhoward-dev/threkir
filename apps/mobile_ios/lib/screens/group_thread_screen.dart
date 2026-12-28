@@ -24,6 +24,7 @@ import '../group_messages.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/dm_bubble.dart';
@@ -595,6 +596,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   }
 
   Future<void> _send() async {
+    if (refuseTooLong(context, [_composer])) return;
     final body = _composer.text.trim();
     final photo = _photoDraft;
     if (!_active ||
@@ -1041,7 +1043,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
         controller: _composer,
         hint: l10n.messagesComposerHint,
         semanticLabel: l10n.groupsComposerLabel(_displayTitle(l10n)),
-        maxLength: kDirectMessageMaxLength,
+        maxChars: kDirectMessageMaxLength,
         busy: _sending,
         attachEnabled: !_preparingPhoto,
         photo: _photoDraft,

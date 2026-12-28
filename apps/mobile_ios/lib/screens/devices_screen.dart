@@ -24,6 +24,7 @@ import '../activity_type_labels.dart' show activityTypeLabelFor;
 import '../preferences.dart' show UnitFormat, activeDistanceUnit;
 import '../typed_decimal.dart';
 import 'settings_preferences_screen.dart' show mapStyleLabel;
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/form_sheet.dart';
@@ -170,7 +171,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          maxLength: 80,
+          buildCounter: charLimitCounter(ctrl, 80),
         ),
         actions: [
           TextButton(
@@ -178,7 +179,10 @@ class _DevicesScreenState extends State<DevicesScreen> {
             child: Text(l10n.devicesCancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            onPressed: () {
+              if (refuseTooLong(ctx, [ctrl])) return;
+              Navigator.pop(ctx, ctrl.text.trim());
+            },
             child: Text(l10n.devicesSave),
           ),
         ],

@@ -15,6 +15,7 @@ import '../preferences.dart';
 import '../rate_limit_message.dart';
 import '../screen_names.dart';
 import '../social_service.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/event_park_course_picker.dart';
 import '../widgets/full_screen_form.dart';
 import 'group_run_pin_screen.dart';
@@ -353,7 +354,7 @@ class _GroupRunFormState extends State<GroupRunForm> {
           TextField(
             key: const ValueKey('group-run-title'),
             controller: _title,
-            maxLength: groupRunTitleMax,
+            buildCounter: charLimitCounter(_title, groupRunTitleMax),
             decoration: InputDecoration(
               labelText: l10n.groupRunNameLabel,
               hintText: l10n.groupRunNamePlaceholder,
@@ -459,7 +460,7 @@ class _GroupRunFormState extends State<GroupRunForm> {
           TextField(
             key: const ValueKey('group-run-place'),
             controller: _place,
-            maxLength: groupRunPlaceMax,
+            buildCounter: charLimitCounter(_place, groupRunPlaceMax),
             decoration: InputDecoration(
               labelText: l10n.groupRunPlaceLabel,
               hintText: l10n.groupRunPlacePlaceholder,

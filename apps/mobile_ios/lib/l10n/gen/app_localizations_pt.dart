@@ -1072,6 +1072,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get commonDismiss => 'Dispensar';
 
   @override
+  String commonTextTooLong(int count, int max) {
+    return 'Demasiado longo: $count/$max. Encurte o texto para continuar.';
+  }
+
+  @override
   String commonLabelValue(String label, String value) {
     return '$label: $value';
   }
@@ -30556,6 +30561,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get commonDismiss => 'Dispensar';
+
+  @override
+  String commonTextTooLong(int count, int max) {
+    return 'Longo demais: $count/$max. Encurte o texto para continuar.';
+  }
 
   @override
   String commonLabelValue(String label, String value) {

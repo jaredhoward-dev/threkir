@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/caption_sheet.dart';
+import '../lib/widgets/top_banner.dart';
 
 // Issue #1374 FS-11: the run, route and club photo galleries closed the editor
 // before the write and lost the typed caption when it failed.
@@ -91,6 +92,24 @@ void main() {
         isTrue);
     expect(find.text('Caption (optional)'), findsOneWidget);
     expect(find.text('11/280'), findsOneWidget);
+  });
+
+  testWidgets('a caption past the limit is kept and not sent', (tester) async {
+    final saved = await open(tester, answer: () async => true);
+    final runner = String.fromCharCode(0x1f3c3);
+    await tester.enterText(find.byType(TextField), runner * 281);
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(saved, isEmpty);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        runner * 281);
+    await tester.pump(kTopBannerMaxDuration);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), runner * 280);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved, [runner * 280]);
   });
 
   testWidgets('Cancel closes at once with nothing typed, and asks otherwise',

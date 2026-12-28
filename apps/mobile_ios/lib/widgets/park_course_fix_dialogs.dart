@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../activity_type_labels.dart';
 import '../l10n/gen/app_localizations.dart';
 import 'board_flag_dialog.dart' show kFlagNoteMax, trimFlagNote;
+import 'char_limit_counter.dart';
 import 'run_park_course_attempts.dart' show kOnFootActivityTypes;
 
 /// The two self-fixes run detail offers for a park course time that is off
@@ -119,7 +120,7 @@ class _ParkCourseAppealDialogState extends State<ParkCourseAppealDialog> {
             TextField(
               key: const Key('park-course-appeal-note'),
               controller: _noteCtl,
-              maxLength: kFlagNoteMax,
+              buildCounter: charLimitCounter(_noteCtl, kFlagNoteMax),
               minLines: 2,
               maxLines: 4,
               decoration: InputDecoration(

@@ -17,6 +17,7 @@ import '../rate_limit_message.dart';
 import '../social_service.dart';
 import '../typed_decimal.dart';
 import 'challenge_progress_bar.dart';
+import 'char_limit_counter.dart';
 import 'error_state.dart';
 import 'full_screen_form.dart';
 import '../screen_names.dart';
@@ -257,6 +258,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   }
 
   Future<void> _submit() async {
+    if (refuseTooLong(context, [_title, _description])) return;
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
     final title = _title.text.trim();
@@ -362,7 +364,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
             key: const Key('challenge-title'),
             controller: _title,
             autofocus: true,
-            maxLength: 120,
+            buildCounter: charLimitCounter(_title, 120),
             decoration: InputDecoration(
               labelText: l10n.challengesTitleLabel,
               errorText: _titleError,
@@ -375,7 +377,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
             key: const Key('challenge-description'),
             controller: _description,
             maxLines: 3,
-            maxLength: 2000,
+            buildCounter: charLimitCounter(_description, 2000),
             decoration:
                 InputDecoration(labelText: l10n.challengesDescriptionLabel),
           ),

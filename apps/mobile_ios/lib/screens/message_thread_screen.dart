@@ -26,6 +26,7 @@ import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../undo_queue.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/coach_share_card.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/confirm_destructive.dart';
@@ -892,6 +893,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
   /// A photo is uploaded first and the message sent with its id; the photo
   /// stays beside the composer until the message is stored.
   Future<void> _send() async {
+    if (refuseTooLong(context, [_composer])) return;
     final partnerId = widget.partnerId;
     final body = _composer.text.trim();
     final photo = _photoDraft;
@@ -1362,7 +1364,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
   Widget _composerBar(AppLocalizations l10n) => ChatComposer(
         controller: _composer,
         hint: l10n.messagesComposerHint,
-        maxLength: kDirectMessageMaxLength,
+        maxChars: kDirectMessageMaxLength,
         busy: _sending,
         attachEnabled: !_preparingPhoto,
         photo: _photoDraft,

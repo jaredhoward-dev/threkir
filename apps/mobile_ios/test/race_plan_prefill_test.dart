@@ -95,6 +95,18 @@ void main() {
     expect(out.endsWith('surface: ${'y' * 40}.'), isTrue, reason: out);
   });
 
+  test('describe: a long listing name is cut in code points', () {
+    final runner = String.fromCharCode(0x1f3c3);
+    final out = racePlanDescribe(
+      l10n: _en,
+      localeTag: 'en',
+      race: RacePlanRace(
+          name: runner * 121, raceDateIso: '2026-11-14', distanceM: 42195),
+    );
+    expect(out,
+        'Race: ${runner * 120} on 2026-11-14. Distance: 42.2 km.');
+  });
+
   test('describe: a tighter cap drops lower-priority sentences whole', () {
     expect(_full(maxChars: 60),
         'Race: Richmond Marathon on 2026-11-14. Distance: 42.2 km.');

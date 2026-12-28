@@ -1062,6 +1062,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get commonDismiss => 'Descartar';
 
   @override
+  String commonTextTooLong(int count, int max) {
+    return 'Demasiado largo: $count/$max. Acorta el texto para continuar.';
+  }
+
+  @override
   String commonLabelValue(String label, String value) {
     return '$label: $value';
   }

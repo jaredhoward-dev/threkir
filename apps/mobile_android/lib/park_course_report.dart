@@ -7,6 +7,8 @@
 // `COURSE_REPORT_REASONS` in `apps/web/src/lib/parks/course_report.ts`. The
 // limits mirror `submit_park_course_report`, which is the authority.
 
+import 'char_limit.dart';
+
 /// The reasons a park course takes, in the order the sheet offers them.
 const kCourseReportReasons = <String>[
   'course_hazard',
@@ -32,7 +34,7 @@ bool courseReportEmailRequired(String reason) =>
 bool courseReportEmailOk(String raw, {String? reason}) {
   final e = raw.trim();
   if (e.isEmpty) return reason == null || !courseReportEmailRequired(reason);
-  return e.length <= kCourseReportEmailMax && _emailShape.hasMatch(e);
+  return withinChars(e, kCourseReportEmailMax) && _emailShape.hasMatch(e);
 }
 
 /// The refusals the sheet words, by the code the function answered with.

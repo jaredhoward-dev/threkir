@@ -29,6 +29,7 @@ import '../training.dart' show toIsoDate;
 import '../training_service.dart';
 import '../backend_timeout.dart';
 import '../widgets/activity_waiver_dialog.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/club_form_sheet.dart';
 import '../widgets/club_invite_card.dart';
 import '../widgets/club_verification_status_card.dart';
@@ -411,6 +412,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
   }
 
   Future<void> _submitPost() async {
+    if (refuseTooLong(context, [_postCtrl])) return;
     final c = _club;
     if (c == null || _busy) return;
     final body = _postCtrl.text.trim();
@@ -920,11 +922,11 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
           TextField(
             controller: _postCtrl,
             maxLines: 3,
-            maxLength: columnLength('club_posts.body'),
+            buildCounter: charLimitCounter(
+                _postCtrl, columnLength('club_posts.body'), onlyOver: true),
             decoration: InputDecoration(
               border: InputBorder.none,
               hintText: AppLocalizations.of(context).clubDetailShareUpdateHint,
-              counterText: '',
             ),
           ),
           Align(

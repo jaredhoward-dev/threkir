@@ -13,6 +13,7 @@ import '../offline_sync_store.dart' show AccountMark;
 import '../plate_photo_client.dart';
 import '../settings_destination.dart';
 import '../typed_decimal.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/full_screen_form.dart';
 import '../widgets/pro_upsell_link.dart';
 import '../screen_names.dart';
@@ -195,6 +196,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
   }
 
   Future<void> _estimate() async {
+    if (refuseTooLong(context, [_note])) return;
     final bytes = _bytes;
     if (bytes == null || _estimating) return;
     setState(() {
@@ -359,7 +361,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
           const SizedBox(height: 12),
           TextField(
             controller: _note,
-            maxLength: kMaxPlateNoteChars,
+            buildCounter: charLimitCounter(_note, kMaxPlateNoteChars),
             decoration: InputDecoration(
               labelText: l10n.platePhotoNoteLabel,
               hintText: l10n.platePhotoNoteHint,

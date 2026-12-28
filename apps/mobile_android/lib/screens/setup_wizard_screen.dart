@@ -14,6 +14,7 @@ import '../onboarding.dart';
 import '../preferences.dart';
 import '../text_limits.dart';
 import '../settings_sync.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/top_banner.dart';
 import 'import_screen.dart' show healthLabelFor;
@@ -257,6 +258,7 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
   bool get _isLastStep => _stepIndex.value == _steps.length - 1;
 
   void _next() {
+    if (refuseTooLong(context, [_displayNameCtl.value])) return;
     if (!_isLastStep) setState(() => _stepIndex.value += 1);
   }
 
@@ -302,6 +304,7 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
   /// "create my training plan" CTA), pops with the chosen `primary_goal` so
   /// the home screen can route straight into the plan wizard preselected.
   Future<void> _finish({bool createPlan = false}) async {
+    if (refuseTooLong(context, [_displayNameCtl.value])) return;
     if (_saving) return;
     setState(() => _saving = true);
     final l10n = AppLocalizations.of(context);
@@ -521,7 +524,8 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
           hint: l10n.setupNameHint,
           child: TextField(
             controller: _displayNameCtl.value,
-            maxLength: kDisplayNameMaxLength,
+            buildCounter: charLimitCounter(
+                _displayNameCtl.value, kDisplayNameMaxLength),
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
               labelText: l10n.setupNameLabel,

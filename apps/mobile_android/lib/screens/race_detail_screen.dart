@@ -30,6 +30,7 @@ import '../training.dart' show toIsoDate;
 import '../training_service.dart';
 import '../undo_queue.dart';
 import '../web_base_url.dart';
+import '../widgets/char_limit_counter.dart';
 import '../widgets/error_state.dart';
 import '../widgets/course_alerts_section.dart';
 import '../widgets/provenance_badge.dart';
@@ -1285,7 +1286,7 @@ class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
             TextField(
               key: const Key('race-course-suggest-note'),
               controller: _note,
-              maxLength: 500,
+              buildCounter: charLimitCounter(_note, 500),
               maxLines: 3,
               minLines: 1,
               decoration: InputDecoration(labelText: l.raceCourseSuggestNote),
@@ -1302,7 +1303,11 @@ class _SuggestCourseDialogState extends State<_SuggestCourseDialog> {
             key: const Key('race-course-suggest-confirm'),
             onPressed: _routeId == null
                 ? null
-                : () => Navigator.pop(context, (routeId: _routeId!, note: _note.text)),
+                : () {
+                    if (refuseTooLong(context, [_note])) return;
+                    Navigator.pop(
+                        context, (routeId: _routeId!, note: _note.text));
+                  },
             child: Text(l.raceCourseSuggestConfirm),
           ),
       ],
