@@ -334,8 +334,8 @@ dependencies {
     // every screen and writes nothing, so CI keeps the generator compiling and
     // rendering without committing to pixel comparisons.
     testImplementation("org.robolectric:robolectric:4.18.1")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.81.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.82.0")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
@@ -391,7 +391,7 @@ dependencies {
     // § 2682). The phone's version (apps/mobile_android/android/app/
     // build.gradle.kts); move the two together. Only called while the
     // server gate is on and a Cloud project number is built in.
-    implementation("com.google.android.play:integrity:1.6.0")
+    implementation("com.google.android.play:integrity:1.7.0")
 
     // Wearable Data Layer — receives Supabase session handoff from the paired phone.
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
@@ -418,5 +418,5 @@ dependencies {
     // BuildConfig.SENTRY_DSN so a build without one is a no-op. The Android SDK auto-captures unhandled JVM exceptions;
     // we additionally wire breadcrumbs in long-running paths via
     // Sentry.captureException calls from coroutine catch blocks.
-    implementation("io.sentry:sentry-android:8.67.0")
+    implementation("io.sentry:sentry-android:8.69.0")
 }
