@@ -781,6 +781,7 @@
   "runSyncFailedSaveOffline": "Enregistré hors ligne. Synchronisez depuis Courses.",
   "runSavedOffline": "Enregistré hors ligne.",
   "runSavedForItsAccount": "Course enregistrée. Connectez-vous au compte avec lequel elle a été lancée pour la voir.",
+  "runNotKeptAccountDeleted": "Course non conservée. Le compte avec lequel elle a été lancée a été supprimé.",
   "runSplitTick": "{distance} — {pace}",
   "runGpsNoServiceSettings": "Pas de GPS — le suivi démarrera quand la localisation sera activée.",
   "runGpsBlockedSettings": "Pas de GPS — autorisation bloquée. Activez-la pour enregistrer la trace.",

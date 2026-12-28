@@ -781,6 +781,7 @@
   "runSyncFailedSaveOffline": "オフラインで保存しました。ランから同期してください。",
   "runSavedOffline": "オフラインで保存しました。",
   "runSavedForItsAccount": "ランを保存しました。表示するには、開始したときのアカウントでサインインしてください。",
+  "runNotKeptAccountDeleted": "ランは保存されませんでした。開始したときのアカウントが削除されています。",
   "runSplitTick": "{distance} — {pace}",
   "runGpsNoServiceSettings": "GPSなし — 位置情報をオンにすると記録が始まります。",
   "runGpsBlockedSettings": "GPSなし — 権限がブロックされています。ルートを記録するには有効にしてください。",

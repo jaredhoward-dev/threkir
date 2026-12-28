@@ -4721,6 +4721,12 @@ abstract class AppLocalizations {
   /// **'Run saved. Sign in to the account that started it to see it.'**
   String get runSavedForItsAccount;
 
+  /// Run screen and home banner: a recording was thrown away because the account that started it was deleted from this phone during it
+  ///
+  /// In en, this message translates to:
+  /// **'Run not kept. The account that started it has been deleted.'**
+  String get runNotKeptAccountDeleted;
+
   /// Banner shown at each split/distance tick during a run, showing total distance and current pace or speed
   ///
   /// In en, this message translates to:

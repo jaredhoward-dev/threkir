@@ -781,6 +781,7 @@
   "runSyncFailedSaveOffline": "Guardada offline. Sincronize em Corridas.",
   "runSavedOffline": "Guardada offline.",
   "runSavedForItsAccount": "Corrida guardada. Inicie sessão na conta com que foi iniciada para a ver.",
+  "runNotKeptAccountDeleted": "Corrida não guardada. A conta com que foi iniciada foi eliminada.",
   "runSplitTick": "{distance} — {pace}",
   "runGpsNoServiceSettings": "Sem GPS — o rastreio começará quando a Localização estiver ativada.",
   "runGpsBlockedSettings": "Sem GPS — permissão bloqueada. Ative-a para rastrear a rota.",

@@ -3102,6 +3102,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Corrida guardada. Inicie sessão na conta com que foi iniciada para a ver.';
 
   @override
+  String get runNotKeptAccountDeleted =>
+      'Corrida não guardada. A conta com que foi iniciada foi eliminada.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }
@@ -32627,6 +32631,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runSavedForItsAccount =>
       'Corrida salva. Faça login na conta em que ela foi iniciada para vê-la.';
+
+  @override
+  String get runNotKeptAccountDeleted =>
+      'Corrida não salva. A conta em que ela foi iniciada foi excluída.';
 
   @override
   String runSplitTick(String distance, String pace) {

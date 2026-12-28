@@ -2886,6 +2886,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'ランを保存しました。表示するには、開始したときのアカウントでサインインしてください。';
 
   @override
+  String get runNotKeptAccountDeleted => 'ランは保存されませんでした。開始したときのアカウントが削除されています。';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }

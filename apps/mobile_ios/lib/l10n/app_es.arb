@@ -781,6 +781,7 @@
   "runSyncFailedSaveOffline": "Guardada sin conexión. Sincroniza desde Carreras.",
   "runSavedOffline": "Guardada sin conexión.",
   "runSavedForItsAccount": "Carrera guardada. Inicia sesión en la cuenta con la que se empezó para verla.",
+  "runNotKeptAccountDeleted": "Carrera no guardada. Se ha eliminado la cuenta con la que se empezó.",
   "runSplitTick": "{distance} — {pace}",
   "runGpsNoServiceSettings": "Sin GPS — el seguimiento empezará cuando la Ubicación esté activada.",
   "runGpsBlockedSettings": "Sin GPS — permiso bloqueado. Actívalo para registrar tu traza.",

@@ -781,6 +781,7 @@
   "runSyncFailedSaveOffline": "Offline gespeichert. Synchronisiere unter Läufe.",
   "runSavedOffline": "Offline gespeichert.",
   "runSavedForItsAccount": "Lauf gespeichert. Melde dich bei dem Konto an, mit dem er gestartet wurde, um ihn zu sehen.",
+  "runNotKeptAccountDeleted": "Lauf nicht behalten. Das Konto, mit dem er gestartet wurde, wurde gelöscht.",
   "runSplitTick": "{distance} — {pace}",
   "runGpsNoServiceSettings": "Kein GPS — die Aufzeichnung startet, sobald der Standort aktiv ist.",
   "runGpsBlockedSettings": "Kein GPS — Berechtigung blockiert. Aktiviere sie, um die Route aufzuzeichnen.",

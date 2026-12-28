@@ -3093,6 +3093,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Carrera guardada. Inicia sesión en la cuenta con la que se empezó para verla.';
 
   @override
+  String get runNotKeptAccountDeleted =>
+      'Carrera no guardada. Se ha eliminado la cuenta con la que se empezó.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }

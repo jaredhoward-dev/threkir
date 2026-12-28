@@ -3847,6 +3847,10 @@
   "@runSavedForItsAccount": {
     "description": "Run screen: shown when a finished run belongs to an account that is not signed in, because the phone was signed out during the run"
   },
+  "runNotKeptAccountDeleted": "Run not kept. The account that started it has been deleted.",
+  "@runNotKeptAccountDeleted": {
+    "description": "Run screen and home banner: a recording was thrown away because the account that started it was deleted from this phone during it"
+  },
   "runSplitTick": "{distance} — {pace}",
   "@runSplitTick": {
     "description": "Banner shown at each split/distance tick during a run, showing total distance and current pace or speed",

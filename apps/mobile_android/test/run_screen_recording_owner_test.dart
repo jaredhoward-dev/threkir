@@ -18,6 +18,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
+import '../lib/orphaned_recording.dart';
 import '../lib/race_controller.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/sign_out.dart';
@@ -169,9 +170,20 @@ class _CapturingRunStore extends LocalRunStore {
   int clears = 0;
   bool failSave = false;
 
+  /// Accounts deleted on this phone, and runs put away behind the screen.
+  final Set<String> erased = {};
+  final Set<String> putAway = {};
+
   @override
-  Future<Run> saveRecording(Run run,
+  bool isErased(String? owner) => erased.contains(owner);
+
+  @override
+  bool hasRun(String id) => putAway.contains(id) || super.hasRun(id);
+
+  @override
+  Future<Run?> saveRecording(Run run,
       {required String? owner, bool unlessHeld = false}) async {
+    if (isErased(owner)) return null;
     if (failSave) throw const FileSystemException('disk full');
     captured.add(run);
     owners[run.id] = owner;
@@ -186,6 +198,31 @@ class _CapturingRunStore extends LocalRunStore {
 
   @override
   Future<void> markSynced(String id) async {}
+}
+
+class _CountingRace extends RaceController {
+  _CountingRace(super.social);
+
+  int pings = 0;
+  int results = 0;
+
+  @override
+  Future<void> pushPing({
+    required double lat,
+    required double lng,
+    double? distanceM,
+    int? elapsedS,
+    int? bpm,
+  }) async =>
+      pings++;
+
+  @override
+  Future<void> submitResult({
+    required String runId,
+    required int durationS,
+    required double distanceM,
+  }) async =>
+      results++;
 }
 
 class _NoOpWakelock extends WakelockPlusPlatformInterface {
@@ -322,7 +359,7 @@ void main() {
 
   Future<({_LiveApi api, _CapturingRunStore runStore, Preferences prefs})>
       pumpLiveRunScreen(WidgetTester tester,
-          {Run? partial}) async {
+          {Run? partial, _CountingRace? race}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
     await prefs.init();
@@ -346,7 +383,7 @@ void main() {
           preferences: prefs,
           audioCues: AudioCues(),
           social: social,
-          raceController: RaceController(social),
+          raceController: race ?? RaceController(social),
           training: TrainingService(),
           heartRate: BleHeartRate(),
           treadmill: BleTreadmill(),
@@ -502,6 +539,51 @@ void main() {
       expect(s.api.pings, 0);
       await drainAndUnmount(tester);
     });
+  });
+
+  const notKept = 'Run not kept. The account that started it has been deleted.';
+
+  group('RunScreen — a recording whose account is deleted (decisions § 3501)',
+      () {
+    for (final next in ['user-b', null]) {
+      testWidgets(
+          'goes on until Stop, sends nothing more and is dropped, with '
+          '${next ?? 'nobody'} signed in', (tester) async {
+        final race = _CountingRace(SocialService());
+        final s = await pumpLiveRunScreen(tester, race: race);
+        await shareAndRecord(tester, s.api);
+        final pings = s.api.pings;
+        final racePings = race.pings;
+        expect(pings, greaterThan(0));
+        expect(racePings, greaterThan(0));
+
+        s.runStore.erased.add('user-a');
+        s.api.become(null);
+        if (next != null) s.api.become(next);
+        for (var i = 5; i < 20; i++) {
+          geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
+          await tester.pump(const Duration(seconds: 1));
+        }
+        tester.takeException();
+        expect(find.text('START'), findsNothing,
+            reason: 'a deletion does not stop the recorder');
+        expect(s.api.pings, pings);
+        expect(race.pings, racePings);
+        expect(s.runStore.checkpoints.map(recordingOwner).toSet(), {'user-a'},
+            reason: 'the store refuses it by its owner');
+
+        await finishAndSettle(
+            tester, () => find.text('START').evaluate().isNotEmpty,
+            describe: 'the start screen');
+        expect(s.runStore.captured, isEmpty);
+        expect(s.runStore.clears, greaterThan(0));
+        expect(race.results, 0);
+        expect(s.api.calls, ['begin']);
+        expect(find.byType(FinishedSummary), findsNothing);
+        expect(find.text(notKept), findsOneWidget);
+        await drainAndUnmount(tester);
+      });
+    }
   });
 
   group('RunScreen — signing out while a live link is shared '
@@ -722,6 +804,66 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(s.runStore.owners, {'partial-1': 'user-a'});
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('is dropped, not offered, when its account was deleted',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester);
+      s.runStore.erased.add('user-z');
+      orphanedRecording.value = partial('user-z');
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(orphanedRecording.value, isNull);
+      expect(find.text('Resume your run?'), findsNothing);
+      expect(s.runStore.owners, isEmpty);
+      expect(s.runStore.clears, 1);
+      expect(find.text(notKept), findsOneWidget);
+      await drainAndUnmount(tester);
+    });
+
+    for (final answer in ['Resume', 'Finish now', 'Discard']) {
+      testWidgets('$answer drops it once its account was deleted',
+          (tester) async {
+        final s = await pumpLiveRunScreen(tester, partial: partial('user-a'));
+        await tester.pump();
+        s.runStore.erased.add('user-a');
+        s.api.user = null;
+        await tester.tap(find.text(answer));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(s.runStore.owners, isEmpty);
+        expect(s.runStore.clears, 1);
+        expect(find.text('START'), findsOneWidget);
+        expect(find.text(notKept), findsOneWidget);
+        await drainAndUnmount(tester);
+      });
+    }
+
+    testWidgets('Discard says the run was kept when a sign-out had saved it',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester, partial: partial('user-a'));
+      await tester.pump();
+      s.api.user = null;
+      s.runStore.putAway.add('partial-1');
+      await tester.tap(find.text('Discard'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(signInAgain), findsOneWidget);
+      expect(find.text('Discarded your previous run.'), findsNothing);
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('Discard with the checkpoint still there discards it',
+        (tester) async {
+      final s = await pumpLiveRunScreen(tester, partial: partial('user-a'));
+      await tester.pump();
+      await tester.tap(find.text('Discard'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(s.runStore.clears, 1);
+      expect(find.text('Discarded your previous run.'), findsOneWidget);
       await drainAndUnmount(tester);
     });
 

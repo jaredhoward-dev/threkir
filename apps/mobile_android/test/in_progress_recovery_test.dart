@@ -201,6 +201,26 @@ void main() {
       expect(r.outcome, InProgressOutcome.discarded);
     });
 
+    test('a deleted account\'s run is never offered or saved, and the banner '
+        'says why without describing it', () {
+      final now = DateTime.utc(2026, 4, 1, 12);
+      final whole = _partial(
+        distanceMetres: 5000,
+        duration: const Duration(minutes: 30),
+        waypoints: 20,
+        savedAt: now,
+      );
+      for (final partial in [whole, null]) {
+        final r =
+            evaluateInProgressPartial(partial, now: now, ownerErased: true);
+        expect(r.outcome, InProgressOutcome.ownerErased);
+        expect(r.resumablePartial, isNull);
+        expect(r.recovered, isNull);
+        expect(_bannerKm(r),
+            'Run not kept. The account that started it has been deleted.');
+      }
+    });
+
     group('resumable (process-kill continuation)', () {
       final now = DateTime.utc(2026, 4, 3, 12);
 

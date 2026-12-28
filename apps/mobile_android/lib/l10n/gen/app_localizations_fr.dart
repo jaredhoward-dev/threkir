@@ -3103,6 +3103,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Course enregistrée. Connectez-vous au compte avec lequel elle a été lancée pour la voir.';
 
   @override
+  String get runNotKeptAccountDeleted =>
+      'Course non conservée. Le compte avec lequel elle a été lancée a été supprimé.';
+
+  @override
   String runSplitTick(String distance, String pace) {
     return '$distance — $pace';
   }

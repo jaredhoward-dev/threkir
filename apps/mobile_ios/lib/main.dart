@@ -468,13 +468,19 @@ void main() async {
   try {
     var partial = await store.loadInProgress();
     final owner = partial == null ? null : recordingOwner(partial);
+    final ownerErased =
+        partial == null ? store.erasedRecordingLeft : store.isErased(owner);
     final signedIn = api?.userId;
-    if (owner != null && signedIn != null && owner != signedIn) {
+    if (!ownerErased &&
+        owner != null &&
+        signedIn != null &&
+        owner != signedIn) {
       await keepPartialFor(store, partial!, owner);
       await store.clearInProgress();
       partial = null;
     }
-    final evaluation = evaluateInProgressPartial(partial);
+    final evaluation =
+        evaluateInProgressPartial(partial, ownerErased: ownerErased);
     switch (evaluation.outcome) {
       case InProgressOutcome.recovered:
         await store.saveRecording(evaluation.recovered!, owner: owner);
@@ -484,6 +490,7 @@ void main() async {
         // Keep the in-progress file — the run screen resumes appending to it.
         resumablePartial = evaluation.resumablePartial;
       case InProgressOutcome.discarded:
+      case InProgressOutcome.ownerErased:
         await store.clearInProgress();
       case InProgressOutcome.none:
         break;
