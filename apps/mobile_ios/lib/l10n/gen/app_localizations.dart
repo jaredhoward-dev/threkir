@@ -14152,7 +14152,7 @@ abstract class AppLocalizations {
   /// Shown when the Coach reply stream fails part-way; the server sends no text of its own
   ///
   /// In en, this message translates to:
-  /// **'The Coach\'s reply was cut off. Try sending your message again.'**
+  /// **'The Coach\'s reply was cut off. Your question is still here.'**
   String get coachStreamFailed;
 
   /// Error starting a new conversation

@@ -213,7 +213,7 @@ export const messages = {
 	"coachChat.errorGeneric": "Erreur du Coach ({status})",
 	"coachChat.errorUnavailable": "Le Coach est indisponible pour le moment. Réessayez dans un instant.",
 	"coachChat.errorTransport": "Impossible de joindre le Coach. Vérifiez votre connexion et réessayez.",
-	"coachChat.errorStreamFailed": "La réponse du Coach a été interrompue. Renvoyez votre message.",
+	"coachChat.errorStreamFailed": "La réponse du Coach a été interrompue. Votre question est toujours là.",
 	"coachChat.errorLoadArchive": "Impossible d'ouvrir cette conversation enregistrée. Réessayez.",
 	"coachChat.errorLoad": "Impossible de charger votre conversation. Réessayez.",
 	"coachChat.errorSignInUnread": "Impossible de vérifier votre connexion. Un nouvel essai peut mettre jusqu'à une minute à aboutir. Recharger la page lance la vérification tout de suite.",

@@ -9446,7 +9446,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get coachStreamFailed =>
-      'A resposta do Coach foi interrompida. Volte a enviar a sua mensagem.';
+      'A resposta do Coach foi interrompida. A sua pergunta continua aqui.';
 
   @override
   String get coachNewConversationFailed =>
@@ -38997,7 +38997,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get coachStreamFailed =>
-      'A resposta do Coach foi interrompida. Envie sua mensagem de novo.';
+      'A resposta do Coach foi interrompida. Sua pergunta continua aqui.';
 
   @override
   String get coachNewConversationFailed =>

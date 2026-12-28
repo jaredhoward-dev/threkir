@@ -9451,7 +9451,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get coachStreamFailed =>
-      'Die Antwort des Coachs wurde abgebrochen. Sende deine Nachricht noch einmal.';
+      'Die Antwort des Coachs wurde abgebrochen. Deine Frage ist noch da.';
 
   @override
   String get coachNewConversationFailed =>

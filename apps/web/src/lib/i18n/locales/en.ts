@@ -229,7 +229,7 @@ export const en = {
 	"coachChat.errorGeneric": "Coach error ({status})",
 	"coachChat.errorUnavailable": "Coach is unavailable right now. Try again in a moment.",
 	"coachChat.errorTransport": "Could not reach the Coach. Check your connection and try again.",
-	"coachChat.errorStreamFailed": "The Coach's reply was cut off. Try sending your message again.",
+	"coachChat.errorStreamFailed": "The Coach's reply was cut off. Your question is still here.",
 	"coachChat.errorLoadArchive": "Couldn't open that saved conversation. Try again.",
 	"coachChat.errorLoad": "Couldn't load your conversation. Try again.",
 	"coachChat.errorSignInUnread": "Couldn't check your sign-in. Trying again can take up to a minute to work. Reloading the page checks straight away.",

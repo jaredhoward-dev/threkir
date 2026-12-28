@@ -2410,7 +2410,7 @@
   "coachUnavailable": "O Coach está indisponível de momento. Tente novamente daqui a pouco.",
   "coachStaleThread": "Esta conversa está desatualizada. Volte a abrir o Coach e tente novamente.",
   "coachTransportError": "Não foi possível alcançar o Coach. Verifique a sua ligação e tente novamente.",
-  "coachStreamFailed": "A resposta do Coach foi interrompida. Volte a enviar a sua mensagem.",
+  "coachStreamFailed": "A resposta do Coach foi interrompida. A sua pergunta continua aqui.",
   "coachNewConversationFailed": "Não foi possível iniciar uma nova conversa.",
   "coachOpenArchiveFailed": "Não foi possível abrir o ficheiro.",
   "coachJumpToLatest": "Ir para a última mensagem",

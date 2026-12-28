@@ -2410,7 +2410,7 @@
   "coachUnavailable": "Der Coach ist gerade nicht erreichbar. Versuche es gleich noch einmal.",
   "coachStaleThread": "Diese Unterhaltung ist nicht mehr aktuell. Öffne den Coach erneut und versuche es noch einmal.",
   "coachTransportError": "Coach konnte nicht erreicht werden. Prüfe deine Verbindung und versuche es erneut.",
-  "coachStreamFailed": "Die Antwort des Coachs wurde abgebrochen. Sende deine Nachricht noch einmal.",
+  "coachStreamFailed": "Die Antwort des Coachs wurde abgebrochen. Deine Frage ist noch da.",
   "coachNewConversationFailed": "Neue Unterhaltung konnte nicht gestartet werden.",
   "coachOpenArchiveFailed": "Archiv konnte nicht geöffnet werden.",
   "coachJumpToLatest": "Zur neuesten Nachricht",

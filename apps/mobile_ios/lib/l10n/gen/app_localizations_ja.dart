@@ -8695,7 +8695,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coachTransportError => 'コーチに接続できませんでした。接続を確認して再試行してください。';
 
   @override
-  String get coachStreamFailed => 'コーチの返信が途中で途切れました。もう一度メッセージを送信してください。';
+  String get coachStreamFailed => 'コーチの返信が途中で途切れました。質問は残っています。';
 
   @override
   String get coachNewConversationFailed => '新しい会話を開始できませんでした。';

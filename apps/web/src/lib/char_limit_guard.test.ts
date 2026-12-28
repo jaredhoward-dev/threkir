@@ -146,6 +146,17 @@ test('a save refuses by the same named limit its field shows', () => {
 	);
 });
 
+test('a reply or an edit is held to the limit of the box it was first typed in', () => {
+	const count = (rel: string, field: string) =>
+		(files.find((f) => f.rel === rel)?.source ?? '').split(field).length - 1;
+	const coach = 'lib/components/CoachChat.svelte';
+	assert.equal(count(coach, '{@attach charLimit(COACH_MESSAGE_MAX, () => draft)}'), 1);
+	assert.equal(count(coach, '{@attach charLimit(COACH_MESSAGE_MAX, () => editingDraft)}'), 1);
+	const club = 'routes/clubs/[slug]/+page.svelte';
+	assert.equal(count(club, "{@attach charLimit(lengthLimit('club_posts.body'), () => draftPost)}"), 1);
+	assert.equal(count(club, "{@attach charLimit(lengthLimit('club_posts.body'), () => replyDrafts[post.id])}"), 1);
+});
+
 test("a message is held to its column's limit", () => {
 	const dir = resolve(SRC, '../../backend/supabase/migrations');
 	const checks = readdirSync(dir)

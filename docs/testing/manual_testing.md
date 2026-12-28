@@ -345,6 +345,8 @@ The Coach endpoint at `/api/coach/+server.ts` is the only server-runtime web rou
 | Scenario | Steps | Pass |
 |---|---|---|
 | Send a message | Messages → the pinned AI Coach row (`/messages/coach`; `/coach` redirects there) → type a question | Streams a response; grounded-in context strip lists which runs/plans were sent. |
+| A question that fails | Go offline, ask, then go back online and press Send again | The question is back in the composer after the failure, and shows once in the conversation after the second Send. |
+| An answer that is cut | Turn the connection off while a reply is streaming | The question and what was written stay, with "The Coach's reply was cut off" and a button to try again; trying again adds no second question. |
 | Plan switcher | `?plan=<id>` query param | Coach context is scoped to the picked plan only. |
 | Runs window | Adjust the 10/20/50/100 selector | More history loaded into context; visible in the strip. |
 | Coach row in Messages | Open Messages; tap the pin on the AI Coach row; reload; then Settings → Units & display (`/settings/display`) → AI Coach in Messages → Hidden | Pinned at the top with an AI tag by default; unpinned it sorts by its newest message and stays so after reload; hidden takes it out of the inbox. Without AI consent the row describes the Coach and quotes nothing. Mobile: Social → Messages (top bar), same row; the setting is You → Units & display → Messages → AI Coach in Messages. |

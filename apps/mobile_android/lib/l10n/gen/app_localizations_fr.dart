@@ -9465,7 +9465,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get coachStreamFailed =>
-      'La réponse du Coach a été interrompue. Renvoyez votre message.';
+      'La réponse du Coach a été interrompue. Votre question est toujours là.';
 
   @override
   String get coachNewConversationFailed =>
