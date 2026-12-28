@@ -277,8 +277,8 @@
 		const missed = raceFailed;
 		try {
 			const row = await fetchRaceSession(eventId, instance);
-			if (turn !== raceTurn) return;
 			const frozenAt = race?.courses_frozen_at ?? null;
+			if (turn !== raceTurn) return;
 			race = row;
 			raceFailed = false;
 			raceReadAt = Date.now();
