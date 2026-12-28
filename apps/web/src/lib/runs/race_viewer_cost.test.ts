@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
+import {
+	LIVE_BOARD_POLL_MS,
+	LIVE_BOARD_QUIET_POLL_MS,
+	LIVE_BOARD_RUN_POLL_MS,
+	RACE_RESULTS_POLL_MS,
+	racePollDelay
+} from './race_poll';
 import { RACE_BOARD_COLS, RACE_TRAIL_COLS } from './race_leaderboard';
 
 // What one answer weighs, so docs/features/clubs.md states measured sizes.
@@ -83,6 +90,30 @@ test('clubs.md states what one answer weighs', () => {
 		seed = 7;
 		return `| ${name} | ${[20, 200, 2000].map((n) => kb(make(n))).join(' | ')} |`;
 	}).filter((line) => !doc.includes(line));
+	assert.deepEqual(missing, [], 'put these rows in § What a race viewer costs');
+});
+
+// How often the live page asks, from the constants: mean jitter, no failures,
+// answers that take no time.
+test('clubs.md states how often a live viewer asks', () => {
+	const doc = readFileSync(resolve('../../docs/features/clubs.md'), 'utf-8');
+	const fields = [20, 200, 2000];
+	// A full page is followed by one more ask.
+	const pages = (n: number) => Math.floor(n / MAX_ROWS) + 1;
+	const wait = (baseMs: number) => racePollDelay(baseMs, LIVE_BOARD_POLL_MS, 0, 0.5);
+	const board = (baseMs: number, digits: number) =>
+		fields.map((n) => ((60_000 / wait(baseMs)) * pages(n)).toFixed(digits)).join(' / ');
+	// Results are asked for on the race poll's beat, once they are old enough.
+	const beat = wait(LIVE_BOARD_POLL_MS);
+	const resultsMs = Math.ceil(RACE_RESULTS_POLL_MS / beat) * beat;
+	const asks = (everyMs: number) =>
+		fields.map((n) => ((60_000 / everyMs) * (pages(n) + Math.ceil(n / 100))).toFixed(1)).join(' / ');
+	const missing = [
+		`| Live page: board (\`latest_race_pings\`) | ${board(LIVE_BOARD_RUN_POLL_MS, 0)} |`,
+		`| Live page: the same board with no ping for 90 s | ${board(LIVE_BOARD_QUIET_POLL_MS, 1)} |`,
+		`| Live page: results behind realtime | ${asks(resultsMs)} |`,
+		`| Live page: results while the channel is down | ${asks(beat)} |`
+	].filter((line) => !doc.includes(line));
 	assert.deepEqual(missing, [], 'put these rows in § What a race viewer costs');
 });
 
