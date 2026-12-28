@@ -1,10 +1,10 @@
--- Pins 20280722100000, 20280722100100 and 20280722100200 (decisions § 3508): a
--- runner who erases their account leaves the finished safety alerts they
+-- Pins 20280722100000, 20280722100100, 20280722100200 (decisions § 3508) and
+-- 20280725100100 (decisions § 3516): a runner who erases their account leaves the finished safety alerts they
 -- raised, and no alert still to be sent is lost.
 --   1. A safety job names its runner, from its run or its contact request, and
 --      not under a key delete-account's drain deletes by.
---   2. A finished alert loses the name, the run and its times, and an error
---      text that quotes the name. The contact it went to stays.
+--   2. A finished alert loses the name, the run and its times, the contact it
+--      went to, and an error text that quotes either.
 --   3. One queued or running keeps them until it finishes.
 --   4. An alert raised while the deletion was committing is cleared when it
 --      finishes.
@@ -12,7 +12,7 @@
 --   6. The backfill names the runner on older jobs.
 
 begin;
-select plan(18);
+select plan(20);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as
 $$ select ('35080000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid $$;
@@ -65,8 +65,9 @@ $$ select jsonb_build_object(
 insert into jobs (kind, status, attempts, max_attempts, last_error, payload) values
   ('safety_email', 'failed',  5, 5, 'send: 554 rejected "Is Rosa Runner OK?"', pg_temp.alert('finished', 'b1')),
   ('safety_email', 'failed',  5, 5, 'send: connection refused',                pg_temp.alert('plain_error', 'b1')),
+  ('safety_email', 'failed',  5, 5, 'send: 550 5.1.1 <C1@runnergone.local> user unknown', pg_temp.alert('refused', 'b1')),
   ('safety_email', 'queued',  0, 5, null, pg_temp.alert('waiting', 'b1')),
-  ('safety_sms',   'running', 1, 5, null, pg_temp.alert('text', 'b1')),
+  ('safety_sms',   'running', 1, 5, null, pg_temp.alert('text', 'b1') || '{"contact_phone": "+15550003516"}'::jsonb),
   ('safety_email', 'done',    1, 5, null, pg_temp.alert('other', 'b2')),
   ('safety_email', 'running', 1, 5, null, pg_temp.alert('other_live', 'b2')),
   ('safety_email', 'done',    1, 5, null, pg_temp.alert('unknown', '99'));
@@ -78,13 +79,16 @@ select lives_ok(format('delete from auth.users where id = %L', pg_temp.u('a1')),
 -- ── 2. Finished ──
 select is(
   pg_temp.j('finished'),
-  jsonb_build_object('template', 'overdue', 'owner_erased', true,
-                     'contact_user_id', pg_temp.u('c1'), 'contact_email', 'c1@runnergone.local'),
-  'a finished alert keeps nothing about the runner, and still says where it went');
+  '{"template": "overdue", "owner_erased": true}'::jsonb,
+  'a finished alert keeps nothing about the runner, nor the contact it went to');
 select is(
   (select last_error from jobs where id = pg_temp.id('finished')),
   'error text removed: it named a runner whose account was deleted',
   'nor an error that quotes the name');
+select is(
+  (select last_error from jobs where id = pg_temp.id('refused')),
+  'error text removed: it named the contact of a runner whose account was deleted',
+  'nor one that quotes the contact''s address, whatever its case');
 select is((select last_error from jobs where id = pg_temp.id('plain_error')), 'send: connection refused', 'an error that does not is kept');
 
 -- ── 3. Still to be sent ──
@@ -96,13 +100,15 @@ select is((select status from jobs where id = pg_temp.id('waiting')), 'queued', 
 update jobs set status = 'running', attempts = 1 where id = pg_temp.id('waiting');
 select is(defer_job(pg_temp.id('waiting'), 0, 'send: try again'), 'queued', 'a retry puts it back');
 select is(pg_temp.j('waiting') ->> 'owner_name', 'Rosa Runner', 'with the name');
+select is(pg_temp.j('waiting') ->> 'contact_email', 'c1@runnergone.local', 'and the address it goes to');
 update jobs set status = 'running', attempts = 2 where id = pg_temp.id('waiting');
 select finish_job(pg_temp.id('waiting'), 'done', null);
 select ok(
-  not pg_temp.j('waiting') ?| array['owner_name', 'owner_user_id', 'run_id', 'started_at', 'last_seen_at', 'view_token'],
+  not pg_temp.j('waiting') ?| array['owner_name', 'owner_user_id', 'run_id', 'started_at', 'last_seen_at', 'view_token',
+                                    'contact_user_id', 'contact_email'],
   'once sent it loses them');
 select finish_job(pg_temp.id('text'), 'done', null);
-select ok(not pg_temp.j('text') ?| array['owner_name', 'run_id'], 'so does a text message');
+select ok(not pg_temp.j('text') ?| array['owner_name', 'run_id', 'contact_phone'], 'so does a text message');
 
 -- ── 4. Raised during the deletion ──
 insert into jobs (kind, status, attempts, max_attempts, payload) values

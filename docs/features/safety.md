@@ -233,6 +233,9 @@ clipping; the email only carries times + the link.
   decisions § 3508): the inbox, email and push say that a safety contact is no
   longer available and open the list. They do not say who or why, because the
   only thing the runner saved is the address of a person who asked to be erased.
+  This covers a contact who confirmed by the emailed link and never linked the
+  account: the erased account's **confirmed** address leaves every other
+  runner's list (§ 3516). A pending request to it goes too, without a notice.
 - Pre-prod deploy checklist (not a code gate): CISO/counsel review of the
   overdue email copy + this posture section. The feature is fail-closed
   (both prefs default off/null) so shipping the code does not expose anyone.
