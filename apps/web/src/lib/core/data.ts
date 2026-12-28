@@ -30,6 +30,7 @@ import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
 import { attachTrackWhereNone, sendTrack } from './run_track_attach';
+import { fillHeartRateWhereNone, type FileHeartRate } from './run_heart_rate';
 import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
 	keysetAfter,
@@ -2243,14 +2244,112 @@ export async function attachRunTrack(
 	});
 }
 
-/// Record which of an imported run's photos are still to be uploaded, or clear
-/// the record when none are. A compare-and-swap on `updated_at`, so it never
-/// writes over a title or note saved at the same moment.
-export async function setImportPendingPhotos(
+/// Give a run already on the account the heart rate of a file matched to it,
+/// where it has none. True when it was given some. The phone's
+/// `attachImportedHrSeries` and `_giveAverageHeartRate` have the same rule,
+/// except that a run's map is opened here before readings are added beside it.
+export async function fillRunHeartRate(runId: string, file: FileHeartRate): Promise<boolean> {
+	const userId = auth.user?.id;
+	if (!userId) throw new Error('Not authenticated');
+	const name = `${runId}.hr.json.gz`;
+	const path = `${userId}/${name}`;
+	const bucket = supabase.storage.from(BUCKETS.runs);
+	const read = async () => {
+		const { data, error } = await supabase
+			.from(TABLES.runs)
+			.select('track_url, hr_series_url, avg_bpm:metadata->>avg_bpm')
+			.eq('id', runId)
+			.eq('user_id', userId)
+			.maybeSingle();
+		if (error) throw dbError(error);
+		return data;
+	};
+	return fillHeartRateWhereNone(
+		{
+			consented: fetchHealthDataConsented,
+			row: async () => {
+				const row = await read();
+				return row && {
+					hasAverage: row.avg_bpm !== null,
+					hasSeries: row.hr_series_url !== null,
+					hasTrack: row.track_url !== null,
+				};
+			},
+			trackHasHeartRate: async () => {
+				const url = (await read())?.track_url;
+				if (!url) return false;
+				const track: unknown = await fetchTrack(url);
+				if (!Array.isArray(track)) throw new Error('track is not a list');
+				return track.some((p) => p?.bpm != null);
+			},
+			giveAverage: () =>
+				changeRunMetadata(runId, (metadata) => {
+					if (metadata[METADATA_KEYS.avg_bpm] != null) return null;
+					const max = metadata[METADATA_KEYS.max_bpm] ?? file.maxBpm;
+					return {
+						...metadata,
+						[METADATA_KEYS.avg_bpm]: file.avgBpm,
+						...(max === null ? {} : { [METADATA_KEYS.max_bpm]: max }),
+					};
+				}),
+			giveSeries: async () => {
+				markListsStale('runs', 'history', 'routes');
+				const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(file.series)));
+				return attachTrackWhereNone({
+					row: async () => {
+						const row = await read();
+						if (!row) return 'gone';
+						return row.hr_series_url === null ? 'no_map' : 'mapped';
+					},
+					upload: async (replace) => {
+						const { error } = await bucket.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+							contentType: 'application/gzip',
+							upsert: replace,
+						});
+						if (!error) return 'stored';
+						if (!replace && (error as { statusCode?: unknown }).statusCode === '409') return 'taken';
+						throw new Error(error.message);
+					},
+					storedAt: async () => {
+						const { data, error } = await bucket.list(userId, { search: name, limit: 1 });
+						if (error) throw new Error(error.message);
+						const stored = data.find((f) => f.name === name);
+						return stored ? new Date(stored.updated_at ?? NaN) : null;
+					},
+					link: async () => {
+						const { data, error } = await supabase
+							.from(TABLES.runs)
+							.update({ hr_series_url: path })
+							.eq('id', runId)
+							.eq('user_id', userId)
+							.is('hr_series_url', null)
+							.select('hr_series_url');
+						if (error) throw dbError(error);
+						if (data.length === 0) return false;
+						if (data[0].hr_series_url === path) return true;
+						// Consent was withdrawn while the file went up, and the
+						// database cleared the column: nothing names the file now.
+						forgetHealthDataConsent();
+						await bucket.remove([path]);
+						return false;
+					},
+					remove: async () => {
+						await bucket.remove([path]);
+					},
+				});
+			},
+		},
+		file,
+	);
+}
+
+/// Change a run's metadata by a compare-and-swap on `updated_at`, so it never
+/// writes over a title or note saved at the same moment. False when the run is
+/// gone or [change] answers null.
+async function changeRunMetadata(
 	runId: string,
-	paths: readonly string[],
-	own: JsonObject = {},
-): Promise<void> {
+	change: (metadata: JsonObject) => JsonObject | null,
+): Promise<boolean> {
 	for (let attempt = 0; attempt < 3; attempt++) {
 		const { data: row, error } = await supabase
 			.from(TABLES.runs)
@@ -2258,20 +2357,33 @@ export async function setImportPendingPhotos(
 			.eq('id', runId)
 			.maybeSingle();
 		if (error) throw dbError(error);
-		if (!row) return;
-		const metadata: JsonObject = { ...((row.metadata as JsonObject | null) ?? {}) };
-		for (const key in own) if (own[key]) metadata[key] ||= own[key];
-		if (paths.length > 0) metadata[METADATA_KEYS.import_pending_photos] = [...paths];
-		else delete metadata[METADATA_KEYS.import_pending_photos];
+		if (!row) return false;
+		const metadata = change({ ...((row.metadata as JsonObject | null) ?? {}) });
+		if (metadata === null) return false;
 		markListsStale('runs', 'history', 'routes');
 		const update = supabase.from(TABLES.runs).update({ metadata }).eq('id', runId);
 		const { data: saved, error: saveErr } = await (
 			row.updated_at === null ? update.is('updated_at', null) : update.eq('updated_at', row.updated_at)
 		).select('id');
 		if (saveErr) throw dbError(saveErr);
-		if (saved && saved.length > 0) return;
+		if (saved && saved.length > 0) return true;
 	}
 	throw new Error('run_update_contended');
+}
+
+/// Record which of an imported run's photos are still to be uploaded, or clear
+/// the record when none are.
+export async function setImportPendingPhotos(
+	runId: string,
+	paths: readonly string[],
+	own: JsonObject = {},
+): Promise<void> {
+	await changeRunMetadata(runId, (metadata) => {
+		for (const key in own) if (own[key]) metadata[key] ||= own[key];
+		if (paths.length > 0) metadata[METADATA_KEYS.import_pending_photos] = [...paths];
+		else delete metadata[METADATA_KEYS.import_pending_photos];
+		return metadata;
+	});
 }
 
 async function gzipBytes(data: Uint8Array): Promise<Uint8Array> {
@@ -11431,6 +11543,15 @@ export async function addGearToRuns(gearId: string, runIds: string[]): Promise<n
 		.upsert(rows, { onConflict: 'run_id,gear_id', ignoreDuplicates: true });
 	if (error) throw dbError(error);
 	return rows.length;
+}
+
+/// Give a run a shoe only when it has no gear at all. False when it has some.
+export async function setRunShoeWhereNone(runId: string, shoeId: string): Promise<boolean> {
+	const { data, error } = await supabase.from(TABLES.run_gear).select('gear_id').eq('run_id', runId).limit(1);
+	if (error) throw dbError(error);
+	if (data.length > 0) return false;
+	await addGearToRuns(shoeId, [runId]);
+	return true;
 }
 
 /// Fetch the gear assigned to a single run. Used on the run-detail page AND

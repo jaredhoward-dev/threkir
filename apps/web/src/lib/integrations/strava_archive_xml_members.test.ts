@@ -79,6 +79,8 @@ class Account implements StravaArchiveStore {
 	knownRun: StravaArchiveStore['knownRun'] = async () => null;
 	setPendingPhotos = async () => {};
 	setShoe = async () => {};
+	giveShoe = async () => false;
+	giveHeartRate = async () => false;
 	run = (id: string) => this.saved.find((r) => r.external_id === `strava:${id}`)!;
 }
 

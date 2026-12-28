@@ -13,6 +13,7 @@ import { gzipSync } from 'node:zlib';
 
 import JSZip from 'jszip';
 
+import type { FileHeartRate } from '../core/run_heart_rate';
 import { TrackTooLargeError } from '../core/run_track_attach';
 import { asImportRefusal } from './import_refusal';
 import {
@@ -91,6 +92,7 @@ class Account implements StravaArchiveStore {
 	others: ExistingRun[] = [];
 	gear: ShoeLike[] = [];
 	worn: [string, string][] = [];
+	given: [string, FileHeartRate][] = [];
 	online = true;
 	here = true;
 	failPhoto = (_path: string) => false;
@@ -113,6 +115,7 @@ class Account implements StravaArchiveStore {
 				duration_s: r.input.duration_s,
 				external_id: r.input.external_id,
 				track_url: r.track ? 'x' : null,
+				run_gear: this.worn.filter(([id]) => id === r.id),
 				metadata: { ...r.input.metadata, import_pending_photos: r.pending },
 			}),
 		),
@@ -157,6 +160,16 @@ class Account implements StravaArchiveStore {
 	};
 	setShoe = async (runId: string, shoeId: string) => {
 		this.worn.push([runId, shoeId]);
+	};
+	giveShoe = async (runId: string, shoeId: string) => {
+		if (!this.online) throw new Error('Failed to fetch');
+		this.worn.push([runId, shoeId]);
+		return true;
+	};
+	giveHeartRate = async (runId: string, file: FileHeartRate) => {
+		if (!this.online) throw new Error('Failed to fetch');
+		this.given.push([runId, file]);
+		return true;
 	};
 	run = (id: string) => this.runs.find((r) => r.id === id)!;
 }
@@ -714,6 +727,40 @@ test('heart rate and cadence come from the csv, cadence as steps of both feet', 
 	);
 	const { cadence_spm, max_bpm, avg_bpm } = account.runs[0].input.metadata;
 	assert.deepEqual({ cadence_spm, max_bpm, avg_bpm }, { cadence_spm: 171, max_bpm: 171, avg_bpm: 151 });
+});
+
+test('a run already here is given the heart rate and the shoe it lacks, and nothing it has (decisions § 3495)', async () => {
+	const header = 'Activity ID,Activity Date,Activity Type,Activity Gear,Filename,Moving Time,Distance,Max Heart Rate,Average Heart Rate';
+	const file = await zipOf({
+		'activities.csv': `${header}\n1,"Mar 10, 2019, 1:15:00 AM",Run,Pegasus,activities/1.gpx,1800,5.00,171.0,150.6\n`,
+		'activities/1.gpx': `<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"><trk><trkseg>${[0, 1, 2]
+			.map((i) => `<trkpt lat="51.50${i}" lon="-0.127"><time>2019-03-10T01:15:0${i}Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>${140 + i}</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>`)
+			.join('')}</trkseg></trk></gpx>`,
+	});
+	const run: ExistingRun = {
+		id: 'watch-1', source: 'garmin', started_at: '2019-03-10T01:15:02+00:00', distance_m: 5000, duration_s: 1800, stravaId: null,
+		hasTrack: true, hasAverageHeartRate: false, hasHeartRateSeries: false, hasGear: false, pendingPhotos: [],
+	};
+	const given = async (over: Partial<ExistingRun>, online = true) => {
+		const account = new Account();
+		account.gear = [{ id: 'shoe-1', kind: 'shoe', name: 'Pegasus', brand: null, model: null, retired_at: null }];
+		account.others = [{ ...run, ...over }];
+		account.online = online;
+		return { account, out: await importStravaZip(file, account) };
+	};
+	const { account, out } = await given({});
+	assert.deepEqual([out.imported, out.skipped, out.failed, out.filledHeartRate, out.filledShoes, out.missingHeartRate], [0, 1, 0, 1, 1, 0]);
+	assert.deepEqual(account.worn, [['watch-1', 'shoe-1']]);
+	const [[id, rate]] = account.given;
+	assert.deepEqual([id, rate.avgBpm, rate.maxBpm, rate.series.map((r) => r.bpm)], ['watch-1', 151, 171, [140, 141, 142]]);
+
+	const whole = await given({ hasAverageHeartRate: true, hasHeartRateSeries: true, hasGear: true });
+	assert.deepEqual([whole.account.given, whole.account.worn], [[], []]);
+	const earlier = await given({ source: 'strava', stravaId: '1', hasAverageHeartRate: true, hasGear: true });
+	assert.deepEqual(earlier.account.given, [], 'an earlier import brought its map with the heart rate along it');
+
+	const offline = await given({}, false);
+	assert.deepEqual([offline.out.skipped, offline.out.failed, offline.out.filledHeartRate, offline.out.missingHeartRate], [1, 0, 0, 1]);
 });
 
 test('an imported run is never more open than the archive can say it was', async () => {

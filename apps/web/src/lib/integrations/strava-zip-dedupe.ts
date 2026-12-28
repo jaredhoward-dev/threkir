@@ -18,6 +18,8 @@ export interface StoredRunRow {
 	duration_s: number | null;
 	external_id: string | null;
 	track_url: string | null;
+	hr_series_url?: string | null;
+	run_gear?: readonly unknown[];
 	metadata: unknown;
 }
 
@@ -38,6 +40,9 @@ export function toExistingRun(row: StoredRunRow): ExistingRun {
 		duration_s: row.duration_s,
 		stravaId: tagged ? String(tagged) : external || null,
 		hasTrack: row.track_url !== null,
+		hasAverageHeartRate: metadata[METADATA_KEYS.avg_bpm] != null,
+		hasHeartRateSeries: row.hr_series_url != null,
+		hasGear: (row.run_gear?.length ?? 0) > 0,
 		pendingPhotos: Array.isArray(pending) ? pending.filter((p): p is string => typeof p === 'string') : [],
 	};
 }

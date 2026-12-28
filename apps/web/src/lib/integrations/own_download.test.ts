@@ -206,6 +206,8 @@ function account(): { store: StravaArchiveStore; calls: string[] } {
 			setPendingPhotos: called('setPendingPhotos', undefined),
 			knownRun: called('knownRun', null),
 			setShoe: called('setShoe', undefined),
+			giveShoe: called('giveShoe', false),
+			giveHeartRate: called('giveHeartRate', false),
 		},
 	};
 }

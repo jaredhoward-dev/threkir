@@ -125,6 +125,9 @@ class _SettingsIntegrationsScreenState
   /// sync fetches them.
   int _stravaTracksOwed = 0;
 
+  /// Runs the last sync did not add because they are in Recently deleted.
+  int _stravaTrashed = 0;
+
   /// When a link the runner did not end stopped, until they connect again or
   /// close the notice (decisions § 3397).
   StravaEnd? _stravaEnd;
@@ -312,7 +315,10 @@ class _SettingsIntegrationsScreenState
         );
         return;
       }
-      setState(() => _stravaJustConnected = true);
+      setState(() {
+        _stravaJustConnected = true;
+        _stravaTrashed = res.trashed;
+      });
       // Connecting triggers a 90-day backfill, and Strava can throttle it
       // (or the walk can stop early for three other reasons). Saying only
       // "Strava connected" is what stops the runner coming back for the
@@ -373,6 +379,7 @@ class _SettingsIntegrationsScreenState
       setState(() {
         _stravaResumable = res.complete ? null : res.resumable;
         _stravaTracksOwed = res.tracksOwed;
+        _stravaTrashed = res.trashed;
       });
       showTopBanner(
         context,
@@ -729,6 +736,11 @@ class _SettingsIntegrationsScreenState
                 color: Theme.of(context).colorScheme.error,
                 fontWeight: FontWeight.w600,
               ),
+            ),
+          if (connected && _stravaTrashed > 0)
+            Text(
+              l10n.recentlyDeletedRunsNotAdded(_stravaTrashed),
+              key: const ValueKey('strava-runs-in-trash'),
             ),
         ],
       ),

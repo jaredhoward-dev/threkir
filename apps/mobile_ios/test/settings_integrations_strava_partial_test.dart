@@ -280,6 +280,38 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
+  testWidgets('runs in Recently deleted are said on the tile, not as already here',
+      (tester) async {
+    final api = _FakeApi(const StravaSyncResult(
+      imported: 1,
+      skipped: 3,
+      trashed: 2,
+      failed: 0,
+      rateLimited: false,
+      complete: true,
+      resumable: false,
+    ));
+    final l10n = await _pump(tester, api.result, api: api);
+    expect(find.byKey(const ValueKey('strava-runs-in-trash')), findsNothing);
+    await _tapSync(tester, l10n);
+    expect(find.text(l10n.integrationsSyncResult(1, 3)), findsOneWidget);
+    expect(find.text(l10n.recentlyDeletedRunsNotAdded(2)), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    api.result = const StravaSyncResult(
+      imported: 0,
+      skipped: 4,
+      failed: 0,
+      rateLimited: false,
+      complete: true,
+      resumable: false,
+    );
+    await _tapSync(tester, l10n);
+    expect(find.byKey(const ValueKey('strava-runs-in-trash')), findsNothing);
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('a truncation that recorded no restart point says so', (tester) async {
     // A throttle on the first page advances nothing, so "carry on from where we
     // stopped" would be a claim about a point that does not exist.

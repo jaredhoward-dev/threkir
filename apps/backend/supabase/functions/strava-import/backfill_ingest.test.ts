@@ -219,6 +219,7 @@ Deno.test('the three counters are what the walk actually did, one of each', asyn
     (r) => {
       assertEquals(r.imported, 1, 'only the fresh run-family activity is imported');
       assertEquals(r.skipped, 1, 'the already-imported strava id is skipped');
+      assertEquals(r.skipped_deleted, 0, 'and it is here, not in Recently deleted');
       assertEquals(r.failed, 1, 'the refused insert is counted, not swallowed');
       assertEquals(r.complete, true);
       assertEquals(r.resumable, false);
@@ -330,7 +331,7 @@ Deno.test('a run saved by another writer since the history was read is compared 
   const upload = activity({ id: 2, start_date: iso(20_000), distance: 5040, moving_time: 1790 });
   for (const source of ['strava', 'garmin']) {
     const stub = dbStub({ arrivedSince: [{ ...near, source }] });
-    await walk(stub, [upload], (r) => assertEquals([r.imported, r.skipped, r.failed], [0, 1, 0], source));
+    await walk(stub, [upload], (r) => assertEquals([r.imported, r.skipped, r.skipped_deleted, r.failed], [0, 1, 0, 0], source));
     assertEquals(stub.inserted.length, 0, source);
   }
   const other = dbStub({ arrivedSince: [{ ...near, distance_m: 9000, source: 'garmin' }] });
@@ -353,7 +354,12 @@ Deno.test('a run in Recently deleted is not added again from Strava, and costs n
   for (const c of cases) {
     const stub = dbStub({ arrivedSince: [c.deleted] });
     const upload = activity({ id: 2, start_date: iso(c.start), distance: c.distance, moving_time: c.moving });
-    await walk(stub, [upload], (r) => assertEquals([r.imported, r.skipped, r.failed], [c.added, 1 - c.added, 0], c.name));
+    await walk(stub, [upload], (r) =>
+      assertEquals(
+        [r.imported, r.skipped, r.skipped_deleted, r.failed],
+        [c.added, 1 - c.added, 1 - c.added, 0],
+        c.name,
+      ));
     assertEquals(stub.inserted.length, c.added, c.name);
     assert(
       stub.rpcs.filter((r) => r.name === 'insert_strava_run').every((r) => r.args.p_with_deleted === true),
@@ -425,6 +431,7 @@ Deno.test('an activity the database kept no run for is not held against the next
   await walk(stub, uploads, (r) => {
     assertEquals(r.imported, 1);
     assertEquals(r.skipped, 1);
+    assertEquals(r.skipped_deleted, 1);
   });
   assertEquals(stub.inserted.length, 2);
 });

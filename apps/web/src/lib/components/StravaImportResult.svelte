@@ -47,6 +47,12 @@
 		{#if result.filledPhotos > 0}
 			<li>{m('settingsIntegrations.stravaResultFilledPhotos', { count: result.filledPhotos })}</li>
 		{/if}
+		{#if result.filledHeartRate > 0}
+			<li>{m('settingsIntegrations.stravaResultFilledHeartRate', { count: result.filledHeartRate })}</li>
+		{/if}
+		{#if result.filledShoes > 0}
+			<li>{m('settingsIntegrations.stravaResultFilledShoes', { count: result.filledShoes })}</li>
+		{/if}
 		{#if leftOut.length > 0}
 			<li data-testid="strava-import-left-out">
 				{m('settingsIntegrations.stravaResultLeftOut', { count: leftOutTotal(result) })}
@@ -80,6 +86,9 @@
 	<ImportMapNotes report={result} unreadable={result.unreadableMaps} testid="strava-import" />
 	{#if missingPhotos > 0}
 		<p class="owed">{m('settingsIntegrations.stravaResultMissingPhotos', { count: missingPhotos })}</p>
+	{/if}
+	{#if result.missingHeartRate > 0}
+		<p class="owed">{m('settingsIntegrations.stravaResultMissingHeartRate', { count: result.missingHeartRate })}</p>
 	{/if}
 	{#if result.imported > 0}
 		<p class="note">{m('settingsIntegrations.stravaResultPrivate')}</p>

@@ -178,6 +178,7 @@
 				// never be said at all.
 				stravaPartial = result.complete ? null : { resumable: result.resumable };
 				stravaTracksOwed = result.tracksOwed;
+				stravaTrashed = result.trashed;
 				stravaJustConnected = true;
 				const counts = { imported: result.imported, skipped: result.skipped };
 				showToast(
@@ -311,6 +312,8 @@
 	let garminError = $state('');
 	let garminHeartRateDropped = $state(0);
 	let garminTrashed = $state(0);
+	let garminFilledHeartRate = $state(0);
+	let garminMissingHeartRate = $state(0);
 	let garminMaps = $state<MapReport | null>(null);
 	let garminFailures = $state<ImportFailureLog | null>(null);
 	let garminFileInput: HTMLInputElement | null = $state(null);
@@ -333,6 +336,8 @@
 		garminMaps = null;
 		garminHeartRateDropped = 0;
 		garminTrashed = 0;
+		garminFilledHeartRate = 0;
+		garminMissingHeartRate = 0;
 		garminProgress = { total: 0, imported: 0, skipped: 0, failed: 0, failures: newImportFailureLog(), ...newMapReport(), currentName: m('settingsIntegrations.readingFile') };
 		window.addEventListener('beforeunload', beforeUnloadGuard);
 		try {
@@ -350,6 +355,8 @@
 			if (result.filledMaps + result.missingMaps.items.length + result.tooLargeMaps.items.length > 0) {
 				garminMaps = result;
 			}
+			garminFilledHeartRate = result.filledHeartRate ?? 0;
+			garminMissingHeartRate = result.missingHeartRate ?? 0;
 			if (result.hrZonesImported) {
 				showToast(m('settingsIntegrations.garminHrZonesImported'), 'success');
 			}
@@ -379,6 +386,7 @@
 	// Runs a throttled sync imported without their maps. Read from the runs
 	// themselves, so it is still said after a reload, until a sync fetches them.
 	let stravaTracksOwed = $state(0);
+	let stravaTrashed = $state(0);
 	// When a link the runner did not end stopped, until they connect again or
 	// close the notice (decisions § 3397).
 	let stravaEnd = $state<StravaEnd | null>(null);
@@ -393,6 +401,7 @@
 			await refreshIntegrations();
 			stravaPartial = result.complete ? null : { resumable: result.resumable };
 			stravaTracksOwed = result.tracksOwed;
+			stravaTrashed = result.trashed;
 			const counts = { imported: result.imported, skipped: result.skipped };
 			showToast(
 				!result.complete
@@ -615,6 +624,7 @@
 									{m('settingsIntegrations.stravaTracksOwed', { count: stravaTracksOwed })}
 								</p>
 							{/if}
+							<RunsInTrashNote count={stravaTrashed} />
 						{/if}
 					</div>
 					<div class="btn-group">
@@ -713,6 +723,16 @@
 						<p>{m('settingsIntegrations.stravaResultFilledMaps', { count: garminMaps.filledMaps })}</p>
 					{/if}
 					<ImportMapNotes report={garminMaps} testid="garmin-import" />
+				</div>
+			{/if}
+			{#if garminFilledHeartRate + garminMissingHeartRate > 0}
+				<div class="garmin-maps" role="status" data-testid="garmin-import-heart-rate">
+					{#if garminFilledHeartRate > 0}
+						<p>{m('settingsIntegrations.stravaResultFilledHeartRate', { count: garminFilledHeartRate })}</p>
+					{/if}
+					{#if garminMissingHeartRate > 0}
+						<p>{m('settingsIntegrations.stravaResultMissingHeartRate', { count: garminMissingHeartRate })}</p>
+					{/if}
 				</div>
 			{/if}
 			{#if garminError}

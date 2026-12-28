@@ -28,6 +28,9 @@ import {
 export interface BackfillResult {
 	imported: number;
 	skipped: number;
+	/// How many of `skipped` are in Recently deleted, not here. They stay in
+	/// `skipped` for clients that do not know this field.
+	skipped_deleted: number;
 	failed: number;
 	rate_limited: boolean;
 	/// Seconds until Strava takes requests again, when it throttled this sync
@@ -169,6 +172,7 @@ export async function backfill(
 	const pageSize = 50;
 	let imported = 0;
 	let skipped = 0;
+	let skippedDeleted = 0;
 	let failed = 0;
 
 	// Resolve privacy_default ONCE for the whole backfill (persona #27) so
@@ -374,8 +378,12 @@ export async function backfill(
 					throttled = (await gear.link(ingested.runId, act.gear_id)) === 'rate_limited';
 				}
 			} catch (e) {
-				if (e instanceof ActivityNotKept) skipped++;
-				else failed++;
+				if (e instanceof ActivityNotKept) {
+					skipped++;
+					if (e.deleted) skippedDeleted++;
+				} else {
+					failed++;
+				}
 			}
 		}
 
@@ -423,6 +431,7 @@ export async function backfill(
 	return {
 		imported,
 		skipped,
+		skipped_deleted: skippedDeleted,
 		failed,
 		rate_limited: rateLimited,
 		retry_after_s: secondsUntil(limitResetsAt, now()),

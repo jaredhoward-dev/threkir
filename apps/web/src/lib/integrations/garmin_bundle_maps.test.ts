@@ -20,6 +20,7 @@ import { installDomParser } from './xml_test_dom';
 installDomParser();
 
 type SavedInput = Parameters<typeof import('../core/data').saveRun>[0];
+type FileHeartRate = Parameters<typeof import('../core/data').fillRunHeartRate>[1];
 type AttachInput = Parameters<typeof import('../core/data').attachRunTrack>[1];
 
 interface StoredRun {
@@ -31,12 +32,17 @@ interface StoredRun {
 	duration_s?: number;
 	metadata: Record<string, unknown> | null;
 	track_url: string | null;
+	hr_series_url?: string | null;
+	avg_bpm?: string | null;
+	garmin_id?: string | null;
 }
 
 const UID = 'user-1';
 const account = {
 	runs: [] as StoredRun[],
 	attached: [] as Array<{ id: string; input: AttachInput }>,
+	heartRate: [] as Array<{ id: string; file: FileHeartRate }>,
+	heartRateFails: false,
 	/// What Storage answers an upload with; null when it takes the file.
 	refusal: null as unknown,
 	trashed: false,
@@ -49,6 +55,8 @@ const account = {
 beforeEach(() => {
 	account.runs = [];
 	account.attached = [];
+	account.heartRate = [];
+	account.heartRateFails = false;
 	account.refusal = null;
 	account.trashed = false;
 	account.arrived = null;
@@ -115,6 +123,11 @@ function runsQuery() {
 			heartRateDropped: false,
 		};
 	},
+	fillRunHeartRate: async (id: string, file: FileHeartRate) => {
+		if (account.heartRateFails) throw new Error('Failed to fetch');
+		account.heartRate.push({ id, file });
+		return true;
+	},
 	attachRunTrack: async (id: string, input: AttachInput) => {
 		account.attached.push({ id, input });
 		if (account.refusal !== null) throw account.refusal;
@@ -147,6 +160,7 @@ registerHooks({
 				export const auth = seam.auth;
 				export const saveRun = seam.saveRun;
 				export const attachRunTrack = seam.attachRunTrack;
+				export const fillRunHeartRate = seam.fillRunHeartRate;
 				export const browser = false;
 			`,
 		};
@@ -309,6 +323,45 @@ test('a run the account got while the import ran is given the map of the file (d
 	account.refusal = new TrackTooLargeError();
 	out = await importGarminBundle(file);
 	assert.deepEqual([out.skipped, out.filledMaps, out.tooLargeMaps.items.length], [1, 0, 1]);
+});
+
+const treadmillWithHeartRate = treadmill.replace(
+	'</Lap>',
+	`<Track>${[140, 142]
+		.map((bpm, i) => `<Trackpoint><Time>2026-06-03T06:0${i}:00Z</Time><HeartRateBpm><Value>${bpm}</Value></HeartRateBpm></Trackpoint>`)
+		.join('')}</Track></Lap>`,
+);
+
+test("a treadmill file's heart rate goes to the closest run it matched, whichever source brought it (decisions § 3495)", async () => {
+	const file = await bundle({ 'treadmill.tcx': treadmillWithHeartRate });
+	const run = (id: string, started_at: string, over: Partial<StoredRun> = {}): StoredRun => ({
+		id, user_id: UID, source: 'strava', started_at, distance_m: 5000, duration_s: 1800, metadata: null, track_url: null, ...over,
+	});
+	account.runs = [
+		run('further', '2026-06-03T06:02:00+00:00'),
+		run('closest', '2026-06-03T06:00:05+00:00'),
+		run('other-day', '2026-06-04T06:00:00+00:00'),
+	];
+	const out = await importGarminBundle(file);
+	assert.deepEqual([...tally(out), out.filledHeartRate, out.missingHeartRate], [0, 1, 0, 0, 1, 0]);
+	assert.deepEqual(account.heartRate.map((h) => h.id), ['closest']);
+	assert.deepEqual(account.heartRate[0].file.series.map((r) => r.bpm), [140, 142]);
+
+	account.heartRate = [];
+	account.runs = [run('has-one', '2026-06-03T06:00:05+00:00', { hr_series_url: `${UID}/has-one.hr.json.gz` })];
+	assert.equal((await importGarminBundle(file)).filledHeartRate, 0);
+	assert.deepEqual(account.heartRate, []);
+});
+
+test('a run the account got while the import ran is given the heart rate too, and one that did not land is counted', async () => {
+	const file = await bundle({ 'treadmill.tcx': treadmillWithHeartRate });
+	account.arrived = { id: 'by-event', user_id: UID, source: 'strava', started_at: '2026-06-03T06:00:00+00:00', distance_m: 5000, metadata: null, track_url: null };
+	const out = await importGarminBundle(file);
+	assert.deepEqual([...tally(out), out.filledHeartRate], [0, 1, 0, 0, 1]);
+	assert.deepEqual(account.heartRate.map((h) => h.id), ['by-event']);
+	account.heartRateFails = true;
+	const again = await importGarminBundle(file);
+	assert.deepEqual([...tally(again), again.filledHeartRate, again.missingHeartRate], [0, 1, 0, 0, 0, 1]);
 });
 
 test('a repeat of a track session is a run of its own, whichever source brought the other', async () => {
