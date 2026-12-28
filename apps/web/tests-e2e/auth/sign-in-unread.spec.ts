@@ -5,7 +5,7 @@ import { USER_A } from '../fixtures/users';
 
 /**
  * A page opened while the stored sign-in has expired and cannot be refreshed
- * (decisions § 3506). The runner is still signed in, so the page waits with a
+ * (decisions § 3506), and one opened inside a running app (§ 3527). The runner is still signed in, so the page waits with a
  * Retry; only a refused refresh goes to /login.
  *
  * Every token request is answered here. None reaches the server, so the shared
@@ -66,6 +66,37 @@ test.describe('a sign-in that cannot be refreshed', () => {
 		await held.getByRole('button', { name: 'Try again' }).click();
 		await expect(page.locator('nav.sidebar')).toBeVisible({ timeout: 20_000 });
 		await expect(page).toHaveURL(/\/runs$/);
+	});
+
+	test('under an open app, a page says so and nothing is asked as a visitor', async ({ page, context, mockRoute }) => {
+		await page.goto('/social');
+		await expect(page.locator('nav.sidebar')).toBeVisible({ timeout: 20_000 });
+
+		let reachable = false;
+		await mockRoute(page, '**/auth/v1/token**', (route) =>
+			reachable
+				? route.fulfill({ status: 200, contentType: 'application/json', body: signIn })
+				: route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
+		);
+		const signIn = await expireSignIn(context);
+		const asVisitor: string[] = [];
+		page.on('request', (request) => {
+			const { apikey, authorization } = request.headers();
+			if (/\/(rest|storage|functions)\/v1\//.test(request.url()) && apikey && authorization === `Bearer ${apikey}`) {
+				asVisitor.push(request.url());
+			}
+		});
+
+		await page.locator('nav.sidebar a[href="/runs"]').click();
+		const failed = page.getByTestId('runs-load-error');
+		await expect(failed).toContainText("Couldn't check your sign-in", { timeout: 60_000 });
+		await expect(page).toHaveURL(/\/runs$/);
+		expect(asVisitor).toEqual([]);
+
+		reachable = true;
+		await page.reload();
+		await expect(page.locator('nav.sidebar')).toBeVisible({ timeout: 20_000 });
+		await expect(failed).toHaveCount(0);
 	});
 
 	test('goes to /login once the refresh is refused', async ({ page, context, mockRoute }) => {

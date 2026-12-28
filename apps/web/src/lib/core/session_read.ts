@@ -4,7 +4,7 @@
 
 import type { Session } from '@supabase/supabase-js';
 
-import { dbError } from './supabase_error';
+import { dbError, SIGN_IN_UNREAD } from './supabase_error';
 
 export interface SessionSource {
 	getSession(): Promise<{ data: { session: Session | null }; error: unknown }>;
@@ -17,6 +17,20 @@ export interface SessionRead {
 	error: Error | null;
 }
 
+/// The library's failure under the app's own code, so a page can tell it from
+/// a failed query. A copy: the library hands out the same object for a minute.
+class SignInUnreadError extends Error {
+	readonly code = SIGN_IN_UNREAD;
+	readonly status: number | undefined;
+
+	constructor(cause: unknown) {
+		const { name, message, status } = (cause ?? {}) as { name?: unknown; message?: unknown; status?: unknown };
+		super(typeof message === 'string' ? message : '');
+		this.name = typeof name === 'string' ? name : 'SignInUnreadError';
+		this.status = typeof status === 'number' ? status : undefined;
+	}
+}
+
 /// supabase-js answers a null session both for a refresh that could not reach
 /// the server and for one the server refused, with an error each time. Only the
 /// refusal drops the stored sign-in, so a second ask tells them apart: signed
@@ -25,7 +39,7 @@ export interface SessionRead {
 export async function readSessionFrom(auth: SessionSource): Promise<SessionRead> {
 	let read = await auth.getSession();
 	if (read.error) read = await auth.getSession();
-	return { session: read.data.session, error: read.error ? dbError(read.error) : null };
+	return { session: read.data.session, error: read.error ? new SignInUnreadError(read.error) : null };
 }
 
 /// The session, or null for a viewer who is signed out. Throws when the

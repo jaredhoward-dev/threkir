@@ -2131,13 +2131,23 @@ class SocialService extends ChangeNotifier {
   /// Whether the viewer can still read the event. False is the server's own
   /// answer of no row, given alike for a deleted event and for one the viewer
   /// may no longer see (RLS); a failed read throws.
-  Future<bool> canReadEvent(String eventId) async =>
-      await _c
-          .from(EventRow.table)
-          .select(EventRow.colId)
-          .eq(EventRow.colId, eventId)
-          .maybeSingle() !=
-      null;
+  ///
+  /// The client refuses to send while an expired sign-in cannot be refreshed,
+  /// which throws. When the server refuses the refresh it signs the viewer out
+  /// and sends the same read as nobody, and a members' event then has no row
+  /// for a member, so that is no answer either (decisions § 3527).
+  Future<bool> canReadEvent(String eventId) async {
+    final viewer = _uid;
+    final row = await _c
+        .from(EventRow.table)
+        .select(EventRow.colId)
+        .eq(EventRow.colId, eventId)
+        .maybeSingle();
+    if (row == null && viewer != null && _uid != viewer) {
+      throw StateError('The sign-in ended while the event was read');
+    }
+    return row != null;
+  }
 
   /// Event meetup coordinates, gated to active club members by the
   /// `get_event_meet_point` SECURITY DEFINER RPC. The `meet_lat` /

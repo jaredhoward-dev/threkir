@@ -9,12 +9,17 @@ import {
 	newImportFailureLog,
 	recordImportFailure,
 } from './import_failures';
-import { dbError } from '../core/supabase_error';
+import { dbError, DbError } from '../core/supabase_error';
 
 test('a dropped connection classifies as network, not unknown', () => {
 	assert.equal(classifyImportFailure(new TypeError('Failed to fetch')).reason, 'network');
 	assert.equal(classifyImportFailure(new Error('NetworkError when attempting to fetch')).reason, 'network');
 	assert.equal(classifyImportFailure(new Error('Load failed')).reason, 'network');
+	// The client held the upload: the sign-in is saved but could not be refreshed.
+	assert.equal(
+		classifyImportFailure(new DbError('The stored sign-in could not be refreshed', 'sign_in_unread', 504)).reason,
+		'network',
+	);
 });
 
 test('an expired session classifies as auth', () => {
