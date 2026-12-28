@@ -34,7 +34,6 @@ import '../training_service.dart';
 import '../typed_decimal.dart';
 import '../widgets/error_state.dart';
 import '../widgets/help_button.dart';
-import '../widgets/locate_problem.dart';
 import '../widgets/near_filter_group.dart';
 import '../widgets/provenance_badge.dart';
 import '../widgets/run_any_time_section.dart';
@@ -119,19 +118,8 @@ enum RacesShow { all, races, courses }
 /// `RECENT_WINDOW_DAYS` on `/races`.
 const recentWindowDays = 30;
 
-typedef _NearView = ({
-  GeocodedPlace? place,
-  String? placeError,
-  LocateProblem? locateProblem,
-  bool locating,
-});
-
-const _NearView _noNear =
-    (place: null, placeError: null, locateProblem: null, locating: false);
-
 class _RacesScreenState extends State<RacesScreen> {
   final _searchCtl = TextEditingController();
-  final _placeCtl = TextEditingController();
   Timer? _debounce;
   int _gen = 0;
 
@@ -146,22 +134,16 @@ class _RacesScreenState extends State<RacesScreen> {
   String _distance = '';
   bool _recent = false;
 
-  Timer? _placeDebounce;
-
-  /// The place typed last, or cleared since: a lookup that answers after it
-  /// sets nothing.
-  int _placeSeq = 0;
-
-  /// The typed place once it is found, or where the runner is once Near me
-  /// has a position; until then it narrows nothing.
-  GeocodedPlace? _near;
-  String _nearLabel = '';
-
-  /// What the Near group in the Filters sheet shows: the place it filters by,
-  /// why it filters nothing (under the field) and whether a position is on its
-  /// way. A notifier because both answer while the sheet is open.
-  final _nearView =
-      ValueNotifier<_NearView>(_noNear);
+  /// The place goes to the race search and nowhere else, as on web.
+  late final NearFilter _near = NearFilter(
+    locate: () => widget.locate(),
+    lookup: (place) => (widget.placeLookup ??
+        (q) => lookupPlace(q, apiKey: widget.mapTilerKey ?? ''))(place),
+    onChanged: () {
+      setState(() {});
+      _runOrDefer();
+    },
+  );
 
   /// The park course filters (issue #1556). Every course is loaded, so they
   /// narrow Run any time on the phone; nothing is asked of the server.
@@ -194,10 +176,8 @@ class _RacesScreenState extends State<RacesScreen> {
     _show.removeListener(_onShow);
     if (widget.show == null) _show.dispose();
     _debounce?.cancel();
-    _placeDebounce?.cancel();
-    _nearView.dispose();
+    _near.dispose();
     _searchCtl.dispose();
-    _placeCtl.dispose();
     super.dispose();
   }
 
@@ -235,108 +215,17 @@ class _RacesScreenState extends State<RacesScreen> {
     }
   }
 
-  void _setNear(GeocodedPlace? place, String label,
-      {String? placeError,
-      LocateProblem? locateProblem,
-      bool locating = false}) {
-    final changed = !identical(place, _near);
-    setState(() {
-      _near = place;
-      _nearLabel = label;
-    });
-    _nearView.value = (
-      place: place,
-      placeError: placeError,
-      locateProblem: locateProblem,
-      locating: locating,
-    );
-    if (changed) _runOrDefer();
-  }
-
-  /// Looks the typed place up once typing pauses. The races are narrowed,
-  /// and the "Near …" chip shown, only once the place is found; one that
-  /// can't be found says so under the field and narrows nothing.
-  void _onNearPlaceChanged(String value) {
-    _placeDebounce?.cancel();
-    final seq = ++_placeSeq;
-    final term = value.trim();
-    if (term.length < 2) {
-      _setNear(null, '');
-      return;
-    }
-    _placeDebounce = Timer(const Duration(milliseconds: 350), () async {
-      final lookup = widget.placeLookup ??
-          (String q) => lookupPlace(q, apiKey: widget.mapTilerKey ?? '');
-      PlaceLookup answer;
-      try {
-        answer = await lookup(term);
-      } catch (e) {
-        debugPrint('RacesScreen: place lookup failed: $e');
-        answer = const PlaceLookup.unavailable();
-      }
-      if (!mounted || seq != _placeSeq) return;
-      final place = answer.place;
-      if (place != null) {
-        _setNear(place, term);
-      } else {
-        final l = AppLocalizations.of(context);
-        _setNear(null, '',
-            placeError: answer.status == PlaceLookupStatus.unavailable
-                ? l.nearbyAreaSearchUnavailable
-                : l.discoverNearNoMatch);
-      }
-    });
-  }
-
-  /// Narrows the races to where the runner is, asking for location when it has
-  /// never been answered. The position goes to the race search and nowhere
-  /// else, as web's Use my location does; a refusal or no position says why
-  /// under the field and leaves the filter as it was.
-  Future<void> _useMyLocation() async {
-    if (_nearView.value.locating) return;
-    _placeDebounce?.cancel();
-    final seq = ++_placeSeq;
-    _setNear(_near, _nearLabel, locating: true);
-    try {
-      final fix = await widget.locate();
-      if (!mounted || seq != _placeSeq) return;
-      final here = AppLocalizations.of(context).discoverNearMe;
-      _placeCtl.clear();
-      _setNear(
-        GeocodedPlace(
-          name: here,
-          lng: fix.longitude,
-          lat: fix.latitude,
-          radiusM: null,
-          placeType: null,
-        ),
-        here,
-      );
-    } catch (e) {
-      debugPrint('RacesScreen: locate failed: $e');
-      if (!mounted || seq != _placeSeq) return;
-      final l = AppLocalizations.of(context);
-      _setNear(_near, _nearLabel,
-          locateProblem: LocateProblem.from(l, e));
-    }
-  }
-
   /// Turns the race filters and the search off, as web's Clear filters does.
   void _clearFilters() {
     _debounce?.cancel();
-    _placeDebounce?.cancel();
-    _placeSeq++;
     _searchCtl.clear();
-    _placeCtl.clear();
+    _near.reset();
     setState(() {
       _query = '';
       _settledQuery = '';
       _distance = '';
       _recent = false;
-      _near = null;
-      _nearLabel = '';
     });
-    _nearView.value = _noNear;
     _run();
   }
 
@@ -360,7 +249,7 @@ class _RacesScreenState extends State<RacesScreen> {
             ? toIsoDate(DateTime(today.year, today.month, today.day - 1))
             : null,
         newestFirst: _recent,
-        near: _near,
+        near: _near.place,
       );
       if (!mounted || gen != _gen) return;
       setState(() {
@@ -544,10 +433,7 @@ class _RacesScreenState extends State<RacesScreen> {
           if (_recent) active(l.racesWhenRecent, () => _setRecent(false)),
           if (_distance.isNotEmpty)
             active(_bandLabel(l, _distance), () => _setDistance('')),
-          if (_near != null)
-            active(
-                _nearMeOn(l) ? _nearLabel : l.racesNearChip(_nearLabel),
-                _clearNear),
+          if (_near.chipLabel(l) case final near?) active(near, _near.anywhere),
         ],
         if (_coursesFiltered) ...[
           if (_courseFilters.distance case final band?)
@@ -613,7 +499,7 @@ class _RacesScreenState extends State<RacesScreen> {
           ? 0
           : (_distance.isEmpty ? 0 : 1) +
               (_recent ? 1 : 0) +
-              (_near == null ? 0 : 1)) +
+              (_near.place == null ? 0 : 1)) +
       (_coursesFiltered ? courseFilterCount(_courseFilters) : 0);
 
   void _setRecent(bool recent) {
@@ -624,16 +510,6 @@ class _RacesScreenState extends State<RacesScreen> {
   void _setDistance(String band) {
     setState(() => _distance = band);
     _run();
-  }
-
-  bool _nearMeOn(AppLocalizations l) =>
-      _near != null && _nearLabel == l.discoverNearMe;
-
-  void _clearNear() {
-    _placeDebounce?.cancel();
-    _placeSeq++;
-    _placeCtl.clear();
-    _setNear(null, '');
   }
 
   Future<void> _openFilters() {
@@ -669,22 +545,7 @@ class _RacesScreenState extends State<RacesScreen> {
   List<Widget> _raceFilterControls(AppLocalizations l, ThemeData theme,
           void Function(VoidCallback) apply) =>
       [
-        ValueListenableBuilder(
-          valueListenable: _nearView,
-          builder: (context, near, _) => NearFilterGroup(
-            keyPrefix: 'races',
-            anywhere: near.place == null,
-            nearMe: _nearMeOn(l),
-            locating: near.locating,
-            locateProblem: near.locateProblem,
-            placeController: _placeCtl,
-            placeLabel: l.racesNearPlace,
-            placeError: near.placeError,
-            onAnywhere: () => apply(_clearNear),
-            onNearMe: () => unawaited(_useMyLocation()),
-            onPlaceChanged: (v) => apply(() => _onNearPlaceChanged(v)),
-          ),
-        ),
+        NearFilterGroup(keyPrefix: 'races', filter: _near),
         FilterSheetGroup(
           title: l.racesWhenGroup,
           hint: _recent ? l.racesWhenHint(recentWindowDays) : null,
@@ -782,7 +643,7 @@ class _RacesScreenState extends State<RacesScreen> {
       // The settled query is the one these results answer; the live one is
       // still being typed.
       final searched = _settledQuery.trim().isNotEmpty;
-      final filtered = _distance.isNotEmpty || _recent || _near != null;
+      final filtered = _distance.isNotEmpty || _recent || _near.place != null;
       return SliverToBoxAdapter(
         child: EmptyState(
           key: const Key('races-empty'),

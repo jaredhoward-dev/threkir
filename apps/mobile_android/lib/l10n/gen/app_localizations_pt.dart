@@ -6697,9 +6697,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get discoverNearLabel => 'Perto de';
 
   @override
-  String get discoverNearPlaceholder => 'Perto de um local';
-
-  @override
   String get discoverNearMe => 'Perto de mim';
 
   @override
@@ -36170,9 +36167,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get discoverNearLabel => 'Perto de';
-
-  @override
-  String get discoverNearPlaceholder => 'Perto de um lugar';
 
   @override
   String get discoverNearMe => 'Perto de mim';

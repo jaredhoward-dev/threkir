@@ -6714,9 +6714,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get discoverNearLabel => 'À proximité';
 
   @override
-  String get discoverNearPlaceholder => 'Près d\'un lieu';
-
-  @override
   String get discoverNearMe => 'Près de moi';
 
   @override

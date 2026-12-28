@@ -4,6 +4,7 @@
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { fetchClublessGroupRunsEnabled, fetchHappeningNear, type HappeningNearRow } from '#lib/core/data.ts';
 	import { isNearYouHostRun, nearYouHref, pickNearYouRows, type NearYouKind } from '#lib/explore/near_you.ts';
+	import { locateReader } from '#lib/explore/map_browse.ts';
 	import { NEAR_YOU_KIND_ICON, nearYouMetaLine } from '#lib/explore/near_you_text.ts';
 	import { MIN_PLACE_QUERY_LENGTH } from '#lib/routes/geocoding_math.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, opensOn, quietFix, type MapOpening } from '#lib/routes/map_view_memory.ts';
@@ -105,26 +106,15 @@
 		}
 	});
 
-	function useMyLocation() {
+	async function useMyLocation() {
 		if (looking) return;
 		placeError = '';
-		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			placeError = m('discover.geoNeedsHttps');
-			return;
-		}
 		chosen = true;
 		looking = true;
-		navigator.geolocation.getCurrentPosition(
-			(pos) => {
-				looking = false;
-				lookAt({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 'here');
-			},
-			() => {
-				looking = false;
-				placeError = m('discover.geoFailed');
-			},
-			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
-		);
+		const found = await locateReader(navigator);
+		looking = false;
+		if (found.at) lookAt(found.at, 'here');
+		else placeError = m(found.note);
 	}
 
 	function openTyping() {

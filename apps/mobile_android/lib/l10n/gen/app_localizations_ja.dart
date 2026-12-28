@@ -6150,9 +6150,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get discoverNearLabel => '近く';
 
   @override
-  String get discoverNearPlaceholder => '場所の近く';
-
-  @override
   String get discoverNearMe => '現在地の近く';
 
   @override

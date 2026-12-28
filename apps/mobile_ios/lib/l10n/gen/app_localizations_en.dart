@@ -6626,9 +6626,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discoverNearLabel => 'Near';
 
   @override
-  String get discoverNearPlaceholder => 'Near a place';
-
-  @override
   String get discoverNearMe => 'Near me';
 
   @override

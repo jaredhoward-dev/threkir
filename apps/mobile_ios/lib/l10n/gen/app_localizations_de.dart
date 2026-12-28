@@ -6703,9 +6703,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get discoverNearLabel => 'In der Nähe';
 
   @override
-  String get discoverNearPlaceholder => 'In der Nähe eines Ortes';
-
-  @override
   String get discoverNearMe => 'In meiner Nähe';
 
   @override

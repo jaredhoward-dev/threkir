@@ -8507,13 +8507,9 @@
   "@discoverNearLabel": {
     "description": "Events tab Filters sheet — heading of the near-me / near-a-place group, and the label of its active chip (Near: Richmond). Web twin discover.nearLabel"
   },
-  "discoverNearPlaceholder": "Near a place",
-  "@discoverNearPlaceholder": {
-    "description": "Events tab Filters sheet — label of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder"
-  },
   "discoverNearMe": "Near me",
   "@discoverNearMe": {
-    "description": "Events tab and Races & courses Filters sheets: chip that centres the search on where the runner is (this may raise the system permission prompt), and the active chip's value then. Web twin discover.nearMe"
+    "description": "Events tab and Races & courses Filters sheets: chip that centres the search on where the runner is (this may raise the system permission prompt), and the active chip then. Web twin discover.nearMe"
   },
   "discoverNearAnywhere": "Anywhere",
   "@discoverNearAnywhere": {

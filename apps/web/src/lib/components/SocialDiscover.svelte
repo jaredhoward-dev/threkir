@@ -18,6 +18,7 @@
 	import UnverifiedTag from './UnverifiedTag.svelte';
 	import { eventPath, groupRunWeekdayTime } from '#lib/social/group_run.ts';
 	import { formatClubEventStart, formatClubEventTime } from '#lib/explore/club_events.ts';
+	import { locateReader } from '#lib/explore/map_browse.ts';
 
 	let query = $state('');
 	let category = $state<'' | 'run' | 'cycle' | 'class' | 'social'>('');
@@ -33,6 +34,9 @@
 	let center = $state<{ lng: number; lat: number } | null>(null);
 	let radiusM = $state<number | undefined>(undefined);
 	let nearLabel = $state('');
+	// Where the reader is reads "Near me" by itself; a place reads "Near: Oslo".
+	let nearIsMe = $state(false);
+	const nearChipLabel = $derived(nearIsMe ? nearLabel : m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }));
 	let geoError = $state('');
 	// The place lookup itself failed, so the message offers another go.
 	let nearLookupFailed = $state(false);
@@ -90,7 +94,7 @@
 		if (nearLabel) {
 			out.push({
 				key: 'near',
-				label: m('common.labelValue', { label: m('discover.nearLabel'), value: nearLabel }),
+				label: nearChipLabel,
 				onRemove: clearNear,
 				testid: 'discover-near-clear',
 			});
@@ -162,6 +166,8 @@
 	let placeTimer: ReturnType<typeof setTimeout> | undefined;
 	function onNearPlaceInput(value: string) {
 		nearPlace = value;
+		dropFix();
+		geoError = '';
 		nearLookupFailed = false;
 		clearTimeout(placeTimer);
 		const term = nearPlace.trim();
@@ -169,7 +175,6 @@
 			center = null;
 			radiusM = undefined;
 			nearLabel = '';
-			geoError = '';
 			return;
 		}
 		placeTimer = setTimeout(() => void lookUpNearPlace(term), 350);
@@ -184,6 +189,7 @@
 			center = place.center;
 			radiusM = place.radiusM;
 			nearLabel = term;
+			nearIsMe = false;
 			geoError = '';
 			return;
 		}
@@ -208,33 +214,42 @@
 		await lookUpNearPlace(term);
 	}
 
-	function useMyLocation() {
+	// A fix can take up to the 10 s timeout; until it answers the button is
+	// busy, so a second tap neither starts another request nor looks ignored.
+	let locating = $state(false);
+	// The position asked for last: one that answers after a place was chosen or
+	// the filter cleared sets nothing.
+	let locateSeq = 0;
+	function dropFix() {
+		locateSeq += 1;
+		locating = false;
+	}
+
+	async function useMyLocation() {
+		if (locating) return;
+		const seq = ++locateSeq;
 		geoError = '';
 		nearLookupFailed = false;
-		// navigator.geolocation is gated to secure contexts (localhost counts);
-		// on plain http over a LAN it's undefined — surface that explicitly
-		// rather than leaving a dead button.
-		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			geoError = m('discover.geoNeedsHttps');
+		locating = true;
+		const found = await locateReader(navigator);
+		if (seq !== locateSeq) return;
+		locating = false;
+		if (!found.at) {
+			geoError = m(found.note);
 			return;
 		}
-		navigator.geolocation.getCurrentPosition(
-			(pos) => {
-				center = { lng: pos.coords.longitude, lat: pos.coords.latitude };
-				radiusM = undefined;
-				nearPlace = '';
-				nearLabel = m('discover.nearMe');
-				geoError = '';
-			},
-			() => {
-				geoError = m('discover.geoFailed');
-			},
-			{ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
-		);
+		clearTimeout(placeTimer);
+		center = found.at;
+		radiusM = undefined;
+		nearPlace = '';
+		nearLabel = m('discover.nearMe');
+		nearIsMe = true;
+		geoError = '';
 	}
 
 	function clearNear() {
 		clearTimeout(placeTimer);
+		dropFix();
 		nearPlace = '';
 		center = null;
 		radiusM = undefined;
@@ -313,7 +328,7 @@
 				placeholder={m('discover.nearPlaceholder')}
 				testid="discover-near"
 			/>
-			<button type="button" class="chip near-locate" onclick={useMyLocation} data-testid="discover-use-location">
+			<button type="button" class="chip near-locate" onclick={useMyLocation} aria-disabled={locating} aria-busy={locating} data-testid="discover-use-location">
 				{m('discover.useMyLocation')}
 			</button>
 		</div>
