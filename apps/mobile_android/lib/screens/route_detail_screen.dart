@@ -31,6 +31,7 @@ import '../course_drive_flag.dart';
 import '../detail_map_height.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
 import '../file_name.dart' show safeFileStem;
+import '../imported_run_id.dart' show ImportAccountChanged;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -74,7 +75,6 @@ import '../widgets/offline_pack_status.dart';
 import '../park_course_routes.dart';
 import '../widgets/report_sheet.dart';
 import '../course_gates.dart' show GatePoint, startFinishShareSpot;
-import '../imported_run_id.dart' show ImportAccountChanged;
 import '../widgets/route_markers_panel.dart';
 import '../widgets/route_review_dialog.dart';
 import '../race_service.dart';
@@ -1150,10 +1150,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       context,
       DeferredDestruction(
         message: l10n.routeDetailReviewRemoved,
-        commit: () async {
-          if (api.userId != viewerId) throw const ImportAccountChanged();
-          await api.deleteRouteReview(_route.id);
-        },
+        commit: () => api.deleteRouteReview(_route.id),
         restore: () {
           if (!mounted) return;
           setState(() => _reviews = snapshot);

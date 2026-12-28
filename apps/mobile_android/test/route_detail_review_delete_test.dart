@@ -47,6 +47,17 @@ class _ReviewsApi extends ApiClient {
   Future<List<cm.RouteReviewRow>> getRouteReviews(String routeId) async =>
       [_review(userId: reviewerId)];
 
+  int upserts = 0;
+
+  @override
+  Future<void> upsertRouteReview({
+    required String routeId,
+    required int rating,
+    String? comment,
+  }) async {
+    upserts++;
+  }
+
   @override
   Future<void> deleteRouteReview(String routeId) async {
     deleteCalls++;
@@ -161,23 +172,6 @@ void main() {
       expect(api.deleteCalls, 1);
     });
 
-    // decisions § 3524
-    testWidgets('never deletes the review of the account signed in since',
-        (tester) async {
-      final api = _ReviewsApi(reviewerId: 'viewer');
-      await _pump(tester, api);
-
-      await tester.tap(_deleteReviewButton(tester));
-      await tester.pump();
-      api.user = 'somebody-else';
-      await tester.pump(const Duration(seconds: 9));
-      await tester.pump();
-
-      expect(api.deleteCalls, 0);
-      expect(find.textContaining('The signed-in account changed'),
-          findsOneWidget);
-    });
-
     testWidgets('a failing commit restores the review and banners',
         (tester) async {
       final api = _ReviewsApi(reviewerId: 'viewer', deleteThrows: true);
@@ -194,5 +188,27 @@ void main() {
               'still holds it');
       expect(find.textContaining("Couldn't delete the review"), findsOneWidget);
     });
+  });
+
+  // decisions § 3524
+  testWidgets('a review sent after the account changed is not filed as the '
+      'next one\'s', (tester) async {
+    final api = _ReviewsApi(reviewerId: 'somebody');
+    await _pump(tester, api);
+    final l10n = AppLocalizations.of(
+        tester.element(find.byType(RouteDetailScreen)));
+    await tester.tap(find.text(l10n.routeDetailRate));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    api.user = 'somebody-else';
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(api.upserts, 0);
+    expect(find.text(l10n.routeDetailReviewFailed(l10n.accountChangedNotSaved)),
+        findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
   });
 }
