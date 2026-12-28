@@ -85,9 +85,10 @@ export interface GarminZipProgress extends MapReport {
 	missingHeartRate?: number;
 }
 
-/// A run the account had when the import began.
+/// A run the account had when the import began, or, with no id, one this import
+/// added since, which came with what its file has.
 interface HeldRun extends HeldHeartRate {
-	id: string;
+	id: string | null;
 	garminId: string | null;
 	started_at: string;
 	distance_m: number | null;
@@ -108,14 +109,13 @@ interface ImportCollector {
 	hrZones: FitHrZones | null;
 	heartRateDropped: number;
 	maps: MapReport;
-	/// The runs already here from Garmin with no map, by `garmin_id` and by
-	/// `compositeKey`.
-	mapless: Map<string, string>;
 	/// The ids of every run the account has.
 	ownedIds: ReadonlySet<string>;
 	/// The runs in Recently deleted, by id.
 	deleted: ReadonlyMap<string, DeletedRun>;
-	held: readonly HeldRun[];
+	held: HeldRun[];
+	/// The runs of `held` this import has tried to give a map.
+	mapsTried: Set<string>;
 	filledHeartRate: number;
 	missingHeartRate: number;
 }
@@ -130,22 +130,6 @@ function noteMap(
 ): void {
 	if (!saved || saved.trackUploaded || track.length < 2) return;
 	recordMapNotStored(collector.maps, entry, saved.trackError);
-}
-
-/// Give a run an earlier import left without its map the one this file has.
-async function fillMap(
-	keys: Array<string | null>,
-	track: TrackPoint[],
-	bests: () => ReturnType<typeof computeEmbeddedBests>,
-	entry: { name: string; startedAt: string },
-	{ mapless, maps }: ImportCollector,
-): Promise<void> {
-	if (track.length < 2) return;
-	const id = keys.map((k) => (k === null ? undefined : mapless.get(k))).find((v) => v !== undefined);
-	if (id === undefined) return;
-	// The bundle can hold the activity twice; one try is enough for one report.
-	for (const [key, run] of mapless) if (run === id) mapless.delete(key);
-	await attachMap(id, track, bests, entry, maps);
 }
 
 async function attachMap(
@@ -163,20 +147,20 @@ async function attachMap(
 	}
 }
 
-/// Give a run already here the file's heart rate, where it has none. It is the
-/// run with the file's Garmin id, or else the closest one this file is a copy of.
-async function fillHeartRateOfHeld(
+/// The run already here that a skipped file is: the one with its Garmin id, or
+/// else the closest one it is a copy of, whichever source brought it.
+function heldRunOf(
 	run: { garminId?: string | null; startedAt: string; distancesM: readonly number[]; durationS: number },
-	file: FileHeartRate,
-	collector: ImportCollector,
-): Promise<void> {
-	if (file.avgBpm === null && file.series.length === 0) return;
+	{ held }: ImportCollector,
+): HeldRun | undefined {
 	const startedAtMs = Date.parse(run.startedAt);
-	const held =
-		(run.garminId ? collector.held.find((h) => h.garminId === run.garminId) : undefined) ??
+	const composites = run.distancesM.map((distanceM) => compositeKey(run.startedAt, distanceM));
+	return (
+		(run.garminId ? held.find((h) => h.garminId === run.garminId) : undefined) ??
 		closestRun(
 			{ started_at: run.startedAt, distance_m: run.distancesM[0] },
-			collector.held.filter((h) => {
+			held.filter((h) => {
+				if (h.sameSource && composites.includes(compositeKey(h.started_at, h.distance_m))) return true;
 				const stored = {
 					startedAtMs: Date.parse(h.started_at),
 					distanceM: h.distance_m ?? 0,
@@ -186,8 +170,45 @@ async function fillHeartRateOfHeld(
 					isStoredCopy({ startedAtMs, distanceM, durationS: run.durationS }, [stored]),
 				);
 			}),
-		);
-	if (held && mayLackHeartRate(held, file)) await giveHeartRate(held.id, file, collector);
+		)
+	);
+}
+
+/// Give a run already here the map and the heart rate of the file, each only
+/// where it has none.
+async function fillHeld(
+	held: HeldRun | undefined,
+	file: { track: TrackPoint[]; bests: () => ReturnType<typeof computeEmbeddedBests>; heartRate: FileHeartRate },
+	entry: { name: string; startedAt: string },
+	collector: ImportCollector,
+): Promise<void> {
+	if (!held || held.id === null) return;
+	// The bundle can hold the activity twice; one try is enough for one report.
+	if (!held.hasTrack && file.track.length >= 2 && !collector.mapsTried.has(held.id)) {
+		collector.mapsTried.add(held.id);
+		await attachMap(held.id, file.track, file.bests, entry, collector.maps);
+	}
+	if (mayLackHeartRate(held, file.heartRate)) await giveHeartRate(held.id, file.heartRate, collector);
+}
+
+/// Keep a run just added among those a later file of the bundle is compared with.
+function noteAdded(
+	run: { garminId?: string | null; startedAt: string; distanceM: number; durationS: number },
+	existingIdentities: ImportedEffort[],
+	{ held }: ImportCollector,
+): void {
+	const startedAtMs = Date.parse(run.startedAt);
+	if (!Number.isFinite(startedAtMs)) return;
+	existingIdentities.push({ startedAtMs, distanceM: run.distanceM, durationS: run.durationS });
+	held.push({
+		id: null,
+		garminId: run.garminId ?? null,
+		started_at: run.startedAt,
+		distance_m: run.distanceM,
+		duration_s: run.durationS,
+		hasTrack: true,
+		sameSource: true,
+	});
 }
 
 async function giveHeartRate(id: string, file: FileHeartRate, collector: ImportCollector): Promise<void> {
@@ -247,7 +268,7 @@ export async function importGarminBundle(
 	const garminRuns = await walkKeyset(RUN_DEDUPE_ORDER, (after, limit) => {
 		let q = supabase
 			.from(TABLES.runs)
-			.select('id, metadata, started_at, distance_m, track_url')
+			.select('id, metadata, started_at, distance_m')
 			.eq('user_id', uid)
 			.eq('source', 'garmin');
 		if (after) q = q.or(after);
@@ -262,17 +283,11 @@ export async function importGarminBundle(
 	}
 	const seenIds = new Set<string>();
 	const seenComposite = new Set<string>();
-	const mapless = new Map<string, string>();
 	for (const r of garminRuns.rows) {
 		const md = r.metadata as Record<string, unknown> | null;
 		const gid = md?.garmin_id;
 		if (gid) seenIds.add(String(gid));
-		const composite = compositeKey(r.started_at, r.distance_m);
-		seenComposite.add(composite);
-		if (r.track_url === null) {
-			if (gid) mapless.set(String(gid), r.id);
-			mapless.set(composite, r.id);
-		}
+		seenComposite.add(compositeKey(r.started_at, r.distance_m));
 	}
 
 	// Cross-provider near-duplicate guard. `seenIds` / `seenComposite` above
@@ -305,7 +320,7 @@ export async function importGarminBundle(
 				duration_s: r.duration_s,
 				hasAverage: r.avg_bpm != null,
 				hasSeries: r.hr_series_url != null,
-				hasTrack: r.track_url != null,
+				hasTrack: r.track_url !== null,
 				sameSource: r.source === 'garmin',
 			});
 		}
@@ -324,10 +339,10 @@ export async function importGarminBundle(
 		hrZones: null,
 		heartRateDropped: 0,
 		maps: newMapReport(),
-		mapless,
 		ownedIds,
 		deleted,
 		held,
+		mapsTried: new Set(),
 		filledHeartRate: 0,
 		missingHeartRate: 0,
 	};
@@ -512,6 +527,7 @@ async function importFitFile(
 		maxBpm: parsed.max_bpm ?? null,
 		series: heartRateReadings(parsed.track, parsed.hr_series),
 	};
+	const file = { track: parsed.track, bests, heartRate };
 	const effort = {
 		garminId: parsed.garmin_file_id,
 		startedAt: parsed.startedAt,
@@ -520,8 +536,7 @@ async function importFitFile(
 	};
 	const composite = compositeKey(parsed.startedAt, parsed.distance_m);
 	if ((parsed.garmin_file_id && seenIds.has(parsed.garmin_file_id)) || seenComposite.has(composite)) {
-		await fillMap([parsed.garmin_file_id, composite], parsed.track, bests, entry, collector);
-		await fillHeartRateOfHeld(effort, heartRate, collector);
+		await fillHeld(heldRunOf(effort, collector), file, entry, collector);
 		return 'skipped';
 	}
 
@@ -536,7 +551,7 @@ async function importFitFile(
 			existingIdentities,
 		)
 	) {
-		await fillHeartRateOfHeld(effort, heartRate, collector);
+		await fillHeld(heldRunOf(effort, collector), file, entry, collector);
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -545,7 +560,11 @@ async function importFitFile(
 		collector.ownedIds,
 		collector.deleted,
 	);
-	if (known !== null) return known;
+	if (known === 'trashed') return known;
+	if (known !== null) {
+		await fillHeld(collector.held.find((h) => h.id === known.alreadyHere), file, entry, collector);
+		return 'skipped';
+	}
 
 	const metadata: JsonObject = {
 		[METADATA_KEYS.imported_from]: 'garmin',
@@ -592,9 +611,11 @@ async function importFitFile(
 
 	if (parsed.garmin_file_id) seenIds.add(parsed.garmin_file_id);
 	seenComposite.add(composite);
-	if (Number.isFinite(startMs)) {
-		existingIdentities.push({ startedAtMs: startMs, distanceM: parsed.distance_m, durationS: parsed.duration_s });
-	}
+	noteAdded(
+		{ garminId: parsed.garmin_file_id, startedAt: parsed.startedAt, distanceM: parsed.distance_m, durationS: parsed.duration_s },
+		existingIdentities,
+		collector,
+	);
 	return saved ? 'imported' : 'trashed';
 }
 
@@ -648,8 +669,8 @@ async function importRouteFile(
 	// the original carried no per-point times.
 	const bests = () => computeEmbeddedBests(waypoints, 'run', r.distance_stream);
 	const entry = { name: file.name, startedAt };
-	const startMs = Date.parse(startedAt);
 	const heartRate: FileHeartRate = { avgBpm: null, maxBpm: null, series: heartRateReadings(waypoints, hrSeries) };
+	const activityFile = { track: waypoints, bests, heartRate };
 	if (
 		isImportDuplicate(
 			startedAt,
@@ -659,14 +680,8 @@ async function importRouteFile(
 			durationS,
 		)
 	) {
-		await fillMap(
-			[composite, compositeKey(startedAt, r.distance_m)],
-			waypoints,
-			bests,
-			entry,
-			collector,
-		);
-		await fillHeartRateOfHeld({ startedAt, distancesM: [routeDistanceM, r.distance_m], durationS }, heartRate, collector);
+		const held = heldRunOf({ startedAt, distancesM: [routeDistanceM, r.distance_m], durationS }, collector);
+		await fillHeld(held, activityFile, entry, collector);
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -675,7 +690,11 @@ async function importRouteFile(
 		collector.ownedIds,
 		collector.deleted,
 	);
-	if (known !== null) return known;
+	if (known === 'trashed') return known;
+	if (known !== null) {
+		await fillHeld(collector.held.find((h) => h.id === known.alreadyHere), activityFile, entry, collector);
+		return 'skipped';
+	}
 
 	const metadata: JsonObject = {
 		imported_from: 'garmin',
@@ -705,9 +724,7 @@ async function importRouteFile(
 	noteMap(saved, waypoints, entry, collector);
 
 	seenComposite.add(composite);
-	if (Number.isFinite(startMs)) {
-		existingIdentities.push({ startedAtMs: startMs, distanceM, durationS });
-	}
+	noteAdded({ startedAt, distanceM, durationS }, existingIdentities, collector);
 	return saved ? 'imported' : 'trashed';
 }
 
@@ -729,12 +746,11 @@ async function importIndoorTcx(
 	const startedAt = new Date(startMs).toISOString();
 	const distanceM = Math.max(0, Math.round(summary.distanceM));
 	const heartRate: FileHeartRate = { avgBpm: null, maxBpm: null, series: hrSeries };
+	const activityFile = { track: [], bests: () => ({}), heartRate };
+	const entry = { name: file.name, startedAt };
 	if (isImportDuplicate(startedAt, [summary.distanceM], seenComposite, existingIdentities, summary.durationS)) {
-		await fillHeartRateOfHeld(
-			{ startedAt, distancesM: [summary.distanceM], durationS: summary.durationS },
-			heartRate,
-			collector,
-		);
+		const held = heldRunOf({ startedAt, distancesM: [summary.distanceM], durationS: summary.durationS }, collector);
+		await fillHeld(held, activityFile, entry, collector);
 		return 'skipped';
 	}
 	const known = await knownRun(
@@ -743,7 +759,11 @@ async function importIndoorTcx(
 		collector.ownedIds,
 		collector.deleted,
 	);
-	if (known !== null) return known;
+	if (known === 'trashed') return known;
+	if (known !== null) {
+		await fillHeld(collector.held.find((h) => h.id === known.alreadyHere), activityFile, entry, collector);
+		return 'skipped';
+	}
 	const saved = await saveRun({
 		...GARMIN_IMPORT_AUDIENCE,
 		near: NEAR_RUN_RULE,
@@ -770,6 +790,6 @@ async function importIndoorTcx(
 	}
 	if (saved?.heartRateDropped) collector.heartRateDropped++;
 	seenComposite.add(compositeKey(startedAt, summary.distanceM));
-	existingIdentities.push({ startedAtMs: startMs, distanceM, durationS: summary.durationS });
+	noteAdded({ startedAt, distanceM, durationS: summary.durationS }, existingIdentities, collector);
 	return saved ? 'imported' : 'trashed';
 }

@@ -242,12 +242,40 @@ test('nothing is said of a map for a run that was not added or came with its map
 	assert.deepEqual([out.imported, out.missingMaps.items.length, out.filledMaps], [1, 0, 0]);
 });
 
-test("another provider's run without a map is left alone", async () => {
-	const file = await bundle({ 'one.gpx': gpx('2026-06-01') });
+test("another provider's run without a map is given the file's, and one with a map keeps its own (decisions § 3507)", async () => {
+	const file = await bundle({ 'a.gpx': gpx('2026-06-01'), 'b.gpx': gpx('2026-06-01') });
 	await importGarminBundle(file);
-	Object.assign(account.runs[0], { source: 'strava', track_url: null });
+	const { distance_m } = account.runs[0];
+	const run = (id: string, started_at: string, track_url: string | null): StoredRun => ({
+		id, user_id: UID, source: 'strava', started_at, distance_m, duration_s: 180, metadata: null, track_url,
+	});
+	account.runs = [run('further', '2026-06-01T06:32:00+00:00', null), run('closest', '2026-06-01T06:30:05+00:00', null)];
+	account.refusal = new Error('Failed to fetch');
+	const failed = await importGarminBundle(file);
+	assert.deepEqual([failed.skipped, failed.filledMaps, names(failed.missingMaps).length], [2, 0, 1]);
+	assert.deepEqual(account.attached.map((a) => a.id), ['closest'], 'tried once for the two files');
+
+	account.refusal = null;
 	const out = await importGarminBundle(file);
-	assert.deepEqual([out.skipped, out.filledMaps, account.attached.length], [1, 0, 0]);
+	assert.deepEqual([out.skipped, out.filledMaps, out.missingMaps.items.length], [2, 1, 0]);
+	assert.equal(account.attached.at(-1)!.input.track.length, 4);
+
+	account.attached = [];
+	account.runs = [run('further', '2026-06-01T06:32:00+00:00', null), run('closest', '2026-06-01T06:30:05+00:00', 'its-own')];
+	assert.equal((await importGarminBundle(file)).filledMaps, 0);
+	assert.deepEqual(account.attached, []);
+});
+
+test('a second file of a run the bundle just added does not give its map to the lap before', async () => {
+	const day = gpx('2026-06-01');
+	await importGarminBundle(await bundle({ 'a.gpx': day }));
+	const { distance_m } = account.runs[0];
+	account.runs = [
+		{ id: 'lap-1', user_id: UID, source: 'strava', started_at: '2026-06-01T06:28:40+00:00', distance_m, duration_s: 80, metadata: null, track_url: null },
+	];
+	const out = await importGarminBundle(await bundle({ 'a.gpx': day, 'b.gpx': day.replace('06:30:00', '06:29:59') }));
+	assert.deepEqual([out.imported, out.skipped, out.filledMaps], [1, 1, 0]);
+	assert.deepEqual(account.attached, []);
 });
 
 const RUN_ID = '0b6f2d3e-6c1a-4f7e-9a51-2f9b0d2c7e11';
@@ -264,7 +292,10 @@ test('a file this app wrote is known by its run id, deleted or not, whatever its
 		assert.deepEqual(tally(await importGarminBundle(file)), [0, 0, 2, 0]);
 		account.deleted = [];
 		account.runs = [{ id, user_id: UID, source: 'app', started_at: '2020-01-01T00:00:00+00:00', distance_m: 1, metadata: null, track_url: null }];
-		assert.deepEqual(tally(await importGarminBundle(file)), [0, 2, 0, 0]);
+		account.attached = [];
+		const out = await importGarminBundle(file);
+		assert.deepEqual([...tally(out), out.filledMaps], [0, 2, 0, 0, 1]);
+		assert.deepEqual(account.attached.map((a) => a.id), [id]);
 		account.runs = [];
 	}
 	assert.deepEqual(tally(await importGarminBundle(file)), [2, 0, 0, 0], 'a run neither here nor deleted is added');
@@ -351,6 +382,13 @@ test("a treadmill file's heart rate goes to the closest run it matched, whicheve
 	account.runs = [run('has-one', '2026-06-03T06:00:05+00:00', { hr_series_url: `${UID}/has-one.hr.json.gz` })];
 	assert.equal((await importGarminBundle(file)).filledHeartRate, 0);
 	assert.deepEqual(account.heartRate, []);
+});
+
+test('the run a file of ours names is given the heart rate it lacks', async () => {
+	account.runs = [{ id: RUN_ID, user_id: UID, source: 'app', started_at: '2020-01-01T00:00:00+00:00', distance_m: 1, metadata: null, track_url: null }];
+	const out = await importGarminBundle(await bundle({ 'treadmill.tcx': named(treadmillWithHeartRate) }));
+	assert.deepEqual([...tally(out), out.filledHeartRate], [0, 1, 0, 0, 1]);
+	assert.deepEqual(account.heartRate.map((h) => [h.id, h.file.series.length]), [[RUN_ID, 2]]);
 });
 
 test('a run the account got while the import ran is given the heart rate too, and one that did not land is counted', async () => {

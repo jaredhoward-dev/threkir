@@ -2187,7 +2187,8 @@ async function uploadRunTrack(
 }
 
 /// Give a run that was saved without its map the track an import found for it
-/// later. Heart rate is kept only with consent, as in `saveRun`. False when the
+/// later, and the bests read from it where it has none. Heart rate is kept only
+/// with consent, as in `saveRun`. False when the
 /// run has a map by now or is gone. Throws when the track did not land, so the
 /// importer reports it and tries again next time.
 export async function attachRunTrack(
@@ -2205,16 +2206,20 @@ export async function attachRunTrack(
 	const path = `${userId}/${name}`;
 	const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
 	const bucket = supabase.storage.from(BUCKETS.runs);
+	const bests = { ...input.embedded_bests };
 	return attachTrackWhereNone({
 		row: async () => {
 			const { data, error } = await supabase
 				.from(TABLES.runs)
-				.select('track_url')
+				.select('track_url, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s')
 				.eq('id', runId)
 				.eq('user_id', userId)
 				.maybeSingle();
 			if (error) throw dbError(error);
 			if (!data) return 'gone';
+			for (const best of Object.keys(bests) as EmbeddedBestColumn[]) {
+				if (data[best] !== null) delete bests[best];
+			}
 			return data.track_url === null ? 'no_map' : 'mapped';
 		},
 		upload: async (replace) => {
@@ -2237,7 +2242,7 @@ export async function attachRunTrack(
 		link: async () => {
 			const { data, error } = await supabase
 				.from(TABLES.runs)
-				.update({ ...input.embedded_bests, track_url: path })
+				.update({ ...bests, track_url: path })
 				.eq('id', runId)
 				.eq('user_id', userId)
 				.is('track_url', null)
@@ -2253,8 +2258,7 @@ export async function attachRunTrack(
 
 /// Give a run already on the account the heart rate of a file matched to it,
 /// where it has none. True when it was given some. The phone's
-/// `attachImportedHrSeries` and `_giveAverageHeartRate` have the same rule,
-/// except that a run's map is opened here before readings are added beside it.
+/// `attachImportedHrSeries` and `_giveAverageHeartRate` have the same rule.
 export async function fillRunHeartRate(runId: string, file: FileHeartRate): Promise<boolean> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
@@ -2289,8 +2293,8 @@ export async function fillRunHeartRate(runId: string, file: FileHeartRate): Prom
 				if (!Array.isArray(track)) throw new Error('track is not a list');
 				return track.some((p) => p?.bpm != null);
 			},
-			giveAverage: () =>
-				changeRunMetadata(runId, (metadata) => {
+			giveAverage: async () => {
+				const kept = await changeRunMetadata(runId, (metadata) => {
 					if (metadata[METADATA_KEYS.avg_bpm] != null) return null;
 					const max = metadata[METADATA_KEYS.max_bpm] ?? file.maxBpm;
 					return {
@@ -2298,7 +2302,13 @@ export async function fillRunHeartRate(runId: string, file: FileHeartRate): Prom
 						[METADATA_KEYS.avg_bpm]: file.avgBpm,
 						...(max === null ? {} : { [METADATA_KEYS.max_bpm]: max }),
 					};
-				}),
+				});
+				if (kept === null) return false;
+				if (kept[METADATA_KEYS.avg_bpm] != null) return true;
+				// Consent was withdrawn, and the database left the average out.
+				forgetHealthDataConsent();
+				return false;
+			},
 			giveSeries: async () => {
 				markListsStale('runs', 'history', 'routes');
 				const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(file.series)));
@@ -2351,12 +2361,12 @@ export async function fillRunHeartRate(runId: string, file: FileHeartRate): Prom
 }
 
 /// Change a run's metadata by a compare-and-swap on `updated_at`, so it never
-/// writes over a title or note saved at the same moment. False when the run is
-/// gone or [change] answers null.
+/// writes over a title or note saved at the same moment. Answers the metadata as
+/// the database kept it, or null when the run is gone or [change] answers null.
 async function changeRunMetadata(
 	runId: string,
 	change: (metadata: JsonObject) => JsonObject | null,
-): Promise<boolean> {
+): Promise<JsonObject | null> {
 	for (let attempt = 0; attempt < 3; attempt++) {
 		const { data: row, error } = await supabase
 			.from(TABLES.runs)
@@ -2364,16 +2374,16 @@ async function changeRunMetadata(
 			.eq('id', runId)
 			.maybeSingle();
 		if (error) throw dbError(error);
-		if (!row) return false;
+		if (!row) return null;
 		const metadata = change({ ...((row.metadata as JsonObject | null) ?? {}) });
-		if (metadata === null) return false;
+		if (metadata === null) return null;
 		markListsStale('runs', 'history', 'routes');
 		const update = supabase.from(TABLES.runs).update({ metadata }).eq('id', runId);
 		const { data: saved, error: saveErr } = await (
 			row.updated_at === null ? update.is('updated_at', null) : update.eq('updated_at', row.updated_at)
-		).select('id');
+		).select('metadata');
 		if (saveErr) throw dbError(saveErr);
-		if (saved && saved.length > 0) return true;
+		if (saved && saved.length > 0) return (saved[0].metadata as JsonObject | null) ?? {};
 	}
 	throw new Error('run_update_contended');
 }

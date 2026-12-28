@@ -1,5 +1,6 @@
 import { restoredCopyId } from '../backup/copy_id';
 import { isEntityId } from '../core/entity_id';
+import type { AlreadyHere } from '../core/imported_run_save';
 import type { DeletedRun } from '../settings/recently_deleted';
 import { isDeletedRun, type ImportedFileRun } from './garmin_dedupe';
 
@@ -26,17 +27,18 @@ export function asRunId(value: unknown): string | null {
 	return isEntityId(id) ? id : null;
 }
 
-/// What the account has of the run a file names: the run (`skipped`), or a
-/// deleted one it can still restore (`trashed`). A run brought here by another
+/// What the account has of the run a file names: the run, or a deleted one it
+/// can still restore (`trashed`). A run brought here by another
 /// account's backup, or by a CSV, has the copy's id (decisions § 3378).
 async function exportedRunHere(
 	userId: string,
 	exportedId: string,
 	owned: { has(id: string): boolean },
 	deleted: { has(id: string): boolean },
-): Promise<'skipped' | 'trashed' | null> {
+): Promise<AlreadyHere | 'trashed' | null> {
 	const ids = [exportedId, await restoredCopyId(userId, exportedId)];
-	if (ids.some((id) => owned.has(id))) return 'skipped';
+	const held = ids.find((id) => owned.has(id));
+	if (held !== undefined) return { alreadyHere: held };
 	return ids.some((id) => deleted.has(id)) ? 'trashed' : null;
 }
 
@@ -48,7 +50,7 @@ export async function knownRun(
 	file: ImportedFileRun & { exportedRunId: string | null },
 	owned: { has(id: string): boolean },
 	deleted: ReadonlyMap<string, DeletedRun>,
-): Promise<'skipped' | 'trashed' | null> {
+): Promise<AlreadyHere | 'trashed' | null> {
 	const here = file.exportedRunId === null ? null : await exportedRunHere(userId, file.exportedRunId, owned, deleted);
 	return here ?? (isDeletedRun(file, deleted.values()) ? 'trashed' : null);
 }
