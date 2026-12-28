@@ -154,9 +154,16 @@ export async function settleUnmatchedRefund(
   const at = new Date(made).toISOString();
   if (charge.refunded !== true) {
     // The bank can send this part back for as long as any other refund, so the
-    // record is kept from here (decisions § 3440).
-    if (row.state !== 'refunded' || made <= Date.parse(row.state_changed_at)) return null;
-    return await writeUnmatched(service, row, { state_changed_at: at })
+    // record is kept from here (decisions § 3440). For one put to a person,
+    // `state_changed_at` is when that was, so only the part's own time moves
+    // (decisions § 3503).
+    if (row.state !== 'refunded' && row.state !== 'needs_person') return null;
+    const later = row.state === 'refunded' && made > Date.parse(row.state_changed_at);
+    if (!later && row.part_refunded_at && made <= Date.parse(row.part_refunded_at)) return null;
+    return await writeUnmatched(service, row, {
+      ...(later ? { state_changed_at: at } : {}),
+      part_refunded_at: at,
+    })
       ? Response.json({ ok: true, unmatched_payment: 'part_refunded' })
       : updateFailed();
   }
@@ -307,6 +314,7 @@ interface UnmatchedRow {
   state: string;
   state_changed_at: string;
   refunded_at: string | null;
+  part_refunded_at: string | null;
   failed_refund_ids: string[];
   failed_refund_at: string[];
   failed_refund_cents: number[];
@@ -318,7 +326,7 @@ const updateFailed = () => Response.json({ ok: false, error: 'unmatched_update_f
 async function readUnmatched(service: DbClient, paymentIntent: string): Promise<UnmatchedRow | null | 'failed'> {
   const { data, error } = await service
     .from('unmatched_payments')
-    .select('id, state, state_changed_at, refunded_at, failed_refund_ids, failed_refund_at, failed_refund_cents, amount_cents')
+    .select('id, state, state_changed_at, refunded_at, part_refunded_at, failed_refund_ids, failed_refund_at, failed_refund_cents, amount_cents')
     .eq('stripe_payment_intent_id', paymentIntent)
     .maybeSingle();
   if (error) {

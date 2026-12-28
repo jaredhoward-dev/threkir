@@ -633,13 +633,17 @@ void main() {
       failedOrderIds: [],
     );
     RefundableOrder order(DateTime at, String status,
-            {bool owed = false, bool sent = false, bool dropped = false}) =>
+            {bool owed = false,
+            bool sent = false,
+            bool dropped = false,
+            bool settled = false}) =>
         RefundableOrder(
             instanceStart: at,
             status: status,
             refundOwed: owed,
             refundInitiated: sent,
-            dateDropped: dropped);
+            dateDropped: dropped,
+            settled: settled);
     final question = find.byType(AlertDialog);
     Finder refundNow(DateTime at) =>
         find.byKey(Key('event-refund-now-${at.toIso8601String()}'));
@@ -692,6 +696,26 @@ void main() {
       expect(find.text(l10n.eventRefundsDropped(1)), findsOneWidget);
       expect(refundNow(on), findsNothing);
       expect(refundNow(gone), findsOneWidget);
+    });
+
+    realtimeWidgetTest(
+        'a payment settled by hand is said to be, with nothing to refund '
+        '(decisions § 3503)', (tester) async {
+      final off = aheadBy(7);
+      final gone = aheadBy(9);
+      await pump(
+        tester,
+        _CancelSocial(startsAt: off, freq: 'weekly', cancelled: {off})
+          ..orders = [
+            order(off, 'paid', settled: true),
+            order(gone, 'paid', dropped: true, settled: true),
+          ],
+      );
+      expect(find.text(l10n.eventRefundsSettled(1)), findsNWidgets(2));
+      expect(find.text(l10n.eventRefundsOwed(1)), findsNothing);
+      expect(find.text(l10n.eventRefundsDropped(1)), findsNothing);
+      expect(refundNow(off), findsNothing);
+      expect(refundNow(gone), findsNothing);
     });
 
     for (final (role, sees) in [

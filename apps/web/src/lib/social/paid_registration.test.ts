@@ -9,6 +9,7 @@ import {
 	resolveRefundEligibility,
 	occurrenceRefundState,
 	occurrenceRefunds,
+	markedOrders,
 	canRefundNow,
 	refundNowAsks,
 	refundNowCopy,
@@ -194,7 +195,7 @@ test('occurrenceRefundState: every status lands in one bucket or none', () => {
 	];
 	for (const [o, cancelled, on] of cases) {
 		for (const [isCancelled, bucket] of [[true, cancelled], [false, on]] as const) {
-			const expected: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, done: 0 };
+			const expected: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
 			if (bucket) expected[bucket] = 1;
 			assert.deepEqual(occurrenceRefundState([o], isCancelled), expected, JSON.stringify([o, isCancelled]));
 		}
@@ -204,6 +205,7 @@ test('occurrenceRefundState: every status lands in one bucket or none', () => {
 		inFlight: 0,
 		returned: 0,
 		dropped: 0,
+		settled: 0,
 		done: 1
 	});
 });
@@ -225,18 +227,49 @@ test('occurrenceRefunds: one entry per date with a refund, in date order, matche
 			{
 				instanceStart: '2026-07-08T18:00:00.000Z',
 				cancelled: true,
-				state: { owed: 1, inFlight: 0, returned: 0, dropped: 0, done: 0 }
+				state: { owed: 1, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 }
 			},
 			{
 				instanceStart: '2026-07-15T18:00:00.000Z',
 				cancelled: false,
-				state: { owed: 1, inFlight: 0, returned: 0, dropped: 0, done: 0 }
+				state: { owed: 1, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 }
 			}
 		]
 	);
 	const [gone] = occurrenceRefunds([on('2026-07-22T18:00:00+00:00', dropped(order('paid')))], []);
 	assert.deepEqual([gone?.cancelled, gone?.state.dropped], [false, 1], 'a dropped date is shown though it was never cancelled');
 	assert.deepEqual(occurrenceRefunds([], []), []);
+});
+
+test('a payment a person settled is said to be settled, never counted as owed or offered a refund (§ 3503)', () => {
+	const settled = (o: RefundableOrder) => ({ ...o, settled: true });
+	const none: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
+	for (const [o, cancelled] of [
+		[order('paid'), true],
+		[order('paid', true), false],
+		[order('paid', true, true), true],
+		[order('refund_failed', true, true), false],
+		[dropped(order('partially_refunded')), false]
+	] as const) {
+		const state = occurrenceRefundState([settled(o)], cancelled);
+		assert.deepEqual(state, { ...none, settled: 1 }, JSON.stringify([o, cancelled]));
+		assert.equal(canRefundNow({ instanceStart: AT, cancelled, state }), false);
+	}
+	assert.deepEqual(occurrenceRefundState([settled(order('refunded'))], true), { ...none, done: 1 });
+	assert.deepEqual(occurrenceRefundState([settled(order('paid'))], false), none, 'a place on a date that is on has no refund to speak of');
+});
+
+test('markedOrders: the settled ones are marked, and an erased buyer counts without an order (§ 3503)', () => {
+	const at = '2026-07-22T18:00:00+00:00';
+	const orders = ['a', 'b'].map((id) => ({ id, instance_start: at, ...dropped(order('paid')) }));
+	const marked = (settled_order_ids: string[], erased_dropped: number) =>
+		occurrenceRefunds(markedOrders(orders, [{ instance_start: at, settled_order_ids, erased_dropped }]), []);
+	const [mixed] = marked(['a'], 2);
+	assert.deepEqual([mixed!.state.settled, mixed!.state.dropped, refundNowAsks(mixed!)], [1, 3, 3]);
+	assert.equal(canRefundNow(marked(['a', 'b'], 0)[0]!), false);
+	const [erased] = occurrenceRefunds(markedOrders([], [{ instance_start: at, settled_order_ids: [], erased_dropped: 1 }]), []);
+	assert.equal(canRefundNow(erased!), true, 'a date only erased buyers paid for');
+	assert.equal(markedOrders(orders, [])[0]!.settled, false);
 });
 
 test('canRefundNow: a called-off date that owes, or a dropped one somebody paid for, never a date that is on', () => {

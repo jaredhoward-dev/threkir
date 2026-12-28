@@ -211,6 +211,7 @@ insert into server_only (fn, keeps_service_role) values
   ('enqueue_weekly_digests', true),
   ('enqueue_workout_reminders', true),
   ('event_checkout_refused_by_block', true),
+  ('event_date_kept_payments', true),
   ('event_date_refund_state', true),
   ('event_occurrence_exists', true),
   ('event_orders_owed_refund', true),

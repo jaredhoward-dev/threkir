@@ -82,6 +82,7 @@ class EventRefundsSection extends StatelessWidget {
             if (s.inFlight > 0) l10n.eventRefundsInFlight(s.inFlight),
             if (s.returned > 0) l10n.eventRefundsReturned(s.returned),
             if (s.dropped > 0) l10n.eventRefundsDropped(s.dropped),
+            if (s.settled > 0) l10n.eventRefundsSettled(s.settled),
             if (s.done > 0) l10n.eventRefundsDone(s.done),
             if (s.owed > 0 && !row.cancelled) l10n.eventRefundsAuto,
           ])

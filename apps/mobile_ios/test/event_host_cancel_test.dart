@@ -93,19 +93,21 @@ void main() {
           {bool owed = false,
           bool sent = false,
           bool dropped = false,
+          bool settled = false,
           DateTime? on}) =>
       RefundableOrder(
           instanceStart: on ?? at,
           status: status,
           refundOwed: owed,
           refundInitiated: sent,
-          dateDropped: dropped);
-  const none = (owed: 0, inFlight: 0, returned: 0, dropped: 0, done: 0);
-  const owed = (owed: 1, inFlight: 0, returned: 0, dropped: 0, done: 0);
-  const inFlight = (owed: 0, inFlight: 1, returned: 0, dropped: 0, done: 0);
-  const returned = (owed: 0, inFlight: 0, returned: 1, dropped: 0, done: 0);
-  const dropped = (owed: 0, inFlight: 0, returned: 0, dropped: 1, done: 0);
-  const done = (owed: 0, inFlight: 0, returned: 0, dropped: 0, done: 1);
+          dateDropped: dropped,
+          settled: settled);
+  const none = (owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0);
+  const owed = (owed: 1, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0);
+  const inFlight = (owed: 0, inFlight: 1, returned: 0, dropped: 0, settled: 0, done: 0);
+  const returned = (owed: 0, inFlight: 0, returned: 1, dropped: 0, settled: 0, done: 0);
+  const dropped = (owed: 0, inFlight: 0, returned: 0, dropped: 1, settled: 0, done: 0);
+  const done = (owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 1);
 
   test('occurrenceRefundState: every status lands in one bucket or none', () {
     for (final (o, cancelled, on) in [
@@ -135,7 +137,58 @@ void main() {
         occurrenceRefundState(
             [order('paid'), order('paid', owed: true), order('refunded')],
             cancelled: true),
-        (owed: 2, inFlight: 0, returned: 0, dropped: 0, done: 1));
+        (owed: 2, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 1));
+  });
+
+  test('a payment a person settled is counted apart from what is owed '
+      '(decisions § 3503)', () {
+    const settled = (
+      owed: 0,
+      inFlight: 0,
+      returned: 0,
+      dropped: 0,
+      settled: 1,
+      done: 0
+    );
+    for (final (o, cancelled) in [
+      (order('paid', settled: true), true),
+      (order('paid', owed: true, settled: true), false),
+      (order('paid', owed: true, sent: true, settled: true), true),
+      (order('refund_failed', settled: true), false),
+      (order('partially_refunded', dropped: true, settled: true), false),
+    ]) {
+      expect(occurrenceRefundState([o], cancelled: cancelled), settled,
+          reason: o.status);
+    }
+    expect(
+        occurrenceRefundState([order('refunded', settled: true)],
+            cancelled: true),
+        done);
+    expect(
+        occurrenceRefundState([order('paid', settled: true)], cancelled: false),
+        none);
+  });
+
+  test('marks settle the orders they name and count an erased buyer', () {
+    Map<String, dynamic> row(String id) => {
+          'id': id,
+          'instance_start': '2026-07-08T18:00:00+00:00',
+          'status': 'paid',
+          'date_dropped_at': '2026-07-01T00:00:00+00:00',
+        };
+    final orders = markedRefundOrders([
+      row('a'),
+      row('b')
+    ], [
+      {
+        'instance_start': '2026-07-08T18:00:00+00:00',
+        'settled_order_ids': ['a'],
+        'erased_dropped': 2,
+      },
+    ]);
+    final state = occurrenceRefunds(orders, {}).single.state;
+    expect((state.settled, state.dropped), (1, 3));
+    expect(markedRefundOrders([row('a')], []).single.settled, isFalse);
   });
 
   test('occurrenceRefunds: one entry per date with a refund, in date order, '

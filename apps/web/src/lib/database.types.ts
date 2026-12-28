@@ -7603,6 +7603,7 @@ export type Database = {
           failed_refund_ids: string[]
           id: string
           instance_start: string | null
+          part_refunded_at: string | null
           reason: string
           record_id: string | null
           refunded_at: string | null
@@ -7620,6 +7621,7 @@ export type Database = {
           failed_refund_ids?: string[]
           id?: string
           instance_start?: string | null
+          part_refunded_at?: string | null
           reason: string
           record_id?: string | null
           refunded_at?: string | null
@@ -7637,6 +7639,7 @@ export type Database = {
           failed_refund_ids?: string[]
           id?: string
           instance_start?: string | null
+          part_refunded_at?: string | null
           reason?: string
           record_id?: string | null
           refunded_at?: string | null
@@ -9605,6 +9608,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      event_date_kept_payments: {
+        Args: { p_event_id: string; p_instance_start: string }
+        Returns: string[]
+      }
       event_date_refund_state: {
         Args: { p_event_id: string; p_instance_start: string }
         Returns: string
@@ -9652,6 +9659,14 @@ export type Database = {
           p_instance_start: string
         }
         Returns: boolean
+      }
+      event_refund_marks: {
+        Args: { p_event_id: string }
+        Returns: {
+          erased_dropped: number
+          instance_start: string
+          settled_order_ids: string[]
+        }[]
       }
       exercise_demos_enabled: { Args: never; Returns: boolean }
       exercise_fold_case: { Args: { p_name: string }; Returns: string }

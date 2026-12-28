@@ -276,6 +276,7 @@ const KEPT_PAYMENT = {
 		event_id: ["the event's ID and the date you paid for"],
 		instance_start: ["the event's ID and the date you paid for"],
 		refunded_at: ['recorded, last changed and refunded'],
+		part_refunded_at: ['recorded, last changed and refunded'],
 		failed_refund_ids: ['each refund that failed', 'Stripe ID, date and amount'],
 		failed_refund_at: ['each refund that failed', 'Stripe ID, date and amount'],
 		failed_refund_cents: ['each refund that failed', 'Stripe ID, date and amount'],

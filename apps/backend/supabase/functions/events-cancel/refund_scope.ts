@@ -70,10 +70,14 @@ export async function refundDate(deps: RefundScopeDeps): Promise<Response> {
   }
   // On a dropped date only what the database marked as paid for it: an open
   // checkout there is not a payment yet.
-  const planned = (orders ?? []).filter((o) => state === 'called_off' || o.date_dropped_at !== null);
+  // One a person settled as kept by the buyer, for another date, waits for the
+  // date to be called off (decisions § 3503).
+  const kept = state === 'dropped' ? await readKept(service, eventId, instanceStart) : new Set<string>();
+  if (!kept) return refuse('refund_failed', 500);
+  const planned = (orders ?? []).filter((o) => state === 'called_off' || (o.date_dropped_at !== null && !kept.has(o.id)));
   // The database marks an erased buyer's payment for a dropped date `needs_person`.
   const retained = (await readRetainedPayments(service, eventId, { on: instanceStart }))
-    ?.filter((p) => state === 'called_off' || p.state !== 'refunded');
+    ?.filter((p) => state === 'called_off' || (p.state !== 'refunded' && !kept.has(p.id)));
   if (!retained) return refuse('refund_failed', 500);
   if (planned.length + retained.length > 0 && !stripe) return refuse('stripe_not_configured', 503);
 
@@ -134,6 +138,18 @@ async function readDateState(
     return null;
   }
   return data === 'called_off' || data === 'dropped' || data === 'on' ? data : null;
+}
+
+async function readKept(service: DbClient, eventId: string, instanceStart: string): Promise<Set<string> | null> {
+  const { data, error } = await service.rpc('event_date_kept_payments', {
+    p_event_id: eventId,
+    p_instance_start: instanceStart,
+  });
+  if (error || !data) {
+    console.error('kept payments read failed (code):', error?.code ?? 'no answer');
+    return null;
+  }
+  return new Set(data);
 }
 
 function refuse(error: string, status: number): Response {

@@ -21359,6 +21359,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String eventRefundsSettled(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count paiements ont été réglés',
+      one: '$count paiement a été réglé',
+    );
+    return '$_temp0 manuellement. Il n\'y a plus rien à rembourser.';
+  }
+
+  @override
   String eventRefundsDone(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

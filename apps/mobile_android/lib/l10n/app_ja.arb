@@ -5676,6 +5676,7 @@
   "eventRefundsInFlight": "{count, plural, other{{count}件}}の返金を処理中です。",
   "eventRefundsReturned": "{count, plural, other{{count}件}}の返金が銀行から差し戻されました。別の方法で返金する必要があります。",
   "eventRefundsDropped": "{count, plural, other{{count}名}}の登録者が、スケジュールから外れたこの日程の料金を支払い済みで、まだ返金されていません。日程を元に戻すか、今すぐ返金してください。",
+  "eventRefundsSettled": "{count, plural, other{{count}件}}の支払いは個別に対応済みのため、返金の必要はありません。",
   "eventRefundsDone": "{count, plural, other{{count}件}}の返金が完了しました。",
   "eventRefundsAuto": "1時間ごとに自動で再試行します。",
   "eventRefundsRetry": "今すぐ返金",

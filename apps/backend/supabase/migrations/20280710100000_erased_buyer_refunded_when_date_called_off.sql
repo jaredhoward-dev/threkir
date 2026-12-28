@@ -11,11 +11,16 @@
 --   3. Settling a payment as `paid_without_seat` no longer keeps a refund off it
 --      when the date is called off later. Money already back another way is
 --      settled as `refund_returned`, as for a dropped date (§ 3467).
+--   4. An order whose dropped date a person had settled is kept as a dropped date
+--      too, since the drop. Kept as a payment that stands, the next edit of the
+--      schedule marked it again and listed it as owed (§ 3503).
+--   5. A partial refund heard while the date is dropped is remembered, so the
+--      record is kept 180 days from it once the date is back (§ 3503).
 --
 -- Rows from before this migration name no date. No live payment exists yet.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
--- Two nullable ADD COLUMNs and an index on unmatched_payments, a small table with
+-- Three nullable ADD COLUMNs and an index on unmatched_payments, a small table with
 -- no live payment in it. CREATE TRIGGER takes SHARE ROW EXCLUSIVE on
 -- event_exceptions, events and unmatched_payments for a catalogue change. The rest
 -- is function DDL; no signature changes.
@@ -26,7 +31,8 @@ set local lock_timeout = '5s';
 
 alter table public.unmatched_payments
   add column event_id uuid,
-  add column instance_start timestamptz;
+  add column instance_start timestamptz,
+  add column part_refunded_at timestamptz;
 
 create index unmatched_payments_event_date
   on public.unmatched_payments (event_id, instance_start) where event_id is not null;
@@ -37,6 +43,9 @@ comment on column public.unmatched_payments.event_id is
   'in the same statement as the order (decisions § 3477).';
 comment on column public.unmatched_payments.instance_start is
   'The date of event_id the deleted order paid for (decisions § 3477).';
+comment on column public.unmatched_payments.part_refunded_at is
+  'When the last partial refund of this payment was made. The bank can send that '
+  'part back, so the record is kept 180 days from here (decisions § 3503).';
 comment on table public.unmatched_payments is
   'Stripe payments no event order or donation describes (decisions § 3422, § 3440). '
   'Written by stripe-events-webhook, and by the delete of a paid order or donation. '
@@ -121,10 +130,8 @@ begin
              select 1 from public.event_attendees a
               where a.order_id = old.id and a.status <> 'waitlisted')) then
       v_state := 'refund_due';
-    elsif old.date_dropped_at is not null and not exists (
-      select 1 from public.payment_problem_settlements s
-       where s.problem_id = old.id and s.reason = 'date_dropped'
-         and s.settled_at >= old.date_dropped_at) then
+    elsif old.date_dropped_at is not null then
+      -- One a person settled stays off the list by its settlement.
       v_state := 'needs_person';
       v_since := old.date_dropped_at;
     end if;
@@ -554,7 +561,7 @@ begin
   update public.unmatched_payments u
      set state = case when c.on_schedule then 'refunded' else 'needs_person' end,
          -- Back on, it is kept as long as if the date had never gone.
-         state_changed_at = case when c.on_schedule then u.created_at else now() end
+         state_changed_at = case when c.on_schedule then greatest(u.created_at, u.part_refunded_at) else now() end
     from (
       select e.id, private.is_event_occurrence(e.event_id, e.instance_start) as on_schedule
         from public.unmatched_payments e

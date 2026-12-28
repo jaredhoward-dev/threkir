@@ -32626,6 +32626,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} registrant} other{{count} registrants}} paid for this date, which is no longer on the schedule, and got no refund. Put the date back, or refund them now.'**
   String eventRefundsDropped(int count);
 
+  /// Refunds list: payments an operator dealt with by hand, paid back another way or kept by agreement
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} payment was} other{{count} payments were}} settled by hand, so there is nothing left to refund.'**
+  String eventRefundsSettled(int count);
+
   /// Refunds list: refunds that arrived
   ///
   /// In en, this message translates to:

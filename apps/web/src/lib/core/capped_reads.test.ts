@@ -498,9 +498,15 @@ test('fetchOccurrenceRefunds: a refund owed past the cap is still shown, and a f
 	tables.event_orders = [...Array.from({ length: 1500 }, (_, i) => order(i, 'refunded')), order(1500, 'paid')];
 	const [shown] = await data.fetchOccurrenceRefunds('event-1', [at]);
 	assert.deepEqual([shown.state.done, shown.state.owed], [1500, 1]);
-	assert.equal(requests.length, 2);
-	failAt = 3;
-	await assert.rejects(data.fetchOccurrenceRefunds('event-1', [at]));
+	assert.equal(requests.length, 3);
+	tables.event_refund_marks = [{ id: 'm', instance_start: at, settled_order_ids: [`order-${pad(1500)}`], erased_dropped: 0 }];
+	const [settled] = await data.fetchOccurrenceRefunds('event-1', [at]);
+	assert.deepEqual([settled.state.settled, settled.state.owed], [1, 0]);
+	// The second page of orders, then what was settled by hand.
+	for (const page of [1, 2]) {
+		failAt = requests.length + page;
+		await assert.rejects(data.fetchOccurrenceRefunds('event-1', [at]));
+	}
 });
 
 test('a saved meal, recipe, workout or segment throws when any of its reads fails, and is null when it is not there (§ 3451)', async () => {

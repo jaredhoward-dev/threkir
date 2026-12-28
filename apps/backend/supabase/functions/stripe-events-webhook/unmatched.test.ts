@@ -111,7 +111,7 @@ Deno.test('a refund that fails stays listed, and the retry does not list it twic
 Deno.test('a refund made in the dashboard takes the payment off the list; a partial one does not', async () => {
   const charge = (refunded: boolean) => readCharge({ payment_intent: 'pi_1', amount: 5000, amount_refunded: refunded ? 5000 : 1, refunded });
   const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'needs_person' }]);
-  assertEquals((await (await handleOrderRefunded(db.client, charge(false), NOW)).json()).skipped, 'no_order_for_charge');
+  assertEquals((await (await handleOrderRefunded(db.client, charge(false), NOW)).json()).unmatched_payment, 'part_refunded');
   assertEquals(db.rows[0].state, 'needs_person');
   assertEquals((await (await handleOrderRefunded(db.client, charge(true), NOW)).json()).unmatched_payment, 'refunded');
   assertEquals(db.rows[0].state, 'refunded');
@@ -202,6 +202,16 @@ Deno.test('of two failures delivered at once the one that loses comes round agai
   assertEquals(db.rows[0].failed_refund_ids, ['re_1', 're_2']);
 });
 
+Deno.test('a part refunded while a person has the dropped date is remembered, and settles or relists nothing', async () => {
+  const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'needs_person', part_refunded_at: null }]);
+  const part = readCharge({ payment_intent: 'pi_1', amount: 5000, amount_refunded: 700, refunded: false });
+  const now = () => [db.rows[0].state, db.rows[0].state_changed_at, db.rows[0].part_refunded_at, db.rows[0].refunded_at];
+  await handleOrderRefunded(db.client, part, minute(5));
+  assertEquals(now(), ['needs_person', FRESH.state_changed_at, minute(5).toISOString(), null]);
+  await handleOrderRefunded(db.client, part, minute(2));
+  assertEquals(now()[2], minute(5).toISOString(), 'an older one does not shorten it');
+});
+
 Deno.test('a full refund heard after a later failure does not call the payment returned', async () => {
   const db = ledger([{
     ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_due', failed_refund_ids: ['re_0'], failed_refund_at: [minute(5).toISOString()], failed_refund_cents: [5000],
@@ -227,7 +237,7 @@ Deno.test('a part refunded before we heard the order was gone keeps the record, 
   const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refunded' }]);
   const part = readCharge({ payment_intent: 'pi_1', amount: 5000, amount_refunded: 700, refunded: false });
   assertEquals((await (await handleOrderRefunded(db.client, part, NOW)).json()).unmatched_payment, 'part_refunded');
-  assertEquals([db.rows[0].state, db.rows[0].state_changed_at, db.rows[0].refunded_at], ['refunded', NOW.toISOString(), null]);
+  assertEquals([db.rows[0].state, db.rows[0].state_changed_at, db.rows[0].part_refunded_at, db.rows[0].refunded_at], ['refunded', NOW.toISOString(), NOW.toISOString(), null]);
   await handleOrderRefunded(db.client, part, minute(-5));
   assertEquals(db.rows[0].state_changed_at, NOW.toISOString(), 'an older one does not shorten it');
   await reopenUnmatchedRefund(db.client, readRefund({ id: 're_p', payment_intent: 'pi_1', status: 'failed', amount: 700 }), minute(1));

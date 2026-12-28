@@ -5676,6 +5676,7 @@
   "eventRefundsInFlight": "{count, plural, one{{count} remboursement est en cours} other{{count} remboursements sont en cours}}.",
   "eventRefundsReturned": "{count, plural, one{{count} remboursement a été renvoyé par la banque et doit} other{{count} remboursements ont été renvoyés par la banque et doivent}} encore être restitués autrement.",
   "eventRefundsDropped": "{count, plural, one{{count} personne inscrite a} other{{count} personnes inscrites ont}} payé pour cette date, qui n'est plus au programme, sans être {count, plural, one{remboursée} other{remboursées}}. Remettez la date au programme ou remboursez maintenant.",
+  "eventRefundsSettled": "{count, plural, one{{count} paiement a été réglé} other{{count} paiements ont été réglés}} manuellement. Il n'y a plus rien à rembourser.",
   "eventRefundsDone": "{count, plural, one{{count} remboursement est terminé} other{{count} remboursements sont terminés}}.",
   "eventRefundsAuto": "Nous réessayons toutes les heures.",
   "eventRefundsRetry": "Rembourser maintenant",

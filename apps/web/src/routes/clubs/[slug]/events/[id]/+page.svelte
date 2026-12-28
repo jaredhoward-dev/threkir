@@ -3647,6 +3647,9 @@
 							{#if row.state.dropped > 0}
 								<p>{m('clubEvent.occurrenceRefundsDropped', { n: row.state.dropped })}</p>
 							{/if}
+							{#if row.state.settled > 0}
+								<p>{m('clubEvent.occurrenceRefundsSettled', { n: row.state.settled })}</p>
+							{/if}
 							{#if row.state.done > 0}
 								<p>{m('clubEvent.occurrenceRefundsDone', { n: row.state.done })}</p>
 							{/if}

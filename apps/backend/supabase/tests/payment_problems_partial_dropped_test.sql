@@ -156,7 +156,7 @@ select results_eq(
       where stripe_payment_intent_id like 'pi_dr_%' order by id $$,
   $$ values ('pi_dr_1'::text, 'needs_person'::text, 2000), ('pi_dr_2', 'refunded', 2000), ('pi_dr_3', 'refund_due', 2000), ('pi_dr_5', 'refunded', 2000),
             ('pi_dr_6', 'refunded', 2000), ('pi_dr_7', 'needs_person', 2000), ('pi_dr_8', 'refunded', 2000),
-            ('pi_dr_9', 'refund_due', 2000), ('pi_dr_10', 'refunded', 2000), ('pi_dr_11', 'needs_person', 2000),
+            ('pi_dr_9', 'refund_due', 2000), ('pi_dr_10', 'needs_person', 2000), ('pi_dr_11', 'needs_person', 2000),
             ('pi_dr_12', 'needs_person', 2000), ('pi_dr_13', 'refunded', 2000),
             ('pi_dr_61', 'refunded', 5000) $$,
   'a dropped date, a part sent back and a part that still can be are kept, and so is a payment that stands (§ 3440)');
@@ -178,7 +178,8 @@ select results_eq(
 select settle_payment_problem(pg_temp.ord(7), 'date_dropped', 'refunded by hand');
 select is(pg_temp.problem(7), null, 'a dropped date can be settled after the erasure');
 update payment_problem_settlements set settled_at = now() - interval '181 days' where problem_id in (pg_temp.ord(7), pg_temp.ord(12));
-update unmatched_payments set state_changed_at = now() - interval '181 days' where id = pg_temp.ord(10);
+update unmatched_payments set created_at = now() - interval '182 days', state_changed_at = now() - interval '182 days', instance_start = now() - interval '3 days'
+ where id in (pg_temp.ord(7), pg_temp.ord(10), pg_temp.ord(12));
 select is(purge_finished_unmatched_payments(), 1, 'and is purged once it has been settled long enough, but nothing with a part still owed is');
 
 -- ── Who can reach any of it ─────────────────────────────────────────────────

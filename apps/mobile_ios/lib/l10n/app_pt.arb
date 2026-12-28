@@ -5676,6 +5676,7 @@
   "eventRefundsInFlight": "{count, plural, one{{count} reembolso em curso} other{{count} reembolsos em curso}}.",
   "eventRefundsReturned": "{count, plural, one{{count} reembolso foi devolvido pelo banco e ainda tem} other{{count} reembolsos foram devolvidos pelo banco e ainda têm}} de ser pagos de outra forma.",
   "eventRefundsDropped": "{count, plural, one{{count} pessoa inscrita pagou} other{{count} pessoas inscritas pagaram}} por esta data, que já não está no calendário, e não {count, plural, one{foi reembolsada} other{foram reembolsadas}}. Reponha a data no calendário ou reembolse agora.",
+  "eventRefundsSettled": "{count, plural, one{{count} pagamento foi resolvido} other{{count} pagamentos foram resolvidos}} manualmente, por isso não há mais nada a reembolsar.",
   "eventRefundsDone": "{count, plural, one{{count} reembolso concluído} other{{count} reembolsos concluídos}}.",
   "eventRefundsAuto": "Voltamos a tentar de hora a hora.",
   "eventRefundsRetry": "Reembolsar agora",

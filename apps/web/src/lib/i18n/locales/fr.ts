@@ -7303,6 +7303,7 @@ export const messages = {
 	"clubEvent.occurrenceRefundsInFlight": "{n, plural, one {# remboursement est en cours} other {# remboursements sont en cours}}.",
 	"clubEvent.occurrenceRefundsReturned": "{n, plural, one {# remboursement a été renvoyé par la banque et doit} other {# remboursements ont été renvoyés par la banque et doivent}} encore être restitués autrement.",
 	"clubEvent.occurrenceRefundsDropped": "{n, plural, one {# personne inscrite a} other {# personnes inscrites ont}} payé pour cette date, qui n'est plus au programme, sans être {n, plural, one {remboursée} other {remboursées}}. Remettez la date au programme ou utilisez « Rembourser maintenant » pour rendre l'argent.",
+	"clubEvent.occurrenceRefundsSettled": "{n, plural, one {# paiement a été réglé} other {# paiements ont été réglés}} manuellement. Il n'y a plus rien à rembourser.",
 	"clubEvent.occurrenceRefundsDone": "{n, plural, one {# remboursement est terminé} other {# remboursements sont terminés}}.",
 	"clubEvent.occurrenceRefundsAuto": "Nous réessayons toutes les heures.",
 	"clubEvent.occurrenceRefundsRetry": "Rembourser maintenant",
