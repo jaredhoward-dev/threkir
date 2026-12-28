@@ -82,7 +82,7 @@ select is(pg_temp.problem(pg_temp.ord(91)), null, 'one of ours is being refunded
 select ok((select array_agg(stripe_payment_intent_id) from unmatched_refunds_due(100)) @> array['pi_mt_91']
           and not (select array_agg(stripe_payment_intent_id) from unmatched_refunds_due(100)) @> array['pi_mt_90'],
   'the sweep is given ours and never the unmarked one');
-update unmatched_payments set created_at = now() - interval '4 days' where id = pg_temp.ord(91);
+update unmatched_payments set state_changed_at = now() - interval '4 days' where id = pg_temp.ord(91);
 select is(pg_temp.problem(pg_temp.ord(91)), 'refund_stuck', 'and listed if that goes on for three days');
 
 -- ── The alert, and settling ─────────────────────────────────────────────────
@@ -224,7 +224,7 @@ select results_eq(
   $$ values ('pi_mt_30'::text, '{re_mt_30_old}'::text[], now() - interval '5 days'),
             ('pi_mt_32', '{re_mt_32}', now() - interval '3 days') $$,
   'the record knows which refund failed, and when; a failure nobody has acted on is still to come');
-update unmatched_payments set created_at = now() - interval '4 days' where id = pg_temp.ord(33);
+update unmatched_payments set state_changed_at = now() - interval '4 days' where id = pg_temp.ord(33);
 select is(pg_temp.problem(pg_temp.ord(33)), null, 'so does a stuck one');
 select results_eq(
   $$ select stripe_payment_intent_id from unmatched_refunds_due(100) where stripe_payment_intent_id like 'pi_mt_3_' $$,

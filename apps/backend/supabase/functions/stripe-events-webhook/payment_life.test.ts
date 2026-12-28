@@ -12,8 +12,8 @@
 ///
 /// The handlers are the real ones. The database here is a model: the delete
 /// trigger, the capacity trigger and the two worklists are written again from
-/// 20280629150000, 20280701100000, 20280705100000 and 20280707100000, whose own tests (payments_accounted_for_test.sql,
-/// payment_problems_partial_dropped_test.sql, standing_payment_outlives_order_test.sql,
+/// 20280629150000, 20280701100000, 20280705100000, 20280707100000 and 20280710100000, whose own tests (payments_accounted_for_test.sql,
+/// payment_problems_partial_dropped_test.sql, standing_payment_outlives_order_test.sql, erased_buyer_refund_test.sql,
 /// event_capacity_waitlist_test.sql)
 /// pin them. Refunds are also made after an erasure, or before it with us told
 /// after, and in the same second as a failure, where only Stripe can say which came
@@ -27,6 +27,7 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
 import { type RefundCheck, refundOrder, refundUnrecordedPayment, StripeRefundError, type StripeRefunds } from '../events-cancel/refund.ts';
+import { readRetainedPayments, refundRetainedPayment } from '../events-cancel/retained.ts';
 import { handleCompleted } from './completed.ts';
 import { handleDonationCompleted, handleDonationRefunded, handleDonationRefundReversed } from './donations.ts';
 import { readCharge, readCheckoutSession, readRefund, STRIPE_EVENT } from './lib.ts';
@@ -92,6 +93,7 @@ class Ledger {
             const before = { ...r };
             Object.assign(r, value);
             if (table === 'event_orders') this.stampDropped(before, r);
+            if (table === 'unmatched_payments') this.forgetDate(before, r);
           }
         }
         if (verb === 'delete') this.t[table] = this.t[table].filter((r) => !hits.includes(r));
@@ -113,6 +115,7 @@ class Ledger {
         neq: (c: string, v: unknown) => (where.push((r) => r[c] !== v), b),
         is: (c: string, v: unknown) => (where.push((r) => (r[c] ?? null) === v), b),
         in: (c: string, v: unknown[]) => (where.push((r) => v.includes(r[c])), b),
+        gte: (c: string, v: string) => (where.push((r) => (r[c] as string) >= v), b),
         lte: (c: string, v: number) => (where.push((r) => (r[c] as number) <= v), b),
         limit: () => b,
         maybeSingle: () =>
@@ -129,7 +132,7 @@ class Ledger {
       const there = this.t[table].some((r) => r.stripe_payment_intent_id === v.stripe_payment_intent_id);
       assert(ignore, 'the first record of a payment stands');
       if (!there) {
-        this.t[table].push({ id: `u${++this.ids}`, state_changed_at: new Date().toISOString(), refunded_at: null, failed_refund_ids: [], failed_refund_at: [], failed_refund_cents: [], ...v });
+        this.t[table].push({ id: `u${++this.ids}`, state_changed_at: new Date().toISOString(), refunded_at: null, failed_refund_ids: [], failed_refund_at: [], failed_refund_cents: [], event_id: null, instance_start: null, ...v });
       }
       return { data: [], error: null };
     }
@@ -154,9 +157,30 @@ class Ledger {
   /// private.stamp_orders_of_dropped_dates, after the organiser's edit
   editSeries(dropped: boolean): void {
     this.dropped = dropped;
+    for (const u of this.t.unmatched_payments) {
+      if (!u.event_id || u.state !== (dropped ? 'refunded' : 'needs_person')) continue;
+      u.state = dropped ? 'needs_person' : 'refunded';
+      u.state_changed_at = dropped ? new Date().toISOString() : u.created_at;
+    }
     const o = this.order;
     if (o?.status !== 'paid' && o?.status !== 'partially_refunded') return;
     o.date_dropped_at = dropped ? o.date_dropped_at ?? new Date().toISOString() : null;
+  }
+
+  /// private.forget_returned_payment_date
+  forgetDate(before: Row, r: Row): void {
+    if (r.state === 'refund_failed' || (r.state === 'refunded' && (before.state === 'refund_due' || r.refunded_at))) r.event_id = r.instance_start = null;
+  }
+
+  /// private.owe_retained_payments, and with `gone` its twin for a deleted event
+  oweRetained(gone = false): void {
+    for (const u of this.t.unmatched_payments) {
+      if (u.event_id && (gone || this.t.event_exceptions.length > 0) && (u.state === 'refunded' || u.state === 'needs_person')) {
+        u.state = 'refund_due';
+        u.state_changed_at = new Date().toISOString();
+      }
+      if (gone) u.event_id = u.instance_start = null;
+    }
   }
 
   dropUnsettled(o: Row): boolean {
@@ -202,7 +226,7 @@ class Ledger {
 
   /// private.refund_settled_by_hand
   refundSettled(id: unknown): boolean {
-    return this.t.payment_problem_settlements.some((s) => s.problem_id === id && s.reason !== 'no_outcome' && s.reason !== 'date_dropped');
+    return this.t.payment_problem_settlements.some((s) => s.problem_id === id && !['no_outcome', 'date_dropped', 'paid_without_seat'].includes(s.reason as string));
   }
 
   seat(): Row | undefined {
@@ -238,11 +262,12 @@ class Ledger {
     else if (charged && this.t.payment_refunds.some((x) => x.status === 'failed' && x.amount_cents === PRICE)) state = 'refund_failed';
     else if (table === 'event_orders' && charged) {
       const before = old.refund_owed_at || old.refund_initiated_at || this.t.event_exceptions.length > 0;
-      if (before || this.buyerThere || (!old.seated_at && !this.settled(old.id) && !this.seat())) state = 'refund_due';
+      if (before || this.buyerThere || this.t.events.length === 0 || (!old.seated_at && !this.settled(old.id) && !this.seat())) state = 'refund_due';
       else if (this.dropUnsettled(old)) state = 'needs_person';
     }
     if (state === null && charged) [state, standing] = ['refunded', true];
     if (state === null || this.t.unmatched_payments.some((u) => u.stripe_payment_intent_id === old.stripe_payment_intent_id)) return;
+    const dated = table === 'event_orders' && charged && (state === 'refunded' || state === 'needs_person') && !this.returnedByHand(old.id);
     const failures = this.t.payment_refunds.filter((x) => state !== 'refunded' || standing || (x.failed_at as string) < (old.refunded_at as string));
     this.t.unmatched_payments.push({
       id: old.id,
@@ -251,6 +276,9 @@ class Ledger {
       state,
       record_id: old.id,
       amount_cents: PRICE,
+      created_at: new Date().toISOString(),
+      event_id: dated ? 'e' : null,
+      instance_start: dated ? DATE : null,
       state_changed_at: (state === 'needs_person' && old.date_dropped_at) || (state === 'refund_failed' ? this.lastFailure() ?? old.refunded_at : state === 'refunded' && old.refunded_at) ||
         new Date().toISOString(),
       refunded_at: old.status === 'refunded' || old.status === 'refund_failed' ? old.refunded_at : null,
@@ -409,6 +437,7 @@ async function life(seed: number): Promise<string> {
     if (donation) return;
     if (r.chance(0.5)) db.t.event_exceptions = [];
     db.dropOrder(r.chance(0.5));
+    db.oweRetained(true);
     db.t.events = [];
     db.t.event_exceptions = [];
   };
@@ -516,6 +545,10 @@ async function life(seed: number): Promise<string> {
     const o = charged();
     if (o) await refundOrder(stripe, client, o as never);
   };
+  // What events-cancel does for the erased, on a cancel and on Refund now.
+  const refundTheRetained = async () => {
+    for (const p of await readRetainedPayments(client, 'e', { on: DATE }) ?? []) await refundRetainedPayment(stripe, client, p);
+  };
   const sweep = async () => {
     // A day has gone by: the stamp is stale and Stripe has dropped its keys.
     const dayLater = calm || r.chance(0.5);
@@ -524,6 +557,7 @@ async function life(seed: number): Promise<string> {
     if (o && (o.refund_owed_at || db.t.event_exceptions.length > 0) && !db.refundSettled(o.id) && (dayLater || !o.refund_initiated_at)) {
       await refundOrder(stripe, client, o as never);
     }
+    db.oweRetained();
     for (const u of db.t.unmatched_payments.filter((x) => x.state === 'refund_due' && !db.refundSettled(x.id))) {
       const pi = u.stripe_payment_intent_id as string;
       if (await unmatchedRefundDue(client, pi) !== 'due') continue;
@@ -538,6 +572,7 @@ async function life(seed: number): Promise<string> {
     if (!p || !payment) return;
     const settle = () => {
       say(`settle ${p.reason} ${p.pi}`);
+      if (p.reason === 'refund_stuck' || p.reason === 'refund_returned') for (const u of db.t.unmatched_payments) if (u.id === p.id) u.event_id = u.instance_start = null;
       db.t.payment_problem_settlements.push({ problem_id: p.id, reason: p.reason, settled_at: new Date().toISOString() });
     };
     // Returning a part says nothing about the date, and agreeing on the date
@@ -642,7 +677,11 @@ async function life(seed: number): Promise<string> {
     } else if (what === 'erase' && r.chance(0.3)) erase(r.pick(['buyer', 'owner', 'host']));
     else if (what === 'cancel' && !donation && db.t.events.length > 0 && r.chance(0.3)) {
       if (db.t.event_exceptions.length === 0) db.t.event_exceptions.push({ event_id: 'e', instance_start: DATE });
-      await quietly('host cancels', refundTheOrder);
+      db.oweRetained();
+      await quietly('host cancels', async () => {
+        await refundTheOrder();
+        await refundTheRetained();
+      });
     } else if (what === 'leave' && r.chance(0.3) && db.seat()) await quietly('buyer cancels', refundTheOrder);
     else if (what === 'sweep') await quietly('sweep', sweep);
     else if (what === 'settle' && r.chance(0.5)) person();
@@ -688,7 +727,7 @@ async function life(seed: number): Promise<string> {
       ? charged || (!row && stood)
       : row
       ? charged && db.seat() !== undefined && !row.refund_owed_at && db.t.event_exceptions.length === 0 && !db.dropUnsettled(row)
-      : !db.buyerThere && (hadSeat || p.agreed) && stood && !listed);
+      : !db.buyerThere && (hadSeat || p.agreed) && stood && !listed && db.t.event_exceptions.length === 0);
     const why = `seed ${seed}, ${p.pi}: kept ${kept}, returned ${returned}, listed ${listed}, part owed ${partOwed}\n${log.join('\n')}\n${JSON.stringify(db.t, null, 1)}`;
     // An entry about the date or the place says nothing of the part.
     if (partOwed) assert(entries.some((x) => PART_SETTLED_BY.includes(x.reason)), `a part is on no list: ${why}`);

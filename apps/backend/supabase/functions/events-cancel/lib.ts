@@ -272,8 +272,11 @@ export interface OrderRefundResult {
   /// `stripe_refund_failed`, `other_environment`, `stamp_failed`,
   /// `owed_mark_failed`, `order_gone`, `order_not_charged`,
   /// `settlement_read_failed`, `settled_by_hand`, `date_still_on`,
-  /// `date_read_failed`). Absent otherwise.
+  /// `date_read_failed`, `unmatched_read_failed`). Absent otherwise.
   code?: string;
+  /// The payment of a buyer who has erased their account: counted for the host,
+  /// never named (decisions § 3477).
+  retained?: true;
 }
 
 export interface OccurrenceRefundSummary {
@@ -305,7 +308,7 @@ export function summarizeOccurrenceRefunds(
   };
   for (const r of results) {
     summary[r.outcome] += 1;
-    if (r.outcome === 'failed') summary.failed_order_ids.push(r.orderId);
+    if (r.outcome === 'failed' && !r.retained) summary.failed_order_ids.push(r.orderId);
     if (r.code === 'date_still_on') summary.date_back_on = true;
   }
   if (summary.failed > 0) summary.outcome = 'incomplete';
