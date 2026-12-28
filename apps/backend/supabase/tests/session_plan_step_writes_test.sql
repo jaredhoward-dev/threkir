@@ -80,7 +80,7 @@ select is((select count(*)::int from session_plan_items where plan_id = '1111111
 select is(pg_temp.touched($$ delete from session_plan_blocks where plan_id = '11111111-0000-0000-0000-00000000b0f2' $$), 0,
   'a member deletes no block of it');
 select is(pg_temp.touched($$ delete from session_plan_items where plan_id = '11111111-0000-0000-0000-00000000b0f2' $$), 0,
-  'nor an item');
+  'a member deletes no item of it');
 
 -- ── An admin of the club ────────────────────────────────────────────────────
 set local "request.jwt.claims" = '{"sub":"99999999-0000-0000-0000-00000000b003","role":"authenticated"}';
