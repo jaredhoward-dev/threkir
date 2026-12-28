@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -189,29 +191,42 @@ class HubTitleAction {
   /// the edge of the screen from two digits up. This one is pinned to the
   /// end of the button and grows toward the start, stops at "99+", and takes
   /// at most 1.3x of the text size: the exact count is in the button's name.
-  Widget _badged(BuildContext context, int count) => SizedBox.square(
-        dimension: kMinInteractiveDimension,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Center(child: Icon(icon)),
-            PositionedDirectional(
-              top: 0,
-              end: 2,
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: Badge.count(
-                  count: count,
-                  maxCount: 99,
-                  backgroundColor: badgeUrgent
-                      ? Theme.of(context).colorScheme.error
-                      : null,
-                ),
+  /// What the text size adds to the badge's height moves the icon down, so
+  /// the badge covers no more of it than at 1.0x.
+  Widget _badged(BuildContext context, int count) {
+    final style = Theme.of(context).textTheme.labelSmall;
+    final scaler =
+        MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+    final line =
+        scaler.scale(style?.fontSize ?? 11) * (style?.height ?? 16 / 11);
+    final grown = math.max(0.0, line - 16);
+    return SizedBox.square(
+      dimension: kMinInteractiveDimension,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            top: 2 * grown,
+            child: Center(child: Icon(icon)),
+          ),
+          PositionedDirectional(
+            top: 0,
+            end: 2,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Badge.count(
+                count: count,
+                maxCount: 99,
+                backgroundColor: badgeUrgent
+                    ? Theme.of(context).colorScheme.error
+                    : null,
               ),
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 bool _titleActionsLookAlike(

@@ -699,7 +699,7 @@
 						bind:this={profileBtnEl}
 					>
 						<span class="user-avatar" data-testid="sidebar-avatar">
-							<Avatar url={auth.user.avatar_url} name={auth.user.display_name} size="2.25rem" font="0.85rem" />
+							<Avatar url={auth.user.avatar_url} name={auth.user.display_name} size="var(--shell-avatar, 2.25rem)" font="0.85rem" />
 						</span>
 						<div class="user-details">
 							<span class="user-name">{accountLabel(auth.user.display_name)}</span>
@@ -1353,6 +1353,102 @@
 			inset-inline-start: calc(var(--sidebar-collapsed-width) + var(--space-xs));
 			min-width: 13rem;
 			max-width: calc(100vw - var(--sidebar-collapsed-width) - var(--space-md));
+		}
+	}
+
+	/* Very large text on a narrow screen (app.css, the same query): the rail
+	   becomes a row that scrolls away with the page. Its glyphs are sized in
+	   px, no smaller than at ordinary text, so the row stays short. */
+	@media (max-width: 15rem) {
+		.app-shell {
+			flex-direction: column;
+		}
+		.app-shell .sidebar {
+			position: static;
+			width: auto;
+			flex-direction: row;
+			align-items: flex-start;
+			padding: var(--space-2xs) var(--space-xs);
+			border-inline-end: none;
+			border-block-end: 1px solid var(--sidebar-border);
+		}
+		.sidebar .sidebar-head {
+			margin: 0;
+		}
+		.sidebar .sidebar-head-actions,
+		.sidebar .collapse-toggle,
+		.sidebar .user-details,
+		.sidebar .profile-chevron,
+		.sidebar .logo-text {
+			display: none;
+		}
+		.sidebar .logo,
+		.sidebar .nav-link,
+		.sidebar .profile-btn {
+			flex: none;
+			justify-content: center;
+			gap: 0;
+			min-width: 48px;
+			width: auto;
+			height: 48px;
+			padding: 0;
+		}
+		.logo-mark {
+			width: 40px;
+			height: 40px;
+		}
+		.nav-list {
+			flex-direction: row;
+			flex-wrap: wrap;
+			gap: 0;
+			min-width: 0;
+		}
+		.nav-icon-wrap {
+			width: 40px;
+			height: 40px;
+		}
+		.nav-icon {
+			width: 26px;
+			height: 26px;
+			font-size: 26px;
+		}
+		/* The count grows with the text, so it stands beside its glyph here:
+		   on the corner it would cover it. */
+		.nav-icon-wrap:has(.nav-badge) {
+			display: flex;
+			align-items: center;
+			gap: 4px;
+			width: auto;
+			padding-inline: 7px;
+		}
+		.nav-badge {
+			position: static;
+		}
+		.sidebar-footer {
+			--shell-avatar: 40px;
+			margin: 0;
+			padding: 0;
+			border: none;
+		}
+		.main-content {
+			flex: 1 0 auto;
+			min-height: 0;
+		}
+		.popover {
+			inset: var(--space-sm) var(--space-sm) auto;
+			min-width: 0;
+			max-width: none;
+			max-height: calc(100dvh - 3.5rem);
+			overflow-y: auto;
+		}
+		/* Fixed, it would lie over the row it now shares the top with. */
+		div:has(> .offline-banner) {
+			position: sticky;
+			top: 0;
+			z-index: var(--z-toast, 100);
+		}
+		.offline-banner {
+			position: static;
 		}
 	}
 </style>

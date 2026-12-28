@@ -455,6 +455,21 @@
 	}
 }
 
+/* Text so large that the screen is under 15 of its own rems: 320px at 200 %,
+   390px from about 165 %. The rail and the gutters grow with the text, and at
+   320px they took 208px of it, so a button word like "Abbrechen" (6.3rem) was
+   wider than the page (WCAG 1.4.4, 1.4.10). Above 15rem it still fits, inside
+   a card too. The shell lays the rail out as a row above the page here
+   (+layout.svelte), so nothing keeps clear of it at the side. A media query
+   reads the browser's own text size, and no phone is 240px wide, so ordinary
+   text never gets here. */
+@media (max-width: 15rem) {
+	:root {
+		--sidebar-collapsed-width: 0px;
+		--page-padding-x: var(--space-sm);
+	}
+}
+
 /* Dark theme — applied three ways, listed in increasing specificity so
    the explicit toggle below always wins:
      1. `@media (prefers-color-scheme: dark)` when no explicit theme set
