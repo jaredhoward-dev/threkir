@@ -4,7 +4,7 @@
 
 begin;
 
-select plan(20);
+select plan(21);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$
   select ('35180000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid;
@@ -47,6 +47,10 @@ insert into private.followed_strava_activities (user_id, activity_id, name, dist
   (pg_temp.u('a1'), 11, 'Morning run', 5000.5), (pg_temp.u('a2'), 12, 'Not theirs', 1);
 insert into private.former_strava_links (user_id, athlete_id, read_all) values
   (pg_temp.u('a1'), 21, true), (pg_temp.u('a2'), 22, false);
+insert into run_deletions (user_id, run_id) values
+  (pg_temp.u('a1'), pg_temp.u('b3')), (pg_temp.u('a2'), pg_temp.u('b4'));
+insert into private.deleted_strava_runs (user_id, run_id, activity_id) values
+  (pg_temp.u('a1'), pg_temp.u('b3'), 31), (pg_temp.u('a2'), pg_temp.u('b4'), 32);
 insert into private.mcp_logged_runs (run_id, user_id, client_id, request_id, content_hash, started_at) values
   (pg_temp.u('b1'), pg_temp.u('a1'), 'app-1', 'request-secret', 'hash', now()),
   (pg_temp.u('b2'), pg_temp.u('a2'), 'app-1', 'request-secret', 'hash', now());
@@ -94,6 +98,9 @@ select is(
   (select array_agg(format('%s %s', athlete_id, read_all)) from export_former_strava_links(pg_temp.u('a1'))),
   array['21 t'], 'the Strava athletes they were linked to before');
 select is(
+  (select array_agg(format('%s %s', run_id, activity_id)) from export_deleted_strava_runs(pg_temp.u('a1'))),
+  array[pg_temp.u('b3')::text || ' 31'], 'the Strava activity of a run they deleted');
+select is(
   (select array_agg(format('%s %s %s', kind, item_id, coalesce(client_id, '-')) order by kind)
      from export_connected_app_entries(pg_temp.u('a1'))),
   array[
@@ -134,10 +141,11 @@ create temporary table export_functions as
     from pg_proc p
    where p.pronamespace = 'public'::regnamespace
      and p.proname in (
-       'export_withheld_run_hr', 'export_followed_strava_activities', 'export_former_strava_links', 'export_connected_app_entries',
+       'export_withheld_run_hr', 'export_followed_strava_activities', 'export_former_strava_links',
+       'export_deleted_strava_runs', 'export_connected_app_entries',
        'export_connected_app_food_deletions', 'export_signup_source', 'export_share_link_code',
        'export_share_link_visits', 'export_share_link_arrivals', 'export_live_overlay_settings');
-select is((select count(*)::int from export_functions), 10, 'all ten functions exist, one of each');
+select is((select count(*)::int from export_functions), 11, 'all eleven functions exist, one of each');
 select ok(
   (select bool_and(not has_function_privilege('anon', fn, 'EXECUTE')
                and not has_function_privilege('authenticated', fn, 'EXECUTE')) from export_functions),
@@ -179,7 +187,7 @@ $$;
 
 select ok(
   pg_temp.private_tables_naming(pg_temp.u('a1')) @> array[
-    'challenge_share_joins', 'followed_strava_activities', 'former_strava_links', 'live_overlay_tokens',
+    'challenge_share_joins', 'deleted_strava_runs', 'followed_strava_activities', 'former_strava_links', 'live_overlay_tokens',
     'mcp_body_weight_requests', 'mcp_food_deletions', 'mcp_gym_routine_requests',
     'mcp_gym_workout_requests', 'mcp_logged_runs', 'mcp_session_plan_requests',
     'policy_notice_deliveries', 'share_link_daily', 'share_ref_codes',

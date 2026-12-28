@@ -13,6 +13,7 @@
 --      from the runner's own archive, is not touched.
 --   3. With strava_deletes off the time is kept, and the hourly sweep sets the
 --      mark once it is on.
+--   4. export_deleted_strava_runs puts the rows in the subject's data export.
 --
 -- Runs erased before this cannot be told apart and stay unmarked. Those now in
 -- Recently deleted get their row in 20280726100400.
@@ -228,3 +229,18 @@ end;
 $$;
 
 revoke execute on function private.forget_gone_strava_activities() from public, anon, authenticated, service_role;
+
+create or replace function public.export_deleted_strava_runs(p_user_id uuid)
+returns table (run_id uuid, activity_id bigint, deleted_on_strava_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select e.run_id, e.activity_id, e.deleted_on_strava_at
+    from private.deleted_strava_runs e
+   where e.user_id = p_user_id;
+$$;
+
+revoke execute on function public.export_deleted_strava_runs(uuid) from public, anon, authenticated;
+grant execute on function public.export_deleted_strava_runs(uuid) to service_role;

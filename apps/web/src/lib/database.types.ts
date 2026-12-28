@@ -9744,6 +9744,14 @@ export type Database = {
           scopes: string
         }[]
       }
+      export_deleted_strava_runs: {
+        Args: { p_user_id: string }
+        Returns: {
+          activity_id: number
+          deleted_on_strava_at: string
+          run_id: string
+        }[]
+      }
       export_followed_strava_activities: {
         Args: { p_user_id: string }
         Returns: {

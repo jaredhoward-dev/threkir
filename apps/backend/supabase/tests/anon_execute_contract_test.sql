@@ -225,6 +225,7 @@ insert into server_only (fn, keeps_service_role) values
   ('export_connected_app_entries', true),
   ('export_connected_app_food_deletions', true),
   ('export_connected_apps', true),
+  ('export_deleted_strava_runs', true),
   ('export_followed_strava_activities', true),
   ('export_former_strava_links', true),
   ('export_held_strava_activities', true),

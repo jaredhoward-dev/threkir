@@ -3337,6 +3337,7 @@ var privateExportSections = []struct{ section, order string }{
 	{"withheld_run_hr", "run_id"},
 	{"followed_strava_activities", "activity_id"},
 	{"former_strava_links", "athlete_id"},
+	{"deleted_strava_runs", "run_id"},
 	{"connected_app_entries", "kind,item_id"},
 	{"connected_app_food_deletions", "entry_id"},
 	{"signup_source", "created_at"},
