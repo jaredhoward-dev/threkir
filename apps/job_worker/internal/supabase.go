@@ -2424,6 +2424,13 @@ const exportEventOrdersAsHostSelect = "id,event_id,instance_start,host_user_id,a
 // DONATIONS_GIVEN_SELECT in export-data/backup_spec.ts.
 const exportDonationsGivenSelect = "id,fundraiser_id,donor_user_id,display_name,message,is_anonymous,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at,stripe_checkout_session_id,stripe_payment_intent_id"
 
+// exportDonationsReceivedSelect is a donation as the owner of the fundraiser
+// may keep it: how much, when, and what became of it, with the id of their own
+// fundraiser to say which page it was for. Nothing of the donor, the Stripe
+// ids, or the donation's own id (Art 15(4), decisions § 3509). Twin of
+// DONATIONS_RECEIVED_SELECT in export-data/backup_spec.ts.
+const exportDonationsReceivedSelect = "fundraiser_id,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at"
+
 // exportPersonalDataSpecs is the SINGLE SOURCE OF TRUTH for which
 // personal-data tables the Art 20 export fetches one-row-per-table.
 // `uid` must already be url.QueryEscape'd by the caller (the filter
@@ -3035,6 +3042,36 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		{
 			name: "donations_given.json", table: schema.TableDonations,
 			filter: "donor_user_id=eq." + uid, sel: exportDonationsGivenSelect,
+		},
+		// fundraisers the subject runs: the page as they wrote it (decisions
+		// § 3509). The donations to it ship beside it without the donors.
+		{
+			name: "fundraisers.json", table: schema.TableFundraisers,
+			filter: "owner_user_id=eq." + uid, sel: "*",
+		},
+		{
+			name: "donations_received.json", table: schema.TableDonations,
+			filter: "owner_user_id=eq." + uid, sel: exportDonationsReceivedSelect,
+		},
+		// What the subject wrote for others to use, under an owner column the
+		// guard did not know (decisions § 3509): the segments they drew on a
+		// route, the challenges they set up, the races they added to the
+		// calendar, and the checkpoints they entered for an event.
+		{
+			name: "segments_created.json", table: schema.TableSegments,
+			filter: "author_id=eq." + uid, sel: "*",
+		},
+		{
+			name: "challenges_created.json", table: schema.TableChallenges,
+			filter: "creator_id=eq." + uid, sel: "*",
+		},
+		{
+			name: "race_listings_submitted.json", table: schema.TableRaceListings,
+			filter: "submitted_by=eq." + uid, sel: "*",
+		},
+		{
+			name: "event_checkpoints_created.json", table: schema.TableEventCheckpoints,
+			filter: "created_by=eq." + uid, sel: "*",
 		},
 		// achievements — the subject's earned badges (PR / segment / streak /
 		// distance / plan), tier, and earned_at. Owner-scoped (user_id) Art 20

@@ -22,6 +22,7 @@ import {
 	orderForTable,
 	DIRECT_MESSAGES_RECEIVED_SELECT,
 	DONATIONS_GIVEN_SELECT,
+	DONATIONS_RECEIVED_SELECT,
 	EVENT_ORDERS_AS_HOST_SELECT,
 	orphanStorageEntries,
 	PROFILE_SELECT,
@@ -91,7 +92,9 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// Changes connected apps asked for (migration 20280430100000) added change_requests.
 	// Water from connected apps (migration 20280502100000) added water_app_additions.
 	// Donations the subject gave (decisions § 3487) added donations_given.
-	assertEquals(specs.length, 103, `expected 103 specs, got ${specs.length}`);
+	// Fundraisers with the donations they received, and four things a person
+	// makes for others to use (decisions § 3509), added six.
+	assertEquals(specs.length, 109, `expected 109 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -184,6 +187,12 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'event_orders_as_host.json',
 		'event_pricing_as_host.json',
 		'donations_given.json',
+		'fundraisers.json',
+		'donations_received.json',
+		'segments_created.json',
+		'challenges_created.json',
+		'race_listings_submitted.json',
+		'event_checkpoints_created.json',
 		'achievements.json',
 		'challenge_participants.json',
 		'challenge_badges.json',
@@ -856,13 +865,53 @@ Deno.test('donations given ship to the donor without who runs the fundraiser (de
 		'refunded_cents', 'client_request_id',
 	];
 	const withheld = ['owner_user_id', 'platform_fee_cents', 'client_request_id'];
-	const given = buildBackupSpecs(TEST_UID).filter((s) => s.table === 'donations');
+	const given = buildBackupSpecs(TEST_UID).filter((s) => s.entry === 'donations_given.json');
 	assertEquals(given.length, 1);
-	assertEquals(given[0].entry, 'donations_given.json');
+	assertEquals(given[0].table, 'donations');
 	assertEquals(given[0].filter, `donor_user_id=eq.${TEST_UID}`);
 	assertEquals(given[0].select, DONATIONS_GIVEN_SELECT);
 	assertEquals(given[0].select.split(',').sort(), all.filter((c) => !withheld.includes(c)).sort());
 	assertEquals(orderForTable('donations'), 'id');
+});
+
+Deno.test('a fundraiser ships to its owner, its donations without the donors (decisions § 3509)', () => {
+	const specs = buildBackupSpecs(TEST_UID);
+	const page = specs.find((s) => s.entry === 'fundraisers.json');
+	assertExists(page);
+	assertEquals(page.table, 'fundraisers');
+	assertEquals(page.filter, `owner_user_id=eq.${TEST_UID}`);
+	assertEquals(page.select, '*');
+	const received = specs.find((s) => s.entry === 'donations_received.json');
+	assertExists(received);
+	assertEquals(received.table, 'donations');
+	assertEquals(received.filter, `owner_user_id=eq.${TEST_UID}`);
+	assertEquals(received.select, DONATIONS_RECEIVED_SELECT);
+	assertEquals(received.select.split(',').sort(), [
+		'amount_cents',
+		'created_at',
+		'currency',
+		'fundraiser_id',
+		'paid_at',
+		'refunded_at',
+		'refunded_cents',
+		'status',
+	]);
+});
+
+Deno.test('what a person made for others to use ships by its own owner column (decisions § 3509)', () => {
+	const specs = buildBackupSpecs(TEST_UID);
+	for (const [entry, table, column] of [
+		['segments_created.json', 'segments', 'author_id'],
+		['challenges_created.json', 'challenges', 'creator_id'],
+		['race_listings_submitted.json', 'race_listings', 'submitted_by'],
+		['event_checkpoints_created.json', 'event_checkpoints', 'created_by'],
+	]) {
+		const spec = specs.find((s) => s.entry === entry);
+		assertExists(spec);
+		assertEquals(spec.table, table);
+		assertEquals(spec.filter, `${column}=eq.${TEST_UID}`);
+		assertEquals(orderForTable(table), 'id');
+	}
 });
 
 Deno.test('buildBackupManifest matches the run-app-backup v1 shape', () => {

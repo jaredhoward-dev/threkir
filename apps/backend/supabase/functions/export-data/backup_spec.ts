@@ -135,6 +135,16 @@ export const EVENT_ORDERS_AS_HOST_SELECT =
 export const DONATIONS_GIVEN_SELECT =
 	'id,fundraiser_id,donor_user_id,display_name,message,is_anonymous,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at,stripe_checkout_session_id,stripe_payment_intent_id';
 
+/**
+ * A donation as the owner of the fundraiser may keep it: how much, when, and
+ * what became of it, with the id of their own fundraiser to say which page it
+ * was for. Nothing of the donor, the Stripe ids, or the donation's own id
+ * (Art 15(4), decisions § 3509). Twin of exportDonationsReceivedSelect in the
+ * Go worker.
+ */
+export const DONATIONS_RECEIVED_SELECT =
+	'fundraiser_id,amount_cents,refunded_cents,currency,status,created_at,paid_at,refunded_at';
+
 /// Build the full table-spec list. Pure — only takes the caller's
 /// user id. Mirrors the Go worker's `FetchExportPersonalDataTables`
 /// shape so the EF rollback path is functionally equivalent. See
@@ -766,6 +776,46 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 			table: 'donations',
 			filter: `donor_user_id=eq.${uid}`,
 			select: DONATIONS_GIVEN_SELECT,
+		},
+		// fundraisers the subject runs, and the donations to them without the
+		// donors (decisions § 3509). Mirror of the Go worker's specs.
+		{
+			entry: 'fundraisers.json',
+			table: 'fundraisers',
+			filter: `owner_user_id=eq.${uid}`,
+			select: '*',
+		},
+		{
+			entry: 'donations_received.json',
+			table: 'donations',
+			filter: `owner_user_id=eq.${uid}`,
+			select: DONATIONS_RECEIVED_SELECT,
+		},
+		// What the subject wrote for others to use: segments drawn on a route,
+		// challenges, races added to the calendar, event checkpoints (§ 3509).
+		{
+			entry: 'segments_created.json',
+			table: 'segments',
+			filter: `author_id=eq.${uid}`,
+			select: '*',
+		},
+		{
+			entry: 'challenges_created.json',
+			table: 'challenges',
+			filter: `creator_id=eq.${uid}`,
+			select: '*',
+		},
+		{
+			entry: 'race_listings_submitted.json',
+			table: 'race_listings',
+			filter: `submitted_by=eq.${uid}`,
+			select: '*',
+		},
+		{
+			entry: 'event_checkpoints_created.json',
+			table: 'event_checkpoints',
+			filter: `created_by=eq.${uid}`,
+			select: '*',
 		},
 		// achievements — the subject's earned badges (PR / segment / streak /
 		// distance / plan), tier, earned_at. Owner-scoped (user_id) Art 20 data.
