@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { clampChars } from '#lib/util/char_limit.ts';
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	// "Adjust with AI" on /plans/[id] (decisions § 1979). The AI is the
 	// interface, never the planner: the server turns the runner's request into
@@ -123,6 +125,7 @@
 	}
 
 	async function suggest(): Promise<void> {
+		if (refuseTooLong([request, MAX_PLAN_EDIT_REQUEST_CHARS])) return;
 		const text = request.trim();
 		if (!text || busy || saving) return;
 		busy = true;
@@ -269,7 +272,7 @@
 
 	onMount(() => {
 		void loadReviewer();
-		const handed = initialRequest?.trim().slice(0, MAX_PLAN_EDIT_REQUEST_CHARS) ?? '';
+		const handed = clampChars(initialRequest?.trim() ?? '', MAX_PLAN_EDIT_REQUEST_CHARS);
 		if (handed) {
 			request = handed;
 			void suggest();
@@ -285,7 +288,7 @@
 		id="ai-adjust-request"
 		bind:value={request}
 		rows="2"
-		maxlength={MAX_PLAN_EDIT_REQUEST_CHARS}
+		{@attach charLimit(MAX_PLAN_EDIT_REQUEST_CHARS, () => request)}
 		placeholder={m('planDetail.aiAdjustPlaceholder')}
 		aria-describedby="ai-adjust-hint"
 		readonly={busy || saving}

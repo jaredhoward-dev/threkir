@@ -1,3 +1,5 @@
+import { clampChars } from '../../util/char_limit.ts';
+
 // The trust boundary for the plate-photo logger (decisions § 1972). Nothing
 // the vision model emitted reaches the client without passing through
 // `validatePlateEstimate`: every item is whitelisted field by field, every
@@ -57,12 +59,11 @@ export function clampNutrient(raw: unknown, max: number, decimals: number): numb
 /// stored as a food_log item_name.
 export function cleanItemName(raw: unknown): string | null {
 	if (typeof raw !== 'string') return null;
-	const cleaned = raw
+	const oneLine = raw
 		.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, ' ')
 		.replace(/\s+/g, ' ')
-		.trim()
-		.slice(0, MAX_ITEM_NAME_CHARS)
 		.trim();
+	const cleaned = clampChars(oneLine, MAX_ITEM_NAME_CHARS).trim();
 	return cleaned.length > 0 ? cleaned : null;
 }
 

@@ -26,6 +26,7 @@
 // Single non-streaming tool-use request — one small constraint object,
 // well under the streaming-timeout threshold. Always returns JSON.
 
+import { clampChars } from '../../util/char_limit.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
@@ -122,11 +123,11 @@ function parseInput(raw: unknown): ParsedInput | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const o = raw as Record<string, unknown>;
 	if (typeof o.request !== 'string') return null;
-	const requestText = o.request.trim().slice(0, MAX_REQUEST_TEXT_CHARS);
+	const requestText = clampChars(o.request.trim(), MAX_REQUEST_TEXT_CHARS);
 	if (requestText.length === 0) return null;
 	const locationLabel =
 		typeof o.location_label === 'string'
-			? promptLocationLabel(o.location_label.slice(0, MAX_REQUEST_TEXT_CHARS))
+			? promptLocationLabel(clampChars(o.location_label, MAX_REQUEST_TEXT_CHARS))
 			: null;
 	return { requestText, locationLabel };
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { dropSessionResumeCheckin } from '#lib/social/session_resume_store.ts';
 	import { sessionStore } from '#lib/core/browser_storage.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
@@ -452,6 +453,7 @@
 	}
 
 	async function saveHandle() {
+		if (refuseTooLong([handle, 30])) return;
 		if (!auth.user || handleSaving || !handleChanged || profileLoad !== 'ready') return;
 		handleSaving = true;
 		handleSaved = false;
@@ -509,6 +511,7 @@
 			showToast(m('settingsAccount.parkrunNumberInvalid'), 'error');
 			return;
 		}
+		if (refuseTooLong([displayName, TEXT_LIMITS.displayName], [parkrunNumber, lengthLimit('user_profiles.parkrun_number')])) return;
 		saving = true;
 		saved = false;
 
@@ -972,7 +975,7 @@
 			<div class="form-grid">
 				<label id={settingRowId('settingsAccount.displayName')}>
 					<span class="label-text">{m('settingsAccount.displayName')}</span>
-					<input type="text" bind:value={displayName} maxlength={TEXT_LIMITS.displayName} />
+					<input type="text" bind:value={displayName} {@attach charLimit(TEXT_LIMITS.displayName, () => displayName)} />
 				</label>
 				<label id={settingRowId('settingsAccount.handleLabel')}>
 					<span class="label-text">{m('settingsAccount.handleLabel')}</span>
@@ -986,7 +989,7 @@
 							autocomplete="off"
 							autocapitalize="none"
 							spellcheck="false"
-							maxlength="30"
+							{@attach charLimit(30, () => handle)}
 							data-testid="handle-input"
 							oninput={() => {
 								handleSaved = false;
@@ -1070,7 +1073,7 @@
 					<input
 						type="text"
 						bind:value={parkrunNumber}
-						maxlength={lengthLimit('user_profiles.parkrun_number')}
+						{@attach charLimit(lengthLimit('user_profiles.parkrun_number'), () => parkrunNumber)}
 						placeholder="A123456"
 						autocomplete="off"
 						spellcheck="false"

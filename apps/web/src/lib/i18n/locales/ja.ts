@@ -9,6 +9,7 @@ export const messages = {
 	'common.discard': '破棄',
 	"common.unsavedBusy": "保存中です。完了すると移動できます。",
 	"common.back": "戻る",
+	"common.textTooLong": "長すぎます：{count}/{max}。続けるには文章を短くしてください。",
 	"common.labelValue": "{label}：{value}",
 	"common.sentencePair": "{first}。{second}",
 	"metricLabel.about": "{name}について",

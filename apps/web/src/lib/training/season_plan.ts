@@ -10,6 +10,7 @@
 // Dates are whole UTC epoch-days, as in `race_plan_preset.ts`, so a window that
 // crosses a DST change is never a day short.
 
+import { withinChars } from '../util/char_limit.ts';
 import {
 	GOAL_DISTANCES_M,
 	defaultPlanWeeks,
@@ -169,7 +170,7 @@ function raceIsValid(r: SeasonRace): boolean {
 	const name = r.name.trim();
 	return (
 		name.length > 0 &&
-		name.length <= SEASON_RACE_NAME_MAX &&
+		withinChars(name, SEASON_RACE_NAME_MAX) &&
 		epochDay(r.date) !== null &&
 		Number.isFinite(r.distanceM) &&
 		r.distanceM > 0 &&

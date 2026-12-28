@@ -137,6 +137,14 @@ Deno.test('1000 characters of notes in a non-Latin script are within the limit',
   assertEquals(res.status, 201);
 });
 
+Deno.test('a contact email is capped in code points, as the database counts it', async () => {
+  const { deps: d, rec } = deps();
+  const local = String.fromCodePoint(0x1f3c3).repeat(254 - '@b.example'.length);
+  const res = await makeParkCourseReportHandler(d)(post({ ...VALID, contact_email: `${local}@b.example` }));
+  assertEquals(res.status, 201);
+  assertEquals(rec.filed.length, 1);
+});
+
 Deno.test('an empty contact email is no email', async () => {
   const { deps: d, rec } = deps();
   await makeParkCourseReportHandler(d)(post({ ...VALID, contact_email: '  ' }));

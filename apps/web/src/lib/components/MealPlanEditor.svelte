@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { untrack } from 'svelte';
 	import {
 		createNutritionPlan,
@@ -77,6 +78,7 @@
 	}
 
 	async function save() {
+		if (refuseTooLong([title, titleMax], [notes, notesMax])) return;
 		if (saving) return;
 		if (title.trim().length === 0) {
 			error = m('nutrition.plan.titleRequired');
@@ -135,7 +137,7 @@
 			<input
 				type="text"
 				bind:value={title}
-				maxlength={titleMax}
+				{@attach charLimit(titleMax, () => title)}
 				placeholder={m('nutrition.plan.titlePlaceholder')}
 				data-testid="plan-title"
 				aria-describedby="{uid}-title-hint"
@@ -208,7 +210,7 @@
 
 	<label>
 		<span>{m('nutrition.plan.notesLabel')}</span>
-		<textarea rows="2" maxlength={notesMax} bind:value={notes}></textarea>
+		<textarea rows="2" {@attach charLimit(notesMax, () => notes)} bind:value={notes}></textarea>
 	</label>
 
 	{#if !initial && offerFollow}

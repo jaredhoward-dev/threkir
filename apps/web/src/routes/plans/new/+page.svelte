@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clampChars } from '#lib/util/char_limit.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
@@ -49,9 +50,9 @@
 	// `?describe=<text>` (the coach's plan handoff) hands the AI plan box a
 	// description to fill from. It is a training-plan request by definition,
 	// so it picks that kind and skips the chooser. Capped to the box's own
-	// maxlength; PlanEditor ignores it while the assistant is off.
+	// limit; PlanEditor ignores it while the assistant is off.
 	const describeParam =
-		page.url.searchParams.get('describe')?.trim().slice(0, 600).trim() || undefined;
+		clampChars(page.url.searchParams.get('describe')?.trim() ?? '', 600).trim() || undefined;
 
 	function initialKind(): PlanKind {
 		if (describeParam) return 'training';
@@ -119,7 +120,7 @@
 	// what the URL hands us to the same budget.
 	const initialName =
 		racePreset?.ok && raceNameParam?.trim()
-			? raceNameParam.trim().slice(0, lengthLimit('training_plans.name'))
+			? clampChars(raceNameParam.trim(), lengthLimit('training_plans.name'))
 			: undefined;
 
 	const raceRefusalKey: MessageKey | null =

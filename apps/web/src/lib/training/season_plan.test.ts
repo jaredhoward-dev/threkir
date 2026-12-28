@@ -360,3 +360,10 @@ test('fitPlanToRaceDay: a race day outside the final race week leaves the plan a
 	assert.equal(fitPlanToRaceDay(generated, race('Early', '2026-11-21', 10_000, 'A'), 10_000), generated);
 	assert.equal(fitPlanToRaceDay(generated, race('Late', '2026-11-29', 10_000, 'A'), 10_000), generated);
 });
+
+test('buildSeason counts a race name in code points', () => {
+	const runner = String.fromCodePoint(0x1f3c3);
+	assert.equal(build([RICHMOND, race(runner.repeat(SEASON_RACE_NAME_MAX), '2026-10-10', 5_000, 'C')]).ok, true);
+	const over = build([RICHMOND, race(runner.repeat(SEASON_RACE_NAME_MAX + 1), '2026-10-10', 5_000, 'C')]);
+	assert.equal((over as { reason: string }).reason, 'invalid_race');
+});

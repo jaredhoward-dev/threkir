@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
@@ -506,7 +507,7 @@
 
 	async function fillFromDescription() {
 		const text = aiRequest.trim();
-		if (!text || aiBusy) return;
+		if (!text || aiBusy || refuseTooLong([text, 600])) return;
 		aiBusy = true;
 		aiError = null;
 		aiApplied = null;
@@ -1021,7 +1022,7 @@
 						class="ai-text"
 						bind:value={aiRequest}
 						rows="3"
-						maxlength="600"
+						{@attach charLimit(600, () => aiRequest)}
 						placeholder={t('planEditor.aiPlaceholder')}
 						aria-describedby="plan-ai-hint"
 						readonly={aiBusy}
@@ -1097,7 +1098,7 @@
 						oninput={() => (nameTouched = true)}
 						placeholder={t('planEditor.planNamePlaceholder')}
 						required
-						maxlength={lengthLimit('training_plans.name')}
+						{@attach charLimit(lengthLimit('training_plans.name'), () => name)}
 						aria-describedby="plan-name-hint"
 					/>
 				</label>
@@ -1455,7 +1456,7 @@
 													type="text"
 													bind:value={w.workouts[woIdx].notes}
 													placeholder="—"
-													maxlength="200"
+													{@attach charLimit(200, () => w.workouts[woIdx]?.notes)}
 													aria-describedby="week-outline-hint"
 												/>
 											</label>

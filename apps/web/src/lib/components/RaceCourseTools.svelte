@@ -2,6 +2,7 @@
 	// Claim a race, link its course, suggest a course, and review suggestions
 	// (issue #1297, decisions § 2381). Every action is a definer RPC that
 	// re-checks the caller; this component only decides which to offer.
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { untrack } from 'svelte';
 	import Modal from './Modal.svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -317,6 +318,7 @@
 	}
 
 	async function submitSuggest() {
+		if (refuseTooLong([suggestNote, 500])) return;
 		if (!suggestRouteId || busy || ownUnread) return;
 		const listingId = race.id;
 		const routeId = suggestRouteId;
@@ -586,7 +588,7 @@
 			</label>
 			<label>
 				<span>{m('raceCourse.suggestNote')}</span>
-				<textarea bind:value={suggestNote} rows="3" maxlength="500" data-testid="race-course-suggest-note"
+				<textarea bind:value={suggestNote} rows="3" {@attach charLimit(500, () => suggestNote)} data-testid="race-course-suggest-note"
 				></textarea>
 			</label>
 		{/if}

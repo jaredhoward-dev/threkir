@@ -296,7 +296,7 @@
 							bind:value={searchQuery}
 							label={m('messages.searchLabel')}
 							placeholder={m('messages.searchPlaceholder')}
-							maxlength={DM_SEARCH_MAX_CHARS}
+							maxChars={DM_SEARCH_MAX_CHARS}
 							testid="inbox-search"
 						/>
 						<span class="visually-hidden" aria-live="polite" data-testid="inbox-search-status"

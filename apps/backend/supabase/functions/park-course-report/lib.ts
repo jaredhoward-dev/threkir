@@ -90,7 +90,7 @@ export function parseReportBody(body: unknown): ParsedReport {
     if (typeof b.contact_email !== 'string') return { ok: false, error: 'invalid_email' };
     const e = b.contact_email.trim();
     if (e.length > 0) {
-      if (e.length > MAX_EMAIL_LEN || !EMAIL_SHAPE.test(e)) return { ok: false, error: 'invalid_email' };
+      if ([...e].length > MAX_EMAIL_LEN || !EMAIL_SHAPE.test(e)) return { ok: false, error: 'invalid_email' };
       contactEmail = e;
     }
   }

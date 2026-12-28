@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
 	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -412,7 +413,7 @@
 			</label>
 			<label>
 				{m('checkpoint.medicalNoteLabel')}
-				<textarea bind:value={wNote} rows="2" maxlength="500"></textarea>
+				<textarea bind:value={wNote} rows="2" {@attach charLimit(500, () => wNote)}></textarea>
 			</label>
 			<label class="toggle-row consent">
 				<input type="checkbox" bind:checked={wConsent} data-testid="weigh-in-consent" />

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { onMount, untrack } from 'svelte';
 	import { DbError } from '#lib/core/supabase_error.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -305,6 +306,7 @@
 	/// Validate and write the form. Sets `error` and answers false on any
 	/// refusal; the caller decides what a success closes.
 	async function persist(): Promise<boolean> {
+		if (refuseTooLong([kind === 'race' ? raceName : null, 120], [kind === 'rest' ? null : zone, 16], [notes, 500])) return false;
 		const goal = raceGoalInputSeconds(goalHours, goalMin, goalSec);
 		if (kind === 'race' && !goal.ok) {
 			error = t('workoutEditor.raceGoalInvalid', { max: RACE_GOAL_MAX_HOURS });
@@ -493,7 +495,7 @@
 					id="{uid}-race-name"
 					type="text"
 					bind:value={raceName}
-					maxlength="120"
+					{@attach charLimit(120, () => raceName)}
 					aria-describedby="wo-race-name-hint"
 				/>
 				<span class="hint" id="wo-race-name-hint">{t('workoutEditor.raceNameHint')}</span>
@@ -640,7 +642,7 @@
 						>{t('workoutEditor.zoneLabel')}
 						<span class="hint">{t('workoutEditor.zoneHint')}</span></span
 					>
-					<input type="text" bind:value={zone} maxlength="16" aria-describedby="wo-zone-hint" />
+					<input type="text" bind:value={zone} {@attach charLimit(16, () => zone)} aria-describedby="wo-zone-hint" />
 				</label>
 				<span class="hint" id="wo-zone-hint">{t('workoutEditor.zoneMeaningHint')}</span>
 			</div>
@@ -841,7 +843,7 @@
 
 		<label>
 			<span>{t('workoutEditor.notes')}</span>
-			<textarea rows="3" bind:value={notes} maxlength="500"></textarea>
+			<textarea rows="3" bind:value={notes} {@attach charLimit(500, () => notes)}></textarea>
 		</label>
 
 		{#if error}

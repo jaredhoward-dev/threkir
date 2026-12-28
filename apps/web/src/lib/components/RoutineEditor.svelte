@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { tick, untrack } from 'svelte';
 	import {
 		createGymRoutine,
@@ -192,6 +193,7 @@
 	}
 
 	async function save() {
+		if (refuseTooLong([title, 120], [notes, 1000], ...exercises.map((x): [string, number] => [x.name, 120]))) return;
 		if (saving) return;
 		if (title.trim() === '') {
 			error = t('gym.routine.editor.needTitle');
@@ -276,7 +278,7 @@
 					class="text-input"
 					type="text"
 					bind:value={title}
-					maxlength="120"
+					{@attach charLimit(120, () => title)}
 					placeholder={t('gym.routine.editor.titlePlaceholder')}
 					data-testid="routine-title"
 					aria-describedby="{uid}-title-hint"
@@ -297,7 +299,7 @@
 							class="text-input"
 							type="text"
 							list="routine-exercise-names"
-							maxlength="120"
+							{@attach charLimit(120, () => exercises[ei]?.name)}
 							bind:value={exercises[ei].name}
 							placeholder={t('gym.editor.exercisePlaceholder')}
 							data-testid="routine-exercise-name"
@@ -647,7 +649,7 @@
 			<textarea
 				class="text-input"
 				rows="2"
-				maxlength="1000"
+				{@attach charLimit(1000, () => notes)}
 				bind:value={notes}
 				data-testid="routine-notes"
 			></textarea>

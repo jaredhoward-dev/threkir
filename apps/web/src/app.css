@@ -1449,3 +1449,15 @@ img {
 	font-size: 0.85rem;
 	padding: var(--space-md) 0;
 }
+
+/*
+ * The note `charLimit` puts under a field that is over its limit. It is
+ * inserted outside any component, so its style cannot be scoped to one.
+ */
+.char-limit-note {
+	display: block;
+	grid-column: 1 / -1;
+	color: var(--color-danger-text);
+	font-size: 0.85rem;
+	font-weight: 400;
+}

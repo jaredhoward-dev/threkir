@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { untrack } from 'svelte';
 	import { handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 
@@ -52,7 +53,7 @@
 	<input
 		type="text"
 		bind:value
-		maxlength="280"
+		{@attach charLimit(280, () => value)}
 		readonly={saving}
 		{placeholder}
 		aria-label={ariaLabel}

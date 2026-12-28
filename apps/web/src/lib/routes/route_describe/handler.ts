@@ -17,6 +17,7 @@
 // paragraph, well under the streaming-timeout threshold, so there's no
 // SSE protocol here. Always returns JSON.
 
+import { clampChars } from '../../util/char_limit.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
@@ -136,7 +137,7 @@ function parseInput(raw: unknown): RouteDescriptionInput | null {
 	const o = raw as Record<string, unknown>;
 	if (typeof o.distance_m !== 'number') return null;
 	const name =
-		typeof o.name === 'string' ? o.name.slice(0, MAX_ROUTE_NAME_CHARS) : WITHHELD_ROUTE_NAME;
+		typeof o.name === 'string' ? clampChars(o.name, MAX_ROUTE_NAME_CHARS) : WITHHELD_ROUTE_NAME;
 	const surface =
 		o.surface === 'road' || o.surface === 'trail' || o.surface === 'mixed'
 			? o.surface
@@ -193,7 +194,7 @@ export async function promptRouteName(
 		}
 		const row = own.data as { name?: unknown; user_id?: unknown; is_public?: unknown } | null;
 		if (row && (row.user_id === userId || row.is_public === true)) {
-			return typeof row.name === 'string' ? row.name.slice(0, MAX_ROUTE_NAME_CHARS) : null;
+			return typeof row.name === 'string' ? clampChars(row.name, MAX_ROUTE_NAME_CHARS) : null;
 		}
 		// A public route the caller does not own is not readable on the base
 		// table (decisions § 33); the view is the public read, and it already
@@ -204,7 +205,7 @@ export async function promptRouteName(
 			return null;
 		}
 		const name = (pub.data as { name?: unknown } | null)?.name;
-		return typeof name === 'string' ? name.slice(0, MAX_ROUTE_NAME_CHARS) : null;
+		return typeof name === 'string' ? clampChars(name, MAX_ROUTE_NAME_CHARS) : null;
 	} catch (e) {
 		console.error('[route-describe] route name lookup threw', { message: thrownMessage(e) });
 		return null;

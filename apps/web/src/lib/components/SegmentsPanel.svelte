@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { onMount, untrack } from 'svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -248,7 +249,7 @@
 		>
 			<label>
 				<span>{t('segments.nameLabel')}</span>
-				<input type="text" bind:value={draftName} maxlength="120" placeholder={t('segments.namePlaceholder')} />
+				<input type="text" bind:value={draftName} {@attach charLimit(120, () => draftName)} placeholder={t('segments.namePlaceholder')} />
 			</label>
 			<div class="range">
 				<label>

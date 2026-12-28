@@ -6,6 +6,7 @@
 	// own block leaves a placeholder where the blocked person's message was.
 	// A group the viewer is not in, one that does not exist and one they left
 	// without writing anything all read the same: not available.
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -373,6 +374,7 @@
 	}
 
 	async function send() {
+		if (refuseTooLong([draft, 4000])) return;
 		const id = groupId;
 		const photo = groupPhoto;
 		const body = drafts[id] ?? '';
@@ -444,6 +446,7 @@
 	}
 
 	async function saveEdit() {
+		if (refuseTooLong([editDraft, 4000])) return;
 		const targetId = editingId;
 		const id = groupId;
 		if (!targetId || editBusy || !editDraft.trim()) return;
@@ -648,7 +651,7 @@
 											onkeydown={onEditKeydown}
 											aria-label={tr('messages.editLabel')}
 											rows="2"
-											maxlength="4000"
+											{@attach charLimit(4000, () => editDraft)}
 											data-testid="dm-edit-input"
 										></textarea>
 										{#if editError}<p class="edit-error" role="alert">{editError}</p>{/if}
@@ -733,7 +736,7 @@
 				placeholder={tr('messages.composerPlaceholder')}
 				aria-label={tr('groups.composerLabel', { title })}
 				rows="1"
-				maxlength="4000"
+				{@attach charLimit(4000, () => draft)}
 			></textarea>
 			<button class="btn btn-primary" onclick={send} aria-disabled={sending || preparingPhoto || (!draft.trim() && !groupPhoto)}>
 				{sending ? '…' : tr('messages.send')}

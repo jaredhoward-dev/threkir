@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { untrack } from 'svelte';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
 	import { RACE_GOAL_MAX_HOURS } from '#lib/training/plan_races.ts';
@@ -119,7 +120,7 @@
 				<input
 					type="text"
 					bind:value={name}
-					maxlength={lengthLimit('training_plans.name')}
+					{@attach charLimit(lengthLimit('training_plans.name'), () => name)}
 					required
 					aria-describedby="plan-meta-name-hint"
 				/>
@@ -157,7 +158,7 @@
 
 		<label class="field">
 			<span class="field-label">{m('planMeta.notes')} <span class="optional">{m('planMeta.optional')}</span></span>
-			<textarea bind:value={notes} rows="2" maxlength="500" placeholder={m('planMeta.notesPlaceholder')}></textarea>
+			<textarea bind:value={notes} rows="2" {@attach charLimit(500, () => notes)} placeholder={m('planMeta.notesPlaceholder')}></textarea>
 		</label>
 
 		<label class="field">
@@ -165,7 +166,7 @@
 			<textarea
 				bind:value={rulesText}
 				rows="3"
-				maxlength="500"
+				{@attach charLimit(500, () => rulesText)}
 				placeholder={m('planMeta.rulesPlaceholder')}
 			></textarea>
 			<span class="field-hint">{m('planMeta.rulesHint')}</span>

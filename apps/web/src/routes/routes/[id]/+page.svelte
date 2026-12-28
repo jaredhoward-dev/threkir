@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
@@ -1124,7 +1125,7 @@
 								id="route-name-input"
 								type="text"
 								bind:value={nameDraft}
-								maxlength={lengthLimit('routes.name')}
+								{@attach charLimit(lengthLimit('routes.name'), () => nameDraft)}
 								readonly={detailsSaving}
 								required
 							/>
@@ -1133,7 +1134,7 @@
 								id="route-description-input"
 								rows="4"
 								bind:value={descriptionDraft}
-								maxlength={lengthLimit('routes.description')}
+								{@attach charLimit(lengthLimit('routes.description'), () => descriptionDraft)}
 								readonly={detailsSaving}
 							></textarea>
 							<label for="route-official-distance-input">
@@ -1224,7 +1225,7 @@
 										id="route-tag-input"
 										type="text"
 										bind:value={tagDraft}
-										maxlength="24"
+										{@attach charLimit(24, () => tagDraft)}
 										readonly={tagsSaving}
 									/>
 								</form>

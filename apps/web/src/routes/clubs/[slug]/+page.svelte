@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { routeDisplayDistanceM } from '#lib/routes/official_distance.ts';
 	import { appendPage, type KeysetCursor } from '#lib/core/keyset_page.ts';
 	import { siteOrigin } from '#lib/core/site_url.ts';
@@ -1490,7 +1491,7 @@
 						bind:value={draftPost}
 						placeholder={tr('clubHome.postPlaceholder')}
 						rows="3"
-						maxlength={lengthLimit('club_posts.body')}
+						{@attach charLimit(lengthLimit('club_posts.body'), () => draftPost)}
 					></textarea>
 					<button class="btn-primary" type="submit" aria-disabled={!draftPost.trim() || postingBusy}>
 						{postingBusy ? tr('clubHome.posting') : tr('clubHome.post')}

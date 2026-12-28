@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit } from '#lib/util/char_limit.svelte.ts';
 	import { goto } from '$app/navigation';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
@@ -1368,7 +1369,7 @@
 									id="route-allow-street-input"
 									class="allow-street-input"
 									type="text"
-									maxlength={MAX_ALLOWED_STREET_CHARS}
+									{@attach charLimit(MAX_ALLOWED_STREET_CHARS, () => allowStreetInput)}
 									bind:value={allowStreetInput}
 									placeholder={m('routeNew.allowStreetPlaceholder')}
 									aria-describedby="route-allow-street-hint"

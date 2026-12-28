@@ -329,3 +329,10 @@ test('saveEventCourses routes every write through applyCourseSave and returns id
 	assert.equal((body.match(/\.select\('id'\)/g) ?? []).length, 3, 'delete, update and insert must each return their ids');
 	assert.doesNotMatch(body, /if \(error\) throw error/, 'a raw PostgREST error is not an Error, so the editor would show [object Object]');
 });
+
+test('validateCourseDrafts counts a name in code points', () => {
+	const runner = String.fromCodePoint(0x1f3c3);
+	const named = (n: number) => [{ name: runner.repeat(n), routeId: null, distanceM: 10000 }];
+	assert.equal(validateCourseDrafts(named(COURSE_NAME_MAX)), null);
+	assert.deepEqual(validateCourseDrafts(named(COURSE_NAME_MAX + 1)), { index: 0, error: 'name_too_long' });
+});

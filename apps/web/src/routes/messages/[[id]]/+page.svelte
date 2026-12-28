@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -642,6 +643,7 @@
 	}
 
 	async function send() {
+		if (refuseTooLong([draft, 4000])) return;
 		const id = activeId;
 		const partnerId = activePartnerId;
 		const photo = photoDraft?.thread === id ? photoDraft : null;
@@ -707,6 +709,7 @@
 	}
 
 	async function saveEdit() {
+		if (refuseTooLong([editDraft, 4000])) return;
 		const targetId = editingId;
 		const id = activeId;
 		if (!targetId || !id || editBusy || !editDraft.trim()) return;
@@ -889,7 +892,7 @@
 								onkeydown={onEditKeydown}
 								aria-label={tr('messages.editLabel')}
 								rows="2"
-								maxlength="4000"
+								{@attach charLimit(4000, () => editDraft)}
 								data-testid="dm-edit-input"
 							></textarea>
 							{#if editError}<p class="edit-error" role="alert" data-testid="dm-edit-error">{editError}</p>{/if}
@@ -1094,7 +1097,7 @@
 				onkeydown={onKeydown}
 				placeholder={tr('messages.composerPlaceholder')}
 				rows="1"
-				maxlength="4000"
+				{@attach charLimit(4000, () => draft)}
 			></textarea>
 			<button
 				class="btn btn-primary"

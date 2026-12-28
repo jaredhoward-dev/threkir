@@ -5,6 +5,7 @@
 // club page. Pure: the posting form, the run's page and the link builders read
 // these, and `tsx --test` runs them without the Svelte compiler.
 
+import { withinChars } from '../util/char_limit.ts';
 import { METRES_PER_MILE, paceParts, paceSecPerKmHundredths, paceSecPerUnit } from '../format/pace_format';
 import type { MessageKey } from '../i18n/messages';
 import type { Weekday } from '../types';
@@ -151,11 +152,11 @@ function validTime(t: string): boolean {
 export function groupRunProblems(d: GroupRunDraft, unit: 'km' | 'mi', opts: { needAck?: boolean } = {}): GroupRunProblem[] {
 	const out: GroupRunProblem[] = [];
 	const title = d.title.trim();
-	if (title.length === 0 || title.length > GROUP_RUN_TITLE_MAX) out.push('title');
+	if (title.length === 0 || !withinChars(title, GROUP_RUN_TITLE_MAX)) out.push('title');
 	if (!ISO_WEEKDAYS.includes(d.weekday as Weekday)) out.push('weekday');
 	if (!validTime(d.time)) out.push('time');
 	const place = d.place.trim();
-	if (place.length === 0 || place.length > GROUP_RUN_PLACE_MAX) out.push('place');
+	if (place.length === 0 || !withinChars(place, GROUP_RUN_PLACE_MAX)) out.push('place');
 	if (
 		d.lat == null ||
 		d.lng == null ||
