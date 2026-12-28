@@ -985,6 +985,7 @@ class _SessionRunnerPage extends StatefulWidget {
 
 class _SessionRunnerPageState extends State<_SessionRunnerPage>
     with WidgetsBindingObserver {
+  final FocusNode _mainFocus = FocusNode(debugLabel: 'session main button');
   final ValueNotifier<SessionBandState> _band =
       ValueNotifier(const SessionBandState(
     step: null,
@@ -1124,6 +1125,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     _timer?.cancel();
     _saveTimer?.cancel();
     _band.dispose();
+    _mainFocus.dispose();
     try {
       WakelockPlus.disable();
     } catch (e) {
@@ -1583,6 +1585,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       state: state,
       demonstration: widget.demonstration,
       onPause: () => _tap(PacingTap.pause),
+      mainFocus: _mainFocus,
       header: compact
           ? [
               PageHeading(title, style: Theme.of(context).textTheme.titleMedium),
@@ -1633,6 +1636,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       bottomBar: _PlayerControls(
         state: state,
         stacked: compact,
+        mainFocus: _mainFocus,
         onStart: () => _tap(PacingTap.start),
         onDone: () => _tap(PacingTap.done),
         onSkip: () => _tap(PacingTap.skip),
@@ -1719,6 +1723,7 @@ class _SessionExecutionBand extends StatelessWidget {
     required this.state,
     required this.demonstration,
     required this.onPause,
+    required this.mainFocus,
     this.header = const [],
     this.footer = const [],
   });
@@ -1727,6 +1732,7 @@ class _SessionExecutionBand extends StatelessWidget {
   final SessionBandState state;
   final SessionDemonstration? demonstration;
   final VoidCallback onPause;
+  final FocusNode mainFocus;
 
   /// What scrolls with the step on a small screen or at a large text size.
   final List<Widget> header;
@@ -1940,12 +1946,15 @@ class _SessionExecutionBand extends StatelessWidget {
               if (state.canPause) ...[
                 const SizedBox(height: AppSpace.md),
                 Center(
-                  child: HeldKeyGuard(
-                    child: OutlinedButton(
-                      onPressed: onPause,
-                      child: Text(state.phase == PacingPhase.paused
-                          ? l10n.sessionRunResume
-                          : l10n.sessionRunPause),
+                  child: _HandsFocus(
+                    to: mainFocus,
+                    child: HeldKeyGuard(
+                      child: OutlinedButton(
+                        onPressed: onPause,
+                        child: Text(state.phase == PacingPhase.paused
+                            ? l10n.sessionRunResume
+                            : l10n.sessionRunPause),
+                      ),
                     ),
                   ),
                 ),
@@ -2061,11 +2070,53 @@ class _NextCard extends StatelessWidget {
   }
 }
 
+/// Gives keyboard focus to [to] when [child] goes away while it holds it, so a
+/// step that takes Skip or Pause off the screen never leaves a keyboard or
+/// switch user with nothing focused.
+class _HandsFocus extends StatefulWidget {
+  const _HandsFocus({required this.to, required this.child});
+
+  final FocusNode to;
+  final Widget child;
+
+  @override
+  State<_HandsFocus> createState() => _HandsFocusState();
+}
+
+class _HandsFocusState extends State<_HandsFocus> {
+  final FocusNode _node = FocusNode(
+      debugLabel: 'hands focus on',
+      canRequestFocus: false,
+      skipTraversal: true);
+
+  @override
+  void deactivate() {
+    if (_node.hasFocus) {
+      final to = widget.to;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (to.context?.mounted ?? false) to.requestFocus();
+      });
+    }
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: _node, includeSemantics: false, child: widget.child);
+}
+
 /// The one filled button and Skip, where a thumb reaches them.
 class _PlayerControls extends StatelessWidget {
   const _PlayerControls({
     required this.state,
     required this.stacked,
+    required this.mainFocus,
     required this.onStart,
     required this.onDone,
     required this.onSkip,
@@ -2075,6 +2126,7 @@ class _PlayerControls extends StatelessWidget {
 
   /// One under the other, without the Next card, where a row does not fit.
   final bool stacked;
+  final FocusNode mainFocus;
   final VoidCallback onStart;
   final VoidCallback onDone;
   final VoidCallback onSkip;
@@ -2089,6 +2141,7 @@ class _PlayerControls extends StatelessWidget {
     final primary = HeldKeyGuard(
         child: FilledButton(
       key: Key(waiting ? 'session-start-step' : 'session-done'),
+      focusNode: mainFocus,
       onPressed: waiting ? onStart : onDone,
       style: FilledButton.styleFrom(minimumSize: const Size(0, 58)),
       child: Text(
@@ -2105,13 +2158,16 @@ class _PlayerControls extends StatelessWidget {
     // Ending a rest and skipping it are the same thing.
     final skip = rest
         ? null
-        : HeldKeyGuard(
-            child: OutlinedButton(
-              key: const Key('session-skip'),
-              onPressed: onSkip,
-              style: OutlinedButton.styleFrom(
-                  minimumSize: Size(0, stacked ? 48 : 58)),
-              child: Text(l10n.sessionRunSkip),
+        : _HandsFocus(
+            to: mainFocus,
+            child: HeldKeyGuard(
+              child: OutlinedButton(
+                key: const Key('session-skip'),
+                onPressed: onSkip,
+                style: OutlinedButton.styleFrom(
+                    minimumSize: Size(0, stacked ? 48 : 58)),
+                child: Text(l10n.sessionRunSkip),
+              ),
             ),
           );
     return SafeArea(
