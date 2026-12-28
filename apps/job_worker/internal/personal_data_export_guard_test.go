@@ -29,17 +29,25 @@ package internal
 // could ship missing from the export with nothing to flag it (the
 // 2026-06-20 GDPR Art 20 finding). The guard now keys on ANY owner-style
 // FK to auth.users — user_id / author_id / owner_id / buyer_user_id /
-// host_user_id / contact_user_id / client_id / donor_user_id. `user_id` is matched by name (some
+// host_user_id / contact_user_id / client_id / donor_user_id / owner_user_id.
+// `user_id` is matched by name (some
 // user_id columns declare their FK as a separate constraint or live in an
 // RPC return table, so a name match is the crisp signal there); the other
 // owner names are matched only when the column declaration also carries
 // an inline `references auth.users`, so an `owner_id`/`author_id` that
 // points at a non-user table can't produce a false positive.
+//
+// That list of names is still a list, and it missed fundraisers.owner_user_id.
+// It also passes a whole table once one leg ships: donations by donor hid
+// donations by owner. TestPersonalDataExport_EveryUserReferenceIsDecided
+// closes both by asking about each column that references a user, whatever it
+// is called (decisions § 3509).
 
 import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -123,7 +131,7 @@ func TestPersonalDataExport_EveryOwnerFkTableIsCoveredOrExcluded(t *testing.T) {
 	for _, sentinel := range []string{
 		"runs", "coach_messages", "race_pings", "gym_workouts",
 		"session_plans", "route_photos", "event_orders", "nutrition_plan_assignments",
-		"donations",
+		"donations", "fundraisers",
 	} {
 		if !ownerTables[sentinel] {
 			t.Fatalf("parser failed to detect an owner-style FK to auth.users on %q — the "+
@@ -147,7 +155,7 @@ func TestPersonalDataExport_EveryOwnerFkTableIsCoveredOrExcluded(t *testing.T) {
 	if len(missing) > 0 {
 		sort.Strings(missing)
 		t.Errorf("these tables carry an owner-style FK to auth.users (user_id / author_id / "+
-			"owner_id / buyer_user_id / host_user_id / contact_user_id / client_id / donor_user_id) but are not in the "+
+			"owner_id / buyer_user_id / host_user_id / contact_user_id / client_id / donor_user_id / owner_user_id) but are not in the "+
 			"GDPR Art 20 export spec (exportPersonalDataSpecs) nor in exportGuardExclusions: %v\n"+
 			"Wire each into exportPersonalDataSpecs (and its TS twin backup_spec.test.ts), "+
 			"or add it to exportGuardExclusions with a reason if it is genuinely not "+
@@ -173,6 +181,127 @@ func TestPersonalDataExport_ExclusionListIsNotStale(t *testing.T) {
 			t.Errorf("exclusion %q is also fetched by the export spec — drop the redundant "+
 				"exclusion so the list stays honest", table)
 		}
+	}
+}
+
+// exportGuardColumnExclusions names every column that references a user, in a
+// table exportGuardExclusions does not already cover, whose rows are not
+// fetched by that column, with the reason.
+var exportGuardColumnExclusions = map[string]string{
+	// Who did something to a row that is somebody else's.
+	"checkpoint_crossings.recorded_by":       "the crossing is the runner's record, weigh-in included; the official who logged it has no claim to it",
+	"club_verification_requests.closed_by":   "staff decision on another person's request",
+	"club_verification_requests.decided_by":  "staff decision on another person's request",
+	"conversation_participants.invited_by":   "the membership row is the invited person's; it ships to them",
+	"conversation_participants.removed_by":   "the membership row is the removed person's; it ships to them",
+	"event_result_claims.decided_by":         "the claim is the claimant's; the organiser only ruled on it",
+	"event_results.organiser_approved_by":    "the result is the runner's; the organiser only approved it",
+	"notifications.actor_id":                 "the notification is its recipient's; what the actor did ships from its own table",
+	"nutrition_plan_assignments.assigned_by": "every row is a self-assignment today and ships by client_id; an assignment to somebody else is about that client's diary",
+	"park_course_nps_alerts.reviewed_by":     "staff review of a park notice, not data about the reviewer beyond their id",
+	"park_course_status_actions.actor_id":    "staff change to a park course, not data about the person beyond their id",
+	"plan_workouts.updated_by":               "the workout is the plan owner's and ships nested in training_plans; a coach's edit is to the athlete's plan",
+	"race_course_suggestions.reviewed_by":    "the suggestion is its author's; the reviewer only ruled on it, and race_listing_audit ships that act to them",
+	"reports.reviewed_by":                    "naming a report to its reviewer's export would copy the reporter's complaint to them",
+	"run_photos.hidden_by":                   "the photo is its uploader's; the organiser only hid it",
+	"training_plans.assigned_by_coach_id":    "the plan is the athlete's; the coach's relationship ships in coaching_as_coach",
+	"training_plans.source_author_id":        "the copy belongs to the runner who made it; the author's own plan ships by user_id",
+	// Would disclose somebody else's private choice.
+	"user_blocks.blocked_id": "telling a person who blocked them discloses the blocker's private choice (Art 15(4))",
+	// The subject's, and shipped another way.
+	"events.host_user_id": "filled in from author_id when the event is made, so events_authored carries the row; pricing and orders ship by host",
+	"user_profiles.id":    "exported as profile.json through FetchExportProfile, not the generic spec",
+	// Shared or the platform's own.
+	"conversations.created_by":   "a group belongs to its members, any admin can rename it; the subject's link ships in conversation_settings",
+	"global_segments.created_by": "the platform's segment catalogue, writable only by its admins",
+	"race_sessions.started_by":   "the live state of an event's race, shared by its organisers; the column only says who pressed start",
+}
+
+// undecidedUserColumns returns the `table.column` references to a user that
+// no spec filters on and no exclusion names. Pure, so its own rejection can be
+// pinned.
+func undecidedUserColumns(
+	refs map[string]map[string]bool,
+	specs []exportTableSpec,
+	uid string,
+	tableExclusions, columnExclusions map[string]string,
+) []string {
+	shipped := map[string]bool{}
+	for _, s := range specs {
+		for _, kv := range strings.Split(s.filter, "&") {
+			if col, val, ok := strings.Cut(kv, "="); ok && val == "eq."+uid {
+				shipped[s.table+"."+col] = true
+			}
+		}
+	}
+	var out []string
+	for table, cols := range refs {
+		if _, ok := tableExclusions[table]; ok {
+			continue
+		}
+		for col := range cols {
+			key := table + "." + col
+			if _, ok := columnExclusions[key]; !ok && !shipped[key] {
+				out = append(out, key)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func TestPersonalDataExport_EveryUserReferenceIsDecided(t *testing.T) {
+	refs := userReferenceColumns(t)
+	// One of each way a migration declares, renames or adds such a column.
+	for _, s := range [][2]string{
+		{"fundraisers", "owner_user_id"},
+		{"segments", "author_id"},
+		{"run_photos", "hidden_by"},
+		{"event_checkpoints", "created_by"},
+		{"user_profiles", "id"},
+	} {
+		if !refs[s[0]][s[1]] {
+			t.Fatalf("the migration replay did not find %s.%s, so this guard would pass over anything", s[0], s[1])
+		}
+	}
+	if refs["segments"]["created_by"] {
+		t.Fatal("the replay still reports segments.created_by, which 20261217_001 renamed")
+	}
+
+	const uid = "guard-probe-uid"
+	specs := exportPersonalDataSpecs(uid)
+	if got := undecidedUserColumns(refs, specs, uid, exportGuardExclusions, exportGuardColumnExclusions); len(got) > 0 {
+		t.Errorf("these columns say a row is about a user, and nobody has decided whether that user's "+
+			"export carries it: %v\nAdd a spec filtered on the column to exportPersonalDataSpecs and its "+
+			"TS twin, or name it in exportGuardColumnExclusions with the reason.", got)
+	}
+
+	bare := undecidedUserColumns(refs, specs, uid, nil, nil)
+	for key, reason := range exportGuardColumnExclusions {
+		if reason == "" {
+			t.Errorf("exclusion %q has no reason", key)
+		}
+		table, _, _ := strings.Cut(key, ".")
+		if _, ok := exportGuardExclusions[table]; ok || !slices.Contains(bare, key) {
+			t.Errorf("exclusion %q is stale: the column is gone, is exported, or its table is excluded whole", key)
+		}
+	}
+}
+
+func TestPersonalDataExport_UndecidedColumnIsReported(t *testing.T) {
+	refs := map[string]map[string]bool{
+		"donations":   {"donor_user_id": true, "owner_user_id": true},
+		"fundraisers": {"owner_user_id": true},
+		"clubs":       {"owner_id": true},
+		"photos":      {"hidden_by": true},
+	}
+	specs := []exportTableSpec{
+		{name: "donations_given.json", table: "donations", filter: "donor_user_id=eq.U", sel: "*"},
+	}
+	got := undecidedUserColumns(refs, specs, "U",
+		map[string]string{"clubs": "shared"}, map[string]string{"photos.hidden_by": "the uploader's"})
+	if want := []string{"donations.owner_user_id", "fundraisers.owner_user_id"}; !slices.Equal(got, want) {
+		t.Errorf("undecided = %v, want %v", got, want)
 	}
 }
 
@@ -227,15 +356,69 @@ var (
 	// table (a hypothetical `owner_id references clubs`) can't false-positive.
 	// `[^,]*` keeps the match inside the single (comma-separated) column def.
 	reOwnerFkCol = regexp.MustCompile(
-		`(?:^|[\s,(])(?:author_id|owner_id|buyer_user_id|host_user_id|contact_user_id|client_id|donor_user_id)\s+uuid[^,]*references\s+auth\.users`)
+		`(?:^|[\s,(])(?:author_id|owner_id|buyer_user_id|host_user_id|contact_user_id|client_id|donor_user_id|owner_user_id)\s+uuid[^,]*references\s+auth\.users`)
 )
+
+var (
+	// Any uuid column with an inline reference to a user, whatever its name.
+	reUserRefCol = regexp.MustCompile(
+		`(?:^|[\s,(])"?([a-z_][a-z0-9_]*)"?\s+uuid\b[^,;]*?references\s+(?:auth\.users|(?:public\.)?user_profiles)\b`)
+	// The same reference as a constraint of its own.
+	reUserRefConstraint = regexp.MustCompile(
+		`foreign\s+key\s*\(\s*"?([a-z_][a-z0-9_]*)"?\s*\)\s*references\s+(?:auth\.users|(?:public\.)?user_profiles)\b`)
+)
+
+// userReferenceColumns replays every migration in filename order and returns
+// table -> the columns that reference a user, renames and drops applied. Only
+// the public schema: the export reads through the API, which serves no other.
+func userReferenceColumns(t *testing.T) map[string]map[string]bool {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(migrationsDir(t), "*.sql"))
+	if err != nil {
+		t.Fatalf("glob migrations: %v", err)
+	}
+	sort.Strings(files)
+	out := map[string]map[string]bool{}
+	collect := func(table, sql string) {
+		for _, re := range []*regexp.Regexp{reUserRefCol, reUserRefConstraint} {
+			for _, m := range re.FindAllStringSubmatch(sql, -1) {
+				if out[table] == nil {
+					out[table] = map[string]bool{}
+				}
+				out[table][m[1]] = true
+			}
+		}
+	}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("read %s: %v", f, err)
+		}
+		sql := reLineComment.ReplaceAllString(string(raw), "")
+		lower := strings.ToLower(reDollarBody.ReplaceAllString(sql, ""))
+		for _, m := range reCreateTable.FindAllStringSubmatchIndex(lower, -1) {
+			collect(lower[m[2]:m[3]], balancedParenBody(lower, m[1]-1))
+		}
+		for _, a := range reExportAlter.FindAllStringSubmatch(lower, -1) {
+			collect(a[1], a[2])
+			if m := reExportRenCol.FindStringSubmatch(a[0]); m != nil && out[a[1]][m[2]] {
+				delete(out[a[1]], m[2])
+				out[a[1]][m[3]] = true
+			}
+			for _, m := range reExportDropCol.FindAllStringSubmatch(a[2], -1) {
+				delete(out[a[1]], m[1])
+			}
+		}
+	}
+	return out
+}
 
 // ownerFkTablesFromMigrations parses every *.sql migration and returns
 // the set of tables whose CREATE TABLE body declares an owner-style
 // foreign key to auth.users — either a `user_id` column (by name) or one
 // of the differently-named owner columns (author_id / owner_id /
 // buyer_user_id / host_user_id / contact_user_id / client_id /
-// donor_user_id) carrying an inline
+// donor_user_id / owner_user_id) carrying an inline
 // `references auth.users`. Kept dependency-free so it runs under
 // `go test` with no network.
 func ownerFkTablesFromMigrations(t *testing.T) map[string]bool {
