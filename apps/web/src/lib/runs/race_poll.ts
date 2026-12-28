@@ -5,7 +5,8 @@
 /// `startVisiblePoll` is the fixed-cadence sibling for a page one person reads.
 
 import type { VisibilitySource } from '../format/local_day_ticker';
-import { RACE_ARM_AFTER_MS } from '../social/event_primary';
+import type { RaceSessionStatus } from '../types';
+import { RACE_ARM_AFTER_MS, RACE_ARM_LEAD_MS } from '../social/event_primary';
 
 /// The live board when no ping has brought a read: a third of
 /// `LIVE_STALE_AFTER_MS`, so a runner still sending is not marked delayed for
@@ -15,6 +16,9 @@ export const LIVE_BOARD_POLL_CAP_MS = 120_000;
 /// The event page's race row.
 export const RACE_ROW_POLL_MS = 2_000;
 export const RACE_ROW_POLL_CAP_MS = 30_000;
+/// The same row while nobody is about to arm or start the race.
+export const RACE_ROW_IDLE_POLL_MS = 30_000;
+export const RACE_ROW_IDLE_POLL_CAP_MS = 120_000;
 /// The same row once the race was cancelled, while it could be armed again.
 export const RACE_REARM_POLL_MS = 30_000;
 export const RACE_REARM_POLL_CAP_MS = 120_000;
@@ -41,6 +45,27 @@ export function racePollDelay(baseMs: number, capMs: number, failures: number, r
 export function raceRearmMs(start: string, nowMs: number): number {
 	const until = new Date(start).getTime() + RACE_ARM_AFTER_MS;
 	return Number.isFinite(until) ? Math.max(0, until - nowMs) : 0;
+}
+
+export type RaceRowPace = { baseMs: number; capMs: number; forMs?: number };
+
+/// How often the event page asks for a race that is not over: every two seconds
+/// while it runs, while a host could fire GO, and around the start, and every
+/// thirty at any other time. `forMs` is how long that answer holds.
+export function raceRowPace(
+	race: { status: RaceSessionStatus | null; hostGo: boolean; start: string },
+	nowMs: number
+): RaceRowPace {
+	const quick = { baseMs: RACE_ROW_POLL_MS, capMs: RACE_ROW_POLL_CAP_MS };
+	const idle = { baseMs: RACE_ROW_IDLE_POLL_MS, capMs: RACE_ROW_IDLE_POLL_CAP_MS };
+	const startMs = new Date(race.start).getTime();
+	if (race.status === 'running' || (race.status === 'armed' && race.hostGo) || !Number.isFinite(startMs)) {
+		return quick;
+	}
+	const until = (atMs: number) => atMs - nowMs;
+	if (until(startMs - RACE_ARM_LEAD_MS) > 0) return { ...idle, forMs: until(startMs - RACE_ARM_LEAD_MS) };
+	if (until(startMs + RACE_ARM_AFTER_MS) > 0) return { ...quick, forMs: until(startMs + RACE_ARM_AFTER_MS) };
+	return idle;
 }
 
 export interface RacePollOptions<T> {

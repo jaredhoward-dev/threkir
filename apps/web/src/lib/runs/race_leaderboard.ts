@@ -14,6 +14,13 @@
 /// (treated as 0) and a missing elapsed sorts after a present one
 /// (treated as +Infinity) so a partial ping never jumps the board.
 
+/// What the live board draws of a runner's newest ping. The heart rate and the
+/// race's own keys stay on the server.
+export const RACE_BOARD_COLS =
+	'user_id, at, lat, lng, distance_m, elapsed_s, coarse, since_start_line_s' as const;
+/// What a trail behind a runner needs; the server orders it.
+export const RACE_TRAIL_COLS = 'user_id, lat, lng' as const;
+
 export interface LeaderboardSortable {
 	user_id: string;
 	distance_m: number | null;

@@ -116,7 +116,8 @@ test('a last check that failed is said together with the end of the checks', () 
 test('a cancelled race on the event page is still read while it could be armed again', () => {
 	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
 	assert.match(eventPage, /!\(raceKnown && raceSession\?\.status === 'finished'\) &&\s*!\(raceCancelled && activeException\)/);
-	assert.match(eventPage, /lastMs: rearmMs,/);
+	assert.match(eventPage, /capMs: RACE_REARM_POLL_CAP_MS, forMs: rearmMs \}/);
+	assert.match(eventPage, /lastMs: pace\.forMs,\s*onEnd: \(\) => racePaces\+\+,/);
 });
 
 test('live/event: a cancelled race is still read while it could be armed again', () => {
@@ -140,6 +141,26 @@ test('live/event: a board kept fresh by pings does not put off the race', () => 
 
 test('live/event: a hidden tab reads nothing per ping while the poll will catch it up', () => {
 	assert.match(handlerFor(LIVE_EVENT, 'race_pings'), /if \(document\.hidden && !raceOver\) missedRows = true;/);
+});
+
+// Two follow probes per hundred runners, every few seconds, for every signed-in
+// spectator (decisions § 3482).
+test('live/event: a board refresh asks only what the last one did not answer', () => {
+	const build = LIVE_EVENT.slice(LIVE_EVENT.indexOf('async function buildProfiles('), LIVE_EVENT.indexOf('async function readNames('));
+	assert.match(build, /await runnerNames\.revealed\(viewerId, runnerIds\)/);
+	assert.doesNotMatch(build, /\.from\(/);
+	assert.match(LIVE_EVENT, /if \(vfr\.error \|\| rfv\.error\) complete = false;/);
+	const ticks = LIVE_EVENT.slice(LIVE_EVENT.indexOf('pingRefetcher = new'), LIVE_EVENT.indexOf('resultsRefetcher = new'));
+	assert.match(ticks, /courseSplitFor\(lp\)/);
+	assert.doesNotMatch(ticks, /readCourseByUser/);
+});
+
+test('the event page reads what a change touched, and nothing while hidden', () => {
+	const eventPage = readFileSync(resolve('src/routes/clubs/[slug]/events/[id]/+page.svelte'), 'utf-8');
+	assert.match(eventPage, /table: 'event_results',\s*filter: `event_id=eq\.\$\{event\.id\}`\s*\},\s*onResultRow\s*\)/);
+	assert.match(eventPage, /if \(document\.hidden\) reloadOwed = true;/);
+	assert.match(eventPage, /event &&\s*isAthletic &&\s*!\(raceKnown/);
+	assert.match(eventPage, /resultsRefetcher\.dispose\(\);/);
 });
 
 test('live/event: both refetchers are disposed on destroy', () => {

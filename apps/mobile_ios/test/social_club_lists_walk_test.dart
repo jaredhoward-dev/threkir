@@ -59,6 +59,15 @@ void main() {
     expect(read.contains('.range('), isFalse);
   });
 
+  test('a result list chunks the names it reads', () {
+    final read = body('Future<List<EventResultView>> fetchEventResults(',
+        'EventResultView(\n');
+    expect(read.contains('for (final c in chunkList(ids))'), isTrue,
+        reason: 'past about 100 ids the request answers empty and every '
+            'finisher loses their name (decisions § 653)');
+    expect(read.contains(".inFilter('id', c)"), isTrue);
+  });
+
   test('both orders end on the column the primary key leaves unique', () {
     // club_members is keyed on (club_id, user_id): my clubs fix user_id, so
     // club_id is unique among them; one club's queue fixes club_id, so

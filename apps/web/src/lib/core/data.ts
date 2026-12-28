@@ -257,7 +257,7 @@ import {
 	sidecarNamedFor,
 	smoothedSidecarPath,
 } from '../runs/smoothed_sidecar';
-import { compareLeaderboard } from '../runs/race_leaderboard';
+import { compareLeaderboard, RACE_BOARD_COLS, RACE_TRAIL_COLS } from '../runs/race_leaderboard';
 import { crossingKey } from '../runs/checkpoint_board';
 import { readRankRows } from '../segments/effort_rank';
 import { parseSegmentEffortState, type ReadSegmentEffortState } from '../segments/effort_state';
@@ -6974,40 +6974,37 @@ export async function fetchMyEventCourse(
 }
 
 export interface RacePingRow {
-	id: number;
-	event_id: string;
-	instance_start: string;
 	user_id: string;
 	at: string;
 	lat: number;
 	lng: number;
 	distance_m: number | null;
 	elapsed_s: number | null;
-	bpm: number | null;
 	coarse: boolean;
 	/// Seconds since this runner crossed the start line (#1306 M13). Null
 	/// from an Apple Watch relay, an older app, or before the crossing.
 	since_start_line_s?: number | null;
 }
 
-/// Recent pings for a race instance, newest first. The spectator page
-/// derives both the leaderboard (latest per user) and per-user trails
-/// from this single fetch. Capped at `limit` rows; the index on
+export type RaceTrailPoint = Pick<RacePingRow, 'user_id' | 'lat' | 'lng'>;
+
+/// Recent pings for a race instance, newest first, for the trails on the
+/// spectator map. Capped at `limit` rows; the index on
 /// (event_id, instance_start, at desc) makes this cheap.
 export async function fetchRecentRacePings(
 	eventId: string,
 	instanceStart: string,
 	limit = 1000
-): Promise<RacePingRow[]> {
+): Promise<RaceTrailPoint[]> {
 	const { data, error } = await supabase
 		.from('race_pings')
-		.select('*')
+		.select(RACE_TRAIL_COLS)
 		.eq('event_id', eventId)
 		.eq('instance_start', instanceStart)
 		.order('at', { ascending: false })
 		.limit(limit);
 	if (error) throw dbError(error);
-	return (data as RacePingRow[]) ?? [];
+	return data ?? [];
 }
 
 /// Latest ping per runner for the live leaderboard, ordered furthest-
@@ -7028,9 +7025,9 @@ export async function fetchLatestRacePings(
 	const { data, error } = await supabase.rpc('latest_race_pings', {
 		p_event_id: eventId,
 		p_instance_start: instanceStart
-	}, { get: true });
+	}, { get: true }).select(RACE_BOARD_COLS);
 	if (error) throw dbError(error);
-	const rows = (data as RacePingRow[]) ?? [];
+	const rows: RacePingRow[] = data ?? [];
 	return rows.sort(compareLeaderboard);
 }
 

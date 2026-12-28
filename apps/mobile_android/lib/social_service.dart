@@ -3025,11 +3025,14 @@ class SocialService extends ChangeNotifier {
     ];
     final byId = <String, String?>{};
     if (ids.isNotEmpty) {
-      final profiles = await _c
-          .from('user_profiles')
-          .select('id, display_name')
-          .inFilter('id', ids);
-      for (final p in profiles as List) {
+      final pages = await Future.wait([
+        for (final c in chunkList(ids))
+          _c
+              .from('user_profiles')
+              .select('id, display_name')
+              .inFilter('id', c),
+      ]);
+      for (final p in pages.expand((page) => page as List)) {
         byId[(p as Map)['id'] as String] = p['display_name'] as String?;
       }
     }

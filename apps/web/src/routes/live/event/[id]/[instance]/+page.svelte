@@ -40,6 +40,7 @@
 		fetchCourseLinesForOccurrence,
 		type CourseLinesRow,
 		type RacePingRow,
+		type RaceTrailPoint,
 		type RaceSessionRow,
 		type EventResultWithUser
 	} from '#lib/core/data.ts';
@@ -50,6 +51,7 @@
 	import { runnerHandle, shouldRevealDisplayName } from '#lib/social/runner_handle.ts';
 	import { freshnessFor, type Freshness } from '#lib/runs/live_freshness.ts';
 	import { CoalescingRefetcher } from '#lib/runs/live_refetch.ts';
+	import { RaceNames, type RaceNamesRead } from '#lib/runs/race_names.ts';
 	import {
 		LIVE_BOARD_POLL_CAP_MS,
 		LIVE_BOARD_POLL_MS,
@@ -82,7 +84,7 @@
 	// The status the race is in on the server clock (race_sessions_redacted):
 	// a scheduled race whose GO has passed is live before the job moves it.
 	let raceStatus = $derived(race?.effective_status ?? race?.status ?? null);
-	let recentPings = $state<RacePingRow[]>([]);
+	let recentPings = $state<RaceTrailPoint[]>([]);
 	let leaderPings = $state<RacePingRow[]>([]);
 	let results = $state<EventResultWithUser[]>([]);
 	// Courses of a multi-course race: one finisher board per course.
@@ -120,6 +122,8 @@
 	let boardReadAt = 0;
 	let trailsReadAt = 0;
 	let resultsReadAt = 0;
+	let splitReadAt = 0;
+	let splitAskedFor = new Set<string>();
 	// Apart from the board's: pings refresh the board and say nothing about a
 	// race the clock has started, which writes no row to hear of.
 	let raceReadAt = 0;
@@ -136,7 +140,7 @@
 	// concurrent one, and discards any stale out-of-order resolution so the
 	// board can't flicker backward. Built in subscribe(), disposed on destroy.
 	let pingRefetcher: CoalescingRefetcher<{
-		recent: RacePingRow[];
+		recent: RaceTrailPoint[];
 		leaders: RacePingRow[];
 		byUser: Map<string, string>;
 		profiles: Map<string, { display_name: string | null }>;
@@ -170,7 +174,7 @@
 	// long races bounded; 30 samples ≈ 5 minutes at 10 s cadence.
 	const TRAIL_CAP = 30;
 	let trailsByUser = $derived.by(() => {
-		const byUser = new Map<string, RacePingRow[]>();
+		const byUser = new Map<string, RaceTrailPoint[]>();
 		for (let i = recentPings.length - 1; i >= 0; i--) {
 			const p = recentPings[i];
 			const arr = byUser.get(p.user_id) ?? [];
@@ -248,7 +252,7 @@
 				console.warn('live/event: courses read failed', ce);
 				courses = [];
 			}
-			courseByUser = await readCourseByUser();
+			courseByUser = await courseSplitFor(leaderPings);
 			await readCourseLines();
 		} catch (e) {
 			// Public spectator page — a rejected fetch would otherwise hang on
@@ -289,7 +293,7 @@
 
 	// Trails are drawn behind the runners' positions, which are read apart from
 	// them: a failed read keeps the lines already there and is not announced.
-	async function readTrails(): Promise<RacePingRow[]> {
+	async function readTrails(): Promise<RaceTrailPoint[]> {
 		try {
 			const rows = await fetchRecentRacePings(eventId, instance);
 			trailsReadAt = Date.now();
@@ -329,11 +333,25 @@
 	async function readCourseByUser(): Promise<Map<string, string>> {
 		if (courses.length <= 1) return new Map();
 		try {
-			return await fetchAttendeeCourses(eventId, instance);
+			const split = await fetchAttendeeCourses(eventId, instance);
+			splitReadAt = Date.now();
+			return split;
 		} catch (err) {
 			console.warn('live/event: attendee courses read failed', err);
 			return courseByUser;
 		}
+	}
+
+	// Every runner's choice of course, read with a refresh only for a runner new
+	// to the board or once it has stood as long as the trails.
+	async function courseSplitFor(board: RacePingRow[]): Promise<Map<string, string>> {
+		if (courses.length <= 1) return courseByUser;
+		const fresh = age(splitReadAt) < LIVE_BOARD_POLL_MS;
+		if (fresh && board.every((p) => splitAskedFor.has(p.user_id))) return courseByUser;
+		const before = splitReadAt;
+		const split = await readCourseByUser();
+		if (splitReadAt !== before) splitAskedFor = new Set(board.map((p) => p.user_id));
+		return split;
 	}
 
 	// Privacy gate (mirrors the /live/[id] solo-page contract): a public
@@ -358,52 +376,7 @@
 
 		const viewerId = (await supabase.auth.getSession()).data.session?.user?.id ?? null;
 
-		// One bulk probe per direction over the viewer's follow edges
-		// against this race's runners, so the reveal decision is a set
-		// membership check rather than two queries per runner.
-		const viewerFollows = new Set<string>();
-		const followsViewer = new Set<string>();
-		if (viewerId && runnerIds.size > 0) {
-			const ids = [...runnerIds];
-			// A race field is hundreds of runners, past what one `in` filter
-			// carries (decisions § 653), so each probe reads in bounded chunks.
-			const [vfr, rfv] = await Promise.all([
-				queryChunked(ids, (part) =>
-					supabase
-						.from('user_follows')
-						.select('followee_id')
-						.eq('follower_id', viewerId)
-						.in('followee_id', part)
-				),
-				queryChunked(ids, (part) =>
-					supabase
-						.from('user_follows')
-						.select('follower_id')
-						.eq('followee_id', viewerId)
-						.in('follower_id', part)
-				)
-			]);
-			for (const row of vfr.data ?? []) viewerFollows.add(row.followee_id);
-			for (const row of rfv.data ?? []) followsViewer.add(row.follower_id);
-		}
-
-		// Pull display_names only for runners the gate will actually reveal,
-		// so a name we won't show never even leaves the server.
-		const revealIds = [...runnerIds].filter((id) =>
-			shouldRevealDisplayName({
-				viewerUserId: viewerId,
-				runnerUserId: id,
-				viewerFollowsRunner: viewerFollows.has(id),
-				runnerFollowsViewer: followsViewer.has(id)
-			})
-		);
-		const realNames = new Map<string, string | null>();
-		if (revealIds.length > 0) {
-			const { data } = await queryChunked(revealIds, (part) =>
-				supabase.from('user_profiles').select('id, display_name').in('id', part)
-			);
-			for (const p of data ?? []) realNames.set(p.id, p.display_name);
-		}
+		const realNames = await runnerNames.revealed(viewerId, runnerIds);
 		for (const id of runnerIds) {
 			map.set(id, {
 				display_name: realNames.has(id)
@@ -426,6 +399,60 @@
 		return map;
 	}
 
+	async function readNames(viewerId: string | null, ids: string[]): Promise<RaceNamesRead> {
+		let complete = true;
+		// One bulk probe per direction over the viewer's follow edges
+		// against this race's runners, so the reveal decision is a set
+		// membership check rather than two queries per runner.
+		const viewerFollows = new Set<string>();
+		const followsViewer = new Set<string>();
+		if (viewerId) {
+			// A race field is hundreds of runners, past what one `in` filter
+			// carries (decisions § 653), so each probe reads in bounded chunks.
+			const [vfr, rfv] = await Promise.all([
+				queryChunked(ids, (part) =>
+					supabase
+						.from('user_follows')
+						.select('followee_id')
+						.eq('follower_id', viewerId)
+						.in('followee_id', part)
+				),
+				queryChunked(ids, (part) =>
+					supabase
+						.from('user_follows')
+						.select('follower_id')
+						.eq('followee_id', viewerId)
+						.in('follower_id', part)
+				)
+			]);
+			if (vfr.error || rfv.error) complete = false;
+			for (const row of vfr.data ?? []) viewerFollows.add(row.followee_id);
+			for (const row of rfv.data ?? []) followsViewer.add(row.follower_id);
+		}
+
+		// Pull display_names only for runners the gate will actually reveal,
+		// so a name we won't show never even leaves the server.
+		const revealIds = ids.filter((id) =>
+			shouldRevealDisplayName({
+				viewerUserId: viewerId,
+				runnerUserId: id,
+				viewerFollowsRunner: viewerFollows.has(id),
+				runnerFollowsViewer: followsViewer.has(id)
+			})
+		);
+		const names = new Map<string, string | null>();
+		if (revealIds.length > 0) {
+			const { data, error } = await queryChunked(revealIds, (part) =>
+				supabase.from('user_profiles').select('id, display_name').in('id', part)
+			);
+			if (error) complete = false;
+			for (const p of data ?? []) names.set(p.id, p.display_name);
+		}
+		return { names, complete };
+	}
+
+	const runnerNames = new RaceNames(readNames);
+
 	const age = (readAt: number) => Date.now() - readAt;
 
 	function subscribe() {
@@ -435,18 +462,13 @@
 			fetch: async () => {
 				// A runner who RSVPs after the page loaded joins their course
 				// board on their first ping, not on a reload.
-				const [ps, lp, byUser] = await Promise.all([
+				const [ps, lp] = await Promise.all([
 					// Up to a thousand rows behind the runners' own positions.
 					age(trailsReadAt) < LIVE_BOARD_POLL_MS ? recentPings : readTrails(),
-					fetchLatestRacePings(eventId, instance),
-					readCourseByUser()
+					fetchLatestRacePings(eventId, instance)
 				]);
-				return {
-					recent: ps,
-					leaders: lp,
-					byUser,
-					profiles: await buildProfiles(lp, results)
-				};
+				const [byUser, named] = await Promise.all([courseSplitFor(lp), buildProfiles(lp, results)]);
+				return { recent: ps, leaders: lp, byUser, profiles: named };
 			},
 			apply: (v) => {
 				recentPings = v.recent;
@@ -629,6 +651,14 @@
 	}
 
 	const lifetime = componentLifetime();
+	onMount(() => {
+		// A follow made in another tab shows on the way back to this one.
+		const back = () => {
+			if (!document.hidden) runnerNames.forget();
+		};
+		document.addEventListener('visibilitychange', back);
+		return () => document.removeEventListener('visibilitychange', back);
+	});
 	onMount(async () => {
 		// Honour the global banner choice; the "Load map" button is the
 		// per-page acceptance path when the banner hasn't been answered.
