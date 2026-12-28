@@ -114,11 +114,17 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   late DateTime _ends;
   bool _busy = false;
 
-  /// Clubs the author may anchor the challenge to. The insert policy only
-  /// admits a club anchor from an admin of that club, so offering the rest
-  /// would offer a choice the server refuses.
-  List<ClubView> _adminClubs = const [];
+  /// Clubs the author may anchor the challenge to, null until read. The insert
+  /// policy only admits a club anchor from an admin of that club, so offering
+  /// the rest would offer a choice the server refuses.
+  List<ClubView>? _adminClubs;
   bool _clubsFailed = false;
+
+  /// The club too is set once, at creation, and none leaves the challenge open
+  /// to anyone, so Create waits for the list or for the message that it could
+  /// not be read.
+  bool get _clubsPending =>
+      _scope != 'club_vs_club' && _adminClubs == null && !_clubsFailed;
 
   String? _parkCollectionId;
   List<ParkCollection>? _collections;
@@ -169,8 +175,8 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     }
   }
 
-  /// L4 auxiliary: the club anchor is optional, so a failed read is said in
-  /// the picker's place and blocks nothing.
+  /// L4 auxiliary: a failed read is said in the picker's place, with who a
+  /// challenge created without a club is open to, and blocks nothing.
   Future<void> _loadClubs() async {
     if (_clubsFailed) setState(() => _clubsFailed = false);
     try {
@@ -264,7 +270,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   }
 
   Future<void> _submit() async {
-    if (_busy || _collectionsPending) return;
+    if (_busy || _clubsPending || _collectionsPending) return;
     final l10n = AppLocalizations.of(context);
     final title = _title.text.trim();
 
@@ -358,11 +364,12 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     final tag = localeToTag(Localizations.localeOf(context));
     final unit = activeDistanceUnit;
     final collections = _collections ?? const <ParkCollection>[];
+    final adminClubs = _adminClubs ?? const <ClubView>[];
     return FullScreenFormBody(
       save: EditorSave(
         label: l10n.challengesCreate,
         busy: _busy,
-        onPressed: _collectionsPending ? null : _submit,
+        onPressed: _clubsPending || _collectionsPending ? null : _submit,
       ),
       children: [
         FieldColumn(children: [
@@ -488,7 +495,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
                 style: theme.textTheme.bodySmall,
               ),
             ),
-          if (_scope != 'club_vs_club' && _adminClubs.isNotEmpty) ...[
+          if (_scope != 'club_vs_club' && adminClubs.isNotEmpty) ...[
             DropdownButtonFormField<String?>(
               isExpanded: true,
               initialValue: _clubId,
@@ -498,7 +505,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
                   value: null,
                   child: Text(l10n.challengesClubNone),
                 ),
-                for (final c in _adminClubs)
+                for (final c in adminClubs)
                   DropdownMenuItem<String?>(
                     value: c.row.id,
                     child: Text(c.row.name),
@@ -509,8 +516,14 @@ class _ChallengeFormState extends State<_ChallengeForm> {
           ] else if (_scope != 'club_vs_club' && _clubsFailed)
             AppErrorState.inline(
               key: const Key('challenge-clubs-error'),
-              message: l10n.routeDetailClubsLoadFailed,
+              message: l10n.challengesClubsUnread,
               onRetry: _loadClubs,
+            )
+          else if (_clubsPending)
+            InputDecorator(
+              key: const Key('challenge-clubs-loading'),
+              decoration: InputDecoration(labelText: l10n.challengesClubLabel),
+              child: Text(l10n.commonLoading),
             ),
           _windowRow(
             label: l10n.challengesStartLabel,

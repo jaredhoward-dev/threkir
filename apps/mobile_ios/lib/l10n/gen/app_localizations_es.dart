@@ -14046,6 +14046,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get gearWearLogEmpty => 'Aún no hay observaciones de desgaste.';
 
   @override
+  String get gearWearLogLoadFailed =>
+      'No se pudo cargar este registro de desgaste.';
+
+  @override
   String get gearWearLogAddNote => 'Observación';
 
   @override
@@ -17813,6 +17817,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudieron cargar las colecciones de parques. En un reto creado ahora cuenta cualquier parque.';
 
   @override
+  String get challengesCollectionNamesUnread =>
+      'No se pudieron cargar las colecciones de parques, así que un reto limitado a una no dice a cuál.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -20517,6 +20525,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get challengesClubNone => 'Abierto (todos)';
+
+  @override
+  String get challengesClubsUnread =>
+      'No se pudieron cargar tus clubes. Un reto creado ahora queda abierto a todos.';
 
   @override
   String get challengesStartLabel => 'Inicio';

@@ -14069,6 +14069,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gearWearLogEmpty => 'Nenhuma observação de desgaste ainda.';
 
   @override
+  String get gearWearLogLoadFailed =>
+      'Não foi possível carregar este registo de desgaste.';
+
+  @override
   String get gearWearLogAddNote => 'Observação';
 
   @override
@@ -17843,6 +17847,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar as coleções de parques. Num desafio criado agora, conta qualquer parque.';
 
   @override
+  String get challengesCollectionNamesUnread =>
+      'Não foi possível carregar as coleções de parques, por isso um desafio limitado a uma não diz qual.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -20550,6 +20558,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get challengesClubNone => 'Aberto (todos)';
+
+  @override
+  String get challengesClubsUnread =>
+      'Não foi possível carregar os seus clubes. Um desafio criado agora fica aberto a todos.';
 
   @override
   String get challengesStartLabel => 'Início';
@@ -43545,6 +43557,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gearWearLogEmpty => 'Nenhuma observação de desgaste ainda.';
 
   @override
+  String get gearWearLogLoadFailed =>
+      'Não foi possível carregar este registro de desgaste.';
+
+  @override
   String get gearWearLogAddNote => 'Observação';
 
   @override
@@ -47317,6 +47333,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Não foi possível carregar as coleções de parques. Em um desafio criado agora, conta qualquer parque.';
 
   @override
+  String get challengesCollectionNamesUnread =>
+      'Não foi possível carregar as coleções de parques, por isso um desafio limitado a uma não diz qual.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -50020,6 +50040,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get challengesClubNone => 'Aberto (todos)';
+
+  @override
+  String get challengesClubsUnread =>
+      'Não foi possível carregar seus clubes. Um desafio criado agora fica aberto a todos.';
 
   @override
   String get challengesStartLabel => 'Início';

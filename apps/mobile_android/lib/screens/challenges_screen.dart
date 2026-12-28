@@ -1,7 +1,10 @@
+import 'package:api_client/api_client.dart' show ApiClient;
+import 'package:core_models/core_models.dart' show ParkCollection;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppInsets, AppSearchField, AppSpace, AsyncView, EmptyState, FilterBar, HubTabBody, ListCard, LoadingState, PrimaryAction, SectionHeader;
 
+import '../backend_timeout.dart';
 import '../catalogue_browse.dart' show fold;
 import '../challenge_list.dart';
 import '../fab_clearance.dart';
@@ -21,7 +24,8 @@ import '../screen_names.dart';
 /// a small titled app bar and the FAB itself (issue #1374).
 class ChallengesScreen extends StatefulWidget {
   final SocialService social;
-  const ChallengesScreen({super.key, required this.social});
+  final ApiClient? api;
+  const ChallengesScreen({super.key, required this.social, this.api});
 
   @override
   State<ChallengesScreen> createState() => _ChallengesScreenState();
@@ -30,6 +34,12 @@ class ChallengesScreen extends StatefulWidget {
 class _ChallengesScreenState extends State<ChallengesScreen> {
   List<ChallengeView>? _all;
   bool _failed = false;
+
+  /// The park collections the listed challenges are limited to, read only when
+  /// one of them has a collection whose name is not held.
+  Map<String, ParkCollection> _collections = const {};
+  bool _collectionsReading = false;
+  bool _collectionsFailed = false;
 
   /// Stamped when the list lands so every row grades its window against one
   /// instant, instead of each rebuild sampling a slightly different clock.
@@ -82,6 +92,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
         _failed = false;
         _loadedAt = DateTime.now();
       });
+      _loadCollections();
     } catch (_) {
       if (!mounted) return;
       // A failed reload keeps the list on screen and says so; only a list
@@ -97,6 +108,36 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
       }
     }
   }
+
+  bool get _collectionNameMissing => (_all ?? const []).any((c) =>
+      (c.joined || c.isPublic) &&
+      c.parkCollectionId != null &&
+      !_collections.containsKey(c.parkCollectionId));
+
+  /// L4 auxiliary: the list stands without the names, so a failed read is said
+  /// above it and blocks nothing. A collection missing from a list that was
+  /// read has been retired, and its challenge keeps the metric's name.
+  Future<void> _loadCollections() async {
+    if (_collectionsReading || !_collectionNameMissing) return;
+    _collectionsReading = true;
+    if (_collectionsFailed) setState(() => _collectionsFailed = false);
+    try {
+      final rows = await (widget.api ?? ApiClient())
+          .fetchParkCollections()
+          .timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      setState(() => _collections = {for (final r in rows) r.id: r});
+    } catch (e) {
+      debugPrint('challenge list: collection load failed: $e');
+      if (mounted) setState(() => _collectionsFailed = true);
+    } finally {
+      _collectionsReading = false;
+    }
+  }
+
+  String _rowLabel(AppLocalizations l10n, ChallengeView c) =>
+      _collections[c.parkCollectionId]?.title ??
+      challengeMetricLabel(l10n, c.metric);
 
   Future<void> _open(ChallengeView c) => _openById(c.id);
 
@@ -159,6 +200,14 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
             padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.smPlus,
                 AppInsets.gutter, fabScrollClearance(context)),
             children: [
+              if (_collectionsFailed && _collectionNameMissing) ...[
+                AppErrorState.inline(
+                  key: const ValueKey('challenges-collections-error'),
+                  message: l10n.challengesCollectionNamesUnread,
+                  onRetry: _loadCollections,
+                ),
+                const SizedBox(height: AppSpace.sm),
+              ],
               _section(
                 context,
                 l10n.challengesMyChallenges,
@@ -197,7 +246,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
                 title: c.title,
                 badge: c.isOfficial ? const OfficialBadge() : null,
                 subtitle:
-                    '${challengeMetricLabel(l10n, c.metric)} · ${l10n.challengesParticipants(c.participantCount)}',
+                    '${_rowLabel(l10n, c)} · ${l10n.challengesParticipants(c.participantCount)}',
                 meta: showProgress ? _progress(context, c) : null,
                 chevron: true,
                 onTap: () => _open(c),

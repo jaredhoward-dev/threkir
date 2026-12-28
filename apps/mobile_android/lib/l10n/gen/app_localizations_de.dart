@@ -14061,6 +14061,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gearWearLogEmpty => 'Noch keine Verschleißbeobachtungen.';
 
   @override
+  String get gearWearLogLoadFailed =>
+      'Dieses Verschleißprotokoll konnte nicht geladen werden.';
+
+  @override
   String get gearWearLogAddNote => 'Beobachtung';
 
   @override
@@ -17822,6 +17826,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Parksammlungen konnten nicht geladen werden. Bei einer jetzt erstellten Challenge zählt jeder Park.';
 
   @override
+  String get challengesCollectionNamesUnread =>
+      'Die Parksammlungen konnten nicht geladen werden. Bei einer Challenge, die auf eine Sammlung beschränkt ist, fehlt deshalb der Name.';
+
+  @override
   String challengesParksProgress(int n, int m) {
     String _temp0 = intl.Intl.pluralLogic(
       m,
@@ -20522,6 +20530,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get challengesClubNone => 'Offen (alle)';
+
+  @override
+  String get challengesClubsUnread =>
+      'Deine Clubs konnten nicht geladen werden. Eine jetzt erstellte Challenge ist für alle offen.';
 
   @override
   String get challengesStartLabel => 'Beginn';
