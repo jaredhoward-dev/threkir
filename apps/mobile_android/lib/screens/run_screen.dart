@@ -6002,7 +6002,7 @@ class _RunScreenState extends State<RunScreen>
     }
 
     // The summary can be closed while the rest is under way.
-    bool showing() => mounted && _finishedRun?.id == run.id;
+    bool showing() => _finishedRun?.id == run.id;
     final pushApi = _apiFor(owner);
     if (pushApi != null && pushApi.userId != null) {
       try {
@@ -6022,15 +6022,15 @@ class _RunScreenState extends State<RunScreen>
         // (line `runStore.save(run)`) and WorkManager will retry the
         // cloud sync on the next periodic schedule.
         await _pushFinishedRun(pushApi, run);
-        if (showing()) setState(() => _synced = true);
+        if (mounted && showing()) setState(() => _synced = true);
       } catch (e) {
         debugPrint('Auto-sync failed: $e');
-        if (showing()) {
+        if (mounted && showing()) {
           setState(() => _syncError = _l10n.runSyncFailedSaveOffline);
         }
       }
     } else {
-      if (showing()) {
+      if (mounted && showing()) {
         setState(() => _syncError = owner == null
             ? _l10n.runSavedOffline
             : widget.runStore.isErased(owner)

@@ -10,6 +10,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/notification_bell.dart';
@@ -190,6 +191,8 @@ void main() {
           home: Scaffold(
             appBar: AppBar(actions: [
               NotificationBell(api: _FakeApiClient()..unread = unread),
+              // As on the Social page, which seats the bell last.
+              const SizedBox(width: AppSpace.xs),
             ]),
           ),
         ));

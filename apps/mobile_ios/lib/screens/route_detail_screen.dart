@@ -2557,6 +2557,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       confirmLabel: l10n.routeDetailDelete,
     );
     if (!ok) return;
+    // mount-safe: it checks before it shows anything.
     if (_deleteRefusedAfterSignOut(context)) return;
     // Delete the cloud row first — if the API call succeeds, removing
     // the local file can't leave the cloud row dangling. The previous
