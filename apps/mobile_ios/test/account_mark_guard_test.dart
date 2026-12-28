@@ -14,6 +14,7 @@ const _taken = {
   'changed_items.dart _showFood': 'one answer from the server',
   'changed_items.dart _showRoutine': 'one answer from the server',
   'gym_session_draft.dart refreshOpenGymDraft': 'one answer from the server',
+  'local_gym_store.dart carryOutDiscards': 'one answer from the server',
   'local_gym_store.dart pullOne': 'one answer from the server',
   'local_routine_store.dart saveAsNew': 'copies a row the store holds',
   'local_routine_store.dart upsertFromServer': 'runs inside refreshWith',
@@ -25,6 +26,7 @@ const _taken = {
   'screens/checkpoint_checkin_screen.dart _buildBody':
       'as a bib is typed; the screen stays open for many stamps',
   'screens/gym_detail_screen.dart _deleteInner': 'compared, not written with',
+  'screens/gym_screen.dart _discardDraft': 'before it is confirmed',
   'screens/gym_screen.dart _saveDraftAsIs': 'one tap on a card',
   'screens/nutrition_screen.dart _accountCheck': 'compared, not written with',
   'screens/nutrition_screen.dart _addUsual': 'one tap on a food',
