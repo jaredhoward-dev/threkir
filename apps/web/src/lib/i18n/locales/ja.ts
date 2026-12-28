@@ -1507,6 +1507,7 @@ export const messages = {
 	"routeNew.cancelGenerating": "生成をキャンセル…",
 	"routeNew.generateRoute": "{distance} のルートを生成",
 	"routeNew.generateLoop": "{distance} のループを生成",
+	"routeNew.generateWaitingLocation": "現在地の取得を待っています。取得できしだいルートを生成します。",
 	"routeNew.generateProUpsell": "実際の道路網をたどるループ生成はPro特典です。今回は内蔵ジェネレーターを使用しました。",
 	"routeNew.aiRequestLabel": "希望するルートを説明",
 	"routeNew.aiRequestHint": "Pro：自然な文章で下の項目を自動入力します。生成する前に確認・調整してください。",

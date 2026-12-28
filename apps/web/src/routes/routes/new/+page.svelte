@@ -475,10 +475,16 @@
 	let endLabel = $state('');
 	let locating = $state({ start: false, end: false });
 	const locateRun = { start: 0, end: 0 };
+	/// The generation asked for while a position was on its way. Run at once it
+	/// would start from the map's centre, and the position would then be shown
+	/// as the start of a loop that is somewhere else.
+	let generateWaiting = $state.raw<(() => Promise<void>) | null>(null);
 
 	/// Any other way of choosing the point is the later choice, so a position
-	/// still on its way for it is dropped when it lands.
+	/// still on its way for it is dropped when it lands, with the generation
+	/// that was waiting for it.
 	function dropLocate(target: 'start' | 'end') {
+		if (locating[target]) generateWaiting = null;
 		locateRun[target]++;
 		locating[target] = false;
 	}
@@ -669,6 +675,7 @@
 		if (run !== locateRun[target]) return;
 		locating[target] = false;
 		if (!found.at) {
+			generateWaiting = null;
 			showToast(m(found.note), 'error');
 			return;
 		}
@@ -679,6 +686,28 @@
 		if (builder?.flyTo(point) === false) {
 			showToast(m('routeNew.loadMapToSeeLocation'), 'info');
 		}
+		await generateOnceLocated();
+	}
+
+	function waitsForLocation(generate: () => Promise<void>): boolean {
+		if (!locating.start && !locating.end) return false;
+		generateWaiting = generate;
+		return true;
+	}
+
+	async function generateOnceLocated() {
+		const generate = generateWaiting;
+		if (!generate || locating.start || locating.end) return;
+		// The point's own marker is drawn by an effect, and generating clears it.
+		await tick();
+		if (generateWaiting !== generate) return;
+		generateWaiting = null;
+		await generate();
+	}
+
+	function cancelGenerating() {
+		if (generateWaiting) generateWaiting = null;
+		else builder?.cancelGeneration();
 	}
 
 	function pickOnMap(target: 'start' | 'end') {
@@ -696,6 +725,7 @@
 	}
 
 	async function handleGenerateLoop() {
+		if (waitsForLocation(handleGenerateLoop)) return;
 		// Clear any prior shortfall + Pro-upsell affordances — this run decides
 		// anew (a later attempt that 400s/502s/succeeds must not keep showing
 		// an upsell from an earlier 403).
@@ -732,6 +762,7 @@
 		const unserved = strictOutcome;
 		const loop = unserved && !unserved.served ? unserved.shorterQuietLoop : undefined;
 		if (!unserved || !loop) return;
+		generateWaiting = null;
 		const ok = await builder?.drawGeneratedLoop(loop.coordinates);
 		if (!ok) return;
 		generateShortfall = null;
@@ -757,7 +788,7 @@
 	// loop instead of the out-and-back fallback. Aligns the target to it too.
 	async function generateLargestLoop() {
 		const largest = generateShortfall?.largestLoopM;
-		if (!largest) return;
+		if (!largest || waitsForLocation(generateLargestLoop)) return;
 		generateShortfall = null;
 		routingError = null;
 		targetKm = Math.round(largest / 100) / 10;
@@ -1457,8 +1488,8 @@
 							{/if}
 						</div>
 					{/if}
-					{#if builderBusy}
-						<button class="btn btn-outline" onclick={() => builder?.cancelGeneration()}>
+					{#if builderBusy || generateWaiting}
+						<button class="btn btn-outline" onclick={cancelGenerating}>
 							{m('routeNew.cancelGenerating')}
 						</button>
 					{:else}
@@ -1468,6 +1499,9 @@
 								: m('routeNew.generateLoop', { distance: `${targetDisplayValue.toFixed(1)} ${unitLabel}` })}
 						</button>
 					{/if}
+					<p class="pref-not-applied" aria-live="polite" data-testid="route-generate-waiting">
+						{generateWaiting ? m('routeNew.generateWaitingLocation') : ''}
+					</p>
 					{#if showGenerateProUpsell}
 						<p class="generate-upsell" role="note">
 							<ProUpsellLink message={m('routeNew.generateProUpsell')} testid="route-generate-pro-upsell" />

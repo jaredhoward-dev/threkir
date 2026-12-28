@@ -1528,6 +1528,7 @@ export const en = {
 	"routeNew.cancelGenerating": "Cancel generating…",
 	"routeNew.generateRoute": "Generate {distance} route",
 	"routeNew.generateLoop": "Generate {distance} loop",
+	"routeNew.generateWaitingLocation": "Waiting for your location. The route is generated once it arrives.",
 	"routeNew.generateProUpsell": "Loops traced on the real street network are a Pro perk — this one used the built-in generator.",
 	"routeNew.aiRequestLabel": "Describe the route you want",
 	"routeNew.aiRequestHint": "Pro: plain English fills the controls below. Review and adjust before generating.",

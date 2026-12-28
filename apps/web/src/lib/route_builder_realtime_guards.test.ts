@@ -486,6 +486,23 @@ test('routes/new/+page.svelte: every way of choosing a point drops a position st
 	}
 });
 
+test('routes/new/+page.svelte: every generation waits for a position still on its way', () => {
+	// Generate pressed while the start was being located drew the loop from the
+	// map's centre, and the page then showed the position as its start
+	// (decisions § 3541).
+	const src = read('src/routes/routes/new/+page.svelte');
+	const calls = [...src.matchAll(/builder\?\.generateLoop\(/g)].length;
+	let waiting = 0;
+	for (const name of ['handleGenerateLoop', 'generateLargestLoop']) {
+		const fn = src.match(new RegExp(`async function ${name}\\(\\) \\{[\\s\\S]*?\\n\\t\\}`))?.[0] ?? '';
+		const wait = fn.indexOf(`waitsForLocation(${name})`);
+		assert.ok(wait > 0 && wait < fn.indexOf('builder?.generateLoop('), `${name} must wait first`);
+		waiting++;
+	}
+	assert.equal(calls, waiting, 'a new caller of generateLoop must wait for the position too');
+	assert.match(src.match(/function dropLocate\([\s\S]*?\n\t\}/)?.[0] ?? '', /if \(locating\[target\]\) generateWaiting = null;/);
+});
+
 test('RouteBuilder: opening the map reads a position only when location is already allowed', () => {
 	const src = read('src/lib/components/RouteBuilder.svelte');
 	const start = src.match(/\n\tfunction startMap\(\)\s*\{[\s\S]*?\n\t\}/);

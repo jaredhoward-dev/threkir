@@ -1511,6 +1511,7 @@ export const messages = {
 	"routeNew.cancelGenerating": "Cancelar geração…",
 	"routeNew.generateRoute": "Gerar rota de {distance}",
 	"routeNew.generateLoop": "Gerar circuito de {distance}",
+	"routeNew.generateWaitingLocation": "Aguardando sua localização. A rota será gerada assim que ela chegar.",
 	"routeNew.generateProUpsell": "Circuitos traçados na rede de ruas real são uma vantagem Pro — este usou o gerador integrado.",
 	"routeNew.aiRequestLabel": "Descreva a rota que você quer",
 	"routeNew.aiRequestHint": "Pro: linguagem natural preenche os controles abaixo. Revise e ajuste antes de gerar.",
