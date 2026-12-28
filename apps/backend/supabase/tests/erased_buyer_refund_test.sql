@@ -11,7 +11,7 @@
 
 begin;
 
-select plan(39);
+select plan(40);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab77a000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -80,7 +80,7 @@ select is(pg_temp.kept(4), 'refunded', 'one already refunded does not');
 select is(
   (select array_agg(column_name::text order by column_name) from information_schema.columns
     where table_schema = 'public' and table_name = 'unmatched_payments' and data_type = 'uuid'),
-  array['event_id', 'id', 'record_id'], 'and nothing names a person');
+  array['event_id', 'id', 'paid_event_id', 'record_id'], 'and nothing names a person');
 select is(pg_temp.due(2) or pg_temp.due(3) or pg_temp.due(9) or pg_temp.due(10), false,
   'nothing is refunded while the date is on');
 
@@ -161,6 +161,8 @@ select is(pg_temp.kept(11), 'refunded 2031-07-06', 'a moved date takes the payme
 delete from events where id in (pg_temp.ev(2), pg_temp.ev(3));
 select is(pg_temp.kept(9), 'refund_due', 'an event deleted before its date owes it back');
 select is(pg_temp.kept(10), 'refunded', 'one for a class already held stands');
+select is(
+  (select count(*)::int from unmatched_payments where paid_event_id in (pg_temp.ev(2), pg_temp.ev(3))), 0, 'and neither names the event any more');
 
 -- ── A missing seat a person settled ─────────────────────────────────────────
 

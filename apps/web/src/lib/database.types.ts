@@ -7603,6 +7603,8 @@ export type Database = {
           failed_refund_ids: string[]
           id: string
           instance_start: string | null
+          paid_event_id: string | null
+          paid_instance_start: string | null
           part_refunded_at: string | null
           reason: string
           record_id: string | null
@@ -7621,6 +7623,8 @@ export type Database = {
           failed_refund_ids?: string[]
           id?: string
           instance_start?: string | null
+          paid_event_id?: string | null
+          paid_instance_start?: string | null
           part_refunded_at?: string | null
           reason: string
           record_id?: string | null
@@ -7639,6 +7643,8 @@ export type Database = {
           failed_refund_ids?: string[]
           id?: string
           instance_start?: string | null
+          paid_event_id?: string | null
+          paid_instance_start?: string | null
           part_refunded_at?: string | null
           reason?: string
           record_id?: string | null
@@ -9664,6 +9670,8 @@ export type Database = {
         Args: { p_event_id: string }
         Returns: {
           erased_dropped: number
+          erased_owed: number
+          erased_returned: number
           instance_start: string
           settled_order_ids: string[]
         }[]
