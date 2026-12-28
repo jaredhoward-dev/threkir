@@ -1539,7 +1539,9 @@ void main() {
       expect(find.byKey(loadError), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('race-course-unlink')));
-      await tester.pumpAndSettle();
+      // Settling would run the undo window out.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Course removed.'), findsOneWidget);
       await tester.tap(find.text('Undo'));
       await tester.pump();

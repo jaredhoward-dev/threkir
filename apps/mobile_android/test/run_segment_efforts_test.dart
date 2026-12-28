@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import '../lib/course_timing_note.dart';
 import '../lib/fitness_surface_requests.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -434,6 +435,9 @@ void main() {
       ]) {
         tester.binding.handleAppLifecycleStateChanged(state);
       }
+      // The resume also starts the auth client's own refresh timer.
+      Supabase.instance.client.auth.stopAutoRefresh();
+      await tester.pump(const Duration(milliseconds: 1));
       await _settle(tester);
       expect(api.asked, 2);
     });
