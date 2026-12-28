@@ -43,6 +43,9 @@ class _ReportSocial extends SocialService {
   @override
   Future<ClubView?> fetchClubBySlug(String slug) async => _club();
   @override
+  Future<bool> canReadEvent(String eventId) async => true;
+
+  @override
   Future<EventView?> fetchEventById(String eventId) async {
     final startsAt = DateTime.now().toUtc().add(const Duration(days: 7));
     return EventView(

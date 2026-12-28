@@ -7130,6 +7130,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get eventNotFound => 'Evento no encontrado.';
 
   @override
+  String get eventGone =>
+      'Este evento se eliminó o ya no puedes verlo. Los datos que aparecen aquí pueden estar desactualizados y no puedes cambiarlos.';
+
+  @override
   String get upcomingEventLoadFailed => 'No se pudo cargar tu próximo evento.';
 
   @override

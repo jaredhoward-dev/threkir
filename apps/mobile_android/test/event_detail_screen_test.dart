@@ -79,6 +79,9 @@ class _RsvpFailSocial extends SocialService {
   @override
   Future<ClubView?> fetchClubBySlug(String slug) async => null;
   @override
+  Future<bool> canReadEvent(String eventId) async => true;
+
+  @override
   Future<EventView?> fetchEventById(String eventId) async => EventView(
     row: EventRow(
       raceStartMode: 'host_go',
@@ -198,6 +201,7 @@ class _EventSocial extends SocialService {
   /// The occurrence's race session status, or null for none.
   String? raceStatus;
   bool raceReadFails = false;
+  int raceReads = 0;
   bool coursesReadFails = false;
   int coursesReads = 0;
 
@@ -421,6 +425,7 @@ class _EventSocial extends SocialService {
   ) async {
     await raceHolds[instance]?.future;
     if (raceReadFails) throw const SocketException('offline');
+    raceReads++;
     // As the service does: no row for a race it is owed asks for it again.
     if (raceStatus == null && startMode != 'host_go') await holdEnsure?.future;
     final status = raceStatus;
@@ -556,6 +561,16 @@ class _EventSocial extends SocialService {
 
   /// The page's realtime handler, for a change that lands mid-test.
   void Function()? onChange;
+
+  int looks = 0;
+  bool lookFails = false;
+
+  @override
+  Future<bool> canReadEvent(String eventId) async {
+    looks++;
+    if (lookFails || offline) throw const SocketException('offline');
+    return !eventGone;
+  }
 }
 
 /// Drives the Submit-time sheet's failure path: a recent-runs fetch that
@@ -869,6 +884,16 @@ void _tallTest(String description, WidgetTesterCallback body) =>
       await body(tester);
     });
 
+Widget _eventApp(SocialService social) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: EventDetailScreen(
+        social: social,
+        clubSlug: 'fake-slug',
+        eventId: 'fake-event-id',
+      ),
+    );
+
 class _RefusedEndSocial extends _EventSocial {
   _RefusedEndSocial() : super(club: _club('owner'), raceStatus: 'running');
 
@@ -1005,6 +1030,244 @@ void main() {
       social.resultsFail = true;
       await tester.pump(const Duration(minutes: 10));
       expect(find.byKey(const Key('event-results-stale')), findsNothing);
+    });
+  });
+
+  group('EventDetailScreen — a race armed while the page is open', () {
+    Future<_EventSocial> pumpAt(WidgetTester tester, Duration untilStart,
+        {String? status, String category = 'run'}) async {
+      final social = _EventSocial(
+        club: _club('owner'),
+        category: category,
+        raceStatus: status,
+      )..startsAt = DateTime.now().add(untilStart);
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      return social;
+    }
+
+    _tallTest('Arm and GO are seen with no realtime', (tester) async {
+      final social = await pumpAt(tester, const Duration(minutes: 30));
+      expect(find.text('Not armed'), findsOneWidget);
+      social.raceStatus = 'armed';
+      await tester.pump(const Duration(seconds: 38));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('race-go')), findsOneWidget);
+      social.raceStatus = 'running';
+      await tester.pump(const Duration(seconds: 38));
+      await tester.pump();
+      expect(find.text('End race'), findsOneWidget);
+    });
+
+    _tallTest('a failed check leaves the race as it was', (tester) async {
+      final social = await pumpAt(tester, const Duration(minutes: 30));
+      social.raceReadFails = true;
+      await tester.pump(const Duration(seconds: 38));
+      await tester.pump();
+      expect(find.text('Not armed'), findsOneWidget);
+      expect(find.byKey(const Key('race-session-error')), findsNothing);
+    });
+
+    _tallTest('a race days away, and a class, are not asked for',
+        (tester) async {
+      for (final (until, category) in [
+        (const Duration(days: 3), 'run'),
+        (const Duration(minutes: 30), 'class'),
+      ]) {
+        final social = await pumpAt(tester, until, category: category);
+        final before = social.raceReads;
+        await tester.pump(const Duration(minutes: 10));
+        expect(social.raceReads, before);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+
+  group('EventDetailScreen — covered by another screen', () {
+    _tallTest('reads wait, and one is asked on the way back', (tester) async {
+      final social = _EventSocial(club: _club('member'), raceStatus: 'running')
+        ..startsAt = DateTime.now();
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(navigator.push(MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('over')))));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final before = social.raceReads;
+      await tester.pump(const Duration(minutes: 20));
+      expect(social.raceReads, before);
+      navigator.pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(social.looks, 1);
+    });
+  });
+
+  group('EventDetailScreen — an event deleted or made private while open', () {
+    final gone = find.byKey(const Key('event-gone'));
+    Future<_EventSocial> pumpOpen(WidgetTester tester,
+        {String role = 'owner', String? status, DateTime? startsAt}) async {
+      final social = _EventSocial(
+        club: _club(role),
+        viewerRsvp: 'going',
+        raceStatus: status,
+        attendees: [
+          AttendeeView(
+              userId: 'u-viewer',
+              status: 'going',
+              displayName: 'Me',
+              attendance: null),
+        ],
+      )..startsAt = startsAt;
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      return social;
+    }
+
+    Future<void> comeBack(WidgetTester tester) async {
+      void go(AppLifecycleState s) =>
+          tester.binding.handleAppLifecycleStateChanged(s);
+      go(AppLifecycleState.inactive);
+      go(AppLifecycleState.hidden);
+      go(AppLifecycleState.inactive);
+      go(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    Finder button(String text) => find.ancestor(
+        of: find.text(text, skipOffstage: false),
+        matching: find.bySubtype<FilledButton>(skipOffstage: false));
+
+    bool enabled(WidgetTester tester, Finder f) => tester
+        .widget<ButtonStyleButton>(find.descendant(
+            of: f,
+            matching: find.bySubtype<ButtonStyleButton>(skipOffstage: false),
+            matchRoot: true,
+            skipOffstage: false))
+        .enabled;
+
+    _tallTest('it says so, keeps the page and turns its writes off',
+        (tester) async {
+      final social = await pumpOpen(tester);
+      expect(enabled(tester, find.byKey(const Key('event-rsvp-going'))), isTrue);
+      social.eventGone = true;
+      social.onChange!();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(gone, findsOneWidget);
+      expect(find.text('Saturday Long Run'), findsWidgets);
+      expect(find.text('Me'), findsOneWidget);
+      expect(
+          enabled(tester, find.byKey(const Key('event-rsvp-going'))), isFalse);
+      expect(enabled(tester, find.byKey(const ValueKey('race-arm'))), isFalse);
+      expect(enabled(tester, button('Submit my time')), isFalse);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget,
+          reason: 'the answer given stays on screen');
+      expect(social.writes, isEmpty);
+      expect(social.clearCalls, 0);
+    });
+
+    _tallTest('a read that failed never says it', (tester) async {
+      final social = await pumpOpen(tester);
+      social.offline = true;
+      social.onChange!();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 50));
+      await comeBack(tester);
+      expect(social.looks, 1);
+      expect(gone, findsNothing);
+      expect(enabled(tester, find.byKey(const Key('event-rsvp-going'))), isTrue);
+    });
+
+    _tallTest('it is asked on the way back, and taken back when it can be read',
+        (tester) async {
+      final social = await pumpOpen(tester)
+        ..eventGone = true;
+      await comeBack(tester);
+      expect(gone, findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+      social.offline = true;
+      await tester.tap(find.descendant(of: gone, matching: find.text('Retry')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(gone, findsOneWidget);
+      social
+        ..offline = false
+        ..eventGone = false;
+      await comeBack(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(gone, findsNothing);
+      expect(enabled(tester, find.byKey(const Key('event-rsvp-going'))), isTrue);
+    });
+
+    _tallTest('a refused answer asks, and is not said to be the event gone',
+        (tester) async {
+      final social = await pumpOpen(tester)
+        ..rsvpRefusal = StateError('refused');
+      await tester.tap(find.text('Maybe'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.looks, 1);
+      expect(gone, findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+      social.eventGone = true;
+      await tester.tap(find.text('Maybe'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(gone, findsOneWidget);
+    });
+
+    _tallTest('another date is not drawn from an event that is gone',
+        (tester) async {
+      final social = _EventSocial(club: _club('member'))
+        ..startsAt = DateTime.now().add(const Duration(days: 2))
+        ..recurrenceFreq = 'weekly'
+        ..attendees = const [
+          AttendeeView(userId: 'u-1', status: 'going', displayName: 'Ana'),
+        ];
+      await tester.pumpWidget(_eventApp(social));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      social
+        ..eventGone = true
+        ..attendees = const [];
+      await tester.tap(find.byType(ChoiceChip).at(1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(gone, findsOneWidget);
+      expect(find.text('Ana', skipOffstage: false), findsOneWidget);
+      expect(tester.widget<ChoiceChip>(find.byType(ChoiceChip).first).selected,
+          isTrue);
+    });
+
+    _tallTest('its results stay when the poll finds nothing', (tester) async {
+      final social = await pumpOpen(tester, status: 'running');
+      social
+        ..eventGone = true
+        ..raceStatus = null
+        ..attendees = const [];
+      await tester.pump(const Duration(seconds: 151));
+      await tester.pump();
+      expect(gone, findsOneWidget);
+      expect(find.text('End race'), findsOneWidget);
+      expect(enabled(tester, button('End race')), isFalse);
+    });
+
+    _tallTest('no race and an unread event is not a race taken away',
+        (tester) async {
+      final social = await pumpOpen(tester, status: 'running');
+      social
+        ..lookFails = true
+        ..raceStatus = null;
+      await tester.pump(const Duration(seconds: 151));
+      await tester.pump();
+      expect(gone, findsNothing);
+      expect(find.text('End race'), findsOneWidget);
     });
   });
 

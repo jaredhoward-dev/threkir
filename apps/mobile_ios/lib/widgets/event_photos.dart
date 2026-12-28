@@ -49,6 +49,10 @@ class EventPhotos extends StatefulWidget implements SliverSection {
   /// gallery read-only.
   final bool canAdd;
 
+  /// The event can no longer be written to: the photos stay, their actions
+  /// and Add are off.
+  final bool readOnly;
+
   /// The viewer's runs inside this occurrence's photo window, for the
   /// non-finisher "which run is this from?" picker. Injected so the widget
   /// stays free of `SocialService`.
@@ -76,6 +80,7 @@ class EventPhotos extends StatefulWidget implements SliverSection {
     this.currentUserId,
     this.pickImageOverride,
     this.clock,
+    this.readOnly = false,
   });
 
   @override
@@ -468,7 +473,8 @@ class _EventPhotosState extends State<EventPhotos> {
             if (widget.canAdd)
               TextButton.icon(
                 key: const ValueKey('event-photo-add'),
-                onPressed: _uploading ? null : _openPhotoFlow,
+                onPressed:
+                    _uploading || widget.readOnly ? null : _openPhotoFlow,
                 icon: const Icon(Icons.add_a_photo_outlined, size: 18),
                 label: Text(
                   _uploading
@@ -485,7 +491,8 @@ class _EventPhotosState extends State<EventPhotos> {
             alignment: AlignmentDirectional.centerEnd,
             child: TextButton.icon(
               key: const ValueKey('event-photo-add-host'),
-              onPressed: _uploading ? null : _openHostPhotoFlow,
+              onPressed:
+                  _uploading || widget.readOnly ? null : _openHostPhotoFlow,
               icon: const Icon(Icons.photo_camera, size: 18),
               label: Text(l10n.eventAddOccurrencePhoto),
             ),
@@ -565,9 +572,14 @@ class _EventPhotosState extends State<EventPhotos> {
         hidden: p.hiddenAt != null,
         busy: _busyId == p.id,
         onTap: () => _openLightbox(p),
-        onHide: _steward && p.hiddenAt == null ? () => _hide(p) : null,
-        onRestore: _steward && p.hiddenAt != null ? () => _restore(p) : null,
-        onDelete: widget.currentUserId != null &&
+        onHide: _steward && !widget.readOnly && p.hiddenAt == null
+            ? () => _hide(p)
+            : null,
+        onRestore: _steward && !widget.readOnly && p.hiddenAt != null
+            ? () => _restore(p)
+            : null,
+        onDelete: !widget.readOnly &&
+                widget.currentUserId != null &&
                 p.ownerId == widget.currentUserId
             ? () => _delete(p)
             : null,
