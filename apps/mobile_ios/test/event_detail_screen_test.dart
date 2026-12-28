@@ -547,6 +547,8 @@ class _EventSocial extends SocialService {
   @override
   Future<void> clearRsvp(String eventId, DateTime instance) async {
     clearCalls++;
+    final refusal = rsvpRefusal;
+    if (refusal != null) throw refusal;
     await _write('clear');
   }
 
@@ -4594,6 +4596,28 @@ void main() {
         expect(find.text(l10n.eventPaidCancelOnWeb), findsOneWidget);
         expect(find.text(l10n.eventGiveUpPlaceBody), findsNothing);
       }
+      expect(social.writes, isEmpty);
+      await clearBanner(tester);
+    });
+
+    _tallTest('a paid place on an event whose price is gone is kept by the '
+        'server, and the phone says where to cancel (decisions § 3488)',
+        (tester) async {
+      final social = goingOnPriced()
+        ..priced = false
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_place_paid', code: 'P0001');
+      await pumpEvent(tester, social);
+      await tester.pump();
+      for (final label in [l10n.eventRsvpGoing, l10n.eventRsvpDeclined]) {
+        await answer(tester, label);
+        expect(find.text(l10n.eventPaidCancelOnWeb), findsOneWidget);
+        expect(find.text(l10n.eventPaidCancelOnWebOpen), findsOneWidget);
+        expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+        expect(find.text(l10n.errorStateRetry), findsNothing);
+      }
+      expect(social.clearCalls, 1);
+      expect(social.rsvpCalls, 1);
       expect(social.writes, isEmpty);
       await clearBanner(tester);
     });

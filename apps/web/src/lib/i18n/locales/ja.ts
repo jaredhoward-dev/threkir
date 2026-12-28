@@ -7273,6 +7273,7 @@ export const messages = {
 	"clubEvent.giveUpPlaceMessage": "参加は取り消され、あなたの枠はキャンセル待ちの人に回ります。このイベントは現在有料のため、後で参加し直すには枠の料金を支払う必要があります。",
 	"clubEvent.giveUpPlaceConfirm": "枠を手放す",
 	"clubEvent.placeGivenUp": "参加を取り消しました。枠は解放されました。",
+	"clubEvent.paidPlaceKept": "この枠は支払い済みのため、回答は変更されていません。返金を受けるには登録をキャンセルしてください。ここでキャンセルできない場合は主催者に連絡してください。",
 	"clubEvent.refundInitiated": "返金を開始しました。反映まで数日かかる場合があります。あなたの枠は解放されました。",
 	"clubEvent.reservationReleased": "登録をキャンセルしました。確保された枠は解放されました。",
 	"clubEvent.refundPending": "返金処理中",

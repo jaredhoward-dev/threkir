@@ -7297,6 +7297,7 @@ export const en = {
 	"clubEvent.giveUpPlaceMessage": "You won't be going any more, and your place opens up for someone on the waitlist. The event has a price now, so coming back later means paying for a place.",
 	"clubEvent.giveUpPlaceConfirm": "Give up my place",
 	"clubEvent.placeGivenUp": "You're no longer going. Your place is released.",
+	"clubEvent.paidPlaceKept": "This place was paid for, so your answer wasn't changed. Cancel your registration to get your refund, or contact the host if you can't cancel it here.",
 	"clubEvent.refundInitiated": "Refund started — it can take a few days to appear. Your spot has been released.",
 	"clubEvent.reservationReleased": "Registration cancelled. Your held spot is released.",
 	"clubEvent.refundPending": "Refund in progress",

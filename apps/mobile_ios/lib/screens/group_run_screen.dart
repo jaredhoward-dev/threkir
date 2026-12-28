@@ -341,7 +341,14 @@ class _GroupRunScreenState extends State<GroupRunScreen>
       // A reload that fails after a refusal's banner must not replace it.
       if (mounted && !calledOff && !dateGone) {
         final l10n = AppLocalizations.of(context);
-        showTopBanner(context, l10n.eventRsvpFailed(friendlyError(l10n, err)));
+        final paid = isPaidPlaceRefusal(err);
+        showTopBanner(
+          context,
+          paid
+              ? l10n.eventPaidCancelOnWeb
+              : l10n.eventRsvpFailed(friendlyError(l10n, err)),
+          duration: Duration(seconds: paid ? 6 : 3),
+        );
         unawaited(_checkStillThere());
       }
     } finally {

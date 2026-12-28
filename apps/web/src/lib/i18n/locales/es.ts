@@ -7278,6 +7278,7 @@ export const messages = {
 	"clubEvent.giveUpPlaceMessage": "Dejarás de asistir y tu plaza quedará libre para alguien de la lista de espera. El evento ahora tiene precio, así que para volver más adelante tendrás que pagar una plaza.",
 	"clubEvent.giveUpPlaceConfirm": "Renunciar a mi plaza",
 	"clubEvent.placeGivenUp": "Ya no asistirás. Tu plaza ha quedado libre.",
+	"clubEvent.paidPlaceKept": "Esta plaza está pagada, así que tu respuesta no ha cambiado. Cancela tu inscripción para recibir el reembolso o contacta con el organizador si no puedes cancelarla aquí.",
 	"clubEvent.refundInitiated": "Reembolso iniciado: puede tardar unos días en aparecer. Tu plaza ha quedado libre.",
 	"clubEvent.reservationReleased": "Inscripción cancelada. Tu plaza reservada ha quedado libre.",
 	"clubEvent.refundPending": "Reembolso en curso",

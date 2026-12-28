@@ -2309,12 +2309,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     if (!mounted) return false;
     final l10n = AppLocalizations.of(context);
     if (held) {
-      _sayOutcome(
-        l10n.eventPaidCancelOnWeb,
-        duration: const Duration(seconds: 8),
-        actionLabel: l10n.eventPaidCancelOnWebOpen,
-        onAction: () => _claimOnWeb(e),
-      );
+      _sayPaidPlace(e);
       return false;
     }
     final going = _viewerGoing || _currentRsvp(e) == 'going';
@@ -2324,6 +2319,16 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       title: l10n.eventGiveUpPlaceTitle,
       body: l10n.eventGiveUpPlaceBody,
       confirmLabel: l10n.eventGiveUpPlaceConfirm,
+    );
+  }
+
+  void _sayPaidPlace(EventView e) {
+    final l10n = AppLocalizations.of(context);
+    _sayOutcome(
+      l10n.eventPaidCancelOnWeb,
+      duration: const Duration(seconds: 8),
+      actionLabel: l10n.eventPaidCancelOnWebOpen,
+      onAction: () => _claimOnWeb(e),
     );
   }
 
@@ -2395,6 +2400,15 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       if (mounted) setState(() => _busy = false);
       return;
     } catch (err) {
+      // Paid for before the price came off, so the check above let it through
+      // (decisions § 3488).
+      if (isPaidPlaceRefusal(err)) {
+        if (!mounted) return;
+        _sayPaidPlace(e);
+        await _load();
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       // RSVP is the primary action, so its failure says why (offline, signed
       // out, refused) and offers Retry only where a retry can succeed — not a
       // blanket "Please try again" (issue #1374 FS-9).

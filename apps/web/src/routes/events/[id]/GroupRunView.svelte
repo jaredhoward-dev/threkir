@@ -28,7 +28,7 @@
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { courseTimesOccurrence } from '#lib/social/event_park_course.ts';
 	import { describeRecurrence } from '#lib/social/recurrence.ts';
-	import { sendRsvp } from '#lib/social/rsvp_send.ts';
+	import { isPaidPlaceRefusal, sendRsvp } from '#lib/social/rsvp_send.ts';
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -192,7 +192,9 @@
 				event = { ...answered, viewer_rsvp_known: false };
 			}
 		} catch (e) {
-			rsvpError = errorCopy(e, m, 'events/[id]: group run rsvp', 'clubEvent.rsvpFailed');
+			rsvpError = isPaidPlaceRefusal(e)
+				? m('clubEvent.paidPlaceKept')
+				: errorCopy(e, m, 'events/[id]: group run rsvp', 'clubEvent.rsvpFailed');
 			void checkStillThere();
 		} finally {
 			rsvpBusy = false;

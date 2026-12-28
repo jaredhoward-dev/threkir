@@ -784,6 +784,12 @@ bool isDateGoneRefusal(Object error) =>
     error is PostgrestException &&
     error.message == 'event_occurrence_not_found';
 
+/// Whether [error] is the server keeping a place a payment stands behind
+/// (`event_attendees_keep_paid_place`, 20280717100000). It is cancelled on the
+/// web, which refunds it.
+bool isPaidPlaceRefusal(Object error) =>
+    error is PostgrestException && error.message == 'event_place_paid';
+
 /// All Supabase calls for the social layer. Instances are notifier-backed so
 /// the screens can subscribe to refresh events (joined a club, posted an
 /// update, RSVP'd) without threading callbacks. One instance per app.
