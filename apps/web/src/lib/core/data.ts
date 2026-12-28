@@ -2187,7 +2187,8 @@ async function uploadRunTrack(
 }
 
 /// Give a run that was saved without its map the track an import found for it
-/// later. Heart rate is kept only with consent, as in `saveRun`. False when the
+/// later, and the bests read from it where it has none. Heart rate is kept only
+/// with consent, as in `saveRun`. False when the
 /// run has a map by now or is gone. Throws when the track did not land, so the
 /// importer reports it and tries again next time.
 export async function attachRunTrack(
@@ -2205,16 +2206,20 @@ export async function attachRunTrack(
 	const path = `${userId}/${name}`;
 	const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
 	const bucket = supabase.storage.from(BUCKETS.runs);
+	const bests = { ...input.embedded_bests };
 	return attachTrackWhereNone({
 		row: async () => {
 			const { data, error } = await supabase
 				.from(TABLES.runs)
-				.select('track_url')
+				.select('track_url, fastest_5k_s, fastest_10k_s, fastest_half_marathon_s, fastest_marathon_s')
 				.eq('id', runId)
 				.eq('user_id', userId)
 				.maybeSingle();
 			if (error) throw dbError(error);
 			if (!data) return 'gone';
+			for (const best of Object.keys(bests) as EmbeddedBestColumn[]) {
+				if (data[best] !== null) delete bests[best];
+			}
 			return data.track_url === null ? 'no_map' : 'mapped';
 		},
 		upload: async (replace) => {
@@ -2237,7 +2242,7 @@ export async function attachRunTrack(
 		link: async () => {
 			const { data, error } = await supabase
 				.from(TABLES.runs)
-				.update({ ...input.embedded_bests, track_url: path })
+				.update({ ...bests, track_url: path })
 				.eq('id', runId)
 				.eq('user_id', userId)
 				.is('track_url', null)

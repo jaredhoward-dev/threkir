@@ -1,4 +1,4 @@
-// `fillRunHeartRate` in data.ts, run for real over an account whose database
+// `fillRunHeartRate` and `attachRunTrack` in data.ts, run for real over an account whose database
 // takes heart rate out of any write made without health-data consent, as the
 // `runs_health_hr_gate` trigger does:
 //   npx tsx --test src/lib/core/fill_run_heart_rate.test.ts
@@ -14,6 +14,9 @@ import { createClient } from '@supabase/supabase-js';
 interface Row {
 	metadata: Record<string, unknown>;
 	hr_series_url: string | null;
+	track_url?: string | null;
+	fastest_5k_s?: number | null;
+	fastest_10k_s?: number | null;
 }
 
 const account = {
@@ -46,7 +49,7 @@ async function answer(input: string | URL | Request, init?: RequestInit): Promis
 		}
 	}
 	return Response.json([
-		{ ...run, id, track_url: null, updated_at: '2026-06-01T07:00:00+00:00', avg_bpm: run.metadata.avg_bpm ?? null },
+		{ track_url: null, ...run, id, updated_at: '2026-06-01T07:00:00+00:00', avg_bpm: run.metadata.avg_bpm ?? null },
 	]);
 }
 
@@ -76,7 +79,7 @@ registerHooks({
 	},
 });
 
-const { fillRunHeartRate } = await import('./data.ts');
+const { attachRunTrack, fillRunHeartRate } = await import('./data.ts');
 
 const none = (): Row => ({ metadata: { title: 'Morning' }, hr_series_url: null });
 
@@ -97,4 +100,13 @@ test('heart rate the database left out, consent having just been withdrawn, is n
 	account.writes = [];
 	assert.equal(await fillRunHeartRate('c', average), false);
 	assert.deepEqual(account.writes, [], 'the remembered yes is dropped');
+});
+
+test('a map brings only the bests its run does not have (decisions § 3507)', async () => {
+	account.consent = true;
+	account.runs = { d: { ...none(), fastest_5k_s: 1500, fastest_10k_s: null } };
+	const track = [{ lat: 1, lng: 2 }, { lat: 1.1, lng: 2 }];
+	assert.equal(await attachRunTrack('d', { track, embedded_bests: { fastest_5k_s: 1400, fastest_10k_s: 3000 } }), true);
+	const { track_url, fastest_5k_s, fastest_10k_s } = account.runs.d;
+	assert.deepEqual([track_url, fastest_5k_s, fastest_10k_s], ['user-1/d.json.gz', 1500, 3000]);
 });
