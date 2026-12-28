@@ -188,7 +188,8 @@ void main() {
           'settled_order_ids': ['o1'],
           'erased_dropped': 0,
           'erased_owed': 0,
-          'erased_returned': 0,
+          'second_owed': 0,
+          'other_returned': 0,
         },
       ],
     );

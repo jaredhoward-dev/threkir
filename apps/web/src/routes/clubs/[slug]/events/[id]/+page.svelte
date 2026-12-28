@@ -3713,6 +3713,9 @@
 							{#if row.state.owed > 0}
 								<p>{m('clubEvent.occurrenceRefundsOwed', { n: row.state.owed })}</p>
 							{/if}
+							{#if row.state.second > 0}
+								<p>{m('clubEvent.occurrenceRefundsSecond', { n: row.state.second })}</p>
+							{/if}
 							{#if row.state.inFlight > 0}
 								<p>{m('clubEvent.occurrenceRefundsInFlight', { n: row.state.inFlight })}</p>
 							{/if}
@@ -3728,7 +3731,7 @@
 							{#if row.state.done > 0}
 								<p>{m('clubEvent.occurrenceRefundsDone', { n: row.state.done })}</p>
 							{/if}
-							{#if row.state.owed > 0 && !row.cancelled}
+							{#if row.state.second > 0 || (row.state.owed > 0 && !row.cancelled)}
 								<p>{m('clubEvent.occurrenceRefundsAuto')}</p>
 							{/if}
 							{#if canRefundNow(row)}

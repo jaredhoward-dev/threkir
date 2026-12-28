@@ -370,6 +370,37 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
 	});
 
+	test('a second payment is counted on a cancelled date, with nothing to press for it', async ({ page }) => {
+		const title = `e2e-hostcancel-twice ${Date.now()}`;
+		const startsAt = weeksOut(1);
+		const id = await pricedClass(title, startsAt);
+		await insertOrder(id, startsAt, USER_B.id, 'refunded', true);
+		await cancelAsService(id, startsAt);
+		const admin = getAdminClient();
+		const { data: order, error } = await admin.from('event_orders').select('id').eq('event_id', id).single();
+		if (error) throw new Error(`order read failed: ${error.message}`);
+		const paymentIntent = `pi_e2e_second_${Date.now()}`;
+		cleanups.push(async () => {
+			await admin.from('unmatched_payments').update({ state: 'refunded' }).eq('stripe_payment_intent_id', paymentIntent);
+		});
+		const { error: secondError } = await admin.from('unmatched_payments').insert({
+			stripe_payment_intent_id: paymentIntent,
+			reason: 'second_payment',
+			state: 'refund_due',
+			record_id: order.id,
+			amount_cents: 2200,
+			currency: 'usd'
+		});
+		if (secondError) throw new Error(`second payment insert failed: ${secondError.message}`);
+
+		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
+		const panel = page.getByTestId('occurrence-refunds');
+		await expect(panel).toContainText("1 extra payment for a place already paid for hasn't been refunded yet.");
+		await expect(panel).toContainText('We try again every hour.');
+		await expect(panel).toContainText('1 refund is done.');
+		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
+	});
+
 	test('a date the series no longer has shows who paid for it, and Refund now asks first and does not call it off', async ({ page }) => {
 		const title = `e2e-dropped ${Date.now()}`;
 		const [first, second] = [weeksOut(1), weeksOut(2)];

@@ -294,7 +294,7 @@ const KEPT_PAYMENT = {
 test('/privacy and /delete-account say a second payment is recorded while its registration still exists', () => {
 	const read = (path: string) => readFileSync(resolve(repoRoot, path), 'utf-8');
 	const second = read('apps/web/src/routes/privacy/+page.svelte').match(/<li data-testid="unmatched-payment-record">.*<\/li>/)?.[0] ?? '';
-	for (const phrase of ['whether or not you delete your account', 'until it is refunded, or a person has sorted it out, and for 180 days afterwards', "Stripe's ID for the payment", 'the amount and currency']) {
+	for (const phrase of ['whether or not you delete your account', 'until it is refunded, or a person has sorted it out, and for 180 days afterwards', "Stripe's ID for the payment", 'the amount and currency', "the event's ID and the date of the registration", 'The host is told how many second payments are still owed for that date, and never whose they are']) {
 		assert.ok(second.includes(phrase), `/privacy section 7 no longer says: ${phrase}`);
 	}
 	const body = read('apps/web/src/lib/i18n/locales/en.ts').match(/"deleteAccount\.s4KeptPaymentBody": "(.*)"/)?.[1] ?? '';

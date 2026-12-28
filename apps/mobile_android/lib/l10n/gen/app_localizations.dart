@@ -32710,6 +32710,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} registrant hasn\'t} other{{count} registrants haven\'t}} been refunded yet.'**
   String eventRefundsOwed(int count);
 
+  /// Refunds list: money from people who paid twice for the same place, sent back by the server and not by Refund now
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} extra payment for a place already paid for hasn\'t} other{{count} extra payments for places already paid for haven\'t}} been refunded yet. You don\'t need to do anything.'**
+  String eventRefundsSecond(int count);
+
   /// Refunds list: refunds sent and not confirmed yet
   ///
   /// In en, this message translates to:

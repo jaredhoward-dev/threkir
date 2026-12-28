@@ -21359,6 +21359,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String eventRefundsSecond(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pagamentos a mais por lugares já pagos ainda não foram reembolsados',
+      one: '$count pagamento a mais por um lugar já pago ainda não foi reembolsado',
+    );
+    return '$_temp0. Não precisa de fazer nada.';
+  }
+
+  @override
   String eventRefundsInFlight(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -50968,6 +50979,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       one: '$count pessoa inscrita ainda não foi reembolsada',
     );
     return '$_temp0.';
+  }
+
+  @override
+  String eventRefundsSecond(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pagamentos a mais por vagas já pagas ainda não foram reembolsados',
+      one: '$count pagamento a mais por uma vaga já paga ainda não foi reembolsado',
+    );
+    return '$_temp0. Você não precisa fazer nada.';
   }
 
   @override
