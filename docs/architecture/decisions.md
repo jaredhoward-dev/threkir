@@ -39086,7 +39086,7 @@ PLACE## 3504. An order keeps the refund policy it was sold under, and the event 
 
 **The phone** opens a run's map before it adds readings beside it, as web does. Heart rate along the map means the run has it, and the waiting file is dropped; a map that cannot be read keeps the file for a later try and is never counted as the server refusing the readings.
 
-Nothing a run has is replaced, the bests written with a map included: `attachRunTrack` now sends only those the run lacks. A run's visibility is not looked at: a public run without a map that gets one shows it from then on, with privacy zones applied, as with the Strava archive since § 3399.
+Nothing a run has is replaced, the bests written with a map included: web's `attachRunTrack` and the phone's `attachImportedTrack` now send only those the run lacks. A run's visibility is not looked at: a public run without a map that gets one shows it from then on, with privacy zones applied, as with the Strava archive since § 3399.
 
 ## 3508. A runner is told when a safety contact's account goes, and an erased runner leaves the alerts they raised
 
