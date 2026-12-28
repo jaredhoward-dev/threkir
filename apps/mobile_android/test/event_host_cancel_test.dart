@@ -184,11 +184,34 @@ void main() {
         'instance_start': '2026-07-08T18:00:00+00:00',
         'settled_order_ids': ['a'],
         'erased_dropped': 2,
+        'erased_owed': 0,
+        'erased_returned': 0,
       },
     ]);
     final state = occurrenceRefunds(orders, {}).single.state;
     expect((state.settled, state.dropped), (1, 3));
     expect(markedRefundOrders([row('a')], []).single.settled, isFalse);
+  });
+
+  test('a refund owed to an erased buyer is counted until the money is back, '
+      'and one the bank sent back is said to be that', () {
+    final orders = markedRefundOrders([], [
+      {
+        'instance_start': '2026-07-08T18:00:00+00:00',
+        'settled_order_ids': <String>[],
+        'erased_dropped': 0,
+        'erased_owed': 2,
+        'erased_returned': 1,
+      },
+    ]);
+    for (final cancelled in [
+      <DateTime>{},
+      {at}
+    ]) {
+      final state = occurrenceRefunds(orders, cancelled).single.state;
+      expect((state.owed, state.returned, state.dropped, state.settled),
+          (2, 1, 0, 0));
+    }
   });
 
   test('occurrenceRefunds: one entry per date with a refund, in date order, '

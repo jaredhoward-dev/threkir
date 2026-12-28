@@ -174,7 +174,8 @@ class RefundableOrder {
 
 /// [orders] rows with `event_refund_marks` on them: which a person has settled,
 /// and one order with nothing to tell it apart for each payment of a buyer who
-/// erased their account. Twin of web's `markedOrders`.
+/// erased their account: on a dropped date, owed back, or sent back by the bank.
+/// Twin of web's `markedOrders`.
 List<RefundableOrder> markedRefundOrders(
   Iterable<Map<String, dynamic>> orders,
   Iterable<Map<String, dynamic>> marks,
@@ -182,16 +183,27 @@ List<RefundableOrder> markedRefundOrders(
   final settled = {
     for (final m in marks) ...(m['settled_order_ids'] as List).cast<Object?>()
   };
+  Iterable<RefundableOrder> erased(Map<String, dynamic> m, String count,
+      {String status = 'paid', bool owed = false}) sync* {
+    for (var i = 0; i < (m[count] as int); i++) {
+      final order = RefundableOrder.fromRow({
+        'instance_start': m['instance_start'],
+        'status': status,
+        'refund_owed_at': owed ? m['instance_start'] : null,
+        'date_dropped_at': m['instance_start'],
+      });
+      if (order != null) yield order;
+    }
+  }
+
   return [
     for (final row in orders)
       ?RefundableOrder.fromRow(row, settledIds: settled),
-    for (final m in marks)
-      for (var i = 0; i < (m['erased_dropped'] as int); i++)
-        ?RefundableOrder.fromRow({
-          'instance_start': m['instance_start'],
-          'status': 'paid',
-          'date_dropped_at': m['instance_start'],
-        }),
+    for (final m in marks) ...[
+      ...erased(m, 'erased_dropped'),
+      ...erased(m, 'erased_owed', owed: true),
+      ...erased(m, 'erased_returned', status: 'refund_failed'),
+    ],
   ];
 }
 

@@ -3,11 +3,13 @@
 --
 -- Pins which orders count as settled by a person, that an erased buyer's payment
 -- on a dropped date is counted and not named, that only an organiser of the club is
--- told, and which payments Refund now leaves alone on a dropped date.
+-- told, and which payments Refund now leaves alone on a dropped date. And that a
+-- refund owed to an erased buyer, or sent back by the bank, is counted until the
+-- money is back (migration 20280725800000, decisions § 3529).
 
 begin;
 
-select plan(15);
+select plan(25);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('ab03a000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -27,7 +29,8 @@ declare
   v text;
 begin
   perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.person(who), 'role', 'authenticated')::text, true);
-  select string_agg(to_char(m.instance_start at time zone 'UTC', 'MM-DD') || ' [' || pg_temp.short(m.settled_order_ids) || '] ' || m.erased_dropped,
+  select string_agg(to_char(m.instance_start at time zone 'UTC', 'MM-DD') || ' [' || pg_temp.short(m.settled_order_ids) || '] ' || m.erased_dropped
+                    || case when m.erased_owed + m.erased_returned > 0 then format(' owed %s returned %s', m.erased_owed, m.erased_returned) else '' end,
                     '; ' order by m.instance_start)
     into v from public.event_refund_marks(pg_temp.ev(e)) m;
   perform set_config('request.jwt.claims', '', true);
@@ -89,7 +92,42 @@ select is(pg_temp.left_alone('2031-03-15 10:00+00'), '5', 'and no longer left al
 update event_orders set refund_owed_at = null where id = pg_temp.ord(2);
 insert into event_exceptions (event_id, instance_start, cancelled_by)
 values (pg_temp.ev(1), '2031-03-15 10:00+00', pg_temp.person(1));
-select is(pg_temp.told(1, 1), '03-08 [7] 0; 03-15 [3] 0', 'the date called off, only money already back is settled');
+select is(pg_temp.told(1, 1), '03-08 [7] 0; 03-15 [3] 0 owed 2 returned 0', 'the date called off, only money already back is settled, and the erased are owed');
+
+-- ── An erased buyer's refund, until the money is back (§ 3529) ───────────────
+
+create function pg_temp.refund_state(n int, s text, back timestamptz default null) returns void language sql as $$
+  update unmatched_payments set state = s, state_changed_at = now(), refunded_at = coalesce(back, refunded_at) where id = pg_temp.ord(n);
+$$;
+select pg_temp.refund_state(5, 'refunded');
+select is(pg_temp.told(1, 1), '03-08 [7] 0; 03-15 [3] 0 owed 1 returned 0', 'one Stripe has taken is not owed, and one it refused still is');
+select pg_temp.refund_state(5, 'refunded', now());
+select pg_temp.refund_state(5, 'refund_failed');
+select is(pg_temp.told(1, 1), '03-08 [7] 0; 03-15 [3] 0 owed 1 returned 1', 'one the bank sent back is counted as that');
+select is(
+  (select event_id is null and instance_start is null from unmatched_payments where id = pg_temp.ord(5)), true,
+  'and names no date a refund goes by, so a cancel cannot send it twice');
+select is(
+  (select count(*)::int from unmatched_refunds_due(100) d where d.record_id = pg_temp.ord(5)), 0, 'nor does the sweep');
+select settle_payment_problem(pg_temp.ord(5), 'refund_returned', 'bank transfer');
+select is(pg_temp.told(1, 1), '03-08 [7] 0; 03-15 [3] 0 owed 1 returned 0', 'paid back by hand it is off the list');
+
+-- Owed, and sent back, before the buyer erased their account.
+update event_orders set refund_owed_at = now() where id = pg_temp.ord(2);
+delete from auth.users where id in (pg_temp.person(2), pg_temp.person(3), pg_temp.person(7), pg_temp.person(8));
+select is(pg_temp.told(1, 1), '03-08 [] 0 owed 0 returned 1; 03-15 [] 0 owed 2 returned 0',
+  'an erasure takes nothing owed off the list, and puts nothing settled on it');
+select is(
+  (select event_id from unmatched_payments where id = pg_temp.ord(2)), pg_temp.ev(1), 'Refund now finds one owed before the erasure');
+select is(
+  (select event_id from unmatched_payments where id = pg_temp.ord(3)), null, 'and not one already paid back by hand');
+select is(pg_temp.told(12, 1), null, 'nobody else is told of these');
+update events set recurrence_until = null where id = pg_temp.ev(1);
+update events set starts_at = starts_at + interval '1 hour' where id = pg_temp.ev(1);
+select results_eq(
+  format('select instance_start, paid_instance_start from unmatched_payments where id in (%L, %L) order by id', pg_temp.ord(2), pg_temp.ord(8)),
+  $$ values ('2031-03-15 11:00+00'::timestamptz, '2031-03-15 11:00+00'::timestamptz), (null, '2031-03-08 11:00+00') $$,
+  'a moved date takes the ones on the list along');
 
 -- ── A dropped date that has passed ──────────────────────────────────────────
 

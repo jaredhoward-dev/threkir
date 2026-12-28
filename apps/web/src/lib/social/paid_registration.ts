@@ -275,6 +275,10 @@ export interface RefundMarks {
 	settled_order_ids: string[];
 	/** Payments for a dropped date whose buyers have erased their account: a count, never a name. */
 	erased_dropped: number;
+	/** The same, for payments a refund is owed on and Stripe has not taken yet. */
+	erased_owed: number;
+	/** The same, for refunds the bank sent back. */
+	erased_returned: number;
 }
 
 /// The orders with those marks on them. An erased buyer's payment has no order
@@ -284,17 +288,21 @@ export function markedOrders<T extends RefundableOrder & { id: string; instance_
 	marks: readonly RefundMarks[]
 ): Array<RefundableOrder & { instance_start: string }> {
 	const settled = new Set(marks.flatMap((m) => m.settled_order_ids));
+	const erased = (n: number, at: string, status: 'paid' | 'refund_failed', owed: string | null) =>
+		Array.from({ length: n }, () => ({
+			instance_start: at,
+			status,
+			refund_owed_at: owed,
+			refund_initiated_at: null,
+			date_dropped_at: at
+		}));
 	return [
 		...orders.map((o) => ({ ...o, settled: settled.has(o.id) })),
-		...marks.flatMap((m) =>
-			Array.from({ length: m.erased_dropped }, () => ({
-				instance_start: m.instance_start,
-				status: 'paid' as const,
-				refund_owed_at: null,
-				refund_initiated_at: null,
-				date_dropped_at: m.instance_start
-			}))
-		)
+		...marks.flatMap((m) => [
+			...erased(m.erased_dropped, m.instance_start, 'paid', null),
+			...erased(m.erased_owed, m.instance_start, 'paid', m.instance_start),
+			...erased(m.erased_returned, m.instance_start, 'refund_failed', null)
+		])
 	];
 }
 

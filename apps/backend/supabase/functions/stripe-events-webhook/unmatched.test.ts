@@ -212,6 +212,15 @@ Deno.test('a part refunded while a person has the dropped date is remembered, an
   assertEquals(now()[2], minute(5).toISOString(), 'an older one does not shorten it');
 });
 
+Deno.test('a full refund from the dashboard while a person has the dropped date closes it, and its failure owes it again', async () => {
+  const db = ledger([{ ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'needs_person', part_refunded_at: minute(1).toISOString() }]);
+  const now = () => [db.rows[0].state, db.rows[0].state_changed_at, db.rows[0].refunded_at];
+  await handleOrderRefunded(db.client, paidBack, minute(5));
+  assertEquals(now(), ['refunded', minute(5).toISOString(), minute(5).toISOString()]);
+  await reopenUnmatchedRefund(db.client, failure('re_1'), minute(6));
+  assertEquals(now(), ['refund_failed', minute(6).toISOString(), minute(5).toISOString()]);
+});
+
 Deno.test('a full refund heard after a later failure does not call the payment returned', async () => {
   const db = ledger([{
     ...FRESH, stripe_payment_intent_id: 'pi_1', state: 'refund_due', failed_refund_ids: ['re_0'], failed_refund_at: [minute(5).toISOString()], failed_refund_cents: [5000],

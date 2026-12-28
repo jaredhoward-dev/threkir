@@ -262,14 +262,31 @@ test('a payment a person settled is said to be settled, never counted as owed or
 test('markedOrders: the settled ones are marked, and an erased buyer counts without an order (§ 3503)', () => {
 	const at = '2026-07-22T18:00:00+00:00';
 	const orders = ['a', 'b'].map((id) => ({ id, instance_start: at, ...dropped(order('paid')) }));
+	const noneOwed = { erased_owed: 0, erased_returned: 0 };
 	const marked = (settled_order_ids: string[], erased_dropped: number) =>
-		occurrenceRefunds(markedOrders(orders, [{ instance_start: at, settled_order_ids, erased_dropped }]), []);
+		occurrenceRefunds(markedOrders(orders, [{ instance_start: at, settled_order_ids, erased_dropped, ...noneOwed }]), []);
 	const [mixed] = marked(['a'], 2);
 	assert.deepEqual([mixed!.state.settled, mixed!.state.dropped, refundNowAsks(mixed!)], [1, 3, 3]);
 	assert.equal(canRefundNow(marked(['a', 'b'], 0)[0]!), false);
-	const [erased] = occurrenceRefunds(markedOrders([], [{ instance_start: at, settled_order_ids: [], erased_dropped: 1 }]), []);
+	const [erased] = occurrenceRefunds(markedOrders([], [{ instance_start: at, settled_order_ids: [], erased_dropped: 1, ...noneOwed }]), []);
 	assert.equal(canRefundNow(erased!), true, 'a date only erased buyers paid for');
 	assert.equal(markedOrders(orders, [])[0]!.settled, false);
+});
+
+test('markedOrders: a refund owed to an erased buyer is counted until the money is back, and one the bank sent back is never offered again (§ 3529)', () => {
+	const at = '2026-07-22T18:00:00+00:00';
+	const row = (erased_owed: number, erased_returned: number, cancelled: boolean) =>
+		occurrenceRefunds(
+			markedOrders([], [{ instance_start: at, settled_order_ids: [], erased_dropped: 0, erased_owed, erased_returned }]),
+			cancelled ? [at] : []
+		)[0]!;
+	const none: OccurrenceRefundState = { owed: 0, inFlight: 0, returned: 0, dropped: 0, settled: 0, done: 0 };
+	for (const cancelled of [true, false]) {
+		assert.deepEqual(row(2, 1, cancelled).state, { ...none, owed: 2, returned: 1 });
+		assert.equal(canRefundNow(row(0, 1, cancelled)), false);
+	}
+	assert.equal(canRefundNow(row(1, 0, true)), true, 'a called-off date tries again, after asking Stripe');
+	assert.equal(canRefundNow(row(1, 0, false)), false, 'on a dropped one the hourly retry has it');
 });
 
 test('canRefundNow: a called-off date that owes, or a dropped one somebody paid for, never a date that is on', () => {

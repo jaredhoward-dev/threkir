@@ -187,6 +187,8 @@ void main() {
           'instance_start': '2027-01-02T08:00:00+00:00',
           'settled_order_ids': ['o1'],
           'erased_dropped': 0,
+          'erased_owed': 0,
+          'erased_returned': 0,
         },
       ],
     );
