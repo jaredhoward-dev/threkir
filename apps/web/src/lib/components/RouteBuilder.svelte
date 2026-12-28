@@ -56,6 +56,8 @@
 	import { searchPlaces } from '#lib/routes/geocoding.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
+	import { EXPLORE_MAP_VIEW_KEY, loadMapView, quietFix } from '#lib/routes/map_view_memory.ts';
+	import { locatePermission } from '#lib/explore/map_browse.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import { fetchElevations, sampleCoordinates, calculateElevationGain } from '#lib/routes/elevation.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
@@ -307,6 +309,8 @@
 	let searchTimeout: ReturnType<typeof setTimeout>;
 	let keyHandler: (e: KeyboardEvent) => void;
 	let geoWatchId: number | null = null;
+	let locationMarker: maplibregl.Marker | null = null;
+	let destroyed = false;
 	let stopResizeWatch: (() => void) | null = null;
 
 	const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -2407,13 +2411,37 @@
 			doInit([initialView.lng, initialView.lat], initialView.zoom);
 			return;
 		}
-		navigator.geolocation.getCurrentPosition(
-			(pos) => doInit([pos.coords.longitude, pos.coords.latitude], 16),
-			() => doInit(defaultCenter, defaultZoom),
-			// Keep the timeout short so a cold start doesn't delay the map render,
-			// but accept a cached fix (maximumAge) so a recent position centres on
-			// the user instantly instead of falling back to defaultCenter.
-			{ timeout: 3000, maximumAge: 600000 }
+		// Short, so a cold fix doesn't delay the map.
+		void quietFix(undefined, 3000).then((at) => {
+			if (destroyed || map || !mapContainer) return;
+			if (at) {
+				doInit([at.lng, at.lat], 16);
+				return;
+			}
+			const kept = loadMapView(EXPLORE_MAP_VIEW_KEY);
+			if (kept) doInit([kept.lng, kept.lat], kept.zoom);
+			else doInit(defaultCenter, defaultZoom);
+		});
+	}
+
+	/// Keeps the reader's dot on the map. Only after location is allowed:
+	/// `watchPosition` raises the browser's prompt otherwise, and opening the
+	/// builder must not (the locate button asks).
+	function watchReader() {
+		if (destroyed || !map || geoWatchId !== null || !navigator.geolocation) return;
+		geoWatchId = navigator.geolocation.watchPosition(
+			(pos) => {
+				const lngLat: [number, number] = [pos.coords.longitude, pos.coords.latitude];
+				if (!locationMarker) {
+					const el = document.createElement('div');
+					el.className = 'user-location-dot';
+					locationMarker = new maplibregl.Marker({ element: el }).setLngLat(lngLat).addTo(map);
+				} else {
+					locationMarker.setLngLat(lngLat);
+				}
+			},
+			() => {},
+			{ enableHighAccuracy: true }
 		);
 	}
 
@@ -2472,7 +2500,10 @@
 		// the user staring at a non-responsive button. Surface each
 		// failure mode as a toast so the user knows the click landed.
 		navigator.geolocation.getCurrentPosition(
-			(pos) => recentreMap([pos.coords.longitude, pos.coords.latitude], 17),
+			(pos) => {
+				recentreMap([pos.coords.longitude, pos.coords.latitude], 17);
+				watchReader();
+			},
 			(err) => {
 				// Compare against the numeric `code` literals from the
 				// GeolocationPositionError spec — not `err.PERMISSION_DENIED`
@@ -2561,24 +2592,11 @@
 		lockNorthUp(map);
 
 		// Single load handler for all map setup
-		let locationMarker: maplibregl.Marker | null = null;
-
 		map.on('load', () => {
 			// User location dot (non-interactive, clicks pass through)
-			geoWatchId = navigator.geolocation.watchPosition(
-				(pos) => {
-					const lngLat: [number, number] = [pos.coords.longitude, pos.coords.latitude];
-					if (!locationMarker) {
-						const el = document.createElement('div');
-						el.className = 'user-location-dot';
-						locationMarker = new maplibregl.Marker({ element: el }).setLngLat(lngLat).addTo(map);
-					} else {
-						locationMarker.setLngLat(lngLat);
-					}
-				},
-				() => {},
-				{ enableHighAccuracy: true }
-			);
+			void locatePermission(navigator).then((state) => {
+				if (state === 'granted') watchReader();
+			});
 			addMapSourcesAndLayers();
 		});
 
@@ -2657,6 +2675,7 @@
 	}
 
 	onDestroy(() => {
+		destroyed = true;
 		clearTimeout(searchTimeout);
 		if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
 		stopResizeWatch?.();

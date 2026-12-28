@@ -468,6 +468,22 @@ test('routes/new/+page.svelte: useMyLocation pans the map + guards geolocation',
 	);
 });
 
+test('RouteBuilder: opening the map reads a position only when location is already allowed', () => {
+	const src = read('src/lib/components/RouteBuilder.svelte');
+	const start = src.match(/\n\tfunction startMap\(\)\s*\{[\s\S]*?\n\t\}/);
+	assert.ok(start, 'startMap must exist');
+	assert.match(start![0], /quietFix\(/, 'the opening centre comes from quietFix, which never prompts');
+	assert.doesNotMatch(start![0], /navigator\.geolocation/);
+	const setup = src.match(/\n\tfunction setupMap\(\)\s*\{[\s\S]*?\n\t\}/);
+	assert.ok(setup, 'setupMap must exist');
+	assert.doesNotMatch(setup![0], /navigator\.geolocation/);
+	assert.match(
+		setup![0],
+		/locatePermission\(navigator\)[\s\S]*?'granted'\) watchReader\(\)/,
+		'the reader dot is watched on load only with a grant already held',
+	);
+});
+
 test('routes/new/+page.svelte: applyCoords pans the map to the typed point', () => {
 	const src = read('src/routes/routes/new/+page.svelte');
 	const fn = src.match(/function applyCoords\([^)]*\)\s*\{[\s\S]*?\n\t\}/);
