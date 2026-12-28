@@ -19,6 +19,7 @@ import '../lib/event_park_course.dart';
 import '../lib/gym_routine.dart' show PlannedExercise, PlannedRoutine, PlannedSet;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
+import '../lib/race_results_poll.dart' show RaceResultsPoll;
 import '../lib/screens/event_detail_screen.dart';
 import '../lib/session_steps.dart';
 import '../lib/social_service.dart';
@@ -1025,6 +1026,23 @@ void main() {
       expect(find.text('Late Finisher', skipOffstage: false), findsOneWidget);
     });
 
+    _tallTest('a last check that fails says so, and that there are no more',
+        (tester) async {
+      RaceResultsPoll.clock = tester.binding.clock.now;
+      addTearDown(() => RaceResultsPoll.clock = DateTime.now);
+      final social = await pumpWith(tester, 'finished');
+      social.resultsFail = true;
+      for (var i = 0; i < 80; i++) {
+        await tester.pump(const Duration(minutes: 2));
+      }
+      expect(
+          find.text(
+              "Couldn't load the results. This page has stopped checking for "
+              'new results. The list may be out of date.',
+              skipOffstage: false),
+          findsOneWidget);
+    });
+
     _tallTest('an event with no race is not polled', (tester) async {
       final social = await pumpWith(tester, null);
       social.resultsFail = true;
@@ -1086,6 +1104,8 @@ void main() {
 
   group('EventDetailScreen — covered by another screen', () {
     _tallTest('reads wait, and one is asked on the way back', (tester) async {
+      RaceResultsPoll.clock = tester.binding.clock.now;
+      addTearDown(() => RaceResultsPoll.clock = DateTime.now);
       final social = _EventSocial(club: _club('member'), raceStatus: 'running')
         ..startsAt = DateTime.now();
       await tester.pumpWidget(_eventApp(social));
@@ -1102,6 +1122,7 @@ void main() {
       navigator.pop();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      expect(social.raceReads, before + 1);
       expect(social.looks, 1);
     });
   });
@@ -1135,6 +1156,7 @@ void main() {
       go(AppLifecycleState.hidden);
       go(AppLifecycleState.inactive);
       go(AppLifecycleState.resumed);
+      Supabase.instance.client.auth.stopAutoRefresh();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
     }
@@ -1241,8 +1263,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(gone, findsOneWidget);
       expect(find.text('Ana', skipOffstage: false), findsOneWidget);
-      expect(tester.widget<ChoiceChip>(find.byType(ChoiceChip).first).selected,
-          isTrue);
+      expect(tester.widget<ChoiceChip>(find.byType(ChoiceChip).at(1)).selected,
+          isFalse);
     });
 
     _tallTest('its results stay when the poll finds nothing', (tester) async {
