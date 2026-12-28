@@ -721,6 +721,9 @@ void main() async {
         // clear — wipe their shared on-disk directories via throwaway
         // instances. The crossings store carries bibs and, behind
         // WEIGH_IN_GATE, medical weigh-in fields.
+        // Race plans and the watch's sent-route ids name no account. Before
+        // the re-push below, whose ids are to stay.
+        wipes.add(wipeRouteLeftovers());
         // Re-push the watch's route list. LocalRouteStore hides another
         // account's tagged routes once the provider reports signed-out, but
         // the bridge only pushes on a store MUTATION — and signing out isn't
@@ -742,8 +745,6 @@ void main() async {
             departing: departingUserId, recording: runRecordingActive.value));
         wipes.add(wipeMapPositions());
         wipes.add(wipeListFilters());
-        // Race plans and the watch's sent-route ids name no account.
-        wipes.add(wipeRouteLeftovers());
         // A finished backup holds the account's whole history and waits in
         // memory to be shared; its screen only drops it while it is open.
         FullBackupJob.instance.clear();

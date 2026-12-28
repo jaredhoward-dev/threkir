@@ -12,8 +12,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/account_erasure.dart';
 import '../lib/account_erasure_markers.dart';
 import '../lib/background_sync.dart';
+import '../lib/last_browse_fix.dart' show kLastBrowseFixKey;
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/map_view_memory.dart' show kExploreViewKey;
 import '../lib/offline_store_wipe.dart' show wipeInProgressRecording;
 import '../lib/screens/roadbook_screen.dart' show roadbookPlanPrefsKey;
 import '../lib/strava_import_service.dart';
@@ -861,6 +863,18 @@ void main() {
     final steps = settingsErasureSteps(api: api, settingsSync: null);
     await erasure(settings: {name: steps[name]!}).resume();
     expect(await WatchSentRoutes.load(), isEmpty);
+    expect(markers.any, isFalse);
+  });
+
+  test('the map positions go whoever is signed in', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kLastBrowseFixKey, '{"lat":37.5}');
+    await prefs.setString(kExploreViewKey, '37.5,-77.5,14');
+    markers.write(_gone);
+    api.user = _other;
+    await erasure().resume();
+    expect(prefs.getKeys(),
+        isNot(anyOf(contains(kLastBrowseFixKey), contains(kExploreViewKey))));
     expect(markers.any, isFalse);
   });
 
