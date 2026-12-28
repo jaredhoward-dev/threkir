@@ -10286,8 +10286,14 @@ export type Database = {
       import_device_water: { Args: { p_days: Json }; Returns: number }
       increment_coach_usage: { Args: { p_user_id: string }; Returns: number }
       insert_strava_run: {
-        Args: { p_run: Json; p_seen?: string[]; p_tolerance_s: number }
+        Args: {
+          p_run: Json
+          p_seen?: string[]
+          p_tolerance_s: number
+          p_with_deleted?: boolean
+        }
         Returns: {
+          deleted: boolean
           distance_m: number
           duration_s: number
           id: string

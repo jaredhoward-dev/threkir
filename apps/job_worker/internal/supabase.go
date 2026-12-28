@@ -1224,7 +1224,8 @@ func (c *SupabaseClient) privacyDefaultAudience(ctx context.Context, userID stri
 //
 // The insert goes through insert_strava_run, which checks under the runner's
 // lock that no run outside `seen` starts near this one; if one does, nothing
-// is saved and the answer is ErrStravaRunAppeared (decisions § 3439).
+// is saved and the answer is ErrStravaRunAppeared (decisions § 3439), with the
+// runs in Recently deleted among them (decisions § 3484).
 //
 // Returns the inserted row's id (so the caller can subsequently
 // upload the gzipped track + PATCH track_url).
@@ -1294,11 +1295,15 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 		seen = []string{}
 	}
 	var rows []struct {
-		ID       string `json:"id"`
-		Inserted bool   `json:"inserted"`
+		ID        string   `json:"id"`
+		Inserted  bool     `json:"inserted"`
+		Deleted   bool     `json:"deleted"`
+		StartedAt string   `json:"started_at"`
+		DistanceM *float64 `json:"distance_m"`
+		DurationS *int     `json:"duration_s"`
 	}
 	if err := c.rpc(ctx, "insert_strava_run", map[string]any{
-		"p_run": row, "p_tolerance_s": CrossProviderStartToleranceS, "p_seen": seen,
+		"p_run": row, "p_tolerance_s": CrossProviderStartToleranceS, "p_seen": seen, "p_with_deleted": true,
 	}, &rows); err != nil {
 		return nil, err
 	}
@@ -1306,7 +1311,25 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 		return nil, ErrStravaRunNotKept
 	}
 	if !rows[0].Inserted {
-		return nil, ErrStravaRunAppeared
+		appeared := &StravaRunAppearedError{}
+		for _, r := range rows {
+			if !r.Deleted {
+				continue
+			}
+			started, err := time.Parse(time.RFC3339, r.StartedAt)
+			if err != nil {
+				return nil, fmt.Errorf("strava run insert: start of a deleted run: %w", err)
+			}
+			effort := TimedEffort{RunIdentity: RunIdentity{StartedAtMs: started.UnixMilli()}}
+			if r.DistanceM != nil {
+				effort.DistanceM = *r.DistanceM
+			}
+			if r.DurationS != nil {
+				effort.DurationS = *r.DurationS
+			}
+			appeared.Deleted = append(appeared.Deleted, DeletedRunNear{ID: r.ID, Effort: effort})
+		}
+		return nil, appeared
 	}
 	return &IngestedRunInfo{ID: rows[0].ID, UserID: userID}, nil
 }

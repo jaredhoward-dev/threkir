@@ -8,6 +8,7 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
 	isCrossProviderDuplicate,
+	isDeletedRun,
 	isOtherStravaUpload,
 	isStoredCopy,
 	storedStravaDurationS,
@@ -53,6 +54,19 @@ Deno.test('isStoredCopy answers the shared case table', async () => {
 	assert(cases.length >= 23);
 	for (const c of cases) {
 		assertEquals(isStoredCopy(effort(c.candidate), c.held.map(effort)), c.stored_copy, c.name);
+	}
+});
+
+Deno.test('isDeletedRun answers the shared case table', async () => {
+	const raw = await Deno.readTextFile(
+		new URL('../../../../../fixtures/strava_other_upload_cases.json', import.meta.url),
+	);
+	type Run = { start_s: number; distance_m: number | null; duration_s: number | null };
+	const cases = JSON.parse(raw).deleted_run_cases as { name: string; candidate: Run; deleted: Run; deleted_run: boolean }[];
+	assert(cases.length >= 15);
+	const run = (r: Run) => effort({ start_s: r.start_s, distance_m: r.distance_m ?? 0, duration_s: r.duration_s ?? 0 });
+	for (const c of cases) {
+		assertEquals(isDeletedRun(run(c.candidate), run(c.deleted)), c.deleted_run, c.name);
 	}
 });
 

@@ -637,7 +637,7 @@ export function assertServiceWriteForCaller(runUserId: string, callerId: string)
 
 /// The database took the insert and kept no row: the runner has this run in
 /// Recently deleted, or the activity is held (decisions § 3224); or the same
-/// effort is already here as another run. Not a
+/// effort is already here as another run, or in Recently deleted as one. Not a
 /// failure, so callers count it as already dealt with.
 export class ActivityNotKept extends Error {
 	constructor(message = 'the activity was not kept as a run') {
@@ -657,7 +657,8 @@ const INSERT_ATTEMPTS = 5;
 /// about starts near this one; those are compared here, by the rule for their
 /// source, and it is asked again. So two uploads handled at the same moment, here or in the
 /// worker, cannot both be saved (decisions § 3439). Throws `ActivityNotKept`
-/// when the effort is held or the database keeps no row.
+/// when the effort is held or the database keeps no row, and when it is one the
+/// runner has in Recently deleted, which the same call names (decisions § 3484).
 async function insertUnlessHeld(
 	supabase: DbClient,
 	row: { started_at: string; distance_m: number; duration_s: number; [column: string]: Json },
@@ -673,6 +674,7 @@ async function insertUnlessHeld(
 			p_run: row,
 			p_tolerance_s: CROSS_PROVIDER_START_TOLERANCE_S,
 			p_seen: [...seen],
+			p_with_deleted: true,
 		});
 		if (error) throw error;
 		if (!data || data.length === 0) throw new ActivityNotKept();
@@ -683,6 +685,9 @@ async function insertUnlessHeld(
 				distanceM: Number(near.distance_m ?? 0),
 				durationS: Number(near.duration_s ?? 0),
 			};
+			if (near.deleted && isDeletedRun(effort, held)) {
+				throw new ActivityNotKept('the same effort is in Recently deleted');
+			}
 			const same = near.source === 'strava'
 				? isOtherStravaUpload(effort, [held])
 				: isStoredCopy(effort, [held]);
@@ -1146,6 +1151,15 @@ export function isStoredCopy(candidate: TimedEffort, held: readonly TimedEffort[
 			isCrossProviderDuplicate(candidate, [h])
 		);
 	});
+}
+
+/// Whether `candidate` is `deleted`, a run in Recently deleted: both started in
+/// the same second, which two runs cannot do, or it is an `isStoredCopy` of it.
+/// The same answers as `isDeletedRun` on web, `isDeletedEffort` in
+/// `core_models` and the worker's `IsDeletedRun`, pinned by `deleted_run_cases`
+/// in `fixtures/strava_other_upload_cases.json` (decisions § 3469, § 3484).
+export function isDeletedRun(candidate: TimedEffort, deleted: TimedEffort): boolean {
+	return Math.abs(candidate.startedAtMs - deleted.startedAtMs) < 1000 || isStoredCopy(candidate, [deleted]);
 }
 
 /// Whether `candidate` is one of `held` uploaded to Strava a second time (a

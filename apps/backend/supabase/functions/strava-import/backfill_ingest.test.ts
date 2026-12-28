@@ -40,7 +40,7 @@ interface StubOptions {
   existingRuns?: Array<{ id: string; started_at: string | null; distance_m: number | null } & Record<string, unknown>>;
   rpc?: (name: string, args: Record<string, unknown>) => { data: unknown; error: unknown } | undefined;
   /// Runs near the activity that another writer saved after the history read.
-  arrivedSince?: Array<{ id: string; started_at: string; distance_m: number; duration_s: number; source: string }>;
+  arrivedSince?: Array<{ id: string; started_at: string; distance_m: number; duration_s: number; source: string; deleted?: boolean }>;
   failInsertFor?: (row: Record<string, unknown>) => boolean;
   /// Inserts the database takes and keeps no row for: a run in the trash.
   notKept?: (row: Record<string, unknown>) => boolean;
@@ -340,6 +340,26 @@ Deno.test('a run saved by another writer since the history was read is compared 
     [[[], 180], [['late'], 180]],
     'the run compared is named on the second ask',
   );
+});
+
+Deno.test('a run in Recently deleted is not added again from Strava, and costs no other run', async () => {
+  const gone = { id: 'gone', started_at: iso(0), distance_m: 5000, duration_s: 1800, source: 'app', deleted: true };
+  const cases = [
+    { name: 'the same effort', deleted: gone, start: 20_000, distance: 5040, moving: 1790, added: 0 },
+    { name: 'the same second', deleted: { ...gone, distance_m: 4000 }, start: 0, distance: 5040, moving: 1790, added: 0 },
+    { name: 'a deleted false start', deleted: { ...gone, distance_m: 400, duration_s: 90 }, start: 60_000, distance: 5040, moving: 1790, added: 1 },
+    { name: 'the lap after the deleted one', deleted: { ...gone, distance_m: 300, duration_s: 60 }, start: 90_000, distance: 300, moving: 60, added: 1 },
+  ];
+  for (const c of cases) {
+    const stub = dbStub({ arrivedSince: [c.deleted] });
+    const upload = activity({ id: 2, start_date: iso(c.start), distance: c.distance, moving_time: c.moving });
+    await walk(stub, [upload], (r) => assertEquals([r.imported, r.skipped, r.failed], [c.added, 1 - c.added, 0], c.name));
+    assertEquals(stub.inserted.length, c.added, c.name);
+    assert(
+      stub.rpcs.filter((r) => r.name === 'insert_strava_run').every((r) => r.args.p_with_deleted === true),
+      'the deleted runs are asked for',
+    );
+  }
 });
 
 Deno.test('back-to-back repeats of a track session are all added', async () => {
