@@ -23,6 +23,7 @@
 		type RaceCourseSuggestion,
 		type RaceListingDetail
 	} from '#lib/core/data.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import {
 		raceCourseAccess,
 		type OrganiserClubCandidate
@@ -194,7 +195,7 @@
 		let routes: Awaited<ReturnType<typeof fetchClubRoutesWithError>>['routes'];
 		try {
 			const read = await readWithin(fetchClubRoutesWithError(clubId));
-			if (read.error) throw read.error;
+			if (read.error) throw dbError(read.error);
 			routes = read.routes;
 		} catch (e) {
 			console.error('race course tools: club routes read failed', e);

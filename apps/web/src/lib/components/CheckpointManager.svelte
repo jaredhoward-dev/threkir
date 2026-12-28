@@ -164,7 +164,7 @@
 	/// Enter, which would press straight back.
 	async function move(index: number, dir: -1 | 1, button: HTMLElement) {
 		const other = index + dir;
-		if (busy || other < 0 || other >= checkpoints.length) return;
+		if (held || busy || other < 0 || other >= checkpoints.length) return;
 		busy = true;
 		const { id } = checkpoints[index];
 		try {

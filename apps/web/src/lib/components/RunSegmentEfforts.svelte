@@ -10,6 +10,7 @@
 		type SegmentEffortWithSegment,
 		type GlobalSegmentEffortWithSegment,
 	} from '#lib/core/data.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import { rankPillClass, rankPillText } from '#lib/segments/effort_rank.ts';
 	import { effortStanding } from '#lib/segments/effort_state.ts';
 	import { distanceInPreferred } from '#lib/format/units.svelte.ts';
@@ -76,7 +77,7 @@
 		try {
 			const [res, globals] = await Promise.all([fetchEffortsForRunWithError(runId), fetchGlobalEffortsForRun(runId)]);
 			if (seq !== rereads) return;
-			if (res.error) throw res.error;
+			if (res.error) throw dbError(res.error);
 			efforts = res.efforts;
 			globalEfforts = globals;
 		} catch (e) {
