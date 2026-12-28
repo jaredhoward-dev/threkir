@@ -8,6 +8,7 @@
  "schema": {
   "serverNow": "the server instant every effectiveStatus case is judged at",
   "effectiveStatus": "{status, mode, scheduledStartAt, windowOpensAt, windowClosesAt, expected}: effectiveRaceStatus at serverNow.",
+  "canBeArmed": "{status (null: no session), mode, scheduledStartAt, windowOpensAt, windowClosesAt, startedAt, expected}: raceCanBeArmed at serverNow.",
   "countdown": "{target, deviceNowMs (an ISO instant), serverOffsetMs, expected}: raceCountdownS; expected null without a target.",
   "voiceCue": "{previous, current, expected}: voiceCountdownCue for a countdown moving from previous to current seconds left.",
   "offsets": "{startMinuteOfDay, dayOffset, minuteOfDay, offsetS}: startOffsetFromLocal gives offsetS, and localFromStartOffset gives the day and minute back.",
@@ -124,6 +125,21 @@
    "windowClosesAt": "2026-11-08T10:30:00.000Z",
    "expected": "finished"
   }
+ ],
+ "canBeArmed": [
+  {"note": "no race yet", "status": null, "mode": "host_go", "scheduledStartAt": null, "windowOpensAt": null, "windowClosesAt": null, "startedAt": null, "expected": true},
+  {"note": "host GO cancelled before it started", "status": "cancelled", "mode": "host_go", "scheduledStartAt": null, "windowOpensAt": null, "windowClosesAt": null, "startedAt": null, "expected": true},
+  {"note": "host GO finished", "status": "finished", "mode": "host_go", "scheduledStartAt": null, "windowOpensAt": null, "windowClosesAt": null, "startedAt": "2026-11-08T09:30:00.000Z", "expected": false},
+  {"note": "host GO armed", "status": "armed", "mode": "host_go", "scheduledStartAt": null, "windowOpensAt": null, "windowClosesAt": null, "startedAt": null, "expected": false},
+  {"note": "host GO running", "status": "running", "mode": "host_go", "scheduledStartAt": null, "windowOpensAt": null, "windowClosesAt": null, "startedAt": "2026-11-08T09:30:00.000Z", "expected": false},
+  {"note": "cancelled after it had started", "status": "cancelled", "mode": "host_go", "scheduledStartAt": null, "windowOpensAt": null, "windowClosesAt": null, "startedAt": "2026-11-08T09:30:00.000Z", "expected": false},
+  {"note": "scheduled, GO still ahead", "status": "cancelled", "mode": "scheduled", "scheduledStartAt": "2026-11-08T10:30:00.000Z", "windowOpensAt": null, "windowClosesAt": "2026-11-08T11:30:00.000Z", "startedAt": null, "expected": true},
+  {"note": "scheduled, GO now", "status": "cancelled", "mode": "scheduled", "scheduledStartAt": "2026-11-08T10:00:00.000Z", "windowOpensAt": null, "windowClosesAt": "2026-11-08T11:30:00.000Z", "startedAt": null, "expected": false},
+  {"note": "scheduled, GO passed", "status": "cancelled", "mode": "scheduled", "scheduledStartAt": "2026-11-08T09:30:00.000Z", "windowOpensAt": null, "windowClosesAt": "2026-11-08T11:30:00.000Z", "startedAt": null, "expected": false},
+  {"note": "self-timed, not open yet", "status": "cancelled", "mode": "self_timed", "scheduledStartAt": null, "windowOpensAt": "2026-11-08T10:30:00.000Z", "windowClosesAt": "2026-11-08T11:30:00.000Z", "startedAt": null, "expected": true},
+  {"note": "self-timed, window open", "status": "cancelled", "mode": "self_timed", "scheduledStartAt": null, "windowOpensAt": "2026-11-08T09:30:00.000Z", "windowClosesAt": "2026-11-08T10:30:00.000Z", "startedAt": null, "expected": true},
+  {"note": "self-timed, window closed", "status": "cancelled", "mode": "self_timed", "scheduledStartAt": null, "windowOpensAt": "2026-11-08T09:30:00.000Z", "windowClosesAt": "2026-11-08T10:00:00.000Z", "startedAt": null, "expected": false},
+  {"note": "self-timed, finished", "status": "finished", "mode": "self_timed", "scheduledStartAt": null, "windowOpensAt": "2026-11-08T09:30:00.000Z", "windowClosesAt": "2026-11-08T10:30:00.000Z", "startedAt": "2026-11-08T09:30:00.000Z", "expected": false}
  ],
  "countdown": [
   {

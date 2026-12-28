@@ -3177,9 +3177,9 @@ class SocialService extends ChangeNotifier {
   }
 
   /// Put the race session into the `armed` state. Upsert on the
-  /// composite key, resetting `started_at` / `finished_at` so a rearm
-  /// after a finished race starts from a clean slate (common pattern
-  /// when testing a recurring event). [isAutoApprove] flows into the
+  /// composite key, resetting `started_at` / `finished_at` so a race
+  /// cancelled before it started is armed again from a clean slate; the
+  /// server refuses it for any other (decisions § 3482). [isAutoApprove] flows into the
   /// `is_auto_approve` column and the participant-submit pipeline reads
   /// it to decide whether to flip new results to `approved` on insert.
   ///

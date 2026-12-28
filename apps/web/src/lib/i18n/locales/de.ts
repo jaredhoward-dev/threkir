@@ -2822,7 +2822,7 @@ export const messages = {
 	"clubEvent.updatesTitle": "Updates",
 	"clubEvent.raceControlTitle": "Rennsteuerung",
 	"clubEvent.spectatorView": "Zuschaueransicht",
-	"clubEvent.raceFinishedHint": "Dieses Rennen ist beendet. Schalte eine neue Session scharf, um einen weiteren Lauf zu starten.",
+	"clubEvent.raceFinishedHint": "Dieses Rennen ist beendet.",
 	"clubEvent.racePreviousCancelled": "Vorheriges Rennen abgesagt.",
 	"clubEvent.raceArmHint": "Schalte das Rennen scharf, wenn alle bereit sind — die Teilnehmenden sehen einen Bereit-Bildschirm auf Uhr und Handy.",
 	"clubEvent.autoApproveResults": "Eingereichte Ergebnisse automatisch genehmigen",

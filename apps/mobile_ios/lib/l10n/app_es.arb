@@ -1902,7 +1902,7 @@
   "eventRaceEnd": "Finalizar carrera",
   "eventRaceCancelRace": "Cancelar carrera",
   "eventRaceEndConfirmBody": "¿Finalizar la carrera? Esto cierra el evento para todos los corredores y no se puede deshacer.",
-  "eventRaceCancelConfirmBody": "¿Cancelar la carrera? Esto cancela el evento para todos los corredores y no se puede deshacer.",
+  "eventRaceCancelConfirmBody": "¿Cancelar la carrera? Esto cancela el evento para todos los corredores.",
   "eventUpdatePosted": "Novedad publicada en el feed del club.",
   "eventPostUpdateFailed": "No se pudo publicar la novedad: {error}",
   "eventPostUpdateLabel": "PUBLICAR UNA NOVEDAD",

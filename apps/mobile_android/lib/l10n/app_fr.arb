@@ -1902,7 +1902,7 @@
   "eventRaceEnd": "Terminer la course",
   "eventRaceCancelRace": "Annuler la course",
   "eventRaceEndConfirmBody": "Terminer la course ? Cela finalise l'événement pour tous les coureurs et est irréversible.",
-  "eventRaceCancelConfirmBody": "Annuler la course ? Cela interrompt l'événement pour tous les coureurs et est irréversible.",
+  "eventRaceCancelConfirmBody": "Annuler la course ? Cela interrompt l'événement pour tous les coureurs.",
   "eventUpdatePosted": "Mise à jour publiée dans le fil du club.",
   "eventPostUpdateFailed": "Impossible de publier la mise à jour : {error}",
   "eventPostUpdateLabel": "PUBLIER UNE MISE À JOUR",

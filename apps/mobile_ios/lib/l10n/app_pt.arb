@@ -1902,7 +1902,7 @@
   "eventRaceEnd": "Encerrar prova",
   "eventRaceCancelRace": "Cancelar prova",
   "eventRaceEndConfirmBody": "Encerrar a prova? Isto finaliza o evento para todos os corredores e não pode ser desfeito.",
-  "eventRaceCancelConfirmBody": "Cancelar a prova? Isto aborta o evento para todos os corredores e não pode ser desfeito.",
+  "eventRaceCancelConfirmBody": "Cancelar a prova? Isto aborta o evento para todos os corredores.",
   "eventUpdatePosted": "Novidade publicada no feed do clube.",
   "eventPostUpdateFailed": "Não foi possível publicar a novidade: {error}",
   "eventPostUpdateLabel": "PUBLICAR UMA NOVIDADE",

@@ -7313,7 +7313,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventRaceCancelConfirmBody =>
-      'Cancel the race? This aborts the event for every runner and can\'t be undone.';
+      'Cancel the race? This aborts the event for every runner.';
 
   @override
   String get eventUpdatePosted => 'Update posted to the club feed.';

@@ -18,6 +18,7 @@
 	import {
 		RACE_WINDOW_MAX_S,
 		effectiveRaceStatus,
+		raceCanBeArmed,
 		raceCountdownS,
 		raceStartInstant,
 		selfTimedAttemptState,
@@ -121,6 +122,20 @@
 					windowClosesAt: session.window_closes_at ?? null
 				})
 			: null
+	);
+	const canArmAgain = $derived(
+		session !== null &&
+			raceCanBeArmed(
+				{
+					status: session.status,
+					startMode: session.start_mode ?? mode,
+					scheduledStartAt: session.scheduled_start_at ?? null,
+					windowOpensAt: session.window_opens_at ?? null,
+					windowClosesAt: session.window_closes_at ?? null,
+					startedAt: session.started_at
+				},
+				serverNow
+			)
 	);
 	const countdownS = $derived(status === 'armed' ? raceCountdownS(startIso, nowMs, offsetMs) : null);
 	const closesIso = $derived(session?.window_closes_at ?? null);
@@ -278,6 +293,13 @@
 					{mode === 'self_timed' ? m('raceStart.endEarly') : m('clubEvent.endRace')}
 				</button>
 			</div>
+		{/if}
+	{:else if status === 'cancelled'}
+		<p class="muted">{m('clubEvent.racePreviousCancelled')}</p>
+		{#if isDirector && canArmAgain}
+			<button type="button" class="btn btn-secondary btn-sm" onclick={handsFocus(() => (held ? undefined : onarm()), TITLE)} aria-disabled={held} data-testid="race-arm-again">
+				{m('clubEvent.armRace')}
+			</button>
 		{/if}
 	{:else}
 		<p class="muted">{m('raceStart.closed')}</p>

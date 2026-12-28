@@ -2443,7 +2443,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Terminer une course est irréversible. Une fois la course terminée, les appareils des coureurs n'attendent plus de résultat. Pour courir à nouveau la même occurrence, armez une nouvelle session."
+            "text": "Terminer une course est irréversible. Une fois la course terminée, les appareils des coureurs n'attendent plus de résultat et la course ne peut plus être armée."
           }
         ]
       },
@@ -2461,7 +2461,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "L'annulation est irréversible. Utilisez plutôt **Terminer la course** si des personnes ont réellement couru et que vous voulez leurs résultats."
+            "text": "Si vous avez annulé par erreur, choisissez de nouveau **Armer la course**."
           }
         ]
       },

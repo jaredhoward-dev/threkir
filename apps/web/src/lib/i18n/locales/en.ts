@@ -2838,7 +2838,7 @@ export const en = {
 	"clubEvent.updatesTitle": "Updates",
 	"clubEvent.raceControlTitle": "Race control",
 	"clubEvent.spectatorView": "Spectator view",
-	"clubEvent.raceFinishedHint": "This race is finished. Arm a new session to start another run.",
+	"clubEvent.raceFinishedHint": "This race is finished.",
 	"clubEvent.racePreviousCancelled": "Previous race cancelled.",
 	"clubEvent.raceArmHint": "Arm the race when everyone is ready to go — attendees see an armed screen on their watch and phone.",
 	"clubEvent.autoApproveResults": "Auto-approve submitted results",

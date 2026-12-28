@@ -3784,20 +3784,29 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   /// The session's status on the server clock: a scheduled race whose GO has
   /// passed is running before the per-minute job moves it.
   String? get _raceStatus {
+    final race = _startModeSession;
+    return race == null ? null : effectiveRaceStatus(race, _serverNow).name;
+  }
+
+  DateTime get _serverNow => DateTime.now().add(_serverOffset).toUtc();
+
+  StartModeSession? get _startModeSession {
     final race = _raceSession;
     if (race == null) return null;
-    final eff = effectiveRaceStatus(
-      StartModeSession(
-        status: raceStatusFromWire(race.status) ?? RaceStatus.armed,
-        startMode: sessionStartModeFromWire(race.startMode),
-        scheduledStartAt: race.scheduledStartAt,
-        windowOpensAt: race.windowOpensAt,
-        windowClosesAt: race.windowClosesAt,
-      ),
-      DateTime.now().add(_serverOffset).toUtc(),
+    return StartModeSession(
+      status: raceStatusFromWire(race.status) ?? RaceStatus.armed,
+      startMode: sessionStartModeFromWire(race.startMode),
+      scheduledStartAt: race.scheduledStartAt,
+      windowOpensAt: race.windowOpensAt,
+      windowClosesAt: race.windowClosesAt,
     );
-    return eff.name;
   }
+
+  bool get _raceCanBeArmed => raceCanBeArmed(
+        _startModeSession,
+        startedAt: _raceSession?.startedAt,
+        serverNow: _serverNow,
+      );
 
   void _syncRaceClock() {
     final needed = _raceMode != SessionStartMode.hostGo &&
@@ -4011,7 +4020,7 @@ class _EventDetailScreenState extends State<EventDetailScreen>
             style: theme.textTheme.titleMedium?.copyWith(color: bannerColour),
           ),
           const SizedBox(height: 8),
-          if (status == 'idle' || status == 'finished' || status == 'cancelled') ...[
+          if (_raceCanBeArmed) ...[
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
@@ -4209,11 +4218,21 @@ class _EventDetailScreenState extends State<EventDetailScreen>
                 ),
               ],
             ),
-          ] else
+          ] else ...[
             Text(
               status == 'cancelled' ? l10n.eventRaceCancelled : l10n.eventRaceFinished,
               style: muted,
             ),
+            if (_raceCanBeArmed) ...[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey('race-arm-again'),
+                onPressed: _raceOff ? null : _armWithPreflight,
+                icon: const Icon(Icons.bolt),
+                label: Text(l10n.eventRaceArm),
+              ),
+            ],
+          ],
         ],
       ),
     );

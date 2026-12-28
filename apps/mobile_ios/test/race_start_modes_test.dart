@@ -36,6 +36,25 @@ void main() {
     }
   });
 
+  test('raceCanBeArmed matches the fixture', () {
+    for (final c in _section('canBeArmed')) {
+      final got = raceCanBeArmed(
+        c['status'] == null
+            ? null
+            : StartModeSession(
+                status: raceStatusFromWire(c['status'] as String)!,
+                startMode: sessionStartModeFromWire(c['mode'] as String),
+                scheduledStartAt: _at(c['scheduledStartAt']),
+                windowOpensAt: _at(c['windowOpensAt']),
+                windowClosesAt: _at(c['windowClosesAt']),
+              ),
+        startedAt: _at(c['startedAt']),
+        serverNow: serverNow,
+      );
+      expect(got, c['expected'], reason: c['note'] as String?);
+    }
+  });
+
   test('raceCountdownS matches the fixture', () {
     for (final c in _section('countdown')) {
       expect(

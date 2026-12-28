@@ -2443,7 +2443,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Das Beenden kann nicht rückgängig gemacht werden. Danach erwarten die Geräte der Teilnehmenden kein Ergebnis mehr. Um denselben Termin erneut zu laufen, schalte eine neue Sitzung scharf."
+            "text": "Das Beenden kann nicht rückgängig gemacht werden. Danach erwarten die Geräte der Teilnehmenden kein Ergebnis mehr, und das Rennen kann nicht noch einmal scharf geschaltet werden."
           }
         ]
       },
@@ -2461,7 +2461,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Das Absagen kann nicht rückgängig gemacht werden. Nutze stattdessen **Rennen beenden**, wenn tatsächlich gelaufen wurde und du die Ergebnisse haben möchtest."
+            "text": "Wenn du versehentlich abgesagt hast, wähle erneut **Rennen scharf schalten**."
           }
         ]
       },

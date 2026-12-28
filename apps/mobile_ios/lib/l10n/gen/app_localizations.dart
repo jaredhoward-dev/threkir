@@ -11092,7 +11092,7 @@ abstract class AppLocalizations {
   /// No description provided for @eventRaceCancelConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'Cancel the race? This aborts the event for every runner and can\'t be undone.'**
+  /// **'Cancel the race? This aborts the event for every runner.'**
   String get eventRaceCancelConfirmBody;
 
   /// Banner shown after posting an admin update

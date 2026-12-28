@@ -151,10 +151,12 @@ test.describe('/clubs/[slug]/events/[id] — race control (admin + member multi-
 				.getByRole('button', { name: 'End race' })
 				.click();
 
-			// Admin returns to the pre-arm panel — "Arm race" reappears.
-			await expect(
-				adminPage.getByRole('button', { name: 'Arm race' })
-			).toBeVisible({ timeout: 10_000 });
+			// A finished race is never armed again, so there is no Arm.
+			await expect(adminPage.locator('.race-panel')).toContainText(
+				'This race is finished.',
+				{ timeout: 10_000 }
+			);
+			await expect(adminPage.getByRole('button', { name: 'Arm race' })).toHaveCount(0);
 
 			// Member's banner clears — race-banner element disappears
 			// because raceSession.status flips to 'finished', which is
@@ -267,6 +269,16 @@ test.describe('/clubs/[slug]/events/[id] — race control (admin + member multi-
 			await expect(memberPage.locator('.race-banner')).toHaveCount(0, {
 				timeout: 15_000
 			});
+
+			// It never started, so it can be armed again (decisions § 3482).
+			await adminPage.getByRole('button', { name: 'Arm race' }).click();
+			await expect(
+				adminPage.getByRole('button', { name: 'GO', exact: true })
+			).toBeVisible({ timeout: 10_000 });
+			await expect(memberPage.locator('.race-banner')).toContainText(
+				/Race armed/i,
+				{ timeout: 15_000 }
+			);
 		} finally {
 			await adminCtx.close();
 			await memberCtx.close();
@@ -336,6 +348,39 @@ test.describe('/clubs/[slug]/events/[id] — a finished race without realtime', 
 			await expect(stale).toContainText("Couldn't load the results. This page has stopped checking", {
 				timeout: 10_000
 			});
+		} finally {
+			await deleteEvent(eventId);
+		}
+	});
+
+	test('a cancelled race armed again is seen with no realtime', async ({ page }) => {
+		const startsAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+		const eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e re-armed race ${Date.now()}`,
+			starts_at: startsAt
+		});
+		try {
+			await insertRaceSession({
+				event_id: eventId,
+				instance_start: startsAt,
+				status: 'cancelled',
+				finished_at: null
+			});
+			await page.clock.install();
+			await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
+			await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+			await expect(page.locator('[data-debug-race-status="cancelled"]')).toBeVisible({ timeout: 15_000 });
+
+			const { error } = await getAdminClient()
+				.from('race_sessions')
+				.update({ status: 'armed' })
+				.eq('event_id', eventId)
+				.eq('instance_start', startsAt);
+			expect(error).toBeNull();
+			await page.clock.fastForward(40_000);
+			await expect(page.locator('.race-banner')).toContainText(/Race armed/i, { timeout: 10_000 });
 		} finally {
 			await deleteEvent(eventId);
 		}

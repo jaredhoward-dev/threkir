@@ -7410,7 +7410,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventRaceCancelConfirmBody =>
-      'Annuler la course ? Cela interrompt l\'événement pour tous les coureurs et est irréversible.';
+      'Annuler la course ? Cela interrompt l\'événement pour tous les coureurs.';
 
   @override
   String get eventUpdatePosted => 'Mise à jour publiée dans le fil du club.';

@@ -53,9 +53,12 @@
 	import {
 		LIVE_BOARD_POLL_CAP_MS,
 		LIVE_BOARD_POLL_MS,
+		RACE_REARM_POLL_CAP_MS,
+		RACE_REARM_POLL_MS,
 		RACE_RESULTS_POLL_CAP_MS,
 		RACE_RESULTS_POLL_FOR_MS,
 		RACE_RESULTS_POLL_MS,
+		raceRearmMs,
 		startRacePoll
 	} from '#lib/runs/race_poll.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -271,10 +274,12 @@
 		try {
 			const row = await fetchRaceSession(eventId, instance);
 			if (turn !== raceTurn) return;
+			const frozenAt = race?.courses_frozen_at ?? null;
 			race = row;
 			raceFailed = false;
 			raceReadAt = Date.now();
-			if (missed) await readCourseLines();
+			// Arming freezes the lines, and arming again freezes them anew.
+			if (missed || (row?.courses_frozen_at ?? null) !== frozenAt) await readCourseLines();
 		} catch (e) {
 			if (turn !== raceTurn) return;
 			console.warn('live/event: race session read failed', e);
@@ -561,6 +566,27 @@
 				missedRows = true;
 				if (age(boardReadAt) >= LIVE_BOARD_POLL_MS) pingsFailed = true;
 			}
+		});
+	});
+
+	// A race cancelled before it started can be armed again (decisions § 3482).
+	let rearmFrom = $derived(
+		raceStatus === 'cancelled' ? (race?.scheduled_start_at ?? race?.window_opens_at ?? instance) : null
+	);
+	$effect(() => {
+		const rearmMs = rearmFrom === null ? 0 : raceRearmMs(rearmFrom, Date.now());
+		if (!listening || rearmMs === 0) return;
+		return startRacePoll({
+			baseMs: RACE_REARM_POLL_MS,
+			capMs: RACE_REARM_POLL_CAP_MS,
+			lastMs: rearmMs,
+			freshAt: () => raceReadAt,
+			ask: async () => {
+				await readRace();
+				if (raceFailed) throw new Error('the race read failed');
+			},
+			apply: () => {},
+			onFail: (_, err) => console.warn('live/event: cancelled race poll failed', err)
 		});
 	});
 

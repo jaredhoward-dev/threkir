@@ -342,6 +342,7 @@ class _EventSocial extends SocialService {
 
   /// The page's own cancellation read fails.
   bool cancelledReadFails = false;
+  Duration? raceStartsIn;
 
   /// What the check at the RSVP press answers; null makes it throw.
   bool? calledOffAtPress = false;
@@ -434,9 +435,8 @@ class _EventSocial extends SocialService {
     final at = DateTime.utc(2026, 6, 20, 8);
     // A scheduled or self-timed start an hour ahead while armed, an hour
     // behind while running, on the real clock the panel reads.
-    final start = status == 'armed'
-        ? DateTime.now().toUtc().add(const Duration(hours: 1))
-        : DateTime.now().toUtc().subtract(const Duration(hours: 1));
+    final start = DateTime.now().toUtc().add(raceStartsIn ??
+        Duration(hours: status == 'armed' ? 1 : -1));
     return RaceSessionRow(
       startMode: startMode,
       scheduledStartAt: startMode == 'scheduled' ? start : null,
@@ -447,7 +447,7 @@ class _EventSocial extends SocialService {
       eventId: eventId,
       instanceStart: instance,
       status: status,
-      startedAt: status == 'armed' ? null : at,
+      startedAt: status == 'armed' || status == 'cancelled' ? null : at,
       createdAt: at,
       updatedAt: at,
       isAutoApprove: true,
@@ -3017,12 +3017,15 @@ void main() {
         );
         expectEventRules(tester, filled: state.filled);
         final control = switch (state.status) {
-          null || 'cancelled' || 'finished' => rulesL10n.eventRaceArm,
+          null || 'cancelled' => rulesL10n.eventRaceArm,
           'armed' => rulesL10n.eventRaceFireGo,
-          _ => rulesL10n.eventRaceEnd,
+          'running' => rulesL10n.eventRaceEnd,
+          _ => null,
         };
-        expect(find.widgetWithText(FilledButton, control), findsOneWidget,
-            reason: 'filled or tonal, so always a button with a surface');
+        if (control != null) {
+          expect(find.widgetWithText(FilledButton, control), findsOneWidget,
+              reason: 'filled or tonal, so always a button with a surface');
+        }
         final rsvp = find.byKey(rsvpKey);
         expect(rsvp, findsOneWidget);
         if (state.filled != rsvpKey) {
@@ -3966,9 +3969,9 @@ void main() {
       expect(find.text(l10n.eventRaceFinished), findsOneWidget);
     });
 
-    _tallTest('a race last seen finished is an error when its re-read fails, '
+    _tallTest('a race last seen cancelled is an error when its re-read fails, '
         'so Arm is not offered on a guess', (tester) async {
-      final social = _EventSocial(club: _club('owner'), raceStatus: 'finished');
+      final social = _EventSocial(club: _club('owner'), raceStatus: 'cancelled');
       await pumpEvent(tester, social);
       expect(find.byKey(const ValueKey('race-arm')), findsOneWidget);
       social.raceReadFails = true;
@@ -3976,6 +3979,47 @@ void main() {
       expect(raceError, findsOneWidget);
       expect(find.byKey(const ValueKey('race-arm')), findsNothing);
     });
+
+    // Decisions § 3482: the server never arms a finished race again.
+    _tallTest('a finished race says so and offers no Arm', (tester) async {
+      await pumpEvent(tester,
+          _EventSocial(club: _club('owner'), raceStatus: 'finished'));
+      expect(find.text(l10n.eventRaceFinished), findsOneWidget);
+      expect(find.byKey(const ValueKey('race-arm')), findsNothing);
+      expect(find.text(l10n.eventRaceAutoApprove), findsNothing);
+    });
+
+    _tallTest('a cancelled race is armed again from its panel', (tester) async {
+      final social = _EventSocial(club: _club('owner'), raceStatus: 'cancelled');
+      await pumpEvent(tester, social);
+      expect(find.text(l10n.eventRaceCancelled), findsOneWidget);
+      final arm = find.byKey(const ValueKey('race-arm'));
+      await tester.ensureVisible(arm);
+      await tester.tap(arm);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(social.armCalls, 1);
+      expect(find.byKey(const ValueKey('race-go')), findsOneWidget);
+    });
+
+    for (final (name, startsIn, offered) in [
+      ('ahead', const Duration(hours: 1), true),
+      ('past', const Duration(minutes: -5), false),
+    ]) {
+      _tallTest('a cancelled scheduled race with its GO $name '
+          '${offered ? 'can' : 'cannot'} be armed again', (tester) async {
+        await pumpEvent(
+            tester,
+            _EventSocial(
+                club: _club('owner'),
+                raceStatus: 'cancelled',
+                startMode: 'scheduled')
+              ..raceStartsIn = startsIn);
+        expect(find.text(l10n.eventRaceCancelled), findsOneWidget);
+        expect(find.byKey(const ValueKey('race-arm-again')),
+            offered ? findsOneWidget : findsNothing);
+      });
+    }
 
     _tallTest('a member is told nothing about a kept race', (tester) async {
       final social = _EventSocial(
