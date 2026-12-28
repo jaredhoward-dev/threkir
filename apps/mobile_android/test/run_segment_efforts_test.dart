@@ -169,12 +169,27 @@ class _LinkedApi extends _EffortsApi {
   /// Whether the pass over the run's track is done, throwing while null.
   bool? passRan = false;
 
+  /// Whether a pass over the run is on its way, null while the server cannot
+  /// say.
+  bool? pending;
+  bool pendingFails = false;
+
+  /// Runs as the answer about the pass is given.
+  void Function()? onPending;
+
   /// The server holds the run on route-1 at all.
   bool onRoute = true;
 
   @override
   Future<bool> fetchRunParkCoursesScored(String runId) async =>
       passRan ?? (throw StateError('offline'));
+
+  @override
+  Future<bool?> fetchRunTimingPassPending(String runId) async {
+    if (pendingFails) throw StateError('offline');
+    onPending?.call();
+    return pending;
+  }
 
   @override
   Future<Map<String, RouteAttempt>> fetchRouteAttempts(String routeId) async {
@@ -533,9 +548,82 @@ void main() {
       expect(api.asked, kCourseLinkRecheckCap);
     });
 
+    testWidgets(
+        'one linked elsewhere waits for the queued pass, however old it is',
+        (tester) async {
+      final api = _LinkedApi()
+        ..pending = true
+        ..passRan = true;
+      await _pumpLinked(tester, api,
+          dueFrom: DateTime.now().subtract(const Duration(hours: 25)));
+      for (var i = 1; i < 4; i++) {
+        expect(find.text(checking), findsOneWidget);
+        expect(find.text(untimed), findsNothing);
+        await tester.pump(_linkEvery);
+        await _settle(tester);
+      }
+
+      api
+        ..scored = true
+        ..pending = false
+        ..times = [_routeEffort()];
+      await tester.pump(_linkEvery);
+      await _settle(tester);
+      expect(find.text('Canal Straight'), findsOneWidget);
+      expect(find.text(checking), findsNothing);
+    });
+
+    testWidgets('a queued pass that never comes ends the wait at the cap',
+        (tester) async {
+      final api = _LinkedApi()..pending = true;
+      await _pumpLinked(tester, api, dueFrom: justNow);
+      for (var i = 1; i < kCourseLinkRecheckCap; i++) {
+        await tester.pump(_linkEvery);
+        await _settle(tester);
+      }
+      expect(find.text(slow), findsOneWidget);
+      await tester.pump(_linkEvery * 3);
+      expect(api.asked, kCourseLinkRecheckCap);
+    });
+
+    testWidgets('a recent run with no pass coming is not said to be checked',
+        (tester) async {
+      await _pumpLinked(tester, _LinkedApi()..pending = false,
+          dueFrom: justNow);
+      expect(find.text(untimed), findsOneWidget);
+      expect(find.text(checking), findsNothing);
+    });
+
+    testWidgets('after a link the wait ends when no pass is coming any more',
+        (tester) async {
+      final api = _LinkedApi()..pending = true;
+      await _pumpLinked(tester, api, routeId: null);
+      await _pumpLinked(tester, api, routeLinks: 1);
+      expect(find.text(checking), findsOneWidget);
+      api.pending = false;
+      await tester.pump(_linkEvery);
+      await _settle(tester);
+      expect(find.text(untimed), findsOneWidget);
+      final asked = api.asked;
+      await tester.pump(_linkEvery * 3);
+      expect(api.asked, asked);
+    });
+
+    testWidgets('a pass that lands between the two reads is not missed',
+        (tester) async {
+      final api = _LinkedApi()..pending = false;
+      api.onPending = () => api
+        ..scored = true
+        ..times = [_routeEffort()];
+      await _pumpLinked(tester, api, dueFrom: justNow);
+      expect(find.text('Canal Straight'), findsOneWidget);
+      expect(find.text(untimed), findsNothing);
+    });
+
     for (final (what, fail) in <(String, void Function(_LinkedApi))>[
       ('score', (api) => api.scored = null),
       ('pass', (api) => api.passRan = null),
+      ('queue', (api) => api.pendingFails = true),
     ]) {
       testWidgets('a failed $what read is an error with Retry, not an answer',
           (tester) async {
