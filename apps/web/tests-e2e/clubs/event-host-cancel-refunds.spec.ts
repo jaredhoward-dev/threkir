@@ -24,8 +24,10 @@ import { USER_A, USER_B, USER_C_PRO } from '../fixtures/users';
  *   (d) one whose orders are all refunded says so and offers nothing to press;
  *   (e) a date still on that owes a refund shows it with no Refund now, which
  *       would call the date off, and the buyer reads why (decisions § 3422);
- *   (f) a date an edit took off the schedule still shows who paid for it
- *       (decisions § 3431).
+ *   (f) a date an edit took off the schedule shows who paid for it, and Refund
+ *       now on it does not call it off (decisions § 3431, § 3467);
+ *   (g) Refund now on a date another organiser put back is refused and changes
+ *       nothing (decisions § 3467).
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -209,14 +211,15 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel).toContainText('1 refund was sent back by the bank');
 
 		await panel.getByTestId('occurrence-refunds-retry').click();
-		await expect(page.getByText(/payments aren't available right now/i)).toBeVisible({
-			timeout: 10_000
-		});
+		// The date is off already, so the answer is about the refund alone.
+		await expect(
+			page.getByText("Payments aren't available right now, so no refund was started. Try again later.")
+		).toBeVisible({ timeout: 10_000 });
 		// Still owed: the failure did not clear the panel.
 		await expect(panel).toContainText("1 registrant hasn't been refunded yet.");
 	});
 
-	test('Refund now sends nothing for a date put back since the page was read', async ({ page }) => {
+	test('Refund now is refused for a date put back since the page was read, and leaves it on', async ({ page }) => {
 		const title = `e2e-hostcancel-putback ${Date.now()}`;
 		const startsAt = weeksOut(1);
 		const other = new Date(Date.parse(startsAt) + WEEK_MS).toISOString();
@@ -225,9 +228,11 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await cancelAsService(id, startsAt);
 		await insertOrder(id, other, USER_C_PRO.id, 'paid', false);
 		await cancelAsService(id, other);
-		let sent = 0;
-		page.on('request', (r) => {
-			if (r.method() === 'POST' && r.url().includes('/functions/v1/events-cancel')) sent++;
+		const answers: { scope: unknown; status: number }[] = [];
+		page.on('response', (r) => {
+			if (r.request().method() === 'POST' && r.url().includes('/functions/v1/events-cancel')) {
+				answers.push({ scope: r.request().postDataJSON()?.scope, status: r.status() });
+			}
 		});
 
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
@@ -241,8 +246,20 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		if (error) throw new Error(`putting the date back failed: ${error.message}`);
 
 		await page.locator(`[data-refunds="${startsAt}"]`).getByTestId('occurrence-refunds-retry').click();
+		await expect(page.getByText('This date is back on, so nothing was refunded.')).toBeVisible({
+			timeout: 10_000
+		});
 		await expect(retry).toHaveCount(1, { timeout: 10_000 });
-		expect(sent).toBe(0);
+		expect(answers).toEqual([{ scope: 'refund', status: 409 }]);
+		const paid = await readRows(
+			'the payment for the date that is on',
+			getAdminClient()
+				.from('event_orders')
+				.select('status, refund_owed_at, refund_initiated_at')
+				.eq('event_id', id)
+				.eq('instance_start', startsAt)
+		);
+		expect(paid).toEqual([{ status: 'paid', refund_owed_at: null, refund_initiated_at: null }]);
 		const off = await readRows(
 			'the dates still called off',
 			getAdminClient().from('event_exceptions').select('instance_start').eq('event_id', id)
@@ -251,7 +268,7 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		// The date that is still off can be refunded next.
 		await expect(retry).toHaveAttribute('aria-disabled', 'false');
 		await retry.click();
-		await expect.poll(() => sent).toBe(1);
+		await expect.poll(() => answers.at(-1)).toEqual({ scope: 'refund', status: 503 });
 	});
 
 	test('a cancelled occurrence with every order refunded says the refunds are done and offers nothing to press', async ({ page }) => {
@@ -285,7 +302,7 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
 	});
 
-	test('a date the series no longer has still shows who paid for it, with nothing that refunds by itself', async ({ page }) => {
+	test('a date the series no longer has shows who paid for it, and Refund now asks first and does not call it off', async ({ page }) => {
 		const title = `e2e-dropped ${Date.now()}`;
 		const [first, second] = [weeksOut(1), weeksOut(2)];
 		const id = await pricedClass(title, first);
@@ -298,7 +315,34 @@ test.describe('host cancels a paid occurrence (M8)', () => {
 		await page.goto(`/clubs/${RICHMOND_SLUG}/events/${id}`);
 		const panel = page.getByTestId('occurrence-refunds');
 		await expect(panel).toContainText('1 registrant paid for this date, which is no longer on the schedule');
-		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(0);
+		await expect(panel.getByTestId('occurrence-refunds-retry')).toHaveCount(1);
+
+		const sent: unknown[] = [];
+		page.on('request', (r) => {
+			if (r.method() === 'POST' && r.url().includes('/functions/v1/events-cancel')) {
+				sent.push(r.postDataJSON()?.scope);
+			}
+		});
+		const retry = page.locator(`[data-refunds="${second}"]`).getByTestId('occurrence-refunds-retry');
+		const dialog = page.getByRole('dialog');
+		await retry.click();
+		await expect(dialog).toContainText(/Refund 1 person who paid for .+\?/);
+		await expect(dialog).toContainText("This can't be undone.");
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect(dialog).toHaveCount(0);
+
+		await retry.click();
+		await dialog.getByRole('button', { name: 'Refund now' }).click();
+		// Refused for want of Stripe and not as a date that is still on.
+		await expect(page.getByText(/so no refund was started/i)).toBeVisible({ timeout: 10_000 });
+		// One request over both rounds: backing out sent none.
+		expect(sent).toEqual(['refund']);
+		await expect(panel).toContainText('1 registrant paid for this date');
+		const off = await readRows(
+			'event_exceptions by event_id',
+			getAdminClient().from('event_exceptions').select('instance_start').eq('event_id', id)
+		);
+		expect(off).toHaveLength(0);
 	});
 
 	test('a buyer whose payment came back is told why and how much', async ({ page }) => {

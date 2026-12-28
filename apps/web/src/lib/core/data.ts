@@ -5730,13 +5730,10 @@ export async function cancelEventInstance(
 const PAID_OCCURRENCE_REFUSAL = 'paid_occurrence_requires_refund';
 
 /// Call off a paid occurrence and refund everyone registered for it, through
-/// the events-cancel function's `occurrence` scope. Also what "Refund now"
-/// calls on an already-cancelled occurrence: the function's exception insert
-/// is idempotent and each refund is keyed by its order, so re-running it
-/// resumes the refunds that failed and replays the ones that did not.
+/// the events-cancel function's `occurrence` scope.
 /// Throws an Error whose message is the function's machine code
 /// (`stripe_not_configured`, `not_event_organiser`, …) on a non-2xx.
-export async function cancelPaidEventInstance(
+async function cancelPaidEventInstance(
 	eventId: string,
 	instanceStart: string,
 	reason: string | null
@@ -5755,6 +5752,27 @@ export async function cancelPaidEventInstance(
 	}
 	const refunds = parseOccurrenceRefundSummary((data as { refunds?: unknown } | null)?.refunds);
 	if (!refunds) throw new Error('cancel_failed');
+	return refunds;
+}
+
+/// Refund what is owed for a date that is called off, or that an edit took off
+/// the event, without changing the date: "Refund now" (decisions § 3467). Each
+/// refund is keyed by its order, so pressing again repeats none. Throws an Error
+/// whose message is the function's machine code on a non-2xx: `date_still_on`
+/// when the date is on, and then nothing was refunded.
+export async function refundEventDate(
+	eventId: string,
+	instanceStart: string
+): Promise<OccurrenceRefundSummary> {
+	const { data, error } = await supabase.functions.invoke('events-cancel', {
+		body: { event_id: eventId, instance_start: instanceStart, scope: 'refund' }
+	});
+	if (error) {
+		const code = await edgeFunctionErrorCode(error);
+		throw code ? new Error(code) : dbError(error);
+	}
+	const refunds = parseOccurrenceRefundSummary((data as { refunds?: unknown } | null)?.refunds);
+	if (!refunds) throw new Error('refund_failed');
 	return refunds;
 }
 

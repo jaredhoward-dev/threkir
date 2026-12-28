@@ -159,14 +159,15 @@ export function unrecordedPaymentRefundKey(orderId: string, paymentIntent: strin
 /// absent); `occurrence` is an organiser calling off one occurrence (a one-off
 /// event is its own single occurrence), which refunds every registrant of it;
 /// `series` is an organiser ending a recurring event, which calls off every
-/// remaining occurrence anyone signed up for and refunds them all. Anything
-/// else is refused rather than guessed: a typo must not quietly turn a host's
-/// "refund everyone" into a self-cancel of an order they do not have.
-export type CancelScope = 'self' | 'occurrence' | 'series';
+/// remaining occurrence anyone signed up for and refunds them all; `refund` is an
+/// organiser giving back what is owed for a date already off, without touching the
+/// date. Anything else is refused rather than guessed: a typo must not quietly
+/// turn a host's "refund everyone" into a self-cancel of an order they do not have.
+export type CancelScope = 'self' | 'occurrence' | 'series' | 'refund';
 
 export function parseCancelScope(raw: unknown): CancelScope | null {
   if (raw === undefined || raw === null) return 'self';
-  if (raw === 'self' || raw === 'occurrence' || raw === 'series') return raw;
+  if (raw === 'self' || raw === 'occurrence' || raw === 'series' || raw === 'refund') return raw;
   return null;
 }
 
@@ -270,7 +271,8 @@ export interface OrderRefundResult {
   /// Machine reason for a `failed` outcome (`missing_payment_intent`,
   /// `stripe_refund_failed`, `other_environment`, `stamp_failed`,
   /// `owed_mark_failed`, `order_gone`, `order_not_charged`,
-  /// `settlement_read_failed`, `settled_by_hand`). Absent otherwise.
+  /// `settlement_read_failed`, `settled_by_hand`, `date_still_on`,
+  /// `date_read_failed`). Absent otherwise.
   code?: string;
 }
 

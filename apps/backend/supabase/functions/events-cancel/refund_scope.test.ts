@@ -1,0 +1,202 @@
+/// Every branch of `scope: 'refund'` (decisions § 3467), driven against a fake
+/// client that holds rows and records every write.
+///
+/// Run with `cd apps/backend && deno test --no-check --allow-read
+/// supabase/functions/events-cancel/refund_scope.test.ts`.
+
+import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import type { DbClient } from '../_shared/database.ts';
+import { refundIdempotencyKey } from './lib.ts';
+import { refundDate } from './refund_scope.ts';
+import { StripeRefundError, type StripeRefunds } from './refund.ts';
+
+type Row = Record<string, unknown>;
+type State = 'called_off' | 'dropped' | 'on' | 'error' | 'something new';
+const EVENT = 'e1';
+const DATE = '2031-03-15T10:00:00.000Z';
+
+const order = (id: string, over: Row = {}): Row => ({
+  id,
+  event_id: EVENT,
+  instance_start: DATE,
+  status: 'paid',
+  stripe_checkout_session_id: `cs_${id}`,
+  stripe_payment_intent_id: `pi_${id}`,
+  date_dropped_at: null,
+  refund_owed_at: null,
+  refund_initiated_at: null,
+  refund_attempt: 0,
+  ...over,
+});
+const dropped = (id: string, over: Row = {}) => order(id, { date_dropped_at: '2031-01-01T00:00:00Z', ...over });
+
+interface World {
+  /// What each read of the date answers; the last one stands.
+  states: State[];
+  orders: Row[];
+  allowed?: boolean | 'error';
+  stripe?: boolean;
+  ordersFail?: boolean;
+  refuseRefund?: string[];
+}
+
+async function press(world: World) {
+  const writes: string[] = [];
+  const refunded: string[] = [];
+  const keys: string[] = [];
+  const released: Array<string | null> = [];
+  let reads = 0;
+  const from = (table: string) => {
+    if (table === 'payment_problem_settlements') {
+      const b: Row = { select: () => b, eq: () => b, neq: () => Promise.resolve({ data: [], error: null }) };
+      return b;
+    }
+    let set: Row | null = null;
+    const where: Array<(r: Row) => boolean> = [];
+    const run = () => {
+      if (table !== 'event_orders') throw new Error(`the refund scope touched ${table}`);
+      const hit = world.orders.filter((r) => where.every((w) => w(r)));
+      if (set) {
+        writes.push(...Object.keys(set));
+        for (const r of hit) Object.assign(r, set);
+      }
+      return hit.map((r) => ({ ...r }));
+    };
+    const b: Row = {
+      select: () => b,
+      update: (v: Row) => (set = v, b),
+      insert: () => {
+        throw new Error(`the refund scope wrote ${table}`);
+      },
+      upsert: () => {
+        throw new Error(`the refund scope wrote ${table}`);
+      },
+      eq: (c: string, v: unknown) => (where.push((r) => r[c] === v), b),
+      is: (c: string, v: unknown) => (where.push((r) => r[c] === v), b),
+      in: (c: string, v: unknown[]) => (where.push((r) => v.includes(r[c])), b),
+      order: () => world.ordersFail ? Promise.resolve({ data: null, error: { code: '57014' } }) : b,
+      maybeSingle: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
+      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: run(), error: null }).then(ok),
+    };
+    return b;
+  };
+  const rpc = (name: string, args: Row) => {
+    if (name === 'can_cancel_event_occurrence') {
+      assertEquals(args, { p_event_id: EVENT });
+      return Promise.resolve(world.allowed === 'error' ? { data: null, error: { code: '57014' } } : { data: world.allowed ?? true, error: null });
+    }
+    assertEquals([name, args], ['event_date_refund_state', { p_event_id: EVENT, p_instance_start: DATE }]);
+    const state = world.states[Math.min(reads++, world.states.length - 1)];
+    return Promise.resolve(state === 'error' ? { data: null, error: { code: '57014' } } : { data: state, error: null });
+  };
+  const refunds: StripeRefunds = {
+    isRefunded: (pi) => Promise.resolve(refunded.includes(pi)),
+    create: (params, key) => {
+      keys.push(key);
+      if (world.refuseRefund?.includes(params.payment_intent)) {
+        return Promise.reject(new StripeRefundError('refused', null, 402, true));
+      }
+      refunded.push(params.payment_intent);
+      return Promise.resolve({});
+    },
+  };
+  const again = async () => {
+    const quiet = console.error;
+    console.error = () => {};
+    try {
+      const res = await refundDate({
+        userClient: { rpc } as unknown as DbClient,
+        service: { rpc, from } as unknown as DbClient,
+        eventId: EVENT,
+        instanceStart: DATE,
+        stripe: world.stripe === false ? null : { refunds, release: (id) => (released.push(id), Promise.resolve()) },
+      });
+      return { status: res.status, body: await res.json() };
+    } finally {
+      console.error = quiet;
+    }
+  };
+  return { ...await again(), again, writes, refunded, keys, released };
+}
+
+const summary = (over: Row = {}) => ({
+  outcome: 'complete', initiated: 0, already_refunded: 0, released: 0, failed: 0, failed_order_ids: [], ...over,
+});
+
+Deno.test('a called-off date: every payment refunded, an open checkout released, in the shape a cancel answers', async () => {
+  const r = await press({
+    states: ['called_off'],
+    orders: [order('a'), order('b', { status: 'partially_refunded' }), order('c', { status: 'pending' }), order('d', { status: 'refunded' }), order('e', { status: 'refund_failed' })],
+  });
+  assertEquals([r.status, r.body], [200, { ok: true, action: 'date_refunded', refunds: summary({ initiated: 2, released: 1 }) }]);
+  assertEquals([r.refunded, r.released], [['pi_a', 'pi_b'], ['cs_c']]);
+  assertEquals(r.keys, [refundIdempotencyKey('a', 0), refundIdempotencyKey('b', 0)], 'the key every other refund of the order uses');
+});
+
+Deno.test('a date that is still on answers 409 and refunds nothing, with or without Stripe', async () => {
+  for (const stripe of [true, false]) {
+    const r = await press({ states: ['on'], orders: [order('a')], stripe });
+    assertEquals([r.status, r.body], [409, { error: 'date_still_on' }]);
+    assertEquals([r.refunded, r.released, r.writes], [[], [], []]);
+  }
+});
+
+Deno.test('a dropped date: what was paid for it, and nothing the database did not mark', async () => {
+  const r = await press({ states: ['dropped'], orders: [dropped('a'), order('open', { status: 'pending' }), order('held')] });
+  assertEquals([r.status, r.body.refunds], [200, summary({ initiated: 1 })]);
+  assertEquals([r.refunded, r.released], [['pi_a'], []]);
+});
+
+Deno.test('a date with nothing left to refund is done, not refused, and needs no Stripe', async () => {
+  for (const states of [['called_off'], ['dropped']] as State[][]) {
+    const r = await press({ states, orders: [dropped('a', { status: 'refunded' })], stripe: false });
+    assertEquals([r.status, r.body.refunds], [200, summary()]);
+  }
+});
+
+Deno.test('money owed with Stripe unset answers 503 and marks nothing', async () => {
+  for (const [state, o] of [['called_off', order('a')], ['dropped', dropped('a')]] as Array<[State, Row]>) {
+    const r = await press({ states: [state], orders: [o], stripe: false });
+    assertEquals([r.status, r.body, r.writes], [503, { error: 'stripe_not_configured' }, []]);
+  }
+});
+
+Deno.test('only an organiser of the club, and a failed check is not a yes', async () => {
+  for (const [allowed, status, error] of [[false, 403, 'not_event_organiser'], ['error', 500, 'refund_failed']] as const) {
+    const r = await press({ states: ['called_off'], orders: [order('a')], allowed });
+    assertEquals([r.status, r.body, r.refunded, r.writes], [status, { error }, [], []]);
+  }
+});
+
+Deno.test('a state that cannot be read, or is not one we know, refuses', async () => {
+  for (const state of ['error', 'something new'] as State[]) {
+    for (const states of [[state], ['called_off', state]] as State[][]) {
+      const r = await press({ states, orders: [order('a')] });
+      assertEquals([r.status, r.body, r.refunded, r.writes], [500, { error: 'refund_failed' }, [], []], states.join());
+    }
+  }
+  const r = await press({ states: ['called_off'], orders: [order('a')], ordersFail: true });
+  assertEquals([r.status, r.body, r.refunded], [500, { error: 'refund_failed' }, []]);
+});
+
+Deno.test('a date put back after the first look refunds nothing', async () => {
+  const r = await press({ states: ['called_off', 'on'], orders: [order('a')] });
+  assertEquals([r.status, r.body, r.refunded, r.writes], [409, { error: 'date_still_on' }, [], []]);
+});
+
+Deno.test('a date put back half way stops there and names who was not refunded', async () => {
+  for (const state of ['on', 'error'] as State[]) {
+    const r = await press({ states: ['called_off', 'called_off', state], orders: [order('a'), order('b'), order('c')] });
+    assertEquals(r.status, 200);
+    assertEquals(r.body.refunds, summary({ outcome: 'incomplete', initiated: 1, failed: 2, failed_order_ids: ['b', 'c'] }));
+    assertEquals(r.refunded, ['pi_a']);
+  }
+});
+
+Deno.test('one refused refund is reported and the rest go on; a second press repeats nothing', async () => {
+  const r = await press({ states: ['dropped'], orders: [dropped('a'), dropped('b')], refuseRefund: ['pi_a'] });
+  assertEquals(r.body.refunds, summary({ outcome: 'incomplete', initiated: 1, failed: 1, failed_order_ids: ['a'] }));
+  const second = await r.again();
+  assertEquals(second.body.refunds, summary({ outcome: 'incomplete', already_refunded: 1, failed: 1, failed_order_ids: ['a'] }));
+  assertEquals(r.refunded, ['pi_b']);
+});

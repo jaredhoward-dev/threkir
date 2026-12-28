@@ -102,7 +102,11 @@ export type OwedMark = 'owed' | 'gone' | 'refunded' | 'not_charged' | 'failed';
 /// What a person said they did about a payment on `payment_problems`. `returned`
 /// is money already back by another way. `handled` is anything else: a later debt
 /// on it is listed again, and a person decides. Mirrors
-/// `private.payment_settled_by_hand`, which keeps both off the sweep.
+/// `private.refund_settled_by_hand`, which keeps both off the sweep.
+///
+/// `date_dropped` is neither: it says the buyer kept their payment when an edit
+/// took the date off the event. A refund decided after that is a new decision, and
+/// the buyer has been told it is coming (decisions § 3467).
 export type HandSettlement = 'returned' | 'handled' | 'none' | 'failed';
 
 export async function handSettlement(service: DbClient, problemId: string): Promise<HandSettlement> {
@@ -115,7 +119,7 @@ export async function handSettlement(service: DbClient, problemId: string): Prom
     console.error('payment settlement read failed (code):', error?.code ?? 'unknown', 'for:', problemId);
     return 'failed';
   }
-  const reasons = (data ?? []).map((s) => s.reason);
+  const reasons = (data ?? []).map((s) => s.reason).filter((r) => r !== 'date_dropped');
   if (reasons.length === 0) return 'none';
   return reasons.some((r) => r === 'refund_stuck' || r === 'refund_returned') ? 'returned' : 'handled';
 }

@@ -138,15 +138,16 @@ Deno.test('buildRefundParams — sends no amount, so Stripe refunds what is stil
   assertStrictEquals('amount' in buildRefundParams('pi_123'), false);
 });
 
-Deno.test('parseCancelScope — absent is the buyer path, the three scopes pass, anything else is refused', () => {
+Deno.test('parseCancelScope — absent is the buyer path, the four scopes pass, anything else is refused', () => {
   assertStrictEquals(parseCancelScope(undefined), 'self');
   assertStrictEquals(parseCancelScope(null), 'self');
   assertStrictEquals(parseCancelScope('self'), 'self');
   assertStrictEquals(parseCancelScope('occurrence'), 'occurrence');
   assertStrictEquals(parseCancelScope('series'), 'series');
+  assertStrictEquals(parseCancelScope('refund'), 'refund');
   // A typo must not fall back to `self`: the host would be told their class
   // was handled while nobody was refunded.
-  for (const bad of ['Occurrence', 'Series', 'instance', 'all', '', 1, true, {}, []]) {
+  for (const bad of ['Occurrence', 'Series', 'refunds', 'instance', 'all', '', 1, true, {}, []]) {
     assertStrictEquals(parseCancelScope(bad), null, JSON.stringify(bad));
   }
 });

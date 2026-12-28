@@ -72,7 +72,7 @@
 		isOccurrenceCalledOff,
 		cancelEventInstance,
 		cancelEventSeries,
-		cancelPaidEventInstance,
+		refundEventDate,
 		PAID_EVENT_DELETE_REFUSAL,
 		fetchOccurrenceRefunds,
 		fetchMyReturnedPayment,
@@ -144,6 +144,10 @@
 	import { fromMinorUnits } from '#lib/format/minor_units.ts';
 	import {
 		registrationOpen,
+		canRefundNow,
+		refundNowAsks,
+		refundNowCopy,
+		refundNowRefusalKey,
 		resolveRefundEligibility,
 		holdsPlace,
 		type OccurrenceRefunds,
@@ -340,6 +344,7 @@
 	// For the event's organisers; empty for anyone else, or unreadable.
 	let occurrenceRefunds = $state<OccurrenceRefunds[]>([]);
 	let retryingRefundsFor = $state<string | null>(null);
+	let refundToConfirm = $state<{ instanceStart: string; n: number } | null>(null);
 
 	// Paid registration (club_events.md slice P1). `pricing` is the
 	// effective price for the active instance (per-instance override wins
@@ -2365,30 +2370,43 @@
 		}
 	}
 
-	/// Re-run the refunds of an occurrence that is already cancelled. The same
-	/// request as the cancel: it resumes whatever is still owed.
+	function pressRefundNow(row: OccurrenceRefunds) {
+		if (retryingRefundsFor) return;
+		const n = refundNowAsks(row);
+		if (n === null) return retryOccurrenceRefunds(row.instanceStart);
+		refundToConfirm = { instanceStart: row.instanceStart, n };
+	}
+
+	async function confirmRefundNow() {
+		if (!refundToConfirm) return;
+		const { instanceStart } = refundToConfirm;
+		refundToConfirm = null;
+		await retryOccurrenceRefunds(instanceStart);
+	}
+
+	const refundDateLabel = (instanceStart: string) =>
+		new Date(instanceStart).toLocaleDateString(activeFormatLocale(), {
+			weekday: 'short',
+			month: 'short',
+			day: 'numeric'
+		});
+
+	/// Refund what a date that is already off still owes. The server refuses one
+	/// that is on: another organiser may have put it back since the page read.
 	async function retryOccurrenceRefunds(instanceStart: string) {
 		if (!event || retryingRefundsFor) return;
 		retryingRefundsFor = instanceStart;
 		try {
-			// The request calls the date off again, so it goes only for one that
-			// still is: another organiser may have put it back since the page read.
-			if (!(await isOccurrenceCalledOff(event.id, instanceStart))) {
-				await load({ inPlace: true });
-				retryingRefundsFor = null;
-				return;
-			}
-		} catch (e) {
-			console.error('refund date check failed', e);
-			showToast(errorCopy(e, m, 'refund date check'), 'error');
-			retryingRefundsFor = null;
-			return;
+			const refunds = await refundEventDate(event.id, instanceStart);
+			const copy = refundNowCopy(refunds);
+			if (copy) showToast(m(copy.key, { n: copy.n }), copy.ok ? 'success' : 'error');
+		} catch (e: unknown) {
+			const code = refusalCode(e);
+			const key = refundNowRefusalKey(code);
+			showToast(errorCopy(e, m, key, key), code === 'date_still_on' ? 'info' : 'error');
 		}
 		try {
-			reportOccurrenceRefunds(await cancelPaidEventInstance(event.id, instanceStart, null));
 			await load({ inPlace: true });
-		} catch (e: unknown) {
-			showToast(occurrenceCancelError(e), 'error');
 		} finally {
 			retryingRefundsFor = null;
 		}
@@ -3137,11 +3155,7 @@
 							role={row.state.owed + row.state.dropped > 0 ? 'alert' : 'status'}
 						>
 							<span class="cancelled-date">
-								{new Date(row.instanceStart).toLocaleDateString(activeFormatLocale(), {
-									weekday: 'short',
-									month: 'short',
-									day: 'numeric'
-								})}
+								{refundDateLabel(row.instanceStart)}
 							</span>
 							{#if row.state.owed > 0}
 								<p>{m('clubEvent.occurrenceRefundsOwed', { n: row.state.owed })}</p>
@@ -3160,11 +3174,12 @@
 							{/if}
 							{#if row.state.owed > 0 && !row.cancelled}
 								<p>{m('clubEvent.occurrenceRefundsAuto')}</p>
-							{:else if row.state.owed > 0}
+							{/if}
+							{#if canRefundNow(row)}
 								<button
 									type="button"
 									class="btn btn-outline btn-sm"
-									onclick={handsFocus(() => retryOccurrenceRefunds(row.instanceStart), [`[data-refunds="${row.instanceStart}"]`, ...LOADED])}
+									onclick={handsFocus(() => pressRefundNow(row), [`[data-refunds="${row.instanceStart}"]`, ...LOADED])}
 									aria-disabled={retryingRefundsFor !== null}
 									data-testid="occurrence-refunds-retry"
 								>
@@ -3961,6 +3976,20 @@
 	oncancel={() => (showRemoveResultConfirm = false)}
 	returnFocus={['[data-testid="event-submit-my-time"]', '#event-results-title']}
 	danger
+/>
+
+<ConfirmDialog
+	open={refundToConfirm !== null}
+	title={refundToConfirm
+		? m('clubEvent.refundNowConfirmTitle', { n: refundToConfirm.n, date: refundDateLabel(refundToConfirm.instanceStart) })
+		: ''}
+	message={m('clubEvent.refundNowConfirmBody')}
+	confirmLabel={m('clubEvent.occurrenceRefundsRetry')}
+	onconfirm={confirmRefundNow}
+	oncancel={() => (refundToConfirm = null)}
+	returnFocus={['[data-testid="occurrence-refunds"]', ...LOADED]}
+	danger
+	data-testid="refund-now-dialog"
 />
 
 <ConfirmDialog

@@ -408,6 +408,24 @@ Deno.test('refundOrder — a payment a person settled is never refunded by itsel
   }
 });
 
+Deno.test('refundOrder — a dropped date settled earlier does not stop a refund decided later', async () => {
+  const db = orderDb({}, {}, ['date_dropped']);
+  const { stripe, keys, charge } = fakeStripe();
+  assertEquals((await refundOrder(stripe, db.client, ORDER)).outcome, 'initiated');
+  assertEquals([keys.length, charge.times], [1, 1]);
+  // The money for it went back another way, or a part of it did.
+  for (
+    const [reasons, outcome] of [
+      [['date_dropped', 'refund_returned'], 'already_refunded'],
+      [['date_dropped', 'part_refund_returned'], 'failed'],
+    ] as const
+  ) {
+    const other = fakeStripe();
+    const result = await refundOrder(other.stripe, orderDb({}, {}, [...reasons]).client, ORDER);
+    assertEquals([result.outcome, other.keys.length], [outcome, 0], reasons.join());
+  }
+});
+
 Deno.test('refundOrder — an order that moved since it was read says where it went', async () => {
   for (
     const [status, outcome, code] of [

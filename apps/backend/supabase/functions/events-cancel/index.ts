@@ -1,7 +1,7 @@
 /// Cancel a paid in-person event registration, from either side
 /// (club_events.md slices P2 + M8).
 ///
-/// Two scopes, chosen by the body's `scope` field:
+/// Four scopes, chosen by the body's `scope` field:
 ///
 /// `self` (default) — the BUYER cancels their own order for an instance on the
 /// event-detail page.
@@ -19,6 +19,9 @@
 /// RSVP is called off by name (so each is told, through `notify_event_cancel`),
 /// and every one of their orders is refunded exactly as an occurrence cancel
 /// refunds (decisions § 1868).
+/// `refund` — an ORGANISER's Refund now: refunds what is owed for a date that is
+/// called off or that an edit took off the event, and never changes the date. One
+/// that is still on answers 409 `date_still_on` (refund_scope.ts, § 3467).
 ///
 /// Either way this EF only INITIATES. The stripe-events-webhook — still the
 /// SOLE, idempotent, service-role-only writer of event_orders.status —
@@ -52,7 +55,7 @@
 ///     it holds any order, so a paid class is never called off with nobody
 ///     able to refund it,
 ///   - self: the caller owns a cancelable order for (event, instance);
-///     occurrence: the caller organises the event's club.
+///     occurrence, series, refund: the caller organises the event's club.
 ///
 /// Mirrors events-checkout's auth + rate-limit shape. SAQ A — no card data.
 /// TEST MODE ONLY in P1/P2: STRIPE_SECRET_KEY must be an sk_test_ key.
@@ -86,6 +89,7 @@ import {
   summarizeOccurrenceRefunds,
 } from './lib.ts';
 import { refundOrder, stripeRestRefunds } from './refund.ts';
+import { refundDate } from './refund_scope.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { ownEnvironments } from '../_shared/stripe_environment.ts';
 import { refuseConnectorTokens } from '../_shared/connector_token.ts';
@@ -190,6 +194,21 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req
       eventId,
       reason,
       stripeSecretKey,
+    });
+  }
+
+  if (scope === 'refund') {
+    return await refundDate({
+      userClient,
+      service,
+      eventId,
+      instanceStart,
+      stripe: stripeSecretKey
+        ? {
+          refunds: stripeRestRefunds(stripeSecretKey, ENVIRONMENTS),
+          release: (sessionId) => expireReservation(newStripe(stripeSecretKey), sessionId),
+        }
+        : null,
     });
   }
 

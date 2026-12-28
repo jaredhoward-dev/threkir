@@ -176,7 +176,8 @@ export function holdsPlace(o: RefundableOrder): boolean {
 ///   returned  `refund_failed`: the bank sent the refund back and a person has
 ///             to return it another way, so trying again cannot help.
 ///   dropped   paid for a date an edit has since taken off the schedule, and not
-///             refunded: nothing does that by itself (decisions § 3431).
+///             refunded: the host may have moved the class, so it waits for them
+///             to press Refund now or call the date off (decisions § 3467).
 ///   done      refunded.
 export interface OccurrenceRefundState {
 	owed: number;
@@ -208,6 +209,48 @@ export interface OccurrenceRefunds {
 	instanceStart: string;
 	cancelled: boolean;
 	state: OccurrenceRefundState;
+}
+
+/// Whether the host can press Refund now for a date: it is called off and owes
+/// money, or an edit took it off the event and someone paid for it. The server
+/// refuses a date that is still on (decisions § 3467).
+export function canRefundNow(row: OccurrenceRefunds): boolean {
+	return row.state.dropped > 0 || (row.cancelled && row.state.owed > 0);
+}
+
+/// What Refund now says when the server answered. Null when there was nothing to
+/// refund. None of these speak of cancelling: the date was off already.
+export function refundNowCopy(refunds: OccurrenceRefundSummary): {
+	key: 'clubEvent.refundNowStarted' | 'clubEvent.refundNowIncomplete';
+	n: number;
+	ok: boolean;
+} | null {
+	if (refunds.outcome === 'incomplete') {
+		return { key: 'clubEvent.refundNowIncomplete', n: refunds.failed, ok: false };
+	}
+	const n = refunds.initiated + refunds.already_refunded;
+	return n > 0 ? { key: 'clubEvent.refundNowStarted', n, ok: true } : null;
+}
+
+/// How many people the question before Refund now names, or null when it asks
+/// nothing. A cancelled date was confirmed when it was cancelled. A dropped one was
+/// not, and its host may have agreed another date with the people who paid.
+export function refundNowAsks(row: OccurrenceRefunds): number | null {
+	return row.cancelled ? null : row.state.dropped + row.state.owed;
+}
+
+/// The sentence for a Refund now that threw, by the function's machine code.
+export function refundNowRefusalKey(
+	code: string
+):
+	| 'clubEvent.refundNowNotConfigured'
+	| 'clubEvent.refundNowNotOrganiser'
+	| 'clubEvent.refundNowDateBackOn'
+	| 'clubEvent.refundNowFailed' {
+	if (code === 'date_still_on') return 'clubEvent.refundNowDateBackOn';
+	if (code === 'stripe_not_configured') return 'clubEvent.refundNowNotConfigured';
+	if (code === 'not_event_organiser') return 'clubEvent.refundNowNotOrganiser';
+	return 'clubEvent.refundNowFailed';
 }
 
 /// One entry per occurrence with anything to say about its refunds, in date
