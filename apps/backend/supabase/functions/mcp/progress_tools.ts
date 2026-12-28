@@ -6,7 +6,7 @@
 /// connected app may not read, saying whether there were any. This file words
 /// the replies.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { BADGE_WORDS } from './badge_words.ts';
 import { type FormReason, formReadiness } from './form_readiness.ts';
 import { dayContext, zoneFields } from './training.ts';

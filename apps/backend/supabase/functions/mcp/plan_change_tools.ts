@@ -3,7 +3,7 @@
 /// the change out, grades it and writes it. This file describes the tools and
 /// turns the answer into what Claude shows the runner.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { UUID_PATTERN } from './sessions.ts';
 import { TrainingWriteError } from './training_writes.ts';
 import { PLAN_TEXT_NOTICE, type PlanRow, type PlanStepsRow, type WorkoutStepSummary, workoutSteps } from './training.ts';

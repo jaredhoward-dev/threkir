@@ -2,7 +2,7 @@
 /// the `mcp_food_log` flag, and the food writes behind it and
 /// `mcp_food_write` (issues #1659 and #1672).
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import {
   connectorAuth,
   type FoodWriteDeps,

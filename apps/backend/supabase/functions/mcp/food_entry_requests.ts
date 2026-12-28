@@ -6,7 +6,7 @@
 /// `mcp_own_data_write`, `mcp_food_write` and `mcp_food_log` flags, which reads
 /// the runner's level for the app and their health-data consent on every call.
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { type FoodChanges, foodChanges, FOOD_UPDATE_SCHEMA } from './food_writes.ts';
 import { GymWriteError } from './gym_tools.ts';
 import {

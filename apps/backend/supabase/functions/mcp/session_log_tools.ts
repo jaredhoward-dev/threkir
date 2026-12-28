@@ -10,7 +10,7 @@
 /// change to any finished session of theirs, through the gym workout's own
 /// request functions (migration 20280604100100) behind `mcp_own_data_write`.
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { GYM_LOG_MAX_DURATION_S, GYM_LOGS_A_DAY } from './gym_log_tools.ts';
 import { GymWriteError } from './gym_tools.ts';
 import {

@@ -68,7 +68,7 @@ import Stripe, {
   type AssertNoUnknownParamKeys,
   type UnknownParamKeys,
 } from '../_shared/stripe.ts';
-import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.1';
 import type { Database, DbClient } from '../_shared/database.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { isValidTimestamptz, isValidUuid } from '../_shared/input_validation.ts';

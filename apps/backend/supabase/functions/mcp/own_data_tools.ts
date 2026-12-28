@@ -6,7 +6,7 @@
 /// flag (migrations 20280430100000 and 20280507100000), which checks the session, the consent page, the runner's
 /// level for the app, ownership and every value.
 
-import type { McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import type { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { GYM_LOG_MAX_DURATION_S, type GymLogPayload, gymLogExercisesSchema } from './gym_log_tools.ts';
 import { GymWriteError } from './gym_tools.ts';
 import { MEAL_SLOTS, type MealSlot } from './nutrition.ts';

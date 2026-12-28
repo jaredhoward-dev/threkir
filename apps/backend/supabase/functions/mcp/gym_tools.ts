@@ -5,7 +5,7 @@
 /// functions check the session, the flag, ownership and every payload rule;
 /// this file shapes what goes in and words what comes back.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { DATE_PATTERN, isUuid, sessionWindow, UUID_PATTERN } from './sessions.ts';
 import { localDateTime } from './local_time.ts';
 import { dayContext, type TrainingPrefs, zoneFields } from './training.ts';

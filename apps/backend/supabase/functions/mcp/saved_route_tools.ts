@@ -9,7 +9,7 @@
 /// Every reply is built here field by field, so a column a function gained by
 /// mistake still would not reach the assistant.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
 import { strictInput } from './strict_input.ts';
 import { TrainingWriteError } from './training_writes.ts';

@@ -7,7 +7,7 @@
 /// flag. A plan's goal race and target time are read here and changed only
 /// through the plan tools, because every pace in the plan was derived from them.
 
-import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
 import { REQUEST_ID_SCHEMA, TrainingWriteError } from './training_writes.ts';
 import { strictInput } from './strict_input.ts';
 import { dayContext, PLAN_TEXT_NOTICE, type PlanRow, zoneFields } from './training.ts';
