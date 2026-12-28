@@ -14,6 +14,7 @@
 /// fields of a Supabase/PostgREST error, never `.details` / `.hint` —
 /// those echo row fragments (see core/supabase_error.ts).
 
+import { SIGN_IN_UNREAD } from '../core/supabase_error';
 import { neutraliseSpreadsheetFormula } from '../util/csv_formula';
 
 export type ImportFailureReason =
@@ -97,6 +98,7 @@ export function classifyImportFailure(err: unknown): {
 	const status = errorStatus(err);
 	const detail = tidyDetail(code, message);
 
+	if (code === SIGN_IN_UNREAD) return { reason: 'network', detail };
 	if (status === 429) return { reason: 'rate_limited', detail };
 	if (status === 401 || status === 403) return { reason: 'auth', detail };
 	if (status === 413) return { reason: 'too_large', detail };

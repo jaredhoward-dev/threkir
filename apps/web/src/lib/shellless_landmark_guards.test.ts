@@ -23,7 +23,7 @@ import { resolve, join } from 'node:path';
  * anon branch and left this one, which is why the gap survived: a route can sit
  * in `isShellless` and pass every existing a11y check.
  *
- * This guard derives the family from `+layout.svelte` rather than hard-coding a
+ * This guard derives the family from `core/public_paths.ts` rather than hard-coding a
  * list, so adding a shell-less prefix enrolls its pages automatically instead of
  * quietly opting them out.
  */
@@ -31,18 +31,19 @@ import { resolve, join } from 'node:path';
 const webRoot = resolve(import.meta.dirname, '..', '..');
 const routesDir = resolve(webRoot, 'src', 'routes');
 const layout = readFileSync(resolve(routesDir, '+layout.svelte'), 'utf-8');
+const publicPaths = readFileSync(resolve(webRoot, 'src', 'lib', 'core', 'public_paths.ts'), 'utf-8');
 
-/** The `shellLessExact` array literal, as declared in the layout. */
+/** The `shellLessExact` array literal, as declared in core/public_paths.ts. */
 function exactPaths(): string[] {
-	const block = /const shellLessExact = \[([\s\S]*?)\];/.exec(layout);
-	assert.ok(block, 'could not find the shellLessExact array in +layout.svelte');
+	const block = /const shellLessExact = \[([\s\S]*?)\];/.exec(publicPaths);
+	assert.ok(block, 'could not find the shellLessExact array in core/public_paths.ts');
 	return [...block[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 
 /** The `path.startsWith('…')` prefixes inside the isShellless predicate. */
 function prefixes(): string[] {
-	const body = /const isShellless = \(path: string\) =>([\s\S]*?);\n/.exec(layout);
-	assert.ok(body, 'could not find the isShellless predicate in +layout.svelte');
+	const body = /const isShellless = \(path: string\) =>([\s\S]*?);\n/.exec(publicPaths);
+	assert.ok(body, 'could not find the isShellless predicate in core/public_paths.ts');
 	return [...body[1].matchAll(/path\.startsWith\('([^']+)'\)/g)].map((m) => m[1]);
 }
 

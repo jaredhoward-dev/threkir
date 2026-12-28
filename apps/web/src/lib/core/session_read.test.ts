@@ -62,9 +62,10 @@ test('an expired sign-in the server could not be reached for throws, and is kept
 	const read = await readSessionFrom(c.auth);
 	assert.equal(read.session, null);
 	assert.equal(read.error?.name, 'AuthRetryableFetchError');
+	assert.equal((read.error as unknown as { code?: string }).code, 'sign_in_unread');
 	assert.equal(c.requests(), 1, 'the second ask must not send another refresh');
 	assert.ok(c.kept.has('sign-in'), 'the runner is still signed in on this browser');
-	await assert.rejects(requireSessionFrom(c.auth), { name: 'AuthRetryableFetchError' });
+	await assert.rejects(requireSessionFrom(c.auth), { name: 'AuthRetryableFetchError', code: 'sign_in_unread' });
 });
 
 test('a sign-in the server refused to refresh is signed out', async () => {

@@ -211,6 +211,14 @@ test('an app-raised sentence or a fetch failure never reaches the copy as text',
 		const refresh = (status: number) => ({ name: 'AuthRetryableFetchError', message: 'Failed to fetch', status });
 		assert.equal(errorCopyKey(refresh(0)), 'errorCopy.offline');
 		assert.equal(errorCopyKey(refresh(503)), 'errorCopy.generic');
+		// A saved sign-in that could not be refreshed, however it arrives.
+		for (const unread of [
+			{ ...refresh(0), code: 'sign_in_unread' },
+			new DbError('The stored sign-in could not be refreshed', 'sign_in_unread', 504),
+			new Error('sign_in_unread'),
+		]) {
+			assert.equal(errorCopy(unread, t, 'ctx', fallback), en['coachChat.errorSignInUnread']);
+		}
 		// A bug in our own code is not a network failure.
 		assert.equal(
 			errorCopy(new TypeError("Cannot read properties of undefined (reading 'id')"), t, 'ctx', fallback),

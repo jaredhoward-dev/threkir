@@ -53,14 +53,14 @@ interface User {
 }
 ```
 
-The shape is hydrated from `user_profiles` on every sign-in. If the row doesn't exist yet (first-ever sign-in), the store upserts a default row with `preferred_unit: 'km'` and `subscription_tier: 'free'`.
+The shape is hydrated from `user_profiles` on every sign-in. If the row doesn't exist yet (first-ever sign-in), the store inserts one with `subscription_tier: 'free'` and the unit the browser's locale uses (`defaultUnitForLocale`: miles for US, GB, LR and MM, km otherwise). It is a plain insert, not an upsert, because the column lockdown refuses the upsert; when another tab created the row first (23505) the store reads that row instead.
 
 ### Methods
 
 | Method | Description |
 |---|---|
 | `auth.signInWithGoogle()` | Kicks off Google OAuth via Supabase; redirects to the provider |
-| `auth.signInWithApple()` | Defined in the store but **not invoked from the UI yet** — the login page's Apple button surfaces a "coming soon" toast. Will be wired once Apple Services-ID setup is complete. |
+| `auth.signInWithApple()` | Same shape for Apple. The login page's Apple button calls it when `PUBLIC_APPLE_AUTH_ENABLED` is on; with the flag off the button shows a "coming soon" toast |
 | `auth.refreshSession()` | Re-reads the Supabase session (useful after OAuth return) |
 | `auth.logout()` | `supabase.auth.signOut({ scope: 'local' })` + clears local state — the sidebar's Sign out. Only invalidates this browser context; swallows the provider error. |
 | `auth.logoutEverywhere()` | `supabase.auth.signOut({ scope: 'global' })` + clears local state — the `/settings/account` "Sign out everywhere" affordance. Revokes every refresh token (mobile + watch + other browsers), so a suspected-stolen token stops working. **Fails closed**: throws on a revocation error before the local teardown, so a failed global sign-out never masquerades as success. Both methods route through the `signOutWithScope` seam in `stores/sign_out.ts`, which first commits a delete still inside its undo window (`undoStore.flush`) while the session that made it exists; a failure there is logged and never stops the sign-out, and neither does a commit that has not answered after `SIGN_OUT_SETTLE_TIMEOUT_MS` (5 s): the sign-out logs it and proceeds, while the request already in flight keeps the token it was sent with and may still land. If that request (or any held delete's commit) fails after the account that queued it is gone, the undo queue logs it and shows no "couldn't delete" toast and restores nothing (`owner` in `core/undo_queue.ts`). |
@@ -96,7 +96,7 @@ Public routes (no auth, no sidebar):
 - `/clubs/join/[token]/` — public invite-link landing
 - `/challenges/join/[token]/` — challenge invite-link landing (decisions § 2261)
 
-Public routes that keep the sidebar for a signed-in visitor (`isAnonAllowed` in the root layout) also include the legal pages, `/compare`, `/segments`, public clubs and events, `/fundraisers/[id]`, the Coach's fuelling plan `/nutrition/fuel` (decisions § 1975: the mobile Coach opens it on the web host), and the help centre `/help`, `/help/[id]`, `/help/search` (decisions § 1866: the public live-event page links spectators into it).
+Public routes that keep the sidebar for a signed-in visitor (`isAnonAllowed` in `core/public_paths.ts`, which the root layout gates on) also include the legal pages, `/compare`, `/segments`, public clubs and events, `/fundraisers/[id]`, the Coach's fuelling plan `/nutrition/fuel` (decisions § 1975: the mobile Coach opens it on the web host), and the help centre `/help`, `/help/[id]`, `/help/search` (decisions § 1866: the public live-event page links spectators into it).
 
 Everything else renders inside the authenticated app shell (sidebar + main content).
 
@@ -397,11 +397,12 @@ Whether prod has confirmations on is **dashboard-managed and invisible from the 
 
 Sessions are managed by `@supabase/supabase-js` itself:
 
-- The session token is stored in `localStorage` under the Supabase-managed key (`sb-<project-ref>-auth-token`)
+- The session is stored in cookies, not `localStorage`, under the Supabase-managed key (`sb-<project-ref>-auth-token`): `createBrowserClient` from `@supabase/ssr` ignores any other storage
 - On reload, the store reads the session (`readSession` in `core/session.ts`) and hydrates from any saved token
-- An expired token that could not be refreshed (a laptop waking offline) is not a sign-out. supabase-js answers a null session with an error beside it, so browser code asks who is signed in through `core/session.ts` only: `sessionUserId()`, `sessionAccessToken()` and `currentSession()` throw that failure and answer null only for a viewer who is signed out. `readSession()` hands it back instead, for a public page that must still open; `session_guard.test.ts` lists the files that may use it. supabase-js remembers a failed refresh for a minute, so a Retry in place within that minute fails again, and the Coach chat says so ([decisions § 3486](../architecture/decisions.md), [§ 3506](../architecture/decisions.md))
+- An expired token that could not be refreshed (a laptop waking offline) is not a sign-out. supabase-js answers a null session with an error beside it, so browser code asks who is signed in through `core/session.ts` only: `sessionUserId()`, `sessionAccessToken()` and `currentSession()` throw that failure and answer null only for a viewer who is signed out. `readSession()` hands it back instead, for a public page that must still open; `session_guard.test.ts` lists the files that may use it. supabase-js remembers a failed refresh for a minute, so a Retry in place within that minute fails again, and `errorCopy` says so wherever that failure is shown ([decisions § 3486](../architecture/decisions.md), [§ 3506](../architecture/decisions.md))
+- While that refresh is failing, supabase-js would send every request with the anon key, and row-level security would answer nothing without an error. The browser client's `fetch` (`core/visitor_fetch.ts`) refuses instead, with the code `sign_in_unread`: every read, write, RPC, Storage and Edge Function request on a page that needs a sign-in, and on a page open to visitors only a write to a table and a delete. Auth requests and signed-out visitors are never held. A reader on a public page therefore still gets a visitor's answer and has to ask `core/session.ts` when that matters ([decisions § 3527](../architecture/decisions.md))
 - Token refresh happens automatically; `onAuthStateChange` fires when the user object changes
-- On logout, `supabase.auth.signOut()` clears the storage key and broadcasts SIGNED_OUT to all tabs
+- On logout, `supabase.auth.signOut()` clears those cookies and broadcasts SIGNED_OUT to all tabs
 
 There is **no app-level `auth_token` key**. The app trusts the SDK to manage session storage.
 
