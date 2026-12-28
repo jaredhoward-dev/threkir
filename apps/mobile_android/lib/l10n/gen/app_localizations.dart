@@ -10969,6 +10969,36 @@ abstract class AppLocalizations {
   /// **'Can\'t make it'**
   String get eventRsvpDeclined;
 
+  /// Dialog title: a runner who is going for free leaves an event that has since been given a price
+  ///
+  /// In en, this message translates to:
+  /// **'Give up your place?'**
+  String get eventGiveUpPlaceTitle;
+
+  /// Dialog body: the place goes to the waitlist, and coming back would mean paying
+  ///
+  /// In en, this message translates to:
+  /// **'You won\'t be going any more, and your place opens up for someone on the waitlist. The event has a price now, so coming back later means paying for a place.'**
+  String get eventGiveUpPlaceBody;
+
+  /// Confirm button of the give-up-your-place dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Give up my place'**
+  String get eventGiveUpPlaceConfirm;
+
+  /// Banner: a place with a payment behind it was not given up by the answer pressed; it is cancelled on the web
+  ///
+  /// In en, this message translates to:
+  /// **'Your place on this event comes with a payment. Cancel it on the web, where any refund is handled.'**
+  String get eventPaidCancelOnWeb;
+
+  /// Banner action: opens the event page on the web
+  ///
+  /// In en, this message translates to:
+  /// **'Open the event'**
+  String get eventPaidCancelOnWebOpen;
+
   /// Race control banner — armed
   ///
   /// In en, this message translates to:

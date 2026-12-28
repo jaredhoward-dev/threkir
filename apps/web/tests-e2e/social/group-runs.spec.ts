@@ -397,8 +397,10 @@ test.describe.serial('posting a group run without a club', () => {
 			await expect(page.getByTestId('event-meet-point')).toBeVisible();
 
 			await going.click();
-			await expect(page.getByRole('heading', { name: 'Event not found' })).toBeVisible({ timeout: 15_000 });
-			await expect(going).toHaveCount(0);
+			await expect(page.getByTestId('event-gone')).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByTestId('group-run-heading')).toBeVisible();
+			await expect(going).toHaveAttribute('aria-pressed', 'false');
+			await expect(going).toHaveAttribute('aria-disabled', 'true');
 
 			await page.reload();
 			await expect(page.getByTestId('event-not-found')).toBeVisible({ timeout: 15_000 });

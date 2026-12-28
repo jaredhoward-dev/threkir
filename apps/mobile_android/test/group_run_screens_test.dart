@@ -60,6 +60,13 @@ class _Social extends SocialService {
 
   bool eventReadFails = false;
 
+  /// What the check on the way back answers; null makes it throw.
+  bool? there = true;
+
+  @override
+  Future<bool> canReadEvent(String eventId) async =>
+      there ?? (throw StateError('event unreadable'));
+
   Object? deleteError;
 
   @override
@@ -819,9 +826,60 @@ void main() {
       await tester.tap(going);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('group-run-missing')), findsOneWidget);
-      expect(going, findsNothing);
+      expect(find.byKey(const ValueKey('group-run-gone')), findsOneWidget);
+      expect(find.byKey(const ValueKey('group-run-missing')), findsNothing);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNull);
+      expect(
+          find.descendant(
+              of: going, matching: find.byIcon(Icons.check_circle)),
+          findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a run deleted while its page was open keeps the page, turns '
+        'its writes off, and comes back when it can be read again',
+        (tester) async {
+      final run = _run();
+      final social = _Social(
+        viewer: 'stranger-1',
+        ref: (slug: 'host-0123456789ab', kind: 'host', name: 'Sam'),
+        event: run,
+        point: (lat: 37.55, lng: -77.45),
+      );
+      await tester
+          .pumpWidget(_app(GroupRunScreen(social: social, eventId: 'e1')));
+      await tester.pumpAndSettle();
+      final gone = find.byKey(const ValueKey('group-run-gone'));
+      final going = find.byKey(const ValueKey('group-run-going'));
+      Future<void> comeBack() async {
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pumpAndSettle();
+      }
+
+      social.there = null;
+      await comeBack();
+      expect(gone, findsNothing);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNotNull);
+
+      social
+        ..there = false
+        ..event = null;
+      await comeBack();
+      expect(gone, findsOneWidget);
+      expect(find.byKey(const ValueKey('group-run-meet-label')), findsOneWidget);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNull);
+
+      social
+        ..there = true
+        ..event = run;
+      await comeBack();
+      expect(gone, findsNothing);
+      expect(tester.widget<ButtonStyleButton>(going).onPressed, isNotNull);
     });
 
     testWidgets('a run the reader cannot see says so', (tester) async {

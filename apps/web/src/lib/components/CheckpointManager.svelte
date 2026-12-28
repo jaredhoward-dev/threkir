@@ -19,8 +19,10 @@
 
 	interface Props {
 		eventId: string;
+		/** The event can no longer be written to: the controls stay, marked off. */
+		held?: boolean;
 	}
-	let { eventId }: Props = $props();
+	let { eventId, held = false }: Props = $props();
 
 	let checkpoints = $state<EventCheckpoint[]>([]);
 	let loading = $state(true);
@@ -188,7 +190,7 @@
 			<h3>{m('checkpoint.sectionTitle')}</h3>
 			<p class="sub">{m('checkpoint.sectionSub')}</p>
 		</div>
-		<button type="button" class="btn btn-outline btn-sm" onclick={openAdd} data-testid="checkpoint-add">
+		<button type="button" class="btn btn-outline btn-sm" onclick={() => (held ? undefined : openAdd())} aria-disabled={held} data-testid="checkpoint-add">
 			<span class="material-symbols" aria-hidden="true">add_location_alt</span>
 			{m('checkpoint.add')}
 		</button>
@@ -220,14 +222,14 @@
 						</span>
 					</div>
 					<div class="cp-actions">
-						<button type="button" class="icon-btn" data-move="-1" onclick={(e) => move(i, -1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
+						<button type="button" class="icon-btn" data-move="-1" onclick={(e) => move(i, -1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={held || busy || (i === 0)} aria-label={m('checkpoint.moveUp')}>
 							<span class="material-symbols" aria-hidden="true">arrow_upward</span>
 						</button>
-						<button type="button" class="icon-btn" data-move="1" onclick={(e) => move(i, 1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
+						<button type="button" class="icon-btn" data-move="1" onclick={(e) => move(i, 1, e.currentTarget)} onkeydown={refuseHeldEnter} aria-disabled={held || busy || (i === checkpoints.length - 1)} aria-label={m('checkpoint.moveDown')}>
 							<span class="material-symbols" aria-hidden="true">arrow_downward</span>
 						</button>
-						<button type="button" class="btn-link" onclick={() => openEdit(cp)}>{m('checkpoint.edit')}</button>
-						<button type="button" class="btn-link danger" onclick={() => (toDelete = cp)}>{m('checkpoint.delete')}</button>
+						<button type="button" class="btn-link" onclick={() => (held ? undefined : openEdit(cp))} aria-disabled={held}>{m('checkpoint.edit')}</button>
+						<button type="button" class="btn-link danger" onclick={() => (held ? undefined : (toDelete = cp))} aria-disabled={held}>{m('checkpoint.delete')}</button>
 					</div>
 				</li>
 			{/each}

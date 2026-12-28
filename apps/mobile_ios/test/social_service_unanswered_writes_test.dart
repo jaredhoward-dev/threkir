@@ -62,6 +62,22 @@ void main() {
     addTearDown(client.dispose);
   });
 
+  test('an order counts while it holds money or may yet take it', () async {
+    fake.answers['event_orders'] = (200, <Object>[]);
+    expect(await social.holdsEventOrder('e1', at), isFalse);
+    expect(fake.queries.single, containsPair('buyer_user_id', 'eq.u1'));
+    expect(fake.queries.single['status'], contains('pending'));
+    expect(fake.queries.single['status'], contains('paid'));
+    expect(fake.queries.single['status'], contains('partially_refunded'));
+    fake.answers['event_orders'] = (200, [
+      {'id': 'o1'}
+    ]);
+    expect(await social.holdsEventOrder('e1', at), isTrue);
+    fake.answers['event_orders'] = (400, {'message': 'boom'});
+    await expectLater(social.holdsEventOrder('e1', at),
+        throwsA(isA<PostgrestException>()));
+  });
+
   test('an RSVP answers the status the server stored', () async {
     fake.answers['event_attendees'] = (201, {'status': 'waitlisted'});
     expect(await social.rsvpEvent('e1', 'going', at), 'waitlisted');

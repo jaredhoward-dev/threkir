@@ -95,10 +95,33 @@ test('reloadInstance reports its own failure rather than rethrowing into an acti
 	assert.match(body, /instanceError =/);
 });
 
+test('leaving a free place asks for a live order first and can delete only an orderless row', () => {
+	const source = read('src/lib/core/data.ts');
+	const start = source.indexOf('export async function leaveFreePlace(');
+	assert.ok(start >= 0, 'Could not locate leaveFreePlace, renamed?');
+	const body = source.slice(start, source.indexOf('\nexport ', start + 1));
+	const asked = body.indexOf(".in('status', [...LIVE_ORDER_STATUSES])");
+	const refused = body.indexOf("return 'paid'");
+	const deleted = body.indexOf('.delete()');
+	assert.ok(asked > 0 && asked < refused && refused < deleted);
+	assert.match(body, /if \(orders\.error\) throw/);
+	assert.match(body.slice(deleted), /^[^;]*\.is\('order_id', null\);/);
+});
+
+test('an empty answer replaces what is on screen only once the event is known to be there', () => {
+	const page = read(PAGE);
+	const body = page.slice(page.indexOf('async function readInstance('));
+	const checked = body.indexOf('await stillThere(ev.id)');
+	assert.ok(checked > 0 && checked < body.indexOf('attendees = roster.value.rows'));
+	assert.match(page, /if \(held && !fresh\) await throwIfGone\(id\);/);
+	assert.match(page, /heldRows\.length > 0 && rows\.length === 0/);
+	assert.match(page, /if \(\(!ev \|\| !clubRead\.club\) && event && club\) \{\s*markGone\(\);\s*return;/);
+});
+
 for (const loc of SUPPORTED_LOCALES) {
 	test(`${loc} carries the unknown-registration copy`, async () => {
 		const dict = (await CATALOGUE_LOADERS[loc]()) as Record<string, string>;
-		for (const key of ['clubEvent.registrationUnknown', 'clubEvent.instanceLoadError']) {
+		for (const key of ['clubEvent.registrationUnknown', 'clubEvent.instanceLoadError', 'clubEvent.eventGone']) {
 			assert.ok(dict[key] && dict[key].trim().length > 0, `${loc}.${key} is present`);
 		}
 	});

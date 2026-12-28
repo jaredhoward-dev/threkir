@@ -7338,6 +7338,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get eventRsvpDeclined => 'Pas dispo';
 
   @override
+  String get eventGiveUpPlaceTitle => 'Renoncer à votre place ?';
+
+  @override
+  String get eventGiveUpPlaceBody =>
+      'Vous ne participerez plus et votre place sera libérée pour une personne de la liste d\'attente. L\'événement est désormais payant : pour revenir plus tard, il faudra payer une place.';
+
+  @override
+  String get eventGiveUpPlaceConfirm => 'Renoncer à ma place';
+
+  @override
+  String get eventPaidCancelOnWeb =>
+      'Votre place à cet événement est liée à un paiement. Annulez-la sur le web, où un éventuel remboursement est traité.';
+
+  @override
+  String get eventPaidCancelOnWebOpen => 'Ouvrir l\'événement';
+
+  @override
   String get eventRaceArmed => 'Armée — en attente du GO';
 
   @override

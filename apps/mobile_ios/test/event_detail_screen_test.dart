@@ -550,6 +550,14 @@ class _EventSocial extends SocialService {
     await _write('clear');
   }
 
+  /// Whether an order stands behind the viewer's place; null makes the read
+  /// fail.
+  bool? orderHeld = false;
+
+  @override
+  Future<bool> holdsEventOrder(String eventId, DateTime instance) async =>
+      orderHeld ?? (throw const SocketException('offline'));
+
   @override
   RealtimeChannel subscribeToEvent(
     String eventId,
@@ -4537,6 +4545,67 @@ void main() {
         ..returnedFails = true;
       await reread(tester, social);
       expect(find.byKey(const Key('returned-payment-error')), findsOneWidget);
+    });
+
+    _EventSocial goingOnPriced({bool? orderHeld = false}) => _EventSocial(
+          club: _club('member'),
+          viewerRsvp: 'going',
+          attendees: [AttendeeView(userId: 'u-viewer', status: 'going')],
+        )
+          ..priced = true
+          ..orderHeld = orderHeld;
+
+    Future<void> answer(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    _tallTest('a free place on an event priced later is given up once asked, '
+        'and kept on a no', (tester) async {
+      final social = goingOnPriced();
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await answer(tester, l10n.eventRsvpGoing);
+      expect(find.text(l10n.eventGiveUpPlaceBody), findsOneWidget);
+      await answer(tester, l10n.commonCancel);
+      expect(social.writes, isEmpty);
+
+      await answer(tester, l10n.eventRsvpDeclined);
+      await answer(tester, l10n.eventGiveUpPlaceConfirm);
+      expect(social.writes, ['rsvp declined']);
+
+      await answer(tester, l10n.eventRsvpGoing);
+      await answer(tester, l10n.eventGiveUpPlaceConfirm);
+      expect(social.writes, ['rsvp declined', 'clear']);
+    });
+
+    _tallTest('a place with an order behind it is never given up by an answer',
+        (tester) async {
+      final social = goingOnPriced(orderHeld: true);
+      await pumpEvent(tester, social);
+      await tester.pump();
+      for (final label in [
+        l10n.eventRsvpGoing,
+        l10n.eventRsvpMaybe,
+        l10n.eventRsvpDeclined,
+      ]) {
+        await answer(tester, label);
+        expect(find.text(l10n.eventPaidCancelOnWeb), findsOneWidget);
+        expect(find.text(l10n.eventGiveUpPlaceBody), findsNothing);
+      }
+      expect(social.writes, isEmpty);
+      await clearBanner(tester);
+    });
+
+    _tallTest('orders that cannot be read hold the answer back', (tester) async {
+      final social = goingOnPriced(orderHeld: null);
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await answer(tester, l10n.eventRsvpDeclined);
+      expect(social.writes, isEmpty);
+      expect(find.textContaining("Couldn't update your RSVP"), findsOneWidget);
+      await clearBanner(tester);
     });
 
     _tallTest('a slow page draws without its race, which is drawn when it '

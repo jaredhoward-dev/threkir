@@ -138,6 +138,7 @@ import { parseParkAlertActivity, type ParkAlertActivity } from '../parks/alert_a
 import { parseCoursePreview, type CoursePreview } from '../parks/park_map';
 import {
 	buyersOrder,
+	LIVE_ORDER_STATUSES,
 	occurrenceRefunds,
 	parseOccurrenceRefundSummary,
 	type OccurrenceRefunds,
@@ -5139,6 +5140,15 @@ export async function fetchEventById(id: string): Promise<EventWithMeta | null> 
 	return enriched ?? null;
 }
 
+/// Whether the event can still be read: false only when a read that worked found
+/// no row, which is what a deleted event and a hidden one both answer. A failed
+/// read throws.
+export async function canReadEvent(id: string): Promise<boolean> {
+	const { data, error } = await supabase.from('events').select('id').eq('id', id).maybeSingle();
+	if (error) throw dbError(error);
+	return data !== null;
+}
+
 async function enrichEvents(events: (Event & { park_course?: unknown })[]): Promise<EventWithMeta[]> {
 	if (events.length === 0) return [];
 
@@ -6013,6 +6023,45 @@ export async function clearRsvp(eventId: string, instanceStart: string): Promise
 		.eq('user_id', userId)
 		.eq('instance_start', instanceStart);
 	if (error) throw dbError(error);
+}
+
+/// Give up a place on a priced date that no payment stands behind (decisions
+/// § 3480). `'paid'` means an order does, or may yet, and nothing was changed:
+/// `cancelEventOrder` is the way out of that one. The delete names the orderless
+/// row itself, so a payment seated since the check keeps its place.
+export async function leaveFreePlace(
+	eventId: string,
+	instanceStart: string
+): Promise<'left' | 'paid'> {
+	const userId = auth.user?.id;
+	if (!userId) throw new Error('Not authenticated');
+	const orders = await supabase
+		.from('event_orders')
+		.select('id')
+		.eq('event_id', eventId)
+		.eq('instance_start', instanceStart)
+		.eq('buyer_user_id', userId)
+		.in('status', [...LIVE_ORDER_STATUSES])
+		.limit(1);
+	if (orders.error) throw dbError(orders.error);
+	if (orders.data.length > 0) return 'paid';
+	const { error } = await supabase
+		.from(TABLES.event_attendees)
+		.delete()
+		.eq('event_id', eventId)
+		.eq('user_id', userId)
+		.eq('instance_start', instanceStart)
+		.is('order_id', null);
+	if (error) throw dbError(error);
+	const kept = await supabase
+		.from(TABLES.event_attendees)
+		.select('order_id')
+		.eq('event_id', eventId)
+		.eq('user_id', userId)
+		.eq('instance_start', instanceStart)
+		.maybeSingle();
+	if (kept.error) throw dbError(kept.error);
+	return kept.data === null ? 'left' : 'paid';
 }
 
 // Host-only: mark whether an attendee actually showed up. Orthogonal to the

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
 	applicationFeeCents,
 	salesCloseAt,
@@ -13,6 +14,8 @@ import {
 	refundNowCopy,
 	refundNowRefusalKey,
 	buyersOrder,
+	isFreePlace,
+	LIVE_ORDER_STATUSES,
 	parseOccurrenceRefundSummary,
 	type OccurrenceRefundState,
 	type RefundableOrder
@@ -314,4 +317,23 @@ test('buyersOrder: the order that holds the place wins over a newer one sent bac
 	const newest = order('pending');
 	assert.equal(buyersOrder([newest, back]), newest);
 	assert.equal(buyersOrder([]), null);
+});
+
+test('a place is free only while no order holds or may take money for it (§ 3480)', () => {
+	assert.equal(isFreePlace('going', null), true);
+	for (const status of ['canceled', 'failed', 'refunded', 'refund_failed'] as const) {
+		assert.equal(isFreePlace('going', { status }), true, status);
+	}
+	for (const status of ['pending', 'paid', 'partially_refunded'] as const) {
+		assert.equal(isFreePlace('going', { status }), false, status);
+	}
+	for (const viewer of ['waitlisted', 'maybe', 'declined', null]) {
+		assert.equal(isFreePlace(viewer, null), false, String(viewer));
+	}
+});
+
+test('the live order statuses are the ones events-cancel looks for', () => {
+	const fn = readFileSync(resolve('../backend/supabase/functions/events-cancel/index.ts'), 'utf-8');
+	const list = LIVE_ORDER_STATUSES.map((s) => `'${s}'`).join(', ');
+	assert.ok(fn.includes(`.in('status', [${list}])`));
 });
