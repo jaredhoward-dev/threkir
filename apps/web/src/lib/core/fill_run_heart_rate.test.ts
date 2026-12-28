@@ -90,7 +90,7 @@ registerHooks({
 	},
 });
 
-const { attachRunTrack, fillRunHeartRate } = await import('./data.ts');
+const { attachRunTrack, fillRunHeartRate, forgetHealthDataConsent } = await import('./data.ts');
 
 const none = (): Row => ({ metadata: { title: 'Morning' }, hr_series_url: null });
 
@@ -124,6 +124,7 @@ test('a map brings only the bests its run does not have (decisions § 3507)', as
 
 test('a run whose map is gone is given its heart rate, and one whose map only did not load is not (decisions § 3523)', async () => {
 	account.consent = true;
+	forgetHealthDataConsent();
 	const file = { avgBpm: 150, maxBpm: 171, series: [{ bpm: 149 }] };
 	const missing = account.download;
 	const mapped = (id: string): Row => ({ ...none(), track_url: `user-1/${id}.json.gz` });

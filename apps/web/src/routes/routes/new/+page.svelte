@@ -668,7 +668,6 @@
 	}
 
 	async function useMyLocation(target: 'start' | 'end') {
-		if (locating[target]) return;
 		const run = ++locateRun[target];
 		locating[target] = true;
 		const found = await locateReader(navigator);
@@ -1251,7 +1250,7 @@
 						<button
 							class="point-btn"
 							class:busy={locating.start}
-							onclick={() => useMyLocation('start')}
+							onclick={() => { if (!locating.start) void useMyLocation('start'); }}
 							aria-label={m('routeNew.useMyLocationStart')}
 							aria-busy={locating.start}
 							aria-disabled={locating.start}
@@ -1304,7 +1303,7 @@
 						<button
 							class="point-btn"
 							class:busy={locating.end}
-							onclick={() => useMyLocation('end')}
+							onclick={() => { if (!locating.end) void useMyLocation('end'); }}
 							aria-label={m('routeNew.useMyLocationEnd')}
 							aria-busy={locating.end}
 							aria-disabled={locating.end}
@@ -1527,7 +1526,7 @@
 										<li>
 											<button
 												type="button"
-												class="crossing-row"
+												class="crossing-item"
 												class:selected={selectedCrossing === i}
 												aria-current={selectedCrossing === i ? 'true' : undefined}
 												bind:this={crossingRows[i]}
@@ -2384,7 +2383,7 @@
 		/* crossingLetter() writes the same letters on the map. */
 		list-style: upper-alpha;
 	}
-	.crossing-row {
+	.crossing-item {
 		min-height: 1.5rem;
 		padding: 0;
 		border: none;
@@ -2396,7 +2395,7 @@
 		overflow-wrap: anywhere;
 		cursor: pointer;
 	}
-	.crossing-row.selected {
+	.crossing-item.selected {
 		font-weight: 700;
 	}
 

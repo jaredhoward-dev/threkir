@@ -1277,7 +1277,7 @@
 	</header>
 
 	<!-- Shell-less routes get no <main> from +layout.svelte, so each one owns
-	     its landmark — every /share/* sibling already does. Without it this
+	     its landmark — every page under /share already does. Without it this
 	     page shipped no main region at all (WCAG 1.3.1). -->
 	<main id="main-content">
 	{#if status === 'link-closed'}

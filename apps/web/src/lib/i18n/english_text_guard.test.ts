@@ -59,7 +59,7 @@ const ENGLISH_BY_DESIGN: Record<string, { count: number; reason: string }> = {
 	'src/lib/coach/system_prompt.ts': { count: 1, reason: MODEL_PROMPT },
 	'src/lib/nutrition/plate_photo/handler.ts': { count: 5, reason: MODEL_PROMPT },
 	'src/lib/routes/route_describe/handler.ts': { count: 7, reason: MODEL_PROMPT },
-	'src/lib/routes/route_request/handler.ts': { count: 9, reason: MODEL_PROMPT },
+	'src/lib/routes/route_request/handler.ts': { count: 14, reason: MODEL_PROMPT },
 	'src/lib/training/plan_edit/handler.ts': { count: 8, reason: MODEL_PROMPT },
 	'src/lib/training/plan_request/handler.ts': { count: 14, reason: MODEL_PROMPT },
 	'src/lib/training/season_request/handler.ts': { count: 9, reason: MODEL_PROMPT },
@@ -69,6 +69,7 @@ const ENGLISH_BY_DESIGN: Record<string, { count: number; reason: string }> = {
 		count: 1,
 		reason: "the 403 body a connected app's client gets from an endpoint it may not call, keyed by its machine-readable `error` code; no app screen receives it (an app session is never a connector token) and the Edge Function twin returns the same body",
 	},
+	'src/lib/core/visitor_fetch.ts': { count: 1, reason: "the message of a response the client answers itself; screens know it by its `sign_in_unread` code" },
 	'src/lib/settings/settings_write.ts': { count: 1, reason: 'an Error message, rendered through errorCopy' },
 	'src/lib/training/plan_app_change.ts': {
 		count: 2,

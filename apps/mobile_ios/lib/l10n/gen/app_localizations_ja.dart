@@ -6981,7 +6981,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String liveSpectatorLastPositionAt(String time) {
-    return '最後の位置: $time';
+    return '最後の位置：$time';
   }
 
   @override
@@ -6993,7 +6993,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String liveSpectatorSharingSince(String time) {
-    return '共有開始: $time';
+    return '共有開始：$time';
   }
 
   @override

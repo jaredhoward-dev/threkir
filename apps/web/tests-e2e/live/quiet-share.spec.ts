@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { readRow } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteRun, insertLivePings, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
@@ -51,13 +52,12 @@ test.describe('/live/[id]: a share that went quiet', () => {
 			await expect(page.getByTestId('conclusion-card')).toHaveCount(0);
 			await expect(page.getByTestId('live-distance')).toContainText('12');
 
-			const { data } = await getAdminClient()
-				.from('runs')
-				.select('concluded_at, metadata')
-				.eq('id', runId)
-				.single();
-			expect(data?.concluded_at).toBeNull();
-			expect((data?.metadata as { in_progress?: boolean }).in_progress).toBe(true);
+			const stored = await readRow(
+				'the quiet run',
+				getAdminClient().from('runs').select('concluded_at, metadata').eq('id', runId).single()
+			);
+			expect(stored.concluded_at).toBeNull();
+			expect((stored.metadata as { in_progress?: boolean }).in_progress).toBe(true);
 
 			await ping(runId, 0, 14_000);
 			await expect(badge).toHaveClass(/active/, { timeout: 20_000 });

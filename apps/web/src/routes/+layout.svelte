@@ -535,7 +535,7 @@
 	<slot />
 {:else if (!auth.loggedIn || hydrating) && isAnonAllowed(page.url.pathname)}
 	<!-- Anon viewer on an anon-allowed content page (/privacy, /terms,
-	     /cookie-notice, /compare, /guided, /guided/*, /recap/*). Render
+	     /cookie-notice, /compare, /guided and /recap with what is under them). Render
 	     the slot without the signed-in shell. Bypasses the auth.loading
 	     branch so SSR + anon-first-paint serves the real page body
 	     instead of the spinner. The auth guard above redirects anon
