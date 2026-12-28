@@ -107,6 +107,14 @@ void main() {
         reason: 'listed, but takes no mark any more');
   });
 
+  test('main says who is signed in, or nobody\'s form can be saved after they '
+      'come back (decisions § 3512)', () {
+    expect(
+        File('lib/main.dart').readAsStringSync(),
+        contains(
+            'OfflineSyncStore.currentUserIdProvider = () => api?.userId;'));
+  });
+
   test('a caller that skips it is found', () {
     List<String> wrong(String body) => _check('screens/new_screen.dart', body)
         .wrong

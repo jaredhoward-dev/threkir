@@ -659,7 +659,11 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
     final draft = widget.resumeDraft;
     if (draft == null) return false;
     _draftId = draft.id;
-    _lastWritten = _written(draft.copy);
+    _lastWritten = _written(GymWorkoutCopy(
+      row: draft.row,
+      sets: draft.sets,
+      version: draft.accountVersion,
+    ));
     try {
       final meta = draft.row['metadata'];
       final snap = meta is Map ? meta[MetadataKeys.gymSessionDraft] : null;

@@ -123,6 +123,47 @@ class _SwitchApi extends _SignedInApi {
   }
 }
 
+/// Each account has a bookmark of its own and more pages behind the first.
+class _AccountListApi extends _SwitchApi {
+  final List<(String?, List<Object?>?)> pages = [];
+  final List<String> deleted = [];
+  final Map<String, Completer<void>> gates = {};
+  int bookmarkReads = 0;
+
+  @override
+  Future<cm.KeysetPage<cm.Route>> getRoutes({
+    int limit = 200,
+    List<Object?>? after,
+    bool starredOnly = false,
+  }) async {
+    pages.add((userId, after));
+    return cm.KeysetPage(const <cm.Route>[], ['cursor-$userId']);
+  }
+
+  @override
+  Future<List<cm.Route>> fetchBookmarkedRoutes({int limit = 200}) async {
+    final reader = userId;
+    bookmarkReads++;
+    await gates[reader]?.future;
+    return [
+      cm.Route(
+        id: 'mark-$reader',
+        userId: 'someone',
+        name: 'Loop of $reader',
+        waypoints: const [
+          cm.Waypoint(lat: 51.5, lng: -0.12),
+          cm.Waypoint(lat: 51.51, lng: -0.13),
+        ],
+        distanceMetres: 5000,
+        elevationGainMetres: 50,
+      ),
+    ];
+  }
+
+  @override
+  Future<void> deleteRoute(String routeId) async => deleted.add(routeId);
+}
+
 /// Each delete waits for [gate], so a sync can run while it is out.
 class _DeletingApi extends _SignedInApi {
   final List<String> deleted = [];
@@ -872,6 +913,91 @@ void main() {
       // Cancel keeps everything in the store and exits the dialog.
       expect(routeStore.routes, hasLength(3));
       expect(find.text('Delete 2 routes?'), findsNothing);
+    });
+  });
+
+  // decisions § 3512
+  group('RoutesScreen over a change of account', () {
+    testWidgets('drops the last account\'s bookmarks and place in the list, '
+        'and reads the next one\'s', (tester) async {
+      final api = _AccountListApi();
+      await _pump(tester, prefs: await _makePrefs(), api: api);
+      await pumpUntil(tester, () => tester.any(find.text('Loop of u')),
+          describe: 'the first account\'s bookmark');
+      await tester.tap(find.text('Load 20 more'));
+      await tester.pump();
+      expect(api.pages.last.$1, 'u');
+      expect(api.pages.last.$2, ['cursor-u']);
+
+      api.become(null);
+      await tester.pump();
+      expect(find.text('Loop of u'), findsNothing);
+
+      api.become('v');
+      await pumpUntil(tester, () => tester.any(find.text('Loop of v')),
+          describe: 'the next account\'s bookmark');
+      expect(find.text('Loop of u'), findsNothing);
+      await tester.tap(find.text('Load 20 more'));
+      await tester.pump();
+      expect(api.pages.last.$1, 'v');
+      expect(api.pages.last.$2, ['cursor-v']);
+    });
+
+    testWidgets('an answer read for the last account is not shown to the next',
+        (tester) async {
+      final late = Completer<void>();
+      final api = _AccountListApi()..gates['u'] = late;
+      await _pump(tester, prefs: await _makePrefs(), api: api);
+      await tester.pump();
+      api.become('v');
+      await pumpUntil(tester, () => tester.any(find.text('Loop of v')),
+          describe: 'the next account\'s bookmark');
+      late.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Loop of v'), findsOneWidget);
+      expect(find.text('Loop of u'), findsNothing);
+    });
+
+    testWidgets('a token refresh of the same person changes nothing',
+        (tester) async {
+      final api = _AccountListApi();
+      await _pump(tester, prefs: await _makePrefs(), api: api);
+      await pumpUntil(tester, () => tester.any(find.text('Loop of u')),
+          describe: 'the bookmark');
+      final pages = api.pages.length;
+      api.become('u');
+      await tester.pump();
+      expect(find.text('Loop of u'), findsOneWidget);
+      expect(api.bookmarkReads, 1);
+      expect(api.pages, hasLength(pages));
+    });
+
+    testWidgets('a delete confirmed after it deletes nothing and says so',
+        (tester) async {
+      final api = _AccountListApi();
+      // ignore: invalid_use_of_visible_for_testing_member
+      final store = LocalRouteStore()..debugSeed(_makeRoutes(2));
+      await _pump(tester,
+          prefs: await _makePrefs(), api: api, routeStore: store);
+      await tester.pump();
+      await tester.longPress(find.text('Route 0'));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      api.become(null);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('You were signed out, so nothing was deleted.'),
+          findsOneWidget);
+      expect(api.deleted, isEmpty);
+      expect(store.routes, hasLength(2));
+      expect(find.byIcon(Icons.delete_outline), findsNothing,
+          reason: 'the selection went with the account');
+      await tester.pump(const Duration(seconds: 7));
     });
   });
 

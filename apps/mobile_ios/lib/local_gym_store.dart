@@ -151,6 +151,10 @@ class StoredGymWorkout implements SyncEntry {
 
   DateTime? get startedAt => parseServerTimestamp(row['started_at']);
 
+  /// The version the account has this very copy at, null with unsent work.
+  String? get accountVersion =>
+      syncState == SyncState.synced ? row['last_modified_at'] as String? : null;
+
   /// This workout as it stands here, to compare with another version of it.
   GymWorkoutCopy get copy => GymWorkoutCopy(
         row: row,
@@ -736,8 +740,9 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   /// open: then only what differs from [from] is laid over it, and nothing that
   /// arrived meanwhile is dropped (decisions § 3420). Without it the values are
   /// taken as an edit of the workout as it stands. A workout that has gone from
-  /// here meanwhile, deleted on another device, is put back with the edit, and
-  /// one a sign-out took away is not: that throws.
+  /// here meanwhile, deleted on another device, is put back with the edit. One
+  /// a sign-out took away is put back only once the same account is signed in
+  /// again (decisions § 3512), and throws otherwise.
   Future<void> updateLocal(
     String id, {
     String? title,
@@ -750,6 +755,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
   }) async {
     await changeRow(id, (held) {
       if (held == null && from == null) return null;
+      // A sign-out took the unsent work [from] may hold with it, so nothing
+      // says how much of it the account has.
+      final unsure = from != null &&
+          !from.mark.stands &&
+          from.mark.mayWrite &&
+          from.copy.version == null;
+      final putBack = held == null && unsure;
       final existing = held ??
           StoredGymWorkout(
             row: from!.copy.row,
@@ -770,15 +782,34 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
         sets: sets != null ? gymSetMaps(sets) : start.sets,
       );
       var notice = existing.notice;
-      if (from != null) {
-        final merged =
-            mergeGymWorkout(base: start, local: edited, server: existing.copy);
+      if (from != null && !putBack) {
+        final merged = mergeGymWorkout(
+          base: unsure ? _shownOf(start, existing.copy) : start,
+          local: edited,
+          server: existing.copy,
+        );
         edited = merged.copy;
         if (merged.keptBoth) notice = GymWorkoutNotice.keptBoth;
         if (existing.syncState == SyncState.synced &&
             identicalGymWorkout(existing.copy, edited)) {
           return null;
         }
+      }
+      if (putBack) {
+        noteMayBeSent(id);
+        return StoredGymWorkout(
+          row: {
+            ...start.row,
+            ...edited.row,
+            'last_modified_at': now.toIso8601String(),
+          },
+          sets: edited.sets,
+          syncState: SyncState.pendingCreate,
+          editedSinceSent: true,
+          base: _nothingOf(start),
+          sent: [start],
+          lastModifiedAt: now,
+        );
       }
       final known = existing.syncState == SyncState.synced ||
           (existing.syncState == SyncState.pendingCreate &&
@@ -807,6 +838,24 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
       );
     }, mark: from?.mark);
   }
+
+  /// A version before anything of [copy] was on the account, still open when
+  /// [copy] is an unfinished session.
+  static GymWorkoutCopy _nothingOf(GymWorkoutCopy copy) => GymWorkoutCopy(
+        row: {
+          'metadata': {
+            if (isOpenGymSession(copy.metadata))
+              MetadataKeys.gymSessionDraft:
+                  copy.metadata[MetadataKeys.gymSessionDraft],
+          },
+        },
+        sets: const [],
+      );
+
+  /// What of [copy] the account's version [held] shows, so that a set it lacks
+  /// is not taken for one deleted there.
+  static GymWorkoutCopy _shownOf(GymWorkoutCopy copy, GymWorkoutCopy held) =>
+      sentGymBase(from: _nothingOf(copy), sent: [copy], held: held).base;
 
   /// The runner has read what [StoredGymWorkout.notice] says.
   Future<void> dismissNotice(String id) => changeRow(

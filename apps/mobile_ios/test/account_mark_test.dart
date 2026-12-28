@@ -1,5 +1,6 @@
 // A row made by something begun before a sign-out is refused, however late its
-// write is asked for (decisions § 3475).
+// write is asked for (decisions § 3475), unless the same account is back
+// (decisions § 3512).
 
 import 'dart:async';
 import 'dart:io';
@@ -76,7 +77,10 @@ void main() {
   late Directory dir;
 
   setUp(() => dir = Directory.systemTemp.createTempSync('account_mark_'));
-  tearDown(() => dir.deleteSync(recursive: true));
+  tearDown(() {
+    OfflineSyncStore.currentUserIdProvider = null;
+    dir.deleteSync(recursive: true);
+  });
 
   final stores = <OfflineSyncStore Function()>[
     for (var i = 0; i < buildScreenOwnedOfflineStores().length; i++)
@@ -116,6 +120,39 @@ void main() {
 
         await _create(store, store.accountMark());
         expect(store.rowsById, hasLength(1));
+      });
+
+      test('takes one from the same account once it is back, and from nobody '
+          'else', () async {
+        String? signedIn = 'a';
+        OfflineSyncStore.currentUserIdProvider = () => signedIn;
+        final mark = store.accountMark();
+
+        // Before the sign-out has emptied the store, too.
+        signedIn = 'b';
+        await expectLater(_create(store, mark), throwsStateError);
+        signedIn = null;
+        await signOut();
+        await expectLater(_create(store, mark), throwsStateError);
+        signedIn = 'b';
+        await expectLater(_create(store, mark), throwsStateError);
+        expectNothing();
+
+        signedIn = 'a';
+        expect(mark.stands, isFalse,
+            reason: 'what the store held then is still gone');
+        await _create(store, mark);
+        expect(store.rowsById, hasLength(1));
+      });
+
+      test('refuses one begun with nobody signed in, whoever is now', () async {
+        String? signedIn;
+        OfflineSyncStore.currentUserIdProvider = () => signedIn;
+        final mark = store.accountMark();
+        await signOut();
+        signedIn = 'a';
+        await expectLater(_create(store, mark), throwsStateError);
+        expectNothing();
       });
 
       test('refuses one queued behind the sign-out', () async {

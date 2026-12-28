@@ -468,6 +468,57 @@ void main() {
     expect(store.routines, isEmpty);
   });
 
+  // decisions § 3512
+  group('a form left open while its account signs out and back in', () {
+    String? signedIn;
+
+    setUp(() {
+      signedIn = 'me';
+      OfflineSyncStore.currentUserIdProvider = () => signedIn;
+    });
+    tearDown(() => OfflineSyncStore.currentUserIdProvider = null);
+
+    Future<void> saveAfter(StoredRoutine opened) async {
+      final mark = store.accountMark();
+      signedIn = null;
+      await (await open()).clear();
+      signedIn = 'me';
+      await store.updateLocal(opened,
+          mark: mark, title: 'Edited', exercises: opened.exercises);
+      expect(store.byId(opened.id)!.conflict, isNull,
+          reason: 'the sign-out emptied the phone, not the account');
+      await store.syncWithServer(server);
+    }
+
+    test('saves over the version it was opened on', () async {
+      await saveAfter(await shared());
+      expect(server.routines['r1']!.routine.title, 'Edited');
+      expect(store.byId('r1')!.syncState, SyncState.synced);
+      expect(told, isEmpty);
+    });
+
+    test('saves a routine that was never sent', () async {
+      final made = await store.createLocal(
+          mark: store.accountMark(), title: 'New', exercises: [_ex('Row')]);
+      await saveAfter(made);
+      expect(server.routines[made.id]!.routine.title, 'Edited');
+      expect(store.byId(made.id)!.syncState, SyncState.synced);
+      expect(told, isEmpty);
+    });
+
+    test('does not write over a change made elsewhere meanwhile', () async {
+      final opened = await shared();
+      server.put('r1',
+          title: 'From the web',
+          version: '2026-07-01T00:00:00.000Z',
+          exercises: [_ex('Row', id: 'e1')]);
+      await saveAfter(opened);
+      expect(server.routines['r1']!.routine.title, 'From the web');
+      expect(store.byId('r1')!.title, 'Edited');
+      expect(told.single.conflict!.isGone, isFalse);
+    });
+  });
+
   group('a create retried after its answer was lost', () {
     late StoredRoutine made;
 

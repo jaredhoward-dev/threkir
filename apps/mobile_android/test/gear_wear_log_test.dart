@@ -33,6 +33,9 @@ GearWearLogRow _log({
 class _WearApi extends ApiClient {
   _WearApi({List<GearWearLogRow>? seed}) : _rows = List.of(seed ?? const []);
 
+  String? signedIn = 'viewer-1';
+  bool addFails = false;
+
   final List<GearWearLogRow> _rows;
   int addCalls = 0;
   int deleteCalls = 0;
@@ -40,7 +43,7 @@ class _WearApi extends ApiClient {
   String? lastAddArea;
 
   @override
-  String? get userId => 'viewer-1';
+  String? get userId => signedIn;
 
   bool readFails = false;
   Completer<void>? readGate;
@@ -69,6 +72,7 @@ class _WearApi extends ApiClient {
     lastAddNote = note;
     lastAddArea = area;
     await addGate?.future;
+    if (addFails) throw Exception('offline');
     final row = _log(id: 'new', note: note, area: area);
     _rows.insert(0, row);
     return row;
@@ -435,6 +439,65 @@ void main() {
     await tester.pump();
     expect(find.text('midsole dead'), findsOneWidget);
   });
+
+  testWidgets('an observation that lands leaves what was typed since '
+      '(decisions § 3512)', (tester) async {
+    final f = await _setup('add_typed_since');
+    addTearDown(() => f.dir.deleteSync(recursive: true));
+    final gate = Completer<void>();
+    final api = _WearApi()..addGate = gate;
+    await _open(tester, _opener(f.store, f.prefs, api, _existing()));
+    String typed() => tester
+        .widget<TextField>(find.widgetWithText(TextField, 'Observation'))
+        .controller!
+        .text;
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Observation'), 'midsole dead');
+    await tester.ensureVisible(find.text('Add observation'));
+    await tester.tap(find.text('Add observation'));
+    await tester.pump();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Observation'), 'upper torn');
+    gate.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('midsole dead'), findsOneWidget);
+    expect(typed(), 'upper torn');
+
+    await tester.tap(find.text('Add observation'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.lastAddNote, 'upper torn');
+    expect(typed(), isEmpty);
+  });
+
+  for (final left in [false, true]) {
+    testWidgets(
+        'an observation that fails after its form was closed is '
+        '${left ? 'not told to the next account' : 'said, with the pair'} '
+        '(decisions § 3512)', (tester) async {
+      final f = await _setup('add_fails_closed');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      final gate = Completer<void>();
+      final api = _WearApi()
+        ..addGate = gate
+        ..addFails = true;
+      await _open(tester, _opener(f.store, f.prefs, api, _existing()));
+      await add(tester, 'midsole dead');
+      Navigator.of(tester.element(find.text('Wear log'))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.text('Wear log'), findsNothing);
+      if (left) api.signedIn = 'viewer-2';
+      gate.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining("Pegasus: Couldn't add observation"),
+          left ? findsNothing : findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+  }
 
   testWidgets('adding an observation calls the api with the note',
       (tester) async {
