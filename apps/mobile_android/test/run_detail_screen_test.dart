@@ -144,6 +144,15 @@ class _ThrowingRouteStore extends LocalRouteStore {
       throw Exception('boom');
 }
 
+/// Keeps the made route and whose it was said to be, with no disk.
+class _MadeRouteStore extends LocalRouteStore {
+  final List<(Route, String?)> made = [];
+
+  @override
+  Future<void> saveMade(Route route, {required String? owner}) async =>
+      made.add((route, owner));
+}
+
 /// Signed-in fake whose `makeRunPublic` blocks on a completer the test
 /// controls, so the in-flight share window stays open long enough to
 /// assert the share button disabled + count the calls.
@@ -1613,6 +1622,42 @@ void main() {
 
       expect(find.textContaining('as a route'), findsOneWidget);
 
+    });
+
+    testWidgets('a route made of a run is the account\'s that opened the run, '
+        'whoever saves it (decisions § 3490)', (tester) async {
+      String? user = 'a';
+      final store = _MadeRouteStore()..currentUserIdProvider = () => user;
+      await _pump(tester, _run(title: 'Morning Tempo', withTrack: true),
+          routeStore: store);
+
+      Future<void> saveAsRoute({String? as}) async {
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Save as route').last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        user = as;
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await saveAsRoute(as: 'b');
+      final (route, owner) = store.made.single;
+      expect(owner, 'a');
+      expect(route.userId, 'a');
+      expect(
+          find.text(
+              'Route saved. Sign in to the account that made it to see it.'),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+
+      await saveAsRoute(as: 'a');
+      expect(store.made.last.$2, 'a');
+      expect(find.textContaining('Saved "Morning Tempo"'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
     });
 
     // a11y: the h/m/s duration subfields in the edit dialog had no

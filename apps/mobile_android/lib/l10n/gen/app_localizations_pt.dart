@@ -4309,6 +4309,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get routeSavedForItsAccount =>
+      'Rota guardada. Inicie sessão na conta com que foi criada para a ver.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'Não foi possível tornar a corrida pública: $error';
   }
@@ -33801,6 +33805,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String runDetailRouteSaveFailed(String name) {
     return 'Não foi possível salvar “$name” como rota.';
   }
+
+  @override
+  String get routeSavedForItsAccount =>
+      'Rota salva. Faça login na conta em que ela foi criada para vê-la.';
 
   @override
   String runDetailMakePublicFailed(String error) {

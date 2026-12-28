@@ -4015,6 +4015,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get routeSavedForItsAccount =>
+      'ルートを保存しました。表示するには、作成したときのアカウントでサインインしてください。';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'ランを公開できませんでした：$error';
   }

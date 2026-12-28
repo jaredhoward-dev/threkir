@@ -1081,6 +1081,7 @@
   "runDetailOriginallyRecorded": "Gravada originalmente: {distance}",
   "runDetailRouteSaved": "“{name}” guardada — {kept, plural, one{{kept} ponto de passagem} other{{kept} pontos de passagem}} (a suavização retirou {smoothed})",
   "runDetailRouteSaveFailed": "Não foi possível guardar “{name}” como rota.",
+  "routeSavedForItsAccount": "Rota guardada. Inicie sessão na conta com que foi criada para a ver.",
   "runDetailMakePublicFailed": "Não foi possível tornar a corrida pública: {error}",
   "runDetailShareZonesUnknown": "Não foi possível carregar as suas zonas de privacidade, por isso nada foi partilhado. Verifique a sua ligação e tente novamente.",
   "runDetailMakePublicTitle": "Tornar esta corrida pública?",

@@ -921,6 +921,42 @@ void main() {
           reason: 'control re-enables once the pin completes');
     });
 
+    testWidgets('a page left open does not save its route for the next account '
+        '(decisions § 3490)', (tester) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      var user = 'a';
+      final store = _FakePinStore()..currentUserIdProvider = () => user;
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RouteDetailScreen(
+          route: _route(),
+          routeStore: store,
+          preferences: prefs,
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(Duration.zero);
+
+      final control = find.ancestor(
+          of: find.byIcon(Icons.download_outlined),
+          matching: find.byType(SwitchListTile));
+      await tester.ensureVisible(control);
+      await tester.pump();
+      user = 'b';
+      await tester.tap(control);
+      await tester.pump();
+      await tester.pump(Duration.zero);
+      expect(store.pinCalls, 0);
+      expect(tester.widget<SwitchListTile>(control).value, isFalse);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('delete button is visible when isOwner is true and apiClient has userId',
         (tester) async {
       // Without a real ApiClient.userId the _isOwner guard returns false.

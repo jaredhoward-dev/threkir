@@ -4249,6 +4249,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get routeSavedForItsAccount =>
+      'Route saved. Sign in to the account that made it to see it.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'Could not make run public: $error';
   }

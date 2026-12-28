@@ -5,6 +5,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'imported_run_id.dart' show ImportAccountChanged;
 import 'legacy_route_id.dart';
 import 'offline_tile_pack.dart' show OfflineTilePackStore;
 import 'row_file.dart';
@@ -385,6 +386,23 @@ class LocalRouteStore extends ChangeNotifier {
     return (uid == null || uid.isEmpty) ? null : uid;
   }
 
+  /// Who is signed in now, for [saveMade], [savePage] and [saveImported].
+  String? get account => _activeOwner;
+
+  final Set<String> _erasedOwners = {};
+
+  /// [owner], or null once this phone has forgotten the account.
+  String? standingOwner(String? owner) =>
+      _erasedOwners.contains(owner) ? null : owner;
+
+  /// Throws [ImportAccountChanged] once another account than [readFor], or
+  /// none, is signed in. A null [readFor] was nobody, and allows anyone.
+  void requireAccount(String? readFor) {
+    if (readFor != null && readFor != _activeOwner) {
+      throw const ImportAccountChanged();
+    }
+  }
+
   bool _visibleToActiveOwner(String routeId) {
     final tag = _ownerTags[routeId] ?? '';
     if (tag.isEmpty) return true;
@@ -394,8 +412,8 @@ class LocalRouteStore extends ChangeNotifier {
     return tag == _activeOwner;
   }
 
-  void _stampOwner(String routeId) {
-    final active = _activeOwner;
+  void _stampOwner(String routeId, [String? owner]) {
+    final active = owner ?? _activeOwner;
     if (active != null) {
       // Last-account-to-save wins: a route two accounts both bookmark is
       // re-tagged by whichever account hydrates it, and self-heals on the
@@ -949,6 +967,16 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> save(Route route, {bool markSynced = false}) =>
       _serialised(() => _save(_withCanonicalId(route), markSynced));
 
+  /// [save] for a route made on this phone by [owner]: it is theirs whoever is
+  /// signed in by now, hidden from everyone else and pushed when they are back
+  /// (decisions § 3490). Null, or an account since forgotten, goes by [save].
+  Future<void> saveMade(Route route, {required String? owner}) {
+    final standing = standingOwner(owner);
+    if (standing == null) return save(route);
+    return _serialised(
+        () => _save(_withCanonicalId(route), false, owner: standing));
+  }
+
   /// A backup made before the import ids changed still names the old ones.
   static Route _withCanonicalId(Route route) => isLegacyRouteId(route.id)
       ? _withJson(route, {'id': canonicalRouteId(route.id)})
@@ -957,8 +985,12 @@ class LocalRouteStore extends ChangeNotifier {
   /// Save a route read from a file together with the markers the file carried.
   /// The markers are written first, so a route is never left without the ones
   /// it came with; markers whose route was never written are dropped at launch.
-  Future<void> saveImported(Route route, List<PendingRouteMarker> markers) =>
+  /// Saves nothing once [readFor], who opened the file, is not signed in
+  /// ([requireAccount]): the file is still there to open again.
+  Future<void> saveImported(Route route, List<PendingRouteMarker> markers,
+          {required String? readFor}) =>
       _serialised(() async {
+        requireAccount(readFor);
         final kept = _withCanonicalId(route);
         _filesIn(await _ensureDir()).of(kept.id);
         if (markers.isNotEmpty) {
@@ -998,7 +1030,7 @@ class LocalRouteStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _save(Route given, bool markSynced) async {
+  Future<void> _save(Route given, bool markSynced, {String? owner}) async {
     final route = given.asSaved;
     final dir = await _ensureDir();
     final file = _filesIn(dir).of(route.id);
@@ -1027,7 +1059,7 @@ class LocalRouteStore extends ChangeNotifier {
       await _noteChoiceKnown([route.id]);
       await _cancelDeletes([route.id]);
     }
-    _stampOwner(route.id);
+    _stampOwner(route.id, owner);
     await _persistOwnerTags();
     notifyListeners();
   }
@@ -1141,6 +1173,15 @@ class LocalRouteStore extends ChangeNotifier {
     bool markSynced = true,
   }) =>
       _serialised(() => _saveBatch(routes, markSynced));
+
+  /// [saveBatch] for rows the server gave [readFor]. Writes none of them once
+  /// that account is not signed in ([requireAccount]): tagged with the next
+  /// one, they would be listed as its own.
+  Future<void> savePage(Iterable<Route> rows, {required String? readFor}) =>
+      _serialised(() async {
+        requireAccount(readFor);
+        await _saveBatch(rows, true);
+      });
 
   Future<void> _saveBatch(Iterable<Route> routes, bool markSynced) async {
     if (routes.isEmpty) return;
@@ -1599,6 +1640,7 @@ class LocalRouteStore extends ChangeNotifier {
   /// route keeps its tag, so the next call tries it again.
   Future<bool> eraseOwner(String userId) => _serialised(() async {
         if (userId.isEmpty) return true;
+        _erasedOwners.add(userId);
         var complete = true;
         final ids = routeIdsOwnedBy(userId);
         try {

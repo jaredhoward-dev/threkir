@@ -4303,6 +4303,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get routeSavedForItsAccount =>
+      'Route gespeichert. Melde dich bei dem Konto an, mit dem sie erstellt wurde, um sie zu sehen.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'Lauf konnte nicht öffentlich gemacht werden: $error';
   }

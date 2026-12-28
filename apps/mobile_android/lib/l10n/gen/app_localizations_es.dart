@@ -4306,6 +4306,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get routeSavedForItsAccount =>
+      'Ruta guardada. Inicia sesión en la cuenta con la que se creó para verla.';
+
+  @override
   String runDetailMakePublicFailed(String error) {
     return 'No se pudo hacer pública la carrera: $error';
   }

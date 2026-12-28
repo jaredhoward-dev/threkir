@@ -921,6 +921,7 @@ void main() {
       r'Future<void> settleEdit\(Route sent, Set<String> fields\)',
       r'Future<void> dropPendingEdit\(String routeId\)',
       r'Future<void> keepOffline\(Route route\)',
+      r'Future<void> savePage\(Iterable<Route> rows, \{required String\? readFor\}\)',
     ];
     for (final signature in routeEntryPoints) {
       test('LocalRouteStore.$signature is serialised', () {

@@ -158,9 +158,10 @@ class _RoutePickerSheetState extends State<RoutePickerSheet> {
   }
 
   Future<void> _refreshOwn(ApiClient api, LocalRouteStore store) async {
+    final account = store.account;
     try {
       final page = await api.getRoutes().timeout(kBackendLoadTimeout);
-      await store.saveBatch(page.rows);
+      await store.savePage(page.rows, readFor: account);
     } catch (e) {
       debugPrint('route picker: routes not refreshed: $e');
       if (mounted) setState(() => _routesFailed = true);

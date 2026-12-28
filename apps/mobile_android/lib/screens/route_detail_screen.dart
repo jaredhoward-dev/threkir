@@ -252,6 +252,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   bool? _bookmarked;
   bool _bookmarkBusy = false;
   bool _offlinePinBusy = false;
+
+  /// Who was signed in when the page opened. The next account's press would
+  /// keep or drop this one's copy (decisions § 3490).
+  late final String? _openedBy;
   bool _publicBusy = false;
   bool _starBusy = false;
   bool _watchPushBusy = false;
@@ -344,6 +348,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _openedBy = widget.routeStore.account;
     widget.routeStore.addListener(_onRouteStoreChanged);
     _shownId = _route.id;
     _fetchReviews();
@@ -917,6 +922,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       _isOfflinePinned = next;
     });
     try {
+      widget.routeStore.requireAccount(_openedBy);
       if (next) {
         // A route from a list of other people's carries no line of its own;
         // the one on the page is the line this viewer may keep.
