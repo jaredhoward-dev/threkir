@@ -1,4 +1,4 @@
-<script module lang="ts">
+<script lang="ts" module>
 	/// Every photo caption: a club's, a route's and a run's.
 	export const PHOTO_CAPTION_MAX = 280;
 </script>
