@@ -113,8 +113,9 @@ select is(
   0, 'no write rule on either table is the read rule');
 select is(
   (select count(*)::int from pg_policies
-    where schemaname = 'public' and tablename in ('session_plan_blocks', 'session_plan_items')),
-  8, 'one policy per table and command');
+    where schemaname = 'public' and tablename in ('session_plan_blocks', 'session_plan_items')
+      and 'public' = any(roles)),
+  8, 'one policy per table and command, beside the connector''s own');
 
 select * from finish();
 rollback;
