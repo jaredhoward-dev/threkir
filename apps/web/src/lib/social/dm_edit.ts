@@ -8,6 +8,9 @@
 /** Must equal `c_window` in edit_direct_message; dm_edit.test.ts reads the migration. */
 export const DM_EDIT_WINDOW_MS = 15 * 60 * 1000;
 
+/** The longest message a send or an edit may carry; the CHECK on `direct_messages.body`. */
+export const DM_BODY_MAX = 4000;
+
 export interface DmEditableMessage {
 	sender_id: string;
 	created_at: string;

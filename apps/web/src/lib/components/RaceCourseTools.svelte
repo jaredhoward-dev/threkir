@@ -29,6 +29,8 @@
 	} from '#lib/integrations/race_course_access.ts';
 	import type { RaceCourseSource } from '#lib/types.ts';
 
+	const SUGGEST_NOTE_MAX = 500;
+
 	interface Props {
 		race: RaceListingDetail;
 		signedIn: boolean;
@@ -329,7 +331,7 @@
 	}
 
 	async function submitSuggest() {
-		if (refuseTooLong([suggestNote, 500])) return;
+		if (refuseTooLong([suggestNote, SUGGEST_NOTE_MAX])) return;
 		if (!suggestRouteId || busy || ownUnread) return;
 		const listingId = race.id;
 		const routeId = suggestRouteId;
@@ -599,7 +601,7 @@
 			</label>
 			<label>
 				<span>{m('raceCourse.suggestNote')}</span>
-				<textarea bind:value={suggestNote} rows="3" {@attach charLimit(500, () => suggestNote)} data-testid="race-course-suggest-note"
+				<textarea bind:value={suggestNote} rows="3" {@attach charLimit(SUGGEST_NOTE_MAX, () => suggestNote)} data-testid="race-course-suggest-note"
 				></textarea>
 			</label>
 		{/if}

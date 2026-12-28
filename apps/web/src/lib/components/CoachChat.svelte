@@ -35,6 +35,8 @@
 	import type { TrainingPlan } from '#lib/types.ts';
 	import { handsFocus, handsFocusOnLeave } from '#lib/util/focus_handoff.ts';
 
+	const COACH_MESSAGE_MAX = 600;
+
 	interface Props {
 		/// The plan the thread is kept under. With `planScope` 'season' it is
 		/// the season's first plan.
@@ -561,7 +563,7 @@
 
 	async function send() {
 		const text = draft.trim();
-		if (!text || busy || refuseTooLong([text, 600])) return;
+		if (!text || busy || refuseTooLong([text, COACH_MESSAGE_MAX])) return;
 		await runTurn({ mode: 'send', userText: text });
 		draft = '';
 	}
@@ -1379,7 +1381,7 @@
 					oninput={autoGrowComposer}
 					onkeydown={onComposerKeydown}
 					rows="1"
-					{@attach charLimit(600, () => draft)}
+					{@attach charLimit(COACH_MESSAGE_MAX, () => draft)}
 				></textarea>
 				<button type="submit" class="btn-primary" aria-disabled={busy || !draft.trim()}>
 					{busy ? '…' : t('coachChat.send')}

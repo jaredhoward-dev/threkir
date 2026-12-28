@@ -48,7 +48,7 @@
 	} from '#lib/core/data.ts';
 	import { DM_THREAD_POLL_MS, mergeDmMessages, mergeDmPollPage, type DmOrderKey } from '#lib/social/dm_thread.ts';
 	import { mergeGroupThread, placeholdersSince } from '#lib/social/group_messages.ts';
-	import { canEditDm } from '#lib/social/dm_edit.ts';
+	import { canEditDm, DM_BODY_MAX } from '#lib/social/dm_edit.ts';
 	import { parseDmReaction, withMyDmReaction, type DmReaction, type DmReactionRow } from '#lib/social/dm_reactions.ts';
 	import { DmImageEncodeError, encodeDmImage } from '#lib/social/dm_image_encode.ts';
 
@@ -374,7 +374,7 @@
 	}
 
 	async function send() {
-		if (refuseTooLong([draft, 4000])) return;
+		if (refuseTooLong([draft, DM_BODY_MAX])) return;
 		const id = groupId;
 		const photo = groupPhoto;
 		const body = drafts[id] ?? '';
@@ -446,7 +446,7 @@
 	}
 
 	async function saveEdit() {
-		if (refuseTooLong([editDraft, 4000])) return;
+		if (refuseTooLong([editDraft, DM_BODY_MAX])) return;
 		const targetId = editingId;
 		const id = groupId;
 		if (!targetId || editBusy || !editDraft.trim()) return;
@@ -651,7 +651,7 @@
 											onkeydown={onEditKeydown}
 											aria-label={tr('messages.editLabel')}
 											rows="2"
-											{@attach charLimit(4000, () => editDraft)}
+											{@attach charLimit(DM_BODY_MAX, () => editDraft)}
 											data-testid="dm-edit-input"
 										></textarea>
 										{#if editError}<p class="edit-error" role="alert">{editError}</p>{/if}
@@ -736,7 +736,7 @@
 				placeholder={tr('messages.composerPlaceholder')}
 				aria-label={tr('groups.composerLabel', { title })}
 				rows="1"
-				{@attach charLimit(4000, () => draft)}
+				{@attach charLimit(DM_BODY_MAX, () => draft)}
 			></textarea>
 			<button class="btn btn-primary" onclick={send} aria-disabled={sending || preparingPhoto || (!draft.trim() && !groupPhoto)}>
 				{sending ? '…' : tr('messages.send')}

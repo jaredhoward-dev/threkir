@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { charLimit, refuseTooLong } from '#lib/util/char_limit.svelte.ts';
-	import CaptionEditForm from './CaptionEditForm.svelte';
+	import CaptionEditForm, { PHOTO_CAPTION_MAX } from './CaptionEditForm.svelte';
 	import { onMount } from 'svelte';
 	import {
 		fetchClubPhotosWithError,
@@ -76,7 +76,7 @@
 	}
 
 	async function uploadPending() {
-		if (refuseTooLong([pendingCaption, 280])) return;
+		if (refuseTooLong([pendingCaption, PHOTO_CAPTION_MAX])) return;
 		if (!pendingFile || uploading) return;
 		uploading = true;
 		try {
@@ -170,7 +170,7 @@
 					<input
 						type="text"
 						placeholder={m('clubPhotos.captionPlaceholder')}
-						{@attach charLimit(280, () => pendingCaption)}
+						{@attach charLimit(PHOTO_CAPTION_MAX, () => pendingCaption)}
 						bind:value={pendingCaption}
 						readonly={uploading}
 					/>

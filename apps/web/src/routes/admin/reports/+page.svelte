@@ -57,6 +57,9 @@
 	import { STATUS_LABEL, courseStatusLine, labelKey } from '#lib/parks/park_labels.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 
+	const COURSE_NOTE_MAX = 500;
+	const DISPUTE_NOTE_MAX = 1000;
+
 	type QueueTarget = Pick<
 		PendingReportTarget,
 		'target_kind' | 'target_id' | 'page_id' | 'shadow_hidden' | 'report_count'
@@ -181,7 +184,7 @@
 	}
 
 	async function doCourseStatus(status: 'closed' | 'open') {
-		if (refuseTooLong([courseNote, 500])) return;
+		if (refuseTooLong([courseNote, COURSE_NOTE_MAX])) return;
 		if (!selected || !course || courseBusy) return;
 		courseBusy = true;
 		const target = selected;
@@ -336,7 +339,7 @@
 	}
 
 	async function doDisputeAction(action: DisputeAction) {
-		if (refuseTooLong([disputeNote, 1000])) return;
+		if (refuseTooLong([disputeNote, DISPUTE_NOTE_MAX])) return;
 		if (!selected || disputeBusy) return;
 		const days = deadlineDaysOrNull(deadlineDays);
 		if (action === 'rename_notice' && days === null) return;
@@ -912,7 +915,7 @@
 									<textarea
 										bind:value={courseNote}
 										rows="2"
-										{@attach charLimit(500, () => courseNote)}
+										{@attach charLimit(COURSE_NOTE_MAX, () => courseNote)}
 										placeholder={course.status === 'closed' ? '' : t('admin.reports.course.notePlaceholder')}
 										data-testid="admin-course-note"
 									></textarea>
@@ -975,7 +978,7 @@
 							<textarea
 								bind:value={disputeNote}
 								rows="2"
-								{@attach charLimit(1000, () => disputeNote)}
+								{@attach charLimit(DISPUTE_NOTE_MAX, () => disputeNote)}
 								placeholder={t('admin.reports.dispute.notePlaceholder')}
 								data-testid="admin-dispute-note"
 							></textarea>

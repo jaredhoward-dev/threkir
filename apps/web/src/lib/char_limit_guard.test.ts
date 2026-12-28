@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { parse } from 'svelte/compiler';
+import { DM_BODY_MAX } from './social/dm_edit.ts';
 
 // The server counts a capped text column in code points. `maxlength` and
 // `.length` count UTF-16 units, so a field held to either refuses text the
@@ -56,6 +57,29 @@ function lengthHits(source: string): number {
 		.reduce((n, line) => n + (line.match(LENGTH) ?? []).length, 0);
 }
 
+/// The limit in each `[text, limit]` pair of every `refuseTooLong(...)` call.
+function refusedLimits(source: string): string[] {
+	const out: string[] = [];
+	for (const call of source.matchAll(/refuseTooLong\(/g)) {
+		const start = call.index + call[0].length;
+		let depth = 1;
+		let end = start;
+		for (; end < source.length && depth > 0; end++) {
+			if (source[end] === '(') depth++;
+			else if (source[end] === ')') depth--;
+		}
+		for (const pair of source.slice(start, end - 1).matchAll(/,\s*([^,[\]]+)\]/g)) {
+			if (pair[1] !== 'number') out.push(pair[1]);
+		}
+	}
+	return out;
+}
+
+/// Limits a save refuses by that the file's own fields are not held to.
+function splitLimits(source: string): string[] {
+	return refusedLimits(source).filter((limit) => /^\d/.test(limit) || !source.includes(`charLimit(${limit},`));
+}
+
 function walk(dir: string, out: string[] = []): string[] {
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
 		const path = join(dir, entry.name);
@@ -77,6 +101,11 @@ test('the scan finds the shapes it is for', () => {
 	assert.equal(lengthHits('const t = request.trim().slice(0, MAX_PLAN_REQUEST_CHARS);'), 1);
 	assert.equal(lengthHits('const n = [...text].length <= FLAG_NOTE_MAX;'), 0);
 	assert.equal(lengthHits('if (rows.length > MAX_ROWS) return;'), 0);
+	assert.deepEqual(refusedLimits("if (refuseTooLong([a, 500], [b ? c : null, lengthLimit('x.y')])) return;"), ['500', "lengthLimit('x.y')"]);
+	assert.deepEqual(refusedLimits('refuseTooLong(...rows.map((r): [string, number] => [r.name, NAME_MAX]))'), ['NAME_MAX']);
+	assert.deepEqual(splitLimits('refuseTooLong([a, 500]); charLimit(500, () => a)'), ['500']);
+	assert.deepEqual(splitLimits('refuseTooLong([a, NOTE_MAX]); charLimit(500, () => a)'), ['NOTE_MAX']);
+	assert.deepEqual(splitLimits('refuseTooLong([a, NOTE_MAX]); charLimit(NOTE_MAX, () => a)'), []);
 	assert.ok(files.length > 500, 'the walk found too few files — re-anchor');
 });
 
@@ -105,4 +134,24 @@ test('no text cap is checked in UTF-16 units', () => {
 		Object.fromEntries(Object.entries(ALLOW_LENGTH).map(([file, a]) => [file, a.count])),
 		'compare with withinChars or clampChars from util/char_limit.ts',
 	);
+});
+
+test('a save refuses by the same named limit its field shows', () => {
+	const calls = files.filter((f) => f.rel.endsWith('.svelte') && refusedLimits(f.source).length > 0);
+	assert.ok(calls.length > 15, 'the scan found too few saves — re-anchor');
+	assert.deepEqual(
+		calls.flatMap((f) => splitLimits(f.source).map((limit) => `${f.rel}: ${limit}`)),
+		[],
+		'give the limit one constant and pass it to both charLimit and refuseTooLong',
+	);
+});
+
+test("a message is held to its column's limit", () => {
+	const dir = resolve(SRC, '../../../backend/supabase/migrations');
+	const checks = readdirSync(dir)
+		.sort()
+		.map((name) => /add constraint direct_messages_body_check[\s\S]*?length\(btrim\(body\)\) between 1 and (\d+)/.exec(readFileSync(join(dir, name), 'utf8')))
+		.filter((m) => m !== null);
+	assert.ok(checks.length > 0, 'direct_messages_body_check moved — re-anchor');
+	assert.equal(DM_BODY_MAX, Number(checks.at(-1)?.[1]));
 });

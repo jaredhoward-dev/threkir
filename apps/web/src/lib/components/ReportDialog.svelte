@@ -11,6 +11,8 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 
+	const REPORT_NOTES_MAX = 600;
+
 	interface Props {
 		open: boolean;
 		targetKind: GeneralReportTargetKind;
@@ -94,7 +96,7 @@
 	}
 
 	async function handleSubmit() {
-		if (refuseTooLong([notes, 600])) return;
+		if (refuseTooLong([notes, REPORT_NOTES_MAX])) return;
 		if (busy) return;
 		busy = true;
 		error = null;
@@ -144,7 +146,7 @@
 		<textarea
 			bind:value={notes}
 			rows="3"
-			{@attach charLimit(600, () => notes)}
+			{@attach charLimit(REPORT_NOTES_MAX, () => notes)}
 			placeholder={m('reportDialog.notesPlaceholder')}
 		></textarea>
 	</label>
