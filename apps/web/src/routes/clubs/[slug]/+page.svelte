@@ -1602,6 +1602,7 @@
 												type="text"
 												placeholder={tr('clubHome.replyPlaceholder')}
 												bind:value={replyDrafts[post.id]}
+												{@attach charLimit(lengthLimit('club_posts.body'), () => replyDrafts[post.id])}
 											/>
 											<button
 												class="btn-primary btn-sm"
