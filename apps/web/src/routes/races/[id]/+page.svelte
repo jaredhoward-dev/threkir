@@ -5,6 +5,7 @@
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { handsFocus } from '#lib/util/focus_handoff.ts';
+	import { readWithin } from '#lib/util/read_within.ts';
 	import { racePlanPreset } from '#lib/training/race_plan_preset.ts';
 	import {
 		racePlanChain,
@@ -70,7 +71,7 @@
 	let ownPlans = $state<RacePlanOwnPlan[]>([]);
 	let plansRead = $state<'reading' | 'failed' | 'known'>('reading');
 	let recentEffort = $state<RacePlanEffort | null>(null);
-	let effortFailed = $state(false);
+	let effortRead = $state<'reading' | 'failed' | 'known'>('reading');
 	let courseRoute = $state<Route | null>(null);
 	let courseMarkers = $state<RouteMarker[]>([]);
 
@@ -201,16 +202,16 @@
 		plansRead = 'known';
 	}
 
-	// Auxiliary to the AI action: a failure leaves the action working and says
-	// the description names no effort.
+	// Auxiliary to the AI action, which waits for the answer: a failure draws it
+	// all the same and says the description names no effort.
 	async function loadRecentEffort(id: string) {
 		try {
 			const now = Date.now();
-			const rows = await fetchRuns({
+			const rows = await readWithin(fetchRuns({
 				columns: ['started_at', 'distance_m', 'duration_s', 'activity_type', 'metadata', 'source'] as const,
 				startedAtFrom: new Date(now - EFFORT_WINDOW_DAYS * 86_400_000).toISOString(),
 				throwOnError: true,
-			});
+			}));
 			const prediction = predictRaceLadder(
 				qualifyingRuns(rows).map((r) => ({
 					distanceM: r.distance_m,
@@ -220,10 +221,10 @@
 			);
 			if (race?.id !== id) return;
 			recentEffort = prediction?.anchor ?? null;
-			effortFailed = false;
+			effortRead = 'known';
 		} catch (e) {
 			console.error('race page recent-effort read failed', e);
-			if (race?.id === id && recentEffort === null) effortFailed = true;
+			if (race?.id === id && effortRead !== 'known') effortRead = 'failed';
 		}
 	}
 
@@ -237,7 +238,7 @@
 		ownPlans = [];
 		plansRead = 'reading';
 		recentEffort = null;
-		effortFailed = false;
+		effortRead = 'reading';
 		courseRoute = null;
 		courseMarkers = [];
 		void load();
@@ -275,7 +276,7 @@
 	);
 
 	let aiHref = $derived.by(() => {
-		if (!showAiPlan || !planRace || !planHref) return null;
+		if (!showAiPlan || !planRace || !planHref || effortRead === 'reading') return null;
 		const describe = racePlanDescribe({
 			race: planRace,
 			goalTimeS: racePlanGoalTimeS(ownPlans, planRace.raceDateIso),
@@ -496,7 +497,7 @@
 				</button>
 			</div>
 		{/if}
-		{#if effortFailed && aiHref}
+		{#if effortRead === 'failed' && aiHref}
 			<div class="state load-error" role="alert" data-testid="race-detail-effort-error">
 				<span>{m('races.tailorRunsFailed')}</span>
 				<button

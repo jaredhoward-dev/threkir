@@ -516,6 +516,87 @@ test.describe('clubs that could not be read are told, not drawn as none', () => 
 		await expect(clubs).toBeFocused();
 	});
 
+	async function insertCollection(tag: string): Promise<{ id: string; title: string }> {
+		const admin = getAdminClient();
+		const title = `E2E unread collection ${tag}`;
+		const { data, error } = await admin
+			.from('park_collections')
+			.insert({ slug: `e2e-unread-${tag}`, title, rule_park_slugs: [`e2e-none-${tag}`] })
+			.select('id')
+			.single();
+		if (error) throw error;
+		cleanUps.push(() => admin.from('park_collections').delete().eq('id', data.id));
+		return { id: data.id, title };
+	}
+
+	test('the new challenge form says any park counts while the collections are unread, and Retry brings them', async ({
+		page,
+		mockRoute
+	}) => {
+		const collection = await insertCollection(`${Date.now()}`);
+		const release = await failUntilReleased(mockRoute, page, 'park_collections');
+		await page.goto('/challenges/new');
+		const metric = page.locator('select[aria-describedby="challenge-metric-hint"]');
+		await metric.selectOption('parks');
+		const note = page.getByTestId('challenge-collections-error');
+		await expect(note).toContainText('counts any park', { timeout: 15_000 });
+		await metric.selectOption('distance');
+		await expect(note).toHaveCount(0);
+		await metric.selectOption('parks');
+		await expect(note).toBeVisible();
+		await page.getByLabel(/Title/).fill('e2e never sent');
+		await expect(page.getByRole('button', { name: 'Create challenge' })).toHaveAttribute('aria-disabled', 'false');
+
+		release();
+		await note.getByRole('button').click();
+		const picker = page.getByTestId('challenge-collection');
+		await expect(picker.locator(`option[value="${collection.id}"]`)).toHaveCount(1, { timeout: 10_000 });
+		await expect(note).toHaveCount(0);
+		await expect(picker).toBeFocused();
+	});
+
+	test('editing a challenge whose collection could not be read says it is kept, and saving keeps it', async ({
+		page,
+		mockRoute
+	}) => {
+		const admin = getAdminClient();
+		const collection = await insertCollection(`${Date.now()}`);
+		const id = crypto.randomUUID();
+		// Before the collection, which it references.
+		cleanUps.unshift(() => admin.from('challenges').delete().eq('id', id));
+		const { error } = await admin.from('challenges').insert({
+			id,
+			creator_id: USER_A.id,
+			title: `e2e-kept ${id.slice(0, 8)}`,
+			metric: 'parks',
+			scope: 'individual',
+			goal_value: 3,
+			park_collection_id: collection.id,
+			is_public: true,
+			starts_at: new Date(Date.now() - 86_400_000).toISOString(),
+			ends_at: new Date(Date.now() + 7 * 86_400_000).toISOString()
+		});
+		expect(error).toBeNull();
+
+		await failUntilReleased(mockRoute, page, 'park_collections');
+		await page.goto(`/challenges/${id}`);
+		await page.getByRole('button', { name: 'Edit challenge' }).click({ timeout: 10_000 });
+		const modal = page.locator('.modal');
+		await expect(modal.getByTestId('challenge-collections-error')).toContainText('keeps the one it has', {
+			timeout: 15_000
+		});
+		await modal.getByLabel(/Title/).fill(`e2e-kept edited ${id.slice(0, 8)}`);
+		await modal.locator('button[type="submit"]').click();
+		await expect(modal).toHaveCount(0, { timeout: 10_000 });
+		const { data: after, error: readError } = await admin
+			.from('challenges')
+			.select('title, park_collection_id')
+			.eq('id', id)
+			.single();
+		expect(readError).toBeNull();
+		expect(after).toEqual({ title: `e2e-kept edited ${id.slice(0, 8)}`, park_collection_id: collection.id });
+	});
+
 	test("a club admin's controls stay hidden on a challenge, and the page says why", async ({ page, mockRoute }) => {
 		const admin = getAdminClient();
 		const id = crypto.randomUUID();

@@ -232,12 +232,43 @@ test('gear that could not be read is not "No shoes yet"', () => {
 
 test('a race page whose recent runs could not be read says the AI description lacks them', () => {
 	const page = read('routes/races/[id]/+page.svelte');
-	assert.match(page, /if \(race\?\.id === id && recentEffort === null\) effortFailed = true;/);
-	assert.match(page, /recentEffort = prediction\?\.anchor \?\? null;\s*effortFailed = false;/);
-	before(page, "m('races.tailorWithAi')", '{#if effortFailed && aiHref}');
+	assert.match(page, /if \(race\?\.id === id && effortRead !== 'known'\) effortRead = 'failed';/);
+	assert.match(page, /recentEffort = prediction\?\.anchor \?\? null;\s*effortRead = 'known';/);
+	before(page, "m('races.tailorWithAi')", `{#if effortRead === 'failed' && aiHref}`);
 	assert.match(
 		page,
-		/\{#if effortFailed && aiHref\}[\s\S]{0,120}role="alert"[\s\S]{0,120}m\('races\.tailorRunsFailed'\)[\s\S]{0,200}loadRecentEffort\(race\.id\)/,
+		/\{#if effortRead === 'failed' && aiHref\}[\s\S]{0,120}role="alert"[\s\S]{0,120}m\('races\.tailorRunsFailed'\)[\s\S]{0,200}loadRecentEffort\(race\.id\)/,
+	);
+});
+
+test('the AI action waits for the recent runs, and a read that hangs ends as a failure', () => {
+	const page = read('routes/races/[id]/+page.svelte');
+	assert.match(page, /\|\| !planHref \|\| effortRead === 'reading'\) return null;/);
+	assert.match(fnOf(page, 'loadRecentEffort'), /await readWithin\(\s*fetchRuns\(/);
+});
+
+test('a course suggestion is not offered before the one already waiting was read', () => {
+	const tools = read('lib/components/RaceCourseTools.svelte');
+	const own = fnOf(tools, 'loadOwnSuggestion');
+	assert.match(own, /await readWithin\(fetchMyRaceCourseSuggestion\(listingId\)\)/);
+	assert.match(own, /catch \(e\) \{[^}]*if \(seq === ownSeq\) ownRead = 'failed';/);
+	assert.match(fnOf(tools, 'openSuggest'), /^[^\n]*\n\s*if \(ownRead !== 'known'\) return;/);
+	assert.match(fnOf(tools, 'submitSuggest'), /\|\| ownRead !== 'known'\) return;/);
+	assert.match(tools, /onclick=\{openSuggest\}\s*aria-disabled=\{ownRead !== 'known'\}/);
+	assert.match(
+		tools,
+		/\{#if access\.canSuggest && ownRead === 'failed'\}[\s\S]{0,120}role="alert"[\s\S]{0,120}m\('raceCourse\.ownSuggestionLoadFailed'\)/,
+	);
+});
+
+test('a review queue that could not be read says so to someone who can review', () => {
+	const tools = read('lib/components/RaceCourseTools.svelte');
+	const queue = fnOf(tools, 'loadSuggestions');
+	assert.match(queue, /await readWithin\(fetchRaceCourseSuggestionsForReview\(listingId\)\)/);
+	assert.match(queue, /catch \(e\) \{[^}]*if \(seq === queueSeq\) queueFailed = true;/);
+	assert.match(
+		tools,
+		/\{#if \(access\.canClaim \|\| access\.canManage\) && queueFailed\}[\s\S]{0,120}role="alert"[\s\S]{0,120}m\('raceCourse\.queueLoadFailed'\)/,
 	);
 });
 
@@ -475,12 +506,27 @@ test('every page that shows something only to a club admin reads the clubs throu
 test('a challenge is not created as open to anyone before the clubs were read or said to be unread', () => {
 	const form = read('lib/components/ChallengeEditor.svelte');
 	assert.match(form, /const clubsPending = \$derived\(asksForClub && myClubs === null && !clubsFailed\);/);
-	assert.match(fnOf(form, 'submit'), /if \(!title\.trim\(\) \|\| busy \|\| clubsPending\) return;/);
+	assert.match(fnOf(form, 'submit'), /if \(!title\.trim\(\) \|\| busy \|\| clubsPending \|\| collectionsPending\) return;/);
 	before(form, '{#if myClubs !== null}', "m('challenges.clubNone')");
 	assert.match(form, /message=\{m\('challenges\.clubsUnread'\)\}/);
 	// An edit neither shows the club nor writes it.
 	const update = form.slice(form.indexOf('await updateChallenge('), form.indexOf('dirty.rebaseline()'));
 	assert.doesNotMatch(update, /club_id/);
+});
+
+test('a park challenge is not created on any park before the collections were read or said to be unread', () => {
+	const form = read('lib/components/ChallengeEditor.svelte');
+	assert.match(form, /parkMetric && !existing && collections === null && !collectionsFailed/);
+	const load = fnOf(form, 'loadCollections');
+	assert.match(load, /await readWithin\(fetchParkCollections\(\)\)/);
+	assert.equal(load.split('collections = ').length - 1, 1, 'a failure must not write a list');
+	assert.match(load, /catch \(e\) \{[^}]*collectionsFailed = true;/);
+	assert.match(
+		form,
+		/\{:else if parkMetric && collectionsFailed\}[\s\S]{0,120}role="alert"[\s\S]{0,200}!existing\s*\? m\('challenges\.collectionsUnread'\)\s*: existing\.park_collection_id\s*\? m\('challenges\.collectionsUnreadKept'\)/,
+	);
+	const update = form.slice(form.indexOf('await updateChallenge('), form.indexOf('dirty.rebaseline()'));
+	assert.doesNotMatch(update, /park_collection_id/);
 });
 
 test('a plan edit is not offered as a plain Apply while its coach is unknown', () => {
