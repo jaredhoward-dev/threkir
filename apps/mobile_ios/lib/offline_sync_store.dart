@@ -1569,7 +1569,11 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> _persistRow(S stored, {bool toFile = true}) async {
     requireInitialised('persist');
     final previous = rowsById[stored.id];
+    final unsentFile = _unsentFiles[_chainKey]?.contains(stored.id) ?? false;
     rowsById[stored.id] = stored;
+    // With the row and not after its write, or the row this store has just
+    // settled reads as one a closed store left until the write lands.
+    if (toFile) _noteFile(stored);
     _trashed.remove(stored.id);
     try {
       if (toFile) {
@@ -1578,6 +1582,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         _writtenJson[stored.id] = jsonEncode(_recordOf(stored));
       }
     } catch (_) {
+      if (toFile) {
+        unsentFile ? _noteUnsentFile(stored.id) : _noteFileSettled(stored.id);
+      }
       if (identical(rowsById[stored.id], stored)) {
         if (previous == null) {
           rowsById.remove(stored.id);

@@ -278,6 +278,23 @@ void main() {
         expect(api.calls, hasLength(1));
       });
 
+      test('is not what a row reads as while its sent state is being written',
+          () async {
+        final settled = <(bool, int)>[];
+        var done = false;
+        final sending =
+            screen.syncWithServer(api).whenComplete(() => done = true);
+        while (!done) {
+          if (screen.rowsById.values.single.syncState == SyncState.synced) {
+            settled.add((screen.hasPending, app.pendingCount));
+          }
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(await sending, 1);
+        expect(settled, isNotEmpty);
+        expect(settled.toSet(), {(false, 0)});
+      });
+
       test('is sent once when two stores drain together', () async {
         screen.dispose();
         final sent = await Future.wait(
