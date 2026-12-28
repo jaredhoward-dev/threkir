@@ -490,6 +490,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   /// a second draft would hide the first (decisions § 3377). Mirrors web's
   /// `/gym/session/[routineId]`.
   Future<void> _startSession(StoredRoutine shown) async {
+    final mark = widget.gymStore.accountMark();
     await _askForUnfinished(shown);
     // The page stays usable during the wait: whoever has opened another one
     // since is not pulled out of it, and an edit saved meanwhile counts.
@@ -499,7 +500,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     final offer = _unfinishedSession(r);
     if (offer != null && offer.outdated) {
       if (await _confirmKeepOutdated(offer.draft) && mounted) {
-        await _keepDrafts([offer.draft]);
+        await _keepDrafts([offer.draft], mark);
       }
       return;
     }

@@ -29,6 +29,8 @@ const _taken = {
   'screens/nutrition_screen.dart _addUsual': 'one tap on a food',
   'screens/nutrition_screen.dart _openLogSheet': 'before consent is asked for',
   'screens/routine_detail_screen.dart _edit': 'before the form is opened',
+  'screens/routine_detail_screen.dart _startSession':
+      'before the server is asked for a draft',
 };
 
 final _header = RegExp(r'^(?:  )?(?!return|await|if|for|final)(?:static )?'

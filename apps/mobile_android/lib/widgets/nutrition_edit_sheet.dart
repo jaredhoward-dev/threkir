@@ -226,7 +226,7 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
         throw StateError('the entry is no longer in the store');
       }
       final name = _name.text.trim();
-      final changed = await widget.store.updateLocal(
+      final written = await widget.store.updateLocal(
         entry.id,
         itemName: name == entry.itemName ? null : name,
         mealSlot: _slot == _initialSlot ? null : _slot,
@@ -244,7 +244,7 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
         saturatedFatG: scaled(entry.saturatedFatG, _maxSmall),
         cholesterolMg: scaled(entry.cholesterolMg, _maxSmall),
       );
-      if (!changed) throw StateError('the entry went while it was saved');
+      if (!written) throw StateError('the entry went while it was saved');
       if (mounted) Navigator.of(context).pop(NutritionEditResult.saved);
     } catch (e) {
       debugPrint('nutrition_edit_sheet: save failed: $e');
