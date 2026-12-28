@@ -27,11 +27,16 @@ class RunSegmentEfforts extends StatefulWidget {
   final String runId;
   final String? routeId;
 
+  /// Bumped by run detail when the run's course times were read again, so
+  /// the list does not go on saying what they were.
+  final int refresh;
+
   const RunSegmentEfforts({
     super.key,
     required this.api,
     required this.runId,
     required this.routeId,
+    this.refresh = 0,
   });
 
   @override
@@ -47,6 +52,25 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(RunSegmentEfforts oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refresh != widget.refresh && !_loading) _reread();
+  }
+
+  /// Reads again without clearing the list: a failure keeps what it showed.
+  Future<void> _reread() async {
+    try {
+      final efforts =
+          await widget.api.fetchEffortsForRunWithSegments(widget.runId);
+      if (!mounted) return;
+      setState(() => _efforts = efforts);
+    } catch (e) {
+      debugPrint('run_segment_efforts: re-read failed: $e');
+    }
+    await _loadCatalogueEfforts();
   }
 
   Future<void> _load() async {
@@ -262,9 +286,9 @@ class _CatalogueEffortRow extends StatelessWidget {
 /// state's label and the trimmed reason the decider wrote (null when none).
 /// An `unclaimed` time (issue #1661) is on no board because the run did not
 /// choose the course, which is a standing of its own and never "rank unknown".
-/// Null for an `ok` effort and for a state this build does not know, which
-/// keep the rank pill rather than a guessed label, as the park course card
-/// leaves one out. The owner is the only reader of a non-`ok` effort
+/// A state this build does not know says the rank is unavailable, whatever
+/// rank arrives with it (decisions § 3498). Null for an `ok` effort, which
+/// keeps the rank pill. The owner is the only reader of a non-`ok` effort
 /// (decisions § 2626). Mirrors the web `effortStanding`
 /// (`apps/web/src/lib/segments/effort_state.ts`).
 @visibleForTesting
@@ -276,10 +300,12 @@ class _CatalogueEffortRow extends StatelessWidget {
     'excluded' => l10n.runSegEffortsStateExcluded,
     'under_review' => l10n.runSegEffortsStateUnderReview,
     'unclaimed' => l10n.courseClaimNotOnBoard,
-    _ => null,
+    'ok' => null,
+    _ => l10n.runSegEffortsRankUnknown,
   };
   if (label == null) return null;
-  final reason = effort.stateReason?.trim() ?? '';
+  final decided = effort.state == 'excluded' || effort.state == 'under_review';
+  final reason = decided ? effort.stateReason?.trim() ?? '' : '';
   return (label: label, reason: reason.isEmpty ? null : reason);
 }
 

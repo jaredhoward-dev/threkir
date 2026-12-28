@@ -89,3 +89,26 @@ export function courseTimeScored(serverScored: boolean | null, endedAtMs: number
  */
 export const COURSE_TIME_RECHECK_INTERVAL_MS = 30_000;
 export const COURSE_TIME_RECHECK_CAP = 20;
+
+/**
+ * How often, on the interval above, run detail asks after the runner linked
+ * the run to a route (three minutes). The link itself moves a scored run's
+ * time onto the board, so the first check nearly always settles it; only a
+ * run whose scoring pass is still to come needs the others (decisions
+ * § 3498). The phone's `kCourseLinkRecheckCap`.
+ */
+export const COURSE_LINK_RECHECK_CAP = 6;
+
+/** Whether the times on screen are known to follow the run's new link. */
+export type CourseLinkCheck = 'settled' | 'checking' | 'slow';
+
+/**
+ * Where the wait stands after a check. `scored` is the server's answer, read
+ * before the times: only times read after a yes are final, so an `unclaimed`
+ * one among them is really the runner's to add. A failed read of either is
+ * no answer. The phone's `courseLinkCheckAfter`.
+ */
+export function courseLinkCheckAfter(check: { scored: boolean; timesRead: boolean; checks: number }): CourseLinkCheck {
+	if (check.scored && check.timesRead) return 'settled';
+	return check.checks >= COURSE_LINK_RECHECK_CAP ? 'slow' : 'checking';
+}

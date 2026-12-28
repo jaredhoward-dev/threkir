@@ -510,6 +510,7 @@
 		try {
 			await linkRunToRoute(run.id, candidate.id);
 			run = { ...run, route_id: candidate.id };
+			courseLinked = { runId: run.id };
 			suggestedRoute = null;
 			routeChoices = [];
 			showToast(m('runDetail.linkedToRoute', { name: candidate.name }), 'success');
@@ -1076,6 +1077,15 @@
 	let shareStreakDays = $state(0);
 	let shareBadge = $state<{ badgeKey: string; tier: AchievementTier } | null>(null);
 	let parkCourseRefresh = $state(0);
+	/// Set by a link: the chips then read the times again until the server is
+	/// known to have settled them against the new route (decisions § 3498).
+	let courseLinked = $state.raw<{ runId: string } | null>(null);
+	let effortsRefresh = $state(0);
+	function onCourseLinkCheck(forRunId: string) {
+		if (parkCourseAttemptsRunId !== forRunId) return;
+		void loadParkCourseAttempts(forRunId);
+		effortsRefresh++;
+	}
 
 	/// L4: the cards saying why a park course got no time are additive to run
 	/// detail, so a failed read leaves them out and logs, and nothing else.
@@ -2761,6 +2771,8 @@
 			runOwnerId={run.user_id}
 			refresh={parkCourseRefresh}
 			ontimes={(times, forRunId) => (parkCourseTimesRead = { runId: forRunId, times })}
+			linked={courseLinked}
+			onlinkcheck={onCourseLinkCheck}
 		/>
 		<RunCourseTimeLine status={courseTime} />
 		<RunParkCourseAttempts
@@ -2824,7 +2836,7 @@
 		     stays gated on route_id. -->
 		<section class="section">
 			<h2>{m('runDetail.segments')}</h2>
-			<RunSegmentEfforts runId={run.id} routeId={run.route_id} />
+			<RunSegmentEfforts runId={run.id} routeId={run.route_id} refresh={effortsRefresh} />
 		</section>
 		{#if run.route_id}
 			<section class="section">

@@ -188,6 +188,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   late Run run = widget.run;
   int _parkCourseRefresh = 0;
   int _parkCourseClaims = 0;
+  int _routeLinks = 0;
+  int _courseLinkChecks = 0;
   late final SocialService _social = SocialService();
   final RaceService _raceService = RaceService();
   late final TrainingService _training = TrainingService();
@@ -596,6 +598,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         );
         _suggestedRoute = null;
         _routeChoices = const [];
+        _routeLinks++;
       });
       _loadLinkedRoute();
       _loadRouteAttempts();
@@ -1925,6 +1928,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           api: widget.apiClient!,
           runId: run.id,
           routeId: run.routeId,
+          refresh: _courseLinkChecks,
         ),
       ],
 
@@ -1951,6 +1955,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           onClaimed: () {
             if (mounted) setState(() => _parkCourseClaims++);
           },
+          routeLinks: _routeLinks,
+          onLinkCheck: () {
+            if (mounted) setState(() => _courseLinkChecks++);
+          },
         ),
         RunParkCourseAttempts(
           api: widget.apiClient!,
@@ -1967,6 +1975,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             if (mounted) setState(() => _parkCourseRefresh++);
           },
           timesRefresh: _parkCourseClaims,
+          linkRefresh: _courseLinkChecks,
           onChangeActivityType: _changeActivityType,
           isPrivate: _visibility == AudienceLevel.private,
           boardPromptDismissed: widget.preferences.boardPromptDismissed(run.id),

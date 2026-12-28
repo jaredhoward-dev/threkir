@@ -27997,6 +27997,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your time is being checked for the board. This can take a few minutes.';
 
   @override
+  String get courseClaimCheckSlow =>
+      'This is taking a while. Open this run again later to see whether your time is on the board.';
+
+  @override
   String get courseClaimCheckedAfterUpload =>
       'Your time will be checked for the board once this run has uploaded.';
 

@@ -28347,6 +28347,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'O seu tempo está a ser verificado para a classificação. Pode demorar alguns minutos.';
 
   @override
+  String get courseClaimCheckSlow =>
+      'Está a demorar mais do que o habitual. Volte a abrir esta corrida mais tarde para ver se o seu tempo está na classificação.';
+
+  @override
   String get courseClaimCheckedAfterUpload =>
       'O seu tempo será verificado para a classificação quando esta corrida tiver sido enviada.';
 
@@ -57822,6 +57826,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get courseClaimChecking =>
       'Seu tempo está sendo verificado para a classificação. Isso pode levar alguns minutos.';
+
+  @override
+  String get courseClaimCheckSlow =>
+      'Isso está demorando mais do que o normal. Abra esta corrida de novo mais tarde para ver se o seu tempo está na classificação.';
 
   @override
   String get courseClaimCheckedAfterUpload =>

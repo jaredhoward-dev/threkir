@@ -43198,11 +43198,17 @@ abstract class AppLocalizations {
   /// **'Only you can see this time. It doesn\'t count for your best time, done parks or achievements until you add it to the board.'**
   String get courseClaimPrivateNote;
 
-  /// Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded
+  /// Finished-run summary: under a park course time while the server decides whether it is on the board, once the run has uploaded. Run detail: the same, after the runner linked the run to a route. Web key courseClaim.checking.
   ///
   /// In en, this message translates to:
   /// **'Your time is being checked for the board. This can take a few minutes.'**
   String get courseClaimChecking;
+
+  /// Run detail: under a park course time the run earned, when the checks after the runner linked the run to a route ended with no answer. Web key courseClaim.checkSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'This is taking a while. Open this run again later to see whether your time is on the board.'**
+  String get courseClaimCheckSlow;
 
   /// Finished-run summary: under a park course time before the run has uploaded, so before the server can decide whether it is on the board
   ///

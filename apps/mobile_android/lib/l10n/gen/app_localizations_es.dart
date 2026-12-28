@@ -28320,6 +28320,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tu tiempo se está revisando para la clasificación. Puede tardar unos minutos.';
 
   @override
+  String get courseClaimCheckSlow =>
+      'Está tardando más de lo normal. Vuelve a abrir esta carrera más tarde para ver si tu tiempo está en la clasificación.';
+
+  @override
   String get courseClaimCheckedAfterUpload =>
       'Tu tiempo se revisará para la clasificación cuando esta carrera se haya subido.';
 

@@ -3489,6 +3489,8 @@ export const messages = {
 	"courseClaim.add": "Ajouter au classement",
 	"courseClaim.addAria": "Ajouter au classement : {course}",
 	"courseClaim.privateNote": "Vous seul voyez ce temps. Il ne compte pas pour votre meilleur temps, vos parcs terminés ni vos distinctions tant que vous ne l'ajoutez pas au classement.",
+	"courseClaim.checking": "Votre temps est en cours de vérification pour le classement. Cela peut prendre quelques minutes.",
+	"courseClaim.checkSlow": "Cela prend du temps. Rouvrez cette course plus tard pour voir si votre temps est au classement.",
 	"courseClaim.closed": "Ce parcours est fermé pour le moment, son classement n'accepte donc pas de nouveaux temps. Votre temps reste sur cette course.",
 	"courseClaim.gone": "Ce temps ne peut pas être ajouté d'ici. Il est peut-être déjà au classement : rechargez la page pour vérifier.",
 	"courseClaim.failed": "Impossible d'ajouter votre temps au classement. Vérifiez votre connexion et réessayez.",
