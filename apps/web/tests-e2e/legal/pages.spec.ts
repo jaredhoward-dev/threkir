@@ -272,7 +272,7 @@ test.describe('Legal pages', () => {
 		// Retention carve-outs must not silently drift from /privacy §7.
 		expect(body).toMatch(/backups[^\n]*28 days/i);
 		expect(body).toMatch(/whose record is deleted: we keep a short record of it for 180 days/);
-		expect(body).toMatch(/Donations you made while signed in: [^\n]*Your name, your message and the link to your account are removed\./);
+		expect(body).toMatch(/Donations you made while signed in: [^\n]*Your name, your message and the link to your account are removed, and it shows as an anonymous donation\./);
 		expect(body).toContain('permanent and cannot be undone');
 		// The app has no Settings screen; deletion is under the You tab.
 		expect(body).toContain('open Account in the You tab and choose Delete account');

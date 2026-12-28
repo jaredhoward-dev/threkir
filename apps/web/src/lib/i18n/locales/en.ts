@@ -8766,7 +8766,7 @@ export const en = {
 	"deleteAccount.s4FuturePlaceLabel": "A place you paid for on a date still to come",
 	"deleteAccount.s4FuturePlaceBody": ": deleting your account does not refund it. For a refund under the event's refund policy, cancel your registration before you delete your account. If the host calls the date off in the 180 days after the deletion, we refund the payment method you used. After that we no longer have the record we need to do it.",
 	"deleteAccount.s4DonationsLabel": "Donations you made while signed in",
-	"deleteAccount.s4DonationsBody": ": the amount stays in the fundraiser's total until the fundraiser is deleted. Your name, your message and the link to your account are removed. We keep the amount, currency, platform fee, status and dates, whether you gave anonymously, Stripe's IDs for the payment, and any refunds.",
+	"deleteAccount.s4DonationsBody": ": the amount stays in the fundraiser's total until the fundraiser is deleted. Your name, your message and the link to your account are removed, and it shows as an anonymous donation. We keep the amount, currency, platform fee, status and dates, whether you gave anonymously, Stripe's IDs for the payment, and any refunds. A donation made without signing in is not linked to an account, so email us to have its name or message removed.",
 	"deleteAccount.s4MessagesLabel": "Messages other people sent you",
 	"deleteAccount.s4MessagesBody": ": stay in the sender's conversation, with your account shown as deleted, until our two-year limit on direct messages removes them. The messages you sent are deleted with your account.",
 	"deleteAccount.s4ReportsLabel": "Reports",
