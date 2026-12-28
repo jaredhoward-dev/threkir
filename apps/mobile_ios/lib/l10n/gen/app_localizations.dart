@@ -27876,6 +27876,12 @@ abstract class AppLocalizations {
   /// **'Your club has no public routes yet. Create one from the club\'s Routes tab, make it public, then link it here.'**
   String get raceCourseLinkNoRoutes;
 
+  /// Race detail, Link the course dialog: the club's public routes could not be read; shown with Retry (decisions § 3485). Web key raceCourse.routesLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the routes.'**
+  String get raceCourseRoutesLoadFailed;
+
   /// Race detail race-course tools (claim, link, suggest a course; decisions § 2381).
   ///
   /// In en, this message translates to:

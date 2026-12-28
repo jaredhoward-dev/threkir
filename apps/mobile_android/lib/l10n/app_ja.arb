@@ -4838,6 +4838,7 @@
   "raceCourseLinkTitle": "コースをリンク",
   "raceCourseLinkRoute": "コースのルート",
   "raceCourseLinkNoRoutes": "クラブにはまだ公開ルートがありません。クラブの「ルート」タブで作成して公開してから、ここでリンクしてください。",
+  "raceCourseRoutesLoadFailed": "ルートを読み込めませんでした。",
   "raceCourseLinkSourceLabel": "コースの出典",
   "raceCourseSourceOptionOfficial": "主催者の公式コース",
   "raceCourseSourceOptionTraced": "大会公表のコースマップからトレース",

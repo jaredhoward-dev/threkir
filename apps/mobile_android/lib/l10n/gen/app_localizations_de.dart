@@ -18288,6 +18288,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein Club hat noch keine öffentlichen Routen. Erstelle eine im Tab „Routen“ des Clubs, mach sie öffentlich und verknüpfe sie dann hier.';
 
   @override
+  String get raceCourseRoutesLoadFailed =>
+      'Die Routen konnten nicht geladen werden.';
+
+  @override
   String get raceCourseLinkSourceLabel => 'Woher die Strecke stammt';
 
   @override

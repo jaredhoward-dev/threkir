@@ -1,11 +1,8 @@
 <script lang="ts">
-	import { myActiveChallenges, fetchParkCollections } from '#lib/core/data.ts';
-	import {
-		anyCollectionScoped,
-		challengeCollection,
-		type CollectionRef
-	} from '#lib/social/challenge_collection.ts';
+	import { myActiveChallenges } from '#lib/core/data.ts';
+	import { challengeCollection, type CollectionRef } from '#lib/social/challenge_collection.ts';
 	import type { ChallengeWithMeta, ChallengeMetric } from '#lib/types.ts';
+	import ChallengeCollectionsRead from './ChallengeCollectionsRead.svelte';
 	import ChallengeProgressBar from './ChallengeProgressBar.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -46,19 +43,16 @@
 	// silently masquerading as "you're in no challenges".
 	let challenges = $state<ChallengeWithMeta[] | null>(null);
 	let loadError = $state<string | null>(null);
-	let collections = $state<CollectionRef[]>([]);
+	let collections = $state<CollectionRef[] | null>(null);
 
 	function rowLabel(c: ChallengeWithMeta): string {
-		return challengeCollection(collections, c.park_collection_id)?.title ?? metricLabel(c.metric);
+		return challengeCollection(collections ?? [], c.park_collection_id)?.title ?? metricLabel(c.metric);
 	}
 
 	async function load() {
 		loadError = null;
 		try {
 			challenges = await myActiveChallenges();
-			if (anyCollectionScoped(challenges)) {
-				collections = await fetchParkCollections().catch(() => []);
-			}
 		} catch (e) {
 			loadError = errorCopy(e, m, 'ChallengesPanel: loadError');
 		}
@@ -96,6 +90,11 @@
 				<span class="material-symbols" aria-hidden="true">chevron_right</span>
 			</a>
 		</header>
+		<ChallengeCollectionsRead
+			{challenges}
+			bind:collections
+			after={'[data-testid="my-challenges-heading"]'}
+		/>
 		<ul>
 			{#each challenges as c (c.id)}
 				<li>

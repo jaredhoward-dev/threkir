@@ -4838,6 +4838,7 @@
   "raceCourseLinkTitle": "Strecke verknüpfen",
   "raceCourseLinkRoute": "Streckenroute",
   "raceCourseLinkNoRoutes": "Dein Club hat noch keine öffentlichen Routen. Erstelle eine im Tab „Routen“ des Clubs, mach sie öffentlich und verknüpfe sie dann hier.",
+  "raceCourseRoutesLoadFailed": "Die Routen konnten nicht geladen werden.",
   "raceCourseLinkSourceLabel": "Woher die Strecke stammt",
   "raceCourseSourceOptionOfficial": "Die offizielle Strecke des Veranstalters",
   "raceCourseSourceOptionTraced": "Nach der veröffentlichten Streckenkarte nachgezeichnet",

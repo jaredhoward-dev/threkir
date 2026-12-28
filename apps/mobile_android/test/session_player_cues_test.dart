@@ -634,6 +634,72 @@ void main() {
     await player.seconds(5);
   });
 
+  SessionPlanItemRow step(int i, String kind) => SessionPlanItemRow(
+        id: 'i$i',
+        planId: 'p1',
+        position: i,
+        movementName: kind == 'rest' ? '' : 'Move $i',
+        kind: kind,
+        durationS: kind == 'reps' ? null : 5,
+        reps: kind == 'reps' ? 8 : null,
+        perSide: false,
+        repeats: 1,
+        sideOrder: 'alternate',
+      );
+
+  bool holdsFocus(String key) => find
+      .descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byWidgetPredicate((w) =>
+              w is Focus && (w.focusNode?.hasPrimaryFocus ?? false)))
+      .evaluate()
+      .isNotEmpty;
+
+  testWidgets('Skip into a rest hands keyboard focus to End rest '
+      '(decisions § 3485)', (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(
+        items: [step(0, 'reps'), step(1, 'rest'), step(2, 'reps')]);
+    await player.jump(1);
+    await focusButton(tester, find.text('Skip'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('session-skip')), findsNothing);
+    expect(holdsFocus('session-done'), isTrue,
+        reason: '${FocusManager.instance.primaryFocus}');
+  });
+
+  testWidgets('the main button keeps keyboard focus when Start turns into '
+      'Done (decisions § 3485)', (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(wait: true, items: [step(0, 'reps'), step(1, 'reps')]);
+    await player.jump(1);
+    await focusButton(
+        tester,
+        find.descendant(
+            of: find.byKey(const Key('session-start-step')),
+            matching: find.byType(Text)));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('session-start-step')), findsNothing);
+    expect(holdsFocus('session-done'), isTrue,
+        reason: '${FocusManager.instance.primaryFocus}');
+  });
+
+  testWidgets('Pause going away with its step hands keyboard focus to the '
+      'main button (decisions § 3485)', (tester) async {
+    final player = _Player(tester, gym);
+    await player.open(items: [step(0, 'hold'), step(1, 'reps')]);
+    await player.seconds(4);
+    await focusButton(tester, find.text('Pause'));
+    await player.seconds(8);
+    expect(find.text('Pause'), findsNothing);
+    expect(holdsFocus('session-done'), isTrue,
+        reason: '${FocusManager.instance.primaryFocus}');
+  });
+
   for (final button in ['Skip', 'Finish move']) {
     testWidgets('a held Enter on $button moves one step (decisions § 3466)',
         (tester) async {

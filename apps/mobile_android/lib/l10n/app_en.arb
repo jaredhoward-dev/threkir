@@ -23254,6 +23254,10 @@
   "@raceCourseLinkNoRoutes": {
     "description": "Race detail race-course tools (claim, link, suggest a course; decisions § 2381)."
   },
+  "raceCourseRoutesLoadFailed": "Couldn't load the routes.",
+  "@raceCourseRoutesLoadFailed": {
+    "description": "Race detail, Link the course dialog: the club's public routes could not be read; shown with Retry (decisions § 3485). Web key raceCourse.routesLoadFailed."
+  },
   "raceCourseLinkSourceLabel": "Where the course comes from",
   "@raceCourseLinkSourceLabel": {
     "description": "Race detail race-course tools (claim, link, suggest a course; decisions § 2381)."
