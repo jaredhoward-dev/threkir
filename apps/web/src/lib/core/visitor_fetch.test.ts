@@ -12,8 +12,9 @@ import { resolve } from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { errorCopyKey } from '../i18n/error_copy';
+import { classifyImportFailure } from '../integrations/import_failures';
 import { edgeFunctionErrorCode } from './edge_function_error';
-import { isAnonAllowed } from './public_paths';
+import { asksWhoIsHere, isAnonAllowed, readsAsVisitor } from './public_paths';
 import { readSessionFrom } from './session_read';
 import { dbError, SIGN_IN_UNREAD } from './supabase_error';
 import { visitorFetch } from './visitor_fetch';
@@ -70,7 +71,7 @@ function open(t: TestContext, stored: Stored, page: string, refresh: 'unreachabl
 			fetch: visitorFetch({
 				anonKey: 'anon-key',
 				readSignIn: () => readSessionFrom(client.auth),
-				openToVisitors: () => isAnonAllowed(page),
+				openToVisitors: () => readsAsVisitor(page),
 				send,
 			}),
 		},
@@ -117,12 +118,13 @@ test('a page open to visitors reads as one, and holds only a change to rows', as
 	assert.equal(sent.length, 4);
 });
 
-test('a signed-out visitor is never held, on any page', async (t) => {
+test('a signed-out visitor reads and calls freely, on any page', async (t) => {
 	for (const page of ['/share/run/1', '/live/1', '/runs']) {
 		const { client, sent, auth } = open(t, 'none', page);
 		assert.equal((await client.from('runs').select('id')).error, null, page);
-		assert.equal((await client.from('runs').update({ title: 'x' }).eq('id', '1')).error, null, page);
-		assert.deepEqual(sent.map((s) => s.bearer), [ANON, ANON], page);
+		assert.equal((await client.rpc('public_run_share')).error, null, page);
+		assert.equal((await client.storage.from('run-photos').createSignedUrls(['a.jpg'], 60)).error, null, page);
+		assert.deepEqual(sent.map((s) => s.bearer), [ANON, ANON, ANON], page);
 		assert.deepEqual(auth, [], page);
 	}
 });
@@ -133,11 +135,59 @@ test('a live sign-in sends its own token', async (t) => {
 	assert.deepEqual(sent, [{ path: '/rest/v1/runs', bearer: 'Bearer stored-access' }]);
 });
 
-test('a refresh the server refused is a sign-out, and the request goes as a visitor', async (t) => {
+test('a refresh the server refused is a sign-out, and a read goes as a visitor', async (t) => {
 	const { client, kept, sent } = open(t, 'expired', '/runs', 'refused');
 	assert.equal((await client.from('runs').select('id')).error, null);
 	assert.deepEqual(sent.map((s) => s.bearer), [ANON]);
 	assert.equal(kept.has('sign-in'), false);
+});
+
+test('a change to rows is refused when the server ends the sign-in during it', async (t) => {
+	for (const page of ['/runs', '/share/run/1', '/clubs/x']) {
+		const { client, kept, sent } = open(t, 'expired', page, 'refused');
+		const results = {
+			update: await client.from('runs').update({ title: 'x' }).eq('id', '1'),
+			remove: await client.from('runs').delete().eq('id', '1'),
+			insert: await client.from('runs').insert({ id: '1' }),
+			upsert: await client.from('runs').upsert({ id: '1' }),
+		};
+		for (const [name, { error }] of Object.entries(results)) {
+			assert.equal(error?.code, 'signed_out', `${page} ${name}`);
+			assert.equal(errorCopyKey(dbError(error)), 'errorCopy.signedOut', `${page} ${name}`);
+			assert.equal(classifyImportFailure(dbError(error)).reason, 'auth', `${page} ${name}`);
+		}
+		const unstored = await client.storage.from('runs').remove(['a/b.gz']);
+		assert.equal(errorCopyKey(dbError(unstored.error)), 'errorCopy.signedOut', page);
+		assert.deepEqual(sent, [], page);
+		assert.equal(kept.has('sign-in'), false, page);
+	}
+});
+
+test('a page that depends on who is here is never read as a visitor on a guess', async (t) => {
+	for (const page of [
+		'/onboarding',
+		'/auth/confirm-age',
+		'/coaching/accept/t',
+		'/challenges/join/t',
+		'/clubs/join/t',
+		'/clubs/x',
+		'/clubs/x/events/1',
+		'/events/1',
+	]) {
+		assert.equal(isAnonAllowed(page), true, page);
+		const held = open(t, 'expired', page);
+		assert.equal((await held.client.from('clubs').select('id')).error?.code, SIGN_IN_UNREAD, page);
+		assert.equal((await held.client.rpc('get_my_profile')).error?.code, SIGN_IN_UNREAD, page);
+		assert.deepEqual(held.sent, [], page);
+
+		const visitor = open(t, 'none', page);
+		assert.equal((await visitor.client.from('clubs').select('id')).error, null, page);
+		assert.deepEqual(visitor.sent.map((s) => s.bearer), [ANON], page);
+	}
+	for (const page of ['/', '/login', '/auth/callback', '/auth/reset', '/share/club/x', '/live/1', '/safety/confirm', '/fundraisers/1']) {
+		assert.equal(asksWhoIsHere(page), false, page);
+		assert.equal(readsAsVisitor(page), true, page);
+	}
 });
 
 test('signing in, signing out and the refresh are never held', async (t) => {
@@ -172,9 +222,9 @@ test('the browser client sends through it, and the layout gates on the same list
 	const src = resolve(import.meta.dirname, '../..');
 	const client = readFileSync(resolve(src, 'lib/core/supabase.ts'), 'utf-8');
 	assert.match(client, /global: \{\s*fetch: visitorFetch\(\{/);
-	assert.match(client, /openToVisitors: \(\) => typeof window === 'undefined' \|\| isAnonAllowed\(window\.location\.pathname\)/);
+	assert.match(client, /openToVisitors: \(\) => typeof window === 'undefined' \|\| readsAsVisitor\(window\.location\.pathname\)/);
 	const layout = readFileSync(resolve(src, 'routes/+layout.svelte'), 'utf-8');
-	assert.match(layout, /import \{ isAnonAllowed, isShellless \} from '#lib\/core\/public_paths\.ts';/);
+	assert.match(layout, /import \{ asksWhoIsHere, isAnonAllowed, isShellless \} from '#lib\/core\/public_paths\.ts';/);
 	assert.equal(isAnonAllowed('/share/run/1'), true);
 	assert.equal(isAnonAllowed('/live/1'), true);
 	assert.equal(isAnonAllowed('/runs'), false);

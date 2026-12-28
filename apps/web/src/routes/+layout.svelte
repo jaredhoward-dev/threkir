@@ -8,7 +8,7 @@
 	import { browser } from '$app/env';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { mustSignIn } from '#lib/stores/auth_ready.ts';
-	import { isAnonAllowed, isShellless } from '#lib/core/public_paths.ts';
+	import { asksWhoIsHere, isAnonAllowed, isShellless } from '#lib/core/public_paths.ts';
 	import SignInUnread from '#lib/components/SignInUnread.svelte';
 	import { accountLabel } from '#lib/format/account_label.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -521,7 +521,9 @@
 	{/if}
 </div>
 
-{#if isShellless(page.url.pathname)}
+{#if auth.signInUnread && !hydrating && asksWhoIsHere(page.url.pathname)}
+	<SignInUnread signInHref={signInUrl(page.url.pathname + page.url.search)} />
+{:else if isShellless(page.url.pathname)}
 	<!-- Landing, login, share, live, club-invite — these have their own
 	     chrome and render shell-less regardless of auth state. -->
 	<!-- WCAG 2.4.1. The other two branches have had a skip link since the

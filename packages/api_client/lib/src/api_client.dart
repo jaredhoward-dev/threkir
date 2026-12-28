@@ -18,6 +18,7 @@ import 'live_overlay.dart';
 import 'route_delete.dart';
 import 'run_delete.dart';
 import 'segments_rank.dart';
+import 'signed_out_writes.dart';
 import 'smoothed_sidecar.dart';
 
 // Column-level grant lockdowns: see migrations 20260801_001 +
@@ -351,7 +352,11 @@ class ApiClient {
     required String url,
     required String anonKey,
   }) async {
-    await Supabase.initialize(url: url, anonKey: anonKey);
+    await Supabase.initialize(
+      url: url,
+      anonKey: anonKey,
+      httpClient: SignedOutWriteGuard(anonKey),
+    );
     _initialized = true;
   }
 

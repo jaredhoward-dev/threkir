@@ -9,6 +9,7 @@
 		type ChallengeInvitePreview
 	} from '#lib/core/data.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import {
@@ -23,6 +24,7 @@
 	let preview = $state<ChallengeInvitePreview | null>(null);
 	let busy = $state(false);
 	let joinError = $state<string | null>(null);
+	let signInUnread = $state(false);
 
 	const returnTo = $derived(encodeURIComponent(page.url.pathname));
 	const creator = $derived(
@@ -45,6 +47,7 @@
 			status = preview ? 'ready' : 'missing';
 		} catch (e) {
 			console.error('challenge invite preview failed', e);
+			signInUnread = isSignInUnread(e);
 			status = 'loadFailed';
 		}
 	}
@@ -91,7 +94,7 @@
 		{:else if status === 'loadFailed'}
 			<section class="invite-card" data-testid="challenge-join-load-failed">
 				<h1>{m('challengeJoin.loadFailedTitle')}</h1>
-				<p class="muted">{m('challengeJoin.loadFailedBody')}</p>
+				<p class="muted">{signInUnread ? m('coachChat.errorSignInUnread') : m('challengeJoin.loadFailedBody')}</p>
 				<div class="invite-actions">
 					<button type="button" class="btn btn-primary" onclick={handsFocus(load, ['[data-testid="challenge-join-load-failed"] button', '#main-content h1'])}>
 						{m('challenges.retry')}

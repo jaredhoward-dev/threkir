@@ -5,7 +5,8 @@ import { USER_A } from '../fixtures/users';
 
 /**
  * A page opened while the stored sign-in has expired and cannot be refreshed
- * (decisions § 3506), and one opened inside a running app (§ 3527). The runner is still signed in, so the page waits with a
+ * (decisions § 3506), one opened inside a running app (§ 3527), and one a visitor
+ * may open (§ 3535). The runner is still signed in, so the page waits with a
  * Retry; only a refused refresh goes to /login.
  *
  * Every token request is answered here. None reaches the server, so the shared
@@ -97,6 +98,21 @@ test.describe('a sign-in that cannot be refreshed', () => {
 		await page.reload();
 		await expect(page.locator('nav.sidebar')).toBeVisible({ timeout: 20_000 });
 		await expect(failed).toHaveCount(0);
+	});
+
+	test('a club address waits too, rather than offering Join or "not found"', async ({ page, context, mockRoute }) => {
+		await expireSignIn(context);
+		await mockRoute(page, '**/auth/v1/token**', (route) =>
+			route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
+		);
+
+		await page.goto('/clubs/a-private-club');
+		await expect(page.getByTestId('sign-in-unread')).toBeVisible({ timeout: 60_000 });
+		await expect(page).toHaveURL(/\/clubs\/a-private-club$/);
+		await expect(page.locator('.not-found')).toHaveCount(0);
+
+		await page.goto('/clubs/join/some-token');
+		await expect(page.getByTestId('sign-in-unread')).toBeVisible({ timeout: 60_000 });
 	});
 
 	test('goes to /login once the refresh is refused', async ({ page, context, mockRoute }) => {

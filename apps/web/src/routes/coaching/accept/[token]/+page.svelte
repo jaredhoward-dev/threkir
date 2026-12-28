@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { BRAND_URLS } from '#lib/assets/brand.ts';
 	import { onMount } from 'svelte';
-	import { thrownMessage } from '#lib/core/supabase_error.ts';
+	import { isSignInUnread } from '#lib/core/supabase_error.ts';
+	import { signInUrl } from '#lib/core/post_auth_route.ts';
+	import SignInUnread from '#lib/components/SignInUnread.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { redeemCoachInvite } from '#lib/core/data.ts';
@@ -10,7 +12,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 
 	let token = $derived(page.params.token as string);
-	let status = $state<'joining' | 'error' | 'not-authed'>('joining');
+	let status = $state<'joining' | 'error' | 'not-authed' | 'unread'>('joining');
 	let errorMsg = $state<string | null>(null);
 
 	onMount(async () => {
@@ -39,6 +41,10 @@
 			await redeemCoachInvite(token);
 			goto('/coaching');
 		} catch (e: unknown) {
+			if (isSignInUnread(e)) {
+				status = 'unread';
+				return;
+			}
 			status = 'error';
 			// Name the reason the redeem RPC raised (self-coaching, already
 			// linked) in the reader's language; anything else is the invite itself.
@@ -57,6 +63,9 @@
 	let returnTo = $derived(encodeURIComponent(page.url.pathname));
 </script>
 
+{#if status === 'unread'}
+	<SignInUnread signInHref={signInUrl(page.url.pathname)} />
+{:else}
 <div class="invite-page">
 	<header class="invite-header">
 		<a href="/" class="logo">
@@ -112,6 +121,7 @@
 		{/if}
 	</main>
 </div>
+{/if}
 
 <style>
 	.invite-page {

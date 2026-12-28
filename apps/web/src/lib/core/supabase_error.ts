@@ -35,6 +35,10 @@ export function isDuplicateKeyError(err: unknown): boolean {
 /// Function's error carries it in its envelope.
 export const SIGN_IN_UNREAD = 'sign_in_unread';
 
+export function isSignInUnread(err: unknown): boolean {
+	return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === SIGN_IN_UNREAD;
+}
+
 /// A failed Supabase result, thrown. postgrest-js hands back `error` as the
 /// parsed JSON body — a plain object, not an `Error` — so throwing it raw gave
 /// Sentry "Object captured as exception" with no stack and made `instanceof

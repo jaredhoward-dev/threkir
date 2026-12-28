@@ -1,7 +1,7 @@
 import { createBrowserClient } from '@supabase/ssr';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 import type { AppDatabase } from './database';
-import { isAnonAllowed } from './public_paths';
+import { readsAsVisitor } from './public_paths';
 import { readSessionFrom, type SessionSource } from './session_read';
 import { visitorFetch } from './visitor_fetch';
 
@@ -10,7 +10,7 @@ export const supabase = createBrowserClient<AppDatabase>(PUBLIC_SUPABASE_URL, PU
 		fetch: visitorFetch({
 			anonKey: PUBLIC_SUPABASE_ANON_KEY,
 			readSignIn: () => readSessionFrom(authSource()),
-			openToVisitors: () => typeof window === 'undefined' || isAnonAllowed(window.location.pathname),
+			openToVisitors: () => typeof window === 'undefined' || readsAsVisitor(window.location.pathname),
 			// Looked up per request: Sentry and the e2e stubs replace the global.
 			send: (input, init) => fetch(input, init),
 		}),
