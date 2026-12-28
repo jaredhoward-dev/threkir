@@ -18101,6 +18101,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get racesTailorWithAi => 'Mit KI anpassen';
 
   @override
+  String get racesTailorRunsFailed =>
+      'Deine letzten Läufe konnten nicht geladen werden, daher fehlt bei „Mit KI anpassen“ deine letzte Leistung.';
+
+  @override
   String racePlanDescribeRace(String name, String date) {
     return 'Rennen: $name am $date.';
   }

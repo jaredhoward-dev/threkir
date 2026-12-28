@@ -1836,7 +1836,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: _sectionInset),
-                  child: CourseAlertsSection(
+                  child: CourseAlertsSection.route(
                     key: ValueKey('course-alerts-${_route.id}'),
                     service: _raceService,
                     routeId: _route.id,

@@ -18098,6 +18098,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get racesTailorWithAi => 'Ajustarlo con IA';
 
   @override
+  String get racesTailorRunsFailed =>
+      'No se pudieron cargar tus carreras recientes, así que «Ajustarlo con IA» no incluye tu esfuerzo reciente.';
+
+  @override
   String racePlanDescribeRace(String name, String date) {
     return 'Prueba: $name el $date.';
   }

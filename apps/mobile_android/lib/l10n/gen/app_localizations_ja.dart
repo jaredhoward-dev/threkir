@@ -16763,6 +16763,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesTailorWithAi => 'AIで調整する';
 
   @override
+  String get racesTailorRunsFailed =>
+      '最近のランを読み込めなかったため、「AIで調整する」には最近の記録が含まれません。';
+
+  @override
   String racePlanDescribeRace(String name, String date) {
     return 'レース：$name（$date）。';
   }

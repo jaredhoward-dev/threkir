@@ -4795,6 +4795,7 @@
   "racesTrainForThis": "Entrenar para esta prueba",
   "racesBuildPlan": "Crear un plan para esta prueba",
   "racesTailorWithAi": "Ajustarlo con IA",
+  "racesTailorRunsFailed": "No se pudieron cargar tus carreras recientes, así que «Ajustarlo con IA» no incluye tu esfuerzo reciente.",
   "racePlanDescribeRace": "Prueba: {name} el {date}.",
   "racePlanDescribeDistance": "Distancia: {distance}.",
   "racePlanDescribeGoal": "Tiempo objetivo: {time}.",

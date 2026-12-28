@@ -4795,6 +4795,7 @@
   "racesTrainForThis": "Für dieses Rennen trainieren",
   "racesBuildPlan": "Plan für dieses Rennen erstellen",
   "racesTailorWithAi": "Mit KI anpassen",
+  "racesTailorRunsFailed": "Deine letzten Läufe konnten nicht geladen werden, daher fehlt bei „Mit KI anpassen“ deine letzte Leistung.",
   "racePlanDescribeRace": "Rennen: {name} am {date}.",
   "racePlanDescribeDistance": "Distanz: {distance}.",
   "racePlanDescribeGoal": "Zielzeit: {time}.",
