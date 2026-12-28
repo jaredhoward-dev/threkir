@@ -790,6 +790,22 @@ bool isDateGoneRefusal(Object error) =>
 bool isPaidPlaceRefusal(Object error) =>
     error is PostgrestException && error.message == 'event_place_paid';
 
+/// What an open event page is told has changed. The viewer's own place is
+/// apart because the event card, payment and course offer all follow from it.
+enum EventPageChange { ownPlace, places, race }
+
+/// Whose place an `event_attendees` change is about. A deleted row brings its
+/// key, which has the user in it.
+@visibleForTesting
+EventPageChange attendeeChange(PostgresChangePayload change, String? viewerId) {
+  final row = change.eventType == PostgresChangeEvent.delete
+      ? change.oldRecord
+      : change.newRecord;
+  return viewerId != null && row['user_id'] == viewerId
+      ? EventPageChange.ownPlace
+      : EventPageChange.places;
+}
+
 /// All Supabase calls for the social layer. Instances are notifier-backed so
 /// the screens can subscribe to refresh events (joined a club, posted an
 /// update, RSVP'd) without threading callbacks. One instance per app.
@@ -3677,10 +3693,10 @@ class SocialService extends ChangeNotifier {
         .subscribe();
   }
 
+  /// The event page draws no club posts, so it is not told of them.
   RealtimeChannel subscribeToEvent(
     String eventId,
-    String clubId,
-    void Function() onChange,
+    void Function(EventPageChange change) onChange,
   ) {
     return _c
         .channel('event-$eventId')
@@ -3693,18 +3709,7 @@ class SocialService extends ChangeNotifier {
             column: 'event_id',
             value: eventId,
           ),
-          callback: (_) => onChange(),
-        )
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'club_posts',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'club_id',
-            value: clubId,
-          ),
-          callback: (_) => onChange(),
+          callback: (change) => onChange(attendeeChange(change, currentUserId)),
         )
         // Race-session transitions (armed → running → finished). The
         // event detail screen refreshes the admin control panel +
@@ -3719,7 +3724,7 @@ class SocialService extends ChangeNotifier {
             column: 'event_id',
             value: eventId,
           ),
-          callback: (_) => onChange(),
+          callback: (_) => onChange(EventPageChange.race),
         )
         .subscribe();
   }

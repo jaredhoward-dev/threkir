@@ -17,6 +17,7 @@ import '../activity_type_labels.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../calendar_intent.dart';
+import '../change_reads.dart';
 import '../event_category.dart';
 import '../event_gym_template.dart';
 import '../event_host_cancel.dart';
@@ -242,6 +243,11 @@ class EventDetailScreen extends StatefulWidget {
   State<EventDetailScreen> createState() => _EventDetailScreenState();
 }
 
+/// At most one read of the attendees in this long, however many answer. A race
+/// is a few changes in a day, and GO should not wait.
+const kPlacesReadGap = Duration(seconds: 5);
+const kRaceReadGap = Duration(seconds: 1);
+
 /// How long "Refund now" waits. The platform answers 504 for a function that has
 /// sent nothing in 150 seconds, so nothing can answer later; the refunds list is
 /// read again then. https://supabase.com/docs/guides/functions/limits
@@ -308,6 +314,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   /// picked date's own read does not bring.
   int _eventLandedSeq = 0;
 
+  /// A page load numbered below this began before the attendees on screen were
+  /// read behind realtime.
+  int _placesSeq = 0;
+
   /// What this page wrote and the server took, numbered with the reads. A
   /// read that began before it does not undo it (decisions § 3456).
   ({String uid, DateTime at, String? status, String? courseId, int seq})?
@@ -371,7 +381,13 @@ class _EventDetailScreenState extends State<EventDetailScreen>
   bool _covered = false;
 
   RealtimeChannel? _channel;
-  Timer? _debounce;
+
+  /// The reads behind realtime, each of what changed only (decisions § 3497).
+  late final ChangeReads _pageReads = ChangeReads(read: _readPageAgain);
+  late final ChangeReads _placesReads =
+      ChangeReads(read: _readChangedPlaces, gap: kPlacesReadGap);
+  late final ChangeReads _raceReads =
+      ChangeReads(read: _readChangedRace, gap: kRaceReadGap);
 
   /// Rebuilds a scheduled or self-timed race's panel as the server clock
   /// passes its instants, so GO and the window's close show without a poll.
@@ -449,12 +465,21 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     if (covered == _covered) return;
     _covered = covered;
     _resultsPoll.covered = covered;
-    if (!covered) unawaited(_checkStillThere());
+    _pageReads.covered = covered;
+    _placesReads.covered = covered;
+    _raceReads.covered = covered;
+    if (!covered && !_pageReads.waiting) unawaited(_checkStillThere());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_covered) {
+    // Supabase closes the realtime socket here and sends nothing it missed.
+    if (state == AppLifecycleState.paused && _event != null) {
+      _pageReads.changed();
+    }
+    if (state == AppLifecycleState.resumed &&
+        !_covered &&
+        !_pageReads.waiting) {
       unawaited(_checkStillThere());
     }
   }
@@ -1042,23 +1067,16 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           _landedSeq = seq;
           _activeInstance = read.at;
           _dateDropped = false;
-          _attendees = read.attendees;
+          if (seq >= _placesSeq || read.at != _shownInstance) {
+            _attendees = read.attendees;
+          }
           _results = read.results;
           _resultsPoll.readElsewhere();
           raceKept = _drawRace(read.race, read.raceLater, read.at, read.raceSeq);
           _shownInstance = read.at;
         }
         _meetPoint = read.meetPoint;
-        final cancelled = read.cancelled;
-        _cancelled = {...?cancelled};
-        if (cancelled != null) {
-          _callOffs.removeWhere((_, call) => seq > call.seq);
-        }
-        _callOffs.forEach((at, call) {
-          call.off ? _cancelled.add(at) : _cancelled.remove(at);
-        });
-        _cancellationsKnown = cancelled != null;
-        _drawDates(event, read.now);
+        _takeCancelled(event, read.cancelled, read.now, seq);
         _drawMyAnswer(seq);
         _loading = false;
       });
@@ -1077,7 +1095,6 @@ class _EventDetailScreenState extends State<EventDetailScreen>
       if (_channel == null && club != null) {
         _channel = widget.social.subscribeToEvent(
           event.row.id,
-          club.row.id,
           _onRealtimeChange,
         );
       }
@@ -1141,6 +1158,21 @@ class _EventDetailScreenState extends State<EventDetailScreen>
         cancelled: body[3] as Set<DateTime>?,
       ),
     );
+  }
+
+  /// The called-off dates as read, null when they could not be, under what this
+  /// page has itself called off or put back since.
+  void _takeCancelled(
+      EventView event, Set<DateTime>? cancelled, DateTime now, int seq) {
+    _cancelled = {...?cancelled};
+    if (cancelled != null) {
+      _callOffs.removeWhere((_, call) => seq > call.seq);
+    }
+    _callOffs.forEach((at, call) {
+      call.off ? _cancelled.add(at) : _cancelled.remove(at);
+    });
+    _cancellationsKnown = cancelled != null;
+    _drawDates(event, now);
   }
 
   /// The dates and the calendar series that follow from [_cancelled].
@@ -1725,11 +1757,133 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     unawaited(_load());
   }
 
-  void _onRealtimeChange() {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 250), () {
-      if (mounted) _load();
+  void _onRealtimeChange(EventPageChange change) => switch (change) {
+        EventPageChange.ownPlace => _pageReads.changed(),
+        EventPageChange.places => _placesReads.changed(),
+        EventPageChange.race => _raceReads.changed(),
+      };
+
+  /// Not waited for: page loads are numbered, so a slow one holds up nothing.
+  Future<void> _readPageAgain() async {
+    final landed = _eventLandedSeq;
+    unawaited(_load().then((_) {
+      if (mounted && _covered && landed == _eventLandedSeq) {
+        _pageReads.changed();
+      }
+    }));
+  }
+
+  /// A read behind realtime was not answered. Over another page it is asked
+  /// again on the way back, and said now otherwise.
+  void _changeUnread(ChangeReads reads) {
+    if (!mounted) return;
+    if (_covered) {
+      reads.changed();
+    } else {
+      _sayLoadFailed(_readSeq, _EventLoadError.generic);
+    }
+  }
+
+  /// Who is going, and the called-off dates, which realtime does not carry.
+  /// Everything else on the page stays as it was read.
+  Future<void> _readChangedPlaces() async {
+    final e = _event;
+    final at = _shownInstance;
+    if (!mounted || e == null || at == null) return;
+    if (_gone) return _checkStillThere();
+    if (!_dateRead) {
+      _placesReads.changed();
+      return;
+    }
+    // Later than every read begun so far, and not itself a page load, whose
+    // failure it would otherwise silence.
+    final seq = _readSeq + 1;
+    unawaited(_loadRefunds());
+    final List<AttendeeView> attendees;
+    final Set<DateTime>? cancelled;
+    try {
+      (attendees, cancelled) = await (
+        widget.social.fetchAttendees(e.row.id, at),
+        widget.social.fetchCancelledInstances(e.row.id),
+      ).wait.timeout(kBackendLoadTimeout);
+    } catch (err) {
+      debugPrint('EventDetailScreen attendees read failed: '
+          '${safeErrorLabel(err)}');
+      if (_readSeq < seq) _changeUnread(_placesReads);
+      return;
+    }
+    if (!mounted) return;
+    // A deleted, hidden or moved event answers with nobody too, and only the
+    // whole page tells them apart.
+    if (attendees.isEmpty) {
+      _pageReads.changed();
+      return;
+    }
+    if (_shownInstance != at) {
+      _placesReads.changed();
+      return;
+    }
+    final event = _event;
+    if (event == null || _landedSeq >= seq || _eventLandedSeq >= seq) return;
+    setState(() {
+      _placesSeq = seq;
+      _attendees = attendees;
+      if (cancelled != null) {
+        _takeCancelled(event, cancelled, DateTime.now(), seq);
+      }
+      _drawMyAnswer(seq);
     });
+    unawaited(_loadCourseTimes());
+  }
+
+  /// The race of the date on screen, and its results once it has begun.
+  Future<void> _readChangedRace() async {
+    final e = _event;
+    final at = _shownInstance;
+    if (!mounted || e == null || at == null) return;
+    if (_gone) return _checkStillThere();
+    if (!_dateRead) {
+      _raceReads.changed();
+      return;
+    }
+    final eventLanded = _eventLandedSeq;
+    final raceSeq = ++_raceSeq;
+    final race = await _readRaceSession(e.row.id, at);
+    if (!race.failed && !await _raceAnswered(race)) {
+      if (!mounted || _gone) return;
+      eventLanded == _eventLandedSeq
+          ? _changeUnread(_raceReads)
+          : _raceReads.changed();
+      return;
+    }
+    if (!mounted) return;
+    if (_shownInstance != at || (race.failed && _covered)) {
+      _raceReads.changed();
+      return;
+    }
+    final frozenAt = _raceSession?.coursesFrozenAt;
+    var kept = false;
+    setState(() => kept = _takeRaceSession(race, at, raceSeq));
+    if (kept) _sayRaceKept(raceSeq);
+    if (_raceSession?.coursesFrozenAt != frozenAt) {
+      unawaited(_loadFrozenCourses());
+    }
+    if (race.failed || !_raceBegun) return;
+    final landed = _landedSeq;
+    try {
+      final results = await widget.social
+          .fetchEventResults(e.row.id, at)
+          .timeout(kBackendLoadTimeout);
+      if (!mounted || _shownInstance != at || _landedSeq != landed) return;
+      setState(() {
+        _results = results;
+        _resultsPoll.readElsewhere();
+      });
+    } catch (err) {
+      debugPrint('EventDetailScreen results read failed: '
+          '${safeErrorLabel(err)}');
+      if (_landedSeq == landed) _changeUnread(_raceReads);
+    }
   }
 
   /// The public `/share/event/{id}` page the calendar entry links back to,
@@ -1763,7 +1917,9 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     WidgetsBinding.instance.removeObserver(this);
     _raceClock?.cancel();
     _resultsPoll.dispose();
-    _debounce?.cancel();
+    _pageReads.dispose();
+    _placesReads.dispose();
+    _raceReads.dispose();
     _outcomeUp?.cancel();
     final channel = _channel;
     if (channel != null) {
@@ -1771,6 +1927,27 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     }
     _gymStore?.dispose();
     super.dispose();
+  }
+
+  /// The picked [dt] could not be read, so the page goes back to the date its
+  /// rows belong to, not this one's name over them (decisions § 3442).
+  void _dateUnread(int seq, DateTime dt) {
+    if (!mounted || seq != _pickSeq) return;
+    // A load begun since may have read this date already.
+    if (_dateRead && _landedSeq > seq) return;
+    setState(() => _activeInstance = _shownInstance);
+    unawaited(_loadReturnedPayment());
+    final l10n = AppLocalizations.of(context);
+    _sayReadFailed(() {
+      if (seq != _pickSeq) return;
+      showTopBanner(
+        context,
+        l10n.eventLoadError,
+        duration: const Duration(seconds: 6),
+        actionLabel: l10n.errorStateRetry,
+        onAction: () => _pickInstance(dt),
+      );
+    });
   }
 
   Future<void> _pickInstance(DateTime dt) async {
@@ -1790,8 +1967,10 @@ class _EventDetailScreenState extends State<EventDetailScreen>
     final _RaceSessionRead? race;
     final raceLater = _readDueRace(e, dt);
     // A hidden event answers every read below with nothing.
+    final eventLanded = _eventLandedSeq;
+    final looking = _look();
     final looked =
-        _look().timeout(const Duration(seconds: 2), onTimeout: () => null);
+        looking.timeout(const Duration(seconds: 2), onTimeout: () => null);
     final raceDeadline = Completer<void>();
     final timer = Timer(_kRaceDeadline, raceDeadline.complete);
     try {
@@ -1807,29 +1986,19 @@ class _EventDetailScreenState extends State<EventDetailScreen>
           .timeout(kBackendLoadTimeout);
     } catch (err) {
       debugPrint('EventDetailScreen date read failed: ${safeErrorLabel(err)}');
-      if (!mounted || seq != _pickSeq) return;
-      // A load begun since may have read this date already.
-      if (_dateRead && _landedSeq > seq) return;
-      // Back to the date the page's rows belong to, not this one's name over
-      // them (decisions § 3442).
-      setState(() => _activeInstance = _shownInstance);
-      unawaited(_loadReturnedPayment());
-      final l10n = AppLocalizations.of(context);
-      _sayReadFailed(() {
-        if (seq != _pickSeq) return;
-        showTopBanner(
-          context,
-          l10n.eventLoadError,
-          duration: const Duration(seconds: 6),
-          actionLabel: l10n.errorStateRetry,
-          onAction: () => _pickInstance(dt),
-        );
-      });
+      _dateUnread(seq, dt);
       return;
     } finally {
       timer.cancel();
     }
-    if (await looked == false) {
+    final nothing =
+        attendees.isEmpty && results.isEmpty && race?.row == null;
+    final there = await (nothing ? looking : looked);
+    if (there == null && nothing && !_gone && eventLanded == _eventLandedSeq) {
+      _dateUnread(seq, dt);
+      return;
+    }
+    if (there == false || (nothing && _gone)) {
       if (mounted && seq == _pickSeq) {
         setState(() => _activeInstance = _shownInstance);
         unawaited(_loadReturnedPayment());

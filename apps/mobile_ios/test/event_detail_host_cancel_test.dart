@@ -150,7 +150,7 @@ class _CancelSocial extends SocialService {
       returned;
   @override
   RealtimeChannel subscribeToEvent(
-          String eventId, String clubId, void Function() onChange) =>
+          String eventId, void Function(EventPageChange) onChange) =>
       Supabase.instance.client.channel('test-$eventId');
 
   @override
